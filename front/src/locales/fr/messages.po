@@ -1266,6 +1266,9 @@ msgstr "{removed, plural, one {−# retiré} other {−# retirés}}"
 msgid "{removedCount, plural, one {# asset removed} other {# assets removed}}"
 msgstr "{removedCount, plural, one {# actif retiré} other {# actifs retirés}}"
 
+msgid "{requirement} covers {asset}: {targeting}."
+msgstr "{requirement} couvre {asset} : {targeting}."
+
 #. js-lingui-explicit-id
 msgid "{requirement}, owed to {party}"
 msgstr "{requirement}, envers {party}"
@@ -3354,6 +3357,9 @@ msgstr "Relie des équipements IoT ou OT à un réseau"
 msgid "Broad"
 msgstr "Large"
 
+msgid "Broken"
+msgstr "Enfreinte"
+
 msgctxt "a requirement"
 msgid "Broken"
 msgstr "Enfreinte"
@@ -3363,6 +3369,12 @@ msgstr "Enfreinte par"
 
 msgid "Broken by {scenarios}"
 msgstr "Enfreinte par {scenarios}"
+
+msgid "Broken by a scenario of the scope"
+msgstr "Enfreinte par un scénario du périmètre"
+
+msgid "Broken by at least one scenario"
+msgstr "Enfreinte par au moins un scénario"
 
 msgid "Broken by at least one scenario of the risk scope"
 msgstr "Enfreinte par au moins un scénario du périmètre de risque"
@@ -4311,6 +4323,12 @@ msgstr "Couverte · abaissée par les tests"
 msgid "Covered by controls"
 msgstr "Couverts par des contrôles"
 
+msgid "covers"
+msgstr "couvre"
+
+msgid "Covers {covers}"
+msgstr "Couvre {covers}"
+
 msgid "Create"
 msgstr "Créer"
 
@@ -4979,6 +4997,12 @@ msgstr "Facteur de rendements décroissants (γ)"
 
 msgid "Direct"
 msgstr "Direct"
+
+msgid "Directly"
+msgstr "Directement"
+
+msgid "Directly and through {resources}"
+msgstr "Directement et via {resources}"
 
 msgid "Directory"
 msgstr "Annuaire"
@@ -10790,6 +10814,9 @@ msgstr "Exigence"
 msgid "Requirement {code}"
 msgstr "Exigence {code}"
 
+msgid "Requirement {name}, owed to {interestedParty}"
+msgstr "Exigence {name}, envers {interestedParty}"
+
 msgid "Requirement {name}, owed to {party}"
 msgstr "Exigence {name}, due à {party}"
 
@@ -10799,11 +10826,17 @@ msgstr "Exigence créée avec succès."
 msgid "Requirement deleted successfully."
 msgstr "Exigence supprimée avec succès."
 
+msgid "Requirement on a primary asset"
+msgstr "Exigence sur un actif primaire"
+
 msgid "Requirement updated successfully."
 msgstr "Exigence mise à jour avec succès."
 
 msgid "Requirements"
 msgstr "Exigences"
+
+msgid "Requirements at stake"
+msgstr "Exigences en jeu"
 
 msgid "Reset"
 msgstr "Réinitialiser"
@@ -11790,6 +11823,9 @@ msgstr "Actif primaire sélectionné"
 msgid "Selected requirement"
 msgstr "Exigence sélectionnée"
 
+msgid "Selected requirement link"
+msgstr "Lien d'exigence sélectionné"
+
 #. js-lingui-explicit-id
 msgid "Selects by {keys}, and names no type."
 msgstr "Sélectionne par {keys}, et ne nomme aucun type."
@@ -12653,14 +12689,26 @@ msgstr "Couverture cible pour {controlName}"
 msgid "Target strength for {controlName}"
 msgstr "Robustesse cible pour {controlName}"
 
+msgid "Targeted"
+msgstr "Visé"
+
 msgid "Targeted countries"
 msgstr "Pays cibles"
 
 msgid "Targeted CVEs"
 msgstr "CVE ciblées"
 
+msgid "Targeted directly"
+msgstr "Visé directement"
+
+msgid "Targeted directly and through {resources}"
+msgstr "Visé directement et via {resources}"
+
 msgid "Targeted sectors"
 msgstr "Secteurs cibles"
+
+msgid "Targeted through {resources}"
+msgstr "Visé via {resources}"
 
 msgid "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 msgstr "Le ciblage la multiplie par {countryFactorLabel} pour une concordance de pays et par {sectorFactorLabel} pour une concordance de secteur, soit {maxFactorLabel} pour les deux, puis le produit est divisé par {maxFactorLabel}. Seules les allégations de ciblage d'une confiance {gateLabel} ou supérieure sont lues."
@@ -14200,6 +14248,12 @@ msgstr "Seuil appliqué"
 
 msgid "Through XTM One"
 msgstr "Via XTM One"
+msgid "Through {asset}"
+msgstr "Par {asset}"
+
+msgid "Through {resources}"
+msgstr "Via {resources}"
+
 msgid "Tick at least one criterion"
 msgstr "Cochez au moins un critère"
 

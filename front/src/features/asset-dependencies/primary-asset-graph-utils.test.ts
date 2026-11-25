@@ -1,10 +1,15 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
-import type { PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, edgeStrength, linksOfKeptAssets, strengthCounts } from './primary-asset-graph-utils';
+import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, criterionCounts, edgeStrength, linksOfKeptAssets, requirementsAtStake, strengthCounts } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
-const asset = (id: string, businessFunction: string, availability: SecurityNeedLevel | null = null): PrimaryGraphAsset => ({
+const asset = (
+  id: string,
+  businessFunction: string,
+  availability: SecurityNeedLevel | null = null,
+  resourceIds: Array<string> = [],
+): PrimaryGraphAsset => ({
   id,
   name: id,
   businessFunction,
@@ -12,6 +17,7 @@ const asset = (id: string, businessFunction: string, availability: SecurityNeedL
   integrity: null,
   confidentiality: null,
   traceability: null,
+  businessValueCategories: resourceIds.map((resourceId) => ({ id: resourceId, code: resourceId, name: resourceId })),
 });
 
 const link = (
@@ -127,5 +133,117 @@ describe('linksOfKeptAssets', () => {
 describe('edgeStrength', () => {
   it('should read a mutual dependency at its stronger link', () => {
     expect(edgeStrength({ id: 'm', source: 'a', target: 'b', links: [link('m', 'a', 'b', 'unknown'), link('n', 'b', 'a', 'minor')] })).toBe('minor');
+  });
+});
+
+const requirement = (
+  id: string,
+  criteria: { c?: boolean, i?: boolean, a?: boolean },
+  targets: { assets?: Array<string>, resources?: Array<string> },
+): GraphRequirement => ({
+  id,
+  name: id,
+  interestedParty: 'party',
+  protectsConfidentiality: criteria.c ?? false,
+  protectsIntegrity: criteria.i ?? false,
+  protectsAvailability: criteria.a ?? false,
+  primaryAssets: (targets.assets ?? []).map((assetId) => ({ id: assetId })),
+  businessValueCategories: (targets.resources ?? []).map((resourceId) => ({ id: resourceId, code: resourceId, name: resourceId })),
+});
+
+// HR management and archiving carry personal data; salaries rest on payroll, statutory accounts on
+// month-end closing, and the GDPR requirement on personal data wherever it is held.
+const layerAssets = assets.map((candidate) => (candidate.id === 'hr' || candidate.id === 'archiving'
+  ? asset(candidate.id, candidate.businessFunction ?? '', candidate.availability, ['personal'])
+  : candidate));
+const requirements = [
+  requirement('salaries', { a: true }, { assets: ['payroll'] }),
+  requirement('accounts', { i: true, a: true }, { assets: ['closing'] }),
+  requirement('gdpr', { c: true, i: true }, { resources: ['personal'] }),
+];
+const layer = (overrides: Partial<RequirementLayer> = {}): RequirementLayer => ({
+  requirements,
+  brokenIds: new Set(),
+  hiddenCriteria: new Set(),
+  ...overrides,
+});
+
+describe('buildPrimaryAssetGraph with the requirements layer', () => {
+  it('should draw the requirements in the leftmost column, the assets one column further', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer());
+
+    expect(model.requirements.map((node) => [node.id, node.level])).toEqual([['salaries', 0], ['accounts', 0], ['gdpr', 0]]);
+    expect(new Map(model.nodes.map((node) => [node.id, node.level]))).toEqual(new Map([
+      ['closing', 1], ['payroll', 2], ['ledger', 2], ['hr', 3], ['recruiting', 4], ['archiving', 1],
+    ]));
+  });
+
+  it('should unfold a business resource into a link to each asset carrying it, pointing at the requirement', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer());
+
+    expect(model.requirementLinks.map((drawn) => [drawn.source, drawn.target, drawn.direct, drawn.resources.map((resource) => resource.id)])).toEqual([
+      ['salaries', 'payroll', true, []],
+      ['accounts', 'closing', true, []],
+      ['gdpr', 'hr', false, ['personal']],
+      ['gdpr', 'archiving', false, ['personal']],
+    ]);
+  });
+
+  it('should draw an asset a requirement covers without any dependency, and stop counting it as undrawn', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer());
+
+    expect(model.nodes.some((node) => node.id === 'archiving')).toBe(true);
+    expect(model.unlinkedCount).toBe(0);
+  });
+
+  it('should keep only the requirements protecting a shown criterion', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer({ hiddenCriteria: new Set(['confidentiality', 'integrity']) }));
+
+    expect(model.requirements.map((node) => node.id)).toEqual(['salaries', 'accounts']);
+    expect(model.nodes.some((node) => node.id === 'archiving')).toBe(false);
+    expect(model.unlinkedCount).toBe(1);
+  });
+
+  it('should draw a requirement only when an asset it covers is drawn', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything({ keptIds: new Set(['recruiting']) }), layer());
+
+    expect(model.requirements.map((node) => node.id)).toEqual(['gdpr']);
+    expect(model.requirementLinks.map((drawn) => drawn.target)).toEqual(['hr']);
+  });
+
+  it('should mark a requirement a scenario of the scope breaks', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer({ brokenIds: new Set(['gdpr']) }));
+
+    expect(model.requirements.map((node) => [node.id, node.broken])).toEqual([['salaries', false], ['accounts', false], ['gdpr', true]]);
+  });
+
+  it('should leave the graph of the dependencies untouched with the layer off', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything());
+
+    expect(model.requirements).toEqual([]);
+    expect(model.requirementLinks).toEqual([]);
+    expect(model.nodes.find((node) => node.id === 'closing')?.level).toBe(0);
+  });
+});
+
+describe('requirementsAtStake', () => {
+  const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer());
+
+  it('should list the requirements on the asset, then on its dependents, each through the nearest one it covers', () => {
+    expect(requirementsAtStake(model, 'hr').map(({ node, reach }) => [node.id, reach])).toEqual([
+      ['gdpr', { kind: 'own', direct: false, resources: [{ id: 'personal', code: 'personal', name: 'personal' }] }],
+      ['salaries', { kind: 'dependent', assetId: 'payroll' }],
+      ['accounts', { kind: 'dependent', assetId: 'closing' }],
+    ]);
+  });
+
+  it('should leave out the requirements on what the asset depends on', () => {
+    expect(requirementsAtStake(model, 'payroll').map(({ node }) => node.id)).toEqual(['salaries', 'accounts']);
+  });
+});
+
+describe('criterionCounts', () => {
+  it('should count the requirements protecting each criterion', () => {
+    expect(criterionCounts(requirements)).toEqual({ confidentiality: 1, integrity: 2, availability: 2 });
   });
 });

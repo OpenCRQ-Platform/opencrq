@@ -5,12 +5,20 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, X } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
-import type { PrimaryGraphEdge, PrimaryGraphLink, PrimaryGraphModel, PrimaryGraphNode } from '../primary-asset-graph-utils';
+import type {
+  PrimaryGraphEdge,
+  PrimaryGraphLink,
+  PrimaryGraphModel,
+  PrimaryGraphNode,
+  RequirementAtStake,
+  RequirementGraphLink,
+} from '../primary-asset-graph-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTenant } from '../../../providers/tenant-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { SecurityNeedChip } from '../../primary-assets/components/security-need-chip';
 import { getLinkStrengthLabel } from '../link-strength-labels';
+import { criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { resourceTypeLabel } from './primary-asset-graph';
 
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
@@ -78,10 +86,57 @@ const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, 
   </div>
 );
 
+const BrokenTag: FunctionComponent = () => (
+  <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--fds-color-feedback-error-primary)_18%,transparent)] px-2 txt-sub-content font-medium text-[var(--fds-color-feedback-error-primary)]">
+    <Trans>Broken</Trans>
+  </span>
+);
+
+interface RequirementsAtStakeListProps {
+  entries: Array<RequirementAtStake>,
+  nameOf: (id: string) => string,
+  onSelectNode: (id: string) => void,
+}
+
+/** What an outage of the asset puts at stake, not what it breaks: the criteria let the reader judge. */
+const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> = ({ entries, nameOf, onSelectNode }) => {
+  const title = t`Requirements at stake`;
+  return (
+    <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+      <span className="txt-category text-default-primary">{title}</span>
+      {entries.length === 0
+        ? <span className="txt-sub-content text-default-secondary"><Trans>None</Trans></span>
+        : (
+          <ul aria-label={title} className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {entries.map(({ node, reach }) => (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  className="flex w-full flex-col items-start gap-0.5 rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
+                  onClick={() => onSelectNode(node.id)}
+                >
+                  <span className="flex w-full items-center gap-2">
+                    <span className="min-w-0 flex-1 break-words txt-sub-content font-medium text-default-primary">{node.requirement.name}</span>
+                    {node.broken && <BrokenTag />}
+                  </span>
+                  <span className="txt-sub-content text-default-secondary">
+                    {`${reachText(reach, nameOf)} · ${criteriaText(node.criteria)}`}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+    </div>
+  );
+};
+
 interface PrimaryAssetGraphNodePanelProps {
   node: PrimaryGraphNode,
   model: PrimaryGraphModel,
   organizationId: string,
+  /** Left out with the requirements layer off. */
+  requirementsAtStake?: Array<RequirementAtStake>,
   onSelectNode: (id: string) => void,
   onClose: () => void,
 }
@@ -90,6 +145,7 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
   node,
   model,
   organizationId,
+  requirementsAtStake,
   onSelectNode,
   onClose,
 }) => {
@@ -134,6 +190,13 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
       </div>
       <NeighbourList title={t`Depends on`} entries={neighbours('dependentAssetId', 'providerAssetId')} onSelectNode={onSelectNode} />
       <NeighbourList title={t`Supports`} entries={neighbours('providerAssetId', 'dependentAssetId')} onSelectNode={onSelectNode} />
+      {requirementsAtStake !== undefined && (
+        <RequirementsAtStakeList
+          entries={requirementsAtStake}
+          nameOf={(id) => nodesById.get(id)?.asset.name ?? ''}
+          onSelectNode={onSelectNode}
+        />
+      )}
       <div className="px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
         <Button asChild priority="primary" className="w-full">
           <Link
@@ -186,6 +249,45 @@ export const PrimaryAssetGraphEdgePanel: FunctionComponent<PrimaryAssetGraphEdge
           </dl>
         </div>
       ))}
+    </Panel>
+  );
+};
+
+interface RequirementLinkPanelProps {
+  link: RequirementGraphLink,
+  model: PrimaryGraphModel,
+  onSelectNode: (id: string) => void,
+  onClose: () => void,
+}
+
+export const RequirementLinkPanel: FunctionComponent<RequirementLinkPanelProps> = ({ link, model, onSelectNode, onClose }) => {
+  const requirement = model.requirements.find((node) => node.id === link.source)?.requirement.name ?? '';
+  const asset = model.nodes.find((node) => node.id === link.target)?.asset.name ?? '';
+  const end = (id: string, name: string) => (
+    <button
+      type="button"
+      className="w-fit border-0 bg-transparent p-0 text-left txt-category text-default-primary hover:underline"
+      onClick={() => onSelectNode(id)}
+    >
+      {name}
+    </button>
+  );
+  return (
+    <Panel label={t`Selected requirement link`}>
+      <div className="flex items-start gap-2 px-3.5 pt-3.5">
+        <span className="min-w-0 flex-1 txt-sub-content text-default-secondary">
+          <Trans>Requirement on a primary asset</Trans>
+        </span>
+        <CloseButton onClose={onClose} />
+      </div>
+      <div className="flex flex-col gap-1 px-3.5 py-3">
+        {end(link.source, requirement)}
+        <span className="txt-sub-content text-default-secondary"><Trans>covers</Trans></span>
+        {end(link.target, asset)}
+        <dl className="m-0 mt-2 flex flex-col">
+          <PropertyRow label={t`Targeted`}>{targetingWay(link)}</PropertyRow>
+        </dl>
+      </div>
     </Panel>
   );
 };

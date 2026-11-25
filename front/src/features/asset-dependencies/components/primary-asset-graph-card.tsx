@@ -6,25 +6,32 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { PrimaryGraphAsset } from '../primary-asset-graph-utils';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { useTRPC } from '../../../lib';
+import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
+import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
+import { RequirementPanel } from '../../requirements/components/requirement-panel';
+import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { buildPrimaryAssetGraph, linksOfKeptAssets, strengthCounts } from '../primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, criterionCounts, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
-import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, STRENGTH_INK_ALPHA } from './primary-asset-graph';
-import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel } from './primary-asset-graph-panels';
+import { criterionInitial } from '../requirement-layer-labels';
+import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
+import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
- 
+
 const UNKNOWN_INK = 'var(--fds-color-feedback-neutral-primary)';
+const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
 
 interface PrimaryAssetGraphCardProps {
@@ -36,7 +43,16 @@ interface PrimaryAssetGraphCardProps {
   onHiddenStrengthsChange: (hiddenStrengths: Array<PrimaryToPrimaryLinkStrength>) => void,
   resourceType: string,
   onResourceTypeChange: (resourceType: string) => void,
+  requirementsLayer: boolean,
+  onRequirementsLayerChange: (requirementsLayer: boolean) => void,
+  hiddenCriteria: ReadonlyArray<RequirementCriterion>,
+  onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
 }
+
+const chipClassName = (shown: boolean): string => cn(
+  'flex h-7 items-center gap-2 rounded-full border px-3 txt-sub-content',
+  shown ? 'border-primary bg-primary/20 text-default-primary' : 'border-elevation-subtle-soft text-default-secondary hover:bg-hover',
+);
 
 const StrengthSample: FunctionComponent<{ strength: PrimaryToPrimaryLinkStrength }> = ({ strength }) => (
   <svg aria-hidden width="20" height="8" className="shrink-0">
@@ -62,17 +78,50 @@ interface StrengthChipProps {
 
 /** Legend and filter at once: each chip draws its strength's line and counts the links it shows or hides. */
 const StrengthChip: FunctionComponent<StrengthChipProps> = ({ strength, count, shown, onToggle }) => (
+  <button type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
+    <StrengthSample strength={strength} />
+    <span className={shown ? undefined : 'line-through'}>{getLinkStrengthLabel(strength)}</span>
+    <span className="tabular-nums text-default-secondary">{count}</span>
+  </button>
+);
+
+interface LayerChipProps {
+  /** The requirements of the risk scope, drawn or not. */
+  count: number,
+  shown: boolean,
+  ink: string,
+  onToggle: () => void,
+}
+
+const LayerChip: FunctionComponent<LayerChipProps> = ({ count, shown, ink, onToggle }) => (
   <button
     type="button"
     aria-pressed={shown}
     onClick={onToggle}
-    className={cn(
-      'flex h-7 items-center gap-2 rounded-full border px-3 txt-sub-content',
-      shown ? 'border-primary bg-primary/20 text-default-primary' : 'border-elevation-subtle-soft text-default-secondary hover:bg-hover',
-    )}
+    className={chipClassName(false)}
+    style={shown ? { borderColor: ink, backgroundColor: `color-mix(in srgb, ${ink} 16%, transparent)` } : undefined}
   >
-    <StrengthSample strength={strength} />
-    <span className={shown ? undefined : 'line-through'}>{getLinkStrengthLabel(strength)}</span>
+    <svg aria-hidden width="20" height="8" className="shrink-0">
+      <line x1="0" y1="4" x2="20" y2="4" strokeWidth="1.6" style={{ stroke: ink }} />
+    </svg>
+    <span className={shown ? 'text-default-primary' : undefined}><Trans>Requirements</Trans></span>
+    <span className="tabular-nums text-default-secondary">{count}</span>
+  </button>
+);
+
+interface CriterionChipProps {
+  criterion: RequirementCriterion,
+  count: number,
+  shown: boolean,
+  onToggle: () => void,
+}
+
+const CriterionChip: FunctionComponent<CriterionChipProps> = ({ criterion, count, shown, onToggle }) => (
+  <button type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
+    <span aria-hidden className="flex size-4 items-center justify-center rounded-[3px] border border-elevation-subtle-soft txt-mini font-semibold">
+      {criterionInitial(criterion)}
+    </span>
+    <span className={shown ? undefined : 'line-through'}>{securityCriterionLabel(criterion)}</span>
     <span className="tabular-nums text-default-secondary">{count}</span>
   </button>
 );
@@ -85,13 +134,20 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   onHiddenStrengthsChange,
   resourceType: resourceTypeFilter,
   onResourceTypeChange,
+  requirementsLayer,
+  onRequirementsLayerChange,
+  hiddenCriteria,
+  onHiddenCriteriaChange,
 }) => {
   const trpc = useTRPC();
+  const { effectiveTheme } = useTheme();
   const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
+  const { data: requirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
+  const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }, { enabled: requirementsLayer }));
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -107,7 +163,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     return () => window.removeEventListener('keydown', leave);
   }, [isFullScreen]);
 
-  const isLoaded = links !== undefined && assets !== undefined;
+  const isLoaded = links !== undefined && assets !== undefined
+    && (!requirementsLayer || (requirements !== undefined && broken !== undefined));
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   // Measured rather than summed, since the filter row wraps. The resize this causes measures again,
@@ -139,7 +196,15 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const resourceType = resolveOptionFilter(resourceTypeFilter, options?.map((option) => option.value), ANY_RESOURCE_TYPE);
   const counts = strengthCounts(filterLinksByResourceType(keptLinks, resourceType));
   const hidden = new Set(hiddenStrengths);
-  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: hidden, resourceType });
+  const hiddenCriterionSet = new Set(hiddenCriteria);
+  const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
+  const model = buildPrimaryAssetGraph(
+    assets ?? [],
+    links ?? [],
+    { keptIds, hiddenStrengths: hidden, resourceType },
+    requirementsLayer ? { requirements: requirements ?? [], brokenIds: new Set(brokenBy.keys()), hiddenCriteria: hiddenCriterionSet } : undefined,
+  );
+  const criteria = criterionCounts(requirements ?? []);
 
   const keptCount = model.nodes.filter((node) => !node.outsideFilters).length;
   const neighbourCount = model.nodes.length - keptCount;
@@ -147,21 +212,34 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const selectedNode = selection?.kind === 'node' ? model.nodes.find((node) => node.id === selection.id) : undefined;
   const selectedEdge = selection?.kind === 'edge' ? model.edges.find((edge) => edge.id === selection.id) : undefined;
+  const selectedRequirement = selection?.kind === 'node' && model.requirements.some((node) => node.id === selection.id)
+    ? requirements?.find((row) => row.id === selection.id)
+    : undefined;
+  const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
 
   const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => onHiddenStrengthsChange(hidden.has(strength)
     ? hiddenStrengths.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate)));
 
+  const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hiddenCriterionSet.has(criterion)
+    ? hiddenCriteria.filter((candidate) => candidate !== criterion)
+    : REQUIREMENT_CRITERIA.filter((candidate) => candidate === criterion || hiddenCriterionSet.has(candidate)));
+
+  const requirementCount = model.requirements.length;
+  const brokenCount = model.requirements.filter((node) => node.broken).length;
   const counterParts = [
     plural(keptCount, { one: '# primary asset linked', other: '# primary assets linked' }),
     ...(neighbourCount > 0 ? [plural(neighbourCount, { one: '# neighbour outside the filters', other: '# neighbours outside the filters' })] : []),
     plural(linkCount, { one: '# link', other: '# links' }),
+    ...(requirementsLayer ? [plural(requirementCount, { one: '# requirement', other: '# requirements' })] : []),
+    ...(requirementsLayer && brokenCount > 0 ? [plural(brokenCount, { one: '# broken', other: '# broken' })] : []),
     ...(model.unlinkedCount > 0 ? [plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' })] : []),
   ];
 
   const noType = t`No type`;
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
+  const requirementInk = `var(${REQUIREMENT_INK_PROPERTY[effectiveTheme]})`;
 
   const filterRow = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
@@ -190,6 +268,29 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           </FilterPillItem>
         ))}
       </FilterPill>
+      <span aria-hidden className="basis-full" />
+      <LayerChip
+        count={requirements?.length ?? 0}
+        shown={requirementsLayer}
+        ink={requirementInk}
+        onToggle={() => onRequirementsLayerChange(!requirementsLayer)}
+      />
+      {requirementsLayer && (
+        <>
+          <span className="txt-sub-content text-default-secondary"><Trans>Protects</Trans></span>
+          <div role="group" aria-label={t`Show the requirements protecting each criterion`} className="flex flex-wrap items-center gap-2">
+            {REQUIREMENT_CRITERIA.map((criterion) => (
+              <CriterionChip
+                key={criterion}
+                criterion={criterion}
+                count={criteria[criterion]}
+                shown={!hiddenCriterionSet.has(criterion)}
+                onToggle={() => toggleCriterion(criterion)}
+              />
+            ))}
+          </div>
+        </>
+      )}
       <span className="flex-1" />
       {isLoaded && (
         <span className="flex flex-wrap gap-x-2 txt-sub-content text-default-secondary">
@@ -215,6 +316,18 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           </span>
         ))}
       </span>
+      {model.requirements.length > 0 && (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-[3px] border" style={{ borderColor: requirementInk }} />
+            <Trans>Requirement</Trans>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-[3px] border outline outline-1 outline-offset-1" style={{ borderColor: BROKEN_INK, outlineColor: BROKEN_INK }} />
+            <Trans>Broken by a scenario of the scope</Trans>
+          </span>
+        </span>
+      )}
       <span><Trans>The arrow points at the dependent, the way an outage travels.</Trans></span>
       {neighbourCount > 0 && <span><Trans>Faded: directly linked, outside the filters.</Trans></span>}
     </div>
@@ -258,6 +371,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             node={selectedNode}
             model={model}
             organizationId={organizationId}
+            requirementsAtStake={requirementsLayer ? requirementsAtStake(model, selectedNode.id) : undefined}
             onSelectNode={selectNode}
             onClose={() => setSelection(null)}
           />
@@ -265,6 +379,25 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         {selectedEdge !== undefined && (
           <PrimaryAssetGraphEdgePanel
             edge={selectedEdge}
+            model={model}
+            onSelectNode={selectNode}
+            onClose={() => setSelection(null)}
+          />
+        )}
+        {selectedRequirement !== undefined && (
+          <RequirementPanel
+            key={selectedRequirement.id}
+            requirement={selectedRequirement}
+            breakingScenarios={brokenBy.get(selectedRequirement.id) ?? []}
+            primaryAssets={assets ?? []}
+            organizationId={organizationId}
+            onSelectPrimaryAsset={selectNode}
+            onClose={() => setSelection(null)}
+          />
+        )}
+        {selectedRequirementLink !== undefined && (
+          <RequirementLinkPanel
+            link={selectedRequirementLink}
             model={model}
             onSelectNode={selectNode}
             onClose={() => setSelection(null)}

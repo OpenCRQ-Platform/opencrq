@@ -1,10 +1,14 @@
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
 import { z } from 'zod';
+import type { RequirementCriterion } from '../requirements/requirements-utils';
 import { urlSearchText } from '../../utils';
+import { urlBoolean } from '../../utils/url-boolean';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from '../asset-dependencies/primary-to-primary-links-utils';
+import { REQUIREMENT_CRITERIA } from '../requirements/requirements-utils';
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
+const NO_HIDDEN_CRITERIA: Array<RequirementCriterion> = [];
 
 export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
   search: '',
@@ -12,9 +16,11 @@ export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
   level: 'all',
   resourceType: ANY_RESOURCE_TYPE,
   hiddenStrengths: NO_HIDDEN_STRENGTHS,
+  requirements: false,
+  hiddenCriteria: NO_HIDDEN_CRITERIA,
 } as const;
 
-/** `resourceType` and `hiddenStrengths` filter the links of the graph view alone. */
+/** `resourceType`, `hiddenStrengths`, `requirements` and `hiddenCriteria` filter the graph view alone. */
 export const primaryAssetsListSearchSchema = z.object({
   search: urlSearchText,
   businessFunction: urlSearchText,
@@ -22,4 +28,6 @@ export const primaryAssetsListSearchSchema = z.object({
   // Which types the links carry is resolved by `resolveOptionFilter`.
   resourceType: z.union([z.literal(ANY_RESOURCE_TYPE), z.literal(NO_RESOURCE_TYPE), z.uuid()]).catch(ANY_RESOURCE_TYPE).default(ANY_RESOURCE_TYPE),
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
+  requirements: urlBoolean(false),
+  hiddenCriteria: z.array(z.enum(REQUIREMENT_CRITERIA)).catch([]).default([]),
 });

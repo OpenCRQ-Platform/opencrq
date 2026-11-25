@@ -264,6 +264,10 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths })}
             resourceType={filters.resourceType}
             onResourceTypeChange={(resourceType) => setFilters({ resourceType })}
+            requirementsLayer={filters.requirements}
+            onRequirementsLayerChange={(requirements) => setFilters({ requirements })}
+            hiddenCriteria={filters.hiddenCriteria}
+            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
           />
         </div>
       ) : (

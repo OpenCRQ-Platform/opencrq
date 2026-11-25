@@ -1266,6 +1266,9 @@ msgstr "{removed, plural, one {−# removed} other {−# removed}}"
 msgid "{removedCount, plural, one {# asset removed} other {# assets removed}}"
 msgstr "{removedCount, plural, one {# asset removed} other {# assets removed}}"
 
+msgid "{requirement} covers {asset}: {targeting}."
+msgstr "{requirement} covers {asset}: {targeting}."
+
 #. js-lingui-explicit-id
 msgid "{requirement}, owed to {party}"
 msgstr "{requirement}, owed to {party}"
@@ -3354,6 +3357,9 @@ msgstr "Bridges IoT or OT devices to a network"
 msgid "Broad"
 msgstr "Broad"
 
+msgid "Broken"
+msgstr "Broken"
+
 msgctxt "a requirement"
 msgid "Broken"
 msgstr "Broken"
@@ -3363,6 +3369,12 @@ msgstr "Broken by"
 
 msgid "Broken by {scenarios}"
 msgstr "Broken by {scenarios}"
+
+msgid "Broken by a scenario of the scope"
+msgstr "Broken by a scenario of the scope"
+
+msgid "Broken by at least one scenario"
+msgstr "Broken by at least one scenario"
 
 msgid "Broken by at least one scenario of the risk scope"
 msgstr "Broken by at least one scenario of the risk scope"
@@ -4311,6 +4323,12 @@ msgstr "Covered · lowered by the tests"
 msgid "Covered by controls"
 msgstr "Covered by controls"
 
+msgid "covers"
+msgstr "covers"
+
+msgid "Covers {covers}"
+msgstr "Covers {covers}"
+
 msgid "Create"
 msgstr "Create"
 
@@ -4979,6 +4997,12 @@ msgstr "Diminishing returns factor (γ)"
 
 msgid "Direct"
 msgstr "Direct"
+
+msgid "Directly"
+msgstr "Directly"
+
+msgid "Directly and through {resources}"
+msgstr "Directly and through {resources}"
 
 msgid "Directory"
 msgstr "Directory"
@@ -10790,6 +10814,9 @@ msgstr "Requirement"
 msgid "Requirement {code}"
 msgstr "Requirement {code}"
 
+msgid "Requirement {name}, owed to {interestedParty}"
+msgstr "Requirement {name}, owed to {interestedParty}"
+
 msgid "Requirement {name}, owed to {party}"
 msgstr "Requirement {name}, owed to {party}"
 
@@ -10799,11 +10826,17 @@ msgstr "Requirement created successfully."
 msgid "Requirement deleted successfully."
 msgstr "Requirement deleted successfully."
 
+msgid "Requirement on a primary asset"
+msgstr "Requirement on a primary asset"
+
 msgid "Requirement updated successfully."
 msgstr "Requirement updated successfully."
 
 msgid "Requirements"
 msgstr "Requirements"
+
+msgid "Requirements at stake"
+msgstr "Requirements at stake"
 
 msgid "Reset"
 msgstr "Reset"
@@ -11790,6 +11823,9 @@ msgstr "Selected primary asset"
 msgid "Selected requirement"
 msgstr "Selected requirement"
 
+msgid "Selected requirement link"
+msgstr "Selected requirement link"
+
 #. js-lingui-explicit-id
 msgid "Selects by {keys}, and names no type."
 msgstr "Selects by {keys}, and names no type."
@@ -12653,14 +12689,26 @@ msgstr "Target coverage for {controlName}"
 msgid "Target strength for {controlName}"
 msgstr "Target strength for {controlName}"
 
+msgid "Targeted"
+msgstr "Targeted"
+
 msgid "Targeted countries"
 msgstr "Targeted countries"
 
 msgid "Targeted CVEs"
 msgstr "Targeted CVEs"
 
+msgid "Targeted directly"
+msgstr "Targeted directly"
+
+msgid "Targeted directly and through {resources}"
+msgstr "Targeted directly and through {resources}"
+
 msgid "Targeted sectors"
 msgstr "Targeted sectors"
+
+msgid "Targeted through {resources}"
+msgstr "Targeted through {resources}"
 
 msgid "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 msgstr "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
@@ -14200,6 +14248,12 @@ msgstr "Threshold applied"
 
 msgid "Through XTM One"
 msgstr "Through XTM One"
+msgid "Through {asset}"
+msgstr "Through {asset}"
+
+msgid "Through {resources}"
+msgstr "Through {resources}"
+
 msgid "Tick at least one criterion"
 msgstr "Tick at least one criterion"
 

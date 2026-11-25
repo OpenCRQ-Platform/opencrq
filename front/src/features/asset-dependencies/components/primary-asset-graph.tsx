@@ -3,8 +3,16 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
-import type { PrimaryGraphEdge, PrimaryGraphLink, PrimaryGraphModel, PrimaryGraphNode } from '../primary-asset-graph-utils';
+import type {
+  PrimaryGraphEdge,
+  PrimaryGraphLink,
+  PrimaryGraphModel,
+  PrimaryGraphNode,
+  RequirementGraphLink,
+  RequirementGraphNode,
+} from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
+import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph } from '../../../components/shared/column-graph';
 import { boxesClearOfEachOther, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
@@ -18,20 +26,28 @@ import {
   paintHalo,
   paintNodeCaption,
   readCanvasColor,
+  SUBLABEL_TEXT,
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { criticalityRingProperty, focusOnNode, ringAlpha } from '../dependency-graph-utils';
-import { paintGlyph, PRIMARY_ASSET_GLYPH } from '../dependency-graph-painter';
+import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { edgeStrength } from '../primary-asset-graph-utils';
+import { edgeStrength, graphFocusLinks } from '../primary-asset-graph-utils';
+import { criteriaText, criterionInitial, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
 const HALF_SIZE = 23;
 const CORNER = 9;
 /** Sized for a node and its two caption lines. */
 const COLUMN_GAP = 110;
+/** A requirement adds a line of criteria under its two caption lines. */
+const LAYER_COLUMN_GAP = 140;
+const BROKEN_RING_GAP = 3;
+const BROKEN_RING_WIDTH = 2;
+const CRITERION_BOX = 14;
+const CRITERION_GAP = 3;
 /**
  * Below this zoom a caption, which stops shrinking at `MIN_TEXT_SCALE`, runs into the next one of its
  * column: names are then left to the tooltip and the selection.
@@ -52,6 +68,19 @@ const PILL_TEXT_PX = 10;
 const PILL_HEIGHT_PX = 18;
 const PILL_PADDING_PX = 8;
 const PILL_GAP_PX = 4;
+
+/**
+ * The palette step of a requirement's ink, by theme: no semantic token names a hue apart from the
+ * dependency links and the levels, and this one reads on both surfaces.
+ */
+export const REQUIREMENT_INK_PROPERTY = { light: '--fds-purple-500', dark: '--fds-purple-300' } as const;
+const REQUIREMENT_INK_FALLBACK = { light: '#651fe5', dark: '#a47af0' } as const;
+
+type GraphNode = PrimaryGraphNode | RequirementGraphNode;
+type GraphLink = PrimaryGraphEdge | RequirementGraphLink;
+
+const isRequirementNode = (node: GraphNode): node is RequirementGraphNode => 'requirement' in node;
+const isRequirementLink = (link: GraphLink): link is RequirementGraphLink => 'requirementId' in link;
 
 interface PrimaryAssetGraphProps {
   model: PrimaryGraphModel,
@@ -76,23 +105,21 @@ export const resourceTypeLabel = (link: Pick<PrimaryGraphLink, 'dependencyResour
 const graphSignature = (model: PrimaryGraphModel): string => [
   ...model.nodes.map((node) => [node.id, node.level, node.asset.name, node.overallLevel ?? '', node.outsideFilters].join(':')),
   ...model.edges.map((edge) => [edge.id, ...edge.links.map((link) => `${link.id}:${link.strength}:${link.dependencyResourceTypeName ?? ''}`)].join(':')),
+  ...model.requirements.map((node) => [node.id, node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
+  ...model.requirementLinks.map((link) => [link.id, link.direct, ...link.resources.map((resource) => resource.id)].join(':')),
 ].sort().join('|');
 
-const shapeSignature = (model: PrimaryGraphModel): string =>
-  `${model.nodes.map((node) => node.id).sort().join()}|${model.edges.map((edge) => edge.id).sort().join()}`;
+const shapeSignature = (model: PrimaryGraphModel): string => [
+  [...model.nodes, ...model.requirements].map((node) => node.id).sort().join(),
+  [...model.edges, ...model.requirementLinks].map((edge) => edge.id).sort().join(),
+].join('|');
 
-/** One entry per stored link, so a mutual dependency is walked both ways. */
-const focusLinks = (model: PrimaryGraphModel) => model.edges.flatMap((edge) => edge.links.map((link) => ({
-  id: link.id,
-  source: link.dependentAssetId,
-  target: link.providerAssetId,
-})));
+const isMutual = (edge: GraphLink): boolean => !isRequirementLink(edge) && edge.links.length > 1;
 
-const isMutual = (edge: PrimaryGraphEdge): boolean => edge.links.length > 1;
+const lineOf = (curve: Curve, edge: GraphLink): Curve => trimCurve(curve, ARROW_LENGTH, isMutual(edge) ? ARROW_LENGTH : 0);
 
-const lineOf = (curve: Curve, edge: PrimaryGraphEdge): Curve => trimCurve(curve, ARROW_LENGTH, isMutual(edge) ? ARROW_LENGTH : 0);
-
-const nameIn = (model: PrimaryGraphModel, id: string): string => model.nodes.find((node) => node.id === id)?.asset.name ?? '';
+const nameIn = (model: PrimaryGraphModel, id: string): string =>
+  model.nodes.find((node) => node.id === id)?.asset.name ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
 
 /** A canvas has no nodes to focus, so the same selection is offered from a list only a keyboard or a reader reaches. */
 const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode): string => {
@@ -114,6 +141,17 @@ const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode): string 
   return `${said.join('. ')}.`;
 };
 
+const requirementSentence = (model: PrimaryGraphModel, node: RequirementGraphNode): string => {
+  const { name, interestedParty } = node.requirement;
+  const criteria = criteriaText(node.criteria);
+  const covers = model.requirementLinks.filter((link) => link.requirementId === node.id).map((link) => nameIn(model, link.target)).join(', ');
+  const said = [t`Requirement ${name}, owed to ${interestedParty}`, t`Protects ${criteria}`, t`Covers ${covers}`];
+  if (node.broken) {
+    said.push(t`Broken by at least one scenario`);
+  }
+  return `${said.join('. ')}.`;
+};
+
 const edgeSentence = (model: PrimaryGraphModel, edge: PrimaryGraphEdge): string => edge.links.map((link) => {
   const dependent = nameIn(model, link.dependentAssetId);
   const provider = nameIn(model, link.providerAssetId);
@@ -121,6 +159,13 @@ const edgeSentence = (model: PrimaryGraphModel, edge: PrimaryGraphEdge): string 
   const resource = resourceTypeLabel(link);
   return t`${dependent} depends on ${provider}: ${strength}, runs through ${resource}.`;
 }).join(' ');
+
+const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGraphLink): string => {
+  const requirement = nameIn(model, link.source);
+  const asset = nameIn(model, link.target);
+  const targeting = targetingText(link);
+  return t`${requirement} covers ${asset}: ${targeting}.`;
+};
 
 export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   model,
@@ -132,7 +177,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   height,
 }) => {
   const { effectiveTheme } = useTheme();
-  const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
+  const nodes: Array<GraphNode> = [...model.requirements, ...model.nodes];
+  const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks];
+  const nodeIds = new Set(nodes.map((node) => node.id));
 
   const palette = {
     surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
@@ -142,6 +189,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     edge: readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8'),
     unknown: readCanvasColor('--fds-color-feedback-neutral-primary', '#7a7c85'),
     border: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
+    requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY[effectiveTheme], REQUIREMENT_INK_FALLBACK[effectiveTheme]),
+    broken: readCanvasColor('--fds-color-feedback-error-primary', '#e51e10'),
     level: {
       very_high: readCanvasColor(overallLevelColorProperty('very_high'), '#e51e10'),
       high: readCanvasColor(overallLevelColorProperty('high'), '#e6700f'),
@@ -153,38 +202,29 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
-  const selectedEdge = selection?.kind === 'edge' ? model.edges.find((edge) => edge.id === selection.id) : undefined;
-  const focus = selectedNodeId !== null && nodesById.has(selectedNodeId) ? focusOnNode({ links: focusLinks(model) }, selectedNodeId) : null;
+  const selectedEdge = selection?.kind === 'edge' ? links.find((edge) => edge.id === selection.id) : undefined;
+  const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(model) }, selectedNodeId) : null;
 
-  const nodeAlpha = (node: PrimaryGraphNode): number => {
-    const base = node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
+  const nodeAlpha = (node: GraphNode): number => {
+    const base = !isRequirementNode(node) && node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
     if (selectedEdge !== undefined) {
       return node.id === selectedEdge.source || node.id === selectedEdge.target ? base : ringAlpha(undefined);
     }
     return focus === null ? base : Math.min(base, ringAlpha(focus.nodeRings.get(node.id)));
   };
 
-  const edgeAlpha = (edge: PrimaryGraphEdge): number => {
+  const edgeAlpha = (edge: GraphLink): number => {
     if (selectedEdge !== undefined) {
       return selectedEdge.id === edge.id ? 1 : ringAlpha(undefined);
     }
     if (focus === null) {
       return 1;
     }
-    const reached = edge.links.some((link) => focus.linkRings.has(link.id));
+    const reached = isRequirementLink(edge) ? focus.linkRings.has(edge.id) : edge.links.some((link) => focus.linkRings.has(link.id));
     return ringAlpha(reached ? 1 : undefined);
   };
 
-  const paintNode = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
-    const x = node.x ?? 0;
-    const y = node.y ?? 0;
-    const selected = selectedNodeId === node.id;
-    const ink = levelInk(node.overallLevel);
-    ctx.save();
-    ctx.globalAlpha = nodeAlpha(node);
-    if (selected) {
-      paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
-    }
+  const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, ink: string, outline = ink): void => {
     const opacity = ctx.globalAlpha;
     ctx.beginPath();
     ctx.roundRect(x - HALF_SIZE, y - HALF_SIZE, HALF_SIZE * 2, HALF_SIZE * 2, CORNER);
@@ -195,8 +235,90 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.fill();
     ctx.globalAlpha = opacity;
     ctx.lineWidth = 2;
-    ctx.strokeStyle = ink;
+    ctx.strokeStyle = outline;
     ctx.stroke();
+  };
+
+  const paintCriteria = (ctx: CanvasRenderingContext2D, x: number, top: number, unit: number, node: RequirementGraphNode): void => {
+    const box = CRITERION_BOX * unit;
+    const gap = CRITERION_GAP * unit;
+    const left = x - (REQUIREMENT_CRITERIA.length * box + (REQUIREMENT_CRITERIA.length - 1) * gap) / 2;
+    const opacity = ctx.globalAlpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `600 ${SUBLABEL_TEXT * unit}px sans-serif`;
+    REQUIREMENT_CRITERIA.forEach((criterion, index) => {
+      const boxX = left + index * (box + gap);
+      const on = node.criteria.includes(criterion);
+      ctx.beginPath();
+      ctx.roundRect(boxX, top, box, box, 3 * unit);
+      if (on) {
+        ctx.fillStyle = palette.requirement;
+        ctx.globalAlpha = opacity * 0.3;
+        ctx.fill();
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = palette.label;
+      } else {
+        ctx.lineWidth = unit;
+        ctx.strokeStyle = palette.border;
+        ctx.stroke();
+        ctx.fillStyle = palette.secondary;
+      }
+      ctx.fillText(criterionInitial(criterion), boxX + box / 2, top + box / 2 + unit / 2);
+    });
+  };
+
+  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    const selected = selectedNodeId === node.id;
+    ctx.save();
+    ctx.globalAlpha = nodeAlpha(node);
+    if (selected) {
+      paintHalo(ctx, x, y, HALF_SIZE + (node.broken ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0), CORNER, {
+        color: palette.accent,
+        alpha: HALO_ALPHA[effectiveTheme],
+      });
+    }
+    paintSquare(ctx, x, y, palette.requirement, node.broken ? palette.broken : palette.requirement);
+    if (node.broken) {
+      const outer = HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH / 2;
+      ctx.beginPath();
+      ctx.roundRect(x - outer, y - outer, outer * 2, outer * 2, CORNER + BROKEN_RING_GAP);
+      ctx.lineWidth = BROKEN_RING_WIDTH;
+      ctx.strokeStyle = palette.broken;
+      ctx.stroke();
+    }
+    paintGlyph(ctx, REQUIREMENT_GLYPH, x, y, GLYPH_SIZE, palette.requirement);
+
+    if (selected || globalScale >= NAME_MIN_SCALE) {
+      const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+      const captionTop = y + HALF_SIZE + 7 + (node.broken ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0);
+      const typeTop = paintNodeCaption(ctx, x, captionTop, unit, {
+        name: node.requirement.name,
+        weight: selected ? '600' : '500',
+        nameInk: selected ? palette.surface : palette.label,
+        highlight: selected ? palette.accent : null,
+        type: node.requirement.interestedParty,
+        typeInk: palette.secondary,
+      });
+      paintCriteria(ctx, x, (typeTop ?? captionTop) + (SUBLABEL_TEXT + 4) * unit, unit, node);
+    }
+    ctx.restore();
+  };
+
+  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    const selected = selectedNodeId === node.id;
+    const ink = levelInk(node.overallLevel);
+    ctx.save();
+    ctx.globalAlpha = nodeAlpha(node);
+    if (selected) {
+      paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+    }
+    paintSquare(ctx, x, y, ink);
     paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2, ink);
 
     if (selected || globalScale >= NAME_MIN_SCALE) {
@@ -213,12 +335,24 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.restore();
   };
 
-  const paintLink = (edge: PrimaryGraphEdge, curve: Curve, ctx: CanvasRenderingContext2D): void => {
-    const strength = edgeStrength(edge);
+  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    if (isRequirementNode(node)) {
+      paintRequirement(node, ctx, globalScale);
+    } else {
+      paintAsset(node, ctx, globalScale);
+    }
+  };
+
+  const paintLink = (edge: GraphLink, curve: Curve, ctx: CanvasRenderingContext2D): void => {
     const line = lineOf(curve, edge);
+    const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge) * STRENGTH_INK_ALPHA[strength];
-    ctx.strokeStyle = strength === 'unknown' ? palette.unknown : palette.edge;
+    ctx.globalAlpha = edgeAlpha(edge) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
+    if (strength === null) {
+      ctx.strokeStyle = palette.requirement;
+    } else {
+      ctx.strokeStyle = strength === 'unknown' ? palette.unknown : palette.edge;
+    }
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = selectedEdge?.id === edge.id ? SELECTED_LINK_WIDTH : LINK_WIDTH;
     if (strength === 'unknown') {
@@ -236,6 +370,14 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.restore();
   };
 
+  /** A requirement aimed at the asset itself has nothing to say on its link. */
+  const pillText = (edge: GraphLink): string | null => {
+    if (isRequirementLink(edge)) {
+      return edge.resources.length === 0 ? null : resourcesText(edge.resources);
+    }
+    return [...new Set(edge.links.map(resourceTypeLabel))].join(', ');
+  };
+
   /**
    * The resource types are named on the links of the selection only: written on every line of a
    * graph this size, they would cover it. A pill touching one already placed is left out.
@@ -243,7 +385,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const paintPills = (
     ctx: CanvasRenderingContext2D,
     globalScale: number,
-    view: ColumnGraphView<PrimaryGraphNode, PrimaryGraphEdge>,
+    view: ColumnGraphView<GraphNode, GraphLink>,
   ): Array<ColumnGraphLinkTarget> => {
     if (selectedNodeId === null && selectedEdge === undefined) {
       return [];
@@ -256,10 +398,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const touches = selectedEdge === undefined
         ? edge.source === selectedNodeId || edge.target === selectedNodeId
         : selectedEdge.id === edge.id;
-      if (curve === null || !touches) {
+      const text = pillText(edge);
+      if (curve === null || !touches || text === null) {
         continue;
       }
-      const text = [...new Set(edge.links.map(resourceTypeLabel))].join(', ');
       const box: Box = {
         ...curveMidpoint(lineOf(curve, edge)),
         halfWidth: (ctx.measureText(text).width + PILL_PADDING_PX * 2 * screenPx) / 2,
@@ -293,29 +435,29 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     return placed.map(({ linkId, box }) => ({ linkId, box }));
   };
 
-  const activate = (node: PrimaryGraphNode | undefined): void => {
+  const activate = (node: GraphNode | undefined): void => {
     onSelect(node === undefined || selectedNodeId === node.id ? null : { kind: 'node', id: node.id });
   };
 
-  const activateEdge = (edge: PrimaryGraphEdge): void => {
+  const activateEdge = (edge: GraphLink): void => {
     onSelect(selectedEdge?.id === edge.id ? null : { kind: 'edge', id: edge.id });
   };
 
   return (
     <ColumnGraph
-      nodes={model.nodes}
-      links={model.edges}
+      nodes={nodes}
+      links={links}
       signature={graphSignature(model)}
       shapeSignature={shapeSignature(model)}
-      columnGap={COLUMN_GAP}
-      nodeReach={() => HALF_SIZE}
+      columnGap={model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP}
+      nodeReach={(node) => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE)}
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={paintPills}
       isSelectableLink={() => true}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeTooltip={(node) => node.asset.name}
+      nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
       followedNodeId={selectedNodeId}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
@@ -324,6 +466,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       accessibleLabel={t`Graph of the dependencies between primary assets`}
       accessibleItems={(
         <>
+          {model.requirements.map((node) => (
+            <li key={node.id}>
+              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)}>
+                {requirementSentence(model, node)}
+              </button>
+            </li>
+          ))}
           {model.nodes.map((node) => (
             <li key={node.id}>
               <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)}>
@@ -335,6 +484,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
             <li key={edge.id}>
               <button type="button" aria-pressed={selectedEdge?.id === edge.id} onClick={() => activateEdge(edge)}>
                 {edgeSentence(model, edge)}
+              </button>
+            </li>
+          ))}
+          {model.requirementLinks.map((link) => (
+            <li key={link.id}>
+              <button type="button" aria-pressed={selectedEdge?.id === link.id} onClick={() => activateEdge(link)}>
+                {requirementLinkSentence(model, link)}
               </button>
             </li>
           ))}
