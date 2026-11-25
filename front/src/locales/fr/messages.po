@@ -5431,10 +5431,11 @@ msgstr "Preuves Drata"
 msgid "Drata maps no control to this requirement."
 msgstr "Drata n'associe aucun contrôle à cette exigence."
 
-msgid "Draw one more level"
-msgstr "Dessiner un niveau de plus"
 msgid "Draw dependencies"
 msgstr "Tracer des dépendances"
+
+msgid "Draw one more level"
+msgstr "Dessiner un niveau de plus"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Détermine chaque inducteur de perte indexé sur le chiffre d'affaires. La tranche de chiffre d'affaires du périmètre de risque est dérivée de ce montant."

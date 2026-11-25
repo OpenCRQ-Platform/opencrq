@@ -5431,10 +5431,11 @@ msgstr "Drata evidence"
 msgid "Drata maps no control to this requirement."
 msgstr "Drata maps no control to this requirement."
 
-msgid "Draw one more level"
-msgstr "Draw one more level"
 msgid "Draw dependencies"
 msgstr "Draw dependencies"
+
+msgid "Draw one more level"
+msgstr "Draw one more level"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
