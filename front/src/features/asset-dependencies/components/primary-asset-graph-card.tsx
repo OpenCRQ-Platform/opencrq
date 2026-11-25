@@ -25,6 +25,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, criterionCounts, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
+import { setBlastThreshold } from '../blast-radius-threshold';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
@@ -246,9 +247,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
 
-  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => onHiddenStrengthsChange(hidden.has(strength)
-    ? hiddenStrengths.filter((candidate) => candidate !== strength)
-    : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate)));
+  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
+    const nextHidden = hidden.has(strength)
+      ? hiddenStrengths.filter((candidate) => candidate !== strength)
+      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate));
+    onHiddenStrengthsChange(nextHidden);
+    setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !nextHidden.includes(candidate)));
+  };
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hiddenCriterionSet.has(criterion)
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
@@ -468,8 +473,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           centreId={centre.id}
           organizationId={organizationId}
           onCentreChange={selectNode}
-          shown={PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hidden.has(strength))}
-          onShownChange={(shown) => onHiddenStrengthsChange(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !shown.includes(strength)))}
         />
       </div>
     );

@@ -8,6 +8,7 @@ import { Repeat } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTenant } from '../../../providers/tenant-provider';
+import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
 import { blastRadius, blastWalk, compareFallen, radialLayout } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -26,7 +27,6 @@ const RING_GAP = 190;
 /** Along a ring, between two neighbours: a node and a short name beside it. */
 const MIN_ARC = 80;
 const MAX_RING_GAP = 380;
-const SHOWN_BY_DEFAULT: ReadonlyArray<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 
@@ -39,9 +39,6 @@ interface BlastRadiusCardProps {
   directPrimaryAssetIds?: ReadonlyArray<string>,
   /** The roles of those links, which stand in for their strength. */
   directRoles?: ReadonlyMap<string, ReadonlyArray<SupportToPrimaryLinkRole>>,
-  /** The strengths shown, shared with the columns layout of the same page; held here when left out. */
-  shown?: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
-  onShownChange?: (shown: Array<PrimaryToPrimaryLinkStrength>) => void,
   /** Offered from the selected asset, to look at its own blast radius; left out where the centre is the page's asset. */
   onCentreChange?: (assetId: string) => void,
 }
@@ -53,16 +50,13 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   centreName: givenCentreName,
   directPrimaryAssetIds,
   directRoles,
-  shown: givenShown,
-  onShownChange,
   onCentreChange,
 }) => {
   const chain = usePrimaryAssetChain(organizationId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
-  const [ownShown, setOwnShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(SHOWN_BY_DEFAULT);
-  const shown = givenShown ?? ownShown;
-  const setShown = (next: Array<PrimaryToPrimaryLinkStrength>): void => (onShownChange === undefined ? setOwnShown(next) : onShownChange(next));
+  const shown = useBlastThreshold();
+  const setShown = setBlastThreshold;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);

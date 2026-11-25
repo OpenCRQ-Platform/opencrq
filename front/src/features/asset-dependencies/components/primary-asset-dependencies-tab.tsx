@@ -17,6 +17,7 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
+import { setBlastThreshold } from '../blast-radius-threshold';
 import { LinkRoleFilter } from './link-role-filter';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
@@ -85,11 +86,13 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   );
   const strengthCounts = built === null ? null : primaryLinkStrengthCounts(built);
   const hasPrimaryLinks = strengthCounts !== null && Object.values(strengthCounts).some((count) => count > 0);
-  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => setFilters({
-    hiddenStrengths: hiddenStrengths.includes(strength)
+  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
+    const hidden = hiddenStrengths.includes(strength)
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
-      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate)),
-  });
+      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate));
+    setFilters({ hiddenStrengths: hidden });
+    setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !hidden.includes(candidate)));
+  };
   // eslint-disable-next-line no-restricted-syntax -- a new object each render would lay the graph out again.
   const grouping = useMemo(
     () => ({ anchorId: primaryAssetId, byRole: role === ANY_LINK_ROLE, expanded: expandedGroups, onExpandedChange: setExpandedGroups }),
@@ -142,8 +145,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <BlastRadiusCard
           centreId={primaryAssetId}
           organizationId={organizationId}
-          shown={PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hiddenStrengths.includes(strength))}
-          onShownChange={(shown) => setFilters({ hiddenStrengths: PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !shown.includes(strength)) })}
         />
       )}
       {view === 'graph' && layout === 'columns' && (isError || isPrimaryLinkGraphError) && (
