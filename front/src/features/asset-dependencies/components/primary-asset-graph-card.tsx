@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
-import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
+import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { ColumnGraphToolbarSlots, ColumnGraphViews } from '../../../components/shared/column-graph-toolbar';
@@ -28,7 +28,7 @@ import { securityCriterionLabel } from '../../primary-assets/primary-asset-field
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
-import { buildPrimaryAssetGraph, criterionCounts, fadedIdsOfPrimary, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
 import { useBlastThreshold } from '../blast-radius-threshold';
@@ -193,6 +193,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     keptSelections.set(graphKey, next);
     setSelectionState(next);
   };
+  const [fadedCategories, setFadedCategories] = useState<ReadonlySet<PrimaryNodeCategory>>(new Set());
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
@@ -270,7 +271,22 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const drawnModel = hidden.size === 0
     ? model
     : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
-  const fadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
+  const strengthFadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
+  const categoryFaded = fadedCategories.size === 0 ? undefined : categoryFadedIds(drawnModel, fadedCategories);
+  const fadedIds = categoryFaded === undefined ? strengthFadedIds : new Set([...(strengthFadedIds ?? []), ...categoryFaded]);
+  const categoryTotals = categoryCounts(drawnModel);
+  const toggleCategory = (category: PrimaryNodeCategory): void => {
+    const next = new Set(fadedCategories);
+    if (!next.delete(category)) {
+      next.add(category);
+    }
+    setFadedCategories(next);
+  };
+  const categoryRow = (category: PrimaryNodeCategory): { count: number, faded: boolean, onToggleFaded: () => void } => ({
+    count: categoryTotals.get(category) ?? 0,
+    faded: fadedCategories.has(category),
+    onToggleFaded: () => toggleCategory(category),
+  });
   const { shown: threshold, setShown: setThreshold } = useBlastThreshold();
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
@@ -445,6 +461,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             id: level ?? 'none',
             label: overallLevelLabel(level),
             swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ backgroundColor: `var(${overallLevelColorProperty(level)})` }} />,
+            ...categoryRow(levelCategory(level)),
           })),
           ...(threshold.length === 0
             ? []
@@ -471,11 +488,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
               id: 'requirement',
               label: t`Requirement`,
               swatch: <span aria-hidden className="size-2.5 rounded-[3px] border" style={{ borderColor: requirementInk }} />,
+              ...categoryRow('requirement'),
             },
             {
               id: 'broken',
               label: t`Broken by a scenario of the scope`,
               swatch: <span aria-hidden className="size-2.5 rounded-[3px] border outline outline-1 outline-offset-1" style={{ borderColor: BROKEN_INK, outlineColor: BROKEN_INK }} />,
+              ...categoryRow('broken'),
             },
           ],
         }]),

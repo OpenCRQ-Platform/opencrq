@@ -37,6 +37,8 @@ export interface ToolbarAction {
   label: string,
   icon: ReactNode,
   shortcut?: GraphShortcut,
+  /** A line under the label in its hint, for what the label leaves out. */
+  note?: string,
   /** Set for a toggle: whether it is on. */
   pressed?: boolean,
   /** Why the action does nothing now: the button keeps its tab stop and says it in its hint. */
@@ -140,7 +142,7 @@ const ToolbarButton = ({ action }: { action: ToolbarAction }): ReactElement => {
     />
   );
   return (
-    <ToolHint label={action.label} shortcut={action.shortcut} reason={action.disabledReason}>
+    <ToolHint label={action.label} shortcut={action.shortcut} note={action.note} reason={action.disabledReason}>
       {action.menu === undefined
         ? button
         : (

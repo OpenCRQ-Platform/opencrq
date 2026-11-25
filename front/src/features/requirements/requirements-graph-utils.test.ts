@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, GraphRequirementAsset } from './requirements-graph-utils';
 import {
   assetNodeId,
+  brokenFadedIds,
   buildRequirementsGraph,
   criterionCounts,
   filterByCriteria,
@@ -97,6 +98,16 @@ describe('buildRequirementsGraph', () => {
   it('should draw a targeted resource no asset carries, without links', () => {
     const unused = buildRequirementsGraph([requirement('sla', { protectsAvailability: true, businessValueCategories: [services] })], assets, new Map());
     expect(unused.nodes.map((node) => node.id)).toEqual([requirementNodeId('sla'), resourceNodeId(services.id)]);
+  });
+});
+
+describe('brokenFadedIds', () => {
+  it('should hold the broken requirements and the links leaving them, nothing else', () => {
+    expect([...brokenFadedIds(model)].sort()).toEqual([`gdpr>${personalData.id}`, requirementNodeId('gdpr')]);
+  });
+
+  it('should be empty with no broken requirement', () => {
+    expect(brokenFadedIds(buildRequirementsGraph([gdpr], assets, new Map())).size).toBe(0);
   });
 });
 

@@ -2,7 +2,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle } fro
 import { t } from '@lingui/core/macro';
 import type { ReactElement, ReactNode } from 'react';
 import type { GraphShortcut } from './column-graph-keyboard';
-import { shortcutKeys } from './column-graph-keyboard';
+import { shortcutKeys, wheelZoomKeys } from './column-graph-keyboard';
 import { TooltipHint } from './tooltip-hint';
 
 /** What each shortcut does, in the order the dialog lists them. */
@@ -39,9 +39,11 @@ interface ShortcutsDialogProps {
   onOpenChange: (open: boolean) => void,
   /** The shortcuts this graph answers; the others are left out of the list. */
   available: ReadonlySet<GraphShortcut>,
+  /** Whether the wheel zooms without a modifier. */
+  isFullScreen: boolean,
 }
 
-export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDialogProps): ReactElement => (
+export const ShortcutsDialog = ({ open, onOpenChange, available, isFullScreen }: ShortcutsDialogProps): ReactElement => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent size="sm">
       <DialogTitle>{t`Keyboard shortcuts`}</DialogTitle>
@@ -56,6 +58,10 @@ export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDial
               <dd className="text-content-compact text-default-primary">{label}</dd>
             </div>
           ))}
+          <div className="contents">
+            <dt><KeyCaps keys={wheelZoomKeys(isFullScreen)} /></dt>
+            <dd className="text-content-compact text-default-primary">{t`Zoom the graph`}</dd>
+          </div>
         </dl>
       </DialogBody>
     </DialogContent>
@@ -65,13 +71,15 @@ export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDial
 interface ToolHintProps {
   label: string,
   shortcut?: GraphShortcut,
+  /** What the label leaves out, on a line of its own. */
+  note?: string,
   /** Why the tool does nothing now; the control then keeps its tab stop and its hint, `aria-disabled` rather than disabled. */
   reason?: string,
   children: ReactNode,
 }
 
 /** A tool's name, its key and, when it is off, why: inside a `TooltipHintProvider`. */
-export const ToolHint = ({ label, shortcut, reason, children }: ToolHintProps): ReactElement => (
+export const ToolHint = ({ label, shortcut, note, reason, children }: ToolHintProps): ReactElement => (
   <TooltipHint
     keepOpenOnPress={reason !== undefined}
     hint={(
@@ -80,6 +88,7 @@ export const ToolHint = ({ label, shortcut, reason, children }: ToolHintProps): 
           {label}
           {shortcut !== undefined && <KeyCaps keys={shortcutKeys(shortcut)} />}
         </span>
+        {note !== undefined && <span className="text-default-secondary">{note}</span>}
         {reason !== undefined && <span className="text-default-secondary">{reason}</span>}
       </span>
     )}

@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { listIndexAfter, shortcutKeys, shortcutOf, toolbarIndexAfter, toolbarTabStop } from './column-graph-keyboard';
+import { listIndexAfter, shortcutKeys, shortcutOf, toolbarIndexAfter, toolbarTabStop, wheelZoomKeys } from './column-graph-keyboard';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -92,5 +92,16 @@ describe('toolbarTabStop', () => {
   it('leaves the stops alone when no control is reachable', () => {
     expect(toolbarTabStop(0, 0)).toBeNull();
     expect(toolbarTabStop(-1, 0)).toBeNull();
+  });
+});
+
+describe('wheelZoomKeys', () => {
+  it('is the wheel alone in full screen', () => {
+    expect(wheelZoomKeys(true, false)).toEqual(['Wheel']);
+  });
+
+  it('asks for the modifier of the keyboard out of full screen', () => {
+    expect(wheelZoomKeys(false, true)).toEqual(['⌘', 'Wheel']);
+    expect(wheelZoomKeys(false, false)).toEqual(['Ctrl', 'Wheel']);
   });
 });

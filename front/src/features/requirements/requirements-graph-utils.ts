@@ -137,6 +137,17 @@ export const buildRequirementsGraph = (
   };
 };
 
+/** The broken requirements, and every link touching one: what the legend fades with the broken row. */
+export const brokenFadedIds = (model: RequirementsGraphModel): Set<string> => {
+  const ids = new Set(model.nodes.filter(isBroken).map((node) => node.id));
+  for (const edge of model.edges) {
+    if (ids.has(edge.source) || ids.has(edge.target)) {
+      ids.add(edge.id);
+    }
+  }
+  return ids;
+};
+
 export interface RequirementsGraphFocus {
   nodeIds: Set<string>,
   edgeIds: Set<string>,

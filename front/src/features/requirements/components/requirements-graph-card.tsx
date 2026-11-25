@@ -14,7 +14,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { cn } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria } from '../requirements-graph-utils';
+import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { RequirementPanel } from './requirement-panel';
@@ -77,6 +77,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [brokenFaded, setBrokenFaded] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const navigate = useNavigate();
@@ -157,6 +158,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const hidden = new Set(hiddenCriteria);
   const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []));
   const selected = model.nodes.find((node) => node.id === selectedId);
+  const brokenCount = model.nodes.filter(isBroken).length;
+  const fadedIds = brokenFaded ? brokenFadedIds(model) : undefined;
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hidden.has(criterion)
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
@@ -189,6 +192,9 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             id: 'broken',
             label: t`Broken by at least one scenario of the risk scope`,
             swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ border: `2px solid var(${BROKEN_INK_PROPERTY})` }} />,
+            count: brokenCount,
+            faded: brokenFaded,
+            onToggleFaded: () => setBrokenFaded(!brokenFaded),
           },
           { id: 'untargeted', label: t`Primary assets targeted by no requirement are not drawn.` },
         ],
@@ -235,6 +241,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           }}
           height={isFullScreen ? undefined : graphHeight}
           nodeActions={nodeActions}
+          fadedIds={fadedIds}
           toolbar={{ legend }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />

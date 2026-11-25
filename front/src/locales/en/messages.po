@@ -15973,6 +15973,9 @@ msgstr "What you protect"
 msgid "What your research and development, and any proprietary or strategic information, is worth to a competitor."
 msgstr "What your research and development, and any proprietary or strategic information, is worth to a competitor."
 
+msgid "Wheel"
+msgstr "Wheel"
+
 msgid "When several controls defend the same technique, their protection is combined with diminishing returns: the strongest control counts fully, each additional one is discounted by this factor (γ). This prevents stacking many controls from mechanically driving resistance to 100%."
 msgstr "When several controls defend the same technique, their protection is combined with diminishing returns: the strongest control counts fully, each additional one is discounted by this factor (γ). This prevents stacking many controls from mechanically driving resistance to 100%."
 
@@ -16354,3 +16357,6 @@ msgstr "Zoom in"
 
 msgid "Zoom out"
 msgstr "Zoom out"
+
+msgid "Zoom the graph"
+msgstr "Zoom the graph"

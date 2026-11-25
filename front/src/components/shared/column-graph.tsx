@@ -25,7 +25,7 @@ import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSigna
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
-import { useStoredLegendVisible } from './use-stored-legend-visible';
+import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
@@ -819,7 +819,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const { stored: storedLegendVisible, setStored: storeLegendVisible } = useStoredLegendVisible();
+  const { stored: storedLegendVisible, setStored: storeLegendVisible, folded: foldedLegendSections, toggleFolded: toggleLegendSection } = useStoredLegend();
   const legendContent = toolbar?.legend;
   const hasLegend = legendContent !== undefined && legendContent.sections.some((section) => section.rows.length > 0);
   const legendVisible = hasLegend && isLegendVisible(storedLegendVisible, size.width);
@@ -3006,9 +3006,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
       : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' }))
     : (arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement`);
+  const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
-    { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
-    { id: 'zoom-out', group: 'view', priority: 89, label: t`Zoom out`, shortcut: 'zoomOut', icon: <ZoomOut className="size-4" aria-hidden />, onSelect: () => stepZoom(1 / ZOOM_STEP) },
+    { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
+    { id: 'zoom-out', group: 'view', priority: 89, label: t`Zoom out`, note: wheelNote, shortcut: 'zoomOut', icon: <ZoomOut className="size-4" aria-hidden />, onSelect: () => stepZoom(1 / ZOOM_STEP) },
     {
       id: 'fit',
       group: 'view',
@@ -3366,7 +3367,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         {legendVisible && legendContent !== undefined && (
           <ColumnGraphLegend
             content={legendContent}
-            hint={isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`}
+            folded={foldedLegendSections}
+            onToggleSection={toggleLegendSection}
           />
         )}
         {loopHint !== null && hintLink !== undefined && (
@@ -3459,6 +3461,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }
         }}
         available={availableShortcuts}
+        isFullScreen={isFullScreen}
       />
       <ConfirmDialog
         open={resetPending}

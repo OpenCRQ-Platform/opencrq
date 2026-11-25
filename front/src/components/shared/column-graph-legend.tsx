@@ -1,5 +1,6 @@
-import { IconButton, Switch, Text } from '@filigran/design-system';
+import { IconButton, Switch } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { LEGEND_EDGE_OFFSET_PX } from './column-graph-legend-utils';
 
@@ -90,16 +91,17 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
 
 interface ColumnGraphLegendProps {
   content: ColumnGraphLegendContent,
-  /** A sentence under the sections, such as how the wheel zooms. */
-  hint?: string,
+  /** The ids of the sections folded to their title. */
+  folded: ReadonlyArray<string>,
+  onToggleSection: (id: string) => void,
 }
 
 /**
  * A plain list of what the graph draws, on a translucent surface in the canvas's bottom left corner,
- * which the toolbar below leaves free. Its place is marked as a panel, so the framing keeps the
- * drawing clear of it.
+ * which the toolbar below leaves free. A titled section folds to its title, so a long legend keeps
+ * every title in reach. Its place is marked as a panel, so the framing keeps the drawing clear of it.
  */
-export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ content, hint }) => (
+export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ content, folded, onToggleSection }) => (
   <div
     data-column-graph-panel=""
     data-column-graph-legend=""
@@ -112,14 +114,27 @@ export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ c
     onContextMenu={stopPropagation}
     onPointerMove={stopPropagation}
   >
-    {content.sections.map((section) => (
-      <section key={section.id} className="flex flex-col gap-0.5">
-        {section.title !== undefined && (
-          <Text as="h3" variant="content-caption" className="px-1 pt-1 text-default-secondary">{section.title}</Text>
-        )}
-        {section.rows.map((row) => <Row key={row.id} row={row} />)}
-      </section>
-    ))}
-    {hint !== undefined && <Text as="p" variant="content-caption" className="m-0 px-1 text-default-secondary">{hint}</Text>}
+    {content.sections.map((section) => {
+      const isFolded = section.title !== undefined && folded.includes(section.id);
+      const Chevron = isFolded ? ChevronRight : ChevronDown;
+      return (
+        <section key={section.id} className="flex flex-col gap-0.5">
+          {section.title !== undefined && (
+            <h3 className="m-0 font-[inherit]">
+              <button
+                type="button"
+                aria-expanded={!isFolded}
+                onClick={() => onToggleSection(section.id)}
+                className="flex w-full items-center gap-1 rounded-sm border-0 bg-transparent px-1 pt-1 text-left text-content-caption text-default-secondary hover:bg-hover"
+              >
+                <Chevron className="size-3.5 shrink-0" aria-hidden />
+                {section.title}
+              </button>
+            </h3>
+          )}
+          {!isFolded && section.rows.map((row) => <Row key={row.id} row={row} />)}
+        </section>
+      );
+    })}
   </div>
 );

@@ -17,7 +17,7 @@ vi.mock('./dependency-graph', async () => {
     }) => (
       <>
         <button type="button" onClick={onToggleFullScreen}>{isFullScreen ? 'Exit full screen' : 'Full screen'}</button>
-        {toolbar?.legend !== undefined && <ColumnGraphLegend content={toolbar.legend} />}
+        {toolbar?.legend !== undefined && <ColumnGraphLegend content={toolbar.legend} folded={[]} onToggleSection={() => undefined} />}
       </>
     ),
   };

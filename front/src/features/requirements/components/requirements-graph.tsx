@@ -159,6 +159,7 @@ interface RequirementsGraphProps {
   height?: number,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: RequirementsGraphNode) => Array<ColumnGraphNodeAction>,
+  fadedIds?: ReadonlySet<string>,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
@@ -173,6 +174,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   onToggleFullScreen,
   height,
   nodeActions,
+  fadedIds,
   imageCaption,
   toolbar,
 }) => {
@@ -381,6 +383,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
+      fadedIds={fadedIds}
       imageCaption={imageCaption}
       toolbar={toolbar}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}

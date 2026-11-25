@@ -1223,7 +1223,7 @@ describe('ColumnGraph legend', () => {
     expect(legend?.hasAttribute('data-column-graph-panel')).toBe(true);
     expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Ink is the strength')).toBeTruthy();
-    expect(screen.getByText('Ctrl or Cmd and the wheel zoom the graph')).toBeTruthy();
+    expect(screen.queryByText('Ctrl or Cmd and the wheel zoom the graph')).toBeNull();
   });
 
   it('is shown or hidden by the toolbar toggle and by G, and the choice is remembered', () => {
@@ -1251,6 +1251,27 @@ describe('ColumnGraph legend', () => {
     expect(onFade).toHaveBeenCalledOnce();
     expect(onGroup).toHaveBeenCalledOnce();
     expect(onSelectGraph).not.toHaveBeenCalled();
+  });
+
+  it('folds a section to its title, and remembers it', () => {
+    localStorage.removeItem('graph-legend-folded');
+    renderLegend();
+    if (legendOf() === null) {
+      fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
+    }
+    const title = screen.getByRole('button', { name: 'Links' });
+    expect(title.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(title);
+
+    expect(screen.queryByText('Ink is the strength')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Links' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('Host')).toBeTruthy();
+    expect(localStorage.getItem('graph-legend-folded')).toBe('["links"]');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Links' }));
+    expect(screen.getByText('Ink is the strength')).toBeTruthy();
+    expect(localStorage.getItem('graph-legend-folded')).toBe('[]');
   });
 
   it('offers no toggle without a legend', () => {

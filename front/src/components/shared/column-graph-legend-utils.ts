@@ -18,3 +18,17 @@ export const parseStoredLegendVisible = (raw: string | null): boolean | undefine
  */
 export const isLegendVisible = (stored: boolean | undefined, canvasWidth: number): boolean =>
   stored ?? (canvasWidth <= 0 || canvasWidth >= LEGEND_MIN_CANVAS_PX);
+
+/** The ids of the legend sections the reader folded, as stored; nothing usable reads as none. */
+export const parseStoredFoldedSections = (raw: string | null): ReadonlyArray<string> => {
+  try {
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
+/** The folded sections with `id` folded, or unfolded when it was. */
+export const toggledFoldedSections = (folded: ReadonlyArray<string>, id: string): ReadonlyArray<string> =>
+  (folded.includes(id) ? folded.filter((other) => other !== id) : [...folded, id]);

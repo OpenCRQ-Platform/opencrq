@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, captionRank, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -252,6 +252,49 @@ describe('fadedIdsOfPrimary', () => {
     const drawn = buildPrimaryAssetGraph(assets, links, everything());
 
     expect(fadedIdsOfPrimary(drawn, drawn).size).toBe(0);
+  });
+});
+
+describe('categoryCounts', () => {
+  it('should count the drawn assets by overall level, those with none apart', () => {
+    const counts = categoryCounts(buildPrimaryAssetGraph(assets, links, everything()));
+
+    expect(counts.get(levelCategory('very_high'))).toBe(1);
+    expect(counts.get(levelCategory(null))).toBe(2);
+    expect(counts.get(levelCategory('low'))).toBeUndefined();
+    expect(counts.has('requirement')).toBe(false);
+  });
+
+  it('should count the requirements, and the broken ones among them', () => {
+    const counts = categoryCounts(buildPrimaryAssetGraph(layerAssets, links, everything(), layer({ brokenIds: new Set(['gdpr']) })));
+
+    expect(counts.get('requirement')).toBe(3);
+    expect(counts.get('broken')).toBe(1);
+  });
+});
+
+describe('categoryFadedIds', () => {
+  it('should hold the nodes of a faded level and the links touching them', () => {
+    const model = buildPrimaryAssetGraph(assets, links, everything());
+
+    expect([...categoryFadedIds(model, new Set([levelCategory(null)]))].sort()).toEqual(['l2', 'l4', 'ledger', 'recruiting']);
+  });
+
+  it('should hold the broken requirements and their links alone with the broken row faded', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer({ brokenIds: new Set(['gdpr']) }));
+
+    expect([...categoryFadedIds(model, new Set(['broken']))].sort()).toEqual(['gdpr', 'gdpr>archiving', 'gdpr>hr']);
+  });
+
+  it('should hold every requirement with the requirement row faded', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer());
+
+    expect(categoryFadedIds(model, new Set(['requirement'])).has('salaries')).toBe(true);
+    expect(categoryFadedIds(model, new Set(['requirement'])).has('closing')).toBe(false);
+  });
+
+  it('should be empty with nothing faded', () => {
+    expect(categoryFadedIds(buildPrimaryAssetGraph(assets, links, everything()), new Set()).size).toBe(0);
   });
 });
 

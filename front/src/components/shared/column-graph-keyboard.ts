@@ -86,6 +86,12 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
   return keys[shortcut];
 };
 
+/** What zooms the graph by the wheel: the wheel alone in full screen, else with the modifier that keeps the page's own scrolling. */
+export const wheelZoomKeys = (inFullScreen: boolean, isMac = IS_MAC): Array<string> => {
+  const wheel = t`Wheel`;
+  return inFullScreen ? [wheel] : [isMac ? '⌘' : t`Ctrl`, wheel];
+};
+
 /** Whether the key belongs to what the reader is typing into, or to a control that answers it itself. */
 export const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
