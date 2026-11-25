@@ -1,0 +1,331 @@
+import type { SecurityNeedLevel } from '@app/module/client';
+import { t } from '@lingui/core/macro';
+import type { FunctionComponent } from 'react';
+import type { Curve } from '../../../components/shared/column-graph-geometry';
+import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
+import type { PlacedNode } from '../../../components/shared/column-graph';
+import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
+import type { RequirementCriterion } from '../requirements-utils';
+import { ColumnGraph } from '../../../components/shared/column-graph';
+import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import {
+  ARROW_LENGTH,
+  GLYPH_SIZE,
+  HALO_ALPHA,
+  LINK_INK_ALPHA,
+  LINK_WIDTH,
+  MIN_TEXT_SCALE,
+  paintArrowHead,
+  paintGlyphPrimitives,
+  paintHalo,
+  paintNodeCaption,
+  paintTintedDisc,
+  readCanvasColor,
+  SUBLABEL_TEXT,
+  TINT_ALPHA,
+} from '../../../components/shared/column-graph-paint';
+import { useTheme } from '../../../providers/theme-provider';
+import { overallLevelColorProperty, overallLevelLabel } from '../../asset-dependencies/components/primary-asset-graph';
+import { GLYPHS, paintGlyph, PRIMARY_ASSET_GLYPH } from '../../asset-dependencies/dependency-graph-painter';
+import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
+import { businessResourceName } from '../../business-value-categories';
+import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
+import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
+import { protectedCriteria, REQUIREMENT_CRITERIA } from '../requirements-utils';
+
+/** Graph units, the square the dependency graphs draw a primary asset as. */
+const HALF_SIZE = 23;
+const CORNER = 9;
+const RESOURCE_RADIUS = 20;
+/** Sized for a requirement, the tallest node: its name, its party, its criteria and the broken line. */
+const COLUMN_GAP = 150;
+/** Below this zoom captions run into each other: names are then left to the tooltip and the selection. */
+const NAME_MIN_SCALE = 0.5;
+const BROKEN_RING_GAP = 4;
+const BROKEN_RING_WIDTH = 2.5;
+const CRITERION_BOX = 13;
+const CRITERION_GAP = 3;
+const CAPTION_LINE_GAP = 4;
+/** A criterion the requirement does not protect stays readable, greyed out, so the three always line up. */
+const UNPROTECTED_ALPHA = 0.5;
+const FOCUSED_LINK_WIDTH = 2.2;
+
+/* eslint-disable lingui/no-unlocalized-strings -- SVG path data and CSS property names, not copy */
+/** Lucide's `scroll-text`, on its own 24x24 box (`lucide-react`, ISC). */
+const REQUIREMENT_GLYPH: Array<GlyphPrimitive> = [
+  { shape: 'path', d: 'M15 12h-5' },
+  { shape: 'path', d: 'M15 8h-5' },
+  { shape: 'path', d: 'M19 17V5a2 2 0 0 0-2-2H4' },
+  { shape: 'path', d: 'M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3' },
+];
+export const REQUIREMENT_INK_PROPERTY = '--fds-color-entities-victimology';
+export const BROKEN_INK_PROPERTY = '--fds-color-feedback-error-primary';
+/* eslint-enable lingui/no-unlocalized-strings */
+
+/** The initial a requirement node writes for each criterion, in the reader's language. */
+export const criterionInitial = (criterion: RequirementCriterion): string => {
+  switch (criterion) {
+    case 'confidentiality':
+      return t({ message: 'C', context: 'initial of confidentiality' });
+    case 'integrity':
+      return t({ message: 'I', context: 'initial of integrity' });
+    case 'availability':
+      return t({ message: 'A', context: 'initial of availability' });
+  }
+};
+
+export const nodeName = (node: RequirementsGraphNode): string => {
+  switch (node.kind) {
+    case 'requirement':
+      return node.requirement.name;
+    case 'resource':
+      return businessResourceName(node.category);
+    case 'asset':
+      return node.asset.name;
+  }
+};
+
+const graphSignature = (model: RequirementsGraphModel): string => [
+  ...model.nodes.map((node) => {
+    switch (node.kind) {
+      case 'requirement':
+        return [node.id, node.level, node.requirement.name, node.requirement.interestedParty, protectedCriteria(node.requirement).join(), node.breakingScenarios.length].join(':');
+      case 'resource':
+        return [node.id, node.level, node.category.name].join(':');
+      case 'asset':
+        return [node.id, node.level, node.asset.name, node.overallLevel ?? ''].join(':');
+    }
+  }),
+  ...model.edges.map((edge) => edge.id),
+].sort().join('|');
+
+/** A canvas has no nodes to focus, so the same selection is offered from a list only a keyboard or a reader reaches. */
+const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode): string => {
+  const names = (ids: ReadonlyArray<string>): string => model.nodes.filter((other) => ids.includes(other.id)).map(nodeName).join(', ');
+  const name = nodeName(node);
+  if (node.kind === 'requirement') {
+    const party = node.requirement.interestedParty;
+    const criteria = protectedCriteria(node.requirement).map(securityCriterionLabel).join(', ');
+    const targets = names(model.edges.filter((edge) => edge.source === node.id).map((edge) => edge.target));
+    const said = [t`Requirement ${name}, owed to ${party}`, t`Protects ${criteria}`, t`Targets ${targets}`];
+    if (isBroken(node)) {
+      const scenarios = node.breakingScenarios.map((scenario) => scenario.name).join(', ');
+      said.push(t`Broken by ${scenarios}`);
+    }
+    return `${said.join('. ')}.`;
+  }
+  if (node.kind === 'resource') {
+    const carriers = names(model.edges.filter((edge) => edge.source === node.id).map((edge) => edge.target));
+    return carriers === '' ? t`Business resource ${name}, carried by no primary asset.` : t`Business resource ${name}, carried by ${carriers}.`;
+  }
+  const level = overallLevelLabel(node.overallLevel);
+  const owed = names([...requirementsGraphFocus(model, node.id).nodeIds].filter((id) => id !== node.id));
+  return t`${name}, overall level ${level}. Targeted by ${owed}.`;
+};
+
+interface RequirementsGraphProps {
+  model: RequirementsGraphModel,
+  selectedId: string | null,
+  onSelect: (nodeId: string | null) => void,
+  fitSignal: number,
+  isFullScreen: boolean,
+  onToggleFullScreen: () => void,
+  height?: number,
+}
+
+export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
+  model,
+  selectedId,
+  onSelect,
+  fitSignal,
+  isFullScreen,
+  onToggleFullScreen,
+  height,
+}) => {
+  const { effectiveTheme } = useTheme();
+  const palette = {
+    surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
+    label: readCanvasColor('--fds-text-default-primary', '#0b0b0b'),
+    secondary: readCanvasColor('--fds-text-default-secondary', '#52514e'),
+    border: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
+    accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
+    requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5'),
+    broken: readCanvasColor(BROKEN_INK_PROPERTY, '#e51e10'),
+    level: {
+      very_high: readCanvasColor(overallLevelColorProperty('very_high'), '#e51e10'),
+      high: readCanvasColor(overallLevelColorProperty('high'), '#e6700f'),
+      medium: readCanvasColor(overallLevelColorProperty('medium'), '#b8870a'),
+      low: readCanvasColor(overallLevelColorProperty('low'), '#17ab1f'),
+      none: readCanvasColor(overallLevelColorProperty(null), '#7a7c85'),
+    },
+  };
+  const levelInk = (level: SecurityNeedLevel | null): string =>
+    (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
+  const tint = TINT_ALPHA[effectiveTheme];
+
+  const focus = selectedId !== null && model.nodes.some((node) => node.id === selectedId) ? requirementsGraphFocus(model, selectedId) : null;
+  const nodeAlpha = (node: RequirementsGraphNode): number => (focus === null ? 1 : ringAlpha(focus.nodeIds.has(node.id) ? 1 : undefined));
+  const edgeAlpha = (edge: RequirementsGraphEdge): number => (focus === null ? 1 : ringAlpha(focus.edgeIds.has(edge.id) ? 1 : undefined));
+
+  const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, ink: string): void => {
+    const opacity = ctx.globalAlpha;
+    ctx.beginPath();
+    ctx.roundRect(x - HALF_SIZE, y - HALF_SIZE, HALF_SIZE * 2, HALF_SIZE * 2, CORNER);
+    ctx.fillStyle = palette.surface;
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = opacity * tint;
+    ctx.fill();
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+  };
+
+  const paintCriteria = (ctx: CanvasRenderingContext2D, node: RequirementsGraphNode & { kind: 'requirement' }, x: number, top: number, unit: number): void => {
+    const box = CRITERION_BOX * unit;
+    const gap = CRITERION_GAP * unit;
+    const protectedOnes = new Set(protectedCriteria(node.requirement));
+    const left = x - (REQUIREMENT_CRITERIA.length * box + (REQUIREMENT_CRITERIA.length - 1) * gap) / 2;
+    const opacity = ctx.globalAlpha;
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `600 ${SUBLABEL_TEXT * unit}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    REQUIREMENT_CRITERIA.forEach((criterion, index) => {
+      const boxX = left + index * (box + gap);
+      const isOn = protectedOnes.has(criterion);
+      ctx.beginPath();
+      ctx.roundRect(boxX, top, box, box, 3 * unit);
+      if (isOn) {
+        ctx.fillStyle = palette.requirement;
+        ctx.globalAlpha = opacity * Math.min(1, tint * 2);
+        ctx.fill();
+        ctx.globalAlpha = opacity;
+      } else {
+        ctx.globalAlpha = opacity * UNPROTECTED_ALPHA;
+        ctx.lineWidth = unit;
+        ctx.strokeStyle = palette.secondary;
+        ctx.stroke();
+      }
+      ctx.fillStyle = isOn ? palette.label : palette.secondary;
+      ctx.fillText(criterionInitial(criterion), boxX + box / 2, top + box / 2 + 0.5 * unit);
+      ctx.globalAlpha = opacity;
+    });
+  };
+
+  const paintNode = (node: PlacedNode<RequirementsGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    const selected = selectedId === node.id;
+    const reach = node.kind === 'resource' ? RESOURCE_RADIUS : HALF_SIZE;
+    ctx.save();
+    ctx.globalAlpha = nodeAlpha(node);
+    if (selected) {
+      const gap = isBroken(node) ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0;
+      paintHalo(ctx, x, y, reach + gap, node.kind === 'resource' ? null : CORNER + gap, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+    }
+    let caption = '';
+    if (node.kind === 'requirement') {
+      if (isBroken(node)) {
+        const ring = HALF_SIZE + BROKEN_RING_GAP;
+        ctx.beginPath();
+        ctx.roundRect(x - ring, y - ring, ring * 2, ring * 2, CORNER + BROKEN_RING_GAP);
+        ctx.lineWidth = BROKEN_RING_WIDTH;
+        ctx.strokeStyle = palette.broken;
+        ctx.stroke();
+      }
+      paintSquare(ctx, x, y, palette.requirement);
+      paintGlyphPrimitives(ctx, REQUIREMENT_GLYPH, x, y, GLYPH_SIZE, palette.requirement);
+      caption = node.requirement.interestedParty;
+    } else if (node.kind === 'resource') {
+      paintTintedDisc(ctx, x, y, RESOURCE_RADIUS, palette.accent, palette.surface, tint);
+      paintGlyphPrimitives(ctx, GLYPHS.layers, x, y, GLYPH_SIZE - 2, palette.accent);
+      caption = t`Business resource`;
+    } else {
+      const ink = levelInk(node.overallLevel);
+      paintSquare(ctx, x, y, ink);
+      paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2, ink);
+      caption = overallLevelLabel(node.overallLevel);
+    }
+
+    if (selected || globalScale >= NAME_MIN_SCALE) {
+      const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+      const typeTop = paintNodeCaption(ctx, x, y + reach + (isBroken(node) ? BROKEN_RING_GAP + 7 : 7), unit, {
+        name: nodeName(node),
+        weight: selected ? '600' : '500',
+        nameInk: selected ? palette.surface : palette.label,
+        highlight: selected ? palette.accent : null,
+        type: caption,
+        typeInk: palette.secondary,
+      });
+      if (node.kind === 'requirement' && typeTop !== null) {
+        const criteriaTop = typeTop + (SUBLABEL_TEXT + CAPTION_LINE_GAP) * unit;
+        paintCriteria(ctx, node, x, criteriaTop, unit);
+        if (isBroken(node)) {
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+          ctx.font = `600 ${SUBLABEL_TEXT * unit}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillStyle = palette.broken;
+          ctx.fillText(t({ message: 'Broken', context: 'a requirement' }), x, criteriaTop + (CRITERION_BOX + CAPTION_LINE_GAP) * unit);
+        }
+      }
+    }
+    ctx.restore();
+  };
+
+  const paintLink = (edge: RequirementsGraphEdge, curve: Curve, ctx: CanvasRenderingContext2D): void => {
+    const line = trimCurve(curve, ARROW_LENGTH, 0);
+    const focused = focus?.edgeIds.has(edge.id) === true;
+    ctx.save();
+    ctx.globalAlpha = edgeAlpha(edge) * LINK_INK_ALPHA;
+    ctx.strokeStyle = palette.requirement;
+    ctx.fillStyle = palette.requirement;
+    ctx.lineWidth = focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH;
+    ctx.beginPath();
+    ctx.moveTo(line.start.x, line.start.y);
+    ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    ctx.stroke();
+    paintArrowHead(ctx, curve.start, startTangent(curve));
+    ctx.restore();
+  };
+
+  const nodeReach = (node: RequirementsGraphNode): number => {
+    if (node.kind === 'resource') {
+      return RESOURCE_RADIUS;
+    }
+    return isBroken(node) ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE;
+  };
+
+  const activate = (node: RequirementsGraphNode | undefined): void => {
+    onSelect(node === undefined || selectedId === node.id ? null : node.id);
+  };
+
+  return (
+    <ColumnGraph
+      nodes={model.nodes}
+      links={model.edges}
+      signature={graphSignature(model)}
+      columnGap={COLUMN_GAP}
+      nodeReach={nodeReach}
+      paintNode={paintNode}
+      paintLink={paintLink}
+      onNodeClick={activate}
+      nodeTooltip={nodeName}
+      followedNodeId={selectedId}
+      fitSignal={fitSignal}
+      isFullScreen={isFullScreen}
+      onToggleFullScreen={onToggleFullScreen}
+      height={height}
+      accessibleLabel={t`Graph of the requirements and the primary assets they target`}
+      accessibleItems={model.nodes.map((node) => (
+        <li key={node.id}>
+          <button type="button" aria-pressed={selectedId === node.id} onClick={() => activate(node)}>
+            {nodeSentence(model, node)}
+          </button>
+        </li>
+      ))}
+    />
+  );
+};

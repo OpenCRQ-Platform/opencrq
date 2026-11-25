@@ -361,6 +361,9 @@ msgstr "{assessed} sur {total} évaluées"
 msgid "{assetCount, plural, one {{externalId} on # asset} other {{externalId} on # assets}}"
 msgstr "{assetCount, plural, one {{externalId} sur # actif} other {{externalId} sur # actifs}}"
 
+msgid "{assetCount, plural, one {# primary asset targeted} other {# primary assets targeted}}"
+msgstr "{assetCount, plural, one {# actif primaire visé} other {# actifs primaires visés}}"
+
 msgid "{assetCount, plural, one {# supporting asset} other {# supporting assets}}"
 msgstr "{assetCount, plural, one {# actif support} other {# actifs support}}"
 
@@ -402,6 +405,9 @@ msgstr "{band}, donnée par l'utilisateur attribué"
 
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "Du {beforeDate} au {afterDate} · {dayLabel} · {runLabel}"
+
+msgid "{brokenCount, plural, one {# broken} other {# broken}}"
+msgstr "{brokenCount, plural, one {# enfreinte} other {# enfreintes}}"
 
 msgid "{category} › {subcategory}"
 msgstr "{category} › {subcategory}"
@@ -1075,6 +1081,9 @@ msgstr "{name}, un cran plus bas"
 msgid "{name}, overall level {level}"
 msgstr "{name}, niveau global {level}"
 
+msgid "{name}, overall level {level}. Targeted by {owed}."
+msgstr "{name}, niveau global {level}. Visé par {owed}."
+
 msgid "{name}: {figure} out of 100 of defence left standing, {bandWord} band"
 msgstr "{name} : {figure} sur 100 de défense encore debout, niveau {bandWord}"
 
@@ -1260,6 +1269,9 @@ msgstr "{removedCount, plural, one {# actif retiré} other {# actifs retirés}}"
 #. js-lingui-explicit-id
 msgid "{requirement}, owed to {party}"
 msgstr "{requirement}, envers {party}"
+
+msgid "{requirementCount, plural, one {# requirement} other {# requirements}}"
+msgstr "{requirementCount, plural, one {# exigence} other {# exigences}}"
 
 msgid "{resolvedName} resolved. Worst finding: {name}, exploitability {exploitability}."
 msgstr "{resolvedName} résolu. Pire finding : {name}, exploitabilité {exploitability}."
@@ -1809,6 +1821,10 @@ msgstr "7 jours"
 
 msgid "90 days"
 msgstr "90 jours"
+
+msgctxt "initial of availability"
+msgid "A"
+msgstr "D"
 
 msgctxt "initial of Availability"
 msgid "A"
@@ -3338,6 +3354,19 @@ msgstr "Relie des équipements IoT ou OT à un réseau"
 msgid "Broad"
 msgstr "Large"
 
+msgctxt "a requirement"
+msgid "Broken"
+msgstr "Enfreinte"
+
+msgid "Broken by"
+msgstr "Enfreinte par"
+
+msgid "Broken by {scenarios}"
+msgstr "Enfreinte par {scenarios}"
+
+msgid "Broken by at least one scenario of the risk scope"
+msgstr "Enfreinte par au moins un scénario du périmètre de risque"
+
 msgid "Brought back within tolerance by the build work"
 msgstr "Ramenés dans la tolérance par les travaux"
 
@@ -3419,6 +3448,14 @@ msgstr "Fonction métier"
 
 msgid "Business resource unavailable"
 msgstr "Ressource métier indisponible"
+msgid "Business resource"
+msgstr "Ressource métier"
+
+msgid "Business resource {name}, carried by {carriers}."
+msgstr "Ressource métier {name}, portée par {carriers}."
+
+msgid "Business resource {name}, carried by no primary asset."
+msgstr "Ressource métier {name}, portée par aucun actif primaire."
 
 msgid "Business resources"
 msgstr "Ressources métier"
@@ -3449,6 +3486,10 @@ msgstr "Par sévérité"
 
 msgid "Bypass all capabilities"
 msgstr "Contourner toutes les capacités"
+
+msgctxt "initial of confidentiality"
+msgid "C"
+msgstr "C"
 
 msgctxt "initial of Confidentiality"
 msgid "C"
@@ -3517,6 +3558,8 @@ msgstr "Vue cartes"
 
 msgid "carried by the category, no finding and no test here"
 msgstr "portées par la catégorie, sans finding ni test ici"
+msgid "Carried by no primary asset"
+msgstr "Portée par aucun actif primaire"
 
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Insensible à la casse. Un motif avec jokers doit correspondre au nom entier."
@@ -6252,6 +6295,9 @@ msgstr "Profondeur du graphe"
 msgid "Graph of the dependencies between primary assets"
 msgstr "Graphe des dépendances entre actifs primaires"
 
+msgid "Graph of the requirements and the primary assets they target"
+msgstr "Graphe des exigences et des actifs primaires qu'elles visent"
+
 msgid "Graph view"
 msgstr "Vue graphe"
 
@@ -6520,6 +6566,10 @@ msgstr "hyperviseur"
 
 msgid "Hypervisor"
 msgstr "Hyperviseur"
+
+msgctxt "initial of integrity"
+msgid "I"
+msgstr "I"
 
 msgctxt "initial of Integrity"
 msgid "I"
@@ -8539,8 +8589,14 @@ msgstr "Aucune menace pertinente trouvée"
 msgid "No relevant threats identified yet."
 msgstr "Aucune menace pertinente identifiée pour le moment."
 
+msgid "No requirement matches the search."
+msgstr "Aucune exigence ne correspond à la recherche."
+
 msgid "No requirement matches these filters."
 msgstr "Aucune exigence ne correspond à ces filtres."
+
+msgid "No requirement protects the criteria shown."
+msgstr "Aucune exigence ne protège les critères affichés."
 
 msgid "No results"
 msgstr "Aucun résultat"
@@ -10099,6 +10155,9 @@ msgstr "Actifs primaires · {count}"
 msgid "Primary assets shown on the graph"
 msgstr "Actifs primaires affichés sur le graphe"
 
+msgid "Primary assets targeted by no requirement are not drawn."
+msgstr "Les actifs primaires visés par aucune exigence ne sont pas dessinés."
+
 msgid "Primary assets, in equal parts"
 msgstr "Actifs primaires, à parts égales"
 
@@ -10208,6 +10267,9 @@ msgstr "Protégé par"
 
 msgid "Protects"
 msgstr "Protège"
+
+msgid "Protects {criteria}"
+msgstr "Protège {criteria}"
 
 msgid "Provider"
 msgstr "Fournisseur"
@@ -10728,6 +10790,9 @@ msgstr "Exigence"
 msgid "Requirement {code}"
 msgstr "Exigence {code}"
 
+msgid "Requirement {name}, owed to {party}"
+msgstr "Exigence {name}, due à {party}"
+
 msgid "Requirement created successfully."
 msgstr "Exigence créée avec succès."
 
@@ -11199,6 +11264,9 @@ msgstr "Scénarios"
 
 msgid "Scenarios are priced one at a time, so this total is their sum, not the cost of them landing together — that would be more than any single scenario and less than the sum."
 msgstr "Les scénarios sont chiffrés un par un, ce total est donc leur somme, et non le coût de leur survenue conjointe — qui serait supérieur à celui de chaque scénario pris isolément et inférieur à la somme."
+
+msgid "Scenarios breaking this requirement"
+msgstr "Scénarios qui enfreignent cette exigence"
 
 msgid "Scenarios need a primary asset. Add one in the <0>Protect step</0>."
 msgstr "Les scénarios ont besoin d'un actif primaire. Ajoutez-en un à l'<0>étape Protéger</0>."
@@ -11719,6 +11787,9 @@ msgstr "Liens sélectionnés"
 msgid "Selected primary asset"
 msgstr "Actif primaire sélectionné"
 
+msgid "Selected requirement"
+msgstr "Exigence sélectionnée"
+
 #. js-lingui-explicit-id
 msgid "Selects by {keys}, and names no type."
 msgstr "Sélectionne par {keys}, et ne nomme aucun type."
@@ -11949,6 +12020,9 @@ msgstr "Voir le lien avec {name} dans le graphe"
 
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Afficher la courbe de dépassement des pertes de {name}"
+
+msgid "Show the requirements protecting each criterion"
+msgstr "Afficher les exigences protégeant chaque critère"
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Affiché à l'accueil pour chaque utilisateur qui n'a pas choisi le sien"
@@ -12594,6 +12668,9 @@ msgstr "Le ciblage la multiplie par {countryFactorLabel} pour une concordance de
 msgid "Targets"
 msgstr "Cibles"
 
+msgid "Targets {targets}"
+msgstr "Vise {targets}"
+
 msgid "Taxonomies"
 msgstr "Taxonomies"
 
@@ -12819,6 +12896,9 @@ msgstr "L'application doit se recharger pour appliquer la nouvelle langue."
 
 msgid "The arrow points at the dependent, the way an outage travels."
 msgstr "La flèche pointe vers l'actif dépendant, dans le sens où une panne se propage."
+
+msgid "The arrow points at the requirement, the way an outage travels."
+msgstr "La flèche pointe vers l'exigence, dans le sens où se propage une interruption."
 
 msgid "The asset's display name."
 msgstr "Le nom affiché de l'actif."

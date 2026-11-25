@@ -3,23 +3,27 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { EllipsisVertical } from 'lucide-react';
+import { EllipsisVertical, List, Network } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { DebouncedSearchField } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { BadgeGroup } from '../../../components/ui/badge-group';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { DataPageToolbar } from '../../../components/ui/data-page-toolbar';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
+import { IconButtonGroup } from '../../../components/ui/icon-button-group';
+import { useConfirmationDialog, useEditSelection, usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { requirementsListSearchSchema } from '../requirements-list-search';
 import { filterRequirements, protectedCriteria } from '../requirements-utils';
 import { RequirementDrawer } from './requirement-drawer';
+import { RequirementsGraphCard } from './requirements-graph-card';
 
 type RequirementRow = inferRouterOutputs<TRPCRouter>['requirements']['getRequirements'][number];
 
@@ -34,6 +38,7 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
   const confirmationDialog = useConfirmationDialog();
   const { confirm, requestConfirmation } = confirmationDialog;
   const { filters, setFilters } = useUrlListFilters(requirementsListSearchSchema);
+  const { view, setView } = usePersistedView<'list' | 'graph'>('requirements', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
   const rows = filterRequirements(data ?? [], filters.search);
@@ -110,27 +115,48 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
     },
   ];
 
+  const searchField = (
+    <DebouncedSearchField
+      placeholder={t`Search requirements...`}
+      value={filters.search}
+      onCommit={(search) => setFilters({ search })}
+      clearLabel={t`Clear search`}
+      className="w-80"
+    />
+  );
+
+  const viewItems: Array<IconButtonGroupItem<'list' | 'graph'>> = [
+    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
+  ];
+  const viewToggle = <IconButtonGroup items={viewItems} value={view} onChange={setView} />;
+
   return (
     <>
-      <DataPageLayout
-        data={rows}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="requirements"
-        initialColumnVisibility={{ description: false }}
-        leftHeaderContent={(
-          <DebouncedSearchField
-            placeholder={t`Search requirements...`}
-            value={filters.search}
-            onCommit={(search) => setFilters({ search })}
-            clearLabel={t`Clear search`}
-            className="w-80"
+      {view === 'graph' ? (
+        <div className="flex flex-col gap-4">
+          <DataPageToolbar leftHeaderContent={searchField} viewToggle={viewToggle} onCreate={() => setCreateOpen(true)} />
+          <RequirementsGraphCard
+            organizationId={organizationId}
+            requirements={data === undefined ? undefined : rows}
+            hiddenCriteria={filters.hiddenCriteria}
+            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
           />
-        )}
-        onCreate={() => setCreateOpen(true)}
-        onClickRow={(row) => openEdit(row.original.id)}
-        onDeleteItems={(ids) => deleteRequirements.mutate(ids)}
-      />
+        </div>
+      ) : (
+        <DataPageLayout
+          data={rows}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="requirements"
+          initialColumnVisibility={{ description: false }}
+          leftHeaderContent={searchField}
+          viewToggle={viewToggle}
+          onCreate={() => setCreateOpen(true)}
+          onClickRow={(row) => openEdit(row.original.id)}
+          onDeleteItems={(ids) => deleteRequirements.mutate(ids)}
+        />
+      )}
 
       <DeleteConfirmDialog
         open={confirmationDialog.isOpen}

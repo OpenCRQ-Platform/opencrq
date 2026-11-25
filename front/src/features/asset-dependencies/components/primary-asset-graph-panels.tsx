@@ -14,9 +14,9 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { resourceTypeLabel } from './primary-asset-graph';
 
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
+export const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
 
-const Panel: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
+export const Panel: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
   <aside
     aria-label={label}
     className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[320px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
@@ -25,7 +25,7 @@ const Panel: FunctionComponent<{ label: string, children: ReactNode }> = ({ labe
   </aside>
 );
 
-const CloseButton: FunctionComponent<{ onClose: () => void }> = ({ onClose }) => (
+export const CloseButton: FunctionComponent<{ onClose: () => void }> = ({ onClose }) => (
   <IconButton
     priority="tertiary"
     className="shrink-0"
@@ -35,7 +35,7 @@ const CloseButton: FunctionComponent<{ onClose: () => void }> = ({ onClose }) =>
   />
 );
 
-const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
+export const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
   <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
     <dt className="text-default-secondary">{label}</dt>
     <dd className="m-0 min-w-0 text-right break-words text-default-primary">{children}</dd>

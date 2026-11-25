@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { GraphRequirement, GraphRequirementAsset } from './requirements-graph-utils';
+import {
+  assetNodeId,
+  buildRequirementsGraph,
+  criterionCounts,
+  filterByCriteria,
+  requirementNodeId,
+  requirementsGraphFocus,
+  resourceNodeId,
+} from './requirements-graph-utils';
+
+const personalData = { id: 'cat-personal', code: 'personal-data', name: 'Personal data' };
+const services = { id: 'cat-services', code: 'services', name: 'Services' };
+
+const asset = (id: string, categoryIds: Array<string>, confidentiality: GraphRequirementAsset['confidentiality'] = null): GraphRequirementAsset => ({
+  id,
+  name: id,
+  businessFunction: null,
+  availability: null,
+  integrity: null,
+  confidentiality,
+  traceability: null,
+  businessValueCategories: categoryIds.map((categoryId) => ({ id: categoryId })),
+});
+
+const requirement = (id: string, values: Partial<GraphRequirement>): GraphRequirement => ({
+  id,
+  name: id,
+  interestedParty: 'Party',
+  description: null,
+  protectsConfidentiality: false,
+  protectsIntegrity: false,
+  protectsAvailability: false,
+  primaryAssets: [],
+  businessValueCategories: [],
+  lossDrivers: [],
+  ...values,
+});
+
+const assets = [
+  asset('accounts', [personalData.id], 'very_high'),
+  asset('payroll', [personalData.id]),
+  asset('ledger', []),
+  asset('untargeted', []),
+];
+const gdpr = requirement('gdpr', { protectsConfidentiality: true, businessValueCategories: [personalData] });
+const closing = requirement('closing', { protectsAvailability: true, primaryAssets: [{ id: 'ledger', name: 'ledger' }] });
+const model = buildRequirementsGraph([gdpr, closing], assets, new Map([['gdpr', [{ id: 'scenario', name: 'Breach' }]]]));
+
+describe('buildRequirementsGraph', () => {
+  it('should draw requirements, resources and primary assets in three columns', () => {
+    expect(model.nodes.map((node) => [node.id, node.level])).toEqual([
+      [requirementNodeId('gdpr'), 0],
+      [requirementNodeId('closing'), 0],
+      [resourceNodeId(personalData.id), 1],
+      [assetNodeId('accounts'), 2],
+      [assetNodeId('payroll'), 2],
+      [assetNodeId('ledger'), 2],
+    ]);
+  });
+
+  it('should link a requirement to its direct targets and its resources, and a resource to every asset carrying it', () => {
+    expect(model.edges.map((edge) => [edge.source, edge.target])).toEqual([
+      [requirementNodeId('gdpr'), resourceNodeId(personalData.id)],
+      [requirementNodeId('closing'), assetNodeId('ledger')],
+      [resourceNodeId(personalData.id), assetNodeId('accounts')],
+      [resourceNodeId(personalData.id), assetNodeId('payroll')],
+    ]);
+  });
+
+  it('should draw a resource once, whatever the number of requirements targeting it', () => {
+    const second = requirement('second', { protectsIntegrity: true, businessValueCategories: [personalData] });
+    const both = buildRequirementsGraph([gdpr, second], assets, new Map());
+    expect(both.nodes.filter((node) => node.kind === 'resource')).toHaveLength(1);
+    expect(both.edges.filter((edge) => edge.source === resourceNodeId(personalData.id))).toHaveLength(2);
+  });
+
+  it('should leave out the primary assets no requirement reaches', () => {
+    expect(model.nodes.some((node) => node.id === assetNodeId('untargeted'))).toBe(false);
+  });
+
+  it('should carry the breaking scenarios and the overall level', () => {
+    const gdprNode = model.nodes.find((node) => node.id === requirementNodeId('gdpr'));
+    const closingNode = model.nodes.find((node) => node.id === requirementNodeId('closing'));
+    expect(gdprNode?.kind === 'requirement' && gdprNode.breakingScenarios).toEqual([{ id: 'scenario', name: 'Breach' }]);
+    expect(closingNode?.kind === 'requirement' && closingNode.breakingScenarios).toEqual([]);
+    const accounts = model.nodes.find((node) => node.id === assetNodeId('accounts'));
+    expect(accounts?.kind === 'asset' && accounts.overallLevel).toBe('very_high');
+  });
+
+  it('should move the assets to the middle column when no resource is drawn', () => {
+    const direct = buildRequirementsGraph([closing], assets, new Map());
+    expect(direct.nodes.find((node) => node.kind === 'asset')?.level).toBe(1);
+  });
+
+  it('should draw a targeted resource no asset carries, without links', () => {
+    const unused = buildRequirementsGraph([requirement('sla', { protectsAvailability: true, businessValueCategories: [services] })], assets, new Map());
+    expect(unused.nodes.map((node) => node.id)).toEqual([requirementNodeId('sla'), resourceNodeId(services.id)]);
+  });
+});
+
+describe('requirementsGraphFocus', () => {
+  it('should keep a requirement, its resources and the assets carrying them', () => {
+    const focus = requirementsGraphFocus(model, requirementNodeId('gdpr'));
+    expect([...focus.nodeIds].toSorted()).toEqual([
+      assetNodeId('accounts'), assetNodeId('payroll'), requirementNodeId('gdpr'), resourceNodeId(personalData.id),
+    ].toSorted());
+    expect(focus.edgeIds.size).toBe(3);
+  });
+
+  it('should keep the requirements targeting a primary asset, directly or through a resource', () => {
+    const shared = requirement('shared', { protectsAvailability: true, primaryAssets: [{ id: 'accounts', name: 'accounts' }] });
+    const withShared = buildRequirementsGraph([gdpr, closing, shared], assets, new Map());
+    const focus = requirementsGraphFocus(withShared, assetNodeId('accounts'));
+    expect([...focus.nodeIds].toSorted()).toEqual([
+      assetNodeId('accounts'), requirementNodeId('gdpr'), requirementNodeId('shared'), resourceNodeId(personalData.id),
+    ].toSorted());
+  });
+});
+
+describe('criteria', () => {
+  const both = requirement('both', { protectsConfidentiality: true, protectsAvailability: true });
+
+  it('should count the requirements protecting each criterion', () => {
+    expect(criterionCounts([gdpr, closing, both])).toEqual({ confidentiality: 2, integrity: 0, availability: 2 });
+  });
+
+  it('should keep a requirement protecting at least one shown criterion', () => {
+    expect(filterByCriteria([gdpr, closing, both], new Set(['availability'] as const)).map((row) => row.id)).toEqual(['gdpr', 'both']);
+    expect(filterByCriteria([gdpr, closing, both], new Set(['confidentiality', 'availability'] as const))).toEqual([]);
+  });
+});
