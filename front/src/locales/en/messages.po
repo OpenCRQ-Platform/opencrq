@@ -176,6 +176,10 @@ msgstr "{0, plural, one {# pending change} other {# pending changes}}"
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 msgstr "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 
+#. placeholder {0}: node.hiddenProviderCount
+msgid "{0, plural, one {# primary asset} other {# primary assets}}"
+msgstr "{0, plural, one {# primary asset} other {# primary assets}}"
+
 #. placeholder {0}: totalCount - answeredCount
 msgid "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
@@ -1022,6 +1026,9 @@ msgstr "{name} · {count} imported"
 
 msgid "{name} ({identityBand}), which gives {band}"
 msgstr "{name} ({identityBand}), which gives {band}"
+
+msgid "{name} ({strength})"
+msgstr "{name} ({strength})"
 
 msgid "{name} (inactive)"
 msgstr "{name} (inactive)"
@@ -3318,6 +3325,9 @@ msgstr "Between {low} and {high}"
 msgid "Between 1 and {maxYears} whole years, or empty for the full spend."
 msgstr "Between 1 and {maxYears} whole years, or empty for the full spend."
 
+msgid "Between primary assets"
+msgstr "Between primary assets"
+
 msgid "Beyond the depth"
 msgstr "Beyond the depth"
 
@@ -4837,6 +4847,12 @@ msgstr "Delivers threat actors"
 msgid "Department"
 msgstr "Department"
 
+msgid "Depended on by"
+msgstr "Depended on by"
+
+msgid "Depended on by {named}"
+msgstr "Depended on by {named}"
+
 msgid "Dependencies"
 msgstr "Dependencies"
 
@@ -4870,6 +4886,9 @@ msgstr "Depends on · {count}"
 
 msgid "Depends on {dependsOn}"
 msgstr "Depends on {dependsOn}"
+
+msgid "Depends on {named}"
+msgstr "Depends on {named}"
 
 msgid "Deploy"
 msgstr "Deploy"

@@ -13,6 +13,7 @@ import {
   PrimaryAsset_SecuritiesTrading,
   PrimaryToPrimaryLink_AccountDataOnCreditDecision,
   PrimaryToPrimaryLink_EuDataOnAmlKyc,
+  PrimaryToPrimaryLink_PaymentOnAccountData,
   PrimaryToPrimaryLink_PaymentOnCreditDecision,
   PrimaryToPrimaryLink_PlanningOnManufacturing,
   PrimaryToPrimaryLink_TradingOnPortfolio,
@@ -117,5 +118,7 @@ registerPlatformSeed('asset-dependencies', async ({ db }) => {
     { id: PrimaryToPrimaryLink_EuDataOnAmlKyc, tenantId: Tenant_Acme, dependentAssetId: PrimaryAsset_EuCustomerData, providerAssetId: PrimaryAsset_AmlKycProcess, strength: 'critical', dependencyResourceTypeId: acmeType('Supplier') },
     { id: PrimaryToPrimaryLink_TradingOnPortfolio, tenantId: Tenant_Acme, dependentAssetId: PrimaryAsset_SecuritiesTrading, providerAssetId: PrimaryAsset_InvestmentPortfolio, strength: 'critical', dependencyResourceTypeId: acmeType('IT') },
     { id: PrimaryToPrimaryLink_PlanningOnManufacturing, tenantId: Tenant_Tarnwick, dependentAssetId: PrimaryAsset_ProductionPlanning, providerAssetId: PrimaryAsset_ManufacturingData, strength: 'unknown' },
+    // With the credit decision link, a chain two links long that a primary asset's graph walks past its first level.
+    { id: PrimaryToPrimaryLink_PaymentOnAccountData, tenantId: Tenant_Acme, dependentAssetId: PrimaryAsset_InterbankPayment, providerAssetId: PrimaryAsset_CustomerAccountData, strength: 'critical', dependencyResourceTypeId: acmeType('Information') },
   ]);
 });

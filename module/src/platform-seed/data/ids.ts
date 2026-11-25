@@ -170,6 +170,7 @@ export const PrimaryToPrimaryLink_AccountDataOnCreditDecision = '74b2c3d4-e5f6-4
 export const PrimaryToPrimaryLink_EuDataOnAmlKyc = '75c3d4e5-f6a7-4b8c-ad0e-7c8d9e0f1a23';
 export const PrimaryToPrimaryLink_TradingOnPortfolio = '76d4e5f6-a7b8-4c9d-be1f-8d9e0f1a2b34';
 export const PrimaryToPrimaryLink_PlanningOnManufacturing = '77e5f6a7-b8c9-4d0e-8f2a-9e0f1a2b3c45';
+export const PrimaryToPrimaryLink_PaymentOnAccountData = '78f6a7b8-c9d0-4e1f-9a3b-0f1a2b3c4d56';
 
 // Biz Interruption E-commerce loss estimates
 export const ScenarioLossEstimate_EcommerceDowntime = 'e3f4a5b6-c7d8-4e9f-b0a1-2c3d4e5f6a7b';
