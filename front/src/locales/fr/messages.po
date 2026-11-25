@@ -990,8 +990,8 @@ msgstr "{loadedDailyLabourCost} USD / jour"
 msgid "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
 msgstr "{loopCount, plural, one {# d'entre eux dépend aussi d'un actif que sa panne fait tomber : une boucle} other {# d'entre eux dépendent aussi d'un actif que leur panne fait tomber : des boucles}}"
 
-msgid "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
-msgstr "{loops, plural, one {# d'entre eux est aussi nécessaire à un actif en panne : une boucle} other {# d'entre eux sont aussi nécessaires à un actif en panne : des boucles}}"
+msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
+msgstr "{loops, plural, one {Boucle : # de ces actifs à la fois dépend d'un actif en panne et lui est nécessaire} other {Boucles : # de ces actifs à la fois dépendent d'un actif en panne et lui sont nécessaires}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1259,6 +1259,9 @@ msgstr "{ownThreats, plural, one {Sa # menace est retirée de ce tenant, et vos 
 #. js-lingui-explicit-id
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {dont # avec son propre seuil} other {dont # avec leur propre seuil}}"
+
+msgid "{partner} also needs it"
+msgstr "{partner} en dépend aussi"
 
 msgid "{peakPct}% seasonal peak"
 msgstr "pic saisonnier de {peakPct} %"
@@ -1984,9 +1987,6 @@ msgstr "Une attaque détectée coûte les trois quarts d'une attaque non détect
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "Une grandeur différente de la perte annuelle attendue ci-dessus : elle se compare à son propre total et jamais à celle-là."
 
-msgid "A failing asset also needs it: a loop"
-msgstr "Un actif en panne en dépend aussi : une boucle"
-
 msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 msgstr "Un finding est un résultat, pas un actif : un actif testé sur plusieurs plateformes de sécurité ou dans plusieurs scénarios compte une fois par résultat. Enfin le sens de lecture est unique : un finding corrobore qu'une défense manque la technique, il n'est jamais une entrée de la simulation de pertes."
 
@@ -2017,8 +2017,14 @@ msgstr "Une ligne qui touche plusieurs fonctions compte dans chacune : les monta
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "Un lien entre deux actifs supports ne porte pas de rôle : {assetName} reprend tout ce qu'hérite {dependent}."
 
-msgid "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
-msgstr "Une boucle : un actif en panne en dépend aussi, par {selectedLoop}. Il tombe quand même, car il perd ce dont il dépend."
+msgid "A loop: {partner} also needs it"
+msgstr "Une boucle : {partner} en dépend aussi"
+
+msgid "A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgstr "Une boucle : {selectedPartner} en dépend aussi, par {selectedLoop}. Il tombe quand même, car il perd ce dont il dépend."
+
+msgid "a loop: a failing asset, or an asset on its path, also needs it"
+msgstr "une boucle : un actif en panne, ou un actif sur son chemin, en dépend aussi"
 
 msgid "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
 msgstr "Une boucle : il dépend aussi de {selectedLoop}, que sa panne fait tomber. Il met quand même l'exigence en jeu."
@@ -2620,9 +2626,6 @@ msgstr "Également programmée une fois par jour, même si rien n'a changé."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Aussi citée comme {revokedIds}, {revokedCount, plural, one {un identifiant ATT&CK révoqué} other {des identifiants ATT&CK révoqués}}"
-
-msgid "also needed by the failing asset: a loop"
-msgstr "l'actif en panne en dépend aussi : une boucle"
 
 msgid "also needs an asset its outage takes down: a loop"
 msgstr "dépend aussi d'un actif que sa panne fait tomber : une boucle"
@@ -10806,9 +10809,6 @@ msgstr "Atteint depuis"
 
 msgid "Reached from: {named}"
 msgstr "Atteint depuis : {named}"
-
-msgid "Reached round a loop"
-msgstr "Atteint par une boucle"
 
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."

@@ -25,7 +25,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { freestAngle, levelRank, outageChain } from '../blast-radius-utils';
+import { freestAngle, levelRank, loopReturn, outageChain } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
@@ -45,6 +45,8 @@ const CONTEXT_ALPHA = 0.4;
 /** The layout runs before any canvas can measure a name, so a source's is estimated from an average glyph. */
 const AVERAGE_GLYPH_PX = 7;
 const RING_LABEL_CANDIDATES = 24;
+/** Between a node's outline and the loop's return link touching it. */
+const LINK_END_GAP = 4;
 /** Graph units between a ring's label and the nearest node: half the label and a node with its name's start. */
 const RING_LABEL_CLEARANCE = 60;
 
@@ -456,6 +458,54 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   /**
+   * The link closing the loop of the focused node, drawn only then: from it to the asset needing it
+   * back, or the nearest one drawn on the way to the failing asset, bowed off the outage's own line.
+   */
+  const paintLoopReturn = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<BlastRadiusNode, BlastRadiusLink>): void => {
+    const focus = view.nodes.find((node) => node.id === (selectedId ?? pointedId ?? view.hoveredNodeId));
+    const loopPath = focus?.hit?.loopPath;
+    if (focus === undefined || loopPath === null || loopPath === undefined || isRequirementCentre) {
+      return;
+    }
+    const placed = new Map(view.nodes.map((node) => [node.id, node]));
+    const { drawnId } = loopReturn(loopPath, new Set(placed.keys()));
+    const end = drawnId === null ? undefined : placed.get(drawnId);
+    if (end === undefined) {
+      return;
+    }
+    const from = { x: focus.x ?? 0, y: focus.y ?? 0 };
+    const to = { x: end.x ?? 0, y: end.y ?? 0 };
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    if (length <= reachOf(focus) + reachOf(end)) {
+      return;
+    }
+    const control = { x: (from.x + to.x) / 2 - ((to.y - from.y) / length) * length * 0.25, y: (from.y + to.y) / 2 + ((to.x - from.x) / length) * length * 0.25 };
+    const towards = (point: { x: number, y: number }, target: { x: number, y: number }, by: number): { x: number, y: number } => {
+      const distance = Math.max(1e-6, Math.hypot(target.x - point.x, target.y - point.y));
+      return { x: point.x + ((target.x - point.x) / distance) * by, y: point.y + ((target.y - point.y) / distance) * by };
+    };
+    const widthScale = Math.max(1, 0.7 / globalScale);
+    const start = towards(from, control, reachOf(focus) + LINK_END_GAP * widthScale);
+    const tip = towards(to, control, reachOf(end) + LINK_END_GAP * widthScale);
+    const tipLength = Math.max(1e-6, Math.hypot(tip.x - control.x, tip.y - control.y));
+    const direction = { x: (tip.x - control.x) / tipLength, y: (tip.y - control.y) / tipLength };
+    ctx.save();
+    ctx.strokeStyle = palette.loop;
+    ctx.fillStyle = palette.loop;
+    ctx.lineWidth = 2 * widthScale;
+    ctx.setLineDash([6 * widthScale, 4 * widthScale]);
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.quadraticCurveTo(control.x, control.y, tip.x - direction.x * ARROW_LENGTH * widthScale, tip.y - direction.y * ARROW_LENGTH * widthScale);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(tip.x, tip.y);
+    ctx.scale(widthScale, widthScale);
+    paintArrowHead(ctx, { x: 0, y: 0 }, direction);
+    ctx.restore();
+  };
+
+  /**
    * The width a failing asset's name has under it: the box the layout kept it apart from the others
    * by, or alone, what stays inside the first ring once its nodes are cleared.
    */
@@ -493,6 +543,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       }
       return (node.hit?.distance ?? 0) * 100 - strongFirst(node) * 10 - levelRank(node.overallLevel);
     };
+    paintLoopReturn(ctx, globalScale, view);
     const ordered = [...view.nodes].sort((first, second) => priority(first) - priority(second));
     const obstacles: Array<Box> = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: reachOf(node), halfHeight: reachOf(node) }));
     const painted: Array<Box> = [];
@@ -552,7 +603,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const weakest = strength === null ? direct : t`Weakest link: ${strength}`;
     const lines = [name, [distance, weakest, level].join(' · ')];
     if (hit.loopPath !== null) {
-      lines.push(isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : t`A failing asset also needs it: a loop`);
+      lines.push(isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : loopSentence(hit.loopPath));
     }
     if (isMulti && hit.reachedBy.length > 0) {
       const who = hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ');
@@ -564,7 +615,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return lines.join('\n');
   };
 
-  const nameOf = (id: string): string => nodesById.get(id)?.name ?? '';
+  const nameOf = (id: string): string => nodesById.get(id)?.name ?? names.get(id) ?? '';
+  const loopSentence = (loopPath: ReadonlyArray<string>): string => {
+    const partner = nameOf(loopReturn(loopPath, new Set()).partnerId);
+    return t`A loop: ${partner} also needs it`;
+  };
   const directLabel = isRequirementCentre ? t`Covered by the requirement` : t`Direct support`;
 
   /** From the failing asset outwards, or towards the centre when the outage travels inwards. */
@@ -629,7 +684,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return (
       <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={facts}>
         {hit.loopPath !== null && (
-          <span>{isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : t`A failing asset also needs it: a loop`}</span>
+          <span>{isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : loopSentence(hit.loopPath)}</span>
         )}
         {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
         {outagePath(hit)}

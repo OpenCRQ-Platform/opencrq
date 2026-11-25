@@ -990,8 +990,8 @@ msgstr "{loadedDailyLabourCost} USD / day"
 msgid "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
 msgstr "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
 
-msgid "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
-msgstr "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
+msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
+msgstr "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1259,6 +1259,9 @@ msgstr "{ownThreats, plural, one {Its # threat is removed from this tenant, and 
 #. js-lingui-explicit-id
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
+
+msgid "{partner} also needs it"
+msgstr "{partner} also needs it"
 
 msgid "{peakPct}% seasonal peak"
 msgstr "{peakPct}% seasonal peak"
@@ -1984,9 +1987,6 @@ msgstr "A detected attack costs three quarters of an undetected one, the rate th
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 
-msgid "A failing asset also needs it: a loop"
-msgstr "A failing asset also needs it: a loop"
-
 msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 msgstr "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 
@@ -2017,8 +2017,14 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 
-msgid "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
-msgstr "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgid "A loop: {partner} also needs it"
+msgstr "A loop: {partner} also needs it"
+
+msgid "A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgstr "A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+
+msgid "a loop: a failing asset, or an asset on its path, also needs it"
+msgstr "a loop: a failing asset, or an asset on its path, also needs it"
 
 msgid "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
 msgstr "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
@@ -2620,9 +2626,6 @@ msgstr "Also booked once a day, even when nothing changed."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
-
-msgid "also needed by the failing asset: a loop"
-msgstr "also needed by the failing asset: a loop"
 
 msgid "also needs an asset its outage takes down: a loop"
 msgstr "also needs an asset its outage takes down: a loop"
@@ -10806,9 +10809,6 @@ msgstr "Reached from"
 
 msgid "Reached from: {named}"
 msgstr "Reached from: {named}"
-
-msgid "Reached round a loop"
-msgstr "Reached round a loop"
 
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."

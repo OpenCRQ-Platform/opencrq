@@ -335,6 +335,18 @@ export const radialLayout = (
   return { placements, radii };
 };
 
+/**
+ * Of a hit's `loopPath`, the asset needing it back, which closes the loop, and the nearest one of the
+ * path back to the failing asset that is drawn, `drawn` holding the ids on the drawing.
+ */
+export const loopReturn = (loopPath: ReadonlyArray<string>, drawn: ReadonlySet<string>): { partnerId: string, drawnId: string | null } => {
+  const before = loopPath.slice(0, -1);
+  return {
+    partnerId: before.at(-1) ?? loopPath[0] ?? '',
+    drawnId: [...before].reverse().find((id) => drawn.has(id)) ?? null,
+  };
+};
+
 /** One asset on the way an outage travels, with the link it is reached by: `null` for the first, and for a supporting asset's own link. */
 export interface OutageStep {
   id: string,

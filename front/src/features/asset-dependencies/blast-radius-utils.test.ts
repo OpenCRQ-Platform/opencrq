@@ -6,6 +6,7 @@ import {
   combinedBlastRadius,
   failingReachedByAnother,
   freestAngle,
+  loopReturn,
   outageChain,
   radialLayout,
   requirementSlotId,
@@ -198,6 +199,14 @@ describe('requirementSlots', () => {
     for (const hit of hits) {
       expect(placements.get(hit.assetId)?.ring).toBe(hit.distance);
     }
+  });
+});
+
+describe('loopReturn', () => {
+  it('names the asset needing the hit back, and the nearest drawn one on the way back to the failing asset', () => {
+    expect(loopReturn(['saas', 'hosting', 'billing'], new Set(['saas', 'billing']))).toEqual({ partnerId: 'hosting', drawnId: 'saas' });
+    expect(loopReturn(['saas', 'hosting'], new Set(['saas']))).toEqual({ partnerId: 'saas', drawnId: 'saas' });
+    expect(loopReturn(['saas', 'hosting'], new Set())).toEqual({ partnerId: 'saas', drawnId: null });
   });
 });
 

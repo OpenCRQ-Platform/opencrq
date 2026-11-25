@@ -18,7 +18,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
-import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
@@ -78,6 +78,13 @@ interface FallenGroup {
   title: string,
   hits: Array<BlastRadiusHit>,
 }
+
+const LoopPartnerLine: FunctionComponent<{ partner: string }> = ({ partner }) => (
+  <span className="flex min-w-0 items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+    <Repeat className="size-3 shrink-0" aria-hidden />
+    <span className="truncate" title={partner}><Trans>{partner} also needs it</Trans></span>
+  </span>
+);
 
 /**
  * Answers "if this asset stops, what falls with it, how far and how surely", on a radial drawing
@@ -262,6 +269,8 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       return strength === '' ? name : `${name} (${strength})`;
     }).join(' → ');
   const selectedSources = selected === null ? '' : formatList(selected.reachedBy.map(nameOf));
+  const loopPartnerOf = (hit: BlastRadiusHit): string | null => (hit.loopPath === null ? null : nameOf(loopReturn(hit.loopPath, new Set()).partnerId));
+  const selectedPartner = selected === null ? null : loopPartnerOf(selected);
 
   const groups: Array<FallenGroup> = (() => {
     const order = compareFallen(names, levels);
@@ -446,7 +455,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           {loops > 0 && (
             <span className="flex items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
               <Repeat className="size-3.5" aria-hidden />
-              {plural(loops, { one: '# of them is also needed by a failing asset: a loop', other: '# of them are also needed by a failing asset: loops' })}
+              {plural(loops, {
+                one: 'Loop: # of these assets both depends on a failing asset and is needed by it',
+                other: 'Loops: # of these assets both depend on a failing asset and are needed by it',
+              })}
             </span>
           )}
         </div>
@@ -496,7 +508,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               )}
               {selectedLoop !== null && (
                 <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-                  <Trans>A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
+                  <Trans>A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
                 </span>
               )}
               <div className="mt-1 flex flex-wrap gap-2">
@@ -532,8 +544,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
                       className={`flex w-full items-center gap-2 border-0 bg-transparent px-4 py-1.5 text-left hover:bg-hover ${selectedId === hit.assetId ? 'bg-primary/20' : ''}`}
                     >
                       <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: `var(${overallLevelColorProperty(levels.get(hit.assetId) ?? null)})` }} />
-                      <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
-                      {hit.loopPath !== null && <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-label={t`Reached round a loop`} />}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
+                        {hit.loopPath !== null && <LoopPartnerLine partner={loopPartnerOf(hit) ?? ''} />}
+                      </span>
                       {isMulti && <span className="shrink-0 txt-sub-content text-default-secondary">{plural(hit.distance, { one: '# link', other: '# links' })}</span>}
                       <span className="shrink-0 txt-sub-content text-default-secondary">
                         {hit.weakest === null ? directLabel(hit.assetId) : getLinkStrengthLabel(hit.weakest)}
@@ -565,7 +579,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         <span><Trans>Line: strength of the link the outage travels</Trans></span>
         <span><Trans>Square border: overall level</Trans></span>
         {isMulti && <span><Trans>Dots: which failing assets reach it; a white outline: reached whichever fails</Trans></span>}
-        <span className="flex items-center gap-1"><Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden /><Trans>also needed by the failing asset: a loop</Trans></span>
+        <span className="flex items-center gap-1"><Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden /><Trans>a loop: a failing asset, or an asset on its path, also needs it</Trans></span>
       </div>
     </Paper>
   );
