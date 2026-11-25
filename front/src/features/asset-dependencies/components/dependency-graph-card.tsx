@@ -613,7 +613,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           fadedIds={fadedIds}
         />
         {hasFolds && (
-          <div className="absolute left-3 top-3">
+          <div className="absolute right-3 top-3">
             <TooltipHintProvider>
               <TooltipHint hint={expansion.canUndo ? t`Folds again what the last expansion drew` : t`No expansion to undo yet`}>
                 <span tabIndex={expansion.canUndo ? undefined : 0}>
