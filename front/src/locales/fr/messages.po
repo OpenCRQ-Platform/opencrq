@@ -3818,14 +3818,17 @@ msgstr "Vérifiez que XTM_ONE__URL pointe vers XTM One et que sa version est com
 msgid "Checking"
 msgstr "Vérification en cours"
 
+msgid "Choose a failing asset"
+msgstr "Choisir un actif en panne"
+
 msgid "Choose a plan, or create a new one."
 msgstr "Choisissez un plan, ou créez-en un nouveau."
 
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
 
-msgid "Choose another asset"
-msgstr "Choisir un autre actif"
+msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
+msgstr "Choisissez un actif, ou sélectionnez-en un dans le graphe, pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
 
 msgid "Choose at least one loss driver"
 msgstr "Choisissez au moins un inducteur de pertes"
@@ -12118,9 +12121,6 @@ msgstr "Choisir une année"
 
 msgid "Select all notifications"
 msgstr "Sélectionner toutes les notifications"
-
-msgid "Select an asset to see its blast radius: what falls if it stops."
-msgstr "Choisissez un actif pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
 
 msgid "Select an Attack Outcome"
 msgstr "Sélectionner une issue d'attaque"

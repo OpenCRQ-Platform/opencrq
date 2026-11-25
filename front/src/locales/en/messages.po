@@ -3818,14 +3818,17 @@ msgstr "Check that XTM_ONE__URL points to XTM One and that its version is compat
 msgid "Checking"
 msgstr "Checking"
 
+msgid "Choose a failing asset"
+msgstr "Choose a failing asset"
+
 msgid "Choose a plan, or create a new one."
 msgstr "Choose a plan, or create a new one."
 
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choose a primary asset to see the assets this rule links."
 
-msgid "Choose another asset"
-msgstr "Choose another asset"
+msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
+msgstr "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 
 msgid "Choose at least one loss driver"
 msgstr "Choose at least one loss driver"
@@ -12118,9 +12121,6 @@ msgstr "Select a year"
 
 msgid "Select all notifications"
 msgstr "Select all notifications"
-
-msgid "Select an asset to see its blast radius: what falls if it stops."
-msgstr "Select an asset to see its blast radius: what falls if it stops."
 
 msgid "Select an Attack Outcome"
 msgstr "Select an Attack Outcome"

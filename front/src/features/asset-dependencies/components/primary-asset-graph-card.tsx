@@ -1,8 +1,9 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Button, Paper, Spinner } from '@filigran/design-system';
+import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowUpRight, Radar } from 'lucide-react';
@@ -33,6 +34,7 @@ import { useAssetPages } from '../hooks/use-asset-pages';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
+import { FailingAssetPicker } from './failing-asset-picker';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -326,6 +328,12 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ...(model.unlinkedCount > 0 ? [plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' })] : []),
   ];
 
+  const pickableAssets = (assets ?? [])
+    .map((asset) => ({ id: asset.id, name: asset.name }))
+    .filter((asset) => asset.id !== failingIds[0])
+    .sort((first, second) => compareText(first.name, second.name));
+  const failingPicker = <FailingAssetPicker options={pickableAssets} label={t`Choose a failing asset`} onPick={(asset) => setFailingIds([asset.id])} />;
+
   const noType = t`No type`;
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
   const requirementInk = `var(${REQUIREMENT_INK_PROPERTY[effectiveTheme]})`;
@@ -334,9 +342,12 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
       {layoutToggle}
       {layout === 'blast' && (
-        <span className="basis-full txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
-          <Trans>Select an asset to see its blast radius: what falls if it stops.</Trans>
-        </span>
+        <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2">
+          {failingPicker}
+          <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
+            <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>
+          </span>
+        </div>
       )}
       <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
       <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
@@ -528,9 +539,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           <span className="txt-sub-content text-default-secondary">
             <Trans>Blast radius centred on <strong className="text-default-primary">{centreName}</strong></Trans>
           </span>
-          <Button priority="tertiary" onClick={() => setFailingIds([])}>
-            <Trans>Choose another asset</Trans>
-          </Button>
+          {failingPicker}
         </div>
         <BlastRadiusCard
           key={centre.id}

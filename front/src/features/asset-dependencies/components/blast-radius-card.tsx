@@ -1,4 +1,4 @@
-import { Button, Combobox, ComboboxControls, ComboboxField, ComboboxInput, ComboboxTrigger, Paper, Spinner } from '@filigran/design-system';
+import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
@@ -13,11 +13,9 @@ import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
 import type { RequirementAtStake } from '../primary-asset-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { BlastRadiusNode, DrawnSource, RequirementEnd } from './blast-radius-graph';
-import { ComboboxPanel } from '../../../components/shared';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
-import { filterOptionsByLabel } from '../../../utils';
 import { formatList } from '../../../utils/format-list';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
 import { blastWalk, combinedBlastRadius, compareFallen, radialLayout, requirementSlotId, requirementSlots } from '../blast-radius-utils';
@@ -28,6 +26,7 @@ import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
+import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
 import { StrengthChip } from './primary-asset-graph-card';
 import { BrokenTag } from './primary-asset-graph-panels';
@@ -391,30 +390,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             </span>
           ))}
           {chosen.length < SOURCE_COLOR_PROPERTIES.length && (
-            <div className="w-[280px]">
-              <Combobox
-                key={chosen.length}
-                options={options}
-                value={null}
-                onValueChange={(next) => {
-                  if (next !== null && !Array.isArray(next)) {
-                    addSource(next);
-                  }
-                }}
-                getOptionLabel={(option) => option.name}
-                filterOptions={filterOptionsByLabel((option) => option.name)}
-                isOptionEqualToValue={(a, b) => a.id === b.id}
-                openOnFocus
-              >
-                <ComboboxField>
-                  <ComboboxInput placeholder={t`Add a failing asset`} aria-label={t`Add a failing asset`} />
-                  <ComboboxControls>
-                    <ComboboxTrigger aria-label={t`Toggle the options`} />
-                  </ComboboxControls>
-                </ComboboxField>
-                <ComboboxPanel emptyMessage={t`No asset found`} listAriaLabel={t`Assets that can fail`} />
-              </Combobox>
-            </div>
+            <FailingAssetPicker options={options} label={t`Add a failing asset`} onPick={addSource} />
           )}
         </div>
         <p className="text-default-primary">
