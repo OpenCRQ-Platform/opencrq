@@ -135,7 +135,7 @@ export const distanceToCurve = (curve: Curve, point: Point): number => {
 export const boxContains = (box: Box, point: Point): boolean =>
   Math.abs(point.x - box.x) <= box.halfWidth && Math.abs(point.y - box.y) <= box.halfHeight;
 
-const boxesOverlap = (first: Box, second: Box): boolean =>
+export const boxesOverlap = (first: Box, second: Box): boolean =>
   Math.abs(first.x - second.x) < first.halfWidth + second.halfWidth
   && Math.abs(first.y - second.y) < first.halfHeight + second.halfHeight;
 

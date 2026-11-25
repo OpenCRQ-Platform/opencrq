@@ -365,6 +365,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             setFitSignal((signal) => signal + 1);
           }}
           height={isFullScreen ? undefined : graphHeight}
+          viewKey={`primary-asset-graph:${organizationId}`}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

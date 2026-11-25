@@ -14,7 +14,7 @@ import type {
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph } from '../../../components/shared/column-graph';
-import { boxesClearOfEachOther, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { boxesClearOfEachOther, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   GLYPH_SIZE,
@@ -22,6 +22,7 @@ import {
   LINK_COLOR_PROPERTY,
   LINK_WIDTH,
   MIN_TEXT_SCALE,
+  nodeCaptionBox,
   paintArrowHead,
   paintHalo,
   paintNodeCaption,
@@ -48,13 +49,14 @@ const BROKEN_RING_GAP = 3;
 const BROKEN_RING_WIDTH = 2;
 const CRITERION_BOX = 14;
 const CRITERION_GAP = 3;
-/**
- * Below this zoom a caption, which stops shrinking at `MIN_TEXT_SCALE`, runs into the next one of its
- * column: names are then left to the tooltip and the selection.
- */
-const NAME_MIN_SCALE = 0.5;
-/** Names are left out below `NAME_MIN_SCALE`, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
+/** A name is painted only where it overlaps nothing, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
 const LOWEST_ZOOM = 0.1;
+/** What the side panel covers on the right of the canvas: its width and its offset from the edge. */
+const PANEL_INSET = 336;
+/** The order names claim their room in, after the selection, the hovered node and the selected chain. */
+const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
+  very_high: 0, high: 1, medium: 2, low: 3, not_applicable: 4, none: 4,
+};
 /** A neighbour outside the list's filters stays legible as context. */
 const OUTSIDE_FILTERS_ALPHA = 0.4;
 /** Strength is told by ink alone, every line having the same width. */
@@ -92,6 +94,8 @@ interface PrimaryAssetGraphProps {
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
+  /** Keeps the reader's zoom and pan across filters and a visit to another page. */
+  viewKey: string,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -177,6 +181,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   isFullScreen,
   onToggleFullScreen,
   height,
+  viewKey,
 }) => {
   const { effectiveTheme } = useTheme();
   const nodes: Array<GraphNode> = [...model.requirements, ...model.nodes];
@@ -271,7 +276,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     });
   };
 
-  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
@@ -293,24 +298,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       ctx.stroke();
     }
     paintGlyph(ctx, REQUIREMENT_GLYPH, x, y, GLYPH_SIZE, palette.requirement);
-
-    if (selected || globalScale >= NAME_MIN_SCALE) {
-      const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
-      const captionTop = y + HALF_SIZE + 7 + (node.broken ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0);
-      const typeTop = paintNodeCaption(ctx, x, captionTop, unit, {
-        name: node.requirement.name,
-        weight: selected ? '600' : '500',
-        nameInk: selected ? palette.surface : palette.label,
-        highlight: selected ? palette.accent : null,
-        type: node.requirement.interestedParty,
-        typeInk: palette.secondary,
-      });
-      paintCriteria(ctx, x, (typeTop ?? captionTop) + (SUBLABEL_TEXT + 4) * unit, unit, node);
-    }
     ctx.restore();
   };
 
-  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
@@ -322,26 +313,72 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
     paintSquare(ctx, x, y, ink);
     paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2, ink);
-
-    if (selected || globalScale >= NAME_MIN_SCALE) {
-      const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
-      paintNodeCaption(ctx, x, y + HALF_SIZE + 7, unit, {
-        name: node.asset.name,
-        weight: selected ? '600' : '500',
-        nameInk: selected ? palette.surface : palette.label,
-        highlight: selected ? palette.accent : null,
-        type: overallLevelLabel(node.overallLevel),
-        typeInk: palette.secondary,
-      });
-    }
     ctx.restore();
   };
 
-  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D): void => {
     if (isRequirementNode(node)) {
-      paintRequirement(node, ctx, globalScale);
+      paintRequirement(node, ctx);
     } else {
-      paintAsset(node, ctx, globalScale);
+      paintAsset(node, ctx);
+    }
+  };
+
+  const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE);
+
+  /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
+  const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
+
+  const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => {
+    if (node.id === selectedNodeId || node.id === hoveredNodeId) {
+      return 0;
+    }
+    const ring = chainRings?.get(node.id);
+    if (ring !== undefined) {
+      return 1 + ring;
+    }
+    return 100 + (isRequirementNode(node) ? 0 : 1 + LEVEL_RANK[node.overallLevel ?? 'none']);
+  };
+
+  /**
+   * Every name that fits, at any zoom: the selection's and the hovered node's always, then the
+   * selected chain's, nearest first, then the rest by level, each left out where it would cover a
+   * node or a name already painted.
+   */
+  const paintCaptions = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<GraphNode, GraphLink>): void => {
+    const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+    const squares = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) }));
+    const placed: Array<Box> = [];
+    const ordered = [...view.nodes].sort((first, second) => captionRank(first, view.hoveredNodeId) - captionRank(second, view.hoveredNodeId));
+    for (const node of ordered) {
+      const x = node.x ?? 0;
+      const top = (node.y ?? 0) + nodeReach(node) + 7;
+      const selected = node.id === selectedNodeId;
+      const caption = isRequirementNode(node)
+        ? { name: node.requirement.name, type: node.requirement.interestedParty }
+        : { name: node.asset.name, type: overallLevelLabel(node.overallLevel) };
+      const weight = selected ? '600' : '500';
+      const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });
+      const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
+      const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
+      const forced = captionRank(node, view.hoveredNodeId) === 0;
+      if (!forced && (squares.some((square) => boxesOverlap(square, box)) || placed.some((other) => boxesOverlap(other, box)))) {
+        continue;
+      }
+      placed.push(box);
+      ctx.save();
+      ctx.globalAlpha = nodeAlpha(node);
+      const typeTop = paintNodeCaption(ctx, x, top, unit, {
+        ...caption,
+        weight,
+        nameInk: selected ? palette.surface : palette.label,
+        highlight: selected ? palette.accent : null,
+        typeInk: palette.secondary,
+      });
+      if (isRequirementNode(node)) {
+        paintCriteria(ctx, x, (typeTop ?? top) + (SUBLABEL_TEXT + 4) * unit, unit, node);
+      }
+      ctx.restore();
     }
   };
 
@@ -452,15 +489,20 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       signature={graphSignature(model)}
       shapeSignature={shapeSignature(model)}
       columnGap={model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP}
-      nodeReach={(node) => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE)}
+      nodeReach={nodeReach}
       paintNode={paintNode}
       paintLink={paintLink}
-      paintOverlay={paintPills}
+      paintOverlay={(ctx, globalScale, view) => {
+        paintCaptions(ctx, globalScale, view);
+        return paintPills(ctx, globalScale, view);
+      }}
       isSelectableLink={() => true}
       onNodeClick={activate}
       onLinkClick={activateEdge}
       nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
-      followedNodeId={selectedNodeId}
+      framedNodeIds={chainRings === null ? undefined : [...chainRings.keys()]}
+      rightInset={selection === null ? 0 : PANEL_INSET}
+      viewKey={viewKey}
       minZoom={LOWEST_ZOOM}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}

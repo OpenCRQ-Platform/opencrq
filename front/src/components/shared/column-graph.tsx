@@ -41,6 +41,10 @@ const WHEEL_ZOOM_STEP = 1.2;
 const ZOOM_MS = 220;
 /** Screen pixels a node must sit inside the canvas edge to count as in view, its label included. */
 const FOLLOW_MARGIN = 60;
+/** Graph units kept under the lowest node framed, for its name. */
+const CAPTION_ALLOWANCE = 40;
+/** Graph units kept around a framed node's centre, past the ink of any node drawn. */
+const FRAME_REACH = 30;
 const MAX_ZOOM = 6;
 /** force-graph shows a node's `name` in a tooltip of its own by default. */
 const NO_LABEL = (): string => '';
@@ -81,6 +85,7 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   nodes: ReadonlyArray<PlacedNode<N>>,
   links: ReadonlyArray<DrawnLink<L>>,
   screenToGraph: (x: number, y: number) => Point,
+  hoveredNodeId: string | null,
 }
 
 /** A box painted over the drawing that selects a link when clicked. */
@@ -119,6 +124,18 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   nodeTooltip?: (node: PlacedNode<N>) => ReactNode,
   /** A node selected from outside the canvas, which the view follows when it is out of sight. */
   followedNodeId?: string | null,
+  /**
+   * Nodes the view brings into sight, clear of `rightInset`, whenever the list changes and any of them
+   * is out of that area: zoomed out as far as needed, never further than `minZoom`.
+   */
+  framedNodeIds?: ReadonlyArray<string>,
+  /** Screen pixels on the right something laid over the canvas covers, a side panel. */
+  rightInset?: number,
+  /**
+   * Names the reader's own view: one they zoomed or panned stays across a new layout, and a graph
+   * mounted again with the same key opens on it instead of fitting the drawing.
+   */
+  viewKey?: string,
   /** Bumped by the caller; every new value refits the view to the whole drawing. */
   fitSignal: number,
   isFullScreen: boolean,
@@ -154,6 +171,14 @@ interface Hover {
 }
 
 type CanvasHit<N extends ColumnGraphNode, L extends ColumnGraphLink> = { kind: 'node', node: PlacedNode<N> } | { kind: 'link', link: L };
+
+interface KeptView {
+  zoom: number,
+  centre: Point,
+}
+
+/** In memory, so a view survives a visit to another page and not a reload, which starts afresh. */
+const keptViews = new Map<string, KeptView>();
 
 const clampZoom = (zoom: number, minZoom: number): number => Math.min(MAX_ZOOM, Math.max(minZoom, zoom));
 
@@ -215,6 +240,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onLinkClick,
   nodeTooltip,
   followedNodeId,
+  framedNodeIds,
+  rightInset,
+  viewKey,
   fitSignal,
   isFullScreen,
   onToggleFullScreen,
@@ -289,6 +317,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
   const zoomedByHandRef = useRef(false);
+  const restoredViewRef = useRef(viewKey === undefined ? undefined : keptViews.get(viewKey));
   const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
 
   /**
@@ -312,6 +341,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return;
       }
       zoomedByHandRef.current = true;
+      restoredViewRef.current = undefined;
       setHover(null);
       graph.zoom(clampZoom(graph.zoom() * (event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP), lowestZoom));
     };
@@ -339,10 +369,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
     // A resize alone leaves the view where the reader put it: only a new drawing or an explicit
     // recentre hands it back to the framing.
-    const reframed = framedRef.current.graphData !== graphData || framedRef.current.fitSignal !== fitSignal;
+    const reframed = framedRef.current.fitSignal !== fitSignal || (viewKey === undefined && framedRef.current.graphData !== graphData);
     framedRef.current = { graphData, fitSignal };
     if (reframed) {
       zoomedByHandRef.current = false;
+      restoredViewRef.current = undefined;
     }
     const linkedIds = new Set(graphData.links.flatMap((link) => [link.source, link.target])
       .map((end) => (typeof end === 'string' ? end : end.id)));
@@ -363,6 +394,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         pinUnlinkedBelow(graphData.nodes, linkedIds, columnGap);
       }
       const current = graphRef.current;
+      const restored = restoredViewRef.current;
+      if (current !== undefined && restored !== undefined) {
+        zoomedByHandRef.current = true;
+        current.zoom(restored.zoom, 0);
+        current.centerAt(restored.centre.x, restored.centre.y, 0);
+      }
       if (!zoomedByHandRef.current) {
         if (current !== undefined && controlsInset !== undefined) {
           fitClearOf(current, size.width, size.height, controlsInset, lowestZoom, 0);
@@ -383,7 +420,51 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return () => cancelAnimationFrame(frame);
     // The measured size is a dependency because the graph mounts only once measured: without it this
     // runs once, on the render before there is anything to tune.
-  }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom]);
+  }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom, viewKey]);
+
+  const framedKey = framedNodeIds === undefined ? '' : [...framedNodeIds].sort().join();
+  useEffect(() => {
+    const graph = graphRef.current;
+    const container = containerRef.current;
+    const framed = graphData.nodes.filter((node) => framedKey.split(',').includes(node.id));
+    if (graph === undefined || container === null || framed.length === 0 || framed.some((node) => node.x === undefined)) {
+      return;
+    }
+    const reach = FRAME_REACH;
+    const left = Math.min(...framed.map((node) => node.x ?? 0)) - reach;
+    const right = Math.max(...framed.map((node) => node.x ?? 0)) + reach;
+    const top = Math.min(...framed.map((node) => node.y ?? 0)) - reach;
+    const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + reach + CAPTION_ALLOWANCE;
+    const areaWidth = container.clientWidth - (rightInset ?? 0) - FOLLOW_MARGIN * 2;
+    const areaHeight = container.clientHeight - FOLLOW_MARGIN * 2;
+    const topLeft = graph.graph2ScreenCoords(left, top);
+    const bottomRight = graph.graph2ScreenCoords(right, bottom);
+    const inView = topLeft.x >= FOLLOW_MARGIN && bottomRight.x <= FOLLOW_MARGIN + areaWidth
+      && topLeft.y >= FOLLOW_MARGIN && bottomRight.y <= FOLLOW_MARGIN + areaHeight;
+    if (inView || areaWidth <= 0 || areaHeight <= 0) {
+      return;
+    }
+    const zoom = clampZoom(Math.min(graph.zoom(), areaWidth / Math.max(1, right - left), areaHeight / Math.max(1, bottom - top)), lowestZoom);
+    zoomedByHandRef.current = true;
+    restoredViewRef.current = undefined;
+    graph.zoom(zoom, ZOOM_MS);
+    graph.centerAt((left + right) / 2 + (rightInset ?? 0) / (2 * zoom), (top + bottom) / 2, ZOOM_MS);
+  }, [framedKey, graphData, rightInset, lowestZoom]);
+
+  /**
+   * A programmatic fit ends a zoom too, so only a view the reader made is kept. force-graph reports
+   * the graph point at the centre of the canvas as `x` and `y`, in place of the translation.
+   */
+  const keepView = (view: { k: number, x: number, y: number }): void => {
+    if (viewKey === undefined) {
+      return;
+    }
+    if (!zoomedByHandRef.current) {
+      keptViews.delete(viewKey);
+      return;
+    }
+    keptViews.set(viewKey, { zoom: view.k, centre: { x: view.x, y: view.y } });
+  };
 
   /**
    * A selection can come from outside the canvas and land on a node the reader panned out of view:
@@ -403,6 +484,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       && onScreen.y >= FOLLOW_MARGIN && onScreen.y <= container.clientHeight - FOLLOW_MARGIN;
     if (!inView) {
       zoomedByHandRef.current = true;
+      restoredViewRef.current = undefined;
       graph.centerAt(x, y, ZOOM_MS);
     }
   }, [followedNodeId, graphData]);
@@ -451,6 +533,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       nodes: graphData.nodes,
       links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed) })),
       screenToGraph,
+      hoveredNodeId,
     });
   };
 
@@ -536,6 +619,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     zoomedByHandRef.current = true;
+    restoredViewRef.current = undefined;
     graph.zoom(clampZoom(graph.zoom() * factor, lowestZoom), ZOOM_MS);
   };
 
@@ -546,6 +630,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     zoomedByHandRef.current = true;
+    restoredViewRef.current = undefined;
     graph.centerAt(markedNode.x ?? 0, markedNode.y ?? 0, ZOOM_MS);
     graph.zoom(Math.max(graph.zoom(), MAX_FIT_ZOOM), ZOOM_MS);
   };
@@ -569,6 +654,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         // framing loop would otherwise pull the view back under the reader's hand every frame.
         onPointerDownCapture={() => {
           zoomedByHandRef.current = true;
+          restoredViewRef.current = undefined;
         }}
       >
         {size.width > 0 && size.height > 0 && (
@@ -595,6 +681,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               onRenderFramePost={paintAbove}
               enableNodeDrag={false}
               minZoom={lowestZoom}
+              onZoomEnd={keepView}
               maxZoom={MAX_ZOOM}
               enableZoomInteraction={false}
               nodeLabel={NO_LABEL}
@@ -630,6 +717,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             icon={<GapIcon name="scan" size={16} />}
             onClick={() => {
               zoomedByHandRef.current = false;
+              restoredViewRef.current = undefined;
               const graph = graphRef.current;
               if (graph !== undefined && controlsInset !== undefined) {
                 fitClearOf(graph, size.width, size.height, controlsInset, lowestZoom, ZOOM_MS);

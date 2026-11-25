@@ -1,4 +1,4 @@
-import type { Point } from './column-graph-geometry';
+import type { Box, Point } from './column-graph-geometry';
 
 /** Graph units, not pixels: the view is fitted to the drawing, so these only set relative sizes. */
 export const NODE_RADIUS = 22;
@@ -227,4 +227,16 @@ export const paintNodeCaption = (ctx: CanvasRenderingContext2D, x: number, top: 
   const typeTop = top + (LABEL_TEXT + SUBLABEL_GAP + (caption.highlight === null ? 0 : HIGHLIGHT_SHIFT)) * unit;
   ctx.fillText(fitLabel(ctx, caption.type, MAX_LABEL_WIDTH * unit), x, typeTop);
   return typeTop;
+};
+
+/** The box `paintNodeCaption` fills from `top`, measured the way it paints, for a caller keeping captions apart. */
+export const nodeCaptionBox = (ctx: CanvasRenderingContext2D, x: number, top: number, unit: number, caption: Pick<NodeCaption, 'name' | 'weight' | 'type'>): Box => {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+  ctx.font = `${caption.weight} ${LABEL_TEXT * unit}px sans-serif`;
+  const nameWidth = ctx.measureText(fitLabel(ctx, caption.name, MAX_LABEL_WIDTH * unit)).width;
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+  ctx.font = `400 ${SUBLABEL_TEXT * unit}px sans-serif`;
+  const typeWidth = caption.type === '' ? 0 : ctx.measureText(fitLabel(ctx, caption.type, MAX_LABEL_WIDTH * unit)).width;
+  const height = (caption.type === '' ? LABEL_TEXT : CAPTION_HEIGHT) * unit;
+  return { x, y: top + height / 2, halfWidth: Math.max(nameWidth, typeWidth) / 2, halfHeight: height / 2 };
 };
