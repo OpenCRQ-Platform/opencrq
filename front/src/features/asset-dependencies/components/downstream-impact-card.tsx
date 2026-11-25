@@ -107,7 +107,9 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
           <span className="flex flex-col items-start gap-0.5">
             <span className="font-medium">{row.original.name}</span>
             <span className="txt-sub-content text-default-secondary" title={through === '' ? undefined : through}>
-              <Trans>Loop: also upstream of this asset</Trans>
+              {directPrimaryAssetIds === undefined
+                ? <Trans>Loop: also upstream of this asset</Trans>
+                : <Trans>Loop: a primary asset it supports depends on it</Trans>}
             </span>
           </span>
         );

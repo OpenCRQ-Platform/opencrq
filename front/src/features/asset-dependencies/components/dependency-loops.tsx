@@ -62,6 +62,17 @@ const LoopLine: FunctionComponent<{ loop: Loop, nameOf: (assetId: string) => str
   return <li><Trans>{name} depends on this asset through {down}, and this asset relies on it through {up}.</Trans></li>;
 };
 
+/** A supporting asset relies on no primary asset: the loop runs between the primary assets it supports and the one named. */
+const SupportedLoopLine: FunctionComponent<{ loop: Loop, nameOf: (assetId: string) => string }> = ({ loop, nameOf }) => {
+  const name = <span className="font-medium">{nameOf(loop.assetId)}</span>;
+  const source = nameOf(loop.loopPath[1] ?? '');
+  const up = loop.loopPath.slice(2, -1).map(nameOf).join(' → ');
+  if (up === '') {
+    return <li><Trans>{name} stops, and {source}, which this asset supports, depends on it directly.</Trans></li>;
+  }
+  return <li><Trans>{name} stops, and {source}, which this asset supports, depends on it through {up}.</Trans></li>;
+};
+
 /** The assets an outage stops that the stopped asset also relies on, each with both halves of its loop. */
 export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops, nameOf, links, directIds, organizationId }) => {
   const sorted = [...loops].sort((first, second) => first.distance - second.distance || compareText(nameOf(first.assetId), nameOf(second.assetId)));
@@ -70,13 +81,20 @@ export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops
     <div className="flex flex-col gap-1.5 txt-sub-content text-default-secondary">
       <details>
         <summary className="cursor-pointer">
-          {plural(loops.length, {
-            one: '# of them is also upstream of this asset: a dependency loop. It still stops.',
-            other: '# of them are also upstream of this asset: dependency loops. They still stop.',
-          })}
+          {directIds === undefined
+            ? plural(loops.length, {
+              one: '# of them is also upstream of this asset: a dependency loop. It still stops.',
+              other: '# of them are also upstream of this asset: dependency loops. They still stop.',
+            })
+            : plural(loops.length, {
+              one: '# of them is in a loop with the primary assets this asset supports: one of those depends on it. It still stops.',
+              other: '# of them are in a loop with the primary assets this asset supports: one of those depends on each. They still stop.',
+            })}
         </summary>
         <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
-          {sorted.map((loop) => <LoopLine key={loop.assetId} loop={loop} nameOf={nameOf} />)}
+          {sorted.map((loop) => (directIds === undefined
+            ? <LoopLine key={loop.assetId} loop={loop} nameOf={nameOf} />
+            : <SupportedLoopLine key={loop.assetId} loop={loop} nameOf={nameOf} />))}
         </ul>
       </details>
       {leading.length > 0 && (

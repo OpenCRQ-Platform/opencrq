@@ -174,6 +174,10 @@ msgstr "{0, plural, one {# des {weighingCount} menaces qui pèsent sur le scéna
 msgid "{0, plural, one {# of them is also upstream of this asset: a dependency loop. It still stops.} other {# of them are also upstream of this asset: dependency loops. They still stop.}}"
 msgstr "{0, plural, one {# d'entre eux est aussi en amont de cet actif : une boucle de dépendance. Il s'arrête quand même.} other {# d'entre eux sont aussi en amont de cet actif : des boucles de dépendance. Ils s'arrêtent quand même.}}"
 
+#. placeholder {0}: loops.length
+msgid "{0, plural, one {# of them is in a loop with the primary assets this asset supports: one of those depends on it. It still stops.} other {# of them are in a loop with the primary assets this asset supports: one of those depends on each. They still stop.}}"
+msgstr "{0, plural, one {# d'entre eux est dans une boucle avec les actifs primaires que cet actif soutient : l'un d'eux en dépend. Il s'arrête quand même.} other {# d'entre eux sont dans une boucle avec les actifs primaires que cet actif soutient : l'un d'eux dépend de chacun. Ils s'arrêtent quand même.}}"
+
 #. placeholder {0}: data.targetedCvesOnEstate
 msgid "{0, plural, one {# of them on your estate} other {# of them on your estate}}"
 msgstr "{0, plural, one {dont # présente dans votre parc} other {dont # présentes dans votre parc}}"
@@ -1122,6 +1126,12 @@ msgstr "{name} fournit à…"
 
 msgid "{name} reached"
 msgstr "{name} atteinte"
+
+msgid "{name} stops, and {source}, which this asset supports, depends on it directly."
+msgstr "{name} s'arrête, et {source}, que cet actif soutient, dépend directement de lui."
+
+msgid "{name} stops, and {source}, which this asset supports, depends on it through {up}."
+msgstr "{name} s'arrête, et {source}, que cet actif soutient, dépend de lui par {up}."
 
 msgid "{name} supports these primary assets…"
 msgstr "{name} soutient ces actifs primaires…"
@@ -7477,6 +7487,9 @@ msgstr "Journaux"
 
 msgid "Logs / monitors"
 msgstr "Journalise / supervise"
+
+msgid "Loop: a primary asset it supports depends on it"
+msgstr "Boucle : un actif primaire qu'il soutient en dépend"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Boucle : aussi en amont de cet actif"

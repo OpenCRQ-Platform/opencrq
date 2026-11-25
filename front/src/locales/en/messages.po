@@ -174,6 +174,10 @@ msgstr "{0, plural, one {# of the {weighingCount} weighing threats plays it} oth
 msgid "{0, plural, one {# of them is also upstream of this asset: a dependency loop. It still stops.} other {# of them are also upstream of this asset: dependency loops. They still stop.}}"
 msgstr "{0, plural, one {# of them is also upstream of this asset: a dependency loop. It still stops.} other {# of them are also upstream of this asset: dependency loops. They still stop.}}"
 
+#. placeholder {0}: loops.length
+msgid "{0, plural, one {# of them is in a loop with the primary assets this asset supports: one of those depends on it. It still stops.} other {# of them are in a loop with the primary assets this asset supports: one of those depends on each. They still stop.}}"
+msgstr "{0, plural, one {# of them is in a loop with the primary assets this asset supports: one of those depends on it. It still stops.} other {# of them are in a loop with the primary assets this asset supports: one of those depends on each. They still stop.}}"
+
 #. placeholder {0}: data.targetedCvesOnEstate
 msgid "{0, plural, one {# of them on your estate} other {# of them on your estate}}"
 msgstr "{0, plural, one {# of them on your estate} other {# of them on your estate}}"
@@ -1122,6 +1126,12 @@ msgstr "{name} provides to…"
 
 msgid "{name} reached"
 msgstr "{name} reached"
+
+msgid "{name} stops, and {source}, which this asset supports, depends on it directly."
+msgstr "{name} stops, and {source}, which this asset supports, depends on it directly."
+
+msgid "{name} stops, and {source}, which this asset supports, depends on it through {up}."
+msgstr "{name} stops, and {source}, which this asset supports, depends on it through {up}."
 
 msgid "{name} supports these primary assets…"
 msgstr "{name} supports these primary assets…"
@@ -7477,6 +7487,9 @@ msgstr "Logs"
 
 msgid "Logs / monitors"
 msgstr "Logs / monitors"
+
+msgid "Loop: a primary asset it supports depends on it"
+msgstr "Loop: a primary asset it supports depends on it"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Loop: also upstream of this asset"
