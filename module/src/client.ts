@@ -29,6 +29,7 @@ export {
 } from './modules/asset-dependencies/rule-matching';
 export type { DependencyRuleNamePatternKind, SupportToPrimaryLinkSource } from './modules/asset-dependencies/rule-matching';
 export { DEPENDENCY_RESOURCE_TYPE_NAME_MAX_LENGTH } from './modules/asset-dependencies/dependency-resource-types';
+export type { DerivedCriterion, DerivedCriterionOrigin, DerivedCriticality } from './modules/asset-dependencies/derived-criticality';
 export { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from './modules/asset-dependencies/link-strengths';
 export type { PrimaryToPrimaryLinkStrength } from './modules/asset-dependencies/link-strengths';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';

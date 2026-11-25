@@ -31,6 +31,7 @@ import { attackPathFreshSince, attackPathHops, primaryAssetsBehind, walkAttackPa
 import { DEPENDENCY_GRAPH_MAX_ASSETS, DEPENDENCY_GRAPH_PROVIDERS_PER_ASSET } from './constants';
 import { canonicalLinkRoles, isStorableLinkRoleSet, UNKNOWN_LINK_ROLE } from './link-roles';
 import { UNKNOWN_LINK_STRENGTH } from './link-strengths';
+import { derivedLevelsOfLink, NO_DERIVED_LEVELS } from './derived-criticality';
 import { diffReach, walkReach } from './reach';
 import { assetDependenciesRepository } from './repository';
 import { DEPENDENCY_RESOURCE_TYPE_NAME_UNIQUE } from './schema';
@@ -1065,9 +1066,10 @@ export const assetDependenciesService = defineService(
   getPrimaryToPrimaryProvidersBelow: async ({ repo }, primaryAssetIds: Array<string>, depth: number): Promise<PrimaryToPrimaryLinkGraph> =>
     walkPrimaryToPrimaryLinks(repo, primaryAssetIds, depth, ['provider']),
   /**
-   * Brings the stored reach of every primary asset to the one its links give it, writing only the
-   * rows that differ so a run with nothing to change writes nothing. One primary asset at a time,
-   * so a run holds the widest reach in memory rather than the whole tenant's.
+   * Brings the stored reach of every primary asset to the one its links give it, with the levels each
+   * direct link passes from the primary asset's needs, writing only the rows that differ so a run with
+   * nothing to change writes nothing. One primary asset at a time, so a run holds the widest reach
+   * in memory rather than the whole tenant's.
    */
   recomputePrimaryAssetReach: async ({ atomic, eventOrigin }) => {
     if (eventOrigin.type !== 'job') {
@@ -1078,10 +1080,23 @@ export const assetDependenciesService = defineService(
       const primaryAssets = await repo.findPrimaryAssetsForReach();
       const directLinks = Map.groupBy(await repo.findDirectLinksForReach(primaryAssets.map((asset) => asset.id)), (link) => link.primaryAssetId);
       const outcome = { primaryAssets: primaryAssets.length, rows: 0, upserted: 0, deleted: 0 };
-      for (const { id, organizationId } of primaryAssets) {
-        const direct = (directLinks.get(id) ?? []).map((link) => link.supportingAssetId);
-        const reach = await walkReach(direct, (dependentIds) => repo.findProvidersForReach(dependentIds));
-        const wanted: Array<ReachRow> = [...reach].map(([supportingAssetId, depth]) => ({ organizationId, primaryAssetId: id, supportingAssetId, depth }));
+      for (const { id, organizationId, ...needs } of primaryAssets) {
+        const links = directLinks.get(id) ?? [];
+        const derivedOf = new Map(links.map((link) => [link.supportingAssetId, derivedLevelsOfLink(needs, link.roles)]));
+        const reach = await walkReach(links.map((link) => link.supportingAssetId), (dependentIds) => repo.findProvidersForReach(dependentIds));
+        const wanted: Array<ReachRow> = [...reach].map(([supportingAssetId, depth]) => {
+          const derived = (depth === 0 ? derivedOf.get(supportingAssetId) : undefined) ?? NO_DERIVED_LEVELS;
+          return {
+            organizationId,
+            primaryAssetId: id,
+            supportingAssetId,
+            depth,
+            derivedAvailability: derived.availability,
+            derivedIntegrity: derived.integrity,
+            derivedConfidentiality: derived.confidentiality,
+            derivedTraceability: derived.traceability,
+          };
+        });
         const { upserts, stale } = diffReach(await repo.findReachOf(id), wanted);
         await repo.deleteReach(id, stale.map((row) => row.supportingAssetId));
         for (let i = 0; i < upserts.length; i += BATCH_CHUNK_SIZE) {

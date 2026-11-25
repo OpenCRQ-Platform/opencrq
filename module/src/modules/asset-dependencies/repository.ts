@@ -695,7 +695,14 @@ export const assetDependenciesRepository = defineRepository({
   },
 
   findPrimaryAssetsForReach: ({ db, views }) =>
-    db.select({ id: views.primaryAssets.id, organizationId: views.primaryAssets.organizationId }).from(views.primaryAssets),
+    db.select({
+      id: views.primaryAssets.id,
+      organizationId: views.primaryAssets.organizationId,
+      availability: views.primaryAssets.availability,
+      integrity: views.primaryAssets.integrity,
+      confidentiality: views.primaryAssets.confidentiality,
+      traceability: views.primaryAssets.traceability,
+    }).from(views.primaryAssets),
   findDirectLinksForReach: async ({ db, views }, primaryAssetIds: ReadonlyArray<string>) => {
     if (primaryAssetIds.length === 0) {
       return [];
@@ -703,6 +710,7 @@ export const assetDependenciesRepository = defineRepository({
     return db.select({
       primaryAssetId: views.supportToPrimaryLinks.primaryAssetId,
       supportingAssetId: views.supportToPrimaryLinks.supportingAssetId,
+      roles: views.supportToPrimaryLinks.roles,
     }).from(views.supportToPrimaryLinks)
       .where(inUuids(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds));
   },
@@ -756,6 +764,10 @@ export const assetDependenciesRepository = defineRepository({
       primaryAssetId: views.primaryAssetReach.primaryAssetId,
       supportingAssetId: views.primaryAssetReach.supportingAssetId,
       depth: views.primaryAssetReach.depth,
+      derivedAvailability: views.primaryAssetReach.derivedAvailability,
+      derivedIntegrity: views.primaryAssetReach.derivedIntegrity,
+      derivedConfidentiality: views.primaryAssetReach.derivedConfidentiality,
+      derivedTraceability: views.primaryAssetReach.derivedTraceability,
     }).from(views.primaryAssetReach)
       .where(eq(views.primaryAssetReach.primaryAssetId, primaryAssetId)),
   upsertReach: async ({ db }, rows: Array<typeof primaryAssetReach.$inferInsert>) => {
@@ -764,7 +776,7 @@ export const assetDependenciesRepository = defineRepository({
     }
     await db.insert(primaryAssetReach).values(rows).onConflictDoOverwrite({
       target: [primaryAssetReach.tenantId, primaryAssetReach.primaryAssetId, primaryAssetReach.supportingAssetId],
-      columns: ['organizationId', 'depth'],
+      columns: ['organizationId', 'depth', 'derivedAvailability', 'derivedIntegrity', 'derivedConfidentiality', 'derivedTraceability'],
     });
   },
   deleteReach: async ({ db }, primaryAssetId: string, supportingAssetIds: ReadonlyArray<string>) => {

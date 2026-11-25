@@ -167,7 +167,7 @@ const breakdown = (): FindingScoreBreakdown => ({
       activeThreatCount: 3,
       attackComplexity: 'L',
     },
-    potentialImpact: { criticality: 'high', ownerName: null, cvssMetrics: [] },
+    potentialImpact: { criticality: 'high', declaredCriticality: 'high', criticalityOrigin: { kind: 'manual' }, ownerName: null, cvssMetrics: [] },
     validation: null,
     mitigations: [control(WAF, 'Web Application Firewall')],
     uncoveredTechniqueExternalIds: [],
@@ -192,7 +192,7 @@ const onUnclassifiedAsset = (): FindingScoreBreakdown => {
       ...finding.factors,
       potentialImpact: { value: 0.4, terms: { criticalityCountedAs: 'low', criticalityFactor: 0.4, cvssImpact: 1 } },
     },
-    columns: { ...finding.columns, potentialImpact: { ...finding.columns.potentialImpact, criticality: 'unknown' } },
+    columns: { ...finding.columns, potentialImpact: { ...finding.columns.potentialImpact, criticality: 'unknown', declaredCriticality: 'unknown', criticalityOrigin: { kind: 'unknown' } } },
   };
 };
 
@@ -371,11 +371,34 @@ describe('the impact explanation', () => {
     expect(screen.getByRole('dialog').textContent).toContain('Criticality unknown on the asset, counted as Low by the CRQ indicators; no vector was published.');
   });
 
-  it('reads a declared criticality as declared, with no link to the setting', () => {
+  it('reads a criticality saved by hand as such, with no link to the setting', () => {
     renderButton('impact', breakdown());
     fireEvent.click(screen.getByRole('button'));
-    expect(screen.getByRole('dialog').textContent).toContain('Criticality high, as declared on the asset, times the vector impact.');
+    expect(screen.getByRole('dialog').textContent).toContain('Criticality high, saved by hand on the asset, times the vector impact.');
     expect(screen.queryByRole('link', { name: 'CRQ indicators' })).toBeNull();
+  });
+
+  it('names the primary asset, the criterion and the role a derived criticality comes from', () => {
+    const finding = breakdown();
+    renderButton('impact', {
+      ...finding,
+      columns: {
+        ...finding.columns,
+        potentialImpact: {
+          ...finding.columns.potentialImpact,
+          criticality: 'very_high',
+          declaredCriticality: 'low',
+          criticalityOrigin: {
+            kind: 'derived',
+            criterion: 'confidentiality',
+            level: 'very_high',
+            origins: [{ primaryAssetId: '0190a2f0-0000-7000-8000-000000000001', primaryAssetName: 'Payroll', roles: ['stores'] }],
+          },
+        },
+      },
+    });
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('dialog').textContent).toContain('Criticality very high, derived from the Confidentiality need of Payroll (Stores), times the vector impact.');
   });
 });
 

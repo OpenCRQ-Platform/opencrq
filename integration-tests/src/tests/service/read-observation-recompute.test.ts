@@ -84,6 +84,8 @@ describe('statement observation of the finding-score recompute', () => {
       'mitre_techniques',
       'organization_assets',
       'organizations',
+      // The derived criticality the score retains when it is above the declared one.
+      'primary_asset_reach',
       'supporting_assets',
       'threat_analyses',
       'threat_analysis_cves',
