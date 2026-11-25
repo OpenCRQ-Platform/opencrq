@@ -24,8 +24,10 @@ import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOf, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
+  CAPTION_HEIGHT,
   GLYPH_SIZE,
   HALO_ALPHA,
+  LABEL_OFFSET,
   LINK_COLOR_PROPERTY,
   LINK_WIDTH,
   MIN_TEXT_SCALE,
@@ -426,6 +428,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
 
   const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
 
+  /** Under a node's ink: its name and type line, and a requirement's criteria. */
+  const captionDepth = (node: GraphNode): number => LABEL_OFFSET + CAPTION_HEIGHT + (isRequirementNode(node) ? 4 + CRITERION_BOX : 0);
+
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
@@ -614,6 +619,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       columnGap={columnGap}
       layout={layout ?? 'free'}
       nodeReach={nodeReach}
+      captionDepth={captionDepth}
       nodeName={nameOf}
       paintNode={paintNode}
       paintLink={paintLink}

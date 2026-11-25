@@ -23,7 +23,7 @@ import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
-import { anyPointOutOfSight, clearAreaOf, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegendVisible } from './use-stored-legend-visible';
 import { useLinkDrawGesture } from './column-graph-link-draw';
@@ -147,9 +147,9 @@ const ZOOM_STEP_MS = 300;
 const FOLLOW_MARGIN = 60;
 /** Graph units kept under the lowest node framed, for its name. */
 const CAPTION_ALLOWANCE = 40;
-/** Graph units kept around a framed node's centre, past the ink of any node drawn. */
-const FRAME_REACH = 30;
 const FRAMING_ZOOM_OUT = 0.6;
+/** Screen pixels per graph unit of a name's size at a zoom: a name stops shrinking past `MIN_TEXT_SCALE`. */
+const textScaleAt = (zoom: number): number => Math.max(zoom, MIN_TEXT_SCALE);
 const MAX_ZOOM = 12;
 /** force-graph shows a node's `name` in a tooltip of its own by default. */
 const NO_LABEL = (): string => '';
@@ -446,6 +446,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * clear of it without pushing a column apart by its width.
    */
   nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
+   * Graph units a node's caption runs under its ink, where a node draws more than a name and a type
+   * line: the fit keeps that much room under it. Ignored for a node with a `nodeBox`.
+   */
+  captionDepth?: (node: PlacedNode<N>) => number,
   /** What a node is called, for the text that names the ends of a link; the name of its menu when left out. */
   nodeName?: (node: PlacedNode<N>) => string,
   /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
@@ -759,6 +764,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   minNodeHitPx,
   nodeFootprint,
   nodeBox,
+  captionDepth,
   nodeName,
   paintNode,
   paintLink,
@@ -1174,19 +1180,27 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
-  /** The graph point to centre the view on so that `point` reads in the middle of what the panels leave clear. */
-  const centreClearOf = (point: Point, zoom: number): Point => {
+  /** The box a node takes in a fit, its name included, with the node at `at` where it is given. */
+  const fitBoxFor = (node: PlacedNode<N>, at?: Point): Box => {
+    const { x, y } = at ?? { x: node.x ?? 0, y: node.y ?? 0 };
+    // With no box of its caller's, the name is taken as the widest one drawn, under the node.
+    return fitBoxOf({ x, y }, nodeReach(node), nodeBox?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+  };
+  /** The graph point to centre the view on so that `node` and its name read in the middle of the room the panels leave. */
+  const centreClearOf = (node: PlacedNode<N>, zoom: number): Point => {
     const container = containerRef.current;
-    const area = clearAreaOf(size, container === null ? [] : panelsOver(container));
-    return {
-      x: point.x - ((area.left + area.right) / 2 - size.width / 2) / zoom,
-      y: point.y - ((area.top + area.bottom) / 2 - size.height / 2) / zoom,
-    };
+    const frame = frameBoxes([fitBoxFor(node)], size, container === null ? [] : panelsOver(container), {
+      padding: FIT_MARGIN,
+      minZoom: zoom,
+      maxZoom: zoom,
+      boxScale: textScaleAt,
+    });
+    return { x: frame?.x ?? node.x ?? 0, y: frame?.y ?? node.y ?? 0 };
   };
   /** Read by the framing effect, which must not run again for every panel measure the render closes over. */
-  const clearRef = useRef({ panels: panelsOver, centre: centreClearOf });
+  const clearRef = useRef({ panels: panelsOver, boxOf: fitBoxFor });
   useEffect(() => {
-    clearRef.current = { panels: panelsOver, centre: centreClearOf };
+    clearRef.current = { panels: panelsOver, boxOf: fitBoxFor };
   });
   useEffect(() => {
     frameRef.current = (at) => {
@@ -1195,16 +1209,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = graphData.nodes.map((node): Box => {
-        const { x, y } = at?.get(node.id) ?? { x: node.x ?? 0, y: node.y ?? 0 };
-        // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-        return fitBoxOf({ x, y }, nodeReach(node), nodeBox?.(node), MAX_LABEL_WIDTH, CAPTION_ALLOWANCE);
-      });
+      const boxes = graphData.nodes.map((node): Box => fitBoxFor(node, at?.get(node.id)));
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
         maxZoom: MAX_FIT_ZOOM,
-        boxScale: (zoom) => Math.max(zoom, MIN_TEXT_SCALE),
+        boxScale: textScaleAt,
       });
     };
   });
@@ -1527,31 +1537,28 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || container === null || framed.length === 0 || framed.some((node) => node.x === undefined)) {
       return;
     }
-    const reach = FRAME_REACH;
-    const left = Math.min(...framed.map((node) => node.x ?? 0)) - reach;
-    const right = Math.max(...framed.map((node) => node.x ?? 0)) + reach;
-    const top = Math.min(...framed.map((node) => node.y ?? 0)) - reach;
-    const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + reach + CAPTION_ALLOWANCE;
-    const clear = clearAreaOf({ width: container.clientWidth, height: container.clientHeight }, clearRef.current.panels(container));
-    const areaWidth = clear.right - clear.left - FOLLOW_MARGIN * 2;
-    const areaHeight = clear.bottom - clear.top - FOLLOW_MARGIN * 2;
-    const topLeft = graph.graph2ScreenCoords(left, top);
-    const bottomRight = graph.graph2ScreenCoords(right, bottom);
-    const inView = topLeft.x >= clear.left + FOLLOW_MARGIN && bottomRight.x <= clear.left + FOLLOW_MARGIN + areaWidth
-      && topLeft.y >= clear.top + FOLLOW_MARGIN && bottomRight.y <= clear.top + FOLLOW_MARGIN + areaHeight;
-    if (inView || areaWidth <= 0 || areaHeight <= 0) {
+    const measured = { width: container.clientWidth, height: container.clientHeight };
+    const panels = clearRef.current.panels(container);
+    const boxes = framed.map((node) => clearRef.current.boxOf(node));
+    const current = { zoom: graph.zoom(), ...graph.centerAt() };
+    const options = { padding: FOLLOW_MARGIN, minZoom: lowestZoom, maxZoom: Math.max(current.zoom, lowestZoom), boxScale: textScaleAt };
+    if (boxesClearAt(boxes, current, measured, panels, options)) {
       return;
     }
-    const fitting = Math.min(areaWidth / Math.max(1, right - left), areaHeight / Math.max(1, bottom - top));
-    const fits = fitting >= graph.zoom() * FRAMING_ZOOM_OUT && fitting >= lowestZoom;
-    const zoom = fits ? clampZoom(Math.min(graph.zoom(), fitting), lowestZoom) : graph.zoom();
-    const [first] = framed;
-    const centre = fits ? { x: (left + right) / 2, y: (top + bottom) / 2 } : { x: first.x ?? 0, y: first.y ?? 0 };
+    const fitting = frameBoxes(boxes, measured, panels, options);
+    if (fitting === null) {
+      return;
+    }
     zoomedByHandRef.current = true;
     restoredViewRef.current = undefined;
-    const target = clearRef.current.centre(centre, zoom);
-    graph.zoom(zoom, zoomMs);
-    graph.centerAt(target.x, target.y, zoomMs);
+    if (fitting.zoom >= current.zoom * FRAMING_ZOOM_OUT && boxesClearAt(boxes, fitting, measured, panels, options)) {
+      applyFrame(graph, fitting, zoomMs);
+      return;
+    }
+    const [first] = framed;
+    const target = frameBoxes([clearRef.current.boxOf(first)], measured, panels, { ...options, minZoom: current.zoom, maxZoom: current.zoom });
+    graph.zoom(current.zoom, zoomMs);
+    graph.centerAt(target?.x ?? first.x ?? 0, target?.y ?? first.y ?? 0, zoomMs);
   }, [framedKey, graphData, rightInset, lowestZoom, zoomMs]);
 
   const frameWhole = (graph: GraphHandle<N, L>, ms: number): void => {
@@ -2340,7 +2347,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     const zoom = clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom);
-    const centre = centreClearOf({ x: markedNode.x ?? 0, y: markedNode.y ?? 0 }, zoom);
+    const centre = centreClearOf(markedNode, zoom);
     graph.centerAt(centre.x, centre.y, zoomMs);
     graph.zoom(zoom, zoomMs);
   };
@@ -2436,23 +2443,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || framed.length === 0) {
       return;
     }
-    const left = Math.min(...framed.map((node) => node.x ?? 0)) - FRAME_REACH;
-    const right = Math.max(...framed.map((node) => node.x ?? 0)) + FRAME_REACH;
-    const top = Math.min(...framed.map((node) => node.y ?? 0)) - FRAME_REACH;
-    const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + FRAME_REACH + CAPTION_ALLOWANCE;
     const container = containerRef.current;
-    const clear = clearAreaOf(size, container === null ? [] : panelsOver(container));
-    const zoom = clampZoom(Math.min(
-      MAX_SELECTION_ZOOM,
-      (clear.right - clear.left - FIT_MARGIN * 2) / Math.max(1, right - left),
-      (clear.bottom - clear.top - FIT_MARGIN * 2) / Math.max(1, bottom - top),
-    ), lowestZoom);
-    const target = centreClearOf({ x: (left + right) / 2, y: (top + bottom) / 2 }, zoom);
+    const frame = frameBoxes(framed.map((node) => fitBoxFor(node)), size, container === null ? [] : panelsOver(container), {
+      padding: FIT_MARGIN,
+      minZoom: lowestZoom,
+      maxZoom: MAX_SELECTION_ZOOM,
+      boxScale: textScaleAt,
+    });
+    if (frame === null) {
+      return;
+    }
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    graph.zoom(zoom, zoomMs);
-    graph.centerAt(target.x, target.y, zoomMs);
+    applyFrame(graph, frame, zoomMs);
   };
 
   const paintPicked = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
@@ -2587,7 +2591,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    const centre = centreClearOf({ x: target.x ?? 0, y: target.y ?? 0 }, zoom);
+    const centre = centreClearOf(target, zoom);
     graph.centerAt(centre.x, centre.y, zoomMs);
     graph.zoom(zoom, zoomMs);
     return true;

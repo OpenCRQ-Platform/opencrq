@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Frame } from './column-graph-framing';
-import { anyPointOutOfSight, clearAreaOf, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 
 const SIZE = { width: 800, height: 400 };
 const OPTIONS = { padding: 10, minZoom: 0.1, maxZoom: 2, boxScale: (zoom: number) => zoom };
@@ -145,22 +145,93 @@ describe('largestMove', () => {
   });
 });
 
-describe('clearAreaOf', () => {
-  it('is the whole canvas with nothing over it', () => {
-    expect(clearAreaOf(SIZE, [])).toEqual({ left: 0, top: 0, right: 800, bottom: 400 });
+describe('frameBoxes among several panels', () => {
+  const legend = { left: 12, top: 220, right: 260, bottom: 388 };
+  const sidePanel = { left: 484, top: 16, right: 784, bottom: 384 };
+
+  it('keeps the drawing clear of a legend and a side panel at once', () => {
+    const boxes = [{ x: -200, y: 0, halfWidth: 75, halfHeight: 50 }, { x: 200, y: 0, halfWidth: 75, halfHeight: 50 }];
+
+    const frame = frameBoxes(boxes, SIZE, [legend, sidePanel], OPTIONS);
+
+    expect(frame).not.toBeNull();
+    if (frame !== null) {
+      const right = onScreen(frame, 275, 0).x;
+      const left = onScreen(frame, -275, 0).x;
+      expect(right).toBeLessThanOrEqual(sidePanel.left);
+      const bottom = onScreen(frame, 0, 50).y;
+      const top = onScreen(frame, 0, -50).y;
+      const clearOfLegend = left >= legend.right || bottom <= legend.top;
+      expect(clearOfLegend).toBe(true);
+      expect(top).toBeGreaterThanOrEqual(0);
+    }
   });
 
-  it('keeps the side of a tall panel that leaves the most room', () => {
-    const panel = { left: 560, top: 0, right: 800, bottom: 400 };
-    const area = clearAreaOf(SIZE, [panel]);
-    expect(area.left).toBe(0);
-    expect(area.right).toBeLessThanOrEqual(552);
+  it('puts the drawing above a tall legend when beside it leaves too little width', () => {
+    const tall = { left: 12, top: 100, right: 260, bottom: 388 };
+    const boxes = [{ x: -330, y: 0, halfWidth: 50, halfHeight: 20 }, { x: 330, y: 0, halfWidth: 50, halfHeight: 20 }];
+
+    const frame = frameBoxes(boxes, SIZE, [tall], OPTIONS);
+
+    expect(frame).not.toBeNull();
+    if (frame !== null) {
+      expect(onScreen(frame, 0, 20).y).toBeLessThanOrEqual(tall.top);
+      expect(onScreen(frame, -380, 0).x).toBeGreaterThanOrEqual(0);
+    }
   });
 
-  it('clears a low panel from above', () => {
-    const area = clearAreaOf(SIZE, [{ left: 0, top: 300, right: 800, bottom: 400 }]);
-    expect(area.bottom).toBeLessThanOrEqual(292);
-    expect(area.left).toBe(0);
-    expect(area.right).toBe(800);
+  it('leaves out a panel that covers the whole canvas rather than leaving no room', () => {
+    const frame = frameBoxes([{ x: 0, y: 0, halfWidth: 10, halfHeight: 10 }], SIZE, [{ left: 0, top: 0, right: 800, bottom: 400 }], OPTIONS);
+
+    expect(frame?.zoom).toBe(2);
+  });
+
+  it('centres a small drawing in the larger room when every way of clearing a panel allows the same zoom', () => {
+    const box = { x: 0, y: 0, halfWidth: 20, halfHeight: 20 };
+
+    const frame = frameBoxes([box], SIZE, [legend], OPTIONS);
+
+    expect(frame).not.toBeNull();
+    if (frame !== null) {
+      expect(onScreen(frame, 0, 0).x).toBeGreaterThan(legend.right);
+      expect(onScreen(frame, 0, 0).y).toBeCloseTo(SIZE.height / 2, 3);
+    }
+  });
+});
+
+describe('frameBoxes at the top and bottom edges', () => {
+  it('keeps the first and last rows whole, their captions included, inside the padding', () => {
+    const boxes = [
+      { x: -100, y: -300, halfWidth: 75, halfHeight: 60 },
+      { x: 100, y: 0, halfWidth: 75, halfHeight: 60 },
+      { x: -100, y: 300, halfWidth: 75, halfHeight: 60 },
+    ];
+
+    const frame = frameBoxes(boxes, SIZE, [], OPTIONS);
+
+    expect(frame).not.toBeNull();
+    if (frame !== null) {
+      expect(onScreen(frame, 0, -360).y).toBeGreaterThanOrEqual(OPTIONS.padding - 0.001);
+      expect(onScreen(frame, 0, 360).y).toBeLessThanOrEqual(SIZE.height - OPTIONS.padding + 0.001);
+    }
+  });
+});
+
+describe('boxesClearAt', () => {
+  const legend = { left: 12, top: 220, right: 260, bottom: 388 };
+  const boxes = [{ x: 0, y: 0, halfWidth: 50, halfHeight: 20 }];
+
+  it('is true when the boxes stand in the room a panel leaves', () => {
+    expect(boxesClearAt(boxes, { zoom: 1, x: 0, y: 0 }, SIZE, [legend], OPTIONS)).toBe(true);
+  });
+
+  it('is false when a box stands under a panel whichever side clears it', () => {
+    const view = { zoom: 1, x: 270, y: -100 };
+
+    expect(boxesClearAt(boxes, view, SIZE, [legend], OPTIONS)).toBe(false);
+  });
+
+  it('is false for a box cut by the edge of the canvas', () => {
+    expect(boxesClearAt(boxes, { zoom: 1, x: 380, y: 0 }, SIZE, [], OPTIONS)).toBe(false);
   });
 });

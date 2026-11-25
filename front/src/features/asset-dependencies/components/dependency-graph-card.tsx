@@ -44,6 +44,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
+import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
@@ -531,7 +532,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           imageCaption={() => dependencyGraphImageCaption(drawn ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (
-          <div className="absolute right-3 top-3">
+          <div {...columnGraphPanel} className="absolute right-3 top-3">
             <TooltipHintProvider>
               <TooltipHint hint={expansion.canUndo ? t`Folds again what the last expansion drew` : t`No expansion to undo yet`}>
                 <span tabIndex={expansion.canUndo ? undefined : 0}>

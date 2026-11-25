@@ -15,8 +15,10 @@ import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
+  CAPTION_HEIGHT,
   GLYPH_SIZE,
   HALO_ALPHA,
+  LABEL_OFFSET,
   LINK_INK_ALPHA,
   LINK_WIDTH,
   MIN_TEXT_SCALE,
@@ -336,6 +338,15 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     return isBroken(node) ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE;
   };
 
+  /** Under a requirement's ink: its name, party and criteria, and the broken line when it is. */
+  const captionDepth = (node: RequirementsGraphNode): number => {
+    if (node.kind !== 'requirement') {
+      return LABEL_OFFSET + CAPTION_HEIGHT;
+    }
+    const criteria = CAPTION_LINE_GAP + CRITERION_BOX;
+    return LABEL_OFFSET + CAPTION_HEIGHT + criteria + (isBroken(node) ? CAPTION_LINE_GAP + SUBLABEL_TEXT : 0);
+  };
+
   const activate = (node: RequirementsGraphNode | undefined): void => {
     onSelect(node === undefined || selectedId === node.id ? null : node.id);
   };
@@ -348,6 +359,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       columnGap={COLUMN_GAP}
       layout="free"
       nodeReach={nodeReach}
+      captionDepth={captionDepth}
       paintNode={paintNode}
       paintLink={paintLink}
       onNodeClick={activate}
