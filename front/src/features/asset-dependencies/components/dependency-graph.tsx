@@ -479,10 +479,14 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     return node.asset === null ? '' : getAssetCategoryLabel(node.asset.categoryId);
   };
 
+  /** A node a filter fades paints no caption, unless it is the one selected, hovered or marked. */
+  const hasCaption = (node: DependencyGraphNode, hoveredNodeId: string | null): boolean =>
+    fadedIds?.has(node.id) !== true || node.id === selectedId || node.id === hoveredNodeId || node.id === markedNodeId;
+
   /** Centred on the node, so as tall above it as its caption and criticality pill run under it, which also covers the pins over it. */
   const nodeBox = (node: DependencyGraphNode): { halfWidth: number, halfHeight: number } => {
     const reach = nodeReach(node, markedNodeId);
-    const caption = captionBoxFromTop(nodeName(node), nodeTypeLabel(node));
+    const caption = hasCaption(node, null) ? captionBoxFromTop(nodeName(node), nodeTypeLabel(node)) : null;
     if (caption === null) {
       return { halfWidth: reach, halfHeight: reach };
     }
@@ -683,7 +687,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       paintFindingPills(node, ctx, x, y, globalScale);
     }
 
-    paintLabels(node, ctx, x, y, globalScale, node.id === hoveredNodeId ? { names: true, types: true } : labels);
+    if (hasCaption(node, hoveredNodeId)) {
+      paintLabels(node, ctx, x, y, globalScale, node.id === hoveredNodeId ? { names: true, types: true } : labels);
+    }
     ctx.restore();
   };
 
