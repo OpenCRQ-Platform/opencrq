@@ -165,6 +165,19 @@ export const closingLinks = (
   return [...closing.values()].sort((first, second) => second.count - first.count || rankOf(first.strength) - rankOf(second.strength));
 };
 
+/** The most links named up front: a few suspect links that close many loops stand out from one-off ones. */
+const LEADING_CLOSING_LINKS = 3;
+
+/**
+ * `closingLinks` split into those closing the most loops, named up front, and the rest. A tie for the
+ * most is kept whole up to a few; a link closing a single loop leads only when every one does.
+ */
+export const leadingClosingLinks = (closing: ReadonlyArray<ClosingLink>): { leading: Array<ClosingLink>, rest: Array<ClosingLink> } => {
+  const most = closing[0]?.count ?? 0;
+  const leading = closing.filter((link) => link.count === most).slice(0, LEADING_CLOSING_LINKS);
+  return { leading, rest: closing.slice(leading.length) };
+};
+
 export const NOT_QUALIFIED = 'not_qualified';
 
 /** What the strength filter reads of a hit: a supporting asset's own link has a role and no strength. */

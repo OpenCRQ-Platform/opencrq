@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink, RequirementAtStake } from './primary-asset-graph-utils';
-import { chainRequirements, chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
+import { chainRequirements, chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, leadingClosingLinks, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -138,6 +138,13 @@ describe('flagLoops', () => {
       { dependentId: 'hosting', providerId: 'billing', strength: 'minor', count: 2 },
       { dependentId: 'billing', providerId: 'onboarding', strength: 'minor', count: 1 },
     ]);
+  });
+
+  it('names up front the links closing the most loops, and folds the others', () => {
+    const closing = (dependentId: string, count: number) => ({ dependentId, providerId: 'p', strength: 'minor' as const, count });
+    const { leading, rest } = leadingClosingLinks([closing('a', 6), closing('b', 2), closing('c', 1)]);
+
+    expect([leading.map((row) => row.dependentId), rest.map((row) => row.dependentId)]).toEqual([['a'], ['b', 'c']]);
   });
 
   it('flags nothing when no loop runs through the dependents', () => {

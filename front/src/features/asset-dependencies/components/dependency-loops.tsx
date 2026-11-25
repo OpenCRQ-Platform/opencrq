@@ -6,7 +6,7 @@ import type { FunctionComponent } from 'react';
 import type { ClosingLink, FlaggedHit } from '../downstream-impact-utils';
 import type { PrimaryGraphLink } from '../primary-asset-graph-utils';
 import { useTenant } from '../../../providers/tenant-provider';
-import { closingLinks } from '../downstream-impact-utils';
+import { closingLinks, leadingClosingLinks } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 
 type Loop = FlaggedHit & { loopPath: Array<string> };
@@ -65,7 +65,7 @@ const LoopLine: FunctionComponent<{ loop: Loop, nameOf: (assetId: string) => str
 /** The assets an outage stops that the stopped asset also relies on, each with both halves of its loop. */
 export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops, nameOf, links, directIds, organizationId }) => {
   const sorted = [...loops].sort((first, second) => first.distance - second.distance || compareText(nameOf(first.assetId), nameOf(second.assetId)));
-  const closing = closingLinks(links, loops, directIds);
+  const { leading, rest } = leadingClosingLinks(closingLinks(links, loops, directIds));
   return (
     <div className="flex flex-col gap-1.5 txt-sub-content text-default-secondary">
       <details>
@@ -79,14 +79,24 @@ export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops
           {sorted.map((loop) => <LoopLine key={loop.assetId} loop={loop} nameOf={nameOf} />)}
         </ul>
       </details>
-      {closing.length > 0 && (
+      {leading.length > 0 && (
         <div className="flex flex-col gap-1">
           <span><Trans>Loops close through:</Trans></span>
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-            {closing.map((link) => (
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 font-medium">
+            {leading.map((link) => (
               <ClosingLinkItem key={`${link.dependentId}>${link.providerId}`} link={link} nameOf={nameOf} organizationId={organizationId} />
             ))}
           </ul>
+          {rest.length > 0 && (
+            <details>
+              <summary className="cursor-pointer">{plural(rest.length, { one: '# more', other: '# more' })}</summary>
+              <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
+                {rest.map((link) => (
+                  <ClosingLinkItem key={`${link.dependentId}>${link.providerId}`} link={link} nameOf={nameOf} organizationId={organizationId} />
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       )}
     </div>

@@ -162,6 +162,10 @@ msgstr "{0, plural, one {# boucle} other {# boucles}}"
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# actif mappé} other {# actifs mappés}}"
 
+#. placeholder {0}: rest.length
+msgid "{0, plural, one {# more} other {# more}}"
+msgstr "{0, plural, one {# de plus} other {# de plus}}"
+
 #. placeholder {0}: technique.sourceCount
 msgid "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
 msgstr "{0, plural, one {# des {weighingCount} menaces qui pèsent sur le scénario la joue} other {# des {weighingCount} menaces qui pèsent sur le scénario la jouent}}"
