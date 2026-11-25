@@ -5,7 +5,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useNavigate } from '@tanstack/react-router';
-import { getSortedRowModel } from '@tanstack/react-table';
+import { getPaginationRowModel, getSortedRowModel } from '@tanstack/react-table';
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -201,7 +201,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
               i18nKey={getDataTableI18nKey()}
               data={rows}
               columns={withTextAwareSorting(columns)}
-              tableOptions={{ getSortedRowModel: getSortedRowModel() }}
+              tableOptions={{ getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel() }}
               onClickRow={({ original }) => {
                 void navigate({
                   to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
