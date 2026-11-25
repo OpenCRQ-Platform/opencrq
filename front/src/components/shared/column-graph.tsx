@@ -22,7 +22,7 @@ import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
-import { frameBoxes } from './column-graph-framing';
+import { anyPointOutOfSight, frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -1138,19 +1138,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * outlive the render that started them.
    */
   const frameRef = useRef<(at?: ReadonlyMap<string, Point>) => Frame | null>(() => null);
+  /** What covers the canvas: the controls, the panels the page lays over it and the insets. */
+  const panelsOver = (container: HTMLElement): Array<ScreenRect> => [
+    ...rectWithin(railRef.current, container),
+    ...rectWithin(toolbarRef.current, container),
+    ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
+    ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: size.height }]),
+    ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
+  ];
   useEffect(() => {
     frameRef.current = (at) => {
       const container = containerRef.current;
       if (container === null) {
         return null;
       }
-      const panels = [
-        ...rectWithin(railRef.current, container),
-        ...rectWithin(toolbarRef.current, container),
-        ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
-        ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: size.height }]),
-        ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
-      ];
+      const panels = panelsOver(container);
       const boxes = graphData.nodes.map((node): Box => {
         const { x, y } = at?.get(node.id) ?? { x: node.x ?? 0, y: node.y ?? 0 };
         const box = nodeBox?.(node);
@@ -1520,6 +1522,41 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       applyFrame(graph, framed, ms);
     }
   };
+
+  /**
+   * A saved arrangement can pin a node where this window cannot show it: beyond the canvas, or under
+   * the controls or a panel. The view then frames the whole drawing once, as Recentre does, unless the
+   * reader has moved it already. The saved places are left as they are.
+   */
+  const arrangementKey = arrangement?.key;
+  const checkedArrangementRef = useRef<string | undefined>(undefined);
+  const frameUnseenPinnedRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    frameUnseenPinnedRef.current = () => {
+      const graph = graphRef.current;
+      const container = containerRef.current;
+      if (graph === undefined || container === null) {
+        return;
+      }
+      checkedArrangementRef.current = arrangementKey;
+      if (zoomedByHandRef.current) {
+        return;
+      }
+      const pinned = graphData.nodes
+        .filter((node) => heldIdsRef.current.has(node.id))
+        .map((node) => graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0));
+      if (anyPointOutOfSight(pinned, size, panelsOver(container), FOLLOW_MARGIN)) {
+        fitWhole(graph, zoomMs);
+      }
+    };
+  });
+  useEffect(() => {
+    if (!isRevealed || !isArranged || arrangementKey === undefined || checkedArrangementRef.current === arrangementKey) {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => frameUnseenPinnedRef.current());
+    return () => cancelAnimationFrame(frame);
+  }, [isRevealed, isArranged, arrangementKey, size]);
 
   /** An inset gone hands back the canvas its framing packed the drawing short of, unless the reader made a view of their own since. */
   const insetRef = useRef(rightInset ?? 0);
