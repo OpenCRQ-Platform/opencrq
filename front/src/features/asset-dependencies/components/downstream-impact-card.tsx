@@ -37,6 +37,7 @@ interface DownstreamImpactCardProps {
   directRoles?: ReadonlyMap<string, ReadonlyArray<SupportToPrimaryLinkRole>>,
   /** Set when a supporting asset reaches several risk scopes, one card each. */
   title?: string,
+  requirementsTitle?: string,
 }
 
 type HitRow = DownstreamHit & { id: string, name: string, trail: string };
@@ -45,13 +46,14 @@ type HitRow = DownstreamHit & { id: string, name: string, trail: string };
 const SHOWN_BY_DEFAULT: Array<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
-export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle }) => {
+export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle, requirementsTitle: givenRequirementsTitle }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
   // From a supporting asset every chain starts on an unknown link, which the default would hide whole.
   const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(directPrimaryAssetIds === undefined ? SHOWN_BY_DEFAULT : PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
   const title = givenTitle ?? t`If this asset stops`;
+  const requirementsTitle = givenRequirementsTitle ?? t`Requirements at stake`;
 
   if (chain === null) {
     return (
@@ -130,55 +132,56 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
   ];
 
   return (
-    <SectionCard title={title}>
-      <div className="flex flex-col gap-4">
-        <p className="txt-sub-content text-default-secondary">
-          {plural(allRows.length, {
-            one: '# primary asset depends on this one, directly or through others.',
-            other: '# primary assets depend on this one, directly or through others.',
-          })}
-        </p>
-        {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
-        {allRows.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
-            <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
-              {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
-                <StrengthChip
-                  key={strength}
-                  strength={strength}
-                  count={allRows.filter((row) => row.weakest === strength).length}
-                  shown={shown.includes(strength)}
-                  onToggle={() => toggle(strength)}
-                />
-              ))}
+    <>
+      <SectionCard title={title}>
+        <div className="flex flex-col gap-4">
+          <p className="txt-sub-content text-default-secondary">
+            {plural(allRows.length, {
+              one: '# primary asset depends on this one, directly or through others.',
+              other: '# primary assets depend on this one, directly or through others.',
+            })}
+          </p>
+          {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
+          {allRows.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
+              <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
+                {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
+                  <StrengthChip
+                    key={strength}
+                    strength={strength}
+                    count={allRows.filter((row) => row.weakest === strength).length}
+                    shown={shown.includes(strength)}
+                    onToggle={() => toggle(strength)}
+                  />
+                ))}
+              </div>
+              {hiddenCount > 0 && (
+                <span className="txt-sub-content text-default-secondary">
+                  {plural(hiddenCount, { one: '# hidden by this filter', other: '# hidden by this filter' })}
+                </span>
+              )}
             </div>
-            {hiddenCount > 0 && (
-              <span className="txt-sub-content text-default-secondary">
-                {plural(hiddenCount, { one: '# hidden by this filter', other: '# hidden by this filter' })}
-              </span>
-            )}
-          </div>
-        )}
-        {rows.length > 0 && (
-          <DataTable
-            i18nKey={getDataTableI18nKey()}
-            data={rows}
-            columns={withTextAwareSorting(columns)}
-            tableOptions={{ getSortedRowModel: getSortedRowModel() }}
-            onClickRow={({ original }) => {
-              void navigate({
-                to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
-                params: { tenantId, organizationId, primaryAssetId: original.assetId },
-              });
-            }}
-          />
-        )}
-        <div className="flex flex-col gap-2">
-          <span className="txt-category text-default-primary"><Trans>Requirements at stake</Trans></span>
-          <RequirementsAtStakeList entries={atStake} nameOf={nameOf} />
+          )}
+          {rows.length > 0 && (
+            <DataTable
+              i18nKey={getDataTableI18nKey()}
+              data={rows}
+              columns={withTextAwareSorting(columns)}
+              tableOptions={{ getSortedRowModel: getSortedRowModel() }}
+              onClickRow={({ original }) => {
+                void navigate({
+                  to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+                  params: { tenantId, organizationId, primaryAssetId: original.assetId },
+                });
+              }}
+            />
+          )}
         </div>
-      </div>
-    </SectionCard>
+      </SectionCard>
+      <SectionCard title={requirementsTitle}>
+        <RequirementsAtStakeList entries={atStake} nameOf={nameOf} brokenBy={chain.brokenBy} organizationId={organizationId} />
+      </SectionCard>
+    </>
   );
 };

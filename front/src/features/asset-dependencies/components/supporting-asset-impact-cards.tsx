@@ -32,6 +32,7 @@ export const SupportingAssetImpactCards: FunctionComponent<SupportingAssetImpact
       directPrimaryAssetIds={primaryAssetIds}
       directRoles={directRoles}
       title={scopes.size > 1 ? t`If this asset stops, in ${name}` : undefined}
+      requirementsTitle={scopes.size > 1 ? t`Requirements at stake, in ${name}` : undefined}
     />
   ));
 };

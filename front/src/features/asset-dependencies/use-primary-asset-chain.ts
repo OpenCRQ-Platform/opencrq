@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { BreakingScenario } from '../requirements/requirements-graph-utils';
 import type { PrimaryGraphAsset, PrimaryGraphLink, PrimaryGraphModel } from './primary-asset-graph-utils';
 import { useTRPC } from '../../lib';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
@@ -9,6 +10,8 @@ export interface PrimaryAssetChain {
   links: ReadonlyArray<PrimaryGraphLink>,
   /** Every asset of the risk scope kept, every strength and criterion shown, the requirements layer on. */
   model: PrimaryGraphModel,
+  /** The scenarios breaking each broken requirement, by requirement id. */
+  brokenBy: ReadonlyMap<string, ReadonlyArray<BreakingScenario>>,
 }
 
 /** The primary assets of a risk scope, the links between them and their requirements, `null` while any of them loads. */
@@ -27,5 +30,5 @@ export const usePrimaryAssetChain = (organizationId: string): PrimaryAssetChain 
     { keptIds: new Set(assets.map((asset) => asset.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
     { requirements, brokenIds: new Set(broken.map((row) => row.requirementId)), hiddenCriteria: new Set() },
   );
-  return { assets, links, model };
+  return { assets, links, model, brokenBy: new Map(broken.map((row) => [row.requirementId, row.riskScenarios])) };
 };

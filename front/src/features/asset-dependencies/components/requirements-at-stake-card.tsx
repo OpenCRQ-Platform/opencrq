@@ -23,7 +23,12 @@ export const RequirementsAtStakeCard: FunctionComponent<RequirementsAtStakeCardP
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   return (
     <SectionCard title={t`Requirements at stake`}>
-      <RequirementsAtStakeList entries={requirementsAtStake(chain.model, primaryAssetId)} nameOf={(assetId) => names.get(assetId) ?? ''} />
+      <RequirementsAtStakeList
+        entries={requirementsAtStake(chain.model, primaryAssetId)}
+        nameOf={(assetId) => names.get(assetId) ?? ''}
+        brokenBy={chain.brokenBy}
+        organizationId={organizationId}
+      />
     </SectionCard>
   );
 };

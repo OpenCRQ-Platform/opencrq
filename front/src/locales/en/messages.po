@@ -3420,6 +3420,9 @@ msgstr "Broken"
 msgid "Broken by"
 msgstr "Broken by"
 
+msgid "Broken by {links}"
+msgstr "Broken by {links}"
+
 msgid "Broken by {scenarios}"
 msgstr "Broken by {scenarios}"
 
@@ -10940,6 +10943,9 @@ msgstr "Requirements"
 
 msgid "Requirements at stake"
 msgstr "Requirements at stake"
+
+msgid "Requirements at stake, in {name}"
+msgstr "Requirements at stake, in {name}"
 
 msgid "Reset"
 msgstr "Reset"

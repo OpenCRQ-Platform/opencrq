@@ -3420,6 +3420,9 @@ msgstr "Enfreinte"
 msgid "Broken by"
 msgstr "Enfreinte par"
 
+msgid "Broken by {links}"
+msgstr "Enfreinte par {links}"
+
 msgid "Broken by {scenarios}"
 msgstr "Enfreinte par {scenarios}"
 
@@ -10940,6 +10943,9 @@ msgstr "Exigences"
 
 msgid "Requirements at stake"
 msgstr "Exigences en jeu"
+
+msgid "Requirements at stake, in {name}"
+msgstr "Exigences en jeu, dans {name}"
 
 msgid "Reset"
 msgstr "Réinitialiser"
