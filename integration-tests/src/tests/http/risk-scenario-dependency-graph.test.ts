@@ -126,4 +126,36 @@ describe('Risk scenario dependency graph (HTTP/tRPC)', () => {
     expect(graph.json.result.data.assets.find((asset: { id: string }) => asset.id === cloudId))
       .toEqual(expect.objectContaining({ impact: null, contributions: [] }));
   });
+
+  it('should order the assets reached through a dependency by the strength of their chain, both ways with the impact order', async () => {
+    const scoped = services.withOrigin(origin);
+    const strongId = uuidv7();
+    const weakId = uuidv7();
+    const strongAssetId = uuidv7();
+    const weakAssetId = uuidv7();
+    for (const [id, name] of [[strongId, 'Ledger'], [weakId, 'Reporting']]) {
+      await scoped.primaryAssets.createPrimaryAsset({ id, organizationId, name, description: null, ownerId: null, businessValueCategoryIds: [] });
+    }
+    for (const [id, name] of [[strongAssetId, 'ledger-db'], [weakAssetId, 'reporting-db']]) {
+      await scoped.supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure: 'unknown', categoryId: 'host' });
+    }
+    await scoped.assetDependencies.createSupportToPrimaryLinks([
+      { id: uuidv7(), supportingAssetId: strongAssetId, primaryAssetId: strongId, roles: ['processes'] },
+      { id: uuidv7(), supportingAssetId: weakAssetId, primaryAssetId: weakId, roles: ['processes'] },
+    ]);
+    await scoped.assetDependencies.createPrimaryToPrimaryLinks([
+      { id: uuidv7(), dependentAssetId: primaryAssetId, providerAssetId: strongId, strength: 'critical' },
+      { id: uuidv7(), dependentAssetId: primaryAssetId, providerAssetId: weakId, strength: 'minor' },
+    ]);
+
+    const throughDependency = async (sortDesc: boolean) => {
+      const res = await client.query('riskScenarios.listDerivedSupportingAssets', { riskScenarioId, page: 1, limit: 50, sortBy: 'impact', sortDesc }, { tenantId });
+      return res.json.result.data.items
+        .filter((row: { throughDependency: boolean }) => row.throughDependency)
+        .map((row: { supportingAssetId: string }) => row.supportingAssetId);
+    };
+
+    expect(await throughDependency(true)).toEqual([strongAssetId, weakAssetId]);
+    expect(await throughDependency(false)).toEqual([weakAssetId, strongAssetId]);
+  });
 });

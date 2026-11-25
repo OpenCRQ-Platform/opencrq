@@ -600,9 +600,13 @@ export const riskScenariosService = defineService(
       ...throughDependency.map((row) => ({ ...row, throughDependency: true })),
     ];
     const order = query.sortBy === undefined ? undefined : SUPPORTING_ASSET_ORDERS[query.sortBy];
+    // A row reached through a dependency has no impact of its own: its link's strength stands for it, so
+    // the impact order reverses those rows too.
+    const byImpact = (a: typeof rows[number], b: typeof rows[number]): number =>
+      (order?.(a, b) ?? 0) || (query.sortBy === 'impact' ? reachRank(a.supportingAssetId) - reachRank(b.supportingAssetId) : 0);
     // The scenario's own supporting assets lead whatever the order: the others' impact is read towards another primary asset.
     const sorted = rows.toSorted((a, b) => Number(a.throughDependency) - Number(b.throughDependency)
-      || (order === undefined ? 0 : (query.sortDesc ? order(b, a) : order(a, b))));
+      || (order === undefined ? 0 : (query.sortDesc ? byImpact(b, a) : byImpact(a, b))));
     const page = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
     const mappedAssetIds = context.estateMode === 'closed'
       ? new Set(await repo.findAssetIdsMappedToScope(context.organizationId, page.map((row) => row.supportingAssetId)))
