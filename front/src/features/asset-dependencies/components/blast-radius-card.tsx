@@ -26,6 +26,7 @@ const PAGE_BOTTOM_GAP = 24;
 const RING_GAP = 190;
 /** Along a ring, between two neighbours: a node and a short name beside it. */
 const MIN_ARC = 80;
+const MAX_RING_GAP = 380;
 const SHOWN_BY_DEFAULT: ReadonlyArray<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
@@ -112,7 +113,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const centreName = givenCentreName ?? nameOf(centreId);
   const allHits = blastWalk(chain.links, centreId, directPrimaryAssetIds);
   const radius = blastRadius(chain.links, centreId, allHits, new Set(shown));
-  const layout = radialLayout(centreId, radius.hits, names, RING_GAP, MIN_ARC);
+  const layout = radialLayout(centreId, radius.hits, names, RING_GAP, MIN_ARC, MAX_RING_GAP);
   const falling = radius.hits.filter((hit) => !hit.isContext);
   const direct = falling.filter((hit) => hit.distance === 1).length;
   const loops = falling.filter((hit) => hit.loopPath !== null).length;

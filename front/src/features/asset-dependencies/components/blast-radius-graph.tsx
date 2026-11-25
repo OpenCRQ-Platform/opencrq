@@ -31,7 +31,7 @@ const CORNER = 7;
 const LABEL_GAP = 7;
 /** Screen pixels: a name longer is cut, its whole shown on hover and in the list. */
 const LABEL_MAX_PX = 200;
-const LOWEST_ZOOM = 0.1;
+const LOWEST_ZOOM = 0.04;
 /** What the zoom controls cover on the left of the canvas, which the fit keeps the drawing clear of. */
 const CONTROLS_INSET = 56;
 /** Screen pixels a node's half never shrinks under, so a large blast radius fitted whole keeps its nodes visible. */

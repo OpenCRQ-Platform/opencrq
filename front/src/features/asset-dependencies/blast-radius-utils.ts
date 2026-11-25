@@ -169,7 +169,9 @@ const siblingOrder = (names: ReadonlyMap<string, string>) => (first: BlastRadius
  * Each hit on the ring of its distance, in a sector of its parent's proportional to the assets
  * hanging from it and to the room each needs on its ring, so that no branch crosses another. The rings are evenly spaced, a distance being
  * read as a radius, as far apart as the most crowded ring needs for its neighbours to sit `minArc`
- * apart along it, and never closer than `ringGap`.
+ * apart along it, never closer than `ringGap` and never further than `maxRingGap`: past it a large
+ * radius would fit the canvas only at a zoom where nothing reads, and a name too crowded to paint is
+ * left to the hover and the list.
  */
 export const radialLayout = (
   centreId: string,
@@ -177,6 +179,7 @@ export const radialLayout = (
   names: ReadonlyMap<string, string>,
   ringGap: number,
   minArc: number,
+  maxRingGap: number = Number.POSITIVE_INFINITY,
 ): RadialLayout => {
   const childrenOf = new Map<string, Array<BlastRadiusHit>>();
   for (const hit of hits) {
@@ -219,7 +222,8 @@ export const radialLayout = (
       spacing = Math.max(spacing, minArc / Math.max(Math.min(...gaps), 1e-3) / ring);
     }
   }
-  const radii = Array.from({ length: rings + 1 }, (_, ring) => ring * spacing);
+  const ringSpacing = Math.min(spacing, Math.max(ringGap, maxRingGap));
+  const radii = Array.from({ length: rings + 1 }, (_, ring) => ring * ringSpacing);
   const placements = new Map<string, RadialPlacement>([[centreId, { x: 0, y: 0, angle: 0, ring: 0 }]]);
   for (const [id, { angle, ring }] of angles) {
     placements.set(id, { x: Math.cos(angle) * radii[ring], y: Math.sin(angle) * radii[ring], angle, ring });
