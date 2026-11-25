@@ -347,6 +347,15 @@ export const loopReturn = (loopPath: ReadonlyArray<string>, drawn: ReadonlySet<s
   };
 };
 
+/**
+ * Of a loop path read in reverse, which starts at the hit and ends at the asset its outage takes down
+ * and it also needs, that asset, and the nearest one of the path back to it that is drawn.
+ */
+export const loopNeeded = (loopPath: ReadonlyArray<string>, drawn: ReadonlySet<string>): { neededId: string, drawnId: string | null } => ({
+  neededId: loopPath.at(-1) ?? '',
+  drawnId: [...loopPath.slice(1)].reverse().find((id) => drawn.has(id)) ?? null,
+});
+
 /** One asset on the way an outage travels, with the link it is reached by: `null` for the first, and for a supporting asset's own link. */
 export interface OutageStep {
   id: string,

@@ -8,12 +8,13 @@ import { ArrowUpRight, Radar, Repeat } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { BlastRadiusHit } from '../../asset-dependencies/blast-radius-utils';
 import type { BlastRadiusNode, DrawnSource } from '../../asset-dependencies/components/blast-radius-graph';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { setBlastThreshold, useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
-import { compareFallen, radialLayout } from '../../asset-dependencies/blast-radius-utils';
+import { compareFallen, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
 import { StrengthChip } from '../../asset-dependencies/components/primary-asset-graph-card';
@@ -34,6 +35,13 @@ interface RequirementBlastRadiusCardProps {
   requirementId: string,
   organizationId: string,
 }
+
+const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
+  <span className="flex min-w-0 items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+    <Repeat className="size-3 shrink-0" aria-hidden />
+    <span className="truncate" title={needed}><Trans>Also needs {needed}</Trans></span>
+  </span>
+);
 
 /**
  * The blast radius read in reverse: centred on the requirement, the primary assets whose outage would
@@ -118,7 +126,9 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const selected = radius.hits.find((hit) => hit.assetId === selectedId) ?? null;
   const selectedWeakest = selected === null || selected.weakest === null ? null : getLinkStrengthLabel(selected.weakest);
   const selectedWay = selected === null ? '' : selected.path.slice(1, -1).reverse().map(nameOf).join(' → ');
-  const selectedLoop = selected?.loopPath?.slice(1).map(nameOf).join(' → ') ?? null;
+  const loopNeededOf = (hit: BlastRadiusHit): string | null => (hit.loopPath === null ? null : nameOf(loopNeeded(hit.loopPath, new Set()).neededId));
+  const selectedNeeded = selected === null ? null : loopNeededOf(selected);
+  const selectedLoopVia = selected?.loopPath === null || selected === null || selected.loopPath.length < 3 ? null : selected.loopPath.slice(1, -1).map(nameOf).join(' → ');
 
   const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setBlastThreshold(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
@@ -174,8 +184,8 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             <span className="flex items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
               <Repeat className="size-3.5" aria-hidden />
               {plural(loopCount, {
-                one: '# of them also needs an asset its outage takes down: a loop',
-                other: '# of them also need an asset their outage takes down: loops',
+                one: 'Loop: # of these assets depends on an asset its outage takes down, which in turn needs it',
+                other: 'Loops: # of these assets depend on an asset their outage takes down, which in turn needs them',
               })}
             </span>
           )}
@@ -221,10 +231,13 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
               <span className="txt-sub-content text-default-secondary">
                 {selectedWeakest === null ? t`Covered by the requirement` : t`Weakest link: ${selectedWeakest}`}
               </span>
-              {selectedLoop !== null && (
+              {selectedNeeded !== null && (
                 <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-                  <Trans>A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same.</Trans>
+                  <Trans>A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same.</Trans>
                 </span>
+              )}
+              {selectedLoopVia !== null && (
+                <span className="txt-sub-content text-default-secondary"><Trans>It needs it through {selectedLoopVia}</Trans></span>
               )}
               <div className="mt-1 flex flex-wrap gap-2">
                 <Button priority="tertiary" onClick={() => openAsset(selected.assetId)}>
@@ -249,8 +262,10 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
                       className={`flex w-full items-center gap-2 border-0 bg-transparent px-4 py-1.5 text-left hover:bg-hover ${selectedId === hit.assetId ? 'bg-primary/20' : ''}`}
                     >
                       <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: `var(${overallLevelColorProperty(levels.get(hit.assetId) ?? null)})` }} />
-                      <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
-                      {hit.loopPath !== null && <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-label={t`In a loop`} />}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
+                        {hit.loopPath !== null && <LoopNeededLine needed={loopNeededOf(hit) ?? ''} />}
+                      </span>
                       <span className="shrink-0 txt-sub-content text-default-secondary">
                         {hit.weakest === null ? t({ message: 'Covered', context: 'a primary asset the requirement covers' }) :getLinkStrengthLabel(hit.weakest)}
                       </span>

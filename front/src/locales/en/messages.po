@@ -987,8 +987,8 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
 
-msgid "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
-msgstr "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
+msgid "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
+msgstr "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
 
 msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
 msgstr "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
@@ -2026,8 +2026,11 @@ msgstr "A loop: {selectedPartner} also needs it, through {selectedLoop}. It fall
 msgid "a loop: a failing asset, or an asset on its path, also needs it"
 msgstr "a loop: a failing asset, or an asset on its path, also needs it"
 
-msgid "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
-msgstr "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
+msgid "A loop: it also needs {needed}, which its outage takes down"
+msgstr "A loop: it also needs {needed}, which its outage takes down"
+
+msgid "A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same."
+msgstr "A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same."
 
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
@@ -2626,6 +2629,9 @@ msgstr "Also booked once a day, even when nothing changed."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
+
+msgid "Also needs {needed}"
+msgstr "Also needs {needed}"
 
 msgid "also needs an asset its outage takes down: a loop"
 msgstr "also needs an asset its outage takes down: a loop"
@@ -6989,9 +6995,6 @@ msgstr "improbable (0)"
 msgid "In “{heldName}”"
 msgstr "In “{heldName}”"
 
-msgid "In a loop"
-msgstr "In a loop"
-
 msgid "In brief"
 msgstr "In brief"
 
@@ -7214,9 +7217,6 @@ msgstr "ISO Alpha-3"
 msgid "ISPM"
 msgstr "ISPM"
 
-msgid "It also needs an asset its outage takes down: a loop"
-msgstr "It also needs an asset its outage takes down: a loop"
-
 msgid "It appears here once {name} holds a machine with the same hostname."
 msgstr "It appears here once {name} holds a machine with the same hostname."
 
@@ -7246,6 +7246,9 @@ msgstr "It is neither a probability nor an amount. It is a prioritisation tool, 
 
 msgid "It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason."
 msgstr "It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason."
+
+msgid "It needs it through {selectedLoopVia}"
+msgstr "It needs it through {selectedLoopVia}"
 
 msgid "It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked."
 msgstr "It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked."

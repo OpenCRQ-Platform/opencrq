@@ -25,7 +25,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { freestAngle, levelRank, loopReturn, outageChain } from '../blast-radius-utils';
+import { freestAngle, levelRank, loopNeeded, loopReturn, outageChain } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
@@ -458,25 +458,28 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   /**
-   * The link closing the loop of the focused node, drawn only then: from it to the asset needing it
-   * back, or the nearest one drawn on the way to the failing asset, bowed off the outage's own line.
+   * The link closing the loop of the focused node, drawn only then, bowed off the outage's own line:
+   * from it to the asset needing it back, or the nearest one drawn on the way to the failing asset.
+   * Read in reverse, from the asset the node also needs, or the nearest one drawn on the way to it, to the node.
    */
   const paintLoopReturn = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<BlastRadiusNode, BlastRadiusLink>): void => {
     const focus = view.nodes.find((node) => node.id === (selectedId ?? pointedId ?? view.hoveredNodeId));
     const loopPath = focus?.hit?.loopPath;
-    if (focus === undefined || loopPath === null || loopPath === undefined || isRequirementCentre) {
+    if (focus === undefined || loopPath === null || loopPath === undefined) {
       return;
     }
     const placed = new Map(view.nodes.map((node) => [node.id, node]));
-    const { drawnId } = loopReturn(loopPath, new Set(placed.keys()));
+    const drawn = new Set(placed.keys());
+    const drawnId = isRequirementCentre ? loopNeeded(loopPath, drawn).drawnId : loopReturn(loopPath, drawn).drawnId;
     const end = drawnId === null ? undefined : placed.get(drawnId);
     if (end === undefined) {
       return;
     }
-    const from = { x: focus.x ?? 0, y: focus.y ?? 0 };
-    const to = { x: end.x ?? 0, y: end.y ?? 0 };
+    const [origin, target] = isRequirementCentre ? [end, focus] : [focus, end];
+    const from = { x: origin.x ?? 0, y: origin.y ?? 0 };
+    const to = { x: target.x ?? 0, y: target.y ?? 0 };
     const length = Math.hypot(to.x - from.x, to.y - from.y);
-    if (length <= reachOf(focus) + reachOf(end)) {
+    if (length <= reachOf(origin) + reachOf(target)) {
       return;
     }
     const control = { x: (from.x + to.x) / 2 - ((to.y - from.y) / length) * length * 0.25, y: (from.y + to.y) / 2 + ((to.x - from.x) / length) * length * 0.25 };
@@ -485,8 +488,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       return { x: point.x + ((target.x - point.x) / distance) * by, y: point.y + ((target.y - point.y) / distance) * by };
     };
     const widthScale = Math.max(1, 0.7 / globalScale);
-    const start = towards(from, control, reachOf(focus) + LINK_END_GAP * widthScale);
-    const tip = towards(to, control, reachOf(end) + LINK_END_GAP * widthScale);
+    const start = towards(from, control, reachOf(origin) + LINK_END_GAP * widthScale);
+    const tip = towards(to, control, reachOf(target) + LINK_END_GAP * widthScale);
     const tipLength = Math.max(1e-6, Math.hypot(tip.x - control.x, tip.y - control.y));
     const direction = { x: (tip.x - control.x) / tipLength, y: (tip.y - control.y) / tipLength };
     ctx.save();
@@ -603,7 +606,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const weakest = strength === null ? direct : t`Weakest link: ${strength}`;
     const lines = [name, [distance, weakest, level].join(' · ')];
     if (hit.loopPath !== null) {
-      lines.push(isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : loopSentence(hit.loopPath));
+      lines.push(loopSentence(hit.loopPath));
     }
     if (isMulti && hit.reachedBy.length > 0) {
       const who = hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ');
@@ -617,6 +620,10 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
 
   const nameOf = (id: string): string => nodesById.get(id)?.name ?? names.get(id) ?? '';
   const loopSentence = (loopPath: ReadonlyArray<string>): string => {
+    if (isRequirementCentre) {
+      const needed = nameOf(loopNeeded(loopPath, new Set()).neededId);
+      return t`A loop: it also needs ${needed}, which its outage takes down`;
+    }
     const partner = nameOf(loopReturn(loopPath, new Set()).partnerId);
     return t`A loop: ${partner} also needs it`;
   };
@@ -684,7 +691,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return (
       <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={facts}>
         {hit.loopPath !== null && (
-          <span>{isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : loopSentence(hit.loopPath)}</span>
+          <span>{loopSentence(hit.loopPath)}</span>
         )}
         {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
         {outagePath(hit)}
