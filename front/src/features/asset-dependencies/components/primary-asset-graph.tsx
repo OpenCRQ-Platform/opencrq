@@ -501,6 +501,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       signature={graphSignature(packed)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
+      layout="free"
       nodeReach={nodeReach}
       paintNode={paintNode}
       paintLink={paintLink}

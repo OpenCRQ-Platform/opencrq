@@ -308,6 +308,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       links={model.edges}
       signature={graphSignature(model)}
       columnGap={COLUMN_GAP}
+      layout="free"
       nodeReach={nodeReach}
       paintNode={paintNode}
       paintLink={paintLink}

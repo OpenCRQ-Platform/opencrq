@@ -783,6 +783,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       signature={graphSignature(model)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
+      layout="free"
       nodeReach={(node) => nodeReach(node, markedNodeId)}
       paintNode={paintNode}
       paintLink={paintLink}

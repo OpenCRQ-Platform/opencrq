@@ -15,7 +15,13 @@ const graph = vi.hoisted(() => {
     centerAt: vi.fn(),
     zoom: vi.fn((k?: number) => (k === undefined ? state.zoom : undefined)),
   };
-  return { state, handle, databaseAt: { x: 140, y: -35 }, drawn: { nodes: [] as Array<{ id: string, foldedBy?: string, fx?: number, fy?: number }> } };
+  return {
+    state,
+    handle,
+    databaseAt: { x: 140, y: -35 },
+    drawn: { nodes: [] as Array<{ id: string, foldedBy?: string, fx?: number, fy?: number }> },
+    starts: [] as Array<[string, number | undefined, number | undefined]>,
+  };
 });
 
 /** Stands in for the simulation: it settles the nodes where the test says, then hands over its handle. */
@@ -23,11 +29,12 @@ vi.mock('react-force-graph-2d', async () => {
   const { useEffect } = await import('react');
   interface Props {
     ref: (handle: unknown) => void,
-    graphData: { nodes: Array<{ id: string, x?: number, y?: number }> },
+    graphData: { nodes: Array<{ id: string, x?: number, y?: number, fx?: number }> },
   }
   const FakeForceGraph = ({ ref, graphData }: Props): null => {
     useEffect(() => {
       graph.drawn = graphData;
+      graph.starts = graphData.nodes.map((node) => [node.id, node.x, node.fx]);
       for (const node of graphData.nodes) {
         Object.assign(node, node.id === 'database' ? graph.databaseAt : { x: 0, y: 0 });
       }
@@ -124,13 +131,14 @@ const graphProps = {
 };
 
 describe('DependencyGraph', () => {
-  it('draws the primary asset one column left of the asset supporting it, leaving each height to the forces', () => {
+  it('starts the primary asset one column left of the asset supporting it, and pins neither, so a reader can drag them', () => {
     renderGraph();
 
-    expect(graph.drawn.nodes.map((node) => [node.id, node.fx, node.fy])).toEqual([
+    expect(graph.starts).toEqual([
       ['primary', -130, undefined],
       ['database', 130, undefined],
     ]);
+    expect(graph.drawn.nodes.map((node) => node.fy)).toEqual([undefined, undefined]);
   });
 
   it('redraws an aggregate whose providers fold for another reason, the same assets drawn at the next depth', () => {
