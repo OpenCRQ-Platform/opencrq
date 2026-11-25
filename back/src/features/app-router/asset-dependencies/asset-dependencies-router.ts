@@ -113,6 +113,7 @@ const SUPPORT_TO_PRIMARY_LINK_BY_SUPPORTING_ROW_SCHEMA = z.object({
   roles: LINK_ROLES_OUTPUT,
   ...LINK_PROVENANCE_OUTPUT,
   primaryAssetName: z.string().nullable(),
+  organizationId: z.uuid().nullable(),
   organizationName: z.string().nullable(),
 });
 

@@ -87,7 +87,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <>
           <SupportToPrimaryLinksCard primaryAssetId={primaryAssetId} assetName={primaryAssetName} />
           <PrimaryToPrimaryLinksCard primaryAssetId={primaryAssetId} />
-          <DownstreamImpactCard primaryAssetId={primaryAssetId} organizationId={organizationId} />
+          <DownstreamImpactCard assetId={primaryAssetId} organizationId={organizationId} />
         </>
       )}
       {view === 'graph' && (isError || isPrimaryLinkGraphError) && (

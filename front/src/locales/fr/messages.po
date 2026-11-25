@@ -6680,6 +6680,9 @@ msgstr "Gestion de la posture de sécurité des identités"
 msgid "If this asset stops"
 msgstr "Si cet actif s'arrête"
 
+msgid "If this asset stops, in {name}"
+msgstr "Si cet actif s'arrête, dans {name}"
+
 msgid "impact"
 msgstr "impact"
 

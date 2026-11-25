@@ -12,10 +12,11 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { DownstreamHit } from '../downstream-impact-utils';
 import { SectionCard } from '../../../components';
+import { EmptyValue } from '../../../components/ui/empty-value';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
-import { compareHits, downstreamImpact, pathLabel } from '../downstream-impact-utils';
+import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
@@ -25,8 +26,13 @@ import { RequirementsAtStakeList } from './requirements-at-stake-list';
 const STRENGTH_ORDER = { critical: 0, important: 1, minor: 2, unknown: 3 } as const;
 
 interface DownstreamImpactCardProps {
-  primaryAssetId: string,
+  /** The asset the page is about, primary or supporting. */
+  assetId: string,
   organizationId: string,
+  /** On a supporting asset, the primary assets of this risk scope it supports. */
+  directPrimaryAssetIds?: ReadonlyArray<string>,
+  /** Set when a supporting asset reaches several risk scopes, one card each. */
+  title?: string,
 }
 
 type HitRow = DownstreamHit & { id: string, name: string, trail: string };
@@ -35,12 +41,12 @@ type HitRow = DownstreamHit & { id: string, name: string, trail: string };
 const SHOWN_BY_DEFAULT: Array<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
-export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ primaryAssetId, organizationId }) => {
+export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, title: givenTitle }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
   const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(SHOWN_BY_DEFAULT);
-  const title = t`If this asset stops`;
+  const title = givenTitle ?? t`If this asset stops`;
 
   if (chain === null) {
     return (
@@ -51,16 +57,18 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
   }
 
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
-  const nameOf = (assetId: string): string => names.get(assetId) ?? '';
-  const allRows: Array<HitRow> = downstreamImpact(chain.links, primaryAssetId)
+  const nameOf = (id: string): string => names.get(id) ?? '';
+  const allRows: Array<HitRow> = downstreamImpact(chain.links, assetId, directPrimaryAssetIds)
     .map((hit) => ({ ...hit, id: hit.assetId, name: nameOf(hit.assetId), trail: pathLabel(hit, nameOf) }))
     .sort((first, second) => compareHits(first, second) || compareText(first.name, second.name));
-  const rows = allRows.filter((row) => shown.includes(row.weakest));
+  const rows = allRows.filter((row) => row.weakest === null || shown.includes(row.weakest));
   const hiddenCount = allRows.length - rows.length;
   const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
-  const atStake = requirementsAtStake(chain.model, primaryAssetId);
+  const atStake = directPrimaryAssetIds === undefined
+    ? requirementsAtStake(chain.model, assetId)
+    : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds);
 
   const columns: Array<ColumnDefWithOptionsHeader<HitRow, unknown>> = [
     {
@@ -95,9 +103,9 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     {
       id: 'weakest',
       header: t`Weakest link`,
-      accessorFn: (row) => STRENGTH_ORDER[row.weakest],
+      accessorFn: (row) => (row.weakest === null ? -1 : STRENGTH_ORDER[row.weakest]),
       size: 120,
-      cell: ({ row }): ReactElement => <span>{getLinkStrengthLabel(row.original.weakest)}</span>,
+      cell: ({ row }): ReactElement => (row.original.weakest === null ? <EmptyValue /> : <span>{getLinkStrengthLabel(row.original.weakest)}</span>),
     },
   ];
 

@@ -66,3 +66,18 @@ describe('compareHits', () => {
     expect(hits.toSorted(compareHits).map((hit) => hit.assetId)).toEqual(['strong', 'weak', 'far']);
   });
 });
+
+describe('downstreamImpact from a supporting asset', () => {
+  it('starts from the primary assets it supports, one link away, and walks on to their dependents', () => {
+    const hits = downstreamImpact([
+      link('l1', 'onboarding', 'support', 'critical'),
+      link('l2', 'billing', 'onboarding', 'minor'),
+    ], 'jira', ['support']);
+
+    expect(byAsset(hits)).toEqual({
+      support: [1, 'jira>support', null],
+      onboarding: [2, 'jira>support>onboarding', 'critical'],
+      billing: [3, 'jira>support>onboarding>billing', 'minor'],
+    });
+  });
+});

@@ -17,6 +17,7 @@ import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-gr
 import { ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
 import { SupportToSupportLinksCard } from './support-to-support-links-card';
+import { SupportingAssetImpactCards } from './supporting-asset-impact-cards';
 
 interface SupportingAssetDependenciesTabProps {
   supportingAssetId: string,
@@ -45,7 +46,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   /** Kept stable because the graph hands it to a simulation that owns the node objects it holds. */
   // eslint-disable-next-line no-restricted-syntax -- see above: the model's identity is the simulation's state.
   const model = useMemo(
-    () => (data ? buildDependencyGraph(data.primaryAssets, data, { unnamedAsset, internet }) : null),
+    () => (data ? buildDependencyGraph(data.primaryAssets, data, { unnamedAsset, internet }, 'dependencies', data.primaryLinkGraph) : null),
     [data, unnamedAsset, internet],
   );
 
@@ -77,6 +78,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           )}
           <SupportToPrimaryLinksCard supportingAssetId={supportingAssetId} assetName={supportingAssetName} />
           <SupportToSupportLinksCard assetId={supportingAssetId} />
+          <SupportingAssetImpactCards supportingAssetId={supportingAssetId} />
         </div>
       )}
       {view === 'graph' && isError && (

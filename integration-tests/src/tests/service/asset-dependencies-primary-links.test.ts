@@ -394,6 +394,28 @@ describe('Primary-to-primary links', () => {
       expect(graph.truncated).toEqual([]);
     });
 
+    it('should walk from a supporting asset to the primary assets depending on the ones it supports', async () => {
+      const scoped = services.withOrigin(adminOrigin);
+      const supportingAssetId = uuidv7();
+      await scoped.supportingAssets.createSupportingAsset({
+        id: supportingAssetId, name: 'Ticketing', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
+      });
+      await scoped.assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId, primaryAssetId: billingId }]);
+      await scoped.assetDependencies.createPrimaryToPrimaryLinks([
+        link(paymentsId, billingId, 'critical'),
+        link(reportingId, paymentsId, 'minor'),
+        link(billingId, ordersId),
+      ]);
+
+      const graph = await scoped.assetDependencies.getSupportingAssetDependencyGraph(supportingAssetId, 2);
+
+      expect(graph.primaryAssets.map((asset) => asset.name)).toEqual(['Billing']);
+      expect(namesOf(graph.primaryLinkGraph)).toEqual(['Payments']);
+      expect(graph.primaryLinkGraph.truncated).toEqual([{ assetId: paymentsId, hiddenCount: 1, side: 'dependent' }]);
+      expect((await scoped.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId(supportingAssetId)).map((row) => row.organizationId))
+        .toEqual([organizationId]);
+    });
+
     it('should return no primary asset for an asset no link reaches', async () => {
       expect(await graphOf(billingId, 3)).toEqual({ primaryAssets: [], links: [], truncated: [] });
     });

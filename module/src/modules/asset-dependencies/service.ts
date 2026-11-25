@@ -219,6 +219,11 @@ const toGraphAsset = (row: DependencyGraphAsset): DependencyGraphAsset => ({
 
 interface SupportingAssetDependencyGraph extends DependencyGraph {
   primaryAssets: Array<{ id: string, name: string }>,
+  /**
+   * The primary assets depending on the reached ones, walked for what the depth leaves past the first
+   * level, which is where the nearest of them sits.
+   */
+  primaryLinkGraph: PrimaryToPrimaryLinkGraph,
 }
 
 /** Highest first: which providers a dependent draws when it holds more than the walk draws. */
@@ -501,7 +506,7 @@ const walkAroundSupportingAsset = async (
   repo: Repo,
   asset: DependencyGraphAsset,
   depth: number,
-): Promise<SupportingAssetDependencyGraph> => {
+): Promise<Omit<SupportingAssetDependencyGraph, 'primaryLinkGraph'>> => {
   const draft = newDraft();
   draft.assets.set(asset.id, toGraphAsset(asset));
   const providerFrontier = await walkProviders(repo, draft, [asset.id], depth);
@@ -883,7 +888,9 @@ export const assetDependenciesService = defineService(
     if (asset === undefined) {
       throw newError('Access Denied');
     }
-    return walkAroundSupportingAsset(repo, asset, depth);
+    const graph = await walkAroundSupportingAsset(repo, asset, depth);
+    const primaryLinkGraph = await walkPrimaryToPrimaryLinks(repo, graph.primaryAssets.map((primaryAsset) => primaryAsset.id), depth - 1, ['dependent']);
+    return { ...graph, primaryLinkGraph };
   },
   getSupportingAssetRelationGraph: async ({ repo }, supportingAssetId: string, depth: number): Promise<AccessRelationGraph> => {
     const [asset] = await repo.findSupportingAssetsForGraph([supportingAssetId]);

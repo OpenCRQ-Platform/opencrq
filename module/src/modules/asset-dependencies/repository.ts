@@ -104,6 +104,7 @@ export const assetDependenciesRepository = defineRepository({
       ruleId: views.supportToPrimaryLinks.ruleId,
       ruleName: views.dependencyRules.name,
       primaryAssetName: views.primaryAssets.name,
+      organizationId: views.primaryAssets.organizationId,
       organizationName: views.organizations.name,
     }).from(views.supportToPrimaryLinks)
       .leftJoin(views.primaryAssets, eq(views.supportToPrimaryLinks.primaryAssetId, views.primaryAssets.id))
