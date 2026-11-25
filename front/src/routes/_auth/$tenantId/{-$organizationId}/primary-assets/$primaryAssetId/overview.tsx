@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { CardField, InfoField, SectionCard } from '../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../components/ui/empty-value';
+import { RequirementsAtStakeCard } from '../../../../../../features';
 import { businessResourceName } from '../../../../../../features/business-value-categories';
 import { SecurityNeedChip } from '../../../../../../features/primary-assets/components/security-need-chip';
 import { formatDuration, securityCriterionLabel } from '../../../../../../features/primary-assets/primary-asset-fields-labels';
@@ -82,6 +83,7 @@ const PrimaryAssetOverviewPage = () => {
           <CardField title={t`MTPD`}><DurationValue minutes={primaryAsset.mtpdMinutes} /></CardField>
         </div>
       </SectionCard>
+      <RequirementsAtStakeCard primaryAssetId={primaryAsset.id} organizationId={primaryAsset.organizationId} />
     </div>
   );
 };
