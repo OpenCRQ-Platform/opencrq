@@ -64,9 +64,9 @@ export interface BlastRadiusNode {
   level: number,
   pinnedX: number,
   pinnedY: number,
+  ringRadius: number,
   name: string,
   overallLevel: SecurityNeedLevel | null,
-  angle: number,
   /** `null` for the centre. */
   hit: BlastRadiusHit | null,
   /** A requirement the outage puts at stake, drawn past the asset it covers. */
@@ -187,9 +187,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         level: 0,
         pinnedX: placement?.x ?? 0,
         pinnedY: placement?.y ?? 0,
+        ringRadius: layout.radii[placement?.ring ?? 0] ?? 0,
         name: source.name,
         overallLevel: levels.get(source.id) ?? null,
-        angle: placement?.angle ?? 0,
         hit: null,
       };
     }),
@@ -200,9 +200,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         level: 0,
         pinnedX: placement?.x ?? 0,
         pinnedY: placement?.y ?? 0,
+        ringRadius: layout.radii[placement?.ring ?? 0] ?? 0,
         name: names.get(hit.assetId) ?? '',
         overallLevel: levels.get(hit.assetId) ?? null,
-        angle: placement?.angle ?? 0,
         hit,
       };
     }),
@@ -210,8 +210,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   for (const end of requirementEnds) {
     const placement = layout.placements.get(end.id);
     nodes.push({
-      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, name: end.name, overallLevel: null,
-      angle: placement?.angle ?? 0, hit: null, requirement: { broken: end.broken },
+      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, ringRadius: layout.radii[placement?.ring ?? 0] ?? 0, name: end.name, overallLevel: null,
+      hit: null, requirement: { broken: end.broken },
     });
   }
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
@@ -273,23 +273,16 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   const focusOf = (hoveredNodeId: string | null): Set<string> | null =>
     focusedIds(hits, selectedId ?? pointedId ?? hoveredNodeId);
 
-  const paintLink = (link: BlastRadiusLink, _curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
-    const from = nodesById.get(link.source);
-    const to = nodesById.get(link.target);
-    if (from === undefined || to === undefined) {
-      return;
-    }
-    const dx = to.pinnedX - from.pinnedX;
-    const dy = to.pinnedY - from.pinnedY;
+  const paintLink = (link: BlastRadiusLink, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
+    const [start, tip] = inward ? [curve.end, curve.start] : [curve.start, curve.end];
+    const dx = tip.x - start.x;
+    const dy = tip.y - start.y;
     const length = Math.hypot(dx, dy);
-    if (length <= reachOf(from) + reachOf(to) + ARROW_LENGTH) {
+    if (length <= ARROW_LENGTH) {
       return;
     }
-    const [tail, head] = inward ? [to, from] : [from, to];
-    const ux = (inward ? -dx : dx) / length;
-    const uy = (inward ? -dy : dy) / length;
-    const start = { x: tail.pinnedX + ux * (reachOf(tail) + 3), y: tail.pinnedY + uy * (reachOf(tail) + 3) };
-    const tip = { x: head.pinnedX - ux * (reachOf(head) + 3), y: head.pinnedY - uy * (reachOf(head) + 3) };
+    const ux = dx / length;
+    const uy = dy / length;
     const style = LINK_STYLE[strengthKey(link.strength)];
     const focus = focusOf(hoveredNodeId);
     const target = nodesById.get(link.target)?.hit;
@@ -465,7 +458,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const name = emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
       const width = ctx.measureText(name).width;
       const textHeight = LABEL_TEXT * unit;
-      const rightward = Math.cos(node.angle) >= 0;
+      const rightward = (node.x ?? 0) >= 0;
       const box: Box = isCentre && !isMulti
         ? { x, y: y + reachOf(node) + LABEL_GAP + textHeight / 2, halfWidth: width / 2, halfHeight: textHeight / 2 }
         : {
@@ -528,7 +521,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       links={links}
       signature={signature}
       columnGap={1}
+      layout="free"
       nodeReach={reachOf}
+      nodeFootprint={(node) => (sourceById.has(node.id) ? CENTRE_HALF_SIZE : HALF_SIZE)}
       paintNode={paintNode}
       paintLink={paintLink}
       paintUnderlay={paintUnderlay}
