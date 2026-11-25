@@ -184,7 +184,7 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
  * What an outage of the asset stops across the risk scope, whatever the filters draw, by the walk
  * the asset's own "If this asset stops" card makes, loops flagged.
  */
-const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<PrimaryGraphLink>, nameOf: (id: string) => string }> = ({ assetId, links, nameOf }) => {
+const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<PrimaryGraphLink>, nameOf: (id: string) => string, organizationId: string }> = ({ assetId, links, nameOf, organizationId }) => {
   const hits = flagLoops(links, downstreamImpact(links, assetId), assetId);
   const loops = hits.filter(isLoop);
   const strong = hits.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length;
@@ -195,7 +195,7 @@ const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<Pri
         <PropertyRow label={t`Primary assets hit`}>{hits.length}</PropertyRow>
         <PropertyRow label={t`Through Critical or Important links`}>{strong}</PropertyRow>
       </dl>
-      {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
+      {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} links={links} organizationId={organizationId} />}
       {hits.length === 0 && (
         <span className="txt-sub-content text-default-secondary">
           <Trans>No primary asset depends on this one.</Trans>
@@ -268,7 +268,7 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
       </div>
       <NeighbourList title={t`Depends on`} entries={neighbours('dependentAssetId', 'providerAssetId')} onSelectNode={onSelectNode} />
       <NeighbourList title={t`Supports`} entries={neighbours('providerAssetId', 'dependentAssetId')} onSelectNode={onSelectNode} />
-      <OutageReach assetId={node.id} links={allLinks} nameOf={nameOf} />
+      <OutageReach assetId={node.id} links={allLinks} nameOf={nameOf} organizationId={organizationId} />
       {chain !== null && (
         <RequirementsAtStakeList
           entries={requirementsAtStake ?? requirementsAtStakeOf(chain.model, node.id)}

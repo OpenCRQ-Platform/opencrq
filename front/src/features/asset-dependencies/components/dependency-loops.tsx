@@ -1,8 +1,13 @@
 import { plural } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
+import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
-import type { FlaggedHit } from '../downstream-impact-utils';
+import type { ClosingLink, FlaggedHit } from '../downstream-impact-utils';
+import type { PrimaryGraphLink } from '../primary-asset-graph-utils';
+import { useTenant } from '../../../providers/tenant-provider';
+import { closingLinks } from '../downstream-impact-utils';
+import { getLinkStrengthLabel } from '../link-strength-labels';
 
 type Loop = FlaggedHit & { loopPath: Array<string> };
 
@@ -11,7 +16,34 @@ export const isLoop = (hit: FlaggedHit): hit is Loop => hit.loopPath !== null;
 interface DependencyLoopsProps {
   loops: ReadonlyArray<Loop>,
   nameOf: (assetId: string) => string,
+  /** Every link between primary assets of the risk scope, which name the link closing each loop. */
+  links: ReadonlyArray<PrimaryGraphLink>,
+  /** On a supporting asset, the primary assets it supports. */
+  directIds?: ReadonlyArray<string>,
+  organizationId: string,
 }
+
+/** Opens the dependent end's Dependencies tab, where the link is edited. */
+const ClosingLinkItem: FunctionComponent<{ link: ClosingLink, nameOf: (assetId: string) => string, organizationId: string }> = ({ link, nameOf, organizationId }) => {
+  const { tenantId } = useTenant();
+  const dependent = nameOf(link.dependentId);
+  const provider = nameOf(link.providerId);
+  const strength = getLinkStrengthLabel(link.strength);
+  const loops = plural(link.count, { one: '# loop', other: '# loops' });
+  return (
+    <li>
+      <Link
+        to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+        params={{ tenantId, organizationId, primaryAssetId: link.dependentId }}
+        className="text-primary hover:underline"
+      >
+        <Trans>{dependent} depends on {provider}, {strength}</Trans>
+      </Link>
+      {' '}
+      <span>({loops})</span>
+    </li>
+  );
+};
 
 /** Each half of the loop names only the assets between its two ends, as the table's Through column does. */
 const LoopLine: FunctionComponent<{ loop: Loop, nameOf: (assetId: string) => string }> = ({ loop, nameOf }) => {
@@ -31,19 +63,32 @@ const LoopLine: FunctionComponent<{ loop: Loop, nameOf: (assetId: string) => str
 };
 
 /** The assets an outage stops that the stopped asset also relies on, each with both halves of its loop. */
-export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops, nameOf }) => {
+export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops, nameOf, links, directIds, organizationId }) => {
   const sorted = [...loops].sort((first, second) => first.distance - second.distance || compareText(nameOf(first.assetId), nameOf(second.assetId)));
+  const closing = closingLinks(links, loops, directIds);
   return (
-    <details className="txt-sub-content text-default-secondary">
-      <summary className="cursor-pointer">
-        {plural(loops.length, {
-          one: '# of them is also upstream of this asset: a dependency loop. It still stops.',
-          other: '# of them are also upstream of this asset: dependency loops. They still stop.',
-        })}
-      </summary>
-      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
-        {sorted.map((loop) => <LoopLine key={loop.assetId} loop={loop} nameOf={nameOf} />)}
-      </ul>
-    </details>
+    <div className="flex flex-col gap-1.5 txt-sub-content text-default-secondary">
+      <details>
+        <summary className="cursor-pointer">
+          {plural(loops.length, {
+            one: '# of them is also upstream of this asset: a dependency loop. It still stops.',
+            other: '# of them are also upstream of this asset: dependency loops. They still stop.',
+          })}
+        </summary>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+          {sorted.map((loop) => <LoopLine key={loop.assetId} loop={loop} nameOf={nameOf} />)}
+        </ul>
+      </details>
+      {closing.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span><Trans>Loops close through:</Trans></span>
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+            {closing.map((link) => (
+              <ClosingLinkItem key={`${link.dependentId}>${link.providerId}`} link={link} nameOf={nameOf} organizationId={organizationId} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 };

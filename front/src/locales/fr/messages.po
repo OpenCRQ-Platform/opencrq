@@ -153,6 +153,10 @@ msgstr "{0, plural, one {# lien} other {# liens}}"
 msgid "{0, plural, one {# linked primary asset} other {# linked primary assets}}"
 msgstr "{0, plural, one {# actif primaire lié} other {# actifs primaires liés}}"
 
+#. placeholder {0}: link.count
+msgid "{0, plural, one {# loop} other {# loops}}"
+msgstr "{0, plural, one {# boucle} other {# boucles}}"
+
 #. placeholder {0}: scope.mappedAssetCount
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# actif mappé} other {# actifs mappés}}"
@@ -713,6 +717,9 @@ msgstr "{declared} sur {total} types d'actif déclarés"
 
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# actif supprimé depuis n'est plus listé.} other {# actifs supprimés depuis ne sont plus listés.}}"
+
+msgid "{dependent} depends on {provider}, {strength}"
+msgstr "{dependent} dépend de {provider}, {strength}"
 
 msgid "{dependent} depends on {provider}: {strength}, runs through {resource}."
 msgstr "{dependent} dépend de {provider} : {strength}, passe par {resource}."
@@ -7462,6 +7469,9 @@ msgstr "Journalise / supervise"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Boucle : aussi en amont de cet actif"
+
+msgid "Loops close through:"
+msgstr "Les boucles se referment par :"
 
 msgid "Loss avoided"
 msgstr "Perte évitée"

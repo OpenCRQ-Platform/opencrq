@@ -117,6 +117,54 @@ export const flagLoops = (
   return hits.map((hit) => ({ ...hit, loopPath: direct.has(hit.assetId) ? null : upPaths.get(hit.assetId) ?? null }));
 };
 
+export interface ClosingLink {
+  dependentId: string,
+  providerId: string,
+  strength: PrimaryToPrimaryLinkStrength,
+  /** The loops it closes. */
+  count: number,
+}
+
+/**
+ * The link closing each loop, grouped: the weakest of the loop, read first along the path by which
+ * the stopped asset relies on the asset and then along the one by which it reaches it, the first on a
+ * tie, so one weak link that loops back many dependents is named once. A supporting asset's own first
+ * hop has no strength and is never one. Most loops first.
+ */
+export const closingLinks = (
+  links: ReadonlyArray<PrimaryGraphLink>,
+  loops: ReadonlyArray<FlaggedHit>,
+  directIds?: ReadonlyArray<string>,
+): Array<ClosingLink> => {
+  const strengthOf = new Map(links.map((link) => [`${link.dependentAssetId}>${link.providerAssetId}`, link.strength]));
+  const closing = new Map<string, ClosingLink>();
+  const start = directIds === undefined ? 0 : 1;
+  for (const { loopPath, path } of loops) {
+    if (loopPath === null) {
+      continue;
+    }
+    const candidates: Array<[string, string]> = [];
+    for (let index = start; index < loopPath.length - 1; index += 1) {
+      candidates.push([loopPath[index] ?? '', loopPath[index + 1] ?? '']);
+    }
+    for (let index = start; index < path.length - 1; index += 1) {
+      candidates.push([path[index + 1] ?? '', path[index] ?? '']);
+    }
+    let weakest: Omit<ClosingLink, 'count'> | null = null;
+    for (const [dependentId, providerId] of candidates) {
+      const strength = strengthOf.get(`${dependentId}>${providerId}`) ?? 'unknown';
+      if (weakest === null || rankOf(strength) < rankOf(weakest.strength)) {
+        weakest = { dependentId, providerId, strength };
+      }
+    }
+    if (weakest !== null) {
+      const key = `${weakest.dependentId}>${weakest.providerId}`;
+      closing.set(key, { ...weakest, count: (closing.get(key)?.count ?? 0) + 1 });
+    }
+  }
+  return [...closing.values()].sort((first, second) => second.count - first.count || rankOf(first.strength) - rankOf(second.strength));
+};
+
 export const NOT_QUALIFIED = 'not_qualified';
 
 /** What the strength filter reads of a hit: a supporting asset's own link has a role and no strength. */

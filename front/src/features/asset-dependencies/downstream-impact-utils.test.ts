@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from './primary-asset-graph-utils';
-import { chainStrength, compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
+import { chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -128,6 +128,15 @@ describe('flagLoops', () => {
       ['onboarding', 'jira>stop>onboarding', 'jira>stop>hosting>billing>onboarding'],
       ['stop', 'jira>stop', null],
       ['treasury', 'jira>stop>onboarding>billing>treasury', null],
+    ]);
+  });
+
+  it('names the weakest link of each loop, the path the stopped asset relies on read first, once for every loop it closes', () => {
+    const loops = flagLoops(loopLinks, downstreamImpact(loopLinks, 'stop'), 'stop');
+
+    expect(closingLinks(loopLinks, loops)).toEqual([
+      { dependentId: 'hosting', providerId: 'billing', strength: 'minor', count: 2 },
+      { dependentId: 'billing', providerId: 'onboarding', strength: 'minor', count: 1 },
     ]);
   });
 

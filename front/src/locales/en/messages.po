@@ -153,6 +153,10 @@ msgstr "{0, plural, one {# link} other {# links}}"
 msgid "{0, plural, one {# linked primary asset} other {# linked primary assets}}"
 msgstr "{0, plural, one {# linked primary asset} other {# linked primary assets}}"
 
+#. placeholder {0}: link.count
+msgid "{0, plural, one {# loop} other {# loops}}"
+msgstr "{0, plural, one {# loop} other {# loops}}"
+
 #. placeholder {0}: scope.mappedAssetCount
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# mapped asset} other {# mapped assets}}"
@@ -713,6 +717,9 @@ msgstr "{declared} of {total} kinds declared"
 
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
+
+msgid "{dependent} depends on {provider}, {strength}"
+msgstr "{dependent} depends on {provider}, {strength}"
 
 msgid "{dependent} depends on {provider}: {strength}, runs through {resource}."
 msgstr "{dependent} depends on {provider}: {strength}, runs through {resource}."
@@ -7462,6 +7469,9 @@ msgstr "Logs / monitors"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Loop: also upstream of this asset"
+
+msgid "Loops close through:"
+msgstr "Loops close through:"
 
 msgid "Loss avoided"
 msgstr "Loss avoided"

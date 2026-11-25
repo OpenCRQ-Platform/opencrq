@@ -165,7 +165,9 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
               other: '# primary assets depend on this one, directly or through others.',
             })}
           </p>
-          {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
+          {loops.length > 0 && (
+            <DependencyLoops loops={loops} nameOf={nameOf} links={chain.links} directIds={directPrimaryAssetIds} organizationId={organizationId} />
+          )}
           {allRows.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
