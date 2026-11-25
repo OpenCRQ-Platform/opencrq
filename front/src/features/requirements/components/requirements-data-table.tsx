@@ -3,7 +3,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { EllipsisVertical, List, Network } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -45,6 +45,8 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
   const { view, setView } = usePersistedView<'list' | 'graph'>('requirements', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
+  const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
+  const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
   const rows = filterRequirements(data ?? [], filters.search);
   const editing = editId === undefined ? undefined : data?.find((row) => row.id === editId);
 
@@ -84,6 +86,33 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
           ]}
         />
       ),
+    },
+    {
+      id: 'brokenBy',
+      header: t`Broken by`,
+      size: 240,
+      enableSorting: false,
+      cell: ({ row }): ReactElement => {
+        const scenarios = brokenBy.get(row.original.id) ?? [];
+        if (scenarios.length === 0) {
+          return <EmptyValue />;
+        }
+        return (
+          <span className="flex flex-col gap-0.5">
+            {scenarios.map((scenario) => (
+              <Link
+                key={scenario.id}
+                to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
+                params={{ tenantId, organizationId, riskScenarioId: scenario.id }}
+                className="text-primary hover:underline"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {scenario.name}
+              </Link>
+            ))}
+          </span>
+        );
+      },
     },
     {
       id: 'lossDrivers',
