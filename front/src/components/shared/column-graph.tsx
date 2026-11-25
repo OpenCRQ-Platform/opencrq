@@ -1,6 +1,7 @@
 import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Switch, Text, Icon } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
 import { ArrowDownUp, Copy, Eye, EyeOff, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -24,6 +25,7 @@ import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
 import { SelectionBar, SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
+import { ConfirmDialog } from './confirm-dialog';
 import { TooltipHintProvider } from './tooltip-hint';
 import { useRovingToolbar } from './use-roving-toolbar';
 import {
@@ -850,6 +852,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const pendingSaveRef = useRef<ReadonlyArray<SavedNodePosition> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
+  const [resetPending, setResetPending] = useState(false);
   const rightPressRef = useRef<{ x: number, y: number, dragged: boolean } | null>(null);
   const openMenuAtPointRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
   /** What the layered layout measures each node by, read in effects that must not run again on a new callback. */
@@ -1737,6 +1740,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
+  /** A saved arrangement is the whole scope's, so letting it go asks first; one kept in this browser alone does not. */
+  const requestRelease = (): void => {
+    if (draggable && arrangement !== undefined) {
+      setResetPending(true);
+    } else {
+      releaseHeld();
+    }
+  };
+
   const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
     const graph = graphRef.current;
     const container = containerRef.current;
@@ -2544,7 +2556,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else if (action === 'show-link' && menuLink !== undefined) {
       onLinkClick?.(menuLink);
     } else if (action === 'release') {
-      releaseHeld();
+      requestRelease();
     } else if (action === 'toggle-picked' && menuNode !== undefined) {
       pick(toggleInSelection(drawnPicked, { kind: 'node', id: menuNode.id }));
     } else if (action === 'select-neighbours' && menuNode !== undefined) {
@@ -2810,7 +2822,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             )}
             {heldCount > 0
               ? (
-                <Button priority="tertiary" size="sm" startIcon={<PinOff className="size-3" />} onClick={releaseHeld}>
+                <Button priority="tertiary" size="sm" startIcon={<PinOff className="size-3" />} onClick={requestRelease}>
                   {arrangement === undefined
                     ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
                     : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' })}
@@ -2915,6 +2927,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }
         }}
         available={availableShortcuts}
+      />
+      <ConfirmDialog
+        open={resetPending}
+        onOpenChange={setResetPending}
+        onConfirm={releaseHeld}
+        title={<Trans>Reset the arrangement for everyone?</Trans>}
+        description={<Trans>Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone.</Trans>}
+        submitButtonText={<Trans>Reset for everyone</Trans>}
       />
     </>
   );

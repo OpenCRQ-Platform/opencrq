@@ -5877,6 +5877,9 @@ msgstr "Every neighbour is drawn"
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 
+msgid "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
+msgstr "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
+
 msgid "Every primary asset carrying one of them"
 msgstr "Every primary asset carrying one of them"
 
@@ -11369,6 +11372,9 @@ msgstr "Reset connector state"
 msgid "Reset detection links"
 msgstr "Reset detection links"
 
+msgid "Reset for everyone"
+msgstr "Reset for everyone"
+
 msgid "Reset prevention links"
 msgstr "Reset prevention links"
 
@@ -11377,6 +11383,9 @@ msgstr "Reset state"
 
 msgid "Reset table"
 msgstr "Reset table"
+
+msgid "Reset the arrangement for everyone?"
+msgstr "Reset the arrangement for everyone?"
 
 msgid "Reset the detection links to catalogue recommendations"
 msgstr "Reset the detection links to catalogue recommendations"

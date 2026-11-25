@@ -5877,6 +5877,9 @@ msgstr "Tous ses voisins sont dessinés"
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Toutes les paires qu'une capacité du catalogue pourrait contester, moins les paires qu'au moins un de vos contrôles déployés couvre sur cette famille."
 
+msgid "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
+msgstr "Chaque nœud épinglé retrouve la place que lui donne la disposition, pour tous les membres du périmètre. Cette action est irréversible."
+
 msgid "Every primary asset carrying one of them"
 msgstr "Tout actif primaire qui en porte une"
 
@@ -11369,6 +11372,9 @@ msgstr "Réinitialiser l'état du connecteur"
 msgid "Reset detection links"
 msgstr "Réinitialiser les liens de détection"
 
+msgid "Reset for everyone"
+msgstr "Réinitialiser pour tous"
+
 msgid "Reset prevention links"
 msgstr "Réinitialiser les liens de prévention"
 
@@ -11377,6 +11383,9 @@ msgstr "Réinitialiser l'état"
 
 msgid "Reset table"
 msgstr "Réinitialiser le tableau"
+
+msgid "Reset the arrangement for everyone?"
+msgstr "Réinitialiser la disposition pour tous ?"
 
 msgid "Reset the detection links to catalogue recommendations"
 msgstr "Réinitialiser les liens de détection aux recommandations du catalogue"

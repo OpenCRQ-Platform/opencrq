@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -732,24 +733,26 @@ describe('ColumnGraph arrangement', () => {
   });
 
   const graphWith = (arrangement: Arrangement, layout: 'free' | 'layered' = 'free') => (
-    <ColumnGraph
-      nodes={NODES}
-      links={LINKS}
-      signature="s"
-      columnGap={120}
-      layout={layout}
-      nodeReach={() => 22}
-      paintNode={() => undefined}
-      paintLink={() => undefined}
-      onNodeClick={() => undefined}
-      fitSignal={0}
-      isFullScreen={false}
-      onToggleFullScreen={() => undefined}
-      height={460}
-      accessibleLabel="Graph"
-      accessibleItems={<li>Said in words</li>}
-      arrangement={arrangement}
-    />
+    <I18nProvider i18n={i18n}>
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout={layout}
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+        arrangement={arrangement}
+      />
+    </I18nProvider>
   );
 
   it('waits for the saved arrangement before drawing, then pins each saved node at its place', () => {
@@ -800,14 +803,27 @@ describe('ColumnGraph arrangement', () => {
     }
   });
 
-  it('resets the saved arrangement when the reader releases the pinned nodes', () => {
+  it('resets the saved arrangement once the reader confirms it for everyone', () => {
     const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
     render(graphWith(arrangement));
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
 
+    expect(arrangement.onReset).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset for everyone' }));
     expect(arrangement.onReset).toHaveBeenCalledOnce();
     expect(screen.getByText('Drag a node to pin it for everyone')).toBeDefined();
+  });
+
+  it('keeps the saved arrangement when the reader cancels the reset', () => {
+    const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
+    render(graphWith(arrangement));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(arrangement.onReset).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
   });
 });
 
