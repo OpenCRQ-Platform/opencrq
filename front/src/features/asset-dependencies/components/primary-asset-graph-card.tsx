@@ -4,7 +4,7 @@ import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
@@ -59,6 +59,8 @@ interface PrimaryAssetGraphCardProps {
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
   /** Draws this requirement alone, its layer always on, for a page about it. */
   focusRequirementId?: string,
+  /** Stands for the card's own view switcher on a page offering views of its own, the card then drawing its columns only. */
+  viewSwitcher?: ReactElement,
 }
 
 const chipClassName = (shown: boolean): string => cn(
@@ -151,6 +153,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   hiddenCriteria,
   onHiddenCriteriaChange,
   focusRequirementId,
+  viewSwitcher,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -162,8 +165,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
-  const layoutToggle = <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />;
+  const { view: persistedLayout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
+  const layout = viewSwitcher === undefined ? persistedLayout : 'columns';
+  const layoutToggle = viewSwitcher ?? <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />;
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));

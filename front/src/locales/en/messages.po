@@ -15248,6 +15248,9 @@ msgstr "What an attempt is"
 msgid "what breaks if it works"
 msgstr "what breaks if it works"
 
+msgid "What can put it at stake (blast radius)"
+msgstr "What can put it at stake (blast radius)"
+
 msgid "What can put the requirement at stake, ring by ring"
 msgstr "What can put the requirement at stake, ring by ring"
 

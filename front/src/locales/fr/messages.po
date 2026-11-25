@@ -15248,6 +15248,9 @@ msgstr "Ce qu'est une tentative"
 msgid "what breaks if it works"
 msgstr "ce qui casse si ça marche"
 
+msgid "What can put it at stake (blast radius)"
+msgstr "Ce qui peut la mettre en jeu (rayon d'impact)"
+
 msgid "What can put the requirement at stake, ring by ring"
 msgstr "Ce qui peut mettre l'exigence en jeu, anneau par anneau"
 
