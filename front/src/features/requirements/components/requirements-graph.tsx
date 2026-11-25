@@ -43,6 +43,8 @@ import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
 import { protectedCriteria, REQUIREMENT_CRITERIA } from '../requirements-utils';
 
 /** Graph units, the square the dependency graphs draw a primary asset as. */
+/** A name is painted only where it overlaps nothing, so the fit may go under the shared `MIN_ZOOM` to show a long list whole. */
+const LOWEST_ZOOM = 0.1;
 const HALF_SIZE = 23;
 const CORNER = 9;
 const RESOURCE_RADIUS = 20;
@@ -362,6 +364,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       layout="free"
       nodeReach={nodeReach}
       captionDepth={captionDepth}
+      minZoom={LOWEST_ZOOM}
       paintNode={paintNode}
       paintLink={paintLink}
       onNodeClick={activate}

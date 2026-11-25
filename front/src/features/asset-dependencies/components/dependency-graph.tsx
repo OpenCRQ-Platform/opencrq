@@ -96,6 +96,8 @@ import { nodeGroupLabel } from './node-group-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 
 /** Graph units, not pixels: the view is fitted to the drawing, so these only set relative sizes. */
+/** A name is painted only where it overlaps nothing, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
+const LOWEST_ZOOM = 0.1;
 const PRIMARY_HALF_SIZE = 23;
 const PRIMARY_CORNER = 9;
 const INTERNET_RADIUS = 30;
@@ -1060,6 +1062,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       columnGap={columnGap}
       layout={layout ?? 'free'}
       nodeReach={(node) => nodeReach(node, markedNodeId)}
+      minZoom={LOWEST_ZOOM}
       minNodeHitPx={(node) => (isExpandingNode(node) ? EXPANDING_NODE_HIT_PX : 0)}
       nodeBox={nodeBox}
       nodeName={nodeName}

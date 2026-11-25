@@ -21,6 +21,18 @@ describe('frameBoxes', () => {
     expect(frame === null ? null : onScreen(frame, -350, 0).x).toBeCloseTo(10, 3);
   });
 
+  it('counts a caption under a node at the scale of its text, not of its position', () => {
+    const boxes = [{ x: 0, y: 0, offsetY: 30, halfWidth: 10, halfHeight: 40 }, { x: 0, y: 1000, offsetY: 30, halfWidth: 10, halfHeight: 40 }];
+    const textFloor = { ...OPTIONS, boxScale: (zoom: number) => Math.max(zoom, 0.8) };
+
+    const frame = frameBoxes(boxes, SIZE, [], textFloor);
+
+    expect(frame).not.toBeNull();
+    if (frame !== null) {
+      expect(onScreen(frame, 0, 1000).y + 70 * Math.max(frame.zoom, 0.8)).toBeLessThanOrEqual(SIZE.height - 10 + 0.01);
+    }
+  });
+
   it('stops at the largest zoom that fits, where a label stops shrinking', () => {
     const boxes = [{ x: -1000, y: 0, halfWidth: 100, halfHeight: 10 }, { x: 1000, y: 0, halfWidth: 100, halfHeight: 10 }];
     const textFloor = { ...OPTIONS, boxScale: (zoom: number) => Math.max(zoom, 0.8) };
@@ -126,7 +138,7 @@ describe('fitBoxOf', () => {
   });
 
   it('keeps the widest name under a node with no box, down to the caption allowance', () => {
-    expect(fitBoxOf({ x: 10, y: 20 }, 22, undefined, 150, 40)).toEqual({ x: 10, y: 40, halfWidth: 75, halfHeight: 42 });
+    expect(fitBoxOf({ x: 10, y: 20 }, 22, undefined, 150, 40)).toEqual({ x: 10, y: 20, offsetY: 20, halfWidth: 75, halfHeight: 42 });
   });
 
   it('never narrows a node below its own ink', () => {

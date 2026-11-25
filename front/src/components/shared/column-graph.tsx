@@ -7,7 +7,7 @@ import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement,
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
-import type { Frame, ScreenRect } from './column-graph-framing';
+import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
@@ -461,6 +461,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    */
   nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
   /**
+   * What the fit keeps in sight of a node, where its name is not drawn centred under it and the
+   * layout needs no box of its own: a box about the node's centre, in graph units at the text scale.
+   */
+  fitBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
    * Graph units a node's caption runs under its ink, where a node draws more than a name and a type
    * line: the fit keeps that much room under it. Ignored for a node with a `nodeBox`.
    */
@@ -778,6 +783,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   minNodeHitPx,
   nodeFootprint,
   nodeBox,
+  fitBox,
   captionDepth,
   nodeName,
   paintNode,
@@ -1199,21 +1205,24 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
   /** The box a node takes in a fit, its name included, with the node at `at` where it is given. */
-  const fitBoxFor = (node: PlacedNode<N>, at?: Point): Box => {
+  const fitBoxFor = (node: PlacedNode<N>, at?: Point): FitBox => {
     const { x, y } = at ?? { x: node.x ?? 0, y: node.y ?? 0 };
     // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-    return fitBoxOf({ x, y }, nodeReach(node), nodeBox?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    return fitBoxOf({ x, y }, nodeReach(node), (fitBox ?? nodeBox)?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
   };
-  /** The graph point to centre the view on so that `node` and its name read in the middle of the room the panels leave. */
-  const centreClearOf = (node: PlacedNode<N>, zoom: number): Point => {
+  /**
+   * The closest view on `node` and its name that stays whole in the room the panels leave: at the zoom
+   * the reader holds, or `LOCATE_ZOOM` if closer, backed off only as far as the name needs.
+   */
+  const closeFrameOf = (node: PlacedNode<N>, current: number): Frame => {
     const container = containerRef.current;
     const frame = frameBoxes([fitBoxFor(node)], size, container === null ? [] : panelsOver(container), {
       padding: FIT_MARGIN,
-      minZoom: zoom,
-      maxZoom: zoom,
+      minZoom: lowestZoom,
+      maxZoom: clampZoom(Math.max(current, LOCATE_ZOOM), lowestZoom),
       boxScale: textScaleAt,
     });
-    return { x: frame?.x ?? node.x ?? 0, y: frame?.y ?? node.y ?? 0 };
+    return frame ?? { zoom: clampZoom(Math.max(current, LOCATE_ZOOM), lowestZoom), x: node.x ?? 0, y: node.y ?? 0 };
   };
   /** Read by the framing effect, which must not run again for every panel measure the render closes over. */
   const clearRef = useRef({ panels: panelsOver, boxOf: fitBoxFor });
@@ -1227,7 +1236,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = graphData.nodes.map((node): Box => fitBoxFor(node, at?.get(node.id)));
+      const boxes = graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id)));
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -1619,7 +1628,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const onCanvas = (node: PlacedNode<N>): Point => graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
       const panels = panelsOver(container);
       const pinned = graphData.nodes.filter((node) => heldIdsRef.current.has(node.id)).map(onCanvas);
-      if (anyPointOutOfSight(pinned, size, panels, FOLLOW_MARGIN) || anyPointOutOfSight(graphData.nodes.map(onCanvas), size, panels, FIT_MARGIN)) {
+      const view: Frame = { zoom: graph.zoom(), ...graph.centerAt() };
+      const wholeInSight = boxesClearAt(graphData.nodes.map((node) => fitBoxFor(node)), view, size, panels, { padding: FIT_MARGIN, boxScale: textScaleAt });
+      if (anyPointOutOfSight(pinned, size, panels, FOLLOW_MARGIN) || !wholeInSight) {
         frameWhole(graph, zoomMs);
       }
     };
@@ -2371,10 +2382,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    const zoom = clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom);
-    const centre = centreClearOf(markedNode, zoom);
-    graph.centerAt(centre.x, centre.y, zoomMs);
-    graph.zoom(zoom, zoomMs);
+    applyFrame(graph, closeFrameOf(markedNode, graph.zoom()), zoomMs);
   };
 
   /** What "select all", its counter and the inverse agree on: faded nodes are out of the pointer's reach, so out of every selection. */
@@ -2618,13 +2626,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || target === undefined) {
       return false;
     }
-    const zoom = clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom);
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    const centre = centreClearOf(target, zoom);
-    graph.centerAt(centre.x, centre.y, zoomMs);
-    graph.zoom(zoom, zoomMs);
+    applyFrame(graph, closeFrameOf(target, graph.zoom()), zoomMs);
     return true;
   };
 

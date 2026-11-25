@@ -587,6 +587,13 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return [];
   };
 
+  const fitBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => {
+    const reach = reachOf(node);
+    return sourceById.has(node.id)
+      ? { halfWidth: Math.max(reach, sourceBox(node.name).halfWidth), halfHeight: reach + LABEL_GAP + LABEL_TEXT }
+      : { halfWidth: reach + LABEL_GAP + LABEL_MAX_PX / MIN_TEXT_SCALE, halfHeight: reach };
+  };
+
   const tooltipOf = (node: PlacedNode<BlastRadiusNode>): string => {
     const { hit, name } = node;
     if (node.requirement !== undefined) {
@@ -704,6 +711,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       layout="free"
       nodeReach={reachOf}
       nodeFootprint={(node) => (sourceById.has(node.id) ? CENTRE_HALF_SIZE : HALF_SIZE)}
+      fitBox={fitBox}
       paintNode={paintNode}
       paintLink={paintLink}
       paintUnderlay={paintUnderlay}
