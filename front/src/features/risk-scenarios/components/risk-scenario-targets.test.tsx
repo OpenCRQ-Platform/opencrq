@@ -149,9 +149,8 @@ const listOf = (primaryAssets: Array<{ id: string, name: string }>, items: Array
   primaryAssets,
   items,
   total: items.length,
-  directCount: items.filter((row) => row.depth === 0).length,
-  transitiveCount: items.filter((row) => row.depth > 0).length,
-  throughDependencyCount: items.filter((row) => row.throughDependency).length,
+  directCount: items.filter((row) => row.depth === 0 && !row.throughDependency).length,
+  transitiveCount: items.filter((row) => row.depth > 0 || row.throughDependency).length,
   page: 1,
   limit: 50,
 });
@@ -269,7 +268,7 @@ describe('RiskScenarioTargets', () => {
 
     fireEvent.click(await screen.findByLabelText('List view'));
 
-    expect(await screen.findByText(/1 more support the primary assets these depend on\./)).toBeTruthy();
+    expect(await screen.findByText(/1 direct and 1 transitive supporting assets/)).toBeTruthy();
     expect(screen.getByText('Through a dependency')).toBeTruthy();
   });
 

@@ -1478,9 +1478,6 @@ msgstr "{threatName} cible {name}."
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} cible le secteur {name}."
 
-msgid "{throughDependencyCount} more support the primary assets these depend on."
-msgstr "{throughDependencyCount} de plus soutiennent les actifs primaires dont ceux-ci dépendent."
-
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} sur # capacité évaluée} other {{assessed} sur # capacités évaluées}}"
 
@@ -2106,6 +2103,9 @@ msgstr "À propos des rôles"
 
 msgid "About the criteria reached"
 msgstr "À propos des critères atteints"
+
+msgid "About the impact if compromised"
+msgstr "À propos de l'impact si compromis"
 
 msgid "About the OpenAEV results"
 msgstr "À propos des résultats OpenAEV"
@@ -13627,6 +13627,9 @@ msgstr "La part des attaques simulées qui atteignent leur objectif et ne sont j
 
 msgid "The share of the scenario's estate carrying no vulnerability finding at all."
 msgstr "La part du parc du scénario ne portant aucun finding de vulnérabilité."
+
+msgid "The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of its links to the scenario's primary assets. Reached through a dependency, it is read towards the primary asset it supports."
+msgstr "La part de la perte du scénario qui passe par cet actif si un attaquant le compromet, lue d'après les rôles de ses liens vers les actifs primaires du scénario. Atteint par une dépendance, elle est lue vers l'actif primaire qu'il soutient."
 
 msgid "The share of the scenario's loss that would pass through this asset if it were compromised. An asset that touches no primary asset takes the share of the one it runs, halved at every hop."
 msgstr "La part de la perte du scénario qui passerait par cet actif s'il était compromis. Un actif qui ne touche aucun actif primaire reprend la part de celui qu'il fait tourner, divisée par deux à chaque saut."

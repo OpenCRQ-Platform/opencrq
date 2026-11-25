@@ -19,6 +19,7 @@ import { usePersistedPageSize, usePersistedSorting, usePersistedView } from '../
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { AssetName } from '../../../components/shared/asset-name';
+import { InfoTooltip } from '../../../components/shared/info-tooltip';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -130,7 +131,17 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
     {
       id: 'impact',
       accessorKey: 'impact',
-      header: t`Impact if compromised`,
+      header: (): ReactElement => (
+        <span className="flex items-center gap-1.5">
+          {t`Impact if compromised`}
+          <InfoTooltip label={t`About the impact if compromised`}>
+            <Trans>
+              The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of
+              its links to the scenario's primary assets. Reached through a dependency, it is read towards the primary asset it supports.
+            </Trans>
+          </InfoTooltip>
+        </span>
+      ),
       size: 180,
       sortDescFirst: true,
       cell: ({ row }): ReactElement => (context ? <ImpactCell row={row.original} context={context} /> : <EmptyValue />),
@@ -156,7 +167,6 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
   const rows: Array<TargetRow> = (targets?.items ?? []).map((target) => ({ ...target, id: target.supportingAssetId }));
   const directCount = formatNumber(targets?.directCount ?? 0);
   const transitiveCount = formatNumber(targets?.transitiveCount ?? 0);
-  const throughDependencyCount = formatNumber(targets?.throughDependencyCount ?? 0);
 
   return (
     <>
@@ -165,12 +175,7 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
           <Trans>
             {directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains.
           </Trans>
-          {(targets?.throughDependencyCount ?? 0) > 0 && (
-            <>
-              {' '}
-              <Trans>{throughDependencyCount} more support the primary assets these depend on.</Trans>
-            </>
-          )}
+
         </Text>
       )}
       <DataPageLayout

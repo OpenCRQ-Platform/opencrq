@@ -114,7 +114,7 @@ describe('Risk scenario dependency graph (HTTP/tRPC)', () => {
 
     expect(list.status).toBe(200);
     const page = list.json.result.data;
-    expect([page.directCount, page.transitiveCount, page.throughDependencyCount, page.total]).toEqual([1, 1, 1, 3]);
+    expect([page.directCount, page.transitiveCount, page.total]).toEqual([1, 2, 3]);
     expect(page.items.find((row: { supportingAssetId: string }) => row.supportingAssetId === cloudId))
       .toEqual(expect.objectContaining({ throughDependency: true, via: [{ id: ledgerId, name: 'General ledger', derivedName: null }] }));
     expect(graph.json.result.data.assets.map((asset: { id: string }) => asset.id)).toContain(cloudId);

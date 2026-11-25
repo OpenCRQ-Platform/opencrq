@@ -109,7 +109,6 @@ const ScenarioSupportingAssetsPageSchema = pagedOutput(ScenarioSupportingAssetsS
   primaryAssets: ScenarioSupportingAssetsSchema.shape.primaryAssets,
   directCount: z.number().int(),
   transitiveCount: z.number().int(),
-  throughDependencyCount: z.number().int(),
 });
 
 const ASSET_EXPOSURE_VALUES = ['internet_facing', 'internal', 'unknown'] as const satisfies ReadonlyArray<SupportingAssetExposure>;

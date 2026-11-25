@@ -177,8 +177,8 @@ export interface ScenarioSupportingAssetsPage extends Omit<ScenarioSupportingAss
   /** Every supporting asset the walk reaches, not the rows of the page. */
   total: number,
   directCount: number,
+  /** Every row not direct: through other supporting assets, or through a dependency. */
   transitiveCount: number,
-  throughDependencyCount: number,
 }
 
 interface RiskScenarioImpactGraph extends RiskScenarioDependencyGraph {
@@ -590,8 +590,7 @@ export const riskScenariosService = defineService(
       })),
       total: rows.length,
       directCount,
-      transitiveCount: ranked.length - directCount,
-      throughDependencyCount: throughDependency.length,
+      transitiveCount: rows.length - directCount,
     };
   },
 
