@@ -2261,6 +2261,12 @@ msgstr "Action CISA requires"
 msgid "Actions"
 msgstr "Actions"
 
+msgid "Actions on {menuName}"
+msgstr "Actions on {menuName}"
+
+msgid "Actions on the link"
+msgstr "Actions on the link"
+
 msgid "Active"
 msgstr "Active"
 
@@ -4311,6 +4317,9 @@ msgstr "Copy the instance identifier"
 
 msgid "Copy the invitation link"
 msgstr "Copy the invitation link"
+
+msgid "Copy the name"
+msgstr "Copy the name"
 
 msgid "Copy the payload"
 msgstr "Copy the payload"
@@ -6516,6 +6525,9 @@ msgstr "Grain"
 msgid "Graph"
 msgstr "Graph"
 
+msgid "Graph actions"
+msgstr "Graph actions"
+
 msgid "Graph depth"
 msgstr "Graph depth"
 
@@ -8210,6 +8222,9 @@ msgstr "Name (Z-A)"
 msgid "Name {pattern}"
 msgstr "Name {pattern}"
 
+msgid "Name copied."
+msgstr "Name copied."
+
 msgid "Name in {connector}"
 msgstr "Name in {connector}"
 
@@ -8794,6 +8809,9 @@ msgstr "No month found"
 
 msgid "No new notifications"
 msgstr "No new notifications"
+
+msgid "No node is pinned"
+msgstr "No node is pinned"
 
 msgid "No one found"
 msgstr "No one found"
@@ -10254,6 +10272,9 @@ msgstr "Pick the day the campaign was measured."
 msgid "Pick the strictest that applies."
 msgstr "Pick the strictest that applies."
 
+msgid "Pin"
+msgstr "Pin"
+
 msgid "Pin to the bar"
 msgstr "Pin to the bar"
 
@@ -10970,6 +10991,9 @@ msgstr "Relationships"
 msgid "Relays traffic on behalf of clients"
 msgstr "Relays traffic on behalf of clients"
 
+msgid "Release the pinned nodes"
+msgstr "Release the pinned nodes"
+
 msgid "Relevance"
 msgstr "Relevance"
 
@@ -11302,6 +11326,9 @@ msgstr "Revoke token"
 
 msgid "Revoked"
 msgstr "Revoked"
+
+msgid "Right-click for its actions"
+msgstr "Right-click for its actions"
 
 msgid "Rings: links away from the failing asset"
 msgstr "Rings: links away from the failing asset"
@@ -12355,6 +12382,9 @@ msgstr "Show older events"
 
 msgid "Show the dependencies of each strength"
 msgstr "Show the dependencies of each strength"
+
+msgid "Show the details of the link"
+msgstr "Show the details of the link"
 
 msgid "Show the graph full screen"
 msgstr "Show the graph full screen"
@@ -14907,6 +14937,9 @@ msgstr "Unnamed component"
 
 msgid "Unnamed scenario"
 msgstr "Unnamed scenario"
+
+msgid "Unpin"
+msgstr "Unpin"
 
 msgid "Unreachable"
 msgstr "Unreachable"

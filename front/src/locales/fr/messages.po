@@ -2261,6 +2261,12 @@ msgstr "Action exigée par la CISA"
 msgid "Actions"
 msgstr "Actions"
 
+msgid "Actions on {menuName}"
+msgstr "Actions sur {menuName}"
+
+msgid "Actions on the link"
+msgstr "Actions sur le lien"
+
 msgid "Active"
 msgstr "Actif"
 
@@ -4311,6 +4317,9 @@ msgstr "Copier l'identifiant d'instance"
 
 msgid "Copy the invitation link"
 msgstr "Copier le lien d'invitation"
+
+msgid "Copy the name"
+msgstr "Copier le nom"
 
 msgid "Copy the payload"
 msgstr "Copier la charge utile"
@@ -6516,6 +6525,9 @@ msgstr "Granularité"
 msgid "Graph"
 msgstr "Graphe"
 
+msgid "Graph actions"
+msgstr "Actions du graphe"
+
 msgid "Graph depth"
 msgstr "Profondeur du graphe"
 
@@ -8210,6 +8222,9 @@ msgstr "Nom (Z-A)"
 msgid "Name {pattern}"
 msgstr "Nom {pattern}"
 
+msgid "Name copied."
+msgstr "Nom copié."
+
 msgid "Name in {connector}"
 msgstr "Nom chez {connector}"
 
@@ -8794,6 +8809,9 @@ msgstr "Aucun mois trouvé"
 
 msgid "No new notifications"
 msgstr "Aucune nouvelle notification"
+
+msgid "No node is pinned"
+msgstr "Aucun nœud n'est épinglé"
 
 msgid "No one found"
 msgstr "Aucune personne trouvée"
@@ -10254,6 +10272,9 @@ msgstr "Choisissez le jour où l'exercice a été mesuré."
 msgid "Pick the strictest that applies."
 msgstr "Choisissez le régime le plus strict applicable."
 
+msgid "Pin"
+msgstr "Épingler"
+
 msgid "Pin to the bar"
 msgstr "Épingler dans la barre"
 
@@ -10970,6 +10991,9 @@ msgstr "Relations"
 msgid "Relays traffic on behalf of clients"
 msgstr "Relaie le trafic pour le compte des clients"
 
+msgid "Release the pinned nodes"
+msgstr "Libérer les nœuds épinglés"
+
 msgid "Relevance"
 msgstr "Pertinence"
 
@@ -11302,6 +11326,9 @@ msgstr "Révoquer le jeton"
 
 msgid "Revoked"
 msgstr "Révoqué"
+
+msgid "Right-click for its actions"
+msgstr "Clic droit pour ses actions"
 
 msgid "Rings: links away from the failing asset"
 msgstr "Anneaux : nombre de liens depuis l'actif en panne"
@@ -12355,6 +12382,9 @@ msgstr "Afficher les événements plus anciens"
 
 msgid "Show the dependencies of each strength"
 msgstr "Afficher les dépendances de chaque niveau"
+
+msgid "Show the details of the link"
+msgstr "Afficher le détail du lien"
 
 msgid "Show the graph full screen"
 msgstr "Afficher le graphe en plein écran"
@@ -14907,6 +14937,9 @@ msgstr "Composant non nommé"
 
 msgid "Unnamed scenario"
 msgstr "Scénario sans nom"
+
+msgid "Unpin"
+msgstr "Désépingler"
 
 msgid "Unreachable"
 msgstr "Injoignable"

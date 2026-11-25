@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 interface DrawnNode {
@@ -21,6 +22,7 @@ const graph = vi.hoisted(() => ({
     graph2ScreenCoords: (x: number, y: number) => ({ x, y }),
     screen2GraphCoords: (x: number, y: number) => ({ x, y }),
     centerAt: () => undefined,
+    d3ReheatSimulation: () => undefined,
   },
 }));
 
@@ -51,11 +53,12 @@ vi.mock('react-force-graph-2d', async () => {
   return { default: FakeForceGraph };
 });
 
-const { ColumnGraph, toGraphData } = await import('./column-graph');
+const { ColumnGraph, columnGraphNodeItem, toGraphData } = await import('./column-graph');
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class {
     observe(): void {}
+    unobserve(): void {}
     disconnect(): void {}
   });
   vi.stubGlobal('requestAnimationFrame', () => 0);
@@ -83,6 +86,9 @@ interface RenderProps {
   isInteractiveNode?: (node: { id: string }) => boolean,
   minZoom?: number,
   paintLink?: (link: unknown, curve: unknown, ctx: unknown, globalScale: number, hoveredNodeId: string | null) => void,
+  layout?: 'columns' | 'free',
+  nodeMenu?: (node: { id: string }) => { name: string, actions: Array<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }> } | null,
+  accessibleItems?: ReactNode,
 }
 
 const renderGraph = (props: RenderProps = {}): void => {
@@ -92,9 +98,11 @@ const renderGraph = (props: RenderProps = {}): void => {
       links={LINKS}
       signature="s"
       columnGap={120}
+      layout={props.layout}
       nodeReach={() => 22}
       paintNode={() => undefined}
       paintLink={props.paintLink ?? (() => undefined)}
+      nodeMenu={props.nodeMenu}
       isInteractiveNode={props.isInteractiveNode}
       minZoom={props.minZoom}
       onNodeClick={props.onNodeClick ?? (() => undefined)}
@@ -104,7 +112,7 @@ const renderGraph = (props: RenderProps = {}): void => {
       onToggleFullScreen={() => undefined}
       height={460}
       accessibleLabel="Graph"
-      accessibleItems={<li>Said in words</li>}
+      accessibleItems={props.accessibleItems ?? <li>Said in words</li>}
     />,
   );
 };
@@ -250,6 +258,107 @@ describe('ColumnGraph', () => {
 
     expect(zoomToFit).toHaveBeenCalledTimes(refits);
     zoomToFit.mockRestore();
+  });
+
+  describe('context menu', () => {
+    const canvasOf = (): HTMLCanvasElement => {
+      const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+      if (container === null) {
+        throw new Error('the canvas container is missing');
+      }
+      return container.appendChild(document.createElement('canvas'));
+    };
+    const drawnNode = (id: string): DrawnNode => graph.drawn.nodes.find((node) => node.id === id) ?? { id };
+    const menuOf = (onOpen: (id: string) => void, disabledReason?: string) => (node: { id: string }) => ({
+      name: node.id,
+      actions: [{ id: 'open', label: `Open ${node.id}`, icon: null, onSelect: () => onOpen(node.id), disabledReason }],
+    });
+    /** Returns whether the browser would have shown its own menu. */
+    const rightClick = (canvas: HTMLCanvasElement, at: { clientX: number, clientY: number }, releasedAt = at): boolean => {
+      fireEvent.pointerDown(canvas, { button: 2, ...at });
+      fireEvent.pointerMove(canvas, { button: 2, buttons: 2, ...releasedAt });
+      fireEvent.pointerUp(canvas, { button: 2, ...releasedAt });
+      return fireEvent.contextMenu(canvas, { button: 2, ...releasedAt });
+    };
+
+    it('opens on a node released in place with the actions of the caller, which run on a click', () => {
+      const onOpen = vi.fn<(id: string) => void>();
+      renderGraph({ nodeMenu: menuOf(onOpen) });
+
+      const browserMenu = rightClick(canvasOf(), pointAt(drawnNode('right')));
+      expect(browserMenu).toBe(false);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Open right' }));
+
+      expect(onOpen).toHaveBeenCalledWith('right');
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('takes a right press moved past the tolerance for a drag, and opens nothing', () => {
+      renderGraph({ nodeMenu: menuOf(() => undefined) });
+      const at = pointAt(drawnNode('right'));
+
+      rightClick(canvasOf(), at, { clientX: at.clientX + 5, clientY: at.clientY });
+
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('keeps an action the node cannot take, greyed out with its reason', () => {
+      renderGraph({ nodeMenu: menuOf(() => undefined, 'Not on this node') });
+
+      rightClick(canvasOf(), pointAt(drawnNode('right')));
+
+      const action = screen.getByRole('menuitem', { name: /Open right/ });
+      expect(action.getAttribute('aria-disabled')).toBe('true');
+      expect(action.textContent).toContain('Not on this node');
+    });
+
+    it('opens the graph menu on the background, recentring the graph', () => {
+      const zoomToFit = vi.spyOn(graph.handle, 'zoomToFit');
+      renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
+
+      rightClick(canvasOf(), { clientX: 500, clientY: -400 });
+      expect(screen.getByRole('menuitem', { name: /Release the pinned nodes/ }).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Recentre the graph' }));
+
+      expect(zoomToFit).toHaveBeenCalled();
+      zoomToFit.mockRestore();
+    });
+
+    it('pins a node of a free layout, unpins it, and releases every pinned node from the graph menu', () => {
+      renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
+      const canvas = canvasOf();
+
+      rightClick(canvas, pointAt(drawnNode('middle')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      expect([drawnNode('middle').fx, drawnNode('middle').fy]).toEqual([drawnNode('middle').x, drawnNode('middle').y]);
+
+      rightClick(canvas, pointAt(drawnNode('middle')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Unpin' }));
+      expect(drawnNode('middle').fx).toBeUndefined();
+
+      rightClick(canvas, pointAt(drawnNode('left')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      rightClick(canvas, { clientX: 500, clientY: -400 });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
+      expect(drawnNode('left').fx).toBeUndefined();
+    });
+
+    it('opens from Shift+F10 on the accessible item of the node, and gives the focus back to it on Escape', async () => {
+      renderGraph({
+        nodeMenu: menuOf(() => undefined),
+        accessibleItems: <li><button type="button" {...columnGraphNodeItem('middle')}>middle</button></li>,
+      });
+      const item = screen.getByRole('button', { name: 'middle' });
+      item.focus();
+
+      fireEvent.keyDown(item, { key: 'F10', shiftKey: true });
+      const menu = screen.getByRole('menu', { name: 'Actions on middle' });
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Open middle' })));
+
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(item));
+    });
   });
 
   it('carries the text equivalent the caller gives', () => {

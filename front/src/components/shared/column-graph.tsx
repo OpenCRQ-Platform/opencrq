@@ -1,8 +1,9 @@
-import { Button, IconButton, Switch, Icon } from '@filigran/design-system';
+import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Switch, Icon } from '@filigran/design-system';
+import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { PinOff } from 'lucide-react';
-import type { MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { Copy, Pin, PinOff, Scan, Spline } from 'lucide-react';
+import type { KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { Box, Curve, Point } from './column-graph-geometry';
@@ -95,6 +96,56 @@ const NO_LABEL = (): string => '';
 const TOOLTIP_GAP = 6;
 /** Screen pixels a press travels before it counts as a pan rather than a click. */
 const PAN_THRESHOLD_PX = 4;
+/** Screen pixels between a node's edge and the menu its keyboard gesture opens. */
+const KEYBOARD_MENU_GAP = 4;
+/** macOS opens the context menu on a Control click, which reports the left button. */
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** A right button released further than this, in screen pixels, from where it was pressed is a drag, not a menu request. */
+export const CONTEXT_MENU_MOVE_TOLERANCE = 4;
+
+export interface ColumnGraphNodeAction {
+  id: string,
+  label: string,
+  icon: ReactNode,
+  onSelect: () => void,
+  /** Why the action cannot run on this node: it stays in the menu, greyed out, with this under its label. */
+  disabledReason?: string,
+}
+
+/** A node's context menu: its name, which titles the menu and which the menu copies, and the caller's actions. */
+export interface ColumnGraphNodeMenu {
+  name: string,
+  actions: ReadonlyArray<ColumnGraphNodeAction>,
+}
+
+/**
+ * Spread on the button of the accessible list that stands for a node, so the context-menu key and
+ * Shift+F10 on it open the node's menu on the canvas.
+ */
+export const columnGraphNodeItem = (nodeId: string): { 'data-column-graph-node': string } => ({ 'data-column-graph-node': nodeId });
+
+const nodeItemIdOf = (target: EventTarget): string | null =>
+  (target instanceof Element ? target.closest<HTMLElement>('[data-column-graph-node]')?.dataset.columnGraphNode ?? null : null);
+
+type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre';
+
+/**
+ * The entries every node, link or graph has touch the graph's refs, which the React Compiler allows only
+ * in a handler written in the JSX: each is named here and run from there.
+ */
+type MenuEntry = Omit<ColumnGraphNodeAction, 'onSelect'> & { run: (() => void) | GenericAction };
+
+type MenuTarget = { kind: 'node', nodeId: string, pinned: boolean } | { kind: 'link', linkId: string } | { kind: 'canvas' };
+
+interface OpenMenu {
+  target: MenuTarget,
+  /** Where the menu opens, in the canvas's own pixels. */
+  x: number,
+  y: number,
+  /** The accessible item the keyboard opened it from, which takes the focus back when it closes. */
+  returnFocus: HTMLElement | null,
+}
 
 export interface ColumnGraphNode {
   id: string,
@@ -196,6 +247,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   onLinkClick?: (link: L) => void,
   /** Shown above the hovered node; the hovered node is also handed to `paintNode`. */
   nodeTooltip?: (node: PlacedNode<N>) => ReactNode,
+  /**
+   * Opened by a right click on the node, a Control click on macOS, or the context-menu key and
+   * Shift+F10 on its accessible item (see `columnGraphNodeItem`). The menu adds copying the name and,
+   * in a free layout, pinning the node; `null` leaves the node without a menu.
+   */
+  nodeMenu?: (node: PlacedNode<N>) => ColumnGraphNodeMenu | null,
   /** A node selected from outside the canvas, which the view follows when it is out of sight. */
   followedNodeId?: string | null,
   /**
@@ -346,6 +403,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onNodeClick,
   onLinkClick,
   nodeTooltip,
+  nodeMenu,
   followedNodeId,
   framedNodeIds,
   rightInset,
@@ -377,6 +435,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const [heldCount, setHeldCount] = useState(0);
   /** Raised by a drag, so the click ending it does not also select the node. */
   const draggedRef = useRef(false);
+  const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
+  const rightPressRef = useRef<{ x: number, y: number, dragged: boolean } | null>(null);
+  const openMenuAtPointRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -814,13 +875,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graphRef.current?.d3ReheatSimulation();
   };
 
-  const hitAt = (event: MouseEvent<HTMLDivElement> | PointerEvent<HTMLDivElement>): CanvasHit<N, L> | null => {
+  const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
     const graph = graphRef.current;
-    if (graph === undefined) {
+    const container = containerRef.current;
+    if (graph === undefined || container === null) {
       return null;
     }
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const point = graph.screen2GraphCoords(event.clientX - bounds.left, event.clientY - bounds.top);
+    const bounds = container.getBoundingClientRect();
+    const point = graph.screen2GraphCoords(clientX - bounds.left, clientY - bounds.top);
     const node = graphData.nodes.find(
       (candidate) => Math.hypot((candidate.x ?? 0) - point.x, (candidate.y ?? 0) - point.y) <= nodeReach(candidate) + 2,
     );
@@ -848,9 +910,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return nearest === null ? null : { kind: 'link', link: nearest.link };
   };
 
+  const hitAt = (event: MouseEvent<HTMLDivElement> | PointerEvent<HTMLDivElement>): CanvasHit<N, L> | null => hitAtPoint(event.clientX, event.clientY);
+
   const selectAt = (event: MouseEvent<HTMLDivElement>): void => {
     if (draggedRef.current) {
       draggedRef.current = false;
+      return;
+    }
+    if (IS_MAC && event.ctrlKey) {
       return;
     }
     const hit = hitAt(event);
@@ -884,6 +951,135 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     setHover((previous) => (previous?.id === next.id && previous.x === next.x && previous.y === next.y ? previous : next));
   };
 
+  const openMenuOn = (target: MenuTarget, x: number, y: number, returnFocus: HTMLElement | null): void => {
+    setHover(null);
+    setOpenMenu({ target, x, y, returnFocus });
+  };
+
+  const nodeTarget = (node: PlacedNode<N>): MenuTarget => ({ kind: 'node', nodeId: node.id, pinned: isFree && heldIdsRef.current.has(node.id) });
+
+  /** A node without a menu of its caller's opens none, and a link one only where a click on it opens something. */
+  const openMenuAtPoint = (clientX: number, clientY: number): void => {
+    const container = containerRef.current;
+    if (container === null) {
+      return;
+    }
+    const hit = hitAtPoint(clientX, clientY);
+    const bounds = container.getBoundingClientRect();
+    const x = clientX - bounds.left;
+    const y = clientY - bounds.top;
+    if (hit?.kind === 'node') {
+      if (nodeMenu !== undefined && nodeMenu(hit.node) !== null) {
+        openMenuOn(nodeTarget(hit.node), x, y, null);
+      }
+      return;
+    }
+    openMenuOn(hit?.kind === 'link' && onLinkClick !== undefined ? { kind: 'link', linkId: hit.link.id } : { kind: 'canvas' }, x, y, null);
+  };
+  useEffect(() => {
+    openMenuAtPointRef.current = openMenuAtPoint;
+  });
+
+  /**
+   * On the document, where a release off the canvas lands. The menu opens on the release because the
+   * browser fires its own menu event on the press on some systems and on the release on others.
+   */
+  useEffect(() => {
+    const movedFromPress = (event: globalThis.PointerEvent): number => {
+      const press = rightPressRef.current;
+      return press === null ? 0 : Math.hypot(event.clientX - press.x, event.clientY - press.y);
+    };
+    const onMove = (event: globalThis.PointerEvent): void => {
+      const press = rightPressRef.current;
+      if (press !== null && !press.dragged && movedFromPress(event) > CONTEXT_MENU_MOVE_TOLERANCE) {
+        press.dragged = true;
+      }
+    };
+    const onUp = (event: globalThis.PointerEvent): void => {
+      const press = rightPressRef.current;
+      if (event.button !== 2 || press === null) {
+        return;
+      }
+      rightPressRef.current = null;
+      if (!press.dragged && movedFromPress(event) <= CONTEXT_MENU_MOVE_TOLERANCE) {
+        openMenuAtPointRef.current(event.clientX, event.clientY);
+      }
+    };
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    return () => {
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+    };
+  }, []);
+
+  /**
+   * The browser's own menu never opens over the canvas. A macOS Control click and a long press on a
+   * touch screen report the left button, and open ours here, since they have no right release.
+   */
+  const openMenuOnCanvas = (event: MouseEvent<HTMLDivElement>): void => {
+    if (!(event.target instanceof HTMLCanvasElement)) {
+      return;
+    }
+    event.preventDefault();
+    if (event.button !== 2) {
+      openMenuAtPoint(event.clientX, event.clientY);
+    }
+  };
+
+  const openMenuFromItem = (nodeId: string, item: EventTarget): void => {
+    const graph = graphRef.current;
+    const node = graphData.nodes.find((candidate) => candidate.id === nodeId);
+    if (graph === undefined || node === undefined || nodeMenu === undefined || nodeMenu(node) === null) {
+      return;
+    }
+    const onScreen = graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
+    openMenuOn(nodeTarget(node), onScreen.x, onScreen.y + nodeReach(node) * graph.zoom() + KEYBOARD_MENU_GAP, item instanceof HTMLElement ? item : null);
+  };
+
+  const openMenuOnKey = (event: KeyboardEvent<HTMLUListElement>): void => {
+    const nodeId = nodeItemIdOf(event.target);
+    if (nodeId === null || !(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) {
+      return;
+    }
+    event.preventDefault();
+    openMenuFromItem(nodeId, event.target);
+  };
+
+  /** The context-menu key of some systems reaches the page as this event alone, once released. */
+  const openMenuOnItemContextMenu = (event: MouseEvent<HTMLUListElement>): void => {
+    const nodeId = nodeItemIdOf(event.target);
+    if (nodeId === null || nodeMenu === undefined) {
+      return;
+    }
+    event.preventDefault();
+    openMenuFromItem(nodeId, event.target);
+  };
+
+  const togglePin = (nodeId: string, pinned: boolean): void => {
+    const node = graphData.nodes.find((candidate) => candidate.id === nodeId);
+    if (node === undefined) {
+      return;
+    }
+    if (pinned) {
+      letGo([node], new Set([nodeId]));
+      heldIdsRef.current = new Set([...heldIdsRef.current].filter((id) => id !== nodeId));
+      graphRef.current?.d3ReheatSimulation();
+    } else {
+      node.fx = node.x;
+      node.fy = node.y;
+      heldIdsRef.current = new Set([...heldIdsRef.current, nodeId]);
+    }
+    setHeldCount(heldIdsRef.current.size);
+  };
+
+  const copyName = (name: string): void => {
+    navigator.clipboard.writeText(name).then(
+      () => toast({ description: t`Name copied.`, duration: 2000 }),
+      () => undefined,
+    );
+  };
+
   const stepZoom = (factor: number): void => {
     const graph = graphRef.current;
     if (graph === undefined) {
@@ -910,10 +1106,70 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const hoveredNode = hover === null ? undefined : graphData.nodes.find((node) => node.id === hover.id);
   const tooltip = hoveredNode === undefined || nodeTooltip === undefined ? null : nodeTooltip(hoveredNode);
+  const hasMenu = tooltip !== null && hoveredNode !== undefined && nodeMenu !== undefined && nodeMenu(hoveredNode) !== null;
+
+  const menuTarget = openMenu?.target;
+  const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
+  const nodeMenuShown = menuNode === undefined || nodeMenu === undefined ? null : nodeMenu(menuNode);
+  const menuLink = menuTarget?.kind === 'link' ? currentLinks.get(menuTarget.linkId) : undefined;
+  const menuActions = ((): Array<MenuEntry> | null => {
+    if (menuTarget?.kind === 'node') {
+      if (nodeMenuShown === null) {
+        return null;
+      }
+      const { pinned } = menuTarget;
+      return [
+        ...nodeMenuShown.actions.map(({ onSelect, ...action }) => ({ ...action, run: onSelect })),
+        ...(isFree
+          ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
+          : []),
+        { id: 'copy-name', run: 'copy-name' as const, label: t`Copy the name`, icon: <Copy className="size-4" /> },
+      ];
+    }
+    if (menuTarget?.kind === 'link') {
+      return menuLink === undefined || onLinkClick === undefined
+        ? null
+        : [{ id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Spline className="size-4" /> }];
+    }
+    if (menuTarget?.kind === 'canvas') {
+      return [
+        ...(isFree
+          ? [{
+            id: 'release',
+            run: 'release' as const,
+            label: t`Release the pinned nodes`,
+            icon: <PinOff className="size-4" />,
+            disabledReason: heldCount === 0 ? t`No node is pinned` : undefined,
+          }]
+          : []),
+        { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" /> },
+      ];
+    }
+    return null;
+  })();
+  const runGeneric = (action: GenericAction): void => {
+    if (action === 'pin' && menuTarget?.kind === 'node') {
+      togglePin(menuTarget.nodeId, menuTarget.pinned);
+    } else if (action === 'copy-name') {
+      copyName(nodeMenuShown?.name ?? '');
+    } else if (action === 'show-link' && menuLink !== undefined) {
+      onLinkClick?.(menuLink);
+    } else if (action === 'release') {
+      releaseHeld();
+    } else if (action === 'recentre') {
+      const graph = graphRef.current;
+      if (graph !== undefined) {
+        fitWhole(graph, ZOOM_MS);
+      }
+    }
+  };
+  const menuName = nodeMenuShown?.name ?? '';
+  const menuLabel = menuTarget?.kind === 'node' ? t`Actions on ${menuName}` : menuTarget?.kind === 'link' ? t`Actions on the link` : t`Graph actions`;
+  const callerActionCount = menuTarget?.kind === 'node' ? (nodeMenuShown?.actions.length ?? 0) : 0;
 
   return (
     <>
-      <ul className="sr-only" aria-label={accessibleLabel}>
+      <ul className="sr-only" aria-label={accessibleLabel} onKeyDown={openMenuOnKey} onContextMenu={openMenuOnItemContextMenu}>
         {accessibleItems}
       </ul>
       <div
@@ -921,11 +1177,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         className={`relative w-full ${height === undefined ? 'min-h-0 flex-1' : ''}`}
         style={height === undefined ? undefined : { height }}
         onClick={selectAt}
+        onContextMenu={openMenuOnCanvas}
         onPointerMove={pointAt}
         onPointerLeave={() => setHover(null)}
         // Captured, because d3-zoom stops the propagation of the press that starts a pan: the
         // framing loop would otherwise pull the view back under the reader's hand every frame.
         onPointerDownCapture={(event) => {
+          if (event.button === 2) {
+            rightPressRef.current = event.target instanceof HTMLCanvasElement ? { x: event.clientX, y: event.clientY, dragged: false } : null;
+            return;
+          }
+          if (event.button !== 0) {
+            return;
+          }
           zoomedByHandRef.current = true;
           restoredViewRef.current = undefined;
           draggedRef.current = false;
@@ -989,8 +1253,59 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             style={{ left: hover.x, top: hover.y }}
           >
             {tooltip}
+            {hasMenu && <span className="block text-default-secondary">{t`Right-click for its actions`}</span>}
           </div>
         )}
+        <Menu
+          open={menuActions !== null}
+          modal={false}
+          onOpenChange={(open) => {
+            if (!open) {
+              setOpenMenu(null);
+            }
+          }}
+        >
+          {/* Mounted while closed too, so the menu sees the key that opens it and moves the focus onto its first entry. */}
+          <MenuTrigger asChild>
+            <span
+              aria-hidden
+              // The menu is named by its trigger, through `aria-labelledby`, which outranks its own `aria-label`.
+              aria-label={menuLabel}
+              tabIndex={-1}
+              className="pointer-events-none absolute size-px"
+              style={{ left: openMenu?.x ?? 0, top: openMenu?.y ?? 0 }}
+            />
+          </MenuTrigger>
+          {menuActions !== null && openMenu !== null && (
+            <MenuContent
+              key={`${openMenu.x}:${openMenu.y}`}
+              side="bottom"
+              collisionPadding={8}
+              onContextMenu={(event) => event.preventDefault()}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                openMenu.returnFocus?.focus();
+              }}
+            >
+              {menuTarget?.kind === 'node' && <MenuLabel className="truncate">{menuName}</MenuLabel>}
+              {menuActions.map((action, index) => (
+                <Fragment key={action.id}>
+                  {index > 0 && index === callerActionCount && <MenuSeparator />}
+                  <MenuItem
+                    startIcon={action.icon}
+                    disabled={action.disabledReason !== undefined}
+                    onSelect={() => (typeof action.run === 'string' ? runGeneric(action.run) : action.run())}
+                  >
+                    {action.label}
+                    {action.disabledReason !== undefined && (
+                      <span className="block text-content-caption leading-content-caption">{action.disabledReason}</span>
+                    )}
+                  </MenuItem>
+                </Fragment>
+              ))}
+            </MenuContent>
+          )}
+        </Menu>
         {isFree && (
           <div
             className="absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow-sm"
