@@ -6,7 +6,7 @@ import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH } from '@app
 import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
@@ -61,7 +61,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const { data, isError } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
     { supportingAssetId, depth },
     // The two tables run their own queries, and this one costs a walk per level on each side.
-    { enabled: view === 'graph' && drawsChain },
+    { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
   ));
 
   const unnamedAsset = t`Unnamed asset`;

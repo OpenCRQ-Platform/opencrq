@@ -6,7 +6,7 @@ import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_
 import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
@@ -64,11 +64,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
     { primaryAssetId, depth },
-    { enabled: view === 'graph' && drawsChain },
+    { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
   ));
   const { data: primaryLinkGraph, isError: isPrimaryLinkGraphError } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinkGraph.queryOptions(
     { primaryAssetId, depth },
-    { enabled: view === 'graph' && drawsChain },
+    { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
