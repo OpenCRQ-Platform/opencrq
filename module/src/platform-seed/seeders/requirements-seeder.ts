@@ -1,4 +1,5 @@
 import {
+  BusinessValueCategory_DataEntrustedByOthers,
   BusinessValueCategory_FundsAndAssetsHeldForOthers,
   BusinessValueCategory_ServicesUnderCommitments,
 } from '../../modules/business-value-categories/data/business-value-categories-ids';
@@ -11,6 +12,7 @@ import {
 import { requirementLossDriverActivations, requirements, requirementTargets } from '../../modules/requirements/schema';
 import { deriveSeedId } from '../../seed-ids';
 import {
+  Organization_AcmeAsia,
   Organization_AcmeCorp,
   Organization_AcmeEurope,
   Organization_Tarnwick,
@@ -18,12 +20,14 @@ import {
   PrimaryAsset_CustomerAccountData,
   PrimaryAsset_EuCustomerData,
   PrimaryAsset_ProductionPlanning,
+  Requirement_AcmeAsiaTradeRecords,
   Requirement_AcmeClientFundsSafeguarding,
   Requirement_AcmeCreditDecisionsExplained,
   Requirement_AcmeEuropeGdprCustomerData,
   Requirement_AcmeGdprCustomerData,
   Requirement_AcmePaymentServicesContinuity,
   Requirement_TarnwickDelivery48h,
+  RequirementTarget_AcmeAsiaTradeRecordsEntrustedData,
   RequirementTarget_AcmeClientFundsHeld,
   RequirementTarget_AcmeCreditDecisionProcess,
   RequirementTarget_AcmeEuropeGdprCustomerData,
@@ -41,7 +45,8 @@ import { registerPlatformSeed } from '../platform-seed-registry';
  * assets carry) by the core banking data breach. The other requirements are left unbroken on purpose:
  * the scenarios on their targets reach none of the criteria they protect. The safeguarding opens the
  * same drivers as the GDPR obligation, which that scenario already proposes, so no seeded estimate or
- * run moves with these rows.
+ * run moves with these rows. The Acme Asia trade records are broken by the trade finance ransomware,
+ * and are all that draws Trade Finance on the primary asset graph, which depends on no other asset.
  */
 registerPlatformSeed('requirements', async ({ db }) => {
   const gdpr = {
@@ -99,6 +104,17 @@ registerPlatformSeed('requirements', async ({ db }) => {
       protectsIntegrity: true,
       protectsAvailability: false,
     },
+    {
+      id: Requirement_AcmeAsiaTradeRecords,
+      tenantId: Tenant_Acme,
+      organizationId: Organization_AcmeAsia,
+      name: 'Trade documents kept five years',
+      description: 'Letters of credit and bills of lading entrusted by clients are kept intact and retrievable for five years.',
+      interestedParty: 'Customs authority',
+      protectsConfidentiality: false,
+      protectsIntegrity: true,
+      protectsAvailability: true,
+    },
   ]);
 
   await db.insert(requirementTargets).values([
@@ -118,6 +134,12 @@ registerPlatformSeed('requirements', async ({ db }) => {
       businessValueCategoryId: deriveSeedId(Tenant_Acme, BusinessValueCategory_ServicesUnderCommitments),
     },
     { id: RequirementTarget_AcmeCreditDecisionProcess, tenantId: Tenant_Acme, requirementId: Requirement_AcmeCreditDecisionsExplained, primaryAssetId: PrimaryAsset_CreditDecisionProcess },
+    {
+      id: RequirementTarget_AcmeAsiaTradeRecordsEntrustedData,
+      tenantId: Tenant_Acme,
+      requirementId: Requirement_AcmeAsiaTradeRecords,
+      businessValueCategoryId: deriveSeedId(Tenant_Acme, BusinessValueCategory_DataEntrustedByOthers),
+    },
   ]);
 
   const acme = (catalogIds: Array<string>) => catalogIds.map((catalogId) => deriveSeedId(Tenant_Acme, catalogId));
@@ -130,5 +152,6 @@ registerPlatformSeed('requirements', async ({ db }) => {
     ...activations(Requirement_AcmeClientFundsSafeguarding, acmeGdprDrivers),
     ...activations(Requirement_AcmePaymentServicesContinuity, acme([LossDriver_ContractualPenalties, LossDriver_RegulatoryFines])),
     ...activations(Requirement_AcmeCreditDecisionsExplained, acme([LossDriver_LitigationDefense])),
+    ...activations(Requirement_AcmeAsiaTradeRecords, acme([LossDriver_RegulatoryFines])),
   ]);
 });

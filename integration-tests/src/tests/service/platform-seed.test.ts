@@ -451,6 +451,7 @@ describe('Platform Seed', () => {
     expect(Object.fromEntries(brokenByScenario)).toEqual({
       'Data Breach / Exfiltration on Core Banking Database': ['GDPR on customer data', 'Safeguarding of client funds'],
       'Physical Damage / Safety Impact on Manufacturing Control System': ['48-hour delivery'],
+      'Ransomware on Trade Finance Platform': ['Trade documents kept five years'],
     });
   });
 
