@@ -1,14 +1,18 @@
-import { Icon, IconButton } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { Button, IconButton, Switch, Icon } from '@filigran/design-system';
+import { plural, t } from '@lingui/core/macro';
+import { PinOff } from 'lucide-react';
 import type { MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { Box, Curve, Point } from './column-graph-geometry';
+import type { Home } from './column-graph-forces';
+import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
+import { collideForce, homeForce, letGo } from './column-graph-forces';
+import { MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { GapIcon } from '../ui/gap-icon';
-import { boxContains, distanceToCurve, edgeCurve } from './column-graph-geometry';
-import { MIN_ZOOM, NODE_RADIUS } from './column-graph-paint';
 import { pinUnlinkedBelow, spreadPeersOnce } from './column-graph-utils';
+import { setGraphLeftToRight, useGraphLeftToRight } from './graph-left-to-right';
 
 /** Along the chain, so it has to clear a label of its own width rather than a node's diameter. */
 export const LEVEL_DISTANCE = 260;
@@ -20,6 +24,36 @@ const LINK_DISTANCE = 90;
  */
 const WARMUP_TICKS = 160;
 const COOLDOWN_TICKS = 40;
+/** A free layout settles before its first paint too, and stops on the cooling factor rather than a tick count. */
+const FREE_WARMUP_TICKS = 300;
+const FREE_ALPHA_MIN = 0.002;
+const FREE_CHARGE_STRENGTH = -420;
+const FREE_LINK_DISTANCE = 140;
+/** Pulls a node towards its column while the graph is read left to right, loose enough for a node to leave it when dragged. */
+const COLUMN_PULL = 1;
+/** Pulls a node onto its ring: the ring is what the layout means, so it holds harder than a column. */
+const RING_PULL = 1;
+/**
+ * Holds a node of a ring layout near the angle its layout gave it, so the sectors that keep branches
+ * from crossing survive the forces; a drag still moves it anywhere.
+ */
+const ANCHOR_PULL = 0.2;
+/** Barely more than the collision: the ring, not the repulsion, says how far a node stands. */
+const RING_CHARGE_STRENGTH = -60;
+/** A link between two columns would pull its ends level, so read left to right links barely pull and the repulsion spreads a column. */
+const COLUMN_LINK_STRENGTH = 0.08;
+/** Links of a ring layout barely pull, or a branch would fold its children inside their ring. */
+const RING_LINK_STRENGTH = 0.05;
+/**
+ * Keeps a part linked to nothing from drifting off, which the fit would then shrink the drawing to
+ * follow. Harder across than along: a card is wider than tall, and so is a name beside its node.
+ */
+const GRAVITY_X = 0.01;
+const GRAVITY_Y = 0.07;
+/** How far past its own ink a node keeps the next one in a free layout, for the name drawn beside or under it. */
+const COLLIDE_ALLOWANCE = 34;
+const COLLIDE_STRENGTH = 0.7;
+const PIN_MARK_RADIUS = 4;
 /** Between a node's outline and the line touching it, so neither runs under the other's ink. */
 const LINK_GAP = 3;
 /** Screen pixels either side of a curve a click still lands on, for a link whose pill is hidden. */
@@ -60,7 +94,19 @@ export interface ColumnGraphNode {
   pinnedY?: number,
   /** Pins the node at this abscissa in place of its column's, for a layout that is not read in columns. */
   pinnedX?: number,
+  /**
+   * In a free layout, the circle about the origin the node is drawn back to in place of its column,
+   * for a layout read outwards from a centre.
+   */
+  ringRadius?: number,
 }
+
+/**
+ * `columns` pins each node in its column. `free` places it there, or at its pinned point, and then
+ * leaves it to the forces: the reader drags a node, which stays where it is dropped, and the rest
+ * moves around it.
+ */
+export type ColumnGraphLayout = 'columns' | 'free';
 
 export interface ColumnGraphLink {
   id: string,
@@ -68,7 +114,7 @@ export interface ColumnGraphLink {
   target: string,
 }
 
-export type PlacedNode<N extends ColumnGraphNode> = N & { x?: number, y?: number, fx?: number, fy?: number };
+export type PlacedNode<N extends ColumnGraphNode> = N & { x?: number, y?: number, vx?: number, vy?: number, fx?: number, fy?: number };
 
 interface PlacedLink<N extends ColumnGraphNode, L extends ColumnGraphLink> {
   id: string,
@@ -110,8 +156,15 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   shapeSignature?: string,
   /** Graph units two nodes of one column are kept apart by. */
   columnGap: number,
+  layout?: ColumnGraphLayout,
   /** How far a node's ink reaches from its centre, which is where a line touching it stops and a click on it lands. */
   nodeReach: (node: PlacedNode<N>) => number,
+  /**
+   * In a free layout, how far a node keeps the next one, in graph units at every zoom: `nodeReach`
+   * by default, which must then not grow as the view zooms out, or the collision would push the
+   * drawing apart and the fit zoom out again.
+   */
+  nodeFootprint?: (node: PlacedNode<N>) => number,
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
@@ -203,23 +256,53 @@ const fitClearOf = (graph: Framed, width: number, height: number, inset: number,
 const idsSignature = (nodes: ReadonlyArray<ColumnGraphNode>, links: ReadonlyArray<ColumnGraphLink>): string =>
   `${nodes.map((node) => node.id).sort().join()}|${links.map((link) => link.id).sort().join()}`;
 
+const columnX = (level: number, lastColumn: number): number => (level - lastColumn / 2) * LEVEL_DISTANCE;
+
 /**
- * Each node is pinned to its column rather than left to force-graph's DAG mode, which lays a cycle
- * out nowhere: the columns come with the nodes.
+ * Columns mode pins each node to its column rather than leaving it to force-graph's DAG mode, which
+ * lays a cycle out nowhere: the columns come with the nodes.
+ *
+ * A free layout starts each new node in its column, at its pinned point when it has one, and a node
+ * that stays keeps where the forces settled it, except one with a pinned point on a new shape: its
+ * caller laid the drawing out afresh. A node the reader dropped keeps its place whatever the change.
  */
 const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink>(
   nodes: ReadonlyArray<N>,
   links: ReadonlyArray<L>,
   settled: ReadonlyArray<PlacedNode<N>>,
+  layout: ColumnGraphLayout,
+  options: { columnGap: number, isNewShape: boolean, heldIds: ReadonlySet<string> },
 ) => {
   const placed = new Map(settled.map((node) => [node.id, node]));
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
+  const rankInColumn = new Map<string, number>();
+  const columnSizes = new Map<number, number>();
+  for (const node of nodes) {
+    rankInColumn.set(node.id, columnSizes.get(node.level) ?? 0);
+    columnSizes.set(node.level, (columnSizes.get(node.level) ?? 0) + 1);
+  }
   return {
     nodes: nodes.map((node): PlacedNode<N> => {
       const previous = placed.get(node.id);
-      const fx = node.pinnedX ?? (node.level - lastColumn / 2) * LEVEL_DISTANCE;
-      const pinned = node.pinnedY === undefined ? { fx } : { fx, fy: node.pinnedY };
-      return previous === undefined ? { ...node, ...pinned } : { ...node, ...pinned, x: previous.x, y: previous.y };
+      if (layout === 'columns') {
+        const fx = node.pinnedX ?? columnX(node.level, lastColumn);
+        const pinned = node.pinnedY === undefined ? { fx } : { fx, fy: node.pinnedY };
+        return previous === undefined ? { ...node, ...pinned } : { ...node, ...pinned, x: previous.x, y: previous.y };
+      }
+      if (previous !== undefined && options.heldIds.has(node.id)) {
+        return { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy };
+      }
+      const hasHome = node.pinnedX !== undefined || node.pinnedY !== undefined;
+      if (previous !== undefined && !(hasHome && options.isNewShape)) {
+        return { ...node, x: previous.x, y: previous.y };
+      }
+      const rank = rankInColumn.get(node.id) ?? 0;
+      const size = columnSizes.get(node.level) ?? 1;
+      return {
+        ...node,
+        x: node.pinnedX ?? columnX(node.level, lastColumn),
+        y: node.pinnedY ?? (rank - (size - 1) / 2) * options.columnGap,
+      };
     }),
     links: links.map((link): PlacedLink<N, L> => ({ id: link.id, source: link.source, target: link.target, link })),
   };
@@ -236,7 +319,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   signature,
   shapeSignature,
   columnGap,
+  layout: givenLayout,
   nodeReach,
+  nodeFootprint,
   paintNode,
   paintLink,
   paintOverlay,
@@ -267,6 +352,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setHover] = useState<Hover | null>(null);
   const shape = shapeSignature ?? idsSignature(nodes, links);
+  const layout = givenLayout ?? 'columns';
+  const isFree = layout === 'free';
+  const hasRings = nodes.some((node) => node.ringRadius !== undefined);
+  const storedLeftToRight = useGraphLeftToRight();
+  const leftToRight = isFree && !hasRings && storedLeftToRight;
+  /** The nodes the reader dropped, which keep their place until released. */
+  const heldIdsRef = useRef(new Set<string>());
+  const [heldCount, setHeldCount] = useState(0);
+  /** Raised by a drag, so the click ending it does not also select the node. */
+  const draggedRef = useRef(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -299,7 +394,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * identity is the layout, and the React Compiler re-derives a manual memo's dependencies, leaving
    * the component reading an array the simulation is not moving.
    */
-  const [graphData, setGraphData] = useState(() => toGraphData(nodes, links, []));
+  const [graphData, setGraphData] = useState(() => toGraphData(nodes, links, [], layout, { columnGap, isNewShape: true, heldIds: new Set<string>() }));
   /**
    * Off until the first frame spread and framed a new layout: the frame before it shows the raw
    * warm-up at the previous zoom, and every node would visibly jump to its place.
@@ -316,11 +411,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     builtShapeRef.current = shape;
     // A node that stays keeps the place the simulation settled it in, so a rename repaints without
     // throwing the whole drawing back at the reader.
-    setGraphData((previous) => toGraphData(nodes, links, laidOutAgain ? [] : previous.nodes));
-    if (laidOutAgain) {
+    const present = new Set(nodes.map((node) => node.id));
+    const heldIds = new Set([...heldIdsRef.current].filter((id) => present.has(id)));
+    heldIdsRef.current = heldIds;
+    setHeldCount(heldIds.size);
+    setGraphData((previous) => toGraphData(nodes, links, laidOutAgain && !isFree ? [] : previous.nodes, layout, { columnGap, isNewShape: laidOutAgain, heldIds }));
+    if (laidOutAgain && !isFree) {
       setIsRevealed(false);
     }
-  }, [nodes, links, signature, shape]);
+  }, [nodes, links, signature, shape, isFree, layout, columnGap]);
+
+  /**
+   * Read by the forces at each tick, which are registered once and would otherwise keep the props of
+   * the render that registered them.
+   */
+  const footprint = nodeFootprint ?? nodeReach;
+  const forceSettingsRef = useRef({ isFree, leftToRight, lastColumn: 0, columnGap, footprint });
+  const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
+  useEffect(() => {
+    forceSettingsRef.current = { isFree, leftToRight, lastColumn, columnGap, footprint };
+  });
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
   const zoomedByHandRef = useRef(false);
@@ -371,8 +481,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined) {
       return;
     }
-    graph.d3Force('charge')?.strength(CHARGE_STRENGTH);
-    graph.d3Force('link')?.distance(LINK_DISTANCE);
+    graph.d3Force('charge')?.strength(isFree ? (hasRings ? RING_CHARGE_STRENGTH : FREE_CHARGE_STRENGTH) : CHARGE_STRENGTH);
+    graph.d3Force('link')?.distance(isFree ? FREE_LINK_DISTANCE : LINK_DISTANCE);
+    const endId = (end: string | PlacedNode<N>): string => (typeof end === 'string' ? end : end.id);
+    const degree = new Map<string, number>();
+    for (const link of graphData.links) {
+      for (const id of [endId(link.source), endId(link.target)]) {
+        degree.set(id, (degree.get(id) ?? 0) + 1);
+      }
+    }
+    // d3's own default, which a constant set for another reading would otherwise keep.
+    const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
+    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : isFree && leftToRight ? COLUMN_LINK_STRENGTH : linkStrength);
 
     // A resize alone leaves the view where the reader put it: only a new drawing or an explicit
     // recentre hands it back to the framing.
@@ -388,17 +508,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     let frame = 0;
     const follow = (): void => {
       // force-graph runs its warm-up in a deferred digest, which may land after this frame.
-      if (graphData.nodes.some((node) => node.x === undefined)) {
+      // A free layout gives each node a start of its own, so only the velocity the engine sets on
+      // its nodes tells the warm-up ran.
+      if (graphData.nodes.some((node) => node.x === undefined || (isFree && node.vx === undefined))) {
         frame = requestAnimationFrame(follow);
         return;
       }
       const isFirstFrame = framesLeft === FIT_FRAMES;
-      const passes = isFirstFrame ? FIRST_FRAME_SPACING_PASSES : COLUMN_SPACING_PASSES;
-      for (let pass = 0; pass < passes; pass += 1) {
-        spreadPeersOnce(graphData.nodes, 'y', columnGap, COLUMN_TOLERANCE, COLUMN_SPACING_STRENGTH);
-      }
-      if (isFirstFrame) {
-        pinUnlinkedBelow(graphData.nodes, linkedIds, columnGap);
+      if (!isFree) {
+        const passes = isFirstFrame ? FIRST_FRAME_SPACING_PASSES : COLUMN_SPACING_PASSES;
+        for (let pass = 0; pass < passes; pass += 1) {
+          spreadPeersOnce(graphData.nodes, 'y', columnGap, COLUMN_TOLERANCE, COLUMN_SPACING_STRENGTH);
+        }
+        if (isFirstFrame) {
+          pinUnlinkedBelow(graphData.nodes, linkedIds, columnGap);
+        }
       }
       const current = graphRef.current;
       const restored = restoredViewRef.current;
@@ -427,7 +551,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return () => cancelAnimationFrame(frame);
     // The measured size is a dependency because the graph mounts only once measured: without it this
     // runs once, on the render before there is anything to tune.
-  }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom, viewKey]);
+  }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom, viewKey, isFree, hasRings, leftToRight]);
+
+  /** A change of reading moves every node, which the reader watches settle and the view follows. */
+  const readingRef = useRef(leftToRight);
+  useEffect(() => {
+    if (readingRef.current === leftToRight) {
+      return;
+    }
+    readingRef.current = leftToRight;
+    zoomedByHandRef.current = false;
+    restoredViewRef.current = undefined;
+    graphRef.current?.d3ReheatSimulation();
+  }, [leftToRight]);
 
   const framedKey = framedNodeIds === undefined ? '' : [framedNodeIds[0], ...[...framedNodeIds.slice(1)].sort()].join();
   useEffect(() => {
@@ -513,11 +649,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (typeof source === 'string' || typeof target === 'string') {
       return null;
     }
-    return edgeCurve(
-      { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP },
-      { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP },
-      COLUMN_TOLERANCE,
-    );
+    const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
+    const to = { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP };
+    return isFree ? straightCurve(from, to) : edgeCurve(from, to, COLUMN_TOLERANCE);
   };
 
   /**
@@ -538,7 +672,35 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
 
+  const paintHeldMarks = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    if (heldIdsRef.current.size === 0) {
+      return;
+    }
+    const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
+    const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
+    const radius = PIN_MARK_RADIUS / Math.min(1, globalScale);
+    ctx.save();
+    for (const node of graphData.nodes) {
+      if (!heldIdsRef.current.has(node.id)) {
+        continue;
+      }
+      const offset = nodeReach(node) * Math.SQRT1_2;
+      const x = (node.x ?? 0) - offset;
+      const y = (node.y ?? 0) - offset;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 1.5 / globalScale, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = ink;
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    paintHeldMarks(ctx, globalScale);
     if (paintOverlay === undefined) {
       return;
     }
@@ -559,6 +721,33 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const attachGraph = (instance: GraphHandle<N, L> | null): void => {
     graphRef.current = instance ?? undefined;
+    if (instance === null) {
+      return;
+    }
+    // Registered here, before force-graph's deferred digest runs the warm-up, which an effect may miss.
+    const settings = (): typeof forceSettingsRef.current => forceSettingsRef.current;
+    instance.d3Force('ring', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius !== undefined ? { radius: node.ringRadius } : null), RING_PULL));
+    instance.d3Force('anchor', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius !== undefined
+      ? { x: node.pinnedX, y: node.pinnedY }
+      : null), ANCHOR_PULL));
+    instance.d3Force('column', homeForce<PlacedNode<N>>((node): Home | null => (settings().isFree && settings().leftToRight && node.ringRadius === undefined
+      ? { x: columnX(node.level, settings().lastColumn) }
+      : null), COLUMN_PULL));
+    // Read left to right, the columns already hold the drawing across, and a hard pull upright would squash them.
+    instance.d3Force('gravityX', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius === undefined
+      ? (settings().leftToRight ? { y: 0 } : { x: 0 })
+      : null), GRAVITY_X));
+    instance.d3Force('gravityY', homeForce<PlacedNode<N>>((node) => (settings().isFree && !settings().leftToRight && node.ringRadius === undefined ? { y: 0 } : null), GRAVITY_Y));
+    instance.d3Force('collide', collideForce<PlacedNode<N>>((node) => (settings().isFree
+      ? Math.max(settings().footprint(node) + COLLIDE_ALLOWANCE, settings().columnGap / 2)
+      : 0), COLLIDE_STRENGTH));
+  };
+
+  const releaseHeld = (): void => {
+    letGo(graphData.nodes, heldIdsRef.current);
+    heldIdsRef.current = new Set();
+    setHeldCount(0);
+    graphRef.current?.d3ReheatSimulation();
   };
 
   const hitAt = (event: MouseEvent<HTMLDivElement> | PointerEvent<HTMLDivElement>): CanvasHit<N, L> | null => {
@@ -596,6 +785,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const selectAt = (event: MouseEvent<HTMLDivElement>): void => {
+    if (draggedRef.current) {
+      draggedRef.current = false;
+      return;
+    }
     const hit = hitAt(event);
     if (hit?.kind === 'link') {
       onLinkClick?.(hit.link);
@@ -612,7 +805,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
-    canvas.style.cursor = hit === null ? '' : 'pointer';
+    canvas.style.cursor = hit === null ? '' : (isFree && hit.kind === 'node' ? 'grab' : 'pointer');
     const graph = graphRef.current;
     if (hit?.kind !== 'node' || graph === undefined) {
       setHover(null);
@@ -665,6 +858,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onPointerDownCapture={() => {
           zoomedByHandRef.current = true;
           restoredViewRef.current = undefined;
+          draggedRef.current = false;
         }}
       >
         {size.width > 0 && size.height > 0 && (
@@ -682,15 +876,33 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               width={size.width}
               height={size.height}
               backgroundColor="transparent"
-              warmupTicks={WARMUP_TICKS}
-              cooldownTicks={COOLDOWN_TICKS}
+              warmupTicks={isFree ? FREE_WARMUP_TICKS : WARMUP_TICKS}
+              cooldownTicks={isFree ? Number.POSITIVE_INFINITY : COOLDOWN_TICKS}
+              d3AlphaMin={isFree ? FREE_ALPHA_MIN : 0}
               d3VelocityDecay={0.35}
               nodeRelSize={NODE_RADIUS}
               nodeCanvasObject={paintPlacedNode}
               linkCanvasObject={paintPlacedLink}
               onRenderFramePre={paintUnderlay}
               onRenderFramePost={paintAbove}
-              enableNodeDrag={false}
+              enableNodeDrag={isFree}
+              nodePointerAreaPaint={(node, color, ctx) => {
+                ctx.beginPath();
+                ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node), 0, Math.PI * 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+              }}
+              onNodeDrag={() => {
+                draggedRef.current = true;
+                setHover(null);
+              }}
+              onNodeDragEnd={(node) => {
+                // force-graph lets go of a dragged node; the reader put it there, so it stays.
+                node.fx = node.x;
+                node.fy = node.y;
+                heldIdsRef.current = new Set([...heldIdsRef.current, node.id]);
+                setHeldCount(heldIdsRef.current.size);
+              }}
               minZoom={lowestZoom}
               onZoomEnd={keepView}
               maxZoom={MAX_ZOOM}
@@ -706,6 +918,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             style={{ left: hover.x, top: hover.y }}
           >
             {tooltip}
+          </div>
+        )}
+        {isFree && (
+          <div
+            className="absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow-sm"
+            onClick={(event) => event.stopPropagation()}
+            onPointerMove={(event) => event.stopPropagation()}
+            onPointerEnter={() => setHover(null)}
+          >
+            {!hasRings && (
+              <Switch label={t`Read left to right`} checked={storedLeftToRight} onCheckedChange={setGraphLeftToRight} />
+            )}
+            {heldCount > 0
+              ? (
+                <Button priority="tertiary" size="sm" startIcon={<PinOff className="size-3" />} onClick={releaseHeld}>
+                  {plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })}
+                </Button>
+              )
+              : <span className="text-content-caption text-default-secondary">{t`Drag a node to pin it`}</span>}
           </div>
         )}
         <div

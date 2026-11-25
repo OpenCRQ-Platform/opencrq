@@ -7,10 +7,26 @@ import {
   edgeCurve,
   endTangent,
   startTangent,
+  straightCurve,
   trimCurve,
 } from './column-graph-geometry';
 
 const TOLERANCE = 20;
+
+describe('straightCurve', () => {
+  it('runs straight between the two outlines, whichever way the nodes stand', () => {
+    const curve = straightCurve({ x: 0, y: 0, reach: 10 }, { x: 0, y: -100, reach: 20 });
+
+    expect(curve?.start).toEqual({ x: 0, y: -10 });
+    expect(curve?.end).toEqual({ x: 0, y: -80 });
+    expect(curve === null ? null : endTangent(curve)).toEqual({ x: 0, y: -1 });
+    expect(curve === null ? null : curveMidpoint(curve)).toEqual({ x: 0, y: -45 });
+  });
+
+  it('draws nothing between two nodes whose outlines touch', () => {
+    expect(straightCurve({ x: 0, y: 0, reach: 10 }, { x: 15, y: 0, reach: 10 })).toBeNull();
+  });
+});
 
 describe('edgeCurve', () => {
   it('leaves and enters the two nodes horizontally, cut at each one\'s reach', () => {

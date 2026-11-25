@@ -877,6 +877,9 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
+msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
+msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
+
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
 
@@ -5232,6 +5235,9 @@ msgstr "Downtime not permitted"
 
 msgid "Draft"
 msgstr "Draft"
+
+msgid "Drag a node to pin it"
+msgstr "Drag a node to pin it"
 
 msgid "Drata"
 msgstr "Drata"
@@ -10743,6 +10749,9 @@ msgstr "Read from the stream"
 
 msgid "Read in the TEF catalog for this risk scope's country, sector and size."
 msgstr "Read in the TEF catalog for this risk scope's country, sector and size."
+
+msgid "Read left to right"
+msgstr "Read left to right"
 
 msgid "Read less"
 msgstr "Read less"

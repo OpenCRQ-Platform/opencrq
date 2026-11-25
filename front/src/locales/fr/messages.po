@@ -877,6 +877,9 @@ msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 
+msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
+msgstr "{heldCount, plural, one {Libérer # nœud épinglé} other {Libérer # nœuds épinglés}}"
+
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 
@@ -5232,6 +5235,9 @@ msgstr "Interruption de service impossible"
 
 msgid "Draft"
 msgstr "Brouillon"
+
+msgid "Drag a node to pin it"
+msgstr "Faites glisser un nœud pour l'épingler"
 
 msgid "Drata"
 msgstr "Drata"
@@ -10743,6 +10749,9 @@ msgstr "Lus du flux"
 
 msgid "Read in the TEF catalog for this risk scope's country, sector and size."
 msgstr "Lue dans le catalogue TEF pour le pays, le secteur et la taille de ce périmètre de risque."
+
+msgid "Read left to right"
+msgstr "Lire de gauche à droite"
 
 msgid "Read less"
 msgstr "Lire moins"

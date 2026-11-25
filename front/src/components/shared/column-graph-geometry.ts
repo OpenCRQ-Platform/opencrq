@@ -71,6 +71,22 @@ export const edgeCurve = (from: CurveEnd, to: CurveEnd, columnTolerance: number)
   return { start, c1: { x: start.x + handle, y: start.y }, c2: { x: end.x - handle, y: end.y }, end };
 };
 
+/**
+ * A straight line between the outlines of two nodes, for a layout that is not read in columns. Its
+ * handles sit on its ends, so the tangent and midpoint helpers read it as the segment it is.
+ */
+export const straightCurve = (from: CurveEnd, to: CurveEnd): Curve | null => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= from.reach + to.reach) {
+    return null;
+  }
+  const start = { x: from.x + (dx / length) * from.reach, y: from.y + (dy / length) * from.reach };
+  const end = { x: to.x - (dx / length) * to.reach, y: to.y - (dy / length) * to.reach };
+  return { start, c1: start, c2: end, end };
+};
+
 const curvePoint = ({ start, c1, c2, end }: Curve, t: number): Point => {
   const u = 1 - t;
   const a = u * u * u;
