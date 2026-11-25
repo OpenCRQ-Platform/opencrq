@@ -8352,6 +8352,9 @@ msgstr "Mostly deferred"
 msgid "Mostly lost"
 msgstr "Mostly lost"
 
+msgid "Move through the elements with the arrows"
+msgstr "Move through the elements with the arrows"
+
 msgid "Move to"
 msgstr "Move to"
 
@@ -14333,8 +14336,8 @@ msgstr "These tests add up those run on {techniqueExternalId} and on each of its
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 
-msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through the elements of the graph once it has the focus: Enter selects, Shift + Enter adds to the selection."
-msgstr "They work while the pointer is over the graph or the focus is in it. The arrows move through the elements of the graph once it has the focus: Enter selects, Shift + Enter adds to the selection."
+msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
+msgstr "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
 
 msgid "Thin client"
 msgstr "Thin client"

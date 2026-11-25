@@ -669,6 +669,41 @@ describe('ColumnGraph selection', () => {
     expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
   });
 
+  it('hands the arrows to the accessible list while the pointer is over the graph, entering on the selected node', () => {
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="selection-test"
+        accessibleLabel="Graph"
+        accessibleItems={NODES.map((node) => (
+          <li key={node.id}><button type="button" {...columnGraphNodeItem(node.id)}>{node.id}</button></li>
+        ))}
+        selection={{ current: { kind: 'node', id: 'middle' }, labels: LABELS }}
+      />,
+    );
+    fireEvent.pointerEnter(canvasOf());
+
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(arrow);
+    });
+
+    expect(arrow.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'middle' }));
+  });
+
   it('selects the nodes inside a box drawn with the box tool', () => {
     render(graphWith(() => undefined));
     fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));

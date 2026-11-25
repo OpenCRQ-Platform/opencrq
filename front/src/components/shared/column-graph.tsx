@@ -1,7 +1,7 @@
 import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Switch, Text, Icon } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { Copy, Eye, EyeOff, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Copy, Eye, EyeOff, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -193,6 +193,11 @@ const itemElementOf = (target: EventTarget | null): SelectedElement | null => {
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector, not copy
 const LIST_ITEMS = 'button, a[href], [role="button"]';
+/** The keys that enter the list of elements from its last one when no element is current. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- key names, not copy
+const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
+/** How long after the shortcuts dialog closes its scroll lock may still be giving the page its scrollbar back. */
+const DIALOG_SETTLE_MS = 400;
 
 type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
@@ -677,6 +682,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  /**
+   * Raised while the shortcuts dialog is open and just after: its scroll lock takes the page's
+   * scrollbar away and gives it back, a resize the framing would answer by moving the view.
+   */
+  const sizeFrozenRef = useRef(false);
   const [card, setCard] = useState<OpenCard | null>(null);
   const hoverTimersRef = useRef<HoverTimers>({ open: undefined, close: undefined, pendingId: null });
   const pointerRef = useRef<Point>({ x: 0, y: 0 });
@@ -821,7 +831,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     let frame: number | null = null;
     const measure = (): void => {
       frame = null;
-      setSize({ width: container.clientWidth, height: container.clientHeight });
+      if (sizeFrozenRef.current) {
+        return;
+      }
+      const measured = { width: container.clientWidth, height: container.clientHeight };
+      setSize((previous) => (previous.width === measured.width && previous.height === measured.height ? previous : measured));
     };
     measure();
     const observer = new ResizeObserver(() => {
@@ -1986,11 +2000,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** The node the keyboard is on is brought into view, as a node selected from outside the canvas is. */
   const cursorNodeId = cursor?.kind === 'node' ? cursor.id : null;
+  /**
+   * Raised by a key that moves the keyboard, and only by one: the focus coming back to the list, as
+   * it does when a dialog closes, must not move the view under the pointer.
+   */
+  const followCursorRef = useRef(false);
   useEffect(() => {
     const graph = graphRef.current;
     const container = containerRef.current;
     const node = graphData.nodes.find((candidate) => candidate.id === cursorNodeId);
-    if (graph === undefined || container === null || node === undefined) {
+    const follows = followCursorRef.current;
+    followCursorRef.current = false;
+    if (!follows || graph === undefined || container === null || node === undefined) {
       return;
     }
     const onScreen = graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
@@ -2043,7 +2064,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const next = index < 0 || event.altKey || event.ctrlKey || event.metaKey ? null : listIndexAfter(event.key, index, items.length);
     if (next !== null) {
       event.preventDefault();
-      items[next].focus();
+      followCursorRef.current = true;
+      items[next].focus({ preventScroll: true });
       return;
     }
     const element = itemElementOf(event.target);
@@ -2103,6 +2125,40 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       openMenuOn({ kind: 'canvas' }, size.width / 2, size.height / 2, returnFocus);
     }
     return true;
+  };
+
+  /**
+   * The list takes the keyboard on the element the reader is on, the one under the pointer or the one
+   * selected, else at the end the key moves towards. Its items are out of sight, so focusing one never
+   * scrolls the page.
+   */
+  const enterList = (fromEnd: boolean): boolean => {
+    const items = listItems();
+    const callerNodeId = callerSelection !== null && callerSelection.kind === 'node' ? callerSelection.id : null;
+    const startId = cursor?.id ?? card?.id ?? [...drawnPicked.nodeIds].at(0) ?? callerNodeId ?? callerSelection?.id;
+    const start = items.findIndex((item) => itemElementOf(item)?.id === startId);
+    const index = start >= 0 ? start : (fromEnd ? items.length - 1 : 0);
+    const item = items.at(index);
+    followCursorRef.current = true;
+    item?.focus({ preventScroll: true });
+    return item !== undefined;
+  };
+  const enterListRef = useRef(enterList);
+  useEffect(() => {
+    enterListRef.current = enterList;
+  });
+
+  const openShortcuts = (): void => {
+    sizeFrozenRef.current = true;
+    setSearchReachable(searchField() !== null);
+    setShortcutsOpen(true);
+  };
+
+  const closeShortcuts = (): void => {
+    setShortcutsOpen(false);
+    setTimeout(() => {
+      sizeFrozenRef.current = false;
+    }, DIALOG_SETTLE_MS);
   };
 
   /** Whether the key did something, which then keeps it from the page. */
@@ -2165,8 +2221,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       case 'menu':
         return openKeyboardMenu();
       case 'help':
-        setSearchReachable(searchField() !== null);
-        setShortcutsOpen(true);
+        openShortcuts();
         return true;
       default:
         return false;
@@ -2189,6 +2244,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const list = listRef.current;
       const focusedInside = active !== null && ((container !== null && container.contains(active)) || (list !== null && list.contains(active)));
       if ((!pointerInsideRef.current && !focusedInside) || event.defaultPrevented || isTypingTarget(event.target) || isOverlayOpen()) {
+        return;
+      }
+      const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+      if (!focusedInside && !modified && listIndexAfter(event.key, 0, 2) !== null) {
+        if (enterListRef.current(BACKWARD_KEYS.has(event.key))) {
+          event.preventDefault();
+        }
         return;
       }
       const shortcut = shortcutOf(event);
@@ -2622,6 +2684,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           onPointerEnter={leaveCard}
         >
           <TooltipHintProvider>
+            <ToolHint label={t`Move through the elements with the arrows`}>
+              <IconButton
+                priority="tertiary"
+                aria-label={t`Move through the elements with the arrows`}
+                icon={<ArrowDownUp className="size-4" aria-hidden />}
+                onClick={() => enterList(false)}
+              />
+            </ToolHint>
             {markedNode !== undefined && centreOnMarkedLabel !== undefined && (
               <ToolHint label={centreOnMarkedLabel}>
                 <IconButton
@@ -2677,16 +2747,23 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 priority="tertiary"
                 aria-label={t`Keyboard shortcuts`}
                 icon={<Keyboard className="size-4" aria-hidden />}
-                onClick={() => {
-                  setSearchReachable(searchField() !== null);
-                  setShortcutsOpen(true);
-                }}
+                onClick={openShortcuts}
               />
             </ToolHint>
           </TooltipHintProvider>
         </div>
       </div>
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} available={availableShortcuts} />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={(open) => {
+          if (open) {
+            openShortcuts();
+          } else {
+            closeShortcuts();
+          }
+        }}
+        available={availableShortcuts}
+      />
     </>
   );
 };

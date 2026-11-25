@@ -45,7 +45,7 @@ export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDial
     <DialogContent size="sm">
       <DialogTitle>{t`Keyboard shortcuts`}</DialogTitle>
       <DialogDescription>
-        {t`They work while the pointer is over the graph or the focus is in it. The arrows move through the elements of the graph once it has the focus: Enter selects, Shift + Enter adds to the selection.`}
+        {t`They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection.`}
       </DialogDescription>
       <DialogBody>
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
