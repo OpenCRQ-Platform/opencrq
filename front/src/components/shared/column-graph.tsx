@@ -2640,10 +2640,23 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     enterListRef.current = enterList;
   });
 
+  /** What had the focus when the shortcuts opened: a menu item, which the menu's closing removes, is no place to return to. */
+  const shortcutsOpenerRef = useRef<Element | null>(null);
+
   const openShortcuts = (): void => {
+    shortcutsOpenerRef.current = document.activeElement;
     sizeFrozenRef.current = true;
     setSearchReachable(searchField() !== null);
     setShortcutsOpen(true);
+  };
+
+  /** The control that opened the shortcuts, else the toolbar's tab stop, for an item of More actions. */
+  const returnFocusFromShortcuts = (): void => {
+    const opener = shortcutsOpenerRef.current;
+    shortcutsOpenerRef.current = null;
+    const toolbarStop = toolbarRef.current?.querySelector<HTMLElement>('[role="toolbar"] [tabindex="0"]');
+    const target = opener instanceof HTMLElement && opener.isConnected && opener !== document.body ? opener : toolbarStop;
+    target?.focus({ preventScroll: true });
   };
 
   const closeShortcuts = (): void => {
@@ -3462,6 +3475,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         }}
         available={availableShortcuts}
         isFullScreen={isFullScreen}
+        onReturnFocus={returnFocusFromShortcuts}
       />
       <ConfirmDialog
         open={resetPending}

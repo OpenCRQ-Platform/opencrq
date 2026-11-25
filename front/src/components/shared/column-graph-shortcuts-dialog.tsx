@@ -41,11 +41,19 @@ interface ShortcutsDialogProps {
   available: ReadonlySet<GraphShortcut>,
   /** Whether the wheel zooms without a modifier. */
   isFullScreen: boolean,
+  /** Called as the dialog closes, in place of the focus going where the library would put it. */
+  onReturnFocus: () => void,
 }
 
-export const ShortcutsDialog = ({ open, onOpenChange, available, isFullScreen }: ShortcutsDialogProps): ReactElement => (
+export const ShortcutsDialog = ({ open, onOpenChange, available, isFullScreen, onReturnFocus }: ShortcutsDialogProps): ReactElement => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent size="sm">
+    <DialogContent
+      size="sm"
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        onReturnFocus();
+      }}
+    >
       <DialogTitle>{t`Keyboard shortcuts`}</DialogTitle>
       <DialogDescription>
         {t`They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection.`}

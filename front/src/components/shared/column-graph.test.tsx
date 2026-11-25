@@ -1099,6 +1099,19 @@ describe('ColumnGraph toolbar', () => {
     expect(screen.getByRole('button', { name: '3 of 3 selected' })).toBeTruthy();
   });
 
+  it('gives the focus back to the toolbar item that opened the shortcuts', async () => {
+    renderToolbar();
+    const opener = screen.getByRole('button', { name: 'Keyboard shortcuts' });
+    act(() => opener.focus());
+
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog');
+    expect(screen.getByText('Zoom the graph')).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
   it('is one tab stop', () => {
     renderToolbar({ views: VIEWS });
 
