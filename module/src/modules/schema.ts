@@ -28,6 +28,7 @@ export * from './asset-dependencies/schema';
 export * from './threat-relevance-settings/schema';
 export * from './crq-indicator-settings/schema';
 export * from './dashboard-settings/schema';
+export * from './graph-arrangements/schema';
 export * from './onboarding-wizards/schema';
 export * from './crq-indicators/schema';
 export * from './jobs/schema';

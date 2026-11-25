@@ -71,7 +71,23 @@ export const edgeCurve = (from: CurveEnd, to: CurveEnd, columnTolerance: number)
   return { start, c1: { x: start.x + handle, y: start.y }, c2: { x: end.x - handle, y: end.y }, end };
 };
 
-const curvePoint = ({ start, c1, c2, end }: Curve, t: number): Point => {
+/**
+ * A straight line between the outlines of two nodes, for a layout that is not read in columns. Its
+ * handles sit on its ends, so the tangent and midpoint helpers read it as the segment it is.
+ */
+export const straightCurve = (from: CurveEnd, to: CurveEnd): Curve | null => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= from.reach + to.reach) {
+    return null;
+  }
+  const start = { x: from.x + (dx / length) * from.reach, y: from.y + (dy / length) * from.reach };
+  const end = { x: to.x - (dx / length) * to.reach, y: to.y - (dy / length) * to.reach };
+  return { start, c1: start, c2: end, end };
+};
+
+export const curvePoint = ({ start, c1, c2, end }: Curve, t: number): Point => {
   const u = 1 - t;
   const a = u * u * u;
   const b = 3 * u * u * t;
@@ -139,13 +155,24 @@ export const boxesOverlap = (first: Box, second: Box): boolean =>
   Math.abs(first.x - second.x) < first.halfWidth + second.halfWidth
   && Math.abs(first.y - second.y) < first.halfHeight + second.halfHeight;
 
-/** Kept in the order given, each one dropped when it would overlap one kept before it. */
-export const boxesClearOfEachOther = <T extends { box: Box }>(items: ReadonlyArray<T>): Array<T> => {
+/**
+ * Kept in the order given, each one dropped when it would overlap one kept before it or an obstacle,
+ * except one `isAlwaysKept` holds, which the ones after it then have to clear.
+ */
+export const boxesClearOf = <T extends { box: Box }>(
+  items: ReadonlyArray<T>,
+  obstacles: ReadonlyArray<Box>,
+  isAlwaysKept: (item: T) => boolean,
+): Array<T> => {
   const kept: Array<T> = [];
   for (const item of items) {
-    if (!kept.some((other) => boxesOverlap(other.box, item.box))) {
+    const clear = !kept.some((other) => boxesOverlap(other.box, item.box)) && !obstacles.some((obstacle) => boxesOverlap(obstacle, item.box));
+    if (clear || isAlwaysKept(item)) {
       kept.push(item);
     }
   }
   return kept;
 };
+
+/** Kept in the order given, each one dropped when it would overlap one kept before it. */
+export const boxesClearOfEachOther = <T extends { box: Box }>(items: ReadonlyArray<T>): Array<T> => boxesClearOf(items, [], () => false);

@@ -12,7 +12,8 @@ import type {
 } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
+import { compareText } from '@app/utils/text-fold';
+import { ASSET_CRITICALITY_VALUES, postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
 import { assetNameText } from '../../utils/asset-name-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -255,6 +256,8 @@ export interface DependencyGraphNode {
   group?: NodeGroup,
   /** On a group node alone: the ids of the assets it stands for. */
   groupMemberIds?: Array<string>,
+  /** On a node an expansion drew: the node it was expanded from, where it first appears. */
+  bornNear?: string,
 }
 
 export interface DependencyGraphEdge {
@@ -274,6 +277,8 @@ export interface DependencyGraphEdge {
   strength?: PrimaryToPrimaryLinkStrength,
   /** Stands for the links of the assets a group node folds, which no panel can show as one. */
   grouped?: boolean,
+  /** On a link a type group merged, how many links it stands for. */
+  mergedCount?: number,
 }
 
 export interface DependencyGraphModel {
@@ -415,13 +420,18 @@ export interface ColumnLink {
 /**
  * The column of every node: one past its furthest dependent, so every link runs left to right. The
  * assets of a mutual dependency are one unit sharing a column, since no order of the two is right,
- * and a longer stored cycle is cut at the link that closes it, in the order the roots reach it.
+ * and a longer stored cycle is cut at the link that closes it, in the order the roots reach it. Past
+ * the roots, the nodes and links are walked sorted by id, so the same graph gets the same columns
+ * whatever order its rows come in.
  */
 export const layoutColumns = (
   rootIds: Array<string>,
-  nodeIds: Array<string>,
-  links: Array<ColumnLink>,
+  givenNodeIds: Array<string>,
+  givenLinks: Array<ColumnLink>,
 ): Map<string, number> => {
+  const byText = (first: string, second: string): number => (first < second ? -1 : first > second ? 1 : 0);
+  const nodeIds = [...givenNodeIds].sort(byText);
+  const links = [...givenLinks].sort((first, second) => byText(first.source, second.source) || byText(first.target, second.target));
   const unitOf = new Map(nodeIds.map((id) => [id, id]));
   const find = (id: string): string => {
     let unit = unitOf.get(id) ?? id;
@@ -580,6 +590,27 @@ export const keepRole = (model: DependencyGraphModel, anchorId: string, role: Su
 export const keepStrengths = (model: DependencyGraphModel, anchorId: string, hidden: ReadonlySet<PrimaryToPrimaryLinkStrength>): DependencyGraphModel =>
   (hidden.size === 0 ? model : keepLinks(model, anchorId, (link) => link.strength === undefined || !hidden.has(link.strength)));
 
+/**
+ * The nodes and drawn edges of `drawn` that `kept` leaves out, which a graph fading rather than
+ * removing what a filter drops paints faded. A group is kept while any member is, and a link a group
+ * merges has an id of its own, so it follows its ends alone.
+ */
+export const fadedIdsOf = (drawn: DependencyGraphModel, kept: DependencyGraphModel): Set<string> => {
+  const keptNodeIds = new Set(kept.nodes.map((node) => node.id));
+  const keptLinkIds = new Set(kept.links.map((link) => link.id));
+  const faded = new Set(drawn.nodes
+    .filter((node) => !(node.groupMemberIds ?? [node.id]).some((id) => keptNodeIds.has(id)))
+    .map((node) => node.id));
+  const isFadedLink = (link: DependencyGraphEdge): boolean =>
+    faded.has(link.source) || faded.has(link.target) || (link.grouped !== true && !keptLinkIds.has(link.id));
+  for (const edge of drawnEdges(drawn)) {
+    if (edge.links.every(isFadedLink)) {
+      faded.add(edge.id);
+    }
+  }
+  return faded;
+};
+
 /** How many links between primary assets carry each strength, which the strength filter counts. */
 export const primaryLinkStrengthCounts = (model: DependencyGraphModel): Record<PrimaryToPrimaryLinkStrength, number> => {
   const counts = { critical: 0, important: 0, minor: 0, unknown: 0 };
@@ -600,7 +631,8 @@ const groupKey = (group: NodeGroup): string => (group.by === 'role' ? `role:${gr
  * Folds the supporting assets of a column holding more than `MAX_COLUMN_ASSETS` into one group node
  * per role set of their link to the anchor (`byRole`, and only for the assets linked to it) or per
  * type, each group's links merged into one per end. A group of one asset is never drawn, nor a
- * group whose id `expanded` holds: its assets are drawn as they are.
+ * group whose id `expanded` holds: its assets are drawn as they are, as is an asset whose own id it
+ * holds, the rest of its group staying folded.
  */
 export const groupTallColumns = (
   model: DependencyGraphModel,
@@ -626,6 +658,9 @@ export const groupTallColumns = (
     }
     const buckets = new Map<string, { group: NodeGroup, ids: Array<string> }>();
     for (const node of nodes) {
+      if (expanded.has(node.id)) {
+        continue;
+      }
       const roles = byRole ? anchorRoles.get(node.id) : undefined;
       const group: NodeGroup = roles === undefined ? { by: 'type', categoryId: node.asset.categoryId } : { by: 'role', roles };
       const id = `group:${level}:${groupKey(group)}`;
@@ -958,3 +993,49 @@ export const focusOnEdge = (edge: DrawnEdge): DependencyFocus => ({
 export const drawnEdgeBetween = (edges: Array<DrawnEdge>, one: string, other: string): DrawnEdge | undefined =>
   edges.find((edge) => isSelectableEdge(edge)
     && ((edge.source === one && edge.target === other) || (edge.source === other && edge.target === one)));
+
+export interface StrengthCounts {
+  critical: number,
+  important: number,
+}
+
+/** Upstream is what the node depends on, downstream what depends on it. */
+export interface UpDownStrengthCounts {
+  upstream: StrengthCounts,
+  downstream: StrengthCounts,
+}
+
+/**
+ * The Critical and Important links ending on a node, either way. A link is counted from its dependent
+ * (`source`) to its provider (`target`), and only a link between two primary assets carries a strength.
+ */
+export const strengthCountsOf = (
+  links: ReadonlyArray<{ source: string, target: string, strength?: PrimaryToPrimaryLinkStrength }>,
+  nodeId: string,
+): UpDownStrengthCounts => {
+  const counts: UpDownStrengthCounts = { upstream: { critical: 0, important: 0 }, downstream: { critical: 0, important: 0 } };
+  for (const { source, target, strength } of links) {
+    const side = source === nodeId ? counts.upstream : target === nodeId ? counts.downstream : null;
+    if (side !== null && (strength === 'critical' || strength === 'important')) {
+      side[strength] += 1;
+    }
+  }
+  return counts;
+};
+
+/** Most severe first, as the criticality bands are declared from the least severe. */
+const criticalityRank = (criticality: AssetCriticality): number => -ASSET_CRITICALITY_VALUES.indexOf(criticality);
+
+/** The members of a group a card names: the most critical first, then by name, and how many it leaves out. */
+export const mostCriticalMembers = (
+  nodes: ReadonlyArray<DependencyGraphNode>,
+  memberIds: ReadonlyArray<string>,
+  limit: number,
+): { shown: Array<DependencyGraphNode>, more: number } => {
+  const members = new Set(memberIds);
+  const sorted = nodes.filter((node) => members.has(node.id)).sort((first, second) =>
+    criticalityRank(first.asset?.criticality ?? 'unknown') - criticalityRank(second.asset?.criticality ?? 'unknown')
+    || compareText(first.label, second.label));
+  const shown = sorted.slice(0, limit);
+  return { shown, more: memberIds.length - shown.length };
+};

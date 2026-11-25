@@ -28,7 +28,7 @@ const ASSETS = [{ id: 'asset-1', name: 'Ledger' }, { id: 'asset-2', name: 'Custo
 
 const supportingAsset = (id: string) => ({
   id, name: id, derivedName: null, categoryId: 'host', criticality: 'medium', exposure: 'internal', ownerName: null, firstSeenAt: null, lastSeenAt: null,
-  postureScore: null, criticalFindingCount: 0, highFindingCount: 0,
+  postureScore: null, criticalFindingCount: 0, highFindingCount: 0, supportedPrimaryAssetCount: 0,
 });
 const link = (id: string, dependentId: string, providerId: string) => ({ id, dependentId, providerId, kind: 'depends_on', roles: [] });
 

@@ -1,5 +1,6 @@
 export * from './modules/ids';
 export { DEPENDENCY_CANDIDATE_RELATIONS, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_FOLDS, DEPENDENCY_GRAPH_MAX_DEPTH, DEPENDENCY_LINK_KINDS, MAX_DEPENDENCY_LINKS_PER_WRITE } from './modules/asset-dependencies/constants';
+export type { GraphArrangementSurface } from './modules/graph-arrangements/constants';
 export type {
   DependencyCandidateRelation,
   DependencyGraph,

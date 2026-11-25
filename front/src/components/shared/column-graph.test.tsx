@@ -1,7 +1,9 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '@lingui/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface DrawnNode {
   id: string,
@@ -14,6 +16,10 @@ interface DrawnNode {
 const graph = vi.hoisted(() => ({
   drawn: { nodes: [] as Array<DrawnNode> },
   paintLink: undefined as undefined | ((link: unknown, ctx: unknown, globalScale: number) => void),
+  dragEnd: undefined as undefined | ((node: DrawnNode) => void),
+  paintAbove: undefined as undefined | ((ctx: unknown, globalScale: number) => void),
+  /** Ends of a link become the nodes themselves, as the library does; off, a link keeps its ids. */
+  resolveLinks: false,
   handle: {
     d3Force: () => undefined,
     zoomToFit: () => undefined,
@@ -21,25 +27,42 @@ const graph = vi.hoisted(() => ({
     graph2ScreenCoords: (x: number, y: number) => ({ x, y }),
     screen2GraphCoords: (x: number, y: number) => ({ x, y }),
     centerAt: () => undefined,
+    d3ReheatSimulation: () => undefined,
   },
 }));
 
-/** Stands in for the simulation: every node settles where its pins put it, at a zoom of one with the origin at the canvas corner. */
+/**
+ * Stands in for the simulation: every node settles where its pins put it, a free one where it starts,
+ * at a zoom of one with the origin at the canvas corner.
+ */
 vi.mock('react-force-graph-2d', async () => {
   const { useEffect } = await import('react');
   interface Props {
     ref: (handle: unknown) => void,
-    graphData: { nodes: Array<DrawnNode> },
+    graphData: { nodes: Array<DrawnNode>, links: Array<{ source: unknown, target: unknown }> },
     linkCanvasObject: (link: unknown, ctx: unknown, globalScale: number) => void,
+    onNodeDragEnd: (node: DrawnNode) => void,
+    onRenderFramePost: (ctx: unknown, globalScale: number) => void,
   }
-  const FakeForceGraph = ({ ref, graphData, linkCanvasObject }: Props): null => {
+  const FakeForceGraph = ({ ref, graphData, linkCanvasObject, onNodeDragEnd, onRenderFramePost }: Props): null => {
     useEffect(() => {
       graph.paintLink = linkCanvasObject;
-    }, [linkCanvasObject]);
+      graph.dragEnd = onNodeDragEnd;
+      graph.paintAbove = onRenderFramePost;
+    }, [linkCanvasObject, onNodeDragEnd, onRenderFramePost]);
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
-        Object.assign(node, { x: node.fx ?? 0, y: node.fy ?? 0 });
+        Object.assign(node, { x: node.fx ?? node.x ?? 0, y: node.fy ?? node.y ?? 0, vx: 0, vy: 0 });
+      }
+      if (graph.resolveLinks) {
+        const byId = new Map(graphData.nodes.map((node) => [node.id, node]));
+        for (const link of graphData.links) {
+          Object.assign(link, {
+            source: typeof link.source === 'string' ? byId.get(link.source) : link.source,
+            target: typeof link.target === 'string' ? byId.get(link.target) : link.target,
+          });
+        }
       }
       ref(graph.handle);
     }, [ref, graphData]);
@@ -48,11 +71,13 @@ vi.mock('react-force-graph-2d', async () => {
   return { default: FakeForceGraph };
 });
 
-const { ColumnGraph } = await import('./column-graph');
+const { ColumnGraph, columnGraphNodeItem, toGraphData } = await import('./column-graph');
+type Arrangement = NonNullable<Parameters<typeof ColumnGraph>[0]['arrangement']>;
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class {
     observe(): void {}
+    unobserve(): void {}
     disconnect(): void {}
   });
   vi.stubGlobal('requestAnimationFrame', () => 0);
@@ -63,9 +88,23 @@ beforeAll(() => {
   i18n.activate('en');
 });
 
+const matchMediaBefore = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+
 afterEach(() => {
   cleanup();
+  if (matchMediaBefore === undefined) {
+    Reflect.deleteProperty(window, 'matchMedia');
+  } else {
+    Object.defineProperty(window, 'matchMedia', matchMediaBefore);
+  }
 });
+
+const reduceMotion = (reduced: boolean): void => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({ matches: reduced && query.includes('reduce') }),
+  });
+};
 
 const NODES = [
   { id: 'left', level: 0 },
@@ -76,10 +115,13 @@ const LINKS = [{ id: 'l1', source: 'left', target: 'middle' }];
 
 interface RenderProps {
   onNodeClick?: (node: { id: string } | undefined) => void,
-  tooltip?: boolean,
+  card?: boolean,
   isInteractiveNode?: (node: { id: string }) => boolean,
   minZoom?: number,
   paintLink?: (link: unknown, curve: unknown, ctx: unknown, globalScale: number, hoveredNodeId: string | null) => void,
+  layout?: 'columns' | 'free',
+  nodeMenu?: (node: { id: string }) => { name: string, actions: Array<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }> } | null,
+  accessibleItems?: ReactNode,
 }
 
 const renderGraph = (props: RenderProps = {}): void => {
@@ -89,19 +131,21 @@ const renderGraph = (props: RenderProps = {}): void => {
       links={LINKS}
       signature="s"
       columnGap={120}
+      layout={props.layout}
       nodeReach={() => 22}
       paintNode={() => undefined}
       paintLink={props.paintLink ?? (() => undefined)}
+      nodeMenu={props.nodeMenu}
       isInteractiveNode={props.isInteractiveNode}
       minZoom={props.minZoom}
       onNodeClick={props.onNodeClick ?? (() => undefined)}
-      nodeTooltip={props.tooltip === true ? (node) => `Open ${node.id}` : undefined}
+      nodeCard={props.card === true ? (node) => <a href={`#${node.id}`}>{`Open ${node.id}`}</a> : undefined}
       fitSignal={0}
       isFullScreen={false}
       onToggleFullScreen={() => undefined}
       height={460}
       accessibleLabel="Graph"
-      accessibleItems={<li>Said in words</li>}
+      accessibleItems={props.accessibleItems ?? <li>Said in words</li>}
     />,
   );
 };
@@ -134,54 +178,166 @@ describe('ColumnGraph', () => {
     expect(onNodeClick.mock.calls.map(([node]) => node?.id)).toEqual(['right', undefined]);
   });
 
-  it('shows the tooltip of the node under the pointer, and hides it when the pointer leaves', () => {
-    renderGraph({ tooltip: true });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    container.appendChild(document.createElement('canvas'));
-    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+  describe('hover card', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    expect(screen.getByRole('tooltip').textContent).toBe('Open middle');
+    const containerOf = (): Element => {
+      const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+      if (container === null) {
+        throw new Error('the canvas container is missing');
+      }
+      return container;
+    };
+    const drawnNode = (id: string): DrawnNode => graph.drawn.nodes.find((node) => node.id === id) ?? { id };
+    const cardOf = (): HTMLElement | null => screen.queryByRole('group', { name: 'Details on hover' });
+    const wait = (ms: number): void => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
 
-    fireEvent.pointerLeave(container);
-    expect(screen.queryByRole('tooltip')).toBeNull();
-  });
+    it('opens once the pointer has rested on a node, not before', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
 
-  it('hides the tooltip when the pointer goes from a node straight onto the controls', () => {
-    renderGraph({ tooltip: true });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    container.appendChild(document.createElement('canvas'));
-    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(200);
+      expect(cardOf()).toBeNull();
+      wait(100);
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Zoom in' }));
+      expect(cardOf()?.textContent).toContain('Open middle');
+    });
 
-    expect(screen.queryByRole('tooltip')).toBeNull();
-  });
+    it('stays open while the pointer is over the card, and closes a while after it leaves', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
 
-  it('offers neither the pointer cursor nor the tooltip on a node the caller marks inert', () => {
-    renderGraph({ tooltip: true, isInteractiveNode: (node) => node.id !== 'middle' });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    const canvas = container.appendChild(document.createElement('canvas'));
-    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
-    const right = graph.drawn.nodes.find((node) => node.id === 'right') ?? { id: 'missing' };
+      fireEvent.pointerLeave(container);
+      const card = cardOf();
+      if (card === null) {
+        throw new Error('the card is missing');
+      }
+      fireEvent.pointerEnter(card);
+      wait(1000);
+      expect(screen.getByRole('link', { name: 'Open middle' })).toBeTruthy();
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    expect(canvas.style.cursor).toBe('');
-    expect(screen.queryByRole('tooltip')).toBeNull();
+      fireEvent.pointerLeave(card);
+      wait(200);
+      expect(cardOf()).not.toBeNull();
+      wait(30);
+      expect(cardOf()).toBeNull();
+    });
 
-    fireEvent.pointerMove(container, pointAt(right));
-    expect(canvas.style.cursor).toBe('pointer');
-    expect(screen.getByRole('tooltip').textContent).toBe('Open right');
+    it('never opens while a button is pressed, and closes on the press', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      const canvas = container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      fireEvent.pointerDown(canvas, { button: 0, ...pointAt(drawnNode('middle')) });
+      expect(cardOf()).toBeNull();
+      fireEvent.pointerMove(container, { buttons: 1, ...pointAt(drawnNode('right')) });
+      wait(1000);
+
+      expect(cardOf()).toBeNull();
+    });
+
+    it('closes on Escape', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(cardOf()).toBeNull();
+    });
+
+    it('closes when the pointer goes from a node straight onto the controls', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      fireEvent.pointerEnter(screen.getByRole('button', { name: 'Zoom in' }));
+      wait(300);
+
+      expect(cardOf()).toBeNull();
+    });
+
+    it('offers neither the pointer cursor nor the card on a node the caller marks inert', () => {
+      renderGraph({ card: true, isInteractiveNode: (node) => node.id !== 'middle' });
+      const container = containerOf();
+      const canvas = container.appendChild(document.createElement('canvas'));
+
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+      expect(canvas.style.cursor).toBe('');
+      expect(cardOf()).toBeNull();
+
+      fireEvent.pointerMove(container, pointAt(drawnNode('right')));
+      wait(300);
+      expect(canvas.style.cursor).toBe('pointer');
+      expect(cardOf()?.textContent).toContain('Open right');
+    });
+
+    it('says the node has a menu when it has one', () => {
+      renderGraph({ card: true, nodeMenu: (node) => ({ name: node.id, actions: [] }) });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      expect(cardOf()?.textContent).toContain('Right-click for its actions');
+    });
+
+    it('hands the node of the open card to the link painter as hovered, and none before it opens', () => {
+      const paintLink = vi.fn();
+      renderGraph({ paintLink });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      const [left, middle] = [drawnNode('left'), drawnNode('middle')];
+      const paint = (): void => graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
+
+      fireEvent.pointerMove(container, pointAt(middle));
+      paint();
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+      wait(300);
+      paint();
+
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+    });
+
+    it('hands the node the keyboard is on to the painters as hovered, until the keyboard leaves the list', () => {
+      const paintLink = vi.fn();
+      renderGraph({
+        paintLink,
+        accessibleItems: <li><button type="button" {...columnGraphNodeItem('middle')}>middle</button></li>,
+      });
+      const [left, middle] = [drawnNode('left'), drawnNode('middle')];
+      const paint = (): void => graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
+
+      act(() => screen.getByRole('button', { name: 'middle' }).focus());
+      paint();
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+
+      act(() => screen.getByRole('button', { name: 'middle' }).blur());
+      paint();
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+    });
   });
 
   it.each([
@@ -197,25 +353,634 @@ describe('ColumnGraph', () => {
     zoom.mockRestore();
   });
 
-  it('hands the hovered node to the link painter of a graph that shows no tooltip', () => {
-    const paintLink = vi.fn();
-    renderGraph({ paintLink });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
+  it.each([
+    { view: 'framed for the panel alone', zoomFirst: false, refits: 1 },
+    { view: 'zoomed by the reader since', zoomFirst: true, refits: 0 },
+  ])('fits the drawing to the whole canvas again when the panel inset goes, a view $view', ({ zoomFirst, refits }) => {
+    const centerAt = vi.spyOn(graph.handle, 'centerAt');
+    const graphWith = (rightInset: number) => (
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        rightInset={rightInset}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+      />
+    );
+    const { rerender } = render(graphWith(336));
+    if (zoomFirst) {
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     }
-    container.appendChild(document.createElement('canvas'));
-    const [left, middle] = ['left', 'middle'].map((id) => graph.drawn.nodes.find((node) => node.id === id) ?? { id });
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
+    rerender(graphWith(0));
 
-    expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+    expect(centerAt).toHaveBeenCalledTimes(refits);
+    centerAt.mockRestore();
+  });
+
+  describe('context menu', () => {
+    const canvasOf = (): HTMLCanvasElement => {
+      const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+      if (container === null) {
+        throw new Error('the canvas container is missing');
+      }
+      return container.appendChild(document.createElement('canvas'));
+    };
+    const drawnNode = (id: string): DrawnNode => graph.drawn.nodes.find((node) => node.id === id) ?? { id };
+    const menuOf = (onOpen: (id: string) => void, disabledReason?: string) => (node: { id: string }) => ({
+      name: node.id,
+      actions: [{ id: 'open', label: `Open ${node.id}`, icon: null, onSelect: () => onOpen(node.id), disabledReason }],
+    });
+    /** Returns whether the browser would have shown its own menu. */
+    const rightClick = (canvas: HTMLCanvasElement, at: { clientX: number, clientY: number }, releasedAt = at): boolean => {
+      fireEvent.pointerDown(canvas, { button: 2, ...at });
+      fireEvent.pointerMove(canvas, { button: 2, buttons: 2, ...releasedAt });
+      fireEvent.pointerUp(canvas, { button: 2, ...releasedAt });
+      return fireEvent.contextMenu(canvas, { button: 2, ...releasedAt });
+    };
+
+    it('opens on a node released in place with the actions of the caller, which run on a click', () => {
+      const onOpen = vi.fn<(id: string) => void>();
+      renderGraph({ nodeMenu: menuOf(onOpen) });
+
+      const browserMenu = rightClick(canvasOf(), pointAt(drawnNode('right')));
+      expect(browserMenu).toBe(false);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Open right' }));
+
+      expect(onOpen).toHaveBeenCalledWith('right');
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('takes a right press moved past the tolerance for a drag, and opens nothing', () => {
+      renderGraph({ nodeMenu: menuOf(() => undefined) });
+      const at = pointAt(drawnNode('right'));
+
+      rightClick(canvasOf(), at, { clientX: at.clientX + 5, clientY: at.clientY });
+
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('keeps an action the node cannot take, greyed out with its reason', () => {
+      renderGraph({ nodeMenu: menuOf(() => undefined, 'Not on this node') });
+
+      rightClick(canvasOf(), pointAt(drawnNode('right')));
+
+      const action = screen.getByRole('menuitem', { name: /Open right/ });
+      expect(action.getAttribute('aria-disabled')).toBe('true');
+      expect(action.textContent).toContain('Not on this node');
+    });
+
+    it('opens the graph menu on the background, recentring the graph', () => {
+      const centerAt = vi.spyOn(graph.handle, 'centerAt');
+      renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
+
+      rightClick(canvasOf(), { clientX: 500, clientY: -400 });
+      expect(screen.getByRole('menuitem', { name: /Release the pinned nodes/ }).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Recentre the graph' }));
+
+      expect(centerAt).toHaveBeenCalled();
+      centerAt.mockRestore();
+    });
+
+    it('pins a node of a free layout, unpins it, and releases every pinned node from the graph menu', () => {
+      reduceMotion(true);
+      renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
+      const canvas = canvasOf();
+
+      rightClick(canvas, pointAt(drawnNode('middle')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      expect([drawnNode('middle').fx, drawnNode('middle').fy]).toEqual([drawnNode('middle').x, drawnNode('middle').y]);
+
+      rightClick(canvas, pointAt(drawnNode('middle')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Unpin' }));
+      expect(drawnNode('middle').fx).toBeUndefined();
+
+      rightClick(canvas, pointAt(drawnNode('left')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      rightClick(canvas, { clientX: 500, clientY: -400 });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
+      expect(drawnNode('left').fx).toBeUndefined();
+    });
+
+    it('holds a released node where it is drawn while it glides to its place', () => {
+      reduceMotion(false);
+      renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
+      const canvas = canvasOf();
+      rightClick(canvas, pointAt(drawnNode('left')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      const { x, y } = drawnNode('left');
+
+      rightClick(canvas, { clientX: 500, clientY: -400 });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
+
+      expect([drawnNode('left').fx, drawnNode('left').fy]).toEqual([x, y]);
+      expect(drawnNode('right').fx).toBe(drawnNode('right').x);
+    });
+
+    it('opens from Shift+F10 on the accessible item of the node, and gives the focus back to it on Escape', async () => {
+      renderGraph({
+        nodeMenu: menuOf(() => undefined),
+        accessibleItems: <li><button type="button" {...columnGraphNodeItem('middle')}>middle</button></li>,
+      });
+      const item = screen.getByRole('button', { name: 'middle' });
+      item.focus();
+
+      fireEvent.keyDown(item, { key: 'F10', shiftKey: true });
+      const menu = screen.getByRole('menu', { name: 'Actions on middle' });
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Open middle' })));
+
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(item));
+    });
   });
 
   it('carries the text equivalent the caller gives', () => {
     renderGraph();
 
     expect(screen.getByRole('list', { name: 'Graph' }).textContent).toBe('Said in words');
+  });
+});
+
+describe('ColumnGraph selection', () => {
+  const LABELS = {
+    counts: (nodeCount: number, linkCount: number) => `${nodeCount} nodes, ${linkCount} links`,
+    selected: (selectedCount: number, total: number) => `${selectedCount} of ${total} selected`,
+    showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
+  };
+
+  const graphWith = (
+    onNodeClick: (node: { id: string } | undefined) => void,
+    current: string | null = null,
+    actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }>,
+    fadedIds?: ReadonlySet<string>,
+  ) => (
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={onNodeClick}
+      fitSignal={0}
+      isFullScreen={false}
+      onToggleFullScreen={() => undefined}
+      height={460}
+      viewKey="selection-test"
+      fadedIds={fadedIds}
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS, actions }}
+    />
+  );
+
+  const canvasOf = (): Element => {
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (container === null) {
+      throw new Error('the canvas container is missing');
+    }
+    return container;
+  };
+
+  const drawnAt = (id: string): { clientX: number, clientY: number } => pointAt(graph.drawn.nodes.find((node) => node.id === id) ?? { id });
+
+  beforeAll(() => {
+    // jsdom implements no pointer capture.
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('counts what is drawn, and adds a node to the selection on a Shift click without handing it to the caller', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(graphWith(onNodeClick));
+    expect(screen.getByText('3 nodes, 1 links')).toBeTruthy();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+
+    expect(onNodeClick).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+
+  it('leaves the nodes and links a filter fades out of what it counts', () => {
+    render(graphWith(() => undefined, null, undefined, new Set(['right', 'l1'])));
+
+    expect(screen.getByText('2 nodes, 0 links')).toBeTruthy();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+
+    expect(screen.getByRole('button', { name: '1 of 2 selected' })).toBeTruthy();
+  });
+
+  it('asks the caller to let go of its node once the selection grows past it', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(graphWith(onNodeClick, 'left'));
+
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+
+    expect(onNodeClick).toHaveBeenCalledWith(undefined);
+  });
+
+  it('hands an action of the caller the selected nodes in the order they were picked, then lets go of the selection', () => {
+    const run = vi.fn<(nodeIds: ReadonlyArray<string>) => void>();
+    const actions = (nodeIds: ReadonlyArray<string>) => [{ id: 'act', label: 'Act on the selection', icon: null, onSelect: () => run(nodeIds) }];
+    render(graphWith(() => undefined, null, actions));
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Act on the selection' }));
+
+    expect(run).toHaveBeenCalledWith(['right', 'left']);
+    expect(screen.queryByRole('button', { name: '2 of 3 selected' })).toBeNull();
+  });
+
+  it('keeps an action of the caller greyed out, and does not run it, while it gives a reason', () => {
+    const run = vi.fn<() => void>();
+    const actions = () => [{ id: 'act', label: 'Act on the selection', icon: null, onSelect: run, disabledReason: 'Nothing to act on' }];
+    render(graphWith(() => undefined, null, actions));
+
+    const button = screen.getByRole('button', { name: 'Act on the selection' });
+    fireEvent.click(button);
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.className).toContain('aria-disabled:text-default-disabled');
+    expect(button.className).toContain('aria-disabled:bg-transparent');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('takes the hidden nodes and their links out of the drawing, and brings them back', () => {
+    const { rerender } = render(graphWith(() => undefined));
+    fireEvent.click(canvasOf(), { ...drawnAt('middle'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    rerender(graphWith(() => undefined));
+
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'right']);
+    expect(screen.getByText('2 nodes, 0 links')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show hidden (1)' }));
+    rerender(graphWith(() => undefined));
+
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
+  });
+
+  it('keeps the hidden nodes for the session of the tab', () => {
+    render(graphWith(() => undefined));
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    cleanup();
+
+    render(graphWith(() => undefined));
+
+    expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
+  });
+
+  it('hides the selection on H while the pointer is over the graph, and spends Escape on clearing it before the page sees it', () => {
+    render(graphWith(() => undefined));
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(escape);
+    });
+    expect(escape.defaultPrevented).toBe(true);
+    expect(screen.queryByRole('button', { name: '2 of 3 selected' })).toBeNull();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+    fireEvent.keyDown(document.body, { key: 'h' });
+
+    expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
+  });
+
+  it('answers no key once the pointer has left and the focus is elsewhere', () => {
+    render(graphWith(() => undefined));
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.pointerLeave(canvasOf());
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(escape);
+
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it('moves through the accessible list with the arrows, from one tab stop, and adds an item with Shift + Enter', () => {
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="selection-test"
+        accessibleLabel="Graph"
+        accessibleItems={NODES.map((node) => (
+          <li key={node.id}><button type="button" {...columnGraphNodeItem(node.id)}>{node.id}</button></li>
+        ))}
+        selection={{ current: null, labels: LABELS }}
+      />,
+    );
+    const [left, middle, right] = ['left', 'middle', 'right'].map((name) => screen.getByRole('button', { name }));
+    expect([left, middle, right].map((item) => item.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+
+    left.focus();
+    fireEvent.keyDown(left, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(middle);
+
+    fireEvent.keyDown(middle, { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(middle, { key: 'End' });
+    fireEvent.keyDown(right, { key: 'Enter', shiftKey: true });
+
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+
+  it('hands the arrows to the accessible list while the pointer is over the graph, entering on the selected node', () => {
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="selection-test"
+        accessibleLabel="Graph"
+        accessibleItems={NODES.map((node) => (
+          <li key={node.id}><button type="button" {...columnGraphNodeItem(node.id)}>{node.id}</button></li>
+        ))}
+        selection={{ current: { kind: 'node', id: 'middle' }, labels: LABELS }}
+      />,
+    );
+    fireEvent.pointerEnter(canvasOf());
+
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(arrow);
+    });
+
+    expect(arrow.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'middle' }));
+  });
+
+  it('selects the nodes inside a box drawn with the box tool', () => {
+    render(graphWith(() => undefined));
+    fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));
+    const layer = screen.getByTestId('column-graph-selection-gesture');
+    const middle = drawnAt('middle');
+    const right = drawnAt('right');
+
+    fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: middle.clientX - 10, clientY: middle.clientY - 10 });
+    fireEvent.pointerMove(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
+    fireEvent.pointerUp(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
+
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+});
+
+describe('ColumnGraph arrangement', () => {
+  const arrangementWith = (positions: Arrangement['positions']) => ({
+    key: 'dependencies:subject',
+    positions,
+    onSave: vi.fn<Arrangement['onSave']>(),
+    onReset: vi.fn<Arrangement['onReset']>(),
+  });
+
+  const graphWith = (arrangement: Arrangement, layout: 'free' | 'layered' = 'free') => (
+    <I18nProvider i18n={i18n}>
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout={layout}
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+        arrangement={arrangement}
+      />
+    </I18nProvider>
+  );
+
+  it('waits for the saved arrangement before drawing, then pins each saved node at its place', () => {
+    graph.drawn = { nodes: [] };
+    const { rerender } = render(graphWith(arrangementWith(undefined)));
+
+    expect(graph.drawn.nodes).toEqual([]);
+
+    rerender(graphWith(arrangementWith([{ nodeId: 'left', x: 400, y: -300 }])));
+
+    expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
+    expect(graph.drawn.nodes.find((node) => node.id === 'middle')?.fx).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+  });
+
+  it('saves the dropped node once the reader pauses, keeping a saved node the drawing leaves out', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([{ nodeId: 'elsewhere', x: 1, y: 2 }]);
+      render(graphWith(arrangement));
+      const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+      Object.assign(middle, { x: 33.4, y: 44.6 });
+
+      act(() => graph.dragEnd?.(middle));
+
+      expect(arrangement.onSave).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(arrangement.onSave).toHaveBeenCalledWith([{ nodeId: 'elsewhere', x: 1, y: 2 }, { nodeId: 'middle', x: 33, y: 45 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves the nodes the reader dropped in the layered view, and none of the ones the layout placed', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([]);
+      render(graphWith(arrangement, 'layered'));
+      const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+      Object.assign(middle, { x: 33.4, y: 44.6 });
+
+      act(() => graph.dragEnd?.(middle));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(arrangement.onSave).toHaveBeenCalledExactlyOnceWith([{ nodeId: 'middle', x: 33, y: 45 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('resets the saved arrangement once the reader confirms it for everyone', () => {
+    const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
+    render(graphWith(arrangement));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
+
+    expect(arrangement.onReset).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset for everyone' }));
+    expect(arrangement.onReset).toHaveBeenCalledOnce();
+    expect(screen.getByText('Drag a node to pin it for everyone')).toBeDefined();
+  });
+
+  it('keeps the saved arrangement when the reader cancels the reset', () => {
+    const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
+    render(graphWith(arrangement));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(arrangement.onReset).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+  });
+});
+
+describe('toGraphData', () => {
+  const settled = [
+    { id: 'kept', level: 0, pinnedY: 0, x: 40, y: 50 },
+    { id: 'held', level: 0, x: 70, y: 80, fx: 70, fy: 80 },
+  ];
+
+  it('keeps each node of a free layout that stays where it is drawn, even with a new home, and starts a new one at its home', () => {
+    const data = toGraphData(
+      [
+        { id: 'kept', level: 0, pinnedY: 300 },
+        { id: 'held', level: 0 },
+        { id: 'pinned', level: 1, pinnedX: 5, pinnedY: 6 },
+        { id: 'columned', level: 1 },
+      ],
+      [],
+      settled,
+      'free',
+      { columnGap: 100, heldIds: new Set(['held']) },
+    );
+
+    expect(data.nodes.map((node) => [node.id, node.x, node.y, node.fx, node.fy])).toEqual([
+      ['kept', 40, 50, undefined, undefined],
+      ['held', 70, 80, 70, 80],
+      ['pinned', 5, 6, undefined, undefined],
+      ['columned', 130, 50, undefined, undefined],
+    ]);
+  });
+
+  it('holds a fixed node of a free layout at its pinned point, unless the reader dropped it elsewhere', () => {
+    const nodes: Array<{ id: string, level: number, pinnedX?: number, pinnedY?: number, isFixed?: boolean }> = [
+      { id: 'kept', level: 0, pinnedX: 1, pinnedY: 2, isFixed: true },
+      { id: 'held', level: 0, pinnedX: 3, pinnedY: 4, isFixed: true },
+    ];
+    const data = toGraphData(
+      nodes,
+      [],
+      settled,
+      'free',
+      { columnGap: 100, heldIds: new Set(['held']) },
+    );
+
+    expect(data.nodes.map((node) => [node.id, node.x, node.y, node.fx, node.fy])).toEqual([
+      ['kept', 1, 2, 1, 2],
+      ['held', 70, 80, 70, 80],
+    ]);
+  });
+});
+
+describe('ColumnGraph loops', () => {
+  const pills: Array<[number, number, number, number]> = [];
+  const ctx = {
+    save: () => undefined,
+    restore: () => undefined,
+    beginPath: () => undefined,
+    fill: () => undefined,
+    stroke: () => undefined,
+    fillText: () => undefined,
+    setLineDash: () => undefined,
+    measureText: () => ({ width: 20 }),
+    roundRect: (x: number, y: number, width: number, height: number) => pills.push([x + width / 2, y + height / 2, width, height]),
+  };
+
+  afterEach(() => {
+    graph.resolveLinks = false;
+  });
+
+  const renderLoop = (): void => {
+    graph.resolveLinks = true;
+    reduceMotion(true);
+    pills.length = 0;
+    render(
+      <ColumnGraph
+        nodes={[{ id: 'left', level: 0 }, { id: 'middle', level: 1 }]}
+        links={[{ id: 'forth', source: 'left', target: 'middle' }, { id: 'back', source: 'middle', target: 'left' }]}
+        signature="s"
+        columnGap={120}
+        layout="layered"
+        nodeReach={() => 22}
+        nodeName={(node) => `Name of ${node.id}`}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        isSelectableLink={() => true}
+        onNodeClick={() => undefined}
+        onLinkClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+      />,
+    );
+  };
+
+  it('names the two ends of the link and says it closes a loop when the pointer rests on its pill', () => {
+    renderLoop();
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    container?.appendChild(document.createElement('canvas'));
+    act(() => graph.paintAbove?.(ctx, 1));
+    expect(pills).toHaveLength(1);
+    const [x, y] = pills[0];
+
+    fireEvent.pointerMove(container ?? document.body, { clientX: x, clientY: y });
+
+    expect(screen.getByRole('tooltip').textContent).toBe('From Name of middle to Name of left: this link closes a loop.');
+
+    fireEvent.pointerMove(container ?? document.body, { clientX: x + 500, clientY: y + 500 });
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

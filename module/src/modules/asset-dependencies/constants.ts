@@ -79,7 +79,10 @@ export interface DependencyGraphAssetFindings {
   highFindingCount: number,
 }
 
-export type DependencyGraphNodeAsset = DependencyGraphAsset & DependencyGraphAssetFindings;
+export type DependencyGraphNodeAsset = DependencyGraphAsset & DependencyGraphAssetFindings & {
+  /** The visible primary assets whose reach holds the asset: those it supports, directly or through other supporting assets. */
+  supportedPrimaryAssetCount: number,
+};
 
 export interface DependencyGraphLink {
   id: string,

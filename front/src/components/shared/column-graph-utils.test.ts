@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pinUnlinkedBelow, spreadPeersOnce } from './column-graph-utils';
+import { isLitBeside, nearestNodeAt, neighbourIndex, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 
 describe('spreadPeersOnce', () => {
   it('pushes two nodes of one row apart, symmetrically', () => {
@@ -73,5 +73,114 @@ describe('pinUnlinkedBelow', () => {
     const unlinked = [{ id: 'a', x: 0, y: 10 }, { id: 'b', x: 0, y: -400 }];
     pinUnlinkedBelow(unlinked, new Set(), 60);
     expect(unlinked.map((node) => node.y)).toEqual([10, -400]);
+  });
+});
+
+describe('isLitBeside', () => {
+  const index = neighbourIndex([{ source: 'a', target: 'b' }, { source: 'c', target: 'a' }, { source: 'b', target: 'd' }]);
+
+  it('keeps the hovered node and its neighbours on either end of a link', () => {
+    expect(['a', 'b', 'c', 'd'].filter((id) => isLitBeside(index, 'a', id))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps every node with no card open', () => {
+    expect(isLitBeside(index, null, 'd')).toBe(true);
+  });
+});
+
+describe('placeCard', () => {
+  const canvas = { width: 800, height: 400 };
+  const card = { width: 300, height: 120 };
+
+  it('stands right of and below the pointer where it fits', () => {
+    expect(placeCard({ x: 100, y: 50 }, canvas, card, 16)).toEqual({ left: 116, top: 66 });
+  });
+
+  it('flips to the left of the pointer near the right edge', () => {
+    expect(placeCard({ x: 600, y: 50 }, canvas, card, 16)).toEqual({ left: 284, top: 66 });
+  });
+
+  it('rises to stay inside the canvas near its bottom, never above its top', () => {
+    expect(placeCard({ x: 100, y: 380 }, canvas, card, 16).top).toBe(280);
+    expect(placeCard({ x: 100, y: 380 }, canvas, { ...card, height: 500 }, 16).top).toBe(0);
+  });
+});
+
+describe('nearestNodeAt', () => {
+  const reach = (): number => 10;
+
+  it('takes a point in the corner of a node\'s square as the node', () => {
+    expect(nearestNodeAt([{ id: 'a', x: 0, y: 0 }], { x: 11, y: 11 }, reach)?.id).toBe('a');
+  });
+
+  it('picks the nearest of two nodes under the point, and none past their squares', () => {
+    const nodes = [{ id: 'far', x: 0, y: 0 }, { id: 'near', x: 15, y: 0 }];
+
+    expect(nearestNodeAt(nodes, { x: 10, y: 0 }, reach)?.id).toBe('near');
+    expect(nearestNodeAt(nodes, { x: 0, y: 13 }, reach)).toBeUndefined();
+  });
+});
+
+describe('nodeHitAt', () => {
+  const reach = (): number => 10;
+  const always = (): boolean => true;
+  const big = { id: 'big', x: 0, y: 0 };
+  const small = { id: 'small', x: 0, y: 40 };
+  const nodes = [big, small];
+  const bigName = { nodeId: 'big', box: { x: 0, y: 40, halfWidth: 60, halfHeight: 12 } };
+
+  it('takes a point on a name as its node', () => {
+    expect(nodeHitAt(nodes, [bigName], { x: 40, y: 45 }, reach, always)?.id).toBe('big');
+  });
+
+  it('prefers the square of a node to a name painted over it', () => {
+    expect(nodeHitAt(nodes, [bigName], { x: 0, y: 40 }, reach, always)?.id).toBe('small');
+  });
+
+  it('takes the name painted last where two overlap', () => {
+    const second = { nodeId: 'small', box: { x: 0, y: 40, halfWidth: 60, halfHeight: 12 } };
+
+    expect(nodeHitAt(nodes, [bigName, second], { x: 40, y: 45 }, reach, always)?.id).toBe('small');
+  });
+
+  it('finds nothing off the squares and the names', () => {
+    expect(nodeHitAt(nodes, [bigName], { x: 200, y: 200 }, reach, always)).toBeUndefined();
+  });
+
+  it('passes over a node it is not allowed to hit, square and name alike', () => {
+    const notBig = (node: { id: string }): boolean => node.id !== 'big';
+
+    expect(nodeHitAt(nodes, [bigName], { x: 40, y: 45 }, reach, notBig)).toBeUndefined();
+    expect(nodeHitAt(nodes, [], { x: 0, y: 0 }, reach, notBig)).toBeUndefined();
+  });
+});
+
+describe('placeLoopTags', () => {
+  const lane = (y: number) => ({ start: { x: 0, y }, c1: { x: 0, y }, c2: { x: 300, y }, end: { x: 300, y } });
+  const half = { halfWidth: 10, halfHeight: 5 };
+
+  it('puts the pill of a lane at its middle', () => {
+    const [tag] = placeLoopTags([{ linkId: 'a', lane: lane(50) }], half, 2);
+
+    expect(tag.box).toMatchObject({ x: 150, y: 50 });
+  });
+
+  it('moves along its lane a pill that would touch one placed before it', () => {
+    const [first, second] = placeLoopTags([{ linkId: 'a', lane: lane(50) }, { linkId: 'b', lane: lane(52) }], half, 2);
+
+    expect(second.box.y).toBe(52);
+    expect(Math.abs(second.box.x - first.box.x)).toBeGreaterThanOrEqual(2 * half.halfWidth + 2);
+  });
+
+  it('keeps two pills of lanes a pill apart where they are', () => {
+    const tags = placeLoopTags([{ linkId: 'a', lane: lane(50) }, { linkId: 'b', lane: lane(70) }], half, 2);
+
+    expect(tags.map((tag) => tag.box.x)).toEqual([150, 150]);
+  });
+
+  it('keeps the middle of a lane that has no free spot left', () => {
+    const lanes = Array.from({ length: 12 }, (_, index) => ({ linkId: `l${index}`, lane: lane(50) }));
+
+    expect(placeLoopTags(lanes, { halfWidth: 40, halfHeight: 5 }, 2).at(-1)?.box.x).toBe(150);
   });
 });

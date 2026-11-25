@@ -11,6 +11,7 @@ import { config } from '../../config';
 import { aleChangeExplainRouter } from './ale-change-explain';
 import { attackOutcomesRouter } from './attack-outcomes';
 import { assetDependenciesRouter } from './asset-dependencies';
+import { graphArrangementsRouter } from './graph-arrangements';
 import { capabilitiesRouter } from './capabilities';
 import { controlCapabilitiesRouter } from './controls';
 import { controlValidationRouter } from './control-validation';
@@ -220,6 +221,7 @@ export const appRouter = (
     requirements: requirementsRouter(authProcedure),
     supportingAssets: supportingAssetsRouter(authProcedure),
     assetDependencies: assetDependenciesRouter(authProcedure),
+    graphArrangements: graphArrangementsRouter(authProcedure),
     threatRelevanceSettings: threatRelevanceSettingsRouter(tenantSecurityProcedure),
     crqIndicatorSettings: crqIndicatorSettingsRouter(tenantSecurityProcedure),
     crqIndicators: crqIndicatorsRouter(authProcedure, telemetry),

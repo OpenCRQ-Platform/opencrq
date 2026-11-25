@@ -1,8 +1,10 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
+import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
   PrimaryGraphEdge,
   PrimaryGraphLink,
@@ -12,9 +14,12 @@ import type {
   RequirementGraphNode,
 } from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
+import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { ColumnGraph, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
-import { boxesClearOfEachOther, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
+import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
+import { boxesClearOf, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   GLYPH_SIZE,
@@ -32,14 +37,16 @@ import {
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { criticalityRingProperty, focusOnNode, ringAlpha } from '../dependency-graph-utils';
+import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
-import { getLinkStrengthLabel } from '../link-strength-labels';
-import { edgeStrength, graphFocusLinks, packColumns } from '../primary-asset-graph-utils';
-import { criteriaText, criterionInitial, resourcesText, targetingText } from '../requirement-layer-labels';
+import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
+import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
+import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, edgeStrength, graphFocusLinks, isPinnedCaption, packColumns, withoutFaded } from '../primary-asset-graph-utils';
+import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
 const HALF_SIZE = 23;
+const STEP_HALF_SIZES = [HALF_SIZE, 29, 35, 41];
 const CORNER = 9;
 /** Sized for a node and its two caption lines. */
 const COLUMN_GAP = 110;
@@ -63,6 +70,8 @@ const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
 };
 /** A neighbour outside the list's filters stays legible as context. */
 const OUTSIDE_FILTERS_ALPHA = 0.4;
+/** Past this many, a search or a filter keeps too much of the graph for each match to be pointed out. */
+const MAX_POINTED_MATCHES = 12;
 /** Strength is told by ink alone, every line having the same width. */
 export const STRENGTH_INK_ALPHA: Record<PrimaryToPrimaryLinkStrength, number> = {
   critical: 1,
@@ -91,10 +100,15 @@ const isRequirementNode = (node: GraphNode): node is RequirementGraphNode => 're
 const isRequirementLink = (link: GraphLink): link is RequirementGraphLink => 'requirementId' in link;
 
 interface PrimaryAssetGraphProps {
+  /** Everything drawn, the part `fadedIds` holds included: what a filter leaves out stays in place. */
   model: PrimaryGraphModel,
+  /** The nodes and links of `model` a filter leaves out, painted faded, without a caption and out of reach of the pointer. */
+  fadedIds?: ReadonlySet<string>,
   selection: DependencyGraphSelection | null,
   onSelect: (selection: DependencyGraphSelection | null) => void,
   fitSignal: number,
+  /** Where the reader's team pinned the nodes, kept between visits. */
+  arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
@@ -102,6 +116,18 @@ interface PrimaryAssetGraphProps {
   viewKey: string,
   /** The canvas's width over its height, which the grid takes the shape of. */
   aspect: number,
+  /** What a node's context menu offers past copying its name and pinning it. */
+  nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode) => Array<ColumnGraphNodeAction>,
+  /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
+  selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  /** Every link between the primary assets of the scope, whatever the filters keep, which a hover card counts on. */
+  allLinks: ReadonlyArray<PrimaryGraphLink>,
+  /** How many primary assets fall if each drawn one fails, following the links of `threshold`. */
+  fallCounts: ReadonlyMap<string, number>,
+  threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
+  /** Free by default; layered draws the same picture for the same graph. */
+  layout?: 'free' | 'layered',
+  imageCaption?: () => GraphImageCaption,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -114,8 +140,10 @@ export const overallLevelColorProperty = (level: SecurityNeedLevel | null): stri
 export const resourceTypeLabel = (link: Pick<PrimaryGraphLink, 'dependencyResourceTypeName'>): string =>
   link.dependencyResourceTypeName ?? t`No type`;
 
-const graphSignature = (model: PrimaryGraphModel): string => [
-  ...model.nodes.map((node) => [node.id, node.level, node.pinnedY ?? '', node.asset.name, node.overallLevel ?? '', node.outsideFilters].join(':')),
+const graphSignature = (model: PrimaryGraphModel, fallCounts: ReadonlyMap<string, number>): string => [
+  ...model.nodes.map((node) => [
+    node.id, node.level, node.pinnedY ?? '', node.asset.name, node.overallLevel ?? '', node.outsideFilters, fallCounts.get(node.id) ?? 0,
+  ].join(':')),
   ...model.edges.map((edge) => [edge.id, ...edge.links.map((link) => `${link.id}:${link.strength}:${link.dependencyResourceTypeName ?? ''}`)].join(':')),
   ...model.requirements.map((node) => [node.id, node.level, node.pinnedY ?? '', node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
   ...model.requirementLinks.map((link) => [link.id, link.direct, ...link.resources.map((resource) => resource.id)].join(':')),
@@ -134,7 +162,7 @@ const nameIn = (model: PrimaryGraphModel, id: string): string =>
   model.nodes.find((node) => node.id === id)?.asset.name ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
 
 /** A canvas has no nodes to focus, so the same selection is offered from a list only a keyboard or a reader reaches. */
-const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode): string => {
+const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode, takesDown: string): string => {
   const links = model.edges.flatMap((edge) => edge.links);
   const level = overallLevelLabel(node.overallLevel);
   const dependsOn = links.filter((link) => link.dependentAssetId === node.id).map((link) => nameIn(model, link.providerAssetId)).join(', ');
@@ -150,6 +178,7 @@ const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode): string 
   if (supports !== '') {
     said.push(t`Supports ${supports}`);
   }
+  said.push(takesDown);
   return `${said.join('. ')}.`;
 };
 
@@ -179,23 +208,69 @@ const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGrap
   return t`${requirement} covers ${asset}: ${targeting}.`;
 };
 
+/** Counted on `allLinks`, so a link the filters fade still counts. */
+const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyArray<PrimaryGraphLink>, takesDown: string): ReactNode => {
+  if (isRequirementNode(node)) {
+    const targetCount = model.requirementLinks.filter((link) => link.source === node.id).length;
+    const facts = requirementCardFacts(node.requirement.interestedParty, node.criteria, node.broken, targetCount);
+    return <GraphNodeCard title={node.requirement.name} subtitle={t`Requirement`} facts={facts} />;
+  }
+  const links = allLinks.map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId, strength: link.strength }));
+  const { upstream, downstream } = strengthCountsOf(links, node.id);
+  const facts = [
+    { label: t`Overall level`, value: overallLevelLabel(node.overallLevel) },
+    { label: t`Depends on`, value: criticalImportantLabel(upstream) },
+    { label: t`Depend on it`, value: criticalImportantLabel(downstream) },
+  ];
+  if (model.requirements.length > 0) {
+    const { count, broken } = coveringRequirements(model, node.id);
+    facts.push({ label: t`Requirements`, value: coveringRequirementsText(count, broken) });
+  }
+  return (
+    <GraphNodeCard title={node.asset.name} subtitle={t`Primary asset`} facts={facts}>
+      <div>{takesDown}</div>
+    </GraphNodeCard>
+  );
+};
+
+const assetCaptionType = (node: PrimaryGraphNode, step: number, count: number): string => {
+  const level = overallLevelLabel(node.overallLevel);
+  return step < COUNTED_STEP ? level : t`${level} · takes down ${count}`;
+};
+
 export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   model,
+  fadedIds,
   selection,
   onSelect,
   fitSignal,
+  arrangement,
   isFullScreen,
   onToggleFullScreen,
   height,
   viewKey,
   aspect,
+  nodeActions,
+  selectionActions,
+  allLinks,
+  fallCounts,
+  threshold,
+  layout,
+  imageCaption,
 }) => {
   const { effectiveTheme } = useTheme();
+  const largestCount = Math.max(0, ...model.nodes.map((node) => fallCounts.get(node.id) ?? 0));
+  const countOf = (node: PrimaryGraphNode): number => fallCounts.get(node.id) ?? 0;
+  const stepOf = (node: PrimaryGraphNode): number => concentrationStep(countOf(node), largestCount);
+  const halfSizeOf = (node: GraphNode): number => (isRequirementNode(node) ? HALF_SIZE : STEP_HALF_SIZES[stepOf(node)] ?? HALF_SIZE);
+  const takesDownOf = (node: PrimaryGraphNode): string => takesDownLabel(countOf(node), threshold);
   const columnGap = model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP;
   const packed = packColumns(model, columnGap + ROW_GAP_MARGIN, LEVEL_DISTANCE, aspect);
   const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes];
   const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks];
   const nodeIds = new Set(nodes.map((node) => node.id));
+  /** What the filters keep, which the focus, the hover cards and the accessible list read. */
+  const live = fadedIds === undefined ? model : withoutFaded(model, fadedIds);
 
   const palette = {
     surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
@@ -218,18 +293,27 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
-  const selectedEdge = selection?.kind === 'edge' ? links.find((edge) => edge.id === selection.id) : undefined;
-  const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(model) }, selectedNodeId) : null;
+  const selectedEdge = selection?.kind === 'edge' ? [...live.edges, ...live.requirementLinks].find((edge) => edge.id === selection.id) : undefined;
+  const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(live) }, selectedNodeId) : null;
+  /** The assets a search or a filter kept, when it kept few enough of them for each to be pointed out. */
+  const keptAssetIds = live.nodes.filter((node) => !node.outsideFilters).map((node) => node.id);
+  const matchedIds = keptAssetIds.length > 0 && keptAssetIds.length < live.nodes.length && keptAssetIds.length <= MAX_POINTED_MATCHES
+    ? new Set(keptAssetIds)
+    : null;
 
-  const nodeAlpha = (node: GraphNode): number => {
+  const neighbours = neighbourIndex(links);
+  /** With nothing selected, a node whose card is open keeps its neighbours and its own links lit and fades the rest. */
+  const nodeAlpha = (node: GraphNode, hoveredNodeId: string | null): number => {
     const base = !isRequirementNode(node) && node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
     if (selectedEdge !== undefined) {
       return node.id === selectedEdge.source || node.id === selectedEdge.target ? base : ringAlpha(undefined);
     }
-    return focus === null ? base : Math.min(base, ringAlpha(focus.nodeRings.get(node.id)));
+    if (focus === null) {
+      return isLitBeside(neighbours, hoveredNodeId, node.id) ? base : ringAlpha(undefined);
+    }
+    return Math.min(base, ringAlpha(focus.nodeRings.get(node.id)));
   };
 
-  /** With nothing selected, the pointer on a node brings out its own links and fades the rest. */
   const edgeAlpha = (edge: GraphLink, hoveredNodeId: string | null): number => {
     if (selectedEdge !== undefined) {
       return selectedEdge.id === edge.id ? 1 : ringAlpha(undefined);
@@ -241,10 +325,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     return ringAlpha(reached ? 1 : undefined);
   };
 
-  const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, ink: string, outline = ink): void => {
+  const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, ink: string, outline = ink): void => {
     const opacity = ctx.globalAlpha;
     ctx.beginPath();
-    ctx.roundRect(x - HALF_SIZE, y - HALF_SIZE, HALF_SIZE * 2, HALF_SIZE * 2, CORNER);
+    ctx.roundRect(x - half, y - half, half * 2, half * 2, CORNER);
     ctx.fillStyle = palette.surface;
     ctx.fill();
     ctx.fillStyle = ink;
@@ -286,19 +370,19 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     });
   };
 
-  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D): void => {
+  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node);
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected) {
       paintHalo(ctx, x, y, HALF_SIZE + (node.broken ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0), CORNER, {
         color: palette.accent,
         alpha: HALO_ALPHA[effectiveTheme],
       });
     }
-    paintSquare(ctx, x, y, palette.requirement, node.broken ? palette.broken : palette.requirement);
+    paintSquare(ctx, x, y, HALF_SIZE, palette.requirement, node.broken ? palette.broken : palette.requirement);
     if (node.broken) {
       const outer = HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH / 2;
       ctx.beginPath();
@@ -311,50 +395,50 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.restore();
   };
 
-  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D): void => {
+  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
     const ink = levelInk(node.overallLevel);
+    const half = halfSizeOf(node);
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node);
-    if (selected) {
-      paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
+    if (selected || matchedIds?.has(node.id) === true) {
+      paintHalo(ctx, x, y, half, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
-    paintSquare(ctx, x, y, ink);
-    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2, ink);
+    paintSquare(ctx, x, y, half, ink);
+    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2 + (half - HALF_SIZE) / 2, ink);
     ctx.restore();
   };
 
-  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D): void => {
+  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     if (isRequirementNode(node)) {
-      paintRequirement(node, ctx);
+      paintRequirement(node, ctx, hoveredNodeId);
     } else {
-      paintAsset(node, ctx);
+      paintAsset(node, ctx, hoveredNodeId);
     }
   };
 
-  const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE);
+  const nameOf = (node: GraphNode): string => (isRequirementNode(node) ? node.requirement.name : node.asset.name);
+
+  const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
 
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
-  /** 0 for a name always painted, under 100 for one on the selected chain. */
-  const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => {
-    if (node.id === selectedNodeId || node.id === hoveredNodeId) {
-      return 0;
-    }
-    const ring = chainRings?.get(node.id);
-    if (ring !== undefined) {
-      return 1 + ring;
-    }
-    return 100 + (isRequirementNode(node) ? 0 : 1 + LEVEL_RANK[node.overallLevel ?? 'none']);
-  };
+  /** The order names claim their room in; see `captionRank` in the utils. */
+  const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => rankCaption({
+    pinned: node.id === selectedNodeId || node.id === hoveredNodeId,
+    ring: chainRings?.get(node.id),
+    matched: matchedIds?.has(node.id) === true,
+    step: isRequirementNode(node) ? null : stepOf(node),
+    levelRank: isRequirementNode(node) ? 0 : LEVEL_RANK[node.overallLevel ?? 'none'],
+  }, STEP_HALF_SIZES.length - 1);
 
   /**
    * Every name that fits, at any zoom: the selection's and the hovered node's always, then the
-   * selected chain's, nearest first, then the rest by level, each left out where it would cover a
-   * name already painted or, off the chain, a node.
+   * biggest nodes', then the selected chain's, nearest first, then the rest by level, each left out
+   * where it would cover a name already painted or, off the chain and the biggest nodes, a node.
    */
   const paintCaptions = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<GraphNode, GraphLink>): void => {
     const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
@@ -367,19 +451,23 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const selected = node.id === selectedNodeId;
       const caption = isRequirementNode(node)
         ? { name: node.requirement.name, type: node.requirement.interestedParty }
-        : { name: node.asset.name, type: overallLevelLabel(node.overallLevel) };
+        : { name: node.asset.name, type: assetCaptionType(node, stepOf(node), countOf(node)) };
       const weight = selected ? '600' : '500';
       const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });
       const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
       const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
       const rank = captionRank(node, view.hoveredNodeId);
-      const onChain = rank < 100;
+      const onChain = isPinnedCaption(rank);
+      if ((!onChain && !view.labels.names) || (rank > 0 && fadedIds?.has(node.id) === true)) {
+        continue;
+      }
       if (rank > 0 && ((!onChain && squares.some((square) => boxesOverlap(square, box))) || placed.some((other) => boxesOverlap(other, box)))) {
         continue;
       }
       placed.push(box);
+      view.reportCaption(node.id, box);
       ctx.save();
-      ctx.globalAlpha = nodeAlpha(node);
+      ctx.globalAlpha = nodeAlpha(node, view.hoveredNodeId);
       const typeTop = paintNodeCaption(ctx, x, top, unit, {
         ...caption,
         weight,
@@ -394,11 +482,18 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
   };
 
-  const paintLink = (edge: GraphLink, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
+  const paintLink = (
+    edge: GraphLink,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    _globalScale: number,
+    hoveredNodeId: string | null,
+    route?: LinkRoute,
+  ): void => {
     const line = lineOf(curve, edge);
     const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
+    ctx.globalAlpha *= edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
     if (strength === null) {
       ctx.strokeStyle = palette.requirement;
     } else {
@@ -406,17 +501,24 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = selectedEdge?.id === edge.id ? SELECTED_LINK_WIDTH : LINK_WIDTH;
-    if (strength === 'unknown') {
+    if (strength === 'unknown' || route?.closesLoop === true) {
       ctx.setLineDash([5, 4]);
     }
-    ctx.beginPath();
-    ctx.moveTo(line.start.x, line.start.y);
-    ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    const segments = route?.segments ?? [curve];
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    if (route === undefined) {
+      ctx.beginPath();
+      ctx.moveTo(line.start.x, line.start.y);
+      ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    } else {
+      traceRoute(ctx, segments, ARROW_LENGTH, isMutual(edge) ? ARROW_LENGTH : 0);
+    }
     ctx.stroke();
     ctx.setLineDash([]);
-    paintArrowHead(ctx, curve.start, startTangent(curve));
+    paintArrowHead(ctx, first.start, startTangent(first));
     if (isMutual(edge)) {
-      paintArrowHead(ctx, curve.end, endTangent(curve));
+      paintArrowHead(ctx, last.end, endTangent(last));
     }
     ctx.restore();
   };
@@ -431,7 +533,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
 
   /**
    * The resource types are named on the links of the selection only: written on every line of a
-   * graph this size, they would cover it. A pill touching one already placed is left out.
+   * graph this size, they would cover it. A pill touching one already placed or a node is left out,
+   * the selected link's excepted.
    */
   const paintPills = (
     ctx: CanvasRenderingContext2D,
@@ -450,7 +553,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         ? edge.source === selectedNodeId || edge.target === selectedNodeId
         : selectedEdge.id === edge.id;
       const text = pillText(edge);
-      if (curve === null || !touches || text === null) {
+      if (curve === null || !touches || text === null || fadedIds?.has(edge.id) === true) {
         continue;
       }
       const box: Box = {
@@ -461,10 +564,15 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       pills.push({ linkId: edge.id, box, text, selected: selectedEdge?.id === edge.id });
     }
     const margin = (PILL_GAP_PX / 2) * screenPx;
-    const placed = boxesClearOfEachOther(pills.map((pill) => ({
-      pill,
-      box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
-    }))).map(({ pill }) => pill);
+    const squares = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) }));
+    const placed = boxesClearOf(
+      pills.map((pill) => ({
+        pill,
+        box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
+      })),
+      squares,
+      ({ pill }) => pill.selected,
+    ).map(({ pill }) => pill);
 
     for (const { box, text, selected } of placed) {
       ctx.save();
@@ -498,10 +606,12 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     <ColumnGraph
       nodes={nodes}
       links={links}
-      signature={graphSignature(packed)}
+      signature={graphSignature(packed, fallCounts)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
+      layout={layout ?? 'free'}
       nodeReach={nodeReach}
+      nodeName={nameOf}
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={(ctx, globalScale, view) => {
@@ -509,46 +619,66 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         return paintPills(ctx, globalScale, view);
       }}
       isSelectableLink={() => true}
+      fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
-      framedNodeIds={chainRings === null ? undefined : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
+      nodeCard={(node) => nodeCard(live, node, allLinks, isRequirementNode(node) ? '' : takesDownOf(node))}
+      nodeMenu={nodeActions === undefined
+        ? undefined
+        : (node) => ({ name: nameOf(node), actions: nodeActions(node) })}
+      framedNodeIds={chainRings === null
+        ? (matchedIds === null ? undefined : [...matchedIds])
+        : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
       rightInset={selection === null ? 0 : PANEL_INSET}
       controlsInset={CONTROLS_INSET}
       viewKey={viewKey}
+      selection={{
+        current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },
+        labels: model.requirements.length > 0 ? elementGraphSelectionLabels() : assetGraphSelectionLabels(),
+        actions: selectionActions,
+        nodeType: (node) => {
+          if (isRequirementNode(node)) {
+            return { id: 'requirement', label: t`Requirement` };
+          }
+          const { businessFunction } = node.asset;
+          return businessFunction === null ? { id: '', label: t`No business function` } : { id: `function:${businessFunction}`, label: businessFunction };
+        },
+      }}
       minZoom={LOWEST_ZOOM}
       fitSignal={fitSignal}
+      arrangement={arrangement}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       accessibleLabel={t`Graph of the dependencies between primary assets`}
+      imageCaption={imageCaption}
       accessibleItems={(
         <>
-          {model.requirements.map((node) => (
+          {live.requirements.map((node) => (
             <li key={node.id}>
-              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)}>
-                {requirementSentence(model, node)}
+              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
+                {requirementSentence(live, node)}
               </button>
             </li>
           ))}
-          {model.nodes.map((node) => (
+          {live.nodes.map((node) => (
             <li key={node.id}>
-              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)}>
-                {nodeSentence(model, node)}
+              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
+                {nodeSentence(live, node, takesDownOf(node))}
               </button>
             </li>
           ))}
-          {model.edges.map((edge) => (
+          {live.edges.map((edge) => (
             <li key={edge.id}>
-              <button type="button" aria-pressed={selectedEdge?.id === edge.id} onClick={() => activateEdge(edge)}>
-                {edgeSentence(model, edge)}
+              <button type="button" aria-pressed={selectedEdge?.id === edge.id} onClick={() => activateEdge(edge)} {...columnGraphLinkItem(edge.id)}>
+                {edgeSentence(live, edge)}
               </button>
             </li>
           ))}
-          {model.requirementLinks.map((link) => (
+          {live.requirementLinks.map((link) => (
             <li key={link.id}>
-              <button type="button" aria-pressed={selectedEdge?.id === link.id} onClick={() => activateEdge(link)}>
-                {requirementLinkSentence(model, link)}
+              <button type="button" aria-pressed={selectedEdge?.id === link.id} onClick={() => activateEdge(link)} {...columnGraphLinkItem(link.id)}>
+                {requirementLinkSentence(live, link)}
               </button>
             </li>
           ))}

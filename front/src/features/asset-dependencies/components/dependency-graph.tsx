@@ -1,8 +1,12 @@
 import { plural, t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
-import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
+import { PencilLine } from 'lucide-react';
+import type { FunctionComponent, ReactNode } from 'react';
+import type { AssetCriticality, AssetRelationKind, SeverityBand, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { LabelDetail } from '../../../components/shared/column-graph-paint';
+import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
+import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
   CategoryGlyph,
   DependencyFocus,
@@ -15,9 +19,13 @@ import type {
 } from '../dependency-graph-utils';
 import type { AssetRelationDirection } from '../../supporting-assets/asset-relations-utils';
 import { postureSeverityBand } from '@app/module/client';
+import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import { useTheme } from '../../../providers/theme-provider';
-import { ColumnGraph } from '../../../components/shared/column-graph';
-import { boxesClearOfEachOther, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
+import { assetGraphSelectionLabels } from '../graph-selection-labels';
+import { boxesClearOf, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   GLYPH_SIZE,
@@ -31,6 +39,7 @@ import {
   MARKED_HALO_ALPHA,
   MIN_TEXT_SCALE,
   NODE_RADIUS,
+  nodeCaptionBox,
   paintArrowHead,
   paintHalo,
   paintNodeCaption,
@@ -65,18 +74,22 @@ import {
   isSelectableEdge,
   isStoredLinkKind,
   isUnknownStrengthEdge,
+  mostCriticalMembers,
   nodeNeighbours,
   nodePins,
   PRIMARY_LINK_COLOR_PROPERTY,
   primaryEdgeAlpha,
   primaryNeighbours,
   ringAlpha,
+  strengthCountsOf,
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
+import { canDrawDependencyAt } from '../drawn-dependency-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
-import { getLinkStrengthLabel } from '../link-strength-labels';
+import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
+import { hiddenCountLabel } from '../graph-expand-utils';
 import { nodeGroupLabel } from './node-group-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 
@@ -123,6 +136,7 @@ const LIFT_GLYPH_SIZE = 10;
 const LIFT_GLYPH_STROKE = 3;
 /** The pill's wash under its band's ink, as the criticality chip on the asset's header reads. */
 const CRITICALITY_WASH_ALPHA = 0.2;
+const GROUP_PREVIEW_SIZE = 5;
 
 interface DependencyGraphProps {
   model: DependencyGraphModel,
@@ -135,6 +149,8 @@ interface DependencyGraphProps {
   canExpand: boolean,
   /** Bumped by the recentre button; every new value refits the view to the whole drawing. */
   fitSignal: number,
+  /** Where the reader's team pinned the nodes, kept between visits. */
+  arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   /** Left out when the container sizes the graph itself, which is what full screen does. */
@@ -142,6 +158,25 @@ interface DependencyGraphProps {
   /** The supporting asset the page is about, haloed and reachable from the controls, since the walk can put it in any column. */
   markedNodeId?: string,
   grammar?: GraphGrammar,
+  /** What a node's context menu offers past copying its name and pinning it. */
+  nodeActions?: (node: DependencyGraphNode) => Array<ColumnGraphNodeAction>,
+  /** The nodes the group nodes of `model` stand for, which a group's card names. */
+  groupedNodes?: ReadonlyArray<DependencyGraphNode>,
+  /** The nodes and drawn edges a filter leaves out, drawn faded where they are rather than removed. */
+  fadedIds?: ReadonlySet<string>,
+  /** How many neighbours of each node are not drawn, which a bubble on it counts. */
+  hiddenCounts?: ReadonlyMap<string, number>,
+  /** Offers to draw what a node keeps folded: on a double-click, and from the text equivalent. */
+  onExpandNode?: (nodeId: string) => void,
+  /** Added to the card of the hovered node, `null` for nothing. */
+  nodeHint?: (node: DependencyGraphNode) => ReactNode,
+  /** Free by default; layered draws the same picture for the same graph. */
+  layout?: Extract<ColumnGraphLayout, 'free' | 'layered'>,
+  /** Left out where the reader cannot write dependencies: a drag from an asset to another declares one. */
+  onDrawDependency?: (fromId: string, toId: string) => void,
+  /** Bumped once a dependency is declared, so its link appears without moving the drawing. */
+  holdPlacesSignal?: number,
+  imageCaption?: () => GraphImageCaption,
 }
 
 /**
@@ -273,6 +308,43 @@ const edgeSentence = (edge: DrawnEdge, model: DependencyGraphModel): string => {
   }).join(' ');
 };
 
+const groupCard = (node: DependencyGraphNode, groupedNodes: ReadonlyArray<DependencyGraphNode>): ReactNode => {
+  const { shown, more } = mostCriticalMembers(groupedNodes, node.groupMemberIds ?? [], GROUP_PREVIEW_SIZE);
+  return (
+    <GraphNodeCard title={nodeName(node)} subtitle={plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })} facts={[]}>
+      <ul className="flex flex-col gap-0.5">
+        {shown.map((member) => (
+          <li key={member.id} className="flex justify-between gap-3">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{member.label}</span>
+            {member.asset !== null && <span className="shrink-0 text-default-secondary">{getAssetCriticalityLabel(member.asset.criticality)}</span>}
+          </li>
+        ))}
+        {more > 0 && <li className="text-default-secondary">{plural(more, { one: 'and # more', other: 'and # more' })}</li>}
+      </ul>
+    </GraphNodeCard>
+  );
+};
+
+/** A link carries a strength between two primary assets alone, so only a primary asset's card counts them. */
+const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): Array<{ label: string, value: string }> => {
+  if (node.kind === 'primary') {
+    const { upstream, downstream } = strengthCountsOf(model.links, node.id);
+    return [
+      { label: t`Depends on`, value: criticalImportantLabel(upstream) },
+      { label: t`Depend on it`, value: criticalImportantLabel(downstream) },
+    ];
+  }
+  if (node.asset === null) {
+    return [];
+  }
+  return [
+    { label: t`Type`, value: getAssetCategoryLabel(node.asset.categoryId) },
+    { label: t`Criticality`, value: getAssetCriticalityLabel(node.asset.criticality) },
+    { label: t`Supports`, value: plural(node.asset.supportedPrimaryAssetCount, { one: '# primary asset', other: '# primary assets' }) },
+    ...(node.asset.ownerName === null ? [] : [{ label: t`Owner`, value: node.asset.ownerName }]),
+  ];
+};
+
 /** How far a node's ink reaches from its centre, which is where a line touching it must stop. */
 const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined): number => {
   if (node.kind === 'primary') {
@@ -282,6 +354,27 @@ const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined):
     return INTERNET_RADIUS;
   }
   return node.id === markedNodeId ? MARKED_REACH : NODE_RADIUS;
+};
+
+let captionContext: CanvasRenderingContext2D | null | undefined;
+/** By name and type, since the forces ask for every node's box at every tick. */
+const captionBoxes = new Map<string, Box | null>();
+
+/**
+ * The box `paintNodeCaption` fills from a `top` of zero at a text scale of one, and the selected
+ * weight, the widest. The forces ask for it outside any paint, so it is measured on a canvas of its
+ * own; `null` where there is no canvas to measure on.
+ */
+const captionBoxFromTop = (name: string, type: string): Box | null => {
+  const key = `${name}\n${type}`;
+  const known = captionBoxes.get(key);
+  if (known !== undefined) {
+    return known;
+  }
+  captionContext ??= document.createElement('canvas').getContext('2d');
+  const box = captionContext === null ? null : nodeCaptionBox(captionContext, 0, 0, 1, { name, weight: '600', type });
+  captionBoxes.set(key, box);
+  return box;
 };
 
 /** What is stroked: the curve short of each end that carries a head, which the pill has to sit on. */
@@ -294,14 +387,25 @@ interface PillContent {
   lift: AssetCriticality | null,
 }
 
-const pillLabel = (edge: DrawnEdge): string | null => {
-  const [link] = edge.links;
-  if (link.roles === null || link.roles.length === 0) {
+const roleLabel = (roles: Array<SupportToPrimaryLinkRole> | null): string | null => {
+  if (roles === null || roles.length === 0) {
     return null;
   }
-  const [first] = link.roles;
-  const more = link.roles.length - 1;
+  const [first] = roles;
+  const more = roles.length - 1;
   return more > 0 ? `${getLinkRoleLabel(first)} +${more}` : getLinkRoleLabel(first);
+};
+
+/** A link a type group merged says how many it stands for, as "supports (3)". */
+const pillLabel = (edge: DrawnEdge): string | null => {
+  const [link] = edge.links;
+  const label = roleLabel(link.roles);
+  const merged = link.mergedCount ?? 1;
+  if (merged < 2) {
+    return label;
+  }
+  const named = label ?? t`supports`;
+  return t`${named} (${merged})`;
 };
 
 const pillContent = (edge: DrawnEdge, nodesById: ReadonlyMap<string, DependencyGraphNode>): PillContent | null => {
@@ -329,11 +433,22 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   onExpandGroup,
   canExpand,
   fitSignal,
+  arrangement,
   isFullScreen,
   onToggleFullScreen,
   height,
   markedNodeId,
   grammar,
+  nodeActions,
+  groupedNodes,
+  fadedIds,
+  hiddenCounts,
+  onExpandNode,
+  nodeHint,
+  layout,
+  onDrawDependency,
+  holdPlacesSignal,
+  imageCaption,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -377,6 +492,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
 
   const nodeFocus = selectedId === null ? null : focusOnNode(model, selectedId);
   const focus = selectedEdge === undefined ? nodeFocus : focusOnEdge(selectedEdge);
+  const neighbours = neighbourIndex(edges);
+  const touches = (edge: DrawnEdge, nodeId: string | null): boolean => nodeId === null || edge.source === nodeId || edge.target === nodeId;
 
   const paintSelectionHalo = (ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, square: boolean): void =>
     paintHalo(ctx, x, y, radius, square ? PRIMARY_CORNER : null, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
@@ -393,19 +510,40 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       return t`Not inventoried`;
     }
     if (node.kind === 'group') {
-      return plural(node.hiddenProviderCount, { one: '# asset, click to show it', other: '# assets, click to show them' });
+      return plural(node.hiddenProviderCount, { one: '# asset, click to choose', other: '# assets, click to choose' });
     }
     if (node.kind === 'aggregate') {
       if (node.foldedBy === 'width') {
         return t`Too many to draw`;
       }
-      return canExpand ? t`Click to expand` : t`Beyond the depth`;
+      return canExpand ? t`Click for one more level` : t`Beyond the depth`;
     }
     return node.asset === null ? '' : getAssetCategoryLabel(node.asset.categoryId);
   };
 
-  const paintLabels = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number): void => {
+  /** A node a filter fades paints no caption, unless it is the one selected, hovered or marked. */
+  const hasCaption = (node: DependencyGraphNode, hoveredNodeId: string | null): boolean =>
+    fadedIds?.has(node.id) !== true || node.id === selectedId || node.id === hoveredNodeId || node.id === markedNodeId;
+
+  /** Centred on the node, so as tall above it as its caption and criticality pill run under it, which also covers the pins over it. */
+  const nodeBox = (node: DependencyGraphNode): { halfWidth: number, halfHeight: number } => {
+    const reach = nodeReach(node, markedNodeId);
+    const caption = hasCaption(node, null) ? captionBoxFromTop(nodeName(node), nodeTypeLabel(node)) : null;
+    if (caption === null) {
+      return { halfWidth: reach, halfHeight: reach };
+    }
+    const pill = drawsCriticality && node.asset !== null ? CRITICALITY_PILL_GAP + CRITICALITY_PILL_HEIGHT : 0;
+    return {
+      halfWidth: Math.max(reach, caption.halfWidth),
+      halfHeight: reach + LABEL_OFFSET + caption.y + caption.halfHeight + pill,
+    };
+  };
+
+  const paintLabels = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number, labels: LabelDetail): void => {
     const selected = selectedId === node.id;
+    if (!labels.names && !selected && node.id !== markedNodeId) {
+      return;
+    }
     const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
     const top = y + nodeReach(node, markedNodeId) + LABEL_OFFSET;
     const typeTop = paintNodeCaption(ctx, x, top, unit, {
@@ -413,7 +551,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       weight: selected || node.id === markedNodeId ? '600' : '500',
       nameInk: selected ? palette.surface : palette.label,
       highlight: selected ? palette.accent : null,
-      type: nodeTypeLabel(node),
+      type: labels.types ? nodeTypeLabel(node) : '',
       typeInk: node.kind === 'group' || (node.kind === 'aggregate' && expandsOnClick(node)) ? palette.accent : palette.glyph,
     });
     if (typeTop !== null && drawsCriticality && node.asset !== null) {
@@ -512,12 +650,49 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
   };
 
-  const paintNode = (node: PlacedNode<DependencyGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  /** Top right, mirroring the finding pills, in the accent a fold is drawn in. */
+  const paintHiddenBubble = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number): void => {
+    const count = hiddenCounts?.get(node.id) ?? 0;
+    if (count === 0) {
+      return;
+    }
+    const screenPx = 1 / globalScale;
+    const pillHeight = FINDING_PILL_HEIGHT_PX * screenPx;
+    const label = hiddenCountLabel(count);
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `700 ${FINDING_PILL_TEXT_PX * screenPx}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const width = Math.max(FINDING_PILL_MIN_WIDTH_PX * screenPx, ctx.measureText(label).width + FINDING_PILL_PADDING_PX * 2 * screenPx);
+    const left = x + FINDING_PILL_INSET_X;
+    const top = y - FINDING_PILL_TOP;
+    ctx.beginPath();
+    ctx.roundRect(left, top, width, pillHeight, pillHeight / 2);
+    ctx.fillStyle = palette.surface;
+    ctx.fill();
+    ctx.lineWidth = 1.5 * screenPx;
+    ctx.strokeStyle = palette.accent;
+    ctx.stroke();
+    ctx.fillStyle = palette.accent;
+    ctx.fillText(label, left + width / 2, top + pillHeight / 2);
+  };
+
+  const paintNode = (
+    node: PlacedNode<DependencyGraphNode>,
+    ctx: CanvasRenderingContext2D,
+    globalScale: number,
+    hoveredNodeId: string | null,
+    labels: LabelDetail,
+  ): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedId === node.id;
     ctx.save();
-    ctx.globalAlpha = focus === null ? 1 : ringAlpha(focus.nodeRings.get(node.id));
+    if (focus === null) {
+      ctx.globalAlpha *= isLitBeside(neighbours, hoveredNodeId, node.id) ? 1 : ringAlpha(undefined);
+    } else {
+      ctx.globalAlpha *= ringAlpha(focus.nodeRings.get(node.id));
+    }
 
     if (node.kind === 'primary') {
       if (selected) {
@@ -581,15 +756,25 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       paintFindingPills(node, ctx, x, y, globalScale);
     }
 
-    paintLabels(node, ctx, x, y, globalScale);
+    paintHiddenBubble(node, ctx, x, y, globalScale);
+    if (hasCaption(node, hoveredNodeId)) {
+      paintLabels(node, ctx, x, y, globalScale, node.id === hoveredNodeId ? { names: true, types: true } : labels);
+    }
     ctx.restore();
   };
 
-  /** With nothing selected, the pointer on a node brings out its own links and fades the rest. */
-  const paintLink = (edge: DrawnEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
+  /** With nothing selected, a node whose card is open keeps its own links lit and fades the rest. */
+  const paintLink = (
+    edge: DrawnEdge,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    _globalScale: number,
+    hoveredNodeId: string | null,
+    route?: LinkRoute,
+  ): void => {
     const mutual = isMutualEdge(edge);
     const hovering = focus === null && hoveredNodeId !== null;
-    const hoverRing = edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 1 : undefined;
+    const hoverRing = touches(edge, hoveredNodeId) ? 1 : undefined;
     const ring = focus === null ? (hovering ? hoverRing : undefined) : edgeRing(focus, edge);
     const headed = isDirectedEdge(edge, grammar ?? 'dependencies');
     const line = headed ? lineOf(curve, edge) : curve;
@@ -598,7 +783,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const unknownStrength = betweenPrimaryAssets && isUnknownStrengthEdge(edge);
 
     ctx.save();
-    ctx.globalAlpha = (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
+    ctx.globalAlpha *= (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
     ctx.strokeStyle = undeclared ? palette.glyph : unknownStrength ? palette.unknownStrength : betweenPrimaryAssets ? palette.primaryEdge : palette.edge;
     ctx.fillStyle = ctx.strokeStyle;
     if (selectedEdge?.id === edge.id) {
@@ -606,19 +791,26 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     } else {
       ctx.lineWidth = (ring === undefined ? LINK_WIDTH : FOCUSED_LINK_WIDTH) * (betweenPrimaryAssets ? PRIMARY_LINK_WIDTH_FACTOR : 1);
     }
-    if (undeclared || unknownStrength) {
+    if (undeclared || unknownStrength || route?.closesLoop === true) {
       ctx.setLineDash([5, 4]);
     }
-    ctx.beginPath();
-    ctx.moveTo(line.start.x, line.start.y);
-    ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    const segments = route?.segments ?? [curve];
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    if (route === undefined) {
+      ctx.beginPath();
+      ctx.moveTo(line.start.x, line.start.y);
+      ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    } else {
+      traceRoute(ctx, segments, headed ? ARROW_LENGTH : 0, headed && mutual ? ARROW_LENGTH : 0);
+    }
     ctx.stroke();
     ctx.setLineDash([]);
     if (headed) {
-      paintArrowHead(ctx, curve.start, startTangent(curve));
+      paintArrowHead(ctx, first.start, startTangent(first));
     }
     if (mutual) {
-      paintArrowHead(ctx, curve.end, endTangent(curve));
+      paintArrowHead(ctx, last.end, endTangent(last));
     }
     ctx.restore();
   };
@@ -675,8 +867,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   };
 
   /**
-   * After the nodes, so a pill sits over the label under it. A pill touching one already placed is
-   * left out, since a pill half under another names neither, and the selected link's goes first.
+   * After the nodes. A pill touching one already placed, a node or its caption is left out, since a
+   * pill half over another names neither. The selected link's is always kept; the hovered node's claim
+   * their room before the rest under the same rule, since a hub's would pile up on each other.
    */
   const paintPills = (
     ctx: CanvasRenderingContext2D,
@@ -684,13 +877,23 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     view: ColumnGraphView<DependencyGraphNode, DrawnEdge>,
   ): Array<ColumnGraphLinkTarget> => {
     const screenPx = 1 / globalScale;
+    const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+    const nodeBoxes = view.nodes.flatMap((node): Array<Box> => {
+      const x = node.x ?? 0;
+      const y = node.y ?? 0;
+      const reach = nodeReach(node, markedNodeId);
+      const weight = selectedId === node.id || node.id === markedNodeId ? '600' : '500';
+      const caption = nodeCaptionBox(ctx, x, y + reach + LABEL_OFFSET, unit, { name: nodeName(node), weight, type: nodeTypeLabel(node) });
+      return [{ x, y, halfWidth: reach, halfHeight: reach }, caption];
+    });
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
     ctx.font = `500 ${PILL_TEXT_PX * screenPx}px sans-serif`;
+    const isHovered = (edge: DrawnEdge): boolean => view.hoveredNodeId !== null && (edge.source === view.hoveredNodeId || edge.target === view.hoveredNodeId);
     const pills: Array<ColumnGraphLinkTarget & { edge: DrawnEdge, content: PillContent | null }> = [];
     for (const { link: edge, curve } of view.links) {
       const content = pillContent(edge, nodesById);
       const mutual = isMutualEdge(edge);
-      if (curve === null || (content === null && !mutual)) {
+      if (curve === null || (content === null && !mutual) || view.isFaded(edge.id)) {
         continue;
       }
       const middle = curveMidpoint(lineOf(curve, edge));
@@ -701,24 +904,29 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
           halfWidth: (pillContentWidth(ctx, content, screenPx) + PILL_PADDING_PX * 2 * screenPx) / 2,
           halfHeight: (PILL_HEIGHT_PX * screenPx) / 2,
         };
-      const entry = { linkId: edge.id, box, edge, content };
-      if (selectedEdge?.id === edge.id) {
-        pills.unshift(entry);
-      } else {
-        pills.push(entry);
-      }
+      pills.push({ linkId: edge.id, box, edge, content });
     }
+    const rank = (edge: DrawnEdge): number => (selectedEdge?.id === edge.id ? 0 : isHovered(edge) ? 1 : 2);
+    pills.sort((first, second) => rank(first.edge) - rank(second.edge));
     const margin = (PILL_GAP_PX / 2) * screenPx;
-    const placed = boxesClearOfEachOther(pills.map((pill) => ({
-      pill,
-      box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
-    }))).map(({ pill }) => pill);
+    const placed = boxesClearOf(
+      pills.map((pill) => ({
+        pill,
+        box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
+      })),
+      nodeBoxes,
+      ({ pill }) => selectedEdge?.id === pill.edge.id,
+    ).map(({ pill }) => pill);
 
     for (const { edge, box, content } of placed) {
       const selected = selectedEdge?.id === edge.id;
       const unknown = edge.links[0].roles?.every((role) => role === 'unknown') ?? false;
       ctx.save();
-      ctx.globalAlpha = focus === null ? 1 : ringAlpha(edgeRing(focus, edge));
+      if (focus === null) {
+        ctx.globalAlpha = touches(edge, view.hoveredNodeId) ? 1 : ringAlpha(undefined);
+      } else {
+        ctx.globalAlpha = ringAlpha(edgeRing(focus, edge));
+      }
       ctx.beginPath();
       if (content === null) {
         ctx.arc(box.x, box.y, box.halfWidth, 0, Math.PI * 2);
@@ -776,6 +984,51 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     onSelect(selectedEdge?.id === edge.id ? null : { kind: 'edge', id: edge.id });
   };
 
+  const nodeCard = (node: DependencyGraphNode): ReactNode => {
+    const hint = nodeHint?.(node);
+    const folded = hint === undefined || hint === null ? null : <div className="text-default-secondary">{hint}</div>;
+    if (node.kind === 'group') {
+      return (
+        <div className="flex flex-col gap-2">
+          {groupCard(node, groupedNodes ?? model.nodes)}
+          {folded}
+        </div>
+      );
+    }
+    const subtitle = node.kind === 'asset' ? t`Supporting asset` : nodeTypeLabel(node);
+    return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} facts={nodeCardFacts(node, model)}>{folded}</GraphNodeCard>;
+  };
+  const linkDrawing: ColumnGraphLinkDrawing<DependencyGraphNode> | undefined = onDrawDependency === undefined || drawsCriticality
+    ? undefined
+    : {
+      canStartAt: canDrawDependencyAt,
+      canEndAt: (_from, to) => canDrawDependencyAt(to),
+      onDraw: onDrawDependency,
+      editLabel: t`Draw dependencies`,
+      editHint: t`Drag from an asset to what it depends on`,
+    };
+
+  /** The two assets picked, the first depending on the second, which the form can swap. */
+  const selectionActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    if (linkDrawing === undefined) {
+      return [];
+    }
+    const ends = nodeIds.map((id) => nodesById.get(id));
+    const [from, to] = ends;
+    const declares = ends.length === 2 && from !== undefined && to !== undefined && canDrawDependencyAt(from) && canDrawDependencyAt(to);
+    return [{
+      id: 'declare-dependency',
+      label: t`Declare a dependency`,
+      icon: <PencilLine className="size-4" />,
+      onSelect: () => {
+        if (declares) {
+          linkDrawing.onDraw(from.id, to.id);
+        }
+      },
+      ...(declares ? {} : { disabledReason: t`Select exactly two assets` }),
+    }];
+  };
+
   return (
     <ColumnGraph
       nodes={model.nodes}
@@ -783,40 +1036,76 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       signature={graphSignature(model)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
+      layout={layout ?? 'free'}
       nodeReach={(node) => nodeReach(node, markedNodeId)}
+      nodeBox={nodeBox}
+      nodeName={nodeName}
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={paintPills}
       isSelectableLink={isSelectableEdge}
+      fadedIds={fadedIds}
       onNodeClick={activate}
+      onNodeDoubleClick={onExpandNode === undefined ? undefined : (node) => {
+        if ((hiddenCounts?.get(node.id) ?? 0) > 0) {
+          onExpandNode(node.id);
+        }
+      }}
       onLinkClick={activateEdge}
+      nodeCard={nodeCard}
+      nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
+      selection={{
+        current: selectedEdge === undefined ? (selectedId === null ? null : { kind: 'node', id: selectedId }) : { kind: 'link', id: selectedEdge.id },
+        labels: assetGraphSelectionLabels(),
+        isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
+        actions: selectionActions,
+        nodeType: (node) => {
+          const label = nodeTypeLabel(node);
+          return label === '' ? null : { id: node.kind === 'asset' && node.asset !== null ? node.asset.categoryId : node.kind, label };
+        },
+      }}
       fitSignal={fitSignal}
+      arrangement={arrangement}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       markedNodeId={markedNodeId}
       centreOnMarkedLabel={t`Centre on this asset`}
+      linkDrawing={linkDrawing}
+      holdPlacesSignal={holdPlacesSignal}
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
+      imageCaption={imageCaption}
       accessibleItems={(
         <>
-          {model.nodes.map((node) => (
-            <li key={node.id}>
-              <button
-                type="button"
-                aria-pressed={selectedId === node.id}
-                onClick={() => activate(node)}
-              >
-                {nodeSentence(node, model, grammar ?? 'dependencies')}
-              </button>
-            </li>
-          ))}
-          {edges.filter(isSelectableEdge).map((edge) => (
+          {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {
+            const hidden = hiddenCounts?.get(node.id) ?? 0;
+            const name = nodeName(node);
+            return (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  aria-pressed={selectedId === node.id}
+                  onClick={() => activate(node)}
+                  {...columnGraphNodeItem(node.id)}
+                >
+                  {nodeSentence(node, model, grammar ?? 'dependencies')}
+                </button>
+                {hidden > 0 && onExpandNode !== undefined && (
+                  <button type="button" onClick={() => onExpandNode(node.id)}>
+                    {plural(hidden, { one: `Expand ${name}: # neighbour not drawn`, other: `Expand ${name}: # neighbours not drawn` })}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+          {edges.filter((edge) => isSelectableEdge(edge) && fadedIds?.has(edge.id) !== true).map((edge) => (
             <li key={edge.id}>
               <button
                 type="button"
                 aria-pressed={selectedEdge?.id === edge.id}
                 onClick={() => activateEdge(edge)}
+                {...columnGraphLinkItem(edge.id)}
               >
                 {edgeSentence(edge, model)}
               </button>

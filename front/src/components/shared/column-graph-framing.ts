@@ -1,0 +1,131 @@
+import type { Box } from './column-graph-geometry';
+
+/** A rectangle over the canvas, in its own pixels from its top left corner. */
+export interface ScreenRect {
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+}
+
+/** A zoom, and the graph point shown at the centre of the canvas. */
+export interface Frame {
+  zoom: number,
+  x: number,
+  y: number,
+}
+
+interface Insets {
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+}
+
+export interface FrameOptions {
+  /** Screen pixels kept between the boxes and the edge of the room left to them. */
+  padding: number,
+  minZoom: number,
+  maxZoom: number,
+  /**
+   * Screen pixels one graph unit of a box's half size takes at a zoom: the zoom itself for ink drawn
+   * to scale, more past the zoom where a label stops shrinking.
+   */
+  boxScale: (zoom: number) => number,
+}
+
+const NO_INSETS: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
+const PANEL_GAP = 8;
+const SEARCH_STEPS = 30;
+
+/** A panel is cleared by keeping the drawing beside it, or above or below it. */
+const clearancesOf = (panel: ScreenRect, size: { width: number, height: number }): Array<Partial<Insets>> => {
+  const nearLeft = (panel.left + panel.right) / 2 < size.width / 2;
+  const nearTop = (panel.top + panel.bottom) / 2 < size.height / 2;
+  return [
+    nearLeft ? { left: panel.right + PANEL_GAP } : { right: size.width - panel.left + PANEL_GAP },
+    nearTop ? { top: panel.bottom + PANEL_GAP } : { bottom: size.height - panel.top + PANEL_GAP },
+  ];
+};
+
+const merge = (insets: Insets, extra: Partial<Insets>): Insets => ({
+  left: Math.max(insets.left, extra.left ?? 0),
+  top: Math.max(insets.top, extra.top ?? 0),
+  right: Math.max(insets.right, extra.right ?? 0),
+  bottom: Math.max(insets.bottom, extra.bottom ?? 0),
+});
+
+/** The screen extent of the boxes at `zoom`, about the graph origin. */
+const extentAt = (boxes: ReadonlyArray<Box>, zoom: number, scale: number): ScreenRect => {
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const box of boxes) {
+    left = Math.min(left, box.x * zoom - box.halfWidth * scale);
+    right = Math.max(right, box.x * zoom + box.halfWidth * scale);
+    top = Math.min(top, box.y * zoom - box.halfHeight * scale);
+    bottom = Math.max(bottom, box.y * zoom + box.halfHeight * scale);
+  }
+  return { left, top, right, bottom };
+};
+
+const frameWithin = (boxes: ReadonlyArray<Box>, size: { width: number, height: number }, insets: Insets, options: FrameOptions): Frame => {
+  const roomWidth = size.width - insets.left - insets.right - options.padding * 2;
+  const roomHeight = size.height - insets.top - insets.bottom - options.padding * 2;
+  const fits = (zoom: number): boolean => {
+    const extent = extentAt(boxes, zoom, options.boxScale(zoom));
+    return extent.right - extent.left <= roomWidth && extent.bottom - extent.top <= roomHeight;
+  };
+  let zoom = options.minZoom;
+  if (fits(options.maxZoom)) {
+    zoom = options.maxZoom;
+  } else if (fits(options.minZoom)) {
+    let low = options.minZoom;
+    let high = options.maxZoom;
+    for (let step = 0; step < SEARCH_STEPS; step += 1) {
+      const middle = (low + high) / 2;
+      if (fits(middle)) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    zoom = low;
+  }
+  const extent = extentAt(boxes, zoom, options.boxScale(zoom));
+  return {
+    zoom,
+    x: ((extent.left + extent.right) / 2 - (insets.left - insets.right) / 2) / zoom,
+    y: ((extent.top + extent.bottom) / 2 - (insets.top - insets.bottom) / 2) / zoom,
+  };
+};
+
+/**
+ * The largest zoom, and its centre, that shows every box whole clear of the panels laid over the
+ * canvas. Each panel is cleared either beside it or above or below it, and the combination giving the
+ * largest zoom wins, so a wide drawing passes above a low toolbar and a tall one beside it. A
+ * combination leaving no room is never chosen, and a panel no combination clears is left out. `null`
+ * with no box.
+ */
+export const frameBoxes = (
+  boxes: ReadonlyArray<Box>,
+  size: { width: number, height: number },
+  panels: ReadonlyArray<ScreenRect>,
+  options: FrameOptions,
+): Frame | null => {
+  if (boxes.length === 0) {
+    return null;
+  }
+  const leavesRoom = (insets: Insets): boolean =>
+    size.width - insets.left - insets.right - options.padding * 2 > 0 && size.height - insets.top - insets.bottom - options.padding * 2 > 0;
+  const shown = panels.filter((panel) => panel.right > panel.left && panel.bottom > panel.top
+    && panel.right > 0 && panel.bottom > 0 && panel.left < size.width && panel.top < size.height);
+  const combinations = shown.reduce<Array<Insets>>((all, panel) => {
+    const cleared = all.flatMap((insets) => clearancesOf(panel, size).map((clearance) => merge(insets, clearance))).filter(leavesRoom);
+    return cleared.length > 0 ? cleared : all;
+  }, [NO_INSETS]);
+  return combinations
+    .map((insets) => frameWithin(boxes, size, insets, options))
+    .reduce((best, frame) => (frame.zoom > best.zoom ? frame : best));
+};

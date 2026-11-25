@@ -100,7 +100,7 @@ describe('visiblePrimaryAssets', () => {
 describe('mergeDependencyGraphs', () => {
   const asset = (id: string): DependencyGraphPayload['assets'][number] => ({
     id, name: id, derivedName: null, categoryId: 'host', criticality: 'medium', exposure: 'internal', ownerName: null, firstSeenAt: null, lastSeenAt: null,
-    postureScore: null, criticalFindingCount: 0, highFindingCount: 0,
+    postureScore: null, criticalFindingCount: 0, highFindingCount: 0, supportedPrimaryAssetCount: 0,
   });
   const link = (id: string, dependentId: string, providerId: string): DependencyGraphPayload['links'][number] => ({ id, dependentId, providerId, kind: 'depends_on', roles: null });
   const graph = (overrides: Partial<DependencyGraphPayload>): DependencyGraphPayload => ({ assets: [], links: [], truncated: [], hiddenAssetCount: 0, ...overrides });

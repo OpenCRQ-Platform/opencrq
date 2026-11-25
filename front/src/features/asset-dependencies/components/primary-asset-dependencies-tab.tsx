@@ -8,7 +8,10 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
+import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
+import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
@@ -16,7 +19,11 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
+import { setBlastThreshold } from '../blast-radius-threshold';
+import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
+import { useGraphArrangement } from '../use-graph-arrangement';
 import { LinkRoleFilter } from './link-role-filter';
+import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
 import { DownstreamImpactCard } from './downstream-impact-card';
 import { StrengthChip } from './primary-asset-graph-card';
@@ -37,20 +44,31 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const arrangement = useGraphArrangement('dependencies', primaryAssetId);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
+  // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
+  const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
+  const drawsChain = layout !== 'blast';
+  const setLayout = (next: DependencyGraphView): void => {
+    persistLayout(next);
+    if (next !== 'blast' && filters.failing.length > 0) {
+      setFilters({ failing: [] });
+    }
+  };
   const [manageOpen, setManageOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
     { primaryAssetId, depth },
-    { enabled: view === 'graph' },
+    { enabled: view === 'graph' && drawsChain },
   ));
   const { data: primaryLinkGraph, isError: isPrimaryLinkGraphError } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinkGraph.queryOptions(
     { primaryAssetId, depth },
-    { enabled: view === 'graph' },
+    { enabled: view === 'graph' && drawsChain },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
@@ -73,18 +91,20 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         return null;
       }
       const byRole = role === ANY_LINK_ROLE ? built : keepRole(built, primaryAssetId, role);
-      const byStrength = keepStrengths(byRole, primaryAssetId, new Set(hiddenStrengths));
-      return anchorColumns(keepDirection(byStrength, primaryAssetId, direction, depth), primaryAssetId, direction);
+      return anchorColumns(keepDirection(byRole, primaryAssetId, direction, depth), primaryAssetId, direction);
     },
-    [built, primaryAssetId, role, hiddenStrengths, direction, depth],
+    [built, primaryAssetId, role, direction, depth],
   );
+  const kept = model === null ? null : keepStrengths(model, primaryAssetId, new Set(hiddenStrengths));
   const strengthCounts = built === null ? null : primaryLinkStrengthCounts(built);
   const hasPrimaryLinks = strengthCounts !== null && Object.values(strengthCounts).some((count) => count > 0);
-  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => setFilters({
-    hiddenStrengths: hiddenStrengths.includes(strength)
+  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
+    const hidden = hiddenStrengths.includes(strength)
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
-      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate)),
-  });
+      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate));
+    setFilters({ hiddenStrengths: hidden });
+    setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !hidden.includes(candidate)));
+  };
   // eslint-disable-next-line no-restricted-syntax -- a new object each render would lay the graph out again.
   const grouping = useMemo(
     () => ({ anchorId: primaryAssetId, byRole: role === ANY_LINK_ROLE, expanded: expandedGroups, onExpandedChange: setExpandedGroups }),
@@ -101,7 +121,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && (
+        {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
+        {view === 'graph' && drawsChain && (
           <>
             <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />
             {(roleOptions?.length ?? 0) > 0 && (
@@ -128,7 +149,15 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           <DownstreamImpactCard assetId={primaryAssetId} organizationId={organizationId} />
         </>
       )}
-      {view === 'graph' && (isError || isPrimaryLinkGraphError) && (
+      {view === 'graph' && layout === 'blast' && (
+        <BlastRadiusCard
+          centreId={primaryAssetId}
+          organizationId={organizationId}
+          extraSourceIds={filters.failing}
+          onExtraSourceIdsChange={(failing) => setFilters({ failing })}
+        />
+      )}
+      {view === 'graph' && drawsChain && (isError || isPrimaryLinkGraphError) && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
@@ -141,7 +170,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           </div>
         </Paper>
       )}
-      {view === 'graph' && hasPrimaryLinks && (
+      {view === 'graph' && drawsChain && hasPrimaryLinks && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
           <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
@@ -157,14 +186,18 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           </div>
         </div>
       )}
-      {view === 'graph' && !isError && !isPrimaryLinkGraphError && (
+      {view === 'graph' && drawsChain && !isError && !isPrimaryLinkGraphError && (
         <DependencyGraphCard
+          layout={layout === 'layered' ? 'layered' : 'free'}
           grouping={grouping}
           model={model}
+          kept={kept}
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={primaryAssetId}
+          arrangement={arrangement}
           marksCurrentAsset={linksOtherPrimaryAssets}
+          declaresDependencies
           emptyState={(
             <>
               <p className="text-default-secondary">

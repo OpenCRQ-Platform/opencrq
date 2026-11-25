@@ -292,7 +292,6 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .assetDependencies.getSupportToSupportLinks(input.assetId)),
 
-  // eslint-disable-next-line app/no-unused-router-endpoint -- an import script writes these links by name; no screen calls it yet
   createPrimaryToPrimaryLinks: procedure
     .input(z.array(z.object({
       id: z.uuid(),

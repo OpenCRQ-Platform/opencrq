@@ -11,6 +11,7 @@ import type { AttributionReference } from './threat-overview-utils';
 import { Icon } from '@filigran/design-system';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOfEachOther, curveMidpoint, endTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -336,12 +337,14 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     return [];
   };
 
-  const nodeTooltip = (node: AttributionGraphNode): ReactNode => (node.kind === 'threat'
+  const nodeCard = (node: AttributionGraphNode): ReactNode => (node.kind === 'threat'
     ? (
-      <span className="flex items-center gap-1.5 whitespace-nowrap">
-        <Trans>Open its page</Trans>
-        <Icon name="arrow-up-right" size={16} />
-      </span>
+      <GraphNodeCard title={node.name} subtitle={threatEntityTypeLabel(node.entityType)} facts={[]}>
+        <span className="flex items-center gap-1.5 text-default-secondary">
+          <Trans>Open its page</Trans>
+          <Icon name="arrow-up-right" size={12} />
+        </span>
+      </GraphNodeCard>
     )
     : null);
 
@@ -386,7 +389,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       paintOverlay={paintOverlay}
       isInteractiveNode={(node) => !node.isCurrent}
       onNodeClick={activate}
-      nodeTooltip={nodeTooltip}
+      nodeCard={nodeCard}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={() => {

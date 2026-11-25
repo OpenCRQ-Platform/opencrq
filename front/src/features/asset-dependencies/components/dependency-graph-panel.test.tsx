@@ -56,6 +56,7 @@ const asset = (overrides: Partial<DependencyGraphPayloadAsset> = {}): Dependency
   postureScore: null,
   criticalFindingCount: 0,
   highFindingCount: 0,
+  supportedPrimaryAssetCount: 0,
   ...overrides,
 });
 

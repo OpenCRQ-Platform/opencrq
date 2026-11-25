@@ -1,3 +1,4 @@
+import { localTableStateCollection } from '../../stores';
 import { usePersistedTableStateField } from './use-persisted-table-state-field';
 
 interface UsePersistedViewResult<TView extends string> {
@@ -33,4 +34,15 @@ export const usePersistedView = <TView extends string>(
   const setView = (newView: TView): void => setRawView(newView);
 
   return { view, setView };
+};
+
+/** Writes the view `usePersistedView` reads under `tableId`, for a page that is not showing it yet. */
+export const persistView = (tableId: string, view: string): void => {
+  if (localTableStateCollection.has(tableId)) {
+    localTableStateCollection.update(tableId, (draft) => {
+      draft.view = view;
+    });
+    return;
+  }
+  localTableStateCollection.insert({ id: tableId, view });
 };

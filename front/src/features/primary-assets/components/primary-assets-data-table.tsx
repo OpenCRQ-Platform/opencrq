@@ -297,6 +297,8 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             onRequirementsLayerChange={(requirements) => setFilters({ requirements })}
             hiddenCriteria={filters.hiddenCriteria}
             onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
+            failingIds={filters.failing}
+            onFailingIdsChange={(failing) => setFilters({ failing })}
           />
         </div>
       ) : (

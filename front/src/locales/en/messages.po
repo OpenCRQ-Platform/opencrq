@@ -94,8 +94,8 @@ msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merg
 msgstr "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 
 #. placeholder {0}: node.hiddenProviderCount
-msgid "{0, plural, one {# asset, click to show it} other {# assets, click to show them}}"
-msgstr "{0, plural, one {# asset, click to show it} other {# assets, click to show them}}"
+msgid "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
+msgstr "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
 
 #. placeholder {0}: node.hiddenProviderCount
 #. placeholder {0}: organization.mappedAssetCount
@@ -146,7 +146,6 @@ msgstr "{0, plural, one {# line} other {# lines}}"
 
 #. placeholder {0}: entry.distance
 #. placeholder {0}: row.distance
-#. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# link} other {# links}}"
 
@@ -206,10 +205,16 @@ msgstr "{0, plural, one {# primary asset · sorted with the linked first} other 
 msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 msgstr "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 
+#. placeholder {0}: input.fallingCount
+msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
+msgstr "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
+
 #. placeholder {0}: atStake.length
 msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 msgstr "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 
+#. placeholder {0}: model.nodes.length
+#. placeholder {0}: node.asset.supportedPrimaryAssetCount
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
 msgstr "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -217,6 +222,11 @@ msgstr "{0, plural, one {# primary asset} other {# primary assets}}"
 #. placeholder {0}: totalCount - answeredCount
 msgid "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
+
+#. placeholder {0}: model.requirements.length
+#. placeholder {0}: requirements.length
+msgid "{0, plural, one {# requirement} other {# requirements}}"
+msgstr "{0, plural, one {# requirement} other {# requirements}}"
 
 #. placeholder {0}: scenarios.length
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -265,6 +275,14 @@ msgstr "{0, plural, one {# without any link, not drawn} other {# without any lin
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
+
+#. placeholder {0}: filters.depth
+msgid "{0, plural, one {Depth of # level} other {Depth of # levels}}"
+msgstr "{0, plural, one {Depth of # level} other {Depth of # levels}}"
+
+#. placeholder {0}: picked.length
+msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
+msgstr "{0, plural, one {Draw # asset} other {Draw # assets}}"
 
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -435,6 +453,12 @@ msgstr "{assetsWalked, plural, one {Whole estate (# asset)} other {Whole estate 
 msgid "{assignedCount} of {totalCount} assigned"
 msgstr "{assignedCount} of {totalCount} assigned"
 
+msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
+msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
+
+msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
+msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
+
 msgid "{band} ({rule})"
 msgstr "{band} ({rule})"
 
@@ -443,6 +467,12 @@ msgstr "{band}, given by the assigned user"
 
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
+
+msgid "{beyondDepth, plural, one {# more lies past the depth, which only one more level of the whole graph draws.} other {# more lie past the depth, which only one more level of the whole graph draws.}}"
+msgstr "{beyondDepth, plural, one {# more lies past the depth, which only one more level of the whole graph draws.} other {# more lie past the depth, which only one more level of the whole graph draws.}}"
+
+msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
+msgstr "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
 
 msgid "{brokenCount, plural, one {# broken} other {# broken}}"
 msgstr "{brokenCount, plural, one {# broken} other {# broken}}"
@@ -606,6 +636,9 @@ msgstr "{count, plural, one {# medium} other {# medium}}"
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# member} other {# members}}"
 
+msgid "{count, plural, one {# neighbour not drawn} other {# neighbours not drawn}}"
+msgstr "{count, plural, one {# neighbour not drawn} other {# neighbours not drawn}}"
+
 msgid "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 msgstr "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 
@@ -657,6 +690,9 @@ msgstr "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Show its control} other {Show its # controls}}"
 
+msgid "{count, plural, one {Takes down # primary asset if it fails, through {threshold} links} other {Takes down # primary assets if it fails, through {threshold} links}}"
+msgstr "{count, plural, one {Takes down # primary asset if it fails, through {threshold} links} other {Takes down # primary assets if it fails, through {threshold} links}}"
+
 msgid "{count, plural, one {View the # result} other {View the # results}}"
 msgstr "{count, plural, one {View the # result} other {View the # results}}"
 
@@ -677,6 +713,9 @@ msgstr "{count} items"
 
 msgid "{count} techniques"
 msgstr "{count} techniques"
+
+msgid "{critical} ({criticalLabel}), {important} ({importantLabel})"
+msgstr "{critical} ({criticalLabel}), {important} ({importantLabel})"
 
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
@@ -742,6 +781,12 @@ msgstr "{derivedName} today"
 
 msgid "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 msgstr "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
+
+msgid "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
+msgstr "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
+
+msgid "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
+msgstr "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
 
 msgid "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 msgstr "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
@@ -810,6 +855,8 @@ msgstr "{figure} · {verdict}"
 
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} moved with no input, model or estate change recorded between these runs"
+msgid "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
+msgstr "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -822,6 +869,9 @@ msgstr "{firstValue} and {secondValue}"
 
 msgid "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
 msgstr "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
+
+msgid "{folded, plural, one {# asset is folded next to it. Tick the types to draw, and the roles to keep to.} other {# assets are folded next to it. Tick the types to draw, and the roles to keep to.}}"
+msgstr "{folded, plural, one {# asset is folded next to it. Tick the types to draw, and the roles to keep to.} other {# assets are folded next to it. Tick the types to draw, and the roles to keep to.}}"
 
 msgid "{folded, plural, one {# other actor} other {# other actors}}"
 msgstr "{folded, plural, one {# other actor} other {# other actors}}"
@@ -893,14 +943,32 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
+msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
+msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
+
+msgid "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
+msgstr "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
+
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
+
+msgid "{hidden, plural, one {Expand {name}: # neighbour not drawn} other {Expand {name}: # neighbours not drawn}}"
+msgstr "{hidden, plural, one {Expand {name}: # neighbour not drawn} other {Expand {name}: # neighbours not drawn}}"
+
+msgid "{hiddenCount, plural, one {# hidden by the threshold} other {# hidden by the threshold}}"
+msgstr "{hiddenCount, plural, one {# hidden by the threshold} other {# hidden by the threshold}}"
 
 msgid "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
 msgstr "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
+
+msgid "{hiddenCount, plural, one {Show the hidden asset (#)} other {Show the hidden assets (#)}}"
+msgstr "{hiddenCount, plural, one {Show the hidden asset (#)} other {Show the hidden assets (#)}}"
+
+msgid "{hiddenCount, plural, one {Show the hidden element (#)} other {Show the hidden elements (#)}}"
+msgstr "{hiddenCount, plural, one {Show the hidden element (#)} other {Show the hidden elements (#)}}"
 
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, assigned to {other}, which gives it {band}."
@@ -941,6 +1009,9 @@ msgstr "{keptCount, plural, one {# primary asset linked} other {# primary assets
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} known exploited"
 
+msgid "{label} ({count})"
+msgstr "{label} ({count})"
+
 #. js-lingui-explicit-id
 msgid "{label} occupancy over the last 6 months"
 msgstr "{label} occupancy over the last 6 months"
@@ -967,6 +1038,9 @@ msgstr "{label}: {measured} measured"
 msgid "{label}: {valueLabel}"
 msgstr "{label}: {valueLabel}"
 
+msgid "{level} · takes down {count}"
+msgstr "{level} · takes down {count}"
+
 msgid "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 msgstr "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 
@@ -987,6 +1061,12 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
+
+msgid "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
+msgstr "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
+
+msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
+msgstr "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1069,6 +1149,9 @@ msgstr "{months, plural, one {# month} other {# months}}"
 
 msgid "{more, plural, one {# more} other {# more}}"
 msgstr "{more, plural, one {# more} other {# more}}"
+
+msgid "{more, plural, one {and # more} other {and # more}}"
+msgstr "{more, plural, one {and # more} other {and # more}}"
 
 msgid "{name} · {count} imported"
 msgstr "{name} · {count} imported"
@@ -1184,17 +1267,32 @@ msgstr "{name}: one notch lower"
 msgid "{name}: typed by hand, {likely} per year"
 msgstr "{name}: typed by hand, {likely} per year"
 
+msgid "{named} ({merged})"
+msgstr "{named} ({merged})"
+
 msgid "{named} and {remaining} more"
 msgstr "{named} and {remaining} more"
 
 msgid "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
 msgstr "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
 
+msgid "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
+msgstr "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
+
+msgid "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
+msgstr "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
+
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 
 msgid "{notCovered, plural, one {{covering} + # not covered} other {{covering} + # not covered}}"
 msgstr "{notCovered, plural, one {{covering} + # not covered} other {{covering} + # not covered}}"
+
+msgid "{notDrawn}: {line}. Double-click, or Choose what to expand in its menu."
+msgstr "{notDrawn}: {line}. Double-click, or Choose what to expand in its menu."
+
+msgid "{notDrawn}. Double-click, or Choose what to expand in its menu."
+msgstr "{notDrawn}. Double-click, or Choose what to expand in its menu."
 
 #. js-lingui-explicit-id
 msgid "{noToleranceCount, plural, one {# scenario with no tolerance, in {scopeName}} other {# scenarios with no tolerance, all in {scopeName}}}"
@@ -1255,6 +1353,9 @@ msgstr "{ownThreats, plural, one {Its # threat is removed from this tenant, and 
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 
+msgid "{partner} also needs it"
+msgstr "{partner} also needs it"
+
 msgid "{peakPct}% seasonal peak"
 msgstr "{peakPct}% seasonal peak"
 
@@ -1283,6 +1384,9 @@ msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your ri
 msgid "{primaryAssetName} depends on nothing declared."
 msgstr "{primaryAssetName} depends on nothing declared."
 
+msgid "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
+msgstr "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
+
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
 
@@ -1298,6 +1402,9 @@ msgstr "{probability} today"
 
 msgid "{probability} without the build work"
 msgstr "{probability} without the build work"
+
+msgid "{provider} supports {dependent}"
+msgstr "{provider} supports {dependent}"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -1331,6 +1438,9 @@ msgstr "{reach} · {distance}, weakest {weakest}"
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 
+msgid "{reachedFailingCount, plural, one {# failing asset is also reached by another one: it counts as failing, not as fallen.} other {# failing assets are also reached by another one: they count as failing, not as fallen.}}"
+msgstr "{reachedFailingCount, plural, one {# failing asset is also reached by another one: it counts as failing, not as fallen.} other {# failing assets are also reached by another one: they count as failing, not as fallen.}}"
+
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 
@@ -1353,6 +1463,9 @@ msgstr "{requirement} covers {asset}: {targeting}."
 msgid "{requirement}, owed to {party}"
 msgstr "{requirement}, owed to {party}"
 
+msgid "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
+msgstr "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
+
 msgid "{requirementCount, plural, one {# requirement} other {# requirements}}"
 msgstr "{requirementCount, plural, one {# requirement} other {# requirements}}"
 
@@ -1364,6 +1477,9 @@ msgstr "{rest, plural, one {and # more} other {and # more}}"
 
 msgid "{result} · {hosts}"
 msgstr "{result} · {hosts}"
+
+msgid "{ring, plural, one {# link} other {# links}}"
+msgstr "{ring, plural, one {# link} other {# links}}"
 
 msgid "{rounded, plural, one {# day} other {# days}}"
 msgstr "{rounded, plural, one {# day} other {# days}}"
@@ -1485,6 +1601,9 @@ msgstr "{supporting} supports {supported}"
 msgid "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgstr "{supportingAssetName} is not part of the risk scope {scopeName}."
 
+msgid "{supportingAssetName} supports no primary asset: its outage stops none."
+msgstr "{supportingAssetName} supports no primary asset: its outage stops none."
+
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 
@@ -1540,6 +1659,12 @@ msgstr "{threatName} targets the {name} sector."
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 
+msgid "{total, plural, one {{selectedCount} of # asset selected} other {{selectedCount} of # assets selected}}"
+msgstr "{total, plural, one {{selectedCount} of # asset selected} other {{selectedCount} of # assets selected}}"
+
+msgid "{total, plural, one {{selectedCount} of # element selected} other {{selectedCount} of # elements selected}}"
+msgstr "{total, plural, one {{selectedCount} of # element selected} other {{selectedCount} of # elements selected}}"
+
 msgid "{total, plural, one {# applicable} other {# applicable}}"
 msgstr "{total, plural, one {# applicable} other {# applicable}}"
 
@@ -1584,6 +1709,9 @@ msgstr "{totalLabel}: {actorsLabel}, {intrusionSetsLabel}, {campaignsLabel}"
 
 msgid "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
 msgstr "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
+
+msgid "{types}. Roles: {roles}"
+msgstr "{types}. Roles: {roles}"
 
 #. js-lingui-explicit-id
 msgid "{unansweredCount} of {totalCount} kinds"
@@ -1637,6 +1765,9 @@ msgstr "{value}, which matches your risk scope's country"
 
 msgid "{value}, which matches your risk scope's sector"
 msgstr "{value}, which matches your risk scope's sector"
+
+msgid "{whicheverCount, plural, one {# of them would fall even if only one of the failing assets stopped.} other {# of them would fall even if only one of the failing assets stopped.}}"
+msgstr "{whicheverCount, plural, one {# of them would fall even if only one of the failing assets stopped.} other {# of them would fall even if only one of the failing assets stopped.}}"
 
 #. js-lingui-explicit-id
 msgid "{withinCount} within tolerance"
@@ -1994,6 +2125,21 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 
+msgid "A loop: {partner} also needs it"
+msgstr "A loop: {partner} also needs it"
+
+msgid "A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgstr "A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+
+msgid "a loop: a failing asset, or an asset on its path, also needs it"
+msgstr "a loop: a failing asset, or an asset on its path, also needs it"
+
+msgid "A loop: it also needs {needed}, which its outage takes down"
+msgstr "A loop: it also needs {needed}, which its outage takes down"
+
+msgid "A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same."
+msgstr "A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 
@@ -2214,6 +2360,9 @@ msgstr "Access relation graph"
 msgid "Access relations"
 msgstr "Access relations"
 
+msgid "Access relations of {name}"
+msgstr "Access relations of {name}"
+
 msgid "Access to the platform administration section."
 msgstr "Access to the platform administration section."
 
@@ -2249,6 +2398,12 @@ msgstr "Action CISA requires"
 
 msgid "Actions"
 msgstr "Actions"
+
+msgid "Actions on {menuName}"
+msgstr "Actions on {menuName}"
+
+msgid "Actions on the link"
+msgstr "Actions on the link"
 
 msgid "Active"
 msgstr "Active"
@@ -2317,6 +2472,9 @@ msgstr "Add a budget line"
 msgid "Add a control"
 msgstr "Add a control"
 
+msgid "Add a failing asset"
+msgstr "Add a failing asset"
+
 msgid "Add a line"
 msgstr "Add a line"
 
@@ -2355,6 +2513,9 @@ msgstr "Add to a treatment plan"
 
 msgid "Add to plan"
 msgstr "Add to plan"
+
+msgid "Add to the selection"
+msgstr "Add to the selection"
 
 msgid "Add your comments here..."
 msgstr "Add your comments here..."
@@ -2585,6 +2746,12 @@ msgstr "Also booked once a day, even when nothing changed."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
+
+msgid "Also needs {needed}"
+msgstr "Also needs {needed}"
+
+msgid "also needs an asset its outage takes down: a loop"
+msgstr "also needs an asset its outage takes down: a loop"
 
 msgid "amortized {percent}"
 msgstr "amortized {percent}"
@@ -2872,6 +3039,9 @@ msgstr "Are you sure you want to delete this dependency? This action cannot be u
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange in columns"
+msgstr "Arrange in columns"
+
 msgid "Artificial intelligence"
 msgstr "Artificial intelligence"
 
@@ -3020,6 +3190,9 @@ msgstr "Assets removed"
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
+msgid "Assets that can fail"
+msgstr "Assets that can fail"
+
 msgid "Assets to sync"
 msgstr "Assets to sync"
 
@@ -3104,6 +3277,18 @@ msgstr "At most {max} characters"
 
 msgid "At most ten years"
 msgstr "At most ten years"
+
+msgid "At stake"
+msgstr "At stake"
+
+msgid "At stake, and broken by a scenario of the scope"
+msgstr "At stake, and broken by a scenario of the scope"
+
+msgid "At stake: this outage would put it at risk. Broken: a risk scenario of the scope breaks it today, outage or not."
+msgstr "At stake: this outage would put it at risk. Broken: a risk scenario of the scope breaks it today, outage or not."
+
+msgid "At stake: this outage would put it at risk. It is not broken: no risk scenario of the scope breaks it today."
+msgstr "At stake: this outage would put it at risk. It is not broken: no risk scenario of the scope breaks it today."
 
 msgid "At the fiscal year end"
 msgstr "At the fiscal year end"
@@ -3413,11 +3598,26 @@ msgstr "Between 1 and {maxYears} whole years, or empty for the full spend."
 msgid "Between primary assets"
 msgstr "Between primary assets"
 
+msgid "Between primary assets: {strength}"
+msgstr "Between primary assets: {strength}"
+
+msgid "Between supporting assets"
+msgstr "Between supporting assets"
+
 msgid "Beyond the depth"
 msgstr "Beyond the depth"
 
+msgid "Bigger: more primary assets fall if it fails, through {links} links"
+msgstr "Bigger: more primary assets fall if it fails, through {links} links"
+
 msgid "Bind a service account with Configure."
 msgstr "Bind a service account with Configure."
+
+msgid "Blast radius centred on <0>{centreName}</0>"
+msgstr "Blast radius centred on <0>{centreName}</0>"
+
+msgid "Blast radius of {sourceNames}"
+msgstr "Blast radius of {sourceNames}"
 
 msgid "Blocked before the objective"
 msgstr "Blocked before the objective"
@@ -3453,6 +3653,9 @@ msgstr "Breaks"
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
 
+msgid "Bring back {label}"
+msgstr "Bring back {label}"
+
 msgid "Broad"
 msgstr "Broad"
 
@@ -3480,6 +3683,12 @@ msgstr "Broken by at least one scenario"
 
 msgid "Broken by at least one scenario of the risk scope"
 msgstr "Broken by at least one scenario of the risk scope"
+
+msgid "Broken by no scenario"
+msgstr "Broken by no scenario"
+
+msgid "Broken: a risk scenario of the scope breaks it today, outage or not. At stake: this outage would also put it at risk."
+msgstr "Broken: a risk scenario of the scope breaks it today, outage or not. At stake: this outage would also put it at risk."
 
 msgid "Brought back within tolerance by the build work"
 msgstr "Brought back within tolerance by the build work"
@@ -3702,11 +3911,20 @@ msgstr "Category TTPs"
 msgid "Category: except {categoryLabel}"
 msgstr "Category: except {categoryLabel}"
 
+msgid "Centre on the failing asset"
+msgstr "Centre on the failing asset"
+
+msgid "Centre on the requirement"
+msgstr "Centre on the requirement"
+
 msgid "Centre on this asset"
 msgstr "Centre on this asset"
 
 msgid "Centre on this threat"
 msgstr "Centre on this threat"
+
+msgid "Centre the blast radius here"
+msgstr "Centre the blast radius here"
 
 msgid "certificate services"
 msgstr "certificate services"
@@ -3756,11 +3974,20 @@ msgstr "Check that XTM_ONE__URL points to XTM One and that its version is compat
 msgid "Checking"
 msgstr "Checking"
 
+msgid "Choose a failing asset"
+msgstr "Choose a failing asset"
+
 msgid "Choose a plan, or create a new one."
 msgstr "Choose a plan, or create a new one."
 
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choose a primary asset to see the assets this rule links."
+
+msgid "Choose a strength"
+msgstr "Choose a strength"
+
+msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
+msgstr "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 
 msgid "Choose at least one loss driver"
 msgstr "Choose at least one loss driver"
@@ -3768,11 +3995,17 @@ msgstr "Choose at least one loss driver"
 msgid "Choose at least one primary asset or business resource"
 msgstr "Choose at least one primary asset or business resource"
 
+msgid "Choose at least one role"
+msgstr "Choose at least one role"
+
 msgid "Choose the controls"
 msgstr "Choose the controls"
 
 msgid "Choose the primary asset the rule links to"
 msgstr "Choose the primary asset the rule links to"
+
+msgid "Choose what to expand…"
+msgstr "Choose what to expand…"
 
 msgid "Chronology"
 msgstr "Chronology"
@@ -3852,11 +4085,17 @@ msgstr "Clear the search"
 msgid "Clear the selection"
 msgstr "Clear the selection"
 
+msgid "Clear the selection, then leave full screen"
+msgstr "Clear the selection, then leave full screen"
+
 msgid "Clear the technique filter"
 msgstr "Clear the technique filter"
 
 msgid "Clearing {perWeekLabel} / week"
 msgstr "Clearing {perWeekLabel} / week"
+
+msgid "Click for one more level"
+msgstr "Click for one more level"
 
 msgid "Click for the calculation"
 msgstr "Click for the calculation"
@@ -4265,6 +4504,9 @@ msgstr "Copy the instance identifier"
 msgid "Copy the invitation link"
 msgstr "Copy the invitation link"
 
+msgid "Copy the name"
+msgstr "Copy the name"
+
 msgid "Copy the payload"
 msgstr "Copy the payload"
 
@@ -4416,6 +4658,10 @@ msgstr "Coverage says how much of the concerned perimeter the control is deploye
 msgid "Covered"
 msgstr "Covered"
 
+msgctxt "a primary asset the requirement covers"
+msgid "Covered"
+msgstr "Covered"
+
 msgid "Covered · confirmed by the tests"
 msgstr "Covered · confirmed by the tests"
 
@@ -4424,6 +4670,9 @@ msgstr "Covered · lowered by the tests"
 
 msgid "Covered by controls"
 msgstr "Covered by controls"
+
+msgid "Covered by the requirement"
+msgstr "Covered by the requirement"
 
 msgid "covers"
 msgstr "covers"
@@ -4521,6 +4770,9 @@ msgstr "Creditable here"
 msgid "credited at {credit} of it"
 msgstr "credited at {credit} of it"
 
+msgid "Criteria"
+msgstr "Criteria"
+
 msgid "Criteria crossed"
 msgstr "Criteria crossed"
 
@@ -4603,6 +4855,9 @@ msgstr "CRQ Indicators"
 
 msgid "CTEM Command Center"
 msgstr "CTEM Command Center"
+
+msgid "Ctrl"
+msgstr "Ctrl"
 
 msgid "Ctrl or Cmd and the wheel zoom the graph"
 msgstr "Ctrl or Cmd and the wheel zoom the graph"
@@ -4709,6 +4964,9 @@ msgstr "Dashboard unavailable"
 msgid "Dashboards"
 msgstr "Dashboards"
 
+msgid "dashed: not declared, or strength unknown"
+msgstr "dashed: not declared, or strength unknown"
+
 msgid "Data"
 msgstr "Data"
 
@@ -4756,6 +5014,9 @@ msgstr "Declare"
 
 msgid "Declare a control on the {categoryLabel} family"
 msgstr "Declare a control on the {categoryLabel} family"
+
+msgid "Declare a dependency"
+msgstr "Declare a dependency"
 
 msgid "Declare on {control}"
 msgstr "Declare on {control}"
@@ -4939,6 +5200,9 @@ msgstr "Delivers threat actors"
 msgid "Department"
 msgstr "Department"
 
+msgid "Depend on it"
+msgstr "Depend on it"
+
 msgid "Depended on by"
 msgstr "Depended on by"
 
@@ -4948,8 +5212,20 @@ msgstr "Depended on by {named}"
 msgid "Dependencies"
 msgstr "Dependencies"
 
+msgid "Dependencies behind {requirementName}"
+msgstr "Dependencies behind {requirementName}"
+
+msgid "Dependencies between primary assets"
+msgstr "Dependencies between primary assets"
+
+msgid "Dependencies of {name}"
+msgstr "Dependencies of {name}"
+
 msgid "Dependency between primary assets"
 msgstr "Dependency between primary assets"
+
+msgid "Dependency declared successfully."
+msgstr "Dependency declared successfully."
 
 msgid "Dependency deleted successfully."
 msgstr "Dependency deleted successfully."
@@ -5048,6 +5324,9 @@ msgstr "Destructive attack"
 msgid "Details"
 msgstr "Details"
 
+msgid "Details on hover"
+msgstr "Details on hover"
+
 msgid "Detect"
 msgstr "Detect"
 
@@ -5116,6 +5395,9 @@ msgstr "Diminishing returns factor (γ)"
 
 msgid "Direct"
 msgstr "Direct"
+
+msgid "Direct support"
+msgstr "Direct support"
 
 msgid "Directly"
 msgstr "Directly"
@@ -5186,6 +5468,9 @@ msgstr "DORA"
 msgid "Dormant"
 msgstr "Dormant"
 
+msgid "Dots: which failing assets reach it; a white outline: reached whichever fails"
+msgstr "Dots: which failing assets reach it; a white outline: reached whichever fails"
+
 msgid "doubtful (20)"
 msgstr "doubtful (20)"
 
@@ -5198,6 +5483,15 @@ msgstr "Downtime not permitted"
 msgid "Draft"
 msgstr "Draft"
 
+msgid "Drag a node to pin it"
+msgstr "Drag a node to pin it"
+
+msgid "Drag a node to pin it for everyone"
+msgstr "Drag a node to pin it for everyone"
+
+msgid "Drag from an asset to what it depends on"
+msgstr "Drag from an asset to what it depends on"
+
 msgid "Drata"
 msgstr "Drata"
 
@@ -5209,6 +5503,12 @@ msgstr "Drata evidence"
 
 msgid "Drata maps no control to this requirement."
 msgstr "Drata maps no control to this requirement."
+
+msgid "Draw dependencies"
+msgstr "Draw dependencies"
+
+msgid "Draw one more level"
+msgstr "Draw one more level"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
@@ -5580,6 +5880,9 @@ msgstr "Errors"
 msgid "Errors of {runName}"
 msgstr "Errors of {runName}"
 
+msgid "Esc"
+msgstr "Esc"
+
 msgid "Espionage"
 msgstr "Espionage"
 
@@ -5677,8 +5980,14 @@ msgstr "Every input is filled in and reflected by the latest simulation."
 msgid "Every member of the tenant sees what the connector reads in OpenCTI, whatever their own rights there."
 msgstr "Every member of the tenant sees what the connector reads in OpenCTI, whatever their own rights there."
 
+msgid "Every neighbour is drawn"
+msgstr "Every neighbour is drawn"
+
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
+
+msgid "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
+msgstr "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
 
 msgid "Every primary asset carrying one of them"
 msgstr "Every primary asset carrying one of them"
@@ -5742,6 +6051,9 @@ msgstr "Except"
 
 msgid "Expand"
 msgstr "Expand"
+
+msgid "Expand {name}"
+msgstr "Expand {name}"
 
 msgid "Expand all"
 msgstr "Expand all"
@@ -5830,6 +6142,8 @@ msgstr "Export failed"
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposed"
+msgid "Export as image"
+msgstr "Export as image"
 
 msgid "Exposed assets"
 msgstr "Exposed assets"
@@ -5879,6 +6193,9 @@ msgstr "Extortion payment will be recorded as zero across the board, rather than
 msgid "F · Funds and IP"
 msgstr "F · Funds and IP"
 
+msgid "Fade {label}"
+msgstr "Fade {label}"
+
 msgid "Faded: directly linked, outside the filters."
 msgstr "Faded: directly linked, outside the filters."
 
@@ -5900,11 +6217,35 @@ msgstr "Failed to load the dependency graph"
 msgid "Failing"
 msgstr "Failing"
 
+msgid "Failing asset"
+msgstr "Failing asset"
+
+msgid "Failing assets"
+msgstr "Failing assets"
+
+msgid "faint: a minor dependency"
+msgstr "faint: a minor dependency"
+
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
 
+msgid "Falls if any of these fails: {selectedSources}"
+msgstr "Falls if any of these fails: {selectedSources}"
+
+msgid "Falls if any of these fails: {who}"
+msgstr "Falls if any of these fails: {who}"
+
+msgid "Falls if one of {who} fails"
+msgstr "Falls if one of {who} fails"
+
 msgid "Falls in the {bandLabel} band."
 msgstr "Falls in the {bandLabel} band."
+
+msgid "Falls only if {who} fails"
+msgstr "Falls only if {who} fails"
+
+msgid "Falls whichever fails"
+msgstr "Falls whichever fails"
 
 msgid "False positive"
 msgstr "False positive"
@@ -6195,6 +6536,9 @@ msgstr "Fiscal year {label}"
 msgid "Fiscal year start"
 msgstr "Fiscal year start"
 
+msgid "Fit the whole graph"
+msgstr "Fit the whole graph"
+
 msgid "Fix gain"
 msgstr "Fix gain"
 
@@ -6216,6 +6560,9 @@ msgstr "Fleet: detected {held}/{total}"
 msgid "Fleet: prevented {held}/{total}"
 msgstr "Fleet: prevented {held}/{total}"
 
+msgid "Folds again what the last expansion drew"
+msgstr "Folds again what the last expansion drew"
+
 msgid "Follow in Integrations"
 msgstr "Follow in Integrations"
 
@@ -6233,6 +6580,8 @@ msgstr "Four columns, each a split of the same total, so the ribbon widths add u
 
 msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 msgstr "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgid "Frame the selection"
+msgstr "Frame the selection"
 
 msgid "Framework"
 msgstr "Framework"
@@ -6269,6 +6618,9 @@ msgstr "From"
 
 msgid "From {from} to {to}: the figures will have to be re-simulated."
 msgstr "From {from} to {to}: the figures will have to be re-simulated."
+
+msgid "From {hintSource} to {hintTarget}: this link closes a loop."
+msgstr "From {hintSource} to {hintTarget}: this link closes a loop."
 
 msgid "From {periodFrom} to {periodTo}, {scopeName} spent <0>{spent}</0>."
 msgstr "From {periodFrom} to {periodTo}, {scopeName} spent <0>{spent}</0>."
@@ -6438,11 +6790,17 @@ msgstr "Grain"
 msgid "Graph"
 msgstr "Graph"
 
+msgid "Graph actions"
+msgstr "Graph actions"
+
 msgid "Graph depth"
 msgstr "Graph depth"
 
 msgid "Graph direction"
 msgstr "Graph direction"
+
+msgid "Graph legend"
+msgstr "Graph legend"
 
 msgid "Graph of the dependencies between primary assets"
 msgstr "Graph of the dependencies between primary assets"
@@ -6471,11 +6829,17 @@ msgstr "Group created successfully."
 msgid "Group deleted successfully."
 msgstr "Group deleted successfully."
 
+msgid "Group every {label} into one node"
+msgstr "Group every {label} into one node"
+
 msgid "Group name"
 msgstr "Group name"
 
 msgid "Group the assets again"
 msgstr "Group the assets again"
+
+msgid "Group these assets again"
+msgstr "Group these assets again"
 
 msgid "Group updated successfully."
 msgstr "Group updated successfully."
@@ -6537,6 +6901,12 @@ msgstr "Hidden by the filters"
 
 msgid "Hide"
 msgstr "Hide"
+
+msgid "Hide the selection"
+msgstr "Hide the selection"
+
+msgid "Hide the selection ({pickedCount})"
+msgstr "Hide the selection ({pickedCount})"
 
 msgid "high"
 msgstr "high"
@@ -6757,6 +7127,24 @@ msgstr "Identity"
 msgid "Identity security posture management"
 msgstr "Identity security posture management"
 
+msgid "If {chosenNames} stops, no primary asset falls through the links shown."
+msgstr "If {chosenNames} stops, no primary asset falls through the links shown."
+
+msgid "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
+msgstr "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
+
+msgid "If {names} stops, no primary asset falls through the links shown."
+msgstr "If {names} stops, no primary asset falls through the links shown."
+
+msgid "If {names} stops: {falling}, {directCount} directly."
+msgstr "If {names} stops: {falling}, {directCount} directly."
+
+msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
+msgstr "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
+
+msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
+msgstr "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
+
 msgid "If it stops"
 msgstr "If it stops"
 
@@ -6841,6 +7229,9 @@ msgstr "In “{heldName}”"
 
 msgid "In brief"
 msgstr "In brief"
+
+msgid "In layers, the same each time"
+msgstr "In layers, the same each time"
 
 msgid "In progress runs ({count})"
 msgstr "In progress runs ({count})"
@@ -7004,6 +7395,9 @@ msgstr "Inventory"
 msgid "Inventory requested. The next run reads every asset again."
 msgstr "Inventory requested. The next run reads every asset again."
 
+msgid "Invert the selection"
+msgstr "Invert the selection"
+
 msgid "Invitation link"
 msgstr "Invitation link"
 
@@ -7091,6 +7485,9 @@ msgstr "It is neither a probability nor an amount. It is a prioritisation tool, 
 msgid "It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason."
 msgstr "It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason."
 
+msgid "It needs it through {selectedLoopVia}"
+msgstr "It needs it through {selectedLoopVia}"
+
 msgid "It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked."
 msgstr "It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked."
 
@@ -7163,6 +7560,9 @@ msgstr "KEV catalogue"
 
 msgid "KEV: {kev}"
 msgstr "KEV: {kev}"
+
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
 
 msgid "Kind"
 msgstr "Kind"
@@ -7304,6 +7704,9 @@ msgstr "Later run"
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
 
+msgid "Layout"
+msgstr "Layout"
+
 msgid "Leads to"
 msgstr "Leads to"
 
@@ -7340,6 +7743,9 @@ msgstr "Left blank, the estimate is unbounded."
 msgid "Legal Entity Name"
 msgstr "Legal Entity Name"
 
+msgid "Legend"
+msgstr "Legend"
+
 msgid "Less"
 msgstr "Less"
 
@@ -7373,6 +7779,12 @@ msgstr "Likelihood over time"
 msgid "Likely (events/year)"
 msgstr "Likely (events/year)"
 
+msgid "Line styles"
+msgstr "Line styles"
+
+msgid "Line: strength of the link the outage travels"
+msgstr "Line: strength of the link the outage travels"
+
 msgid "Lines view"
 msgstr "Lines view"
 
@@ -7403,6 +7815,9 @@ msgstr "Links"
 
 msgid "Linux"
 msgstr "Linux"
+
+msgid "List these shortcuts"
+msgstr "List these shortcuts"
 
 msgid "List view"
 msgstr "List view"
@@ -7481,6 +7896,9 @@ msgstr "Loading..."
 
 msgid "local"
 msgstr "local"
+
+msgid "Locate the selection"
+msgstr "Locate the selection"
 
 msgid "Locations"
 msgstr "Locations"
@@ -7661,6 +8079,12 @@ msgstr "Main navigation"
 msgid "Mainframe"
 msgstr "Mainframe"
 
+msgid "Make it fail too"
+msgstr "Make it fail too"
+
+msgid "Make the selection fail"
+msgstr "Make the selection fail"
+
 msgid "Manage"
 msgstr "Manage"
 
@@ -7686,6 +8110,9 @@ msgstr "Manage dependencies of supporting asset {name}"
 
 msgid "Manage in XTM One"
 msgstr "Manage in XTM One"
+
+msgid "Manage its dependencies"
+msgstr "Manage its dependencies"
 
 msgid "Manage Security"
 msgstr "Manage Security"
@@ -7960,6 +8387,9 @@ msgstr "Min must be ≤ Max"
 msgid "Min must be ≤ Most Likely"
 msgstr "Min must be ≤ Most Likely"
 
+msgid "Minimise the legend"
+msgstr "Minimise the legend"
+
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -8081,6 +8511,9 @@ msgstr "Mostly deferred"
 msgid "Mostly lost"
 msgstr "Mostly lost"
 
+msgid "Move through the elements with the arrows"
+msgstr "Move through the elements with the arrows"
+
 msgid "Move to"
 msgstr "Move to"
 
@@ -8116,6 +8549,9 @@ msgstr "Name (Z-A)"
 
 msgid "Name {pattern}"
 msgstr "Name {pattern}"
+
+msgid "Name copied."
+msgstr "Name copied."
 
 msgid "Name in {connector}"
 msgstr "Name in {connector}"
@@ -8327,6 +8763,9 @@ msgstr "No assessment yet."
 msgid "No asset carries an applicable finding of this vulnerability in this scope."
 msgstr "No asset carries an applicable finding of this vulnerability in this scope."
 
+msgid "No asset found"
+msgstr "No asset found"
+
 msgid "No asset in this scope"
 msgstr "No asset in this scope"
 
@@ -8374,6 +8813,9 @@ msgstr "No budget line is entered for this fiscal year yet."
 
 msgid "No budget line yet: add one for each project or standing cost this period's budget paid for."
 msgstr "No budget line yet: add one for each project or standing cost this period's budget paid for."
+
+msgid "No business function"
+msgstr "No business function"
 
 msgid "No business resources found"
 msgstr "No business resources found"
@@ -8527,6 +8969,9 @@ msgstr "No evidence"
 
 msgid "No evidence line matches the filters. Clear the filters to see every line."
 msgstr "No evidence line matches the filters. Clear the filters to see every line."
+
+msgid "No expansion to undo yet"
+msgstr "No expansion to undo yet"
 
 msgid "No expiry"
 msgstr "No expiry"
@@ -8696,8 +9141,14 @@ msgstr "No matching business function"
 msgid "No month found"
 msgstr "No month found"
 
+msgid "No more failing assets can be added"
+msgstr "No more failing assets can be added"
+
 msgid "No new notifications"
 msgstr "No new notifications"
+
+msgid "No node is pinned"
+msgstr "No node is pinned"
 
 msgid "No one found"
 msgstr "No one found"
@@ -8782,6 +9233,9 @@ msgstr "No requirement matches these filters."
 
 msgid "No requirement protects the criteria shown."
 msgstr "No requirement protects the criteria shown."
+
+msgid "No resource type yet"
+msgstr "No resource type yet"
 
 msgid "No results"
 msgstr "No results"
@@ -9040,6 +9494,8 @@ msgstr "No year found"
 
 msgid "Nobody has access to OpenCRQ yet"
 msgstr "Nobody has access to OpenCRQ yet"
+msgid "Nodes"
+msgstr "Nodes"
 
 msgid "Non-human identity"
 msgstr "Non-human identity"
@@ -9333,11 +9789,20 @@ msgstr "Nothing in scope"
 msgid "Nothing in this threat's profile matches this scenario."
 msgstr "Nothing in this threat's profile matches this scenario."
 
+msgid "Nothing is folded next to it."
+msgstr "Nothing is folded next to it."
+
+msgid "Nothing is hidden"
+msgstr "Nothing is hidden"
+
 msgid "Nothing is measured over it until an asset of the estate is mapped to it."
 msgstr "Nothing is measured over it until an asset of the estate is mapped to it."
 
 msgid "Nothing is running."
 msgstr "Nothing is running."
+
+msgid "Nothing is selected"
+msgstr "Nothing is selected"
 
 msgid "Nothing matches this search"
 msgstr "Nothing matches this search"
@@ -9579,6 +10044,9 @@ msgstr "Open the control"
 
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
+
+msgid "Open the menu of the element the keyboard is on"
+msgstr "Open the menu of the element the keyboard is on"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
@@ -9850,6 +10318,9 @@ msgstr "out of the {estateAssets} assets of this scope"
 
 msgid "Outage days"
 msgstr "Outage days"
+
+msgid "Outage path"
+msgstr "Outage path"
 
 msgid "Outbound payment flows"
 msgstr "Outbound payment flows"
@@ -10157,6 +10628,9 @@ msgstr "Pick the day the campaign was measured."
 
 msgid "Pick the strictest that applies."
 msgstr "Pick the strictest that applies."
+
+msgid "Pin"
+msgstr "Pin"
 
 msgid "Pin to the bar"
 msgstr "Pin to the bar"
@@ -10627,6 +11101,9 @@ msgstr "reached"
 msgid "Reached"
 msgstr "Reached"
 
+msgid "Reached by"
+msgstr "Reached by"
+
 msgid "Reached from"
 msgstr "Reached from"
 
@@ -10868,6 +11345,9 @@ msgstr "Relationships"
 msgid "Relays traffic on behalf of clients"
 msgstr "Relays traffic on behalf of clients"
 
+msgid "Release the pinned nodes"
+msgstr "Release the pinned nodes"
+
 msgid "Relevance"
 msgstr "Relevance"
 
@@ -10913,11 +11393,17 @@ msgstr "Remove"
 msgid "Remove {controlName}"
 msgstr "Remove {controlName}"
 
+msgid "Remove {name} from the failing assets"
+msgstr "Remove {name} from the failing assets"
+
 msgid "Remove from tenant"
 msgstr "Remove from tenant"
 
 msgid "Remove from the bar"
 msgstr "Remove from the bar"
+
+msgid "Remove from the selection"
+msgstr "Remove from the selection"
 
 msgid "Remove the country filter"
 msgstr "Remove the country filter"
@@ -11026,11 +11512,17 @@ msgstr "Requirement updated successfully."
 msgid "Requirements"
 msgstr "Requirements"
 
+msgid "Requirements and the primary assets they target"
+msgstr "Requirements and the primary assets they target"
+
 msgid "Requirements at stake"
 msgstr "Requirements at stake"
 
 msgid "Requirements at stake, in {name}"
 msgstr "Requirements at stake, in {name}"
+
+msgid "Requirements protecting: {criteria}"
+msgstr "Requirements protecting: {criteria}"
 
 msgid "Reset"
 msgstr "Reset"
@@ -11041,6 +11533,9 @@ msgstr "Reset connector state"
 msgid "Reset detection links"
 msgstr "Reset detection links"
 
+msgid "Reset for everyone"
+msgstr "Reset for everyone"
+
 msgid "Reset prevention links"
 msgstr "Reset prevention links"
 
@@ -11049,6 +11544,9 @@ msgstr "Reset state"
 
 msgid "Reset table"
 msgstr "Reset table"
+
+msgid "Reset the arrangement for everyone?"
+msgstr "Reset the arrangement for everyone?"
 
 msgid "Reset the detection links to catalogue recommendations"
 msgstr "Reset the detection links to catalogue recommendations"
@@ -11197,6 +11695,15 @@ msgstr "Revoke token"
 
 msgid "Revoked"
 msgstr "Revoked"
+
+msgid "Right-click for its actions"
+msgstr "Right-click for its actions"
+
+msgid "Rings: links away from the failing asset"
+msgstr "Rings: links away from the failing asset"
+
+msgid "Rings: links away from the requirement"
+msgstr "Rings: links away from the requirement"
 
 msgid "Risk (Sankey)"
 msgstr "Risk (Sankey)"
@@ -11434,6 +11941,9 @@ msgstr "Runs"
 
 msgid "Runs through"
 msgstr "Runs through"
+
+msgid "Runs through {resourceTypeName}"
+msgstr "Runs through {resourceTypeName}"
 
 msgid "SaaS application"
 msgstr "SaaS application"
@@ -11684,6 +12194,9 @@ msgstr "Search techniques..."
 msgid "Search tenants..."
 msgstr "Search tenants..."
 
+msgid "Search the graph"
+msgstr "Search the graph"
+
 msgid "Search the platform"
 msgstr "Search the platform"
 
@@ -11701,6 +12214,9 @@ msgstr "Search users..."
 
 msgid "Search weaknesses..."
 msgstr "Search weaknesses..."
+
+msgid "Search: {term}"
+msgstr "Search: {term}"
 
 msgid "Searching XTM One…"
 msgstr "Searching XTM One…"
@@ -11906,8 +12422,14 @@ msgstr "Select a Live Stream"
 msgid "Select a month"
 msgstr "Select a month"
 
+msgid "Select a node first"
+msgstr "Select a node first"
+
 msgid "Select a primary asset"
 msgstr "Select a primary asset"
+
+msgid "Select a primary asset first"
+msgstr "Select a primary asset first"
 
 msgid "Select a revenue band"
 msgstr "Select a revenue band"
@@ -11939,6 +12461,9 @@ msgstr "Select a treatment plan"
 msgid "Select a year"
 msgstr "Select a year"
 
+msgid "Select all"
+msgstr "Select all"
+
 msgid "Select all notifications"
 msgstr "Select all notifications"
 
@@ -11948,17 +12473,35 @@ msgstr "Select an Attack Outcome"
 msgid "Select business resources"
 msgstr "Select business resources"
 
+msgid "Select by type"
+msgstr "Select by type"
+
 msgid "Select category"
 msgstr "Select category"
 
 msgid "Select criticality"
 msgstr "Select criticality"
 
+msgid "Select exactly two assets"
+msgstr "Select exactly two assets"
+
 msgid "Select exposure"
 msgstr "Select exposure"
 
 msgid "Select groups"
 msgstr "Select groups"
+
+msgid "Select in a box"
+msgstr "Select in a box"
+
+msgid "Select in a box: drag over the nodes, Shift to add them"
+msgstr "Select in a box: drag over the nodes, Shift to add them"
+
+msgid "Select in a free outline"
+msgstr "Select in a free outline"
+
+msgid "Select in a free outline: draw around the nodes, Shift to add them"
+msgstr "Select in a free outline: draw around the nodes, Shift to add them"
 
 msgid "Select loss drivers"
 msgstr "Select loss drivers"
@@ -11986,6 +12529,12 @@ msgstr "Select service accounts"
 
 msgid "Select Target Assets"
 msgstr "Select Target Assets"
+
+msgid "Select the neighbours"
+msgstr "Select the neighbours"
+
+msgid "Select the neighbours, one link further at each press"
+msgstr "Select the neighbours, one link further at each press"
 
 msgid "Select the primary assets impacted by this risk scenario."
 msgstr "Select the primary assets impacted by this risk scenario."
@@ -12019,6 +12568,9 @@ msgstr "Selected requirement"
 
 msgid "Selected requirement link"
 msgstr "Selected requirement link"
+
+msgid "Selection"
+msgstr "Selection"
 
 #. js-lingui-explicit-id
 msgid "Selects by {keys}, and names no type."
@@ -12209,11 +12761,17 @@ msgstr "Share of the threat"
 msgid "Share of turnover that stops when IT stops"
 msgstr "Share of turnover that stops when IT stops"
 
+msgid "Shared assets only"
+msgstr "Shared assets only"
+
 msgid "Shared mailbox"
 msgstr "Shared mailbox"
 
 msgid "Shared TTP"
 msgstr "Shared TTP"
+
+msgid "Shift"
+msgstr "Shift"
 
 msgid "Show"
 msgstr "Show"
@@ -12227,6 +12785,9 @@ msgstr "Show all categories"
 msgid "Show all techniques"
 msgstr "Show all techniques"
 
+msgid "Show each {label} again"
+msgstr "Show each {label} again"
+
 msgid "Show fewer categories"
 msgstr "Show fewer categories"
 
@@ -12239,11 +12800,23 @@ msgstr "Show highlighted only"
 msgid "Show older events"
 msgstr "Show older events"
 
+msgid "Show one level deeper"
+msgstr "Show one level deeper"
+
 msgid "Show the dependencies of each strength"
 msgstr "Show the dependencies of each strength"
 
+msgid "Show the details of the link"
+msgstr "Show the details of the link"
+
 msgid "Show the graph full screen"
 msgstr "Show the graph full screen"
+
+msgid "Show the graph full screen, or leave it"
+msgstr "Show the graph full screen, or leave it"
+
+msgid "Show the hidden nodes"
+msgstr "Show the hidden nodes"
 
 msgid "Show the link with {name} in the graph"
 msgstr "Show the link with {name} in the graph"
@@ -12253,6 +12826,9 @@ msgstr "Show the loss exceedance curve of {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
+
+msgid "Show the primary assets reaching the requirement through each weakest link"
+msgstr "Show the primary assets reaching the requirement through each weakest link"
 
 msgid "Show the requirements protecting each criterion"
 msgstr "Show the requirements protecting each criterion"
@@ -12458,6 +13034,9 @@ msgstr "Spread is not severity. A widely deployed low-severity CVE will outrank 
 
 msgid "Spreads traffic across several servers"
 msgstr "Spreads traffic across several servers"
+
+msgid "Square border: overall level"
+msgstr "Square border: overall level"
 
 msgid "Stage anchor for {strengthRung}"
 msgstr "Stage anchor for {strengthRung}"
@@ -12677,6 +13256,9 @@ msgstr "Strength re-attached to its sources."
 msgid "Strength returned to the tenant value."
 msgstr "Strength returned to the tenant value."
 
+msgid "Strengths hidden: {strengths}"
+msgstr "Strengths hidden: {strengths}"
+
 msgid "strong"
 msgstr "strong"
 
@@ -12764,6 +13346,9 @@ msgstr "Supporting"
 msgid "Supporting {named}"
 msgstr "Supporting {named}"
 
+msgid "Supporting asset"
+msgstr "Supporting asset"
+
 msgid "Supporting Asset"
 msgstr "Supporting Asset"
 
@@ -12803,6 +13388,9 @@ msgstr "Supports availability"
 
 msgid "Susceptibility"
 msgstr "Susceptibility"
+
+msgid "Swap the direction"
+msgstr "Swap the direction"
 
 msgid "Switch"
 msgstr "Switch"
@@ -13184,6 +13772,12 @@ msgstr "The attacker groups that target your sector and your country, and their 
 msgid "The bands"
 msgstr "The bands"
 
+msgid "The blast radius is centred here"
+msgstr "The blast radius is centred here"
+
+msgid "The blast radius is centred on it"
+msgstr "The blast radius is centred on it"
+
 msgid "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 msgstr "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 
@@ -13296,6 +13890,12 @@ msgstr "The dependencies of this asset could not be loaded."
 msgid "The dependency graph could not be loaded."
 msgstr "The dependency graph could not be loaded."
 
+msgid "The dependency is declared, but this graph does not draw it: it is not on this asset's chain."
+msgstr "The dependency is declared, but this graph does not draw it: it is not on this asset's chain."
+
+msgid "The dependency was not declared, as one of its assets was deleted in the meantime."
+msgstr "The dependency was not declared, as one of its assets was deleted in the meantime."
+
 msgid "The desire to improve one's own financial status, e.g. through financial fraud, hacking for hire or intellectual property theft."
 msgstr "The desire to improve one's own financial status, e.g. through financial fraud, hacking for hire or intellectual property theft."
 
@@ -13376,6 +13976,9 @@ msgstr "The frequencies could not be loaded."
 
 msgid "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
 msgstr "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
+
+msgid "The graph already shows every level"
+msgstr "The graph already shows every level"
 
 msgid "The half-life must be a whole number of days."
 msgstr "The half-life must be a whole number of days."
@@ -13912,6 +14515,12 @@ msgstr "Their outcome probability, CVEs and techniques fill in once processing e
 msgid "Theme"
 msgstr "Theme"
 
+msgid "These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together."
+msgstr "These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together."
+
+msgid "These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together."
+msgstr "These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together."
+
 msgid "These errors could not be read."
 msgstr "These errors could not be read."
 
@@ -13935,6 +14544,12 @@ msgstr "These tests add up those run on {techniqueExternalId} and on each of its
 
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
+
+msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
+msgstr "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
+
+msgid "thick: between primary assets"
+msgstr "thick: between primary assets"
 
 msgid "Thin client"
 msgstr "Thin client"
@@ -14010,6 +14625,8 @@ msgstr "This CVE is already attached to this asset"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "This dashboard has been deleted or is no longer accessible."
+msgid "This dependency was already declared."
+msgstr "This dependency was already declared."
 
 msgid "This dependency was removed in the meantime."
 msgstr "This dependency was removed in the meantime."
@@ -14077,6 +14694,9 @@ msgstr "This job has been deleted or is no longer accessible."
 msgid "This job has never run."
 msgstr "This job has never run."
 
+msgid "This link closes a loop."
+msgstr "This link closes a loop."
+
 msgid "This Live Stream no longer exists in OpenCTI"
 msgstr "This Live Stream no longer exists in OpenCTI"
 
@@ -14119,6 +14739,9 @@ msgstr "This outcome and the business resources of these assets have no combinat
 msgid "This outcome and this scenario's business resources have no combination in the loss model. The whole catalog is shown instead."
 msgstr "This outcome and this scenario's business resources have no combination in the loss model. The whole catalog is shown instead."
 
+msgid "This page is the asset's own"
+msgstr "This page is the asset's own"
+
 msgid "This part states no amount: the amounts live on the risk scenarios and come out of another engine."
 msgstr "This part states no amount: the amounts live on the risk scenarios and come out of another engine."
 
@@ -14142,6 +14765,9 @@ msgstr "This recovery time objective is more than four times the stated maximum 
 
 msgid "This regular expression cannot be read"
 msgstr "This regular expression cannot be read"
+
+msgid "This requirement covers no primary asset: no outage puts it at stake."
+msgstr "This requirement covers no primary asset: no outage puts it at stake."
 
 msgid "This requirement feeds no OpenCRQ control."
 msgstr "This requirement feeds no OpenCRQ control."
@@ -14550,6 +15176,9 @@ msgstr "Tolerance"
 msgid "Too many to draw"
 msgstr "Too many to draw"
 
+msgid "Too many to draw at any depth"
+msgstr "Too many to draw at any depth"
+
 msgid "Top Controls to Improve"
 msgstr "Top Controls to Improve"
 
@@ -14707,11 +15336,17 @@ msgstr "Unclassified actor"
 msgid "Uncovered"
 msgstr "Uncovered"
 
+msgid "Under the threshold, drawn for what hangs from it"
+msgstr "Under the threshold, drawn for what hangs from it"
+
 msgid "Undo a merge into “{name}”"
 msgstr "Undo a merge into “{name}”"
 
 msgid "Undo a merge…"
 msgstr "Undo a merge…"
+
+msgid "Undo the last expansion"
+msgstr "Undo the last expansion"
 
 msgid "Unique CVE finding"
 msgstr "Unique CVE finding"
@@ -14790,6 +15425,9 @@ msgstr "Unnamed component"
 
 msgid "Unnamed scenario"
 msgstr "Unnamed scenario"
+
+msgid "Unpin"
+msgstr "Unpin"
 
 msgid "Unreachable"
 msgstr "Unreachable"
@@ -14999,6 +15637,9 @@ msgstr "via <0>{name}</0>"
 msgid "via <0>Super administrator (XTM One)</0>"
 msgstr "via <0>Super administrator (XTM One)</0>"
 
+msgid "View"
+msgstr "View"
+
 msgid "View all"
 msgstr "View all"
 
@@ -15071,6 +15712,12 @@ msgstr "Weak"
 msgid "Weakest link"
 msgstr "Weakest link"
 
+msgid "Weakest link: {selectedWeakest}"
+msgstr "Weakest link: {selectedWeakest}"
+
+msgid "Weakest link: {strength}"
+msgstr "Weakest link: {strength}"
+
 msgid "weakest path"
 msgstr "weakest path"
 
@@ -15125,11 +15772,23 @@ msgstr "What an attempt is"
 msgid "what breaks if it works"
 msgstr "what breaks if it works"
 
+msgid "What can put {sourceNames} at stake"
+msgstr "What can put {sourceNames} at stake"
+
+msgid "What can put it at stake (blast radius)"
+msgstr "What can put it at stake (blast radius)"
+
+msgid "What can put the requirement at stake, ring by ring"
+msgstr "What can put the requirement at stake, ring by ring"
+
 msgid "What changed"
 msgstr "What changed"
 
 msgid "What coverage measures"
 msgstr "What coverage measures"
+
+msgid "What depends on what"
+msgstr "What depends on what"
 
 msgid "What each factor contributed"
 msgstr "What each factor contributed"
@@ -15145,6 +15804,12 @@ msgstr "What each strength rung demands"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
+
+msgid "What falls (blast radius)"
+msgstr "What falls (blast radius)"
+
+msgid "What falls, ring by ring"
+msgstr "What falls, ring by ring"
 
 msgid "What gets through on average over the techniques, detailed on the controls tile."
 msgstr "What gets through on average over the techniques, detailed on the controls tile."

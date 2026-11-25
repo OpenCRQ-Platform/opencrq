@@ -3,26 +3,42 @@ import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/mo
 import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
-import type { FunctionComponent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { ArrowUpRight, Radar, Unplug } from 'lucide-react';
+import type { FunctionComponent, ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
-import type { PrimaryGraphAsset } from '../primary-asset-graph-utils';
+import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
+import type { DependencyGraphView } from '../graph-view-options';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
+import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
+import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { getLinkStrengthLabel } from '../link-strength-labels';
-import { buildPrimaryAssetGraph, criterionCounts, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
+import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
+import { buildPrimaryAssetGraph, criterionCounts, fadedIdsOfPrimary, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
+import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
+import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
+import { useAssetPages } from '../hooks/use-asset-pages';
+import { useGraphArrangement } from '../use-graph-arrangement';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
+import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
+import { BlastRadiusCard } from './blast-radius-card';
+import { FailingAssetPicker } from './failing-asset-picker';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -35,6 +51,7 @@ const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 const UNKNOWN_INK = 'var(--fds-color-feedback-neutral-primary)';
 const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
+const SIZE_SAMPLES = [8, 11, 14];
 
 /** In memory, as the graph keeps its view: back from an asset page, the reader finds what they had selected. */
 const keptSelections = new Map<string, DependencyGraphSelection | null>();
@@ -54,6 +71,13 @@ interface PrimaryAssetGraphCardProps {
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
   /** Draws this requirement alone, its layer always on, for a page about it. */
   focusRequirementId?: string,
+  /** Stands for the card's own view switcher on a page offering views of its own, the card then drawing its columns only. */
+  viewSwitcher?: ReactElement,
+  /** The blast radius view's failing assets, its centre first; any naming one opens that view. */
+  failingIds?: ReadonlyArray<string>,
+  onFailingIdsChange?: (failingIds: Array<string>) => void,
+  /** What else narrows the graph that the card does not hold, each said in words, for the image it exports. */
+  appliedFilters?: ReadonlyArray<string>,
 }
 
 export const chipClassName = (shown: boolean): string => cn(
@@ -133,6 +157,11 @@ const CriterionChip: FunctionComponent<CriterionChipProps> = ({ criterion, count
   </button>
 );
 
+const sizeLegend = (threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>): string => {
+  const links = thresholdLabel(threshold);
+  return t`Bigger: more primary assets fall if it fails, through ${links} links`;
+};
+
 export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps> = ({
   organizationId,
   assets,
@@ -146,10 +175,18 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   hiddenCriteria,
   onHiddenCriteriaChange,
   focusRequirementId,
+  viewSwitcher,
+  failingIds: givenFailingIds,
+  onFailingIdsChange,
+  appliedFilters,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
   const graphKey = focusRequirementId === undefined ? organizationId : `${organizationId}:${focusRequirementId}`;
+  const arrangement = useGraphArrangement(
+    focusRequirementId === undefined ? 'primary-assets' : 'requirement-primary-assets',
+    focusRequirementId ?? organizationId,
+  );
   const [selection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(graphKey) ?? null);
   const setSelection = (next: DependencyGraphSelection | null): void => {
     keptSelections.set(graphKey, next);
@@ -157,6 +194,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
+  const failingIds = givenFailingIds ?? [];
+  const setFailingIds = (next: Array<string>): void => onFailingIdsChange?.(next);
+  const layout = viewSwitcher !== undefined ? 'columns' : failingIds.length > 0 ? 'blast' : persistedLayout;
+  const setLayout = (next: DependencyGraphView): void => {
+    persistLayout(next);
+    if (next !== 'blast' && failingIds.length > 0) {
+      setFailingIds([]);
+    }
+  };
+  const layoutToggle = viewSwitcher ?? <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />;
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
@@ -215,12 +263,15 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const hidden = new Set(hiddenStrengths);
   const hiddenCriterionSet = new Set(hiddenCriteria);
   const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
-  const model = buildPrimaryAssetGraph(
-    assets ?? [],
-    links ?? [],
-    { keptIds, hiddenStrengths: hidden, resourceType },
-    requirementsLayer ? { requirements: requirements ?? [], brokenIds: new Set(brokenBy.keys()), hiddenCriteria: hiddenCriterionSet } : undefined,
-  );
+  const layer = requirementsLayer ? { requirements: requirements ?? [], brokenIds: new Set(brokenBy.keys()), hiddenCriteria: hiddenCriterionSet } : undefined;
+  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: hidden, resourceType }, layer);
+  // Laid out with every strength so that a chip fades its links where they are rather than moving the drawing.
+  const drawnModel = hidden.size === 0
+    ? model
+    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
+  const fadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
+  const threshold = useBlastThreshold();
+  const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
 
   const keptCount = model.nodes.filter((node) => !node.outsideFilters).length;
@@ -235,9 +286,66 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
 
-  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => onHiddenStrengthsChange(hidden.has(strength)
-    ? hiddenStrengths.filter((candidate) => candidate !== strength)
-    : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate)));
+  const navigate = useNavigate();
+  const { tenantId } = useTenant();
+  const pages = useAssetPages();
+  const nodeActions = (node: PrimaryGraphNode | RequirementGraphNode): Array<ColumnGraphNodeAction> => {
+    if ('requirement' in node) {
+      return [{
+        id: 'open',
+        label: t`Open the requirement`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId: node.id } });
+        },
+      }];
+    }
+    return [
+      {
+        id: 'blast-radius',
+        label: t`Centre the blast radius here`,
+        icon: <Radar className="size-4" />,
+        onSelect: () => {
+          if (viewSwitcher === undefined) {
+            persistLayout('blast');
+            setFailingIds([node.id]);
+          } else {
+            pages.showBlastRadius('primary', node.id);
+          }
+        },
+      },
+      {
+        id: 'open',
+        label: t`Open the asset`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId, primaryAssetId: node.id } });
+        },
+      },
+    ];
+  };
+
+  const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), MAX_FAILING_ASSETS);
+    return [{
+      id: 'fail-selection',
+      label: t`Make the selection fail`,
+      icon: <Unplug className="size-4" />,
+      onSelect: () => {
+        persistLayout('blast');
+        setFailingIds(failing);
+      },
+      disabledReason: failing.length === 0 ? t`Select a primary asset first` : undefined,
+    }];
+  };
+
+  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
+    const nextHidden = hidden.has(strength)
+      ? hiddenStrengths.filter((candidate) => candidate !== strength)
+      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate));
+    onHiddenStrengthsChange(nextHidden);
+    setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !nextHidden.includes(candidate)));
+  };
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hiddenCriterionSet.has(criterion)
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
@@ -254,12 +362,27 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ...(model.unlinkedCount > 0 ? [plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' })] : []),
   ];
 
+  const pickableAssets = (assets ?? [])
+    .map((asset) => ({ id: asset.id, name: asset.name }))
+    .filter((asset) => asset.id !== failingIds[0])
+    .sort((first, second) => compareText(first.name, second.name));
+  const failingPicker = <FailingAssetPicker options={pickableAssets} label={t`Choose a failing asset`} onPick={(asset) => setFailingIds([asset.id])} />;
+
   const noType = t`No type`;
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
   const requirementInk = `var(${REQUIREMENT_INK_PROPERTY[effectiveTheme]})`;
 
   const filterRow = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
+      {layoutToggle}
+      {layout === 'blast' && (
+        <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2">
+          {failingPicker}
+          <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
+            <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>
+          </span>
+        </div>
+      )}
       <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
       <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
         {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
@@ -349,6 +472,16 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           </span>
         </span>
       )}
+      {threshold.length > 0 && (
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span aria-hidden className="flex items-end gap-0.5">
+            {SIZE_SAMPLES.map((size) => (
+              <span key={size} className="rounded-[2px] border border-[color:var(--fds-text-default-secondary)]" style={{ width: size, height: size }} />
+            ))}
+          </span>
+          {sizeLegend(threshold)}
+        </span>
+      )}
       <span><Trans>The arrow points at the dependent, the way an outage travels.</Trans></span>
       {neighbourCount > 0 && <span><Trans>Faded: directly linked, outside the filters.</Trans></span>}
     </div>
@@ -376,10 +509,18 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     return (
       <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
         <PrimaryAssetGraph
-          model={model}
+          model={drawnModel}
+          fadedIds={fadedIds}
           selection={selection}
-          onSelect={setSelection}
+          onSelect={(next) => {
+            if (layout === 'blast' && next?.kind === 'node' && model.nodes.some((node) => node.id === next.id)) {
+              setFailingIds([next.id]);
+            } else {
+              setSelection(next);
+            }
+          }}
           fitSignal={fitSignal}
+          arrangement={arrangement}
           isFullScreen={isFullScreen}
           onToggleFullScreen={() => {
             setIsFullScreen((current) => !current);
@@ -388,6 +529,23 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           height={isFullScreen ? undefined : graphHeight}
           viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
+          nodeActions={nodeActions}
+          selectionActions={viewSwitcher === undefined ? failSelection : undefined}
+          allLinks={links ?? []}
+          fallCounts={fallCounts}
+          threshold={threshold}
+          layout={layout === 'layered' ? 'layered' : 'free'}
+          imageCaption={() => primaryAssetGraphImageCaption(model, {
+            requirementName: focusRequirementId === undefined ? undefined : requirements?.[0]?.name,
+            filters: [
+              ...(appliedFilters ?? []),
+              ...primaryAssetGraphFilterLines({
+                hiddenStrengths,
+                resourceTypeName: resourceType === ANY_RESOURCE_TYPE ? null : (pickedName ?? noType),
+                hiddenCriteria: requirementsLayer && focusRequirementId === undefined ? hiddenCriteria : [],
+              }),
+            ],
+          })}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel
@@ -431,6 +589,32 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       </div>
     );
   })();
+
+  const [centreId, ...extraFailingIds] = failingIds;
+  const centre = layout === 'blast' ? assets?.find((asset) => asset.id === centreId) : undefined;
+  if (centre !== undefined) {
+    const centreName = centre.name;
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {layoutToggle}
+          <span className="txt-sub-content text-default-secondary">
+            <Trans>Blast radius centred on <strong className="text-default-primary">{centreName}</strong></Trans>
+          </span>
+          {failingPicker}
+        </div>
+        <BlastRadiusCard
+          key={centre.id}
+          centreId={centre.id}
+          organizationId={organizationId}
+          onCentreChange={(id) => setFailingIds([id])}
+          extraSourceIds={extraFailingIds}
+          onExtraSourceIdsChange={(ids) => setFailingIds([centre.id, ...ids])}
+          onFailingIdsChange={setFailingIds}
+        />
+      </div>
+    );
+  }
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>

@@ -1,16 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import {
   boxContains,
+  boxesClearOf,
   boxesClearOfEachOther,
   curveMidpoint,
   distanceToCurve,
   edgeCurve,
   endTangent,
   startTangent,
+  straightCurve,
   trimCurve,
 } from './column-graph-geometry';
 
 const TOLERANCE = 20;
+
+describe('straightCurve', () => {
+  it('runs straight between the two outlines, whichever way the nodes stand', () => {
+    const curve = straightCurve({ x: 0, y: 0, reach: 10 }, { x: 0, y: -100, reach: 20 });
+
+    expect(curve?.start).toEqual({ x: 0, y: -10 });
+    expect(curve?.end).toEqual({ x: 0, y: -80 });
+    expect(curve === null ? null : endTangent(curve)).toEqual({ x: 0, y: -1 });
+    expect(curve === null ? null : curveMidpoint(curve)).toEqual({ x: 0, y: -45 });
+  });
+
+  it('draws nothing between two nodes whose outlines touch', () => {
+    expect(straightCurve({ x: 0, y: 0, reach: 10 }, { x: 15, y: 0, reach: 10 })).toBeNull();
+  });
+});
 
 describe('edgeCurve', () => {
   it('leaves and enters the two nodes horizontally, cut at each one\'s reach', () => {
@@ -117,5 +134,22 @@ describe('boxesClearOfEachOther', () => {
     const kept = boxesClearOfEachOther([at('a', 0, 0), at('b', 25, 0), at('c', 0, 12)]);
 
     expect(kept.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('boxesClearOf', () => {
+  const at = (id: string, x: number, y: number) => ({ id, box: { x, y, halfWidth: 10, halfHeight: 5 } });
+  const obstacle = { x: 100, y: 0, halfWidth: 20, halfHeight: 20 };
+
+  it('drops a box that overlaps an obstacle as well as one that overlaps a box kept before it', () => {
+    const kept = boxesClearOf([at('a', 0, 0), at('b', 5, 3), at('c', 100, 10), at('d', 200, 0)], [obstacle], () => false);
+
+    expect(kept.map((item) => item.id)).toEqual(['a', 'd']);
+  });
+
+  it('keeps a box always kept whatever it overlaps, and has the ones after it clear it', () => {
+    const kept = boxesClearOf([at('a', 0, 0), at('b', 100, 10), at('c', 105, 12)], [obstacle], (item) => item.id === 'b');
+
+    expect(kept.map((item) => item.id)).toEqual(['a', 'b']);
   });
 });

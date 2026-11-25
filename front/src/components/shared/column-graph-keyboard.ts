@@ -1,0 +1,129 @@
+import { t } from '@lingui/core/macro';
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+export type GraphShortcut =
+  | 'fit'
+  | 'fitSelection'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'locate'
+  | 'search'
+  | 'selectNeighbours'
+  | 'hide'
+  | 'showHidden'
+  | 'selectAll'
+  | 'fullScreen'
+  | 'escape'
+  | 'menu'
+  | 'help';
+
+type KeyEvent = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>;
+
+/** The shortcut a key stands for on a graph, or `null`. Letters are read in either case but for those Shift changes. */
+export const shortcutOf = (event: KeyEvent): GraphShortcut | null => {
+  const command = event.ctrlKey || event.metaKey;
+  if (!command && !event.altKey && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+    return 'menu';
+  }
+  if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a') {
+    return 'selectAll';
+  }
+  if (command || event.altKey) {
+    return null;
+  }
+  switch (event.key.length === 1 ? event.key.toLowerCase() : event.key) {
+    case 'f':
+      return event.shiftKey ? 'fitSelection' : 'fit';
+    case '+':
+    case '=':
+      return 'zoomIn';
+    case '-':
+    case '_':
+      return 'zoomOut';
+    case 'l':
+      return event.shiftKey ? null : 'locate';
+    case '/':
+      return 'search';
+    case 'n':
+      return event.shiftKey ? null : 'selectNeighbours';
+    case 'h':
+      return event.shiftKey ? 'showHidden' : 'hide';
+    case 'm':
+      return event.shiftKey ? 'fullScreen' : null;
+    case '?':
+      return 'help';
+    case 'Escape':
+      return 'escape';
+    default:
+      return null;
+  }
+};
+
+/** The keys of each shortcut as the reader presses them, in the spelling of their keyboard. */
+export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<string> => {
+  const shiftKey = t`Shift`;
+  const keys: Record<GraphShortcut, Array<string>> = {
+    fit: ['F'],
+    fitSelection: [shiftKey, 'F'],
+    zoomIn: ['+'],
+    zoomOut: ['-'],
+    locate: ['L'],
+    search: ['/'],
+    selectNeighbours: ['N'],
+    hide: ['H'],
+    showHidden: [shiftKey, 'H'],
+    selectAll: [isMac ? '⌘' : t`Ctrl`, 'A'],
+    fullScreen: [shiftKey, 'M'],
+    escape: [t`Esc`],
+    menu: [shiftKey, 'F10'],
+    help: ['?'],
+  };
+  return keys[shortcut];
+};
+
+/** Whether the key belongs to what the reader is typing into, or to a control that answers it itself. */
+export const isTypingTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+/** An open dialog, drawer or menu owns the keyboard, its own shortcuts included. */
+export const isOverlayOpen = (root: ParentNode = document): boolean =>
+  root.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]') !== null;
+
+/** Where an arrow, a page key, Home or End moves the keyboard in a list of `count` entries, or `null`. */
+export const listIndexAfter = (key: string, index: number, count: number): number | null => {
+  if (count === 0) {
+    return null;
+  }
+  const last = count - 1;
+  const steps: Partial<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 10, PageUp: -10 };
+  const step = steps[key];
+  if (step !== undefined) {
+    return Math.max(0, Math.min(last, index + step));
+  }
+  if (key === 'Home') {
+    return 0;
+  }
+  return key === 'End' ? last : null;
+};
+
+/** Where an arrow, Home or End moves the focus in a toolbar of `count` controls, round the ends. */
+export const toolbarIndexAfter = (key: string, index: number, count: number): number | null => {
+  if (count === 0) {
+    return null;
+  }
+  switch (key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      return (index + 1) % count;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      return (index - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return null;
+  }
+};
