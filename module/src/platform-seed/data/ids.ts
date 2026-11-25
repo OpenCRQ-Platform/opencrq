@@ -419,6 +419,12 @@ export const declaredEstateEventId = (index: number): string => seededRowId('004
 export const Requirement_TarnwickDelivery48h = '019edb28-0046-7000-8000-000000000001';
 export const Requirement_AcmeGdprCustomerData = '019edb28-0046-7000-8000-000000000002';
 export const Requirement_AcmeEuropeGdprCustomerData = '019edb28-0046-7000-8000-000000000003';
+export const Requirement_AcmeClientFundsSafeguarding = '019edb28-0046-7000-8000-000000000004';
+export const Requirement_AcmePaymentServicesContinuity = '019edb28-0046-7000-8000-000000000005';
+export const Requirement_AcmeCreditDecisionsExplained = '019edb28-0046-7000-8000-000000000006';
 export const RequirementTarget_TarnwickDeliveryPlanning = '019edb28-0046-7000-8000-000000000101';
 export const RequirementTarget_AcmeGdprCustomerAccounts = '019edb28-0046-7000-8000-000000000102';
 export const RequirementTarget_AcmeEuropeGdprCustomerData = '019edb28-0046-7000-8000-000000000103';
+export const RequirementTarget_AcmeClientFundsHeld = '019edb28-0046-7000-8000-000000000104';
+export const RequirementTarget_AcmePaymentServicesCommitments = '019edb28-0046-7000-8000-000000000105';
+export const RequirementTarget_AcmeCreditDecisionProcess = '019edb28-0046-7000-8000-000000000106';

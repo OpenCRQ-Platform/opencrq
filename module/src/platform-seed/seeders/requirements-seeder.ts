@@ -1,5 +1,10 @@
 import {
+  BusinessValueCategory_FundsAndAssetsHeldForOthers,
+  BusinessValueCategory_ServicesUnderCommitments,
+} from '../../modules/business-value-categories/data/business-value-categories-ids';
+import {
   LossDriver_ContractualPenalties,
+  LossDriver_LitigationDefense,
   LossDriver_NotificationCallHandling,
   LossDriver_RegulatoryFines,
 } from '../../modules/loss-drivers/data';
@@ -9,14 +14,21 @@ import {
   Organization_AcmeCorp,
   Organization_AcmeEurope,
   Organization_Tarnwick,
+  PrimaryAsset_CreditDecisionProcess,
   PrimaryAsset_CustomerAccountData,
   PrimaryAsset_EuCustomerData,
   PrimaryAsset_ProductionPlanning,
+  Requirement_AcmeClientFundsSafeguarding,
+  Requirement_AcmeCreditDecisionsExplained,
   Requirement_AcmeEuropeGdprCustomerData,
   Requirement_AcmeGdprCustomerData,
+  Requirement_AcmePaymentServicesContinuity,
   Requirement_TarnwickDelivery48h,
+  RequirementTarget_AcmeClientFundsHeld,
+  RequirementTarget_AcmeCreditDecisionProcess,
   RequirementTarget_AcmeEuropeGdprCustomerData,
   RequirementTarget_AcmeGdprCustomerAccounts,
+  RequirementTarget_AcmePaymentServicesCommitments,
   RequirementTarget_TarnwickDeliveryPlanning,
   Tenant_Acme,
   Tenant_Tarnwick,
@@ -24,10 +36,12 @@ import {
 import { registerPlatformSeed } from '../platform-seed-registry';
 
 /**
- * The delivery commitment is broken by Tarnwick's destructive attack and the Acme Bank GDPR
- * obligation by the core banking data breach. The Acme Europe one is left unbroken on purpose: the
- * only scenario on its target is a service disruption, which reaches neither criterion it protects.
- * Nothing priced reads a requirement, so no seeded estimate or run moves with them.
+ * The delivery commitment is broken by Tarnwick's destructive attack, and the Acme Bank GDPR
+ * obligation and the client funds safeguarding (through the business resource both core banking
+ * assets carry) by the core banking data breach. The other requirements are left unbroken on purpose:
+ * the scenarios on their targets reach none of the criteria they protect. The safeguarding opens the
+ * same drivers as the GDPR obligation, which that scenario already proposes, so no seeded estimate or
+ * run moves with these rows.
  */
 registerPlatformSeed('requirements', async ({ db }) => {
   const gdpr = {
@@ -52,18 +66,69 @@ registerPlatformSeed('requirements', async ({ db }) => {
     },
     { id: Requirement_AcmeGdprCustomerData, tenantId: Tenant_Acme, organizationId: Organization_AcmeCorp, name: 'GDPR on customer data', ...gdpr },
     { id: Requirement_AcmeEuropeGdprCustomerData, tenantId: Tenant_Acme, organizationId: Organization_AcmeEurope, name: 'GDPR on European customer data', ...gdpr },
+    {
+      id: Requirement_AcmeClientFundsSafeguarding,
+      tenantId: Tenant_Acme,
+      organizationId: Organization_AcmeCorp,
+      name: 'Safeguarding of client funds',
+      description: 'Funds held for clients are kept apart and accounted for exactly: a disclosure or an alteration of their records is reported to the supervisor.',
+      interestedParty: 'Clients and the prudential supervisor',
+      protectsConfidentiality: true,
+      protectsIntegrity: true,
+      protectsAvailability: false,
+    },
+    {
+      id: Requirement_AcmePaymentServicesContinuity,
+      tenantId: Tenant_Acme,
+      organizationId: Organization_AcmeCorp,
+      name: 'Payment services continuity',
+      description: 'Payment services stay available within the recovery times agreed with users and notified to the competent authority.',
+      interestedParty: 'Payment service users and the national competent authority',
+      protectsConfidentiality: false,
+      protectsIntegrity: false,
+      protectsAvailability: true,
+    },
+    {
+      id: Requirement_AcmeCreditDecisionsExplained,
+      tenantId: Tenant_Acme,
+      organizationId: Organization_AcmeCorp,
+      name: 'Credit decisions explained to applicants',
+      description: 'Every credit decision can be explained from the data it was taken on, which must stay unaltered.',
+      interestedParty: 'Loan applicants',
+      protectsConfidentiality: false,
+      protectsIntegrity: true,
+      protectsAvailability: false,
+    },
   ]);
 
   await db.insert(requirementTargets).values([
     { id: RequirementTarget_TarnwickDeliveryPlanning, tenantId: Tenant_Tarnwick, requirementId: Requirement_TarnwickDelivery48h, primaryAssetId: PrimaryAsset_ProductionPlanning },
     { id: RequirementTarget_AcmeGdprCustomerAccounts, tenantId: Tenant_Acme, requirementId: Requirement_AcmeGdprCustomerData, primaryAssetId: PrimaryAsset_CustomerAccountData },
     { id: RequirementTarget_AcmeEuropeGdprCustomerData, tenantId: Tenant_Acme, requirementId: Requirement_AcmeEuropeGdprCustomerData, primaryAssetId: PrimaryAsset_EuCustomerData },
+    {
+      id: RequirementTarget_AcmeClientFundsHeld,
+      tenantId: Tenant_Acme,
+      requirementId: Requirement_AcmeClientFundsSafeguarding,
+      businessValueCategoryId: deriveSeedId(Tenant_Acme, BusinessValueCategory_FundsAndAssetsHeldForOthers),
+    },
+    {
+      id: RequirementTarget_AcmePaymentServicesCommitments,
+      tenantId: Tenant_Acme,
+      requirementId: Requirement_AcmePaymentServicesContinuity,
+      businessValueCategoryId: deriveSeedId(Tenant_Acme, BusinessValueCategory_ServicesUnderCommitments),
+    },
+    { id: RequirementTarget_AcmeCreditDecisionProcess, tenantId: Tenant_Acme, requirementId: Requirement_AcmeCreditDecisionsExplained, primaryAssetId: PrimaryAsset_CreditDecisionProcess },
   ]);
 
-  const acmeGdprDrivers = [LossDriver_RegulatoryFines, LossDriver_NotificationCallHandling].map((catalogId) => deriveSeedId(Tenant_Acme, catalogId));
+  const acme = (catalogIds: Array<string>) => catalogIds.map((catalogId) => deriveSeedId(Tenant_Acme, catalogId));
+  const acmeGdprDrivers = acme([LossDriver_RegulatoryFines, LossDriver_NotificationCallHandling]);
+  const activations = (requirementId: string, lossDriverIds: Array<string>) => lossDriverIds.map((lossDriverId) => ({ tenantId: Tenant_Acme, requirementId, lossDriverId }));
   await db.insert(requirementLossDriverActivations).values([
     { tenantId: Tenant_Tarnwick, requirementId: Requirement_TarnwickDelivery48h, lossDriverId: deriveSeedId(Tenant_Tarnwick, LossDriver_ContractualPenalties) },
-    ...acmeGdprDrivers.map((lossDriverId) => ({ tenantId: Tenant_Acme, requirementId: Requirement_AcmeGdprCustomerData, lossDriverId })),
-    ...acmeGdprDrivers.map((lossDriverId) => ({ tenantId: Tenant_Acme, requirementId: Requirement_AcmeEuropeGdprCustomerData, lossDriverId })),
+    ...activations(Requirement_AcmeGdprCustomerData, acmeGdprDrivers),
+    ...activations(Requirement_AcmeEuropeGdprCustomerData, acmeGdprDrivers),
+    ...activations(Requirement_AcmeClientFundsSafeguarding, acmeGdprDrivers),
+    ...activations(Requirement_AcmePaymentServicesContinuity, acme([LossDriver_ContractualPenalties, LossDriver_RegulatoryFines])),
+    ...activations(Requirement_AcmeCreditDecisionsExplained, acme([LossDriver_LitigationDefense])),
   ]);
 });
