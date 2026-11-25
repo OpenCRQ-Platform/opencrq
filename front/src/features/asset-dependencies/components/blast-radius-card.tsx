@@ -3,13 +3,12 @@ import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
-import { compareText } from '@app/utils/text-fold';
 import { useNavigate } from '@tanstack/react-router';
 import { Repeat } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTenant } from '../../../providers/tenant-provider';
-import { blastRadius, blastWalk, radialLayout } from '../blast-radius-utils';
+import { blastRadius, blastWalk, compareFallen, radialLayout } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { formatList } from '../../../utils/format-list';
@@ -113,9 +112,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const centreName = givenCentreName ?? nameOf(centreId);
   const allHits = blastWalk(chain.links, centreId, directPrimaryAssetIds);
   const radius = blastRadius(chain.links, centreId, allHits, new Set(shown));
-  const layout = radialLayout(centreId, radius.hits, names, RING_GAP, MIN_ARC, MAX_RING_GAP);
+  const layout = radialLayout(centreId, radius.hits, names, RING_GAP, MIN_ARC, MAX_RING_GAP, levels);
   const falling = radius.hits.filter((hit) => !hit.isContext);
   const direct = falling.filter((hit) => hit.distance === 1).length;
+  const directCount = falling.filter((hit) => hit.weakest === null).length;
   const loops = falling.filter((hit) => hit.loopPath !== null).length;
   const fallingIds = new Set(falling.map((hit) => hit.assetId));
   const atStake = (directPrimaryAssetIds === undefined ? requirementsAtStake(chain.model, centreId) : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds))
@@ -162,6 +162,11 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           {requirementCount > 0 && '.'}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {directCount > 0 && (
+            <span className="txt-sub-content text-default-secondary">
+              {plural(directCount, { one: '# supported directly, always shown', other: '# supported directly, always shown' })}
+            </span>
+          )}
           <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
           <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
             {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
@@ -242,10 +247,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             </div>
           )}
           {rings.map((ring) => {
-            const onRing = falling.filter((hit) => hit.distance === ring)
-              .sort((first, second) => (first.weakest === second.weakest ? 0 : first.weakest === null ? -1 : second.weakest === null ? 1
-                : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.indexOf(first.weakest) - PRIMARY_TO_PRIMARY_LINK_STRENGTHS.indexOf(second.weakest))
-                || compareText(nameOf(first.assetId), nameOf(second.assetId)));
+            const onRing = falling.filter((hit) => hit.distance === ring).sort(compareFallen(names, levels));
             const count = onRing.length;
             return (
               <section key={ring} className="flex flex-col">

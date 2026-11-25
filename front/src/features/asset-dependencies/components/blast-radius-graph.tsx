@@ -23,6 +23,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { paintGlyph, PRIMARY_ASSET_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
+import { levelRank } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
@@ -338,7 +339,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       if (focus?.has(node.id) === true) {
         return -1 + (node.hit?.distance ?? 0) / 100;
       }
-      return (node.hit?.distance ?? 0) * 10 - strongFirst(node);
+      return (node.hit?.distance ?? 0) * 100 - strongFirst(node) * 10 - levelRank(node.overallLevel);
     };
     const ordered = [...view.nodes].sort((first, second) => priority(first) - priority(second));
     const obstacles: Array<Box> = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: reachOf(node), halfHeight: reachOf(node) }));

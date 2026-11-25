@@ -732,6 +732,9 @@ msgstr "{derivedName} today"
 msgid "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 msgstr "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 
+msgid "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
+msgstr "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
+
 msgid "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 msgstr "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 

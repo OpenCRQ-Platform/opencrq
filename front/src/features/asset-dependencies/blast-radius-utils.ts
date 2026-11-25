@@ -1,4 +1,4 @@
-import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
 
@@ -160,10 +160,28 @@ export interface RadialLayout {
   radii: Array<number>,
 }
 
-/** Strongest link first, then by name, so the critical branches sit together from the top. */
-const siblingOrder = (names: ReadonlyMap<string, string>) => (first: BlastRadiusHit, second: BlastRadiusHit): number =>
-  strengthRank(second.linkStrength) - strengthRank(first.linkStrength)
-  || compareText(names.get(first.assetId) ?? '', names.get(second.assetId) ?? '');
+const LEVEL_RANK: Record<SecurityNeedLevel, number> = { very_high: 4, high: 3, medium: 2, low: 1, not_applicable: 0 };
+
+/** The higher an asset's overall level, the higher its rank; an unset level ranks last. */
+export const levelRank = (level: SecurityNeedLevel | null | undefined): number => (level === null || level === undefined ? -1 : LEVEL_RANK[level]);
+
+/**
+ * The order a ring and its list read in: the strongest weakest link first, then the highest overall
+ * level, then the name. Among the many assets a supporting asset supports directly, which share no
+ * strength, the level is what tells the ones that matter.
+ */
+export const compareFallen = (names: ReadonlyMap<string, string>, levels: ReadonlyMap<string, SecurityNeedLevel | null>) =>
+  (first: Pick<BlastRadiusHit, 'assetId' | 'weakest'>, second: Pick<BlastRadiusHit, 'assetId' | 'weakest'>): number =>
+    strengthRank(second.weakest) - strengthRank(first.weakest)
+    || levelRank(levels.get(second.assetId)) - levelRank(levels.get(first.assetId))
+    || compareText(names.get(first.assetId) ?? '', names.get(second.assetId) ?? '');
+
+/** Strongest link first, then the highest level, then by name, so the critical branches sit together from the top. */
+const siblingOrder = (names: ReadonlyMap<string, string>, levels: ReadonlyMap<string, SecurityNeedLevel | null>) =>
+  (first: BlastRadiusHit, second: BlastRadiusHit): number =>
+    strengthRank(second.linkStrength) - strengthRank(first.linkStrength)
+    || levelRank(levels.get(second.assetId)) - levelRank(levels.get(first.assetId))
+    || compareText(names.get(first.assetId) ?? '', names.get(second.assetId) ?? '');
 
 /**
  * Each hit on the ring of its distance, in a sector of its parent's proportional to the assets
@@ -180,12 +198,13 @@ export const radialLayout = (
   ringGap: number,
   minArc: number,
   maxRingGap: number = Number.POSITIVE_INFINITY,
+  levels: ReadonlyMap<string, SecurityNeedLevel | null> = new Map(),
 ): RadialLayout => {
   const childrenOf = new Map<string, Array<BlastRadiusHit>>();
   for (const hit of hits) {
     childrenOf.set(hit.parentId, [...(childrenOf.get(hit.parentId) ?? []), hit]);
   }
-  const order = siblingOrder(names);
+  const order = siblingOrder(names, levels);
   for (const children of childrenOf.values()) {
     children.sort(order);
   }
