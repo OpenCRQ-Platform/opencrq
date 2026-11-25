@@ -38,13 +38,12 @@ import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } fro
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
-import { concentrationStep, coveringRequirements, edgeStrength, graphFocusLinks, packColumns, withoutFaded } from '../primary-asset-graph-utils';
+import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, edgeStrength, graphFocusLinks, isPinnedCaption, packColumns, withoutFaded } from '../primary-asset-graph-utils';
 import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
 const HALF_SIZE = 23;
 const STEP_HALF_SIZES = [HALF_SIZE, 29, 35, 41];
-const COUNTED_STEP = 2;
 const CORNER = 9;
 /** Sized for a node and its two caption lines. */
 const COLUMN_GAP = 110;
@@ -411,25 +410,19 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
-  /** 0 for a name always painted, under 100 for one on the selected chain or kept by a narrow search, then the biggest squares first. */
-  const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => {
-    if (node.id === selectedNodeId || node.id === hoveredNodeId) {
-      return 0;
-    }
-    const ring = chainRings?.get(node.id);
-    if (ring !== undefined) {
-      return 1 + ring;
-    }
-    if (matchedIds?.has(node.id) === true) {
-      return 50;
-    }
-    return 100 + (isRequirementNode(node) ? 0 : 1 + (STEP_HALF_SIZES.length - 1 - stepOf(node)) * 10 + LEVEL_RANK[node.overallLevel ?? 'none']);
-  };
+  /** The order names claim their room in; see `captionRank` in the utils. */
+  const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => rankCaption({
+    pinned: node.id === selectedNodeId || node.id === hoveredNodeId,
+    ring: chainRings?.get(node.id),
+    matched: matchedIds?.has(node.id) === true,
+    step: isRequirementNode(node) ? null : stepOf(node),
+    levelRank: isRequirementNode(node) ? 0 : LEVEL_RANK[node.overallLevel ?? 'none'],
+  }, STEP_HALF_SIZES.length - 1);
 
   /**
    * Every name that fits, at any zoom: the selection's and the hovered node's always, then the
-   * selected chain's, nearest first, then the rest by level, each left out where it would cover a
-   * name already painted or, off the chain, a node.
+   * biggest nodes', then the selected chain's, nearest first, then the rest by level, each left out
+   * where it would cover a name already painted or, off the chain and the biggest nodes, a node.
    */
   const paintCaptions = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<GraphNode, GraphLink>): void => {
     const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
@@ -448,7 +441,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
       const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
       const rank = captionRank(node, view.hoveredNodeId);
-      const onChain = rank < 100;
+      const onChain = isPinnedCaption(rank);
       if ((!onChain && !view.labels.names) || (rank > 0 && fadedIds?.has(node.id) === true)) {
         continue;
       }

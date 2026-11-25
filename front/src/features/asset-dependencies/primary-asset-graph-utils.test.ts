@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, captionRank, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -355,6 +355,42 @@ describe('concentrationStep', () => {
 
   it('puts the largest count at the top step however small it is', () => {
     expect(concentrationStep(2, 2)).toBe(3);
+  });
+});
+
+describe('captionRank', () => {
+  const plain = { pinned: false, ring: undefined, matched: false, step: 0, levelRank: 0 };
+
+  it('ranks the selected and hovered nodes first', () => {
+    expect(captionRank({ ...plain, pinned: true, step: 3 }, 3)).toBe(0);
+  });
+
+  it('ranks a node of the two biggest steps right after them, before the selected chain and the search matches', () => {
+    const biggest = captionRank({ ...plain, step: 2 }, 3);
+    expect(biggest).toBeGreaterThan(0);
+    expect(captionRank({ ...plain, step: 3, ring: 1, matched: true }, 3)).toBe(biggest);
+    expect(biggest).toBeLessThan(captionRank({ ...plain, ring: 1 }, 3));
+    expect(biggest).toBeLessThan(captionRank({ ...plain, matched: true }, 3));
+  });
+
+  it('keeps the other nodes of the chain nearest first, then the matches, then the rest by step and level', () => {
+    const ranks = [
+      captionRank({ ...plain, ring: 1 }, 3),
+      captionRank({ ...plain, ring: 2 }, 3),
+      captionRank({ ...plain, matched: true }, 3),
+      captionRank({ ...plain, step: 1, levelRank: 0 }, 3),
+      captionRank({ ...plain, step: 1, levelRank: 3 }, 3),
+      captionRank({ ...plain, step: 0, levelRank: 0 }, 3),
+    ];
+    expect(ranks).toEqual([...ranks].sort((first, second) => first - second));
+    expect(new Set(ranks).size).toBe(ranks.length);
+  });
+
+  it('paints the names of the pinned ranks even over a node, and the rest only where they fit', () => {
+    expect(isPinnedCaption(captionRank({ ...plain, step: 3 }, 3))).toBe(true);
+    expect(isPinnedCaption(captionRank({ ...plain, ring: 2 }, 3))).toBe(true);
+    expect(isPinnedCaption(captionRank({ ...plain, step: 1 }, 3))).toBe(false);
+    expect(isPinnedCaption(captionRank({ ...plain, step: null }, 3))).toBe(false);
   });
 });
 

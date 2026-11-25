@@ -460,6 +460,40 @@ export const concentrationStep = (count: number, largest: number): number => {
   return count * 3 > largest ? 2 : 1;
 };
 
+/** The first `concentrationStep` whose nodes say how many primary assets fall with them, so the two biggest steps. */
+export const COUNTED_STEP = 2;
+
+const BIGGEST_STEPS_RANK = 1;
+const MATCHED_RANK = 50;
+const REST_RANK_BASE = 100;
+const LEVEL_RANK_SPAN = 10;
+
+/**
+ * The order the names of a graph claim their room in, the lowest first: 0 for the selection and the
+ * hovered node, then the biggest steps (always named, whatever the selected chain), then the selected
+ * chain nearest first, then a narrow search's matches, then the rest by step and level. Under
+ * `REST_RANK_BASE` a name is painted even where it covers a node. `step` is null for a requirement;
+ * `levelRank` is 0 for the highest overall level.
+ */
+export const captionRank = (node: { pinned: boolean, ring: number | undefined, matched: boolean, step: number | null, levelRank: number }, lastStep: number): number => {
+  if (node.pinned) {
+    return 0;
+  }
+  if (node.step !== null && node.step >= COUNTED_STEP) {
+    return BIGGEST_STEPS_RANK;
+  }
+  if (node.ring !== undefined) {
+    return BIGGEST_STEPS_RANK + 1 + node.ring;
+  }
+  if (node.matched) {
+    return MATCHED_RANK;
+  }
+  return REST_RANK_BASE + (node.step === null ? 0 : 1 + (lastStep - node.step) * LEVEL_RANK_SPAN + node.levelRank);
+};
+
+/** Whether a rank is one of the names painted even where they cover a node. */
+export const isPinnedCaption = (rank: number): boolean => rank < REST_RANK_BASE;
+
 /** The requirements drawn as covering a primary asset, and how many of them a scenario breaks. */
 export const coveringRequirements = (
   model: Pick<PrimaryGraphModel, 'requirements' | 'requirementLinks'>,
