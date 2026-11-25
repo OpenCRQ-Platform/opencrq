@@ -14,32 +14,30 @@ import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
+import type { ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { ColumnGraphToolbarSlots, ColumnGraphViews } from '../../../components/shared/column-graph-toolbar';
-import { LINK_INK } from '../../../components/shared/column-graph-paint';
-import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
-import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
-import { criterionInitial } from '../requirement-layer-labels';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
-import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
+import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
 import { FailingAssetPicker } from './failing-asset-picker';
+import { criteriaFilter, requirementsLayerFilter, resourceTypeFilter as resourceTypeSection, strengthFilter, StrengthSample, strengthTitle } from './graph-filter-sections';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -49,7 +47,6 @@ const roundedAspect = (width: number, height: number): number => Math.round((wid
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 
-const UNKNOWN_INK = 'var(--fds-color-feedback-neutral-primary)';
 const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
 const SIZE_SAMPLES = [8, 11, 14];
@@ -79,26 +76,15 @@ interface PrimaryAssetGraphCardProps {
   onFailingIdsChange?: (failingIds: Array<string>) => void,
   /** What else narrows the graph that the card does not hold, each said in words, for the image it exports. */
   appliedFilters?: ReadonlyArray<string>,
+  /** Filters of the page's own, put first in the Filters menu. */
+  extraFilters?: ReadonlyArray<ColumnGraphFilterSection>,
+  /** Puts back every filter of the card and of `extraFilters`, in one write to the address. */
+  onClearFilters: () => void,
 }
 
 const chipClassName = (shown: boolean): string => cn(
   'flex h-7 items-center gap-2 rounded-full border px-3 txt-sub-content',
   shown ? 'border-primary bg-primary/20 text-default-primary' : 'border-elevation-subtle-soft text-default-secondary hover:bg-hover',
-);
-
-const StrengthSample: FunctionComponent<{ strength: PrimaryToPrimaryLinkStrength }> = ({ strength }) => (
-  <svg aria-hidden width="20" height="8" className="shrink-0">
-    <line
-      x1="0"
-      y1="4"
-      x2="20"
-      y2="4"
-      strokeWidth="1.6"
-      strokeDasharray={strength === 'unknown' ? '5 4' : undefined}
-      opacity={STRENGTH_INK_ALPHA[strength]}
-      style={{ stroke: strength === 'unknown' ? UNKNOWN_INK : LINK_INK }}
-    />
-  </svg>
 );
 
 interface StrengthChipProps {
@@ -113,47 +99,6 @@ export const StrengthChip: FunctionComponent<StrengthChipProps> = ({ strength, c
   <button type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
     <StrengthSample strength={strength} />
     <span className={shown ? undefined : 'line-through'}>{getLinkStrengthLabel(strength)}</span>
-    <span className="tabular-nums text-default-secondary">{count}</span>
-  </button>
-);
-
-interface LayerChipProps {
-  /** The requirements of the risk scope, drawn or not. */
-  count: number,
-  shown: boolean,
-  ink: string,
-  onToggle: () => void,
-}
-
-const LayerChip: FunctionComponent<LayerChipProps> = ({ count, shown, ink, onToggle }) => (
-  <button
-    type="button"
-    aria-pressed={shown}
-    onClick={onToggle}
-    className={chipClassName(false)}
-    style={shown ? { borderColor: ink, backgroundColor: `color-mix(in srgb, ${ink} 16%, transparent)` } : undefined}
-  >
-    <svg aria-hidden width="20" height="8" className="shrink-0">
-      <line x1="0" y1="4" x2="20" y2="4" strokeWidth="1.6" style={{ stroke: ink }} />
-    </svg>
-    <span className={shown ? 'text-default-primary' : 'line-through'}><Trans>Requirements</Trans></span>
-    <span className="tabular-nums text-default-secondary">{count}</span>
-  </button>
-);
-
-interface CriterionChipProps {
-  criterion: RequirementCriterion,
-  count: number,
-  shown: boolean,
-  onToggle: () => void,
-}
-
-const CriterionChip: FunctionComponent<CriterionChipProps> = ({ criterion, count, shown, onToggle }) => (
-  <button type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
-    <span aria-hidden className="flex size-4 items-center justify-center rounded-[3px] border border-elevation-subtle-soft txt-mini font-semibold">
-      {criterionInitial(criterion)}
-    </span>
-    <span className={shown ? undefined : 'line-through'}>{securityCriterionLabel(criterion)}</span>
     <span className="tabular-nums text-default-secondary">{count}</span>
   </button>
 );
@@ -180,6 +125,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   failingIds: givenFailingIds,
   onFailingIdsChange,
   appliedFilters,
+  extraFilters,
+  onClearFilters,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -232,7 +179,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   const [graphAspect, setGraphAspect] = useState(2);
-  // Measured rather than summed, since the filter row wraps. The resize this causes measures again,
+  // Measured rather than summed. The resize this causes measures again,
   // to the same value, so it settles.
   useEffect(() => {
     const area = graphAreaRef.current;
@@ -386,68 +333,33 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
   const requirementInk = `var(${REQUIREMENT_INK_PROPERTY[effectiveTheme]})`;
 
-  const filterRow = (
+  const filters = {
+    sections: [
+      ...(extraFilters ?? []),
+      strengthFilter({
+        id: 'strength',
+        title: strengthTitle(),
+        countOf: (strength) => counts[strength],
+        shown: PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hidden.has(strength)),
+        onToggle: toggleStrength,
+      }),
+      ...((options ?? []).length === 0 ? [] : [resourceTypeSection(options ?? [], resourceType, onResourceTypeChange)]),
+      ...(focusRequirementId === undefined
+        ? [requirementsLayerFilter(requirements?.length ?? 0, requirementsLayer, requirementInk, () => onRequirementsLayerChange(!requirementsLayer))]
+        : []),
+      ...(requirementsLayer && focusRequirementId === undefined
+        ? [criteriaFilter({ counts: criteria, hidden: hiddenCriteria, onToggle: toggleCriterion })]
+        : []),
+    ],
+    onClear: onClearFilters,
+  };
+
+  const blastPrompt = layout === 'blast' && (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
-      {layout === 'blast' && (
-        <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2">
-          {failingPicker}
-          <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
-            <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>
-          </span>
-        </div>
-      )}
-      <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
-      <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
-        {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
-          <StrengthChip
-            key={strength}
-            strength={strength}
-            count={counts[strength]}
-            shown={!hidden.has(strength)}
-            onToggle={() => toggleStrength(strength)}
-          />
-        ))}
-      </div>
-      <FilterPill
-        label={t`Runs through`}
-        valueLabel={resourceType === ANY_RESOURCE_TYPE ? undefined : (pickedName ?? noType)}
-      >
-        <FilterPillItem selected={resourceType === ANY_RESOURCE_TYPE} onSelect={() => onResourceTypeChange(ANY_RESOURCE_TYPE)}>
-          <Trans>All resource types</Trans>
-        </FilterPillItem>
-        {(options ?? []).map((option) => (
-          <FilterPillItem key={option.value} selected={resourceType === option.value} onSelect={() => onResourceTypeChange(option.value)}>
-            {option.name ?? noType}
-          </FilterPillItem>
-        ))}
-      </FilterPill>
-      {focusRequirementId === undefined && (
-        <>
-          <span aria-hidden className="basis-full" />
-          <LayerChip
-            count={requirements?.length ?? 0}
-            shown={requirementsLayer}
-            ink={requirementInk}
-            onToggle={() => onRequirementsLayerChange(!requirementsLayer)}
-          />
-        </>
-      )}
-      {requirementsLayer && focusRequirementId === undefined && (
-        <>
-          <span className="txt-sub-content text-default-secondary"><Trans>Protects</Trans></span>
-          <div role="group" aria-label={t`Show the requirements protecting each criterion`} className="flex flex-wrap items-center gap-2">
-            {REQUIREMENT_CRITERIA.map((criterion) => (
-              <CriterionChip
-                key={criterion}
-                criterion={criterion}
-                count={criteria[criterion]}
-                shown={!hiddenCriterionSet.has(criterion)}
-                onToggle={() => toggleCriterion(criterion)}
-              />
-            ))}
-          </div>
-        </>
-      )}
+      {failingPicker}
+      <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
+        <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>
+      </span>
     </div>
   );
 
@@ -557,7 +469,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          toolbar={{ ...toolbar, counters, legend }}
+          toolbar={{ ...toolbar, counters, legend, filters }}
           imageCaption={() => primaryAssetGraphImageCaption(model, {
             requirementName: focusRequirementId === undefined ? undefined : requirements?.[0]?.name,
             filters: [
@@ -641,7 +553,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      {filterRow}
+      {blastPrompt}
       {body}
     </Paper>
   );

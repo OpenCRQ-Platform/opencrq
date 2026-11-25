@@ -2,7 +2,8 @@ import { Button, Paper, Spinner, Text, Icon, Skeleton, SkeletonGroup } from '@fi
 import { Skeleton, toast } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { ColumnGraphFilters } from '../../../components/shared/column-graph-filters-utils';
+import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { AssetCategory, PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import { DEPENDENCY_GRAPH_MAX_DEPTH, ASSET_CRITICALITY_VALUES, POSTURE_BANDS, postureSeverityBand, PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SEVERITY_BANDS } from '@app/module/client';
@@ -11,7 +12,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ColumnGraphArrangement, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
-import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
+import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
 import type { NodeTypeKey } from '../dependency-graph-legend-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
@@ -23,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useTRPC } from '../../../lib';
 import { formatNumber } from '../../../utils/format-number';
 import {
+  dependencyHighlights,
   drawnEdges,
   fadedIdsOf,
   groupTallColumns,
@@ -48,7 +50,6 @@ import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
-import { DependencyGraphCounters } from './dependency-graph-counters';
 import { dependencyGraphImageCaption } from './dependency-graph-image-caption';
 import { dependencyGraphLegend } from './dependency-graph-legend';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
@@ -89,7 +90,6 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   currentAssetId?: string,
   /** Haloes that asset and names the halo in the legend, for a graph it does not root. */
   marksCurrentAsset?: boolean,
-  hidesCounters?: boolean,
   /** The "i" of an asset's impact and of a link's share of the attack, on the Targets graph alone. */
   impactExplanations?: {
     asset: (assetId: string) => ReactNode,
@@ -104,6 +104,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   /** Where the reader can write dependencies: a link drawn from an asset to another declares one. */
   declaresDependencies?: boolean,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  filters?: ColumnGraphFilters,
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -115,36 +116,6 @@ export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthS
       {DEPTH_OPTIONS.map((option) => (
         <SelectItem key={option} value={String(option)}>
           {plural(option, { one: '# level', other: '# levels' })}
-        </SelectItem>
-      ))}
-    </SelectContent>
-  </Select>
-);
-
-const GRAPH_DIRECTIONS: Array<GraphDirection> = ['both', 'providers', 'dependents'];
-
-const graphDirectionLabel = (direction: GraphDirection): string => {
-  switch (direction) {
-    case 'both': return t({ message: 'Both', context: 'graph direction' });
-    case 'providers': return t({ message: 'Depends on', context: 'graph direction' });
-    case 'dependents': return t({ message: 'Dependents', context: 'graph direction' });
-  }
-};
-
-interface DependencyGraphDirectionSelectProps {
-  direction: GraphDirection,
-  onDirectionChange: (direction: GraphDirection) => void,
-}
-
-export const DependencyGraphDirectionSelect: FunctionComponent<DependencyGraphDirectionSelectProps> = ({ direction, onDirectionChange }) => (
-  <Select value={direction} onValueChange={(value) => onDirectionChange(GRAPH_DIRECTIONS.find((candidate) => candidate === value) ?? 'both')}>
-    <SelectTrigger className="w-[180px]" aria-label={t`Graph direction`}>
-      <SelectValue />
-    </SelectTrigger>
-    <SelectContent>
-      {GRAPH_DIRECTIONS.map((option) => (
-        <SelectItem key={option} value={option}>
-          {graphDirectionLabel(option)}
         </SelectItem>
       ))}
     </SelectContent>
@@ -186,7 +157,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   drawsUnlinkedNodes,
   currentAssetId,
   marksCurrentAsset,
-  hidesCounters,
   impactExplanations,
   grammar,
   grouping,
@@ -194,6 +164,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   arrangement,
   declaresDependencies,
   toolbar,
+  filters,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -240,7 +211,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   const isLoaded = model !== null;
-  // Measured rather than summed, since the counters wrap and the depth notice comes and goes. The
+  // Measured rather than summed, since the depth notice comes and goes. The
   // resize this causes measures again, to the same value, so it settles.
   useEffect(() => {
     const area = graphAreaRef.current;
@@ -296,17 +267,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const filteredIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
   const typeFadedIds = drawn === null ? new Set<string>() : fadedTypeIds(drawn, fadedTypes);
   const fadedIds = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
-  const selectNode = (id: string | null): void => {
-    const folding = id === null ? undefined : drawn?.nodes.find((node) => node.groupMemberIds?.includes(id) === true);
-    if (folding !== undefined) {
-      if (isTypeGroupId(folding.id)) {
-        expandGroupAt(folding.id);
-      } else {
-        expansion.expandGroup(folding.id);
-      }
-    }
-    setSelection(id === null ? null : { kind: 'node', id });
-  };
   const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
 
@@ -489,17 +449,27 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       hasMarkedAsset: marksCurrentAsset === true && currentAssetId !== undefined,
     });
 
+  const highlights = drawn === null || grammar === 'access_relations' ? null : dependencyHighlights(drawn);
+  const readings = highlights === null
+    ? undefined
+    : [
+      { id: 'critical', label: t`Critical assets`, nodeIds: highlights.critical.map((asset) => asset.id) },
+      { id: 'exposed', label: t`Exposed assets`, nodeIds: highlights.exposed.map((asset) => asset.id) },
+      { id: 'unowned', label: t`Unowned assets`, nodeIds: highlights.unowned.map((asset) => asset.id) },
+    ].filter((reading) => reading.nodeIds.length > 0);
+  const toolbarActions: Array<ToolbarAction> = grouping === undefined || grouping.expanded.size === 0
+    ? []
+    : [{
+      id: 'regroup-all',
+      group: 'layout',
+      priority: 0,
+      label: t`Group the assets again`,
+      icon: <FoldVertical className="size-4" aria-hidden />,
+      onSelect: () => grouping.onExpandedChange(new Set()),
+    }];
+
   const graphCard = model === null ? <DependencyGraphPlaceholder isFullScreen={isFullScreen} height={graphHeight} grammar={grammar ?? 'dependencies'} /> : (
     <>
-      {hidesCounters !== true && (
-        <DependencyGraphCounters
-          model={kept ?? model}
-          assetCount={assetCount}
-          selectedId={selectedId}
-          onSelect={selectNode}
-          countsAlone={grammar === 'access_relations'}
-        />
-      )}
       <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
         <DependencyGraph
           model={drawn ?? model}
@@ -528,7 +498,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           fadedIds={fadedIds}
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
-          toolbar={{ ...toolbar, legend }}
+          readings={readings}
+          toolbar={{ ...toolbar, legend, filters, actions: toolbarActions }}
           imageCaption={() => dependencyGraphImageCaption(drawn ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (

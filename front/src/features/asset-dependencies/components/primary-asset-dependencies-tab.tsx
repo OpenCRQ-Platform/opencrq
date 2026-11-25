@@ -2,7 +2,8 @@ import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
+import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -21,11 +22,10 @@ import { resolveOptionFilter } from '../../../utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
-import { LinkRoleFilter } from './link-role-filter';
 import { BlastRadiusCard } from './blast-radius-card';
-import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
+import { DependencyGraphCard } from './dependency-graph-card';
 import { DownstreamImpactCard } from './downstream-impact-card';
-import { StrengthChip } from './primary-asset-graph-card';
+import { depthFilter, directionFilter, roleFilter, strengthFilter, strengthTitle } from './graph-filter-sections';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { PrimaryToPrimaryLinksCard } from './primary-to-primary-links-card';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -83,6 +83,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   );
   const roleOptions = built === null ? undefined : linkRolesPresent(anchorLinkRoles(built, primaryAssetId));
   const role = resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
+  const roleSection = (roleOptions?.length ?? 0) > 0 ? [roleFilter(roleOptions ?? [], role, (next) => setFilters({ role: next }))] : [];
   const { hiddenStrengths } = filters;
   // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
   const model = useMemo(
@@ -113,6 +114,28 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
   const toolbar = { views: dependencyGraphViews(layout, setLayout) };
+  const graphFilters = {
+    sections: [
+      directionFilter(direction, setDirection),
+      ...roleSection,
+      depthFilter(depth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setDepth),
+      ...(hasPrimaryLinks
+        ? [strengthFilter({
+          id: 'strength',
+          title: strengthTitle(),
+          countOf: (strength) => strengthCounts?.[strength] ?? 0,
+          shown: PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hiddenStrengths.includes(strength)),
+          onToggle: toggleStrength,
+        })]
+        : []),
+    ],
+    onClear: () => {
+      setDirection('both');
+      setDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+      setFilters({ role: ANY_LINK_ROLE, hiddenStrengths: [] });
+      setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+    },
+  };
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
@@ -123,20 +146,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && drawsChain && (
-          <>
-            <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />
-            {(roleOptions?.length ?? 0) > 0 && (
-              <LinkRoleFilter roles={roleOptions ?? []} role={role} onChange={(next) => setFilters({ role: next })} />
-            )}
-            <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />
-            {expandedGroups.size > 0 && (
-              <Button priority="secondary" onClick={() => setExpandedGroups(new Set())}>
-                <Trans>Group the assets again</Trans>
-              </Button>
-            )}
-          </>
-        )}
         <span className="flex-1" />
         <Button priority="secondary" onClick={() => setManageOpen(true)}>
           <Trans>Manage</Trans>
@@ -172,22 +181,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           </div>
         </Paper>
       )}
-      {view === 'graph' && drawsChain && hasPrimaryLinks && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
-          <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
-            {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
-              <StrengthChip
-                key={strength}
-                strength={strength}
-                count={strengthCounts[strength]}
-                shown={!hiddenStrengths.includes(strength)}
-                onToggle={() => toggleStrength(strength)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
       {view === 'graph' && drawsChain && !isError && !isPrimaryLinkGraphError && (
         <DependencyGraphCard
           layout={layout === 'layered' ? 'layered' : 'free'}
@@ -201,6 +194,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           marksCurrentAsset={linksOtherPrimaryAssets}
           declaresDependencies
           toolbar={toolbar}
+          filters={graphFilters}
           emptyState={(
             <>
               <p className="text-default-secondary">

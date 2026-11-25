@@ -115,17 +115,9 @@ msgstr "{0, plural, one {# campaign} other {# campaigns}}"
 msgid "{0, plural, one {# citation} other {# citations}}"
 msgstr "{0, plural, one {# citation} other {# citations}}"
 
-#. placeholder {0}: highlights.critical.length
-msgid "{0, plural, one {# critical} other {# critical}}"
-msgstr "{0, plural, one {# critical} other {# critical}}"
-
 #. placeholder {0}: events.length
 msgid "{0, plural, one {# event} other {# events}}"
 msgstr "{0, plural, one {# event} other {# events}}"
-
-#. placeholder {0}: highlights.exposed.length
-msgid "{0, plural, one {# exposed} other {# exposed}}"
-msgstr "{0, plural, one {# exposed} other {# exposed}}"
 
 #. placeholder {0}: manualFields.length
 msgid "{0, plural, one {# field edited by hand — {fieldsList} — goes back to what the sources report, and the next sync is free to update it again. This cannot be undone.} other {# fields edited by hand — {fieldsList} — go back to what the sources report, and the next sync is free to update it again. This cannot be undone.}}"
@@ -258,10 +250,6 @@ msgstr "{0, plural, one {# technique} other {# techniques}}"
 msgid "{0, plural, one {# threat actor} other {# threat actors}}"
 msgstr "{0, plural, one {# threat actor} other {# threat actors}}"
 
-#. placeholder {0}: highlights.unowned.length
-msgid "{0, plural, one {# unowned} other {# unowned}}"
-msgstr "{0, plural, one {# unowned} other {# unowned}}"
-
 #. placeholder {0}: model.unlinkedCount
 msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 msgstr "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
@@ -336,6 +324,9 @@ msgstr "{0, plural, one {The other one counts for less than one asset.} other {T
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
+
+msgid "{active, plural, one {Filters, # active} other {Filters, # active}}"
+msgstr "{active, plural, one {Filters, # active} other {Filters, # active}}"
 
 msgid "{activeCount, plural, =0 {none active} one {# active} other {# active}}"
 msgstr "{activeCount, plural, =0 {none active} one {# active} other {# active}}"
@@ -4064,6 +4055,9 @@ msgstr "Clear the declaration"
 msgid "Clear the filter"
 msgstr "Clear the filter"
 
+msgid "Clear the filters"
+msgstr "Clear the filters"
+
 msgid "Clear the search"
 msgstr "Clear the search"
 
@@ -5388,6 +5382,9 @@ msgstr "Direct"
 
 msgid "Direct support"
 msgstr "Direct support"
+
+msgid "Direction"
+msgstr "Direction"
 
 msgid "Directly"
 msgstr "Directly"
@@ -6788,9 +6785,6 @@ msgstr "Graph actions"
 
 msgid "Graph depth"
 msgstr "Graph depth"
-
-msgid "Graph direction"
-msgstr "Graph direction"
 
 msgid "Graph legend"
 msgstr "Graph legend"
@@ -8984,6 +8978,9 @@ msgstr "No export was attempted for longer than the export interval: no process 
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 
+msgid "No filter is active"
+msgstr "No filter is active"
+
 msgid "No filter. Everything the token can see."
 msgstr "No filter. Everything the token can see."
 
@@ -9808,6 +9805,9 @@ msgstr "Nothing read yet"
 
 msgid "Nothing stands on these"
 msgstr "Nothing stands on these"
+
+msgid "Nothing to select"
+msgstr "Nothing to select"
 
 msgid "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
 msgstr "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
@@ -11517,6 +11517,9 @@ msgstr "Requirements at stake"
 msgid "Requirements at stake, in {name}"
 msgstr "Requirements at stake, in {name}"
 
+msgid "Requirements layer"
+msgstr "Requirements layer"
+
 msgid "Requirements protecting: {criteria}"
 msgstr "Requirements protecting: {criteria}"
 
@@ -12799,9 +12802,6 @@ msgstr "Show older events"
 msgid "Show one level deeper"
 msgstr "Show one level deeper"
 
-msgid "Show the dependencies of each strength"
-msgstr "Show the dependencies of each strength"
-
 msgid "Show the details of the link"
 msgstr "Show the details of the link"
 
@@ -12825,12 +12825,6 @@ msgstr "Show the loss exceedance curve of {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
-
-msgid "Show the primary assets reaching the requirement through each weakest link"
-msgstr "Show the primary assets reaching the requirement through each weakest link"
-
-msgid "Show the requirements protecting each criterion"
-msgstr "Show the requirements protecting each criterion"
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Shown on Home to every user who has not chosen their own"
@@ -15425,6 +15419,9 @@ msgstr "Unnamed component"
 
 msgid "Unnamed scenario"
 msgstr "Unnamed scenario"
+
+msgid "Unowned assets"
+msgstr "Unowned assets"
 
 msgid "Unpin"
 msgstr "Unpin"

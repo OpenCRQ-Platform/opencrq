@@ -1,6 +1,6 @@
 import type { SecurityNeedLevel } from '@app/module/client';
-import { SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Icon, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@filigran/design-system';
+import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { OverallLevelFilter } from '../primary-asset-fields-utils';
 import { List, Network } from 'lucide-react';
@@ -27,6 +27,8 @@ import { businessResourceName } from '../../business-value-categories';
 import { primaryAssetsListSearchSchema } from '../primary-assets-list-search';
 import { filterPrimaryAssets } from '../primary-assets-utils';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
+import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { PrimaryAssetCreateSheet } from './primary-asset-create-sheet';
 import { SecurityNeedChip } from './security-need-chip';
 
@@ -80,6 +82,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
   const { confirm, requestConfirmation } = confirmationDialog;
 
   const { filters, setFilters } = useUrlListFilters(primaryAssetsListSearchSchema);
+  const { setShown: setBlastThreshold } = useBlastThreshold();
   const { view, setView } = usePersistedView<'list' | 'graph'>('primaryAssets', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
@@ -270,6 +273,10 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
             failingIds={filters.failing}
             onFailingIdsChange={(failing) => setFilters({ failing })}
+            onClearFilters={() => {
+              setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [] });
+              setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+            }}
           />
         </div>
       ) : (

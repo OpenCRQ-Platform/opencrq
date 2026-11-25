@@ -303,6 +303,11 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
   /** What a node is, for selecting by type: `null` leaves it out of every type. */
   nodeType?: (node: N) => { id: string, label: string } | null,
   /**
+   * Named readings of the drawing, offered in the Select menu after "Select by type": each selects
+   * the nodes it lists that are drawn and selectable, with their count, fades the rest and frames them.
+   */
+  readings?: ReadonlyArray<ColumnGraphReading>,
+  /**
    * What the caller does with the selected nodes, which it is given in the order they were picked:
    * offered in the toolbar and in the menus, greyed out under its `disabledReason`. The
    * graph lets go of its selection once one has run.
@@ -312,6 +317,12 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
 
 /** Screen pixels between the node a drawn link would end on and the ring announcing it. */
 const DRAFT_RING_GAP_PX = 4;
+
+export interface ColumnGraphReading {
+  id: string,
+  label: string,
+  nodeIds: ReadonlyArray<string>,
+}
 
 export interface ColumnGraphNode {
   id: string,
@@ -951,6 +962,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const callerSelection = selection?.current ?? null;
   const [picked, setPicked] = useState<GraphSelection>(() => selectionOf(callerSelection));
   const [tool, setTool] = useState<SelectionTool | null>(null);
+  /** The selection a reading made: the rest of the drawing stays faded for as long as it is the one in force. */
+  const [fadingSelection, setFadingSelection] = useState<GraphSelection | null>(null);
   /**
    * The caller's own selection, as last mirrored: it becomes the whole selection when it changes, and
    * letting go of it empties the selection only when nothing else was picked with it.
@@ -1737,6 +1750,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const cursorNodeId = cursor?.kind === 'node' ? cursor.id : null;
   const hoveredNodeId = card?.id ?? cursorNodeId;
   const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
+  const fadesRest = fadingSelection !== null && fadingSelection === picked;
+  const isLeftOut = (id: string): boolean => fadesRest && !picked.nodeIds.has(id);
+  const isLinkLeftOut = (placed: PlacedLink<N, L>): boolean => {
+    const sourceId = typeof placed.source === 'string' ? placed.source : placed.source.id;
+    const targetId = typeof placed.target === 'string' ? placed.target : placed.target.id;
+    return fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId));
+  };
   const paintFadedIf = (faded: boolean, ctx: CanvasRenderingContext2D, paint: () => void): void => {
     if (!faded) {
       paint();
@@ -1751,7 +1771,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const curve = curveOf(placed);
     if (curve !== null) {
       const route = routeOf(placed);
-      paintFadedIf(isFaded(placed.id), ctx, () => (route === null
+      paintFadedIf(isFaded(placed.id) || isLinkLeftOut(placed), ctx, () => (route === null
         ? paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId)
         : paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, route)));
     }
@@ -1794,7 +1814,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
-    paintFadedIf(isFaded(node.id), ctx, () => paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, graphData.nodes.length)));
+    paintFadedIf(isFaded(node.id) || isLeftOut(node.id), ctx, () => paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, graphData.nodes.length)));
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
 
@@ -2432,14 +2452,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     pick(withNodes(drawnPicked, inside.map((node) => node.id), isAdditiveGesture(modifiers)));
   };
 
-  const frameSelection = (): void => {
+  const frameNodes = (framed: Array<PlacedNode<N>>): void => {
     const graph = graphRef.current;
-    const framed = graphData.nodes.filter((node) => drawnPicked.nodeIds.has(node.id));
-    for (const placed of graphData.links) {
-      if (drawnPicked.linkIds.has(placed.id) && typeof placed.source !== 'string' && typeof placed.target !== 'string') {
-        framed.push(placed.source, placed.target);
-      }
-    }
     if (graph === undefined || framed.length === 0) {
       return;
     }
@@ -2457,6 +2471,30 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     applyFrame(graph, frame, zoomMs);
+  };
+
+  const frameSelection = (): void => {
+    const framed = graphData.nodes.filter((node) => drawnPicked.nodeIds.has(node.id));
+    for (const placed of graphData.links) {
+      if (drawnPicked.linkIds.has(placed.id) && typeof placed.source !== 'string' && typeof placed.target !== 'string') {
+        framed.push(placed.source, placed.target);
+      }
+    }
+    frameNodes(framed);
+  };
+
+  /** The nodes a reading lists that the pointer could pick: drawn, selectable and not faded. */
+  const readingIds = (reading: ColumnGraphReading): Array<string> => {
+    const listed = new Set(reading.nodeIds);
+    return graphData.nodes.filter((node) => listed.has(node.id) && isPickable(node) && !isFaded(node.id)).map((node) => node.id);
+  };
+
+  const selectReading = (reading: ColumnGraphReading): void => {
+    const ids = readingIds(reading);
+    const next = withNodes(EMPTY_SELECTION, ids, false);
+    pick(next);
+    setFadingSelection(next);
+    frameNodes(graphData.nodes.filter((node) => next.nodeIds.has(node.id)));
   };
 
   const paintPicked = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
@@ -3001,6 +3039,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       icon: <Tags className="size-4" />,
       entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
     },
+    ...(selection?.readings ?? []).map((reading, index): ToolbarMenuEntry => {
+      const count = readingIds(reading).length;
+      return {
+        id: `reading-${reading.id}`,
+        label: reading.label,
+        count,
+        separatorBefore: index === 0,
+        disabledReason: count === 0 ? t`Nothing to select` : undefined,
+        onSelect: () => selectReading(reading),
+      };
+    }),
     { id: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" />, onSelect: invertSelection },
     { id: 'all', label: t`Select all`, icon: <ListChecks className="size-4" />, shortcut: 'selectAll', onSelect: selectAll },
     {
@@ -3176,6 +3225,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       : [{ id: 'export-image', group: 'export' as const, priority: 40, label: t`Export as image`, icon: <ImageDown className="size-4" aria-hidden />, onSelect: exportImage }]),
     { id: 'list', group: 'help', priority: 20, label: t`Move through the elements with the arrows`, icon: <ArrowDownUp className="size-4" aria-hidden />, onSelect: () => enterList(false) },
     { id: 'shortcuts', group: 'help', priority: 30, label: t`Keyboard shortcuts`, shortcut: 'help', icon: <Keyboard className="size-4" aria-hidden />, onSelect: openShortcuts },
+    ...(toolbar?.actions ?? []),
   ];
   const pickedLinkCount = drawnPicked.linkIds.size;
   const selectedText = ((): string => {
@@ -3454,7 +3504,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         actions={toolbarActions}
         leading={toolbarLeading}
         counters={toolbar?.counters}
-        filtersSlot={toolbar?.filters}
+        filters={toolbar?.filters}
         searchSlot={toolbar?.search}
         onPointerEnter={() => {
           pointerInsideRef.current = true;

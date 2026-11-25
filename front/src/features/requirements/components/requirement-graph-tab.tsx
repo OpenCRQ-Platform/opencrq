@@ -1,3 +1,4 @@
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
@@ -5,7 +6,9 @@ import type { DependencyGraphView } from '../../asset-dependencies/graph-view-op
 import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
-import { DependencyGraphDepthSelect } from '../../asset-dependencies/components/dependency-graph-card';
+import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { depthFilter } from '../../asset-dependencies/components/graph-filter-sections';
+import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { usePrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { requirementGraphListSearchSchema } from '../requirement-graph-list-search';
 import { requirementTargets, upstreamWithin } from '../requirement-reach-utils';
@@ -20,6 +23,7 @@ interface RequirementGraphTabProps {
 export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = ({ requirementId, organizationId }) => {
   const chain = usePrimaryAssetChain(organizationId);
   const { filters, setFilters } = useUrlListFilters(requirementGraphListSearchSchema);
+  const { setShown: setBlastThreshold } = useBlastThreshold();
   const { view, setView } = usePersistedView<DependencyGraphView>('requirement-graph-view', 'columns', ['columns', 'blast']);
   const views = dependencyGraphViews(view, setView, { views: ['columns', 'blast'], blastLabel: t`What can put it at stake (blast radius)` });
 
@@ -31,11 +35,6 @@ export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = 
 
   return (
     <div className="flex flex-col gap-4">
-      {view === 'columns' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <DependencyGraphDepthSelect depth={filters.depth} onDepthChange={(depth) => setFilters({ depth })} />
-        </div>
-      )}
       {view === 'blast' && <RequirementBlastRadiusCard requirementId={requirementId} organizationId={organizationId} toolbar={{ views }} />}
       {view === 'columns' && (
         <PrimaryAssetGraphCard
@@ -53,6 +52,11 @@ export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = 
           onHiddenCriteriaChange={() => undefined}
           focusRequirementId={requirementId}
           appliedFilters={[plural(filters.depth, { one: 'Depth of # level', other: 'Depth of # levels' })]}
+          extraFilters={[depthFilter(filters.depth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, (depth) => setFilters({ depth }))]}
+          onClearFilters={() => {
+            setFilters({ depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH, hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE });
+            setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+          }}
         />
       )}
     </div>

@@ -6,7 +6,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphReading, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
@@ -184,6 +184,8 @@ interface DependencyGraphProps {
   holdPlacesSignal?: number,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  /** Offered in the Select menu, each selecting the nodes it lists. */
+  readings?: ReadonlyArray<ColumnGraphReading>,
 }
 
 /**
@@ -461,6 +463,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   holdPlacesSignal,
   imageCaption,
   toolbar,
+  readings,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -1081,6 +1084,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
         labels: assetGraphSelectionLabels(),
         isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
         actions: selectionActions,
+        readings,
         nodeType: (node) => {
           const label = nodeTypeLabel(node);
           return label === '' ? null : { id: node.kind === 'asset' && node.asset !== null ? node.asset.categoryId : node.kind, label };

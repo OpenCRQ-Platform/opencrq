@@ -80,8 +80,8 @@ const pressEscape = (handledByADialog: boolean): void => {
   });
 };
 
-const renderCard = (props: { hidesCounters?: boolean } = {}) => renderWithTrpc(
-  <DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} {...props} />,
+const renderCard = () => renderWithTrpc(
+  <DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} />,
 );
 
 describe('DependencyGraphCard', () => {
@@ -95,13 +95,10 @@ describe('DependencyGraphCard', () => {
     expect(screen.queryByText('Criticality')).toBeNull();
   });
 
-  it('keeps the counter row above the graph unless asked to hide it', () => {
+  it('draws nothing above the canvas but the graph: its counters live in the toolbar', () => {
     renderCard();
-    expect(screen.getByText('1 supporting asset')).toBeTruthy();
-
-    cleanup();
-    renderCard({ hidesCounters: true });
     expect(screen.queryByText('1 supporting asset')).toBeNull();
+    expect(screen.queryByText(/critical$/)).toBeNull();
   });
 
   it('offers the whole chain when the depth cut assets, and only says so when there were too many to draw', () => {

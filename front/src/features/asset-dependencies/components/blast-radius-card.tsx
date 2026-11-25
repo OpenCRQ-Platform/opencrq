@@ -21,6 +21,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
+import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
 import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -33,7 +34,7 @@ import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-imag
 import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
 import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
-import { StrengthChip } from './primary-asset-graph-card';
+import { strengthFilter } from './graph-filter-sections';
 import { BrokenTag } from './primary-asset-graph-panels';
 
 const GRAPH_HEIGHT = 460;
@@ -398,6 +399,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     }];
   };
 
+  const filters = {
+    sections: [strengthFilter({ id: 'weakest-link', title: t`Weakest link`, countOf: (strength) => tally[strength], shown, defaults: DEFAULT_BLAST_THRESHOLD, onToggle: toggle })],
+    onClear: () => setShown(DEFAULT_BLAST_THRESHOLD),
+  };
   const fallingCount = falling.length;
   const requirementCount = atStake.length;
   const hiddenCount = radius.hiddenCount;
@@ -498,18 +503,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               {plural(directCount, { one: '# supported directly, always shown', other: '# supported directly, always shown' })}
             </span>
           )}
-          <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
-          <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
-            {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
-              <StrengthChip
-                key={strength}
-                strength={strength}
-                count={tally[strength]}
-                shown={shown.includes(strength)}
-                onToggle={() => toggle(strength)}
-              />
-            ))}
-          </div>
           {hiddenCount > 0 && (
             <span className="txt-sub-content text-default-secondary">
               {plural(hiddenCount, { one: '# hidden by the threshold', other: '# hidden by the threshold' })}
@@ -552,7 +545,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             requirementEnds={requirementEnds}
             nodeActions={nodeActions}
             selectionActions={failSelection}
-            toolbar={{ ...toolbar, legend }}
+            toolbar={{ ...toolbar, legend, filters }}
             imageCaption={() => blastRadiusImageCaption({
               sources: drawnSources,
               hits: radius.hits,

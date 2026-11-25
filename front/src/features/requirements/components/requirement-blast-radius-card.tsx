@@ -16,11 +16,12 @@ import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { DEFAULT_BLAST_THRESHOLD } from '../../asset-dependencies/blast-radius-threshold-utils';
 import { compareFallen, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
 import { blastRadiusImageCaption } from '../../asset-dependencies/components/blast-radius-image-caption';
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
-import { StrengthChip } from '../../asset-dependencies/components/primary-asset-graph-card';
+import { strengthFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { getLinkStrengthLabel } from '../../asset-dependencies/link-strength-labels';
 import { useAssetPages } from '../../asset-dependencies/hooks/use-asset-pages';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
@@ -140,6 +141,18 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
     ? shown.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
 
+  const filters = {
+    sections: [strengthFilter({
+      id: 'weakest-link',
+      title: t`Weakest link`,
+      countOf: (strength) => walk.filter((hit) => hit.weakest === strength).length,
+      shown,
+      defaults: DEFAULT_BLAST_THRESHOLD,
+      onToggle: toggle,
+    })],
+    onClear: () => setShown(DEFAULT_BLAST_THRESHOLD),
+  };
+
   const openAsset = (assetId: string): void => {
     void navigate({
       to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
@@ -169,18 +182,6 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
           )}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
-          <div role="group" aria-label={t`Show the primary assets reaching the requirement through each weakest link`} className="flex flex-wrap items-center gap-2">
-            {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
-              <StrengthChip
-                key={strength}
-                strength={strength}
-                count={walk.filter((hit) => hit.weakest === strength).length}
-                shown={shown.includes(strength)}
-                onToggle={() => toggle(strength)}
-              />
-            ))}
-          </div>
           {hiddenCount > 0 && (
             <span className="txt-sub-content text-default-secondary">
               {plural(hiddenCount, { one: '# hidden by the threshold', other: '# hidden by the threshold' })}
@@ -222,7 +223,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             height={isFullScreen ? undefined : graphHeight}
             inward
             nodeActions={nodeActions}
-            toolbar={toolbar}
+            toolbar={{ ...toolbar, filters }}
             imageCaption={() => blastRadiusImageCaption({
               sources: [centre],
               hits: radius.hits,

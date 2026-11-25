@@ -3,9 +3,11 @@ import { t } from '@lingui/core/macro';
 import { Ellipsis } from 'lucide-react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ColumnGraphFilters } from './column-graph-filters-utils';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphLegendContent } from './column-graph-legend';
 import type { ToolbarGroupId } from './column-graph-toolbar-utils';
+import { ColumnGraphFiltersMenu } from './column-graph-filters';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
 import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, TOOLBAR_GROUPS } from './column-graph-toolbar-utils';
@@ -73,8 +75,10 @@ export interface ColumnGraphToolbarSlots<V extends string = string> {
   views?: ColumnGraphViews<V>,
   /** Dropped one by one, the last first, when the toolbar has no room: they take what the actions leave. */
   counters?: ReadonlyArray<ToolbarCounter>,
-  /** A Filters button, after the icon groups. */
-  filters?: ReactNode,
+  /** Actions of the card's own, set among the toolbar's by their group and priority. */
+  actions?: ReadonlyArray<ToolbarAction>,
+  /** A Filters button with its menu, after the icon groups. */
+  filters?: ColumnGraphFilters,
   /** A search field, on the right. */
   search?: ReactNode,
   /** The legend laid over the canvas's bottom left corner, which a toggle of the View group shows or hides. */
@@ -210,8 +214,8 @@ interface ColumnGraphToolbarProps {
   leading: ReactNode,
   /** Secondary counters, in the room left once the groups are placed. */
   counters?: ReadonlyArray<ToolbarCounter>,
-  /** After the groups, where a Filters button goes. */
-  filtersSlot?: ReactNode,
+  /** After the groups, behind a Filters button. */
+  filters?: ColumnGraphFilters,
   /** On the right, where a search field goes. */
   searchSlot?: ReactNode,
   rootRef: RefObject<HTMLDivElement | null>,
@@ -224,7 +228,7 @@ interface ColumnGraphToolbarProps {
  * then the actions by group, the slots and a "More actions" menu for what does not fit. One tab
  * stop, the arrows moving between its controls.
  */
-export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, filtersSlot, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, filters, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
   const counters = givenCounters ?? [];
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -304,8 +308,11 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
               </div>
             </Fragment>
           ))}
-          {filtersSlot !== undefined && (
-            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{filtersSlot}</div>
+          {filters !== undefined && (
+            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">
+              {(shownGroups.length > 0 || hasLeading || hasCounters) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
+              <ColumnGraphFiltersMenu filters={filters} />
+            </div>
           )}
           <span className="min-w-0 flex-1" />
           {searchSlot !== undefined && (

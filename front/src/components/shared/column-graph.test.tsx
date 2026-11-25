@@ -123,6 +123,7 @@ interface RenderProps {
   minNodeHitPx?: (node: { id: string }) => number,
   nodeMenu?: (node: { id: string }) => { name: string, actions: Array<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }> } | null,
   accessibleItems?: ReactNode,
+  selection?: Parameters<typeof ColumnGraph>[0]['selection'],
 }
 
 const renderGraph = (props: RenderProps = {}): void => {
@@ -148,11 +149,35 @@ const renderGraph = (props: RenderProps = {}): void => {
       height={460}
       accessibleLabel="Graph"
       accessibleItems={props.accessibleItems ?? <li>Said in words</li>}
+      selection={props.selection}
     />,
   );
 };
 
 const pointAt = (node: DrawnNode): { clientX: number, clientY: number } => ({ clientX: node.x ?? 0, clientY: node.y ?? 0 });
+
+describe('ColumnGraph readings', () => {
+  const labels = {
+    nodes: (count: number) => `${count} nodes`,
+    links: (count: number) => `${count} links`,
+    selected: (count: number, total: number) => `${count} of ${total} selected`,
+    showHidden: (count: number) => `Show ${count}`,
+  };
+
+  it('offers each reading in the Select menu with the count of what it selects, and selects exactly those nodes', () => {
+    renderGraph({
+      selection: { current: null, labels, readings: [{ id: 'ends', label: 'Ends', nodeIds: ['left', 'right', 'not-drawn'] }, { id: 'none', label: 'Nothing here', nodeIds: [] }] },
+    });
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Select' }), { button: 0, ctrlKey: false });
+    const reading = screen.getByRole('menuitem', { name: /Ends/ });
+    expect(reading.textContent).toContain('2');
+    expect(screen.getByRole('menuitem', { name: /Nothing here/ }).getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(reading);
+    expect(screen.getByText('2 of 3 selected')).toBeTruthy();
+  });
+});
 
 describe('ColumnGraph', () => {
   it('pins each node to its column, centred on the middle one, and to its row when it states one', () => {
