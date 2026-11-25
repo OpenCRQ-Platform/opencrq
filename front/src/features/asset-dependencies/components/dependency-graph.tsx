@@ -1,5 +1,7 @@
 import { plural, t } from '@lingui/core/macro';
 import { PencilLine } from 'lucide-react';
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../graph-view-options';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
@@ -181,6 +183,7 @@ interface DependencyGraphProps {
   /** Bumped once a dependency is declared, so its link appears without moving the drawing. */
   holdPlacesSignal?: number,
   imageCaption?: () => GraphImageCaption,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 /**
@@ -457,6 +460,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   onDrawDependency,
   holdPlacesSignal,
   imageCaption,
+  toolbar,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -1093,6 +1097,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       holdPlacesSignal={holdPlacesSignal}
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
       imageCaption={imageCaption}
+      toolbar={toolbar}
       accessibleItems={(
         <>
           {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {

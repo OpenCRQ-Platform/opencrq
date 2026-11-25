@@ -1,3 +1,5 @@
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -156,6 +158,7 @@ interface RequirementsGraphProps {
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: RequirementsGraphNode) => Array<ColumnGraphNodeAction>,
   imageCaption?: () => GraphImageCaption,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -169,6 +172,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   height,
   nodeActions,
   imageCaption,
+  toolbar,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -366,6 +370,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       imageCaption={imageCaption}
+      toolbar={toolbar}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (
         <li key={node.id}>

@@ -47,7 +47,6 @@ const MAX_GRAPH_HEIGHT = 640;
 /** Room for the column headings above the drawing and the last captions under it. */
 const GRAPH_FRAME_HEIGHT = 170;
 /** The width of the controls on the canvas's left, which the framing keeps the drawing clear of. */
-const CONTROLS_INSET = 56;
 /** Half the widest a caption is drawn at a text scale of one, which a pill beside its node stays clear of. */
 const CAPTION_HALF_WIDTH = 75;
 /** In screen pixels, so a pill and a column heading read at any zoom. */
@@ -398,7 +397,6 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       }}
       height={isFullScreen ? undefined : graphHeight}
       markedNodeId={threat.id}
-      controlsInset={CONTROLS_INSET}
       centreOnMarkedLabel={t`Centre on this threat`}
       accessibleLabel={t`Attributions of ${threatName}`}
       accessibleItems={(

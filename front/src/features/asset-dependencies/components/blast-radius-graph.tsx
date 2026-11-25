@@ -1,3 +1,5 @@
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -38,7 +40,6 @@ const LABEL_GAP = 7;
 const LABEL_MAX_PX = 200;
 const LOWEST_ZOOM = 0.04;
 /** What the zoom controls cover on the left of the canvas, which the fit keeps the drawing clear of. */
-const CONTROLS_INSET = 56;
 /** Screen pixels a node's half never shrinks under, so a large blast radius fitted whole keeps its nodes visible. */
 const MIN_HALF_PX = 9;
 const MIN_CENTRE_HALF_PX = 14;
@@ -144,6 +145,7 @@ interface BlastRadiusGraphProps {
   /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
   selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   imageCaption?: () => GraphImageCaption,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -188,6 +190,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   nodeActions,
   selectionActions,
   imageCaption,
+  toolbar,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -730,9 +733,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       markedNodeId={sources[0]?.id}
       centreOnMarkedLabel={isRequirementCentre ? t`Centre on the requirement` : t`Centre on the failing asset`}
       minZoom={LOWEST_ZOOM}
-      controlsInset={CONTROLS_INSET}
       accessibleLabel={t`Blast radius of ${sourceNames}`}
       imageCaption={imageCaption}
+      toolbar={toolbar}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>
           <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)} {...columnGraphNodeItem(hit.assetId)}>

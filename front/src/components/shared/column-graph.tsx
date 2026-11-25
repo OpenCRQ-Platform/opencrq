@@ -1,8 +1,8 @@
-import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Switch, Text, Icon } from '@filigran/design-system';
+import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Copy, Eye, EyeOff, ImageDown, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, ImageDown, Keyboard, Lasso, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -18,6 +18,7 @@ import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphImageCaption } from './graph-image-export';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
+import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
@@ -28,11 +29,11 @@ import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
-import { SelectionBar, SelectionGesture } from './column-graph-selection';
+import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
+import { ColumnGraphToolbar } from './column-graph-toolbar';
+import { GRAPH_TOOLBAR_HEIGHT } from './column-graph-toolbar-utils';
 import { ConfirmDialog } from './confirm-dialog';
-import { TooltipHintProvider } from './tooltip-hint';
-import { useRovingToolbar } from './use-roving-toolbar';
 import {
   EMPTY_SELECTION,
   invertedNodes,
@@ -135,9 +136,10 @@ const SETTLED_QUIET_FRAMES = 8;
 const SETTLE_FRAMES = 420;
 /** A short chain would otherwise be fitted to fill the card, blowing every glyph up. */
 const MAX_FIT_ZOOM = 1.2;
-const ZOOM_STEP = 1.35;
+const ZOOM_STEP = 1.4;
 const WHEEL_ZOOM_STEP = 1.2;
 const ZOOM_MS = 220;
+const ZOOM_STEP_MS = 300;
 /** Screen pixels a node must sit inside the canvas edge to count as in view, its label included. */
 const FOLLOW_MARGIN = 60;
 /** Graph units kept under the lowest node framed, for its name. */
@@ -145,7 +147,7 @@ const CAPTION_ALLOWANCE = 40;
 /** Graph units kept around a framed node's centre, past the ink of any node drawn. */
 const FRAME_REACH = 30;
 const FRAMING_ZOOM_OUT = 0.6;
-const MAX_ZOOM = 6;
+const MAX_ZOOM = 12;
 /** force-graph shows a node's `name` in a tooltip of its own by default. */
 const NO_LABEL = (): string => '';
 /** How long the pointer rests on a node before its card opens, and how long the card outlives the pointer leaving. */
@@ -191,7 +193,7 @@ export const columnGraphNodeItem = (nodeId: string): { 'data-column-graph-node':
 
 /**
  * Spread on an element its caller lays over the canvas, a sibling of the graph, so the framing keeps
- * the drawing clear of it as it does of its own toolbars.
+ * the drawing clear of it.
  */
 export const columnGraphPanel = { 'data-column-graph-panel': '' } as const;
 
@@ -277,8 +279,10 @@ const PICKED_LINK_WIDTH = 8;
 const PICKED_LINK_ALPHA = 0.3;
 
 export interface ColumnGraphSelectionLabels {
-  /** The totals of what is drawn and not faded out, nodes and links, in one phrase. */
-  counts: (nodeCount: number, linkCount: number) => string,
+  /** The total of the nodes drawn and not faded out, which selects them when pressed. */
+  nodes: (nodeCount: number) => string,
+  /** The same for the links. */
+  links: (linkCount: number) => string,
   selected: (selectedCount: number, total: number) => string,
   showHidden: (hiddenCount: number) => string,
 }
@@ -297,7 +301,7 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
   nodeType?: (node: N) => { id: string, label: string } | null,
   /**
    * What the caller does with the selected nodes, which it is given in the order they were picked:
-   * offered in the selection bar and in the menus, greyed out under its `disabledReason`. The
+   * offered in the toolbar and in the menus, greyed out under its `disabledReason`. The
    * graph lets go of its selection once one has run.
    */
   actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
@@ -406,7 +410,7 @@ export interface ColumnGraphLinkTarget {
   box: Box,
 }
 
-interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink> {
+interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink, V extends string> {
   /** Their identity is the drawing's: a new array with the same signatures keeps everything as drawn. */
   nodes: Array<N>,
   links: Array<L>,
@@ -501,10 +505,9 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   onToggleFullScreen: () => void,
   /** Left out when the container sizes the graph itself, which is what full screen does. */
   height?: number,
-  /** The node the page is about, reachable from the controls, since the layout can put it anywhere. */
+  /** The node the page is about, reachable from the toolbar, since the layout can put it anywhere. */
   markedNodeId?: string,
-  /** Screen pixels on the left the controls cover, which the framing then keeps the drawing clear of. */
-  controlsInset?: number,
+  toolbar?: ColumnGraphToolbarSlots<V>,
   /**
    * The furthest the view zooms out, the fit included, `MIN_ZOOM` by default: lower it only for a
    * graph whose labels do not run into each other that far out.
@@ -742,7 +745,7 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
  * paints nodes, links and what goes over them, and this frames the drawing, spreads each column,
  * resolves clicks and hovers, and carries the zoom controls and the text equivalent.
  */
-export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink>({
+export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink, V extends string = string>({
   nodes: givenNodes,
   links: givenLinks,
   signature: givenSignature,
@@ -777,7 +780,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onToggleFullScreen,
   height,
   markedNodeId,
-  controlsInset,
+  toolbar,
   minZoom,
   centreOnMarkedLabel,
   accessibleLabel,
@@ -786,7 +789,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   selection,
   linkDrawing,
   holdPlacesSignal,
-}: ColumnGraphProps<N, L>): ReactElement => {
+}: ColumnGraphProps<N, L, V>): ReactElement => {
   const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
@@ -1143,21 +1146,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * starts: a framing still running then stops, so the view never moves under the pointer.
    */
   const framingStoppedRef = useRef(false);
-  const railRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const isFullScreenRef = useRef(isFullScreen);
+  const onToggleFullScreenRef = useRef(onToggleFullScreen);
+  useEffect(() => {
+    isFullScreenRef.current = isFullScreen;
+    onToggleFullScreenRef.current = onToggleFullScreen;
+  });
+  /** Whether the browser's own full screen was asked by this graph, so leaving it is this graph's to ask for. */
+  const ownsDocumentFullScreenRef = useRef(false);
 
   /**
-   * The view showing every node whole, its name included, clear of the controls laid over the canvas
+   * The view showing every node whole, its name included, clear of the panels laid over the canvas
    * and of the insets, with the nodes at `at` where it gives them. Read by the framing loops, which
    * outlive the render that started them.
    */
   const frameRef = useRef<(at?: ReadonlyMap<string, Point>) => Frame | null>(() => null);
-  /** What covers the canvas: the controls, the panels the page lays over it and the insets. */
+  /** What covers the canvas: the panels the page lays over it and the insets. */
   const panelsOver = (container: HTMLElement): Array<ScreenRect> => [
-    ...rectWithin(railRef.current, container),
-    ...rectWithin(toolbarRef.current, container),
     ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
-    ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: size.height }]),
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
   useEffect(() => {
@@ -1183,9 +1190,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /**
    * The wheel is driven here rather than left to d3-zoom, which multiplies a delta by ten when Ctrl
-   * is held, reading it as a trackpad pinch: two notches would then cross the whole zoom range. The
-   * event is swallowed only while the modifier is held, so without it the wheel keeps its default
-   * action and the page scrolls under the cursor.
+   * is held, reading it as a trackpad pinch: two notches would then cross the whole zoom range. Out
+   * of full screen the event is swallowed only while the modifier is held, so without it the wheel
+   * keeps its default action and the page scrolls under the cursor.
    */
   useEffect(() => {
     const container = containerRef.current;
@@ -1194,7 +1201,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const zoomOnWheel = (event: WheelEvent): void => {
       framingStoppedRef.current = true;
-      if (!event.ctrlKey && !event.metaKey) {
+      if (!isFullScreenRef.current && !event.ctrlKey && !event.metaKey) {
         return;
       }
       event.preventDefault();
@@ -2283,7 +2290,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    graph.zoom(clampZoom(graph.zoom() * factor, lowestZoom), zoomMs);
+    graph.zoom(clampZoom(graph.zoom() * factor, lowestZoom), reducedMotion ? 0 : ZOOM_STEP_MS);
   };
 
   const markedNode = graphData.nodes.find((node) => node.id === markedNodeId);
@@ -2297,7 +2304,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     graph.centerAt(markedNode.x ?? 0, markedNode.y ?? 0, zoomMs);
-    graph.zoom(Math.max(graph.zoom(), MAX_FIT_ZOOM), zoomMs);
+    graph.zoom(clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom), zoomMs);
   };
 
   const pickableIds = (): Array<string> => graphData.nodes.filter((node) => isPickable(node)).map((node) => node.id);
@@ -2334,6 +2341,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     pick(withNodes(EMPTY_SELECTION, graphData.nodes.filter((node) => isPickable(node) && typeOf(node)?.id === typeId).map((node) => node.id), false));
 
   const selectAll = (): void => pick(withNodes(EMPTY_SELECTION, pickableIds(), false));
+
+  const selectAllLinks = (): void => pick({
+    nodeIds: new Set(),
+    linkIds: new Set(graphData.links.filter((placed) => !isFaded(placed.id)).map((placed) => placed.id)),
+  });
 
   const invertSelection = (): void => pick(withNodes(EMPTY_SELECTION, invertedNodes(pickableIds(), drawnPicked.nodeIds), false));
 
@@ -2384,21 +2396,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || framed.length === 0) {
       return;
     }
-    const inset = controlsInset ?? 0;
     const left = Math.min(...framed.map((node) => node.x ?? 0)) - FRAME_REACH;
     const right = Math.max(...framed.map((node) => node.x ?? 0)) + FRAME_REACH;
     const top = Math.min(...framed.map((node) => node.y ?? 0)) - FRAME_REACH;
     const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + FRAME_REACH + CAPTION_ALLOWANCE;
     const zoom = clampZoom(Math.min(
       MAX_SELECTION_ZOOM,
-      (size.width - inset - (rightInset ?? 0) - FIT_MARGIN * 2) / Math.max(1, right - left),
+      (size.width - (rightInset ?? 0) - FIT_MARGIN * 2) / Math.max(1, right - left),
       (size.height - FIT_MARGIN * 2) / Math.max(1, bottom - top),
     ), lowestZoom);
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     graph.zoom(zoom, zoomMs);
-    graph.centerAt((left + right) / 2 - (inset - (rightInset ?? 0)) / (2 * zoom), (top + bottom) / 2, zoomMs);
+    graph.centerAt((left + right) / 2 + (rightInset ?? 0) / (2 * zoom), (top + bottom) / 2, zoomMs);
   };
 
   const paintPicked = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
@@ -2533,7 +2544,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    graph.centerAt((target.x ?? 0) - ((controlsInset ?? 0) - (rightInset ?? 0)) / (2 * zoom), target.y ?? 0, zoomMs);
+    graph.centerAt((target.x ?? 0) + (rightInset ?? 0) / (2 * zoom), target.y ?? 0, zoomMs);
     graph.zoom(zoom, zoomMs);
     return true;
   };
@@ -2675,7 +2686,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const active = document.activeElement;
       const container = containerRef.current;
       const list = listRef.current;
-      const focusedInside = active !== null && ((container !== null && container.contains(active)) || (list !== null && list.contains(active)));
+      const toolbarEl = toolbarRef.current;
+      const focusedInside = active !== null && ((container !== null && container.contains(active)) || (list !== null && list.contains(active)) || (toolbarEl !== null && toolbarEl.contains(active)));
       if ((!pointerInsideRef.current && !focusedInside) || event.defaultPrevented || isTypingTarget(event.target) || isOverlayOpen()) {
         return;
       }
@@ -2719,10 +2731,43 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(searchReachable ? ['search' as const] : []),
   ]);
 
-  const selectionToolbarRef = useRef<HTMLDivElement>(null);
-  const selectionToolbar = useRovingToolbar(selectionToolbarRef, 'horizontal');
-  const controlsToolbar = useRovingToolbar(railRef, 'vertical');
-  const layoutToolbar = useRovingToolbar(toolbarRef, 'horizontal');
+  /**
+   * The browser's own full screen goes with the card's: the card stays laid over the page where the
+   * browser refuses it, and a browser that leaves it by itself (Escape) takes the card out too.
+   */
+  useEffect(() => {
+    if (isFullScreen) {
+      if (document.fullscreenEnabled && document.fullscreenElement === null) {
+        ownsDocumentFullScreenRef.current = true;
+        document.documentElement.requestFullscreen().catch(() => {
+          ownsDocumentFullScreenRef.current = false;
+        });
+      }
+      return;
+    }
+    if (ownsDocumentFullScreenRef.current && document.fullscreenElement !== null) {
+      document.exitFullscreen().catch(() => undefined);
+    }
+    ownsDocumentFullScreenRef.current = false;
+  }, [isFullScreen]);
+  useEffect(() => {
+    const onChange = (): void => {
+      if (document.fullscreenElement === null && ownsDocumentFullScreenRef.current) {
+        ownsDocumentFullScreenRef.current = false;
+        if (isFullScreenRef.current) {
+          onToggleFullScreenRef.current();
+        }
+      }
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      if (ownsDocumentFullScreenRef.current && document.fullscreenElement !== null) {
+        ownsDocumentFullScreenRef.current = false;
+        document.exitFullscreen().catch(() => undefined);
+      }
+    };
+  }, []);
 
   const paintBelow = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintUnderlay?.(ctx, globalScale);
@@ -2872,6 +2917,217 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const menuLabel = menuTarget?.kind === 'node' ? t`Actions on ${menuName}` : menuTarget?.kind === 'link' ? t`Actions on the link` : t`Graph actions`;
   const callerActionCount = menuTarget?.kind === 'node' ? (nodeMenuShown?.actions.length ?? 0) : menuTarget?.kind === 'link' ? 1 : 0;
 
+  const hasPicked = selectionSize(drawnPicked) > 0;
+  const nothingSelected = t`Nothing is selected`;
+  const selectMenu: Array<ToolbarMenuEntry> = [
+    {
+      id: 'neighbours',
+      label: t`Select the neighbours`,
+      icon: <Network className="size-4" />,
+      shortcut: 'selectNeighbours',
+      disabledReason: hasPicked ? undefined : nothingSelected,
+      onSelect: () => selectNeighbours(),
+    },
+    {
+      id: 'by-type',
+      label: t`Select by type`,
+      icon: <Tags className="size-4" />,
+      entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
+    },
+    { id: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" />, onSelect: invertSelection },
+    { id: 'all', label: t`Select all`, icon: <ListChecks className="size-4" />, shortcut: 'selectAll', onSelect: selectAll },
+    {
+      id: 'clear',
+      label: t`Clear the selection`,
+      icon: <X className="size-4" />,
+      shortcut: 'escape',
+      separatorBefore: true,
+      disabledReason: hasPicked ? undefined : nothingSelected,
+      onSelect: clearSelection,
+    },
+  ];
+  const showFullScreenLabel = isFullScreen ? t`Leave full screen` : t`Show the graph full screen`;
+  const releaseLabel = heldCount > 0
+    ? (arrangement === undefined
+      ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
+      : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' }))
+    : (arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement`);
+  const toolbarActions: Array<ToolbarAction> = [
+    { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
+    { id: 'zoom-out', group: 'view', priority: 89, label: t`Zoom out`, shortcut: 'zoomOut', icon: <ZoomOut className="size-4" aria-hidden />, onSelect: () => stepZoom(1 / ZOOM_STEP) },
+    {
+      id: 'fit',
+      group: 'view',
+      priority: 100,
+      label: t`Fit the whole graph`,
+      shortcut: 'fit',
+      icon: <Scan className="size-4" aria-hidden />,
+      onSelect: () => {
+        const graph = graphRef.current;
+        if (graph !== undefined) {
+          fitWhole(graph, zoomMs);
+        }
+      },
+    },
+    ...(selection === undefined
+      ? []
+      : [{
+        id: 'fit-selection',
+        group: 'view' as const,
+        priority: 70,
+        label: t`Frame the selection`,
+        shortcut: 'fitSelection' as const,
+        icon: <Maximize className="size-4" aria-hidden />,
+        disabledReason: hasPicked ? undefined : nothingSelected,
+        onSelect: frameSelection,
+      }]),
+    ...(markedNode !== undefined && centreOnMarkedLabel !== undefined
+      ? [{ id: 'locate-marked', group: 'view' as const, priority: 85, label: centreOnMarkedLabel, icon: <LocateFixed className="size-4" aria-hidden />, onSelect: centreOnMarked }]
+      : []),
+    {
+      id: 'full-screen',
+      group: 'view',
+      priority: 80,
+      label: showFullScreenLabel,
+      shortcut: 'fullScreen',
+      icon: isFullScreen ? <Minimize className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />,
+      onSelect: onToggleFullScreen,
+    },
+    ...(toolbar?.views?.choices ?? []).map((choice): ToolbarAction => ({
+      id: `view:${choice.value}`,
+      group: 'layout',
+      priority: 95,
+      label: choice.label,
+      icon: choice.icon,
+      pressed: choice.value === toolbar?.views?.value,
+      onSelect: () => toolbar?.views?.onChange(choice.value),
+    })),
+    ...(isFree && !hasRings
+      ? [{
+        id: 'columns',
+        group: 'layout' as const,
+        priority: 60,
+        label: t`Arrange in columns`,
+        icon: <Columns3 className="size-4" aria-hidden />,
+        pressed: storedInColumns,
+        onSelect: () => setGraphInColumns(!storedInColumns),
+      }]
+      : []),
+    ...(draggable
+      ? [{
+        id: 'release',
+        group: 'layout' as const,
+        priority: 50,
+        label: releaseLabel,
+        icon: <PinOff className="size-4" aria-hidden />,
+        disabledReason: heldCount > 0 ? undefined : (arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`),
+        onSelect: requestRelease,
+      }]
+      : []),
+    ...(selection === undefined
+      ? []
+      : [
+        {
+          id: 'box',
+          group: 'selection' as const,
+          priority: 75,
+          label: t`Select in a box`,
+          icon: <SquareDashed className="size-4" aria-hidden />,
+          pressed: tool === 'box',
+          onSelect: () => setTool(tool === 'box' ? null : 'box'),
+        },
+        {
+          id: 'lasso',
+          group: 'selection' as const,
+          priority: 74,
+          label: t`Select in a free outline`,
+          icon: <Lasso className="size-4" aria-hidden />,
+          pressed: tool === 'lasso',
+          onSelect: () => setTool(tool === 'lasso' ? null : 'lasso'),
+        },
+        { id: 'select', group: 'selection' as const, priority: 72, label: t`Select`, icon: <ListChecks className="size-4" aria-hidden />, menu: selectMenu },
+        {
+          id: 'hide',
+          group: 'selection' as const,
+          priority: 73,
+          label: t`Hide the selection`,
+          shortcut: 'hide' as const,
+          icon: <EyeOff className="size-4" aria-hidden />,
+          disabledReason: drawnPicked.nodeIds.size > 0 ? undefined : t`Select a node first`,
+          onSelect: hideSelection,
+        },
+        ...(hiddenCount === 0
+          ? []
+          : [{
+            id: 'show-hidden',
+            group: 'selection' as const,
+            priority: 76,
+            label: selection.labels.showHidden(hiddenCount),
+            shortcut: 'showHidden' as const,
+            icon: <Eye className="size-4" aria-hidden />,
+            onSelect: showHidden,
+          }]),
+      ]),
+    ...(linkDrawing === undefined
+      ? []
+      : [{
+        id: 'draw-link',
+        group: 'edit' as const,
+        priority: 78,
+        label: linkDrawing.editLabel,
+        icon: <PencilLine className="size-4" aria-hidden />,
+        pressed: editMode,
+        onSelect: () => setEditMode((on) => !on),
+      }]),
+    ...(imageCaption === undefined
+      ? []
+      : [{ id: 'export-image', group: 'export' as const, priority: 40, label: t`Export as image`, icon: <ImageDown className="size-4" aria-hidden />, onSelect: exportImage }]),
+    { id: 'list', group: 'help', priority: 20, label: t`Move through the elements with the arrows`, icon: <ArrowDownUp className="size-4" aria-hidden />, onSelect: () => enterList(false) },
+    { id: 'shortcuts', group: 'help', priority: 30, label: t`Keyboard shortcuts`, shortcut: 'help', icon: <Keyboard className="size-4" aria-hidden />, onSelect: openShortcuts },
+  ];
+  const toolbarLeading = selection === undefined && !drawsLinksByHand
+    ? null
+    : (
+      <>
+        {selection !== undefined && (
+          <>
+            <ToolHint label={t`Select all`} shortcut="selectAll">
+              <Button priority="tertiary" size="sm" onClick={selectAll}>{selection.labels.nodes(shownNodeCount)}</Button>
+            </ToolHint>
+            <span aria-hidden className="text-default-secondary">·</span>
+            <ToolHint label={t`Select all the links`}>
+              <Button priority="tertiary" size="sm" onClick={selectAllLinks}>{selection.labels.links(shownLinkCount)}</Button>
+            </ToolHint>
+            {hasPicked && (
+              <>
+                <ToolHint label={t`Frame the selection`} shortcut="fitSelection">
+                  <Button priority="tertiary" size="sm" onClick={frameSelection}>
+                    {selection.labels.selected(drawnPicked.nodeIds.size, shownNodeCount)}
+                  </Button>
+                </ToolHint>
+                {selectionActions.map((action) => (
+                  <ToolHint key={action.id} label={action.label} reason={action.disabledReason}>
+                    <Button
+                      priority="tertiary"
+                      size="sm"
+                      startIcon={action.icon}
+                      /* Button paints only native `disabled`, which would drop the tab stop and the hint: these are its tertiary disabled classes under aria-disabled. */
+                      className="shrink-0 aria-disabled:bg-transparent aria-disabled:text-default-disabled"
+                      aria-disabled={action.disabledReason !== undefined}
+                      onClick={() => runSelectionAction(action.id)}
+                    >
+                      {action.label}
+                    </Button>
+                  </ToolHint>
+                ))}
+              </>
+            )}
+          </>
+        )}
+        {drawsLinksByHand && <span className="whitespace-nowrap px-1 text-content-caption text-default-secondary">{linkDrawing.editHint}</span>}
+      </>
+    );
+
   return (
     <>
       <ul
@@ -2888,7 +3144,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       <div
         ref={containerRef}
         className={`relative w-full ${height === undefined ? 'min-h-0 flex-1' : ''}`}
-        style={height === undefined ? undefined : { height }}
+        style={height === undefined ? undefined : { height: height - GRAPH_TOOLBAR_HEIGHT }}
         onClick={selectAt}
         onContextMenu={openMenuOnCanvas}
         onDoubleClick={expandAt}
@@ -3012,42 +3268,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         {selection !== undefined && tool !== null && (
           <SelectionGesture tool={tool} clickTolerance={PAN_THRESHOLD_PX} onShape={selectInShape} onClick={selectAtPoint} />
         )}
-        {selection !== undefined && (
-          <div
-            ref={selectionToolbarRef}
-            role="toolbar"
-            aria-label={t`Selection`}
-            className="absolute left-3 top-3 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-0.5 shadow-sm"
-            onFocus={selectionToolbar.onFocus}
-            onKeyDown={selectionToolbar.onKeyDown}
-            onClick={(event) => event.stopPropagation()}
-            onPointerMove={(event) => event.stopPropagation()}
-            onPointerEnter={closeCard}
-          >
-            <SelectionBar
-              countsLabel={selection.labels.counts(shownNodeCount, shownLinkCount)}
-              selectedLabel={drawnPicked.nodeIds.size === 0 && drawnPicked.linkIds.size === 0
-                ? null
-                : selection.labels.selected(drawnPicked.nodeIds.size, shownNodeCount)}
-              onFrameSelection={frameSelection}
-              tool={tool}
-              onToolChange={setTool}
-              types={types}
-              hasSelection={selectionSize(drawnPicked) > 0}
-              hasNodeSelection={drawnPicked.nodeIds.size > 0}
-              onSelectNeighbours={() => selectNeighbours()}
-              onSelectType={selectType}
-              onInvert={invertSelection}
-              onSelectAll={selectAll}
-              onClear={clearSelection}
-              onHide={hideSelection}
-              actions={selectionActions}
-              onRunAction={runSelectionAction}
-              showHiddenLabel={hiddenCount === 0 ? null : selection.labels.showHidden(hiddenCount)}
-              onShowHidden={showHidden}
-            />
-          </div>
-        )}
         {cardContent !== null && cardPlacement !== null && (
           <Paper
             ref={cardRef}
@@ -3133,140 +3353,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             </MenuContent>
           )}
         </Menu>
-        {draggable && (
-          <div
-            ref={toolbarRef}
-            role="toolbar"
-            aria-label={t`Layout`}
-            className="absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow-sm"
-            onFocus={layoutToolbar.onFocus}
-            onKeyDown={layoutToolbar.onKeyDown}
-            onClick={(event) => event.stopPropagation()}
-            onPointerMove={(event) => event.stopPropagation()}
-            onPointerEnter={leaveCard}
-          >
-            {isFree && !hasRings && (
-              <Switch label={t`Arrange in columns`} checked={storedInColumns} onCheckedChange={setGraphInColumns} />
-            )}
-            {drawsLinksByHand && <span className="text-content-caption text-default-secondary">{linkDrawing.editHint}</span>}
-            {heldCount > 0
-              ? (
-                <Button priority="tertiary" size="sm" startIcon={<PinOff className="size-3" />} onClick={requestRelease}>
-                  {arrangement === undefined
-                    ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
-                    : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' })}
-                </Button>
-              )
-              : !drawsLinksByHand && (
-                <span className="text-content-caption text-default-secondary">
-                  {arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`}
-                </span>
-              )}
-          </div>
-        )}
-        <div
-          ref={railRef}
-          role="toolbar"
-          aria-label={t`View`}
-          aria-orientation="vertical"
-          className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-1 shadow-sm"
-          onFocus={controlsToolbar.onFocus}
-          onKeyDown={controlsToolbar.onKeyDown}
-          onClick={(event) => event.stopPropagation()}
-          onPointerMove={(event) => event.stopPropagation()}
-          onPointerEnter={leaveCard}
-        >
-          <TooltipHintProvider>
-            <ToolHint label={t`Move through the elements with the arrows`}>
-              <IconButton
-                priority="tertiary"
-                aria-label={t`Move through the elements with the arrows`}
-                icon={<ArrowDownUp className="size-4" aria-hidden />}
-                onClick={() => enterList(false)}
-              />
-            </ToolHint>
-            {markedNode !== undefined && centreOnMarkedLabel !== undefined && (
-              <ToolHint label={centreOnMarkedLabel}>
-                <IconButton
-                  priority="tertiary"
-                  aria-label={centreOnMarkedLabel}
-                  icon={<LocateFixed className="size-4" aria-hidden />}
-                  onClick={centreOnMarked}
-                />
-              </ToolHint>
-            )}
-            <ToolHint label={t`Recentre the graph`} shortcut="fit">
-              <IconButton
-                priority="tertiary"
-                aria-label={t`Recentre the graph`}
-                icon={<Scan className="size-4" aria-hidden />}
-                onClick={() => {
-                  const graph = graphRef.current;
-                  if (graph !== undefined) {
-                    fitWhole(graph, zoomMs);
-                  }
-                }}
-              />
-            </ToolHint>
-            <ToolHint label={t`Zoom in`} shortcut="zoomIn">
-              <IconButton
-                priority="tertiary"
-                aria-label={t`Zoom in`}
-                icon={<ZoomIn className="size-4" aria-hidden />}
-                onClick={() => stepZoom(ZOOM_STEP)}
-              />
-            </ToolHint>
-            <ToolHint label={t`Zoom out`} shortcut="zoomOut">
-              <IconButton
-                priority="tertiary"
-                aria-label={t`Zoom out`}
-                icon={<ZoomOut className="size-4" aria-hidden />}
-                onClick={() => stepZoom(1 / ZOOM_STEP)}
-              />
-            </ToolHint>
-            {linkDrawing !== undefined && (
-              <ToolHint label={linkDrawing.editLabel}>
-                <IconButton
-                  priority={editMode ? 'primary' : 'tertiary'}
-                  aria-label={linkDrawing.editLabel}
-                  aria-pressed={editMode}
-                  icon={<PencilLine className="size-4" aria-hidden />}
-                  onClick={() => setEditMode((on) => !on)}
-                />
-              </ToolHint>
-            )}
-            <span aria-hidden className="mx-1 my-0.5 border-t border-elevation-subtle-soft" />
-            {imageCaption !== undefined && (
-              <ToolHint label={t`Export as image`}>
-                <IconButton
-                  priority="tertiary"
-                  aria-label={t`Export as image`}
-                  icon={<ImageDown className="size-4" aria-hidden />}
-                  onClick={exportImage}
-                />
-              </ToolHint>
-            )}
-            <ToolHint label={isFullScreen ? t`Leave full screen` : t`Show the graph full screen`} shortcut="fullScreen">
-              <IconButton
-                priority="tertiary"
-                aria-label={isFullScreen ? t`Leave full screen` : t`Show the graph full screen`}
-                icon={isFullScreen
-                  ? <Minimize className="size-4" aria-hidden />
-                  : <Maximize className="size-4" aria-hidden />}
-                onClick={onToggleFullScreen}
-              />
-            </ToolHint>
-            <ToolHint label={t`Keyboard shortcuts`} shortcut="help">
-              <IconButton
-                priority="tertiary"
-                aria-label={t`Keyboard shortcuts`}
-                icon={<Keyboard className="size-4" aria-hidden />}
-                onClick={openShortcuts}
-              />
-            </ToolHint>
-          </TooltipHintProvider>
-        </div>
       </div>
+      <ColumnGraphToolbar
+        rootRef={toolbarRef}
+        actions={toolbarActions}
+        leading={toolbarLeading}
+        filtersSlot={toolbar?.filters}
+        searchSlot={toolbar?.search}
+        onPointerEnter={() => {
+          pointerInsideRef.current = true;
+          leaveCard();
+        }}
+        onPointerLeave={() => {
+          pointerInsideRef.current = false;
+        }}
+      />
       <ShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={(open) => {

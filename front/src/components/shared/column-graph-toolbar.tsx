@@ -1,0 +1,290 @@
+import { IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@filigran/design-system';
+import { t } from '@lingui/core/macro';
+import { Ellipsis } from 'lucide-react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { GraphShortcut } from './column-graph-keyboard';
+import type { ToolbarGroupId } from './column-graph-toolbar-utils';
+import { shortcutKeys } from './column-graph-keyboard';
+import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
+import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, TOOLBAR_GROUPS } from './column-graph-toolbar-utils';
+import { TooltipHintProvider } from './tooltip-hint';
+import { useRovingToolbar } from './use-roving-toolbar';
+
+export interface ToolbarMenuEntry {
+  id: string,
+  label: string,
+  icon?: ReactNode,
+  shortcut?: GraphShortcut,
+  /** Why the entry does nothing now: it stays in the menu, greyed out, with this under its label. */
+  disabledReason?: string,
+  /** What the entry counts, shown after its label. */
+  count?: number,
+  onSelect?: () => void,
+  /** A submenu, in place of `onSelect`. */
+  entries?: ReadonlyArray<ToolbarMenuEntry>,
+  separatorBefore?: boolean,
+}
+
+export interface ToolbarAction {
+  id: string,
+  group: ToolbarGroupId,
+  /** Higher stays in the toolbar longer when it is short of room. Zero lives in "More actions" only. */
+  priority: number,
+  label: string,
+  icon: ReactNode,
+  shortcut?: GraphShortcut,
+  /** Set for a toggle: whether it is on. */
+  pressed?: boolean,
+  /** Why the action does nothing now: the button keeps its tab stop and says it in its hint. */
+  disabledReason?: string,
+  onSelect?: () => void,
+  /** A menu the button opens, in place of `onSelect`. */
+  menu?: ReadonlyArray<ToolbarMenuEntry>,
+}
+
+interface ColumnGraphViewChoice<V extends string> {
+  value: V,
+  /** Says what the view answers: it is the button's name and its hint. */
+  label: string,
+  icon: ReactNode,
+}
+
+/** The views a graph offers, one on at a time, which sit in the Layout group. */
+export interface ColumnGraphViews<V extends string> {
+  choices: ReadonlyArray<ColumnGraphViewChoice<V>>,
+  value: V,
+  onChange: (value: V) => void,
+}
+
+/** What a card puts in its graph's toolbar. */
+export interface ColumnGraphToolbarSlots<V extends string = string> {
+  views?: ColumnGraphViews<V>,
+  /** A Filters button, after the icon groups. */
+  filters?: ReactNode,
+  /** A search field, on the right. */
+  search?: ReactNode,
+}
+
+const groupLabels = (): Record<ToolbarGroupId, string> => ({
+  view: t`View`,
+  layout: t`Layout`,
+  selection: t`Selection`,
+  edit: t`Edit`,
+  export: t`Export`,
+  help: t`Help`,
+});
+
+/** Room between two controls of the row, and its padding on each side. */
+const GAP_PX = 4;
+const PADDING_PX = 12;
+
+const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
+  <>
+    {entries.map((entry) => (
+      <Fragment key={entry.id}>
+        {entry.separatorBefore === true && <MenuSeparator />}
+        {entry.entries === undefined
+          ? (
+            <MenuItem
+              startIcon={entry.icon}
+              disabled={entry.disabledReason !== undefined}
+              onSelect={entry.onSelect}
+              endIcon={entry.shortcut === undefined
+                ? (entry.count === undefined ? undefined : <span className="text-default-secondary">{entry.count}</span>)
+                : <KeyCaps keys={shortcutKeys(entry.shortcut)} />}
+            >
+              {entry.label}
+              {entry.disabledReason !== undefined && (
+                <span className="block text-content-caption leading-content-caption">{entry.disabledReason}</span>
+              )}
+            </MenuItem>
+          )
+          : (
+            <MenuSub>
+              <MenuSubTrigger startIcon={entry.icon} disabled={entry.entries.length === 0}>{entry.label}</MenuSubTrigger>
+              <MenuSubContent>
+                <MenuEntries entries={entry.entries} />
+              </MenuSubContent>
+            </MenuSub>
+          )}
+      </Fragment>
+    ))}
+  </>
+);
+
+const ToolbarButton = ({ action }: { action: ToolbarAction }): ReactElement => {
+  const isDisabled = action.disabledReason !== undefined;
+  const button = (
+    <IconButton
+      priority="tertiary"
+      active={action.pressed === true}
+      aria-pressed={action.pressed}
+      aria-disabled={isDisabled}
+      aria-label={action.label}
+      icon={action.icon}
+      onClick={action.menu === undefined ? () => action.onSelect?.() : undefined}
+    />
+  );
+  return (
+    <ToolHint label={action.label} shortcut={action.shortcut} reason={action.disabledReason}>
+      {action.menu === undefined
+        ? button
+        : (
+          <Menu modal={false}>
+            <MenuTrigger asChild>{button}</MenuTrigger>
+            <MenuContent side="top" align="start">
+              <MenuEntries entries={action.menu} />
+            </MenuContent>
+          </Menu>
+        )}
+    </ToolHint>
+  );
+};
+
+/** What the toolbar has no room for, listed by group, a toggle that is on carrying its check. */
+const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): ReactElement => {
+  const labels = groupLabels();
+  const groups = TOOLBAR_GROUPS.filter((group) => actions.some((action) => action.group === group));
+  return (
+    <Menu modal={false}>
+      <ToolHint label={t`More actions`}>
+        <MenuTrigger asChild>
+          <IconButton priority="tertiary" aria-label={t`More actions`} icon={<Ellipsis className="size-4" aria-hidden />} />
+        </MenuTrigger>
+      </ToolHint>
+      <MenuContent side="top" align="end">
+        {groups.map((group, index) => (
+          <Fragment key={group}>
+            {index > 0 && <MenuSeparator />}
+            <MenuLabel>{labels[group]}</MenuLabel>
+            {actions.filter((action) => action.group === group).map((action) => (
+              action.menu === undefined
+                ? (
+                  <MenuItem
+                    key={action.id}
+                    startIcon={action.icon}
+                    selected={action.pressed === true}
+                    disabled={action.disabledReason !== undefined}
+                    onSelect={action.onSelect}
+                    endIcon={action.shortcut === undefined ? undefined : <KeyCaps keys={shortcutKeys(action.shortcut)} />}
+                  >
+                    {action.label}
+                    {action.disabledReason !== undefined && (
+                      <span className="block text-content-caption leading-content-caption">{action.disabledReason}</span>
+                    )}
+                  </MenuItem>
+                )
+                : (
+                  <MenuEntries
+                    key={action.id}
+                    entries={[{ id: action.id, label: action.label, icon: action.icon, entries: action.menu }]}
+                  />
+                )
+            ))}
+          </Fragment>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+};
+
+interface ColumnGraphToolbarProps {
+  actions: ReadonlyArray<ToolbarAction>,
+  /** The counters and what acts on the selection: pinned on the left, they give way to the icon groups last. */
+  leading: ReactNode,
+  /** After the groups, where a Filters button goes. */
+  filtersSlot?: ReactNode,
+  /** On the right, where a search field goes. */
+  searchSlot?: ReactNode,
+  rootRef: RefObject<HTMLDivElement | null>,
+  onPointerEnter: () => void,
+  onPointerLeave: () => void,
+}
+
+/**
+ * The one toolbar of a graph, docked under its canvas: the counters and the selection's actions,
+ * then the actions by group, the slots and a "More actions" menu for what does not fit. One tab
+ * stop, the arrows moving between its controls.
+ */
+export const ColumnGraphToolbar = ({ actions, leading, filtersSlot, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [pinnedWidth, setPinnedWidth] = useState(0);
+  const roving = useRovingToolbar(rowRef, 'horizontal');
+
+  const measure = (): void => {
+    const row = rowRef.current;
+    if (row === null) {
+      return;
+    }
+    const width = row.getBoundingClientRect().width;
+    setRowWidth((current) => (Math.abs(current - width) > 0.5 ? width : current));
+    const pinned = [...row.querySelectorAll<HTMLElement>(':scope > [data-toolbar-pinned]')]
+      .reduce((sum, element) => sum + Math.ceil(element.scrollWidth) + GAP_PX, 0);
+    setPinnedWidth((current) => (Math.abs(current - pinned) > 1 ? pinned : current));
+  };
+  // After every render, since what the pinned parts hold changes with the selection.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (row === null) {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+
+  const room = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
+  const plan = planToolbarOverflow(actions, room);
+  const overflowed = actions.filter((action) => !plan.shown.has(action.id));
+  const labels = groupLabels();
+  const shownGroups = TOOLBAR_GROUPS.filter((group) => actions.some((action) => action.group === group && plan.shown.has(action.id)));
+  const hasLeading = leading !== null;
+
+  return (
+    <div
+      ref={rootRef}
+      data-column-graph-toolbar=""
+      className="relative z-10 shrink-0 border-t border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)]"
+      style={{ height: GRAPH_TOOLBAR_HEIGHT }}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+    >
+      <div
+        ref={rowRef}
+        role="toolbar"
+        aria-label={t`Graph toolbar`}
+        aria-orientation="horizontal"
+        className="flex size-full flex-nowrap items-center gap-1 overflow-hidden px-3"
+        onFocus={roving.onFocus}
+        onKeyDown={roving.onKeyDown}
+      >
+        <TooltipHintProvider>
+          {hasLeading && (
+            <div data-toolbar-pinned="" className="flex min-w-0 shrink items-center gap-1 overflow-hidden">{leading}</div>
+          )}
+          {shownGroups.map((group, index) => (
+            <Fragment key={group}>
+              {(index > 0 || hasLeading) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
+              <div role="group" aria-label={labels[group]} className="flex shrink-0 items-center gap-1">
+                {actions.filter((action) => action.group === group && plan.shown.has(action.id)).map((action) => (
+                  <ToolbarButton key={action.id} action={action} />
+                ))}
+              </div>
+            </Fragment>
+          ))}
+          {filtersSlot !== undefined && (
+            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{filtersSlot}</div>
+          )}
+          <span className="min-w-0 flex-1" />
+          {searchSlot !== undefined && (
+            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{searchSlot}</div>
+          )}
+          {overflowed.length > 0 && <MoreActions actions={overflowed} />}
+        </TooltipHintProvider>
+      </div>
+    </div>
+  );
+};

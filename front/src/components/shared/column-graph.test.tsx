@@ -360,14 +360,14 @@ describe('ColumnGraph', () => {
 
   it.each([
     { floor: 'the shared floor', minZoom: undefined, reached: 0.3 },
-    { floor: 'a lower floor the caller gives', minZoom: 0.1, reached: 0.3 / 1.35 },
+    { floor: 'a lower floor the caller gives', minZoom: 0.1, reached: 0.3 * (1 / 1.4) },
   ])('zooms out down to $floor', ({ minZoom, reached }) => {
     const zoom = vi.spyOn(graph.handle, 'zoom').mockReturnValue(0.3);
     renderGraph({ minZoom });
 
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
 
-    expect(zoom).toHaveBeenLastCalledWith(reached, expect.any(Number));
+    expect(zoom).toHaveBeenLastCalledWith(reached, 300);
     zoom.mockRestore();
   });
 
@@ -533,7 +533,8 @@ describe('ColumnGraph', () => {
 
 describe('ColumnGraph selection', () => {
   const LABELS = {
-    counts: (nodeCount: number, linkCount: number) => `${nodeCount} nodes, ${linkCount} links`,
+    nodes: (nodeCount: number) => `${nodeCount} nodes`,
+    links: (linkCount: number) => `${linkCount} links`,
     selected: (selectedCount: number, total: number) => `${selectedCount} of ${total} selected`,
     showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
   };
@@ -588,7 +589,8 @@ describe('ColumnGraph selection', () => {
   it('counts what is drawn, and adds a node to the selection on a Shift click without handing it to the caller', () => {
     const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
     render(graphWith(onNodeClick));
-    expect(screen.getByText('3 nodes, 1 links')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '3 nodes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '1 links' })).toBeTruthy();
 
     fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
     fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
@@ -600,7 +602,8 @@ describe('ColumnGraph selection', () => {
   it('leaves the nodes and links a filter fades out of what it counts', () => {
     render(graphWith(() => undefined, null, undefined, new Set(['right', 'l1'])));
 
-    expect(screen.getByText('2 nodes, 0 links')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '2 nodes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '0 links' })).toBeTruthy();
 
     fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
 
@@ -633,6 +636,7 @@ describe('ColumnGraph selection', () => {
     const run = vi.fn<() => void>();
     const actions = () => [{ id: 'act', label: 'Act on the selection', icon: null, onSelect: run, disabledReason: 'Nothing to act on' }];
     render(graphWith(() => undefined, null, actions));
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
 
     const button = screen.getByRole('button', { name: 'Act on the selection' });
     fireEvent.click(button);
@@ -651,7 +655,8 @@ describe('ColumnGraph selection', () => {
     rerender(graphWith(() => undefined));
 
     expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'right']);
-    expect(screen.getByText('2 nodes, 0 links')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '2 nodes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '0 links' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show hidden (1)' }));
     rerender(graphWith(() => undefined));
@@ -876,7 +881,7 @@ describe('ColumnGraph arrangement', () => {
     expect(arrangement.onReset).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Reset for everyone' }));
     expect(arrangement.onReset).toHaveBeenCalledOnce();
-    expect(screen.getByText('Drag a node to pin it for everyone')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('keeps the saved arrangement when the reader cancels the reset', () => {
@@ -1000,5 +1005,137 @@ describe('ColumnGraph loops', () => {
     fireEvent.pointerMove(container ?? document.body, { clientX: x + 500, clientY: y + 500 });
 
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+describe('ColumnGraph toolbar', () => {
+  interface ToolbarProps {
+    views?: { choices: Array<{ value: string, label: string, icon: ReactNode }>, value: string, onChange: (value: string) => void },
+    isFullScreen?: boolean,
+    onToggleFullScreen?: () => void,
+    imageCaption?: () => never,
+  }
+
+  const renderToolbar = (props: ToolbarProps = {}) => render(
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={() => undefined}
+      fitSignal={0}
+      isFullScreen={props.isFullScreen ?? false}
+      onToggleFullScreen={props.onToggleFullScreen ?? (() => undefined)}
+      height={460}
+      viewKey="toolbar-test"
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      selection={{
+        current: null,
+        labels: { nodes: (count: number) => `${count} nodes`, links: (count: number) => `${count} links`, selected: (count: number, total: number) => `${count} of ${total} selected`, showHidden: (count: number) => `Show ${count}` },
+      }}
+      toolbar={{ views: props.views }}
+      imageCaption={props.imageCaption}
+    />,
+  );
+
+  const VIEWS = {
+    choices: [{ value: 'free', label: 'Free', icon: null }, { value: 'layers', label: 'Layers', icon: null }],
+    value: 'free',
+    onChange: () => undefined,
+  };
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('docks one toolbar under the canvas, its groups in order and nothing left of the old rail and bars', () => {
+    renderToolbar({ views: VIEWS });
+
+    expect(screen.getAllByRole('toolbar').map((toolbar) => toolbar.getAttribute('aria-label'))).toEqual(['Graph toolbar']);
+    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['View', 'Layout', 'Selection', 'Help']);
+    const list = screen.getByRole('list', { name: 'Graph' });
+    expect(list.nextElementSibling?.nextElementSibling?.contains(screen.getByRole('toolbar'))).toBe(true);
+  });
+
+  it('turns on the view that is current and hands the other one to the caller when pressed', () => {
+    const onChange = vi.fn<(value: string) => void>();
+    renderToolbar({ views: { ...VIEWS, onChange } });
+
+    expect(screen.getByRole('button', { name: 'Free' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Layers' }).getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+
+    expect(onChange).toHaveBeenCalledWith('layers');
+  });
+
+  it('selects what a counter counts when it is pressed', () => {
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole('button', { name: '3 nodes' }));
+
+    expect(screen.getByRole('button', { name: '3 of 3 selected' })).toBeTruthy();
+  });
+
+  it('is one tab stop', () => {
+    renderToolbar({ views: VIEWS });
+
+    const stops = screen.getAllByRole('button').filter((button) => button.closest('[role="toolbar"]') !== null && button.getAttribute('tabindex') === '0');
+
+    expect(stops).toHaveLength(1);
+  });
+
+  it('gives the reason in the hint of an action that cannot run, and keeps its stop', () => {
+    renderToolbar();
+
+    const frame = screen.getByRole('button', { name: 'Frame the selection' });
+
+    expect(frame.getAttribute('aria-disabled')).toBe('true');
+    expect(frame.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('zooms on a plain wheel in full screen, and leaves the page to scroll on it otherwise', () => {
+    const zoom = vi.spyOn(graph.handle, 'zoom').mockReturnValue(1);
+    const { rerender } = renderToolbar();
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling ?? document.body;
+
+    const plain = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    container.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+
+    rerender(<></>);
+    zoom.mockClear();
+    renderToolbar({ isFullScreen: true });
+    const full = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    (screen.getAllByRole('list', { name: 'Graph' }).at(-1)?.nextElementSibling ?? document.body).dispatchEvent(full);
+    expect(full.defaultPrevented).toBe(true);
+    expect(zoom).toHaveBeenCalled();
+    zoom.mockRestore();
+  });
+
+  it('asks the browser for its own full screen with the card, and gives it back when the graph goes', () => {
+    const request = vi.fn(() => Promise.resolve());
+    const exit = vi.fn(() => Promise.resolve());
+    let current: Element | null = null;
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => current });
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+    const { unmount } = renderToolbar({ isFullScreen: true });
+
+    expect(request).toHaveBeenCalledOnce();
+
+    current = document.documentElement;
+    unmount();
+
+    expect(exit).toHaveBeenCalledOnce();
+    for (const name of ['fullscreenElement', 'fullscreenEnabled', 'exitFullscreen']) {
+      Reflect.deleteProperty(document, name);
+    }
   });
 });
