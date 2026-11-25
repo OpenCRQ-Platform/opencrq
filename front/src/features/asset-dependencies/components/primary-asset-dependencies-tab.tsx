@@ -48,7 +48,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const arrangement = useGraphArrangement('dependencies', primaryAssetId);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
-  const { setShown: setThreshold } = useBlastThreshold();
+  const { setShown: setThreshold, resetShown: resetThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
   const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
   const drawsChain = layout !== 'blast';
@@ -133,7 +133,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
       setDirection('both');
       setDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
       setFilters({ role: ANY_LINK_ROLE, hiddenStrengths: [] });
-      setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+      resetThreshold();
     },
   };
 

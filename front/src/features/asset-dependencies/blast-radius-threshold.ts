@@ -28,6 +28,16 @@ const storeBlastThreshold = (shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>)
   listeners.forEach((listener) => listener());
 };
 
+const forgetBlastThreshold = (): void => {
+  current = DEFAULT_BLAST_THRESHOLD;
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // A storage the browser refuses had nothing to forget.
+  }
+  listeners.forEach((listener) => listener());
+};
+
 const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -40,6 +50,8 @@ const subscribe = (listener: () => void): (() => void) => {
 export const useBlastThreshold = (): {
   shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
   setShown: (shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>) => void,
+  /** Back to the default of the blast radius, leaving neither the address nor the tab holding a choice. */
+  resetShown: () => void,
 } => {
   const stored = useSyncExternalStore(subscribe, () => current);
   const { filters, setFilters } = useUrlListFilters(blastThresholdSearchSchema);
@@ -48,6 +60,10 @@ export const useBlastThreshold = (): {
     setShown: (next) => {
       storeBlastThreshold(next);
       setFilters({ threshold: normalizeBlastThreshold(next) });
+    },
+    resetShown: () => {
+      forgetBlastThreshold();
+      setFilters({ threshold: undefined });
     },
   };
 };

@@ -1,4 +1,4 @@
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
 import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
@@ -23,7 +23,7 @@ interface RequirementGraphTabProps {
 export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = ({ requirementId, organizationId }) => {
   const chain = usePrimaryAssetChain(organizationId);
   const { filters, setFilters } = useUrlListFilters(requirementGraphListSearchSchema);
-  const { setShown: setBlastThreshold } = useBlastThreshold();
+  const { resetShown: resetBlastThreshold } = useBlastThreshold();
   const { view, setView } = usePersistedView<DependencyGraphView>('requirement-graph-view', 'columns', ['columns', 'blast']);
   const views = dependencyGraphViews(view, setView, { views: ['columns', 'blast'], blastLabel: t`What can put it at stake (blast radius)` });
 
@@ -55,7 +55,7 @@ export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = 
           extraFilters={[depthFilter(filters.depth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, (depth) => setFilters({ depth }))]}
           onClearFilters={() => {
             setFilters({ depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH, hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE });
-            setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+            resetBlastThreshold();
           }}
         />
       )}
