@@ -5,8 +5,8 @@ import type { GraphBusinessResource, RequirementGraphLink, RequirementReach } fr
 import { businessResourceName } from '../business-value-categories/business-resource-labels';
 import { securityCriterionLabel } from '../primary-assets/primary-asset-fields-labels';
 import { formatList } from '../../utils/format-list';
-import { getLinkStrengthLabel } from './link-strength-labels';
 import { formatNumber } from '../../utils/format-number';
+import { getLinkStrengthLabel } from './link-strength-labels';
 
 /** The letter a requirement node marks a criterion with, the initial of its translated name. */
 export const criterionInitial = (criterion: RequirementCriterion): string => {
