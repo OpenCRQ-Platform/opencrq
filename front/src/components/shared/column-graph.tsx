@@ -9,11 +9,11 @@ import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-grap
 import type { Frame, ScreenRect } from './column-graph-framing';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { Footprint, Home } from './column-graph-forces';
+import type { LabelDetail } from './column-graph-paint';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import type { LabelDetail } from './column-graph-paint';
 import { labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { GapIcon } from '../ui/gap-icon';
@@ -694,12 +694,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       if (container === null) {
         return null;
       }
-      const { width, height } = size;
       const panels = [
         ...rectWithin(railRef.current, container),
         ...rectWithin(toolbarRef.current, container),
-        ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: height }]),
-        ...((rightInset ?? 0) > 0 ? [{ left: width - (rightInset ?? 0), top: 0, right: width, bottom: height }] : []),
+        ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: size.height }]),
+        ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
       ];
       const boxes = graphData.nodes.map((node): Box => {
         const { x, y } = at?.get(node.id) ?? { x: node.x ?? 0, y: node.y ?? 0 };
@@ -848,14 +847,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** The nodes a glide holds on its way, which it hands back to the forces once over. */
   const glideRef = useRef<{ frame: number, nodes: ReadonlyArray<PlacedNode<N>>, pinned: ReadonlySet<string> }>({ frame: 0, nodes: [], pinned: new Set() });
-  const [isGliding, setIsGliding] = useState(false);
 
   const stopGlide = (): void => {
     const { frame, nodes: glided, pinned } = glideRef.current;
     cancelAnimationFrame(frame);
     letGo(glided, pinned);
     glideRef.current = { frame: 0, nodes: [], pinned: new Set() };
-    setIsGliding(false);
   };
 
   /**
@@ -882,7 +879,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       }
     }
     glideRef.current = { frame: 0, nodes: glided, pinned };
-    setIsGliding(true);
     const begin = (): void => {
       const graph = graphRef.current;
       if (graph === undefined || glided.some((node) => node.vx === undefined)) {
@@ -918,6 +914,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         }
         if (framed !== null && !framingStoppedRef.current) {
           applyFrame(graph, { zoom: mix(view.zoom, framed.zoom, eased), x: mix(view.x, framed.x, eased), y: mix(view.y, framed.y, eased) }, 0);
+        } else {
+          repaint(graph);
         }
         if (progress < 1) {
           glideRef.current.frame = requestAnimationFrame(step);
@@ -1557,7 +1555,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               d3AlphaMin={isFree ? FREE_ALPHA_MIN : 0}
               d3AlphaDecay={ALPHA_DECAY}
               d3VelocityDecay={VELOCITY_DECAY}
-              autoPauseRedraw={!isGliding}
               nodeRelSize={NODE_RADIUS}
               nodeCanvasObject={paintPlacedNode}
               linkCanvasObject={paintPlacedLink}

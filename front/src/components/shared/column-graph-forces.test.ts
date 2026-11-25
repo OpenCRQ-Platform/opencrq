@@ -175,7 +175,9 @@ describe('settle', () => {
 
   it('stops once the cooling factor falls under its floor', () => {
     let ticks = 0;
-    settle([{ x: 0, y: 0 }], [() => { ticks += 1; }], OPTIONS);
+    settle([{ x: 0, y: 0 }], [() => {
+      ticks += 1;
+    }], OPTIONS);
 
     expect(ticks).toBe(Math.ceil(Math.log(OPTIONS.alphaMin) / Math.log(1 - OPTIONS.alphaDecay)));
   });

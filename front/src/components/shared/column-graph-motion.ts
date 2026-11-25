@@ -7,4 +7,5 @@ export const easeInOutCubic = (progress: number): number =>
 export const mix = (from: number, to: number, progress: number): number => from + (to - from) * progress;
 
 export const prefersReducedMotion = (): boolean =>
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a media query, not copy
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
