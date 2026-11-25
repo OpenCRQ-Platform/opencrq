@@ -347,7 +347,7 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
 }
 
 /**
- * Where the nodes of a free layout were pinned, kept outside the page: the graph waits for it before
+ * Where the nodes of a free or layered layout were pinned, kept outside the page: the graph waits for it before
  * its first paint, pins each saved node at its place, saves the held nodes after a drop or a pin and
  * resets them on release, and takes a change made elsewhere as it arrives.
  */
@@ -445,7 +445,7 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   viewKey?: string,
   /** Bumped by the caller; every new value refits the view to the whole drawing. */
   fitSignal: number,
-  /** Read in a free layout only. */
+  /** Read in a free or layered layout only. */
   arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
@@ -836,6 +836,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
   const [heldCount, setHeldCount] = useState(0);
+  /** Bumped to lay the layered drawing out again, which pins and unpins nodes by what the reader holds. */
+  const [relayoutSignal, setRelayoutSignal] = useState(0);
   /** Raised by a drag, so the click ending it does not also select the node. */
   const draggedRef = useRef(false);
   /** The arrangement as last applied or saved here, which a save from a narrower view keeps the rest of. */
@@ -945,7 +947,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const heldIds = new Set([...heldIdsRef.current].filter((id) => present.has(id)));
     // A node a change of depth, filter or hidden set brings back takes the place saved for it.
     const drawnIds = new Set(graphData.nodes.map((node) => node.id));
-    const arrivals = new Set(isFree ? savedRef.current.map((position) => position.nodeId).filter((id) => present.has(id) && !drawnIds.has(id)) : []);
+    const arrivals = new Set(draggable ? savedRef.current.map((position) => position.nodeId).filter((id) => present.has(id) && !drawnIds.has(id)) : []);
     arrivals.forEach((id) => heldIds.add(id));
     heldIdsRef.current = heldIds;
     setHeldCount(heldIds.size);
@@ -960,7 +962,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       revealedRef.current = false;
       setIsRevealed(false);
     }
-  }, [nodes, links, signature, shape, layout, columnGap, graphData]);
+  }, [nodes, links, signature, shape, draggable, layout, columnGap, graphData]);
 
   const onSaveRef = useRef(arrangement?.onSave);
   const flushSave = (): void => {
@@ -989,8 +991,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     onSaveRef.current = arrangement?.onSave;
   });
   const [isArranged, setIsArranged] = useState(false);
-  const awaitingArrangement = isFree && arrangement !== undefined && !isArranged;
-  const incoming = isFree ? arrangement?.positions : undefined;
+  const awaitingArrangement = draggable && arrangement !== undefined && !isArranged;
+  const incoming = draggable ? arrangement?.positions : undefined;
   const incomingSignature = incoming === undefined ? null : positionsSignature(incoming);
   useEffect(() => {
     if (incoming === undefined || incomingSignature === savedSignatureRef.current || pendingSaveRef.current !== null) {
@@ -1014,7 +1016,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   useEffect(() => () => flushSave(), []);
 
   const saveArrangement = (): void => {
-    if (!isFree || arrangement === undefined) {
+    if (!draggable || arrangement === undefined) {
       return;
     }
     const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current);
@@ -1327,7 +1329,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const layeredRef = useRef<LayeredLayout | null>(null);
   const wasLayeredRef = useRef(isLayered);
-  const [relayoutSignal, setRelayoutSignal] = useState(0);
   useEffect(() => {
     const wasLayered = wasLayeredRef.current;
     wasLayeredRef.current = isLayered;
@@ -1362,7 +1363,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
     step(started);
     return () => cancelAnimationFrame(frame);
-  }, [isLayered, graphData, relayoutSignal]);
+  }, [isLayered, graphData, relayoutSignal, incomingSignature]);
 
   useEffect(() => {
     const graph = graphRef.current;
@@ -1718,7 +1719,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else {
       glide(graphData.nodes, drawnPositions(graphData.nodes));
     }
-    if (isFree && arrangement !== undefined) {
+    if (draggable && arrangement !== undefined) {
       pendingSaveRef.current = null;
       flushSave();
       savedRef.current = [];

@@ -731,13 +731,13 @@ describe('ColumnGraph arrangement', () => {
     onReset: vi.fn<Arrangement['onReset']>(),
   });
 
-  const graphWith = (arrangement: Arrangement) => (
+  const graphWith = (arrangement: Arrangement, layout: 'free' | 'layered' = 'free') => (
     <ColumnGraph
       nodes={NODES}
       links={LINKS}
       signature="s"
       columnGap={120}
-      layout="free"
+      layout={layout}
       nodeReach={() => 22}
       paintNode={() => undefined}
       paintLink={() => undefined}
@@ -778,6 +778,23 @@ describe('ColumnGraph arrangement', () => {
       expect(arrangement.onSave).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(1000));
       expect(arrangement.onSave).toHaveBeenCalledWith([{ nodeId: 'elsewhere', x: 1, y: 2 }, { nodeId: 'middle', x: 33, y: 45 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves the nodes the reader dropped in the layered view, and none of the ones the layout placed', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([]);
+      render(graphWith(arrangement, 'layered'));
+      const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+      Object.assign(middle, { x: 33.4, y: 44.6 });
+
+      act(() => graph.dragEnd?.(middle));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(arrangement.onSave).toHaveBeenCalledExactlyOnceWith([{ nodeId: 'middle', x: 33, y: 45 }]);
     } finally {
       vi.useRealTimers();
     }
