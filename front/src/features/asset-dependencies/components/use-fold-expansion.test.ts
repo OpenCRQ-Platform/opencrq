@@ -85,6 +85,23 @@ describe('useFoldExpansion', () => {
     expect(result.current.canUndo).toBe(false);
   });
 
+  it('counts on a node the primary assets folded past the depth beside it, and offers them as one more level', () => {
+    const fold: DependencyGraphNode = {
+      id: 'aggregate:provider:primary', label: '', kind: 'aggregate', level: 1, asset: null, hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider',
+    };
+    const withFold = { ...model, nodes: [...model.nodes, fold], links: [...model.links, { id: fold.id, source: 'primary', target: fold.id, kind: 'beyond_depth' as const, roles: null }] };
+    const { result } = renderHook(() => useFoldExpansion({
+      model: withFold,
+      grouping: { anchorId: 'primary', byRole: true, expanded: new Set(), onExpandedChange: vi.fn() },
+      depth: 2,
+      onDepthChange: vi.fn(),
+    }));
+
+    expect(result.current.hiddenCounts.get('primary')).toBe(COUNT + 2);
+    act(() => result.current.openExpand('primary'));
+    expect(result.current.target?.beyondDepth).toBe(2);
+  });
+
   it('gives back the depth a deeper walk replaced', () => {
     const { result, rerender, onDepthChange } = setUp();
 

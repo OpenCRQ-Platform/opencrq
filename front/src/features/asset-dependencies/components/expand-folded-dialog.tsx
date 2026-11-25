@@ -35,6 +35,8 @@ export interface ExpandTarget {
 interface ExpandFoldedDialogProps {
   target: ExpandTarget | null,
   onExpand: (nodeId: string, assetIds: Array<string>) => void,
+  /** Draws one more level of the whole graph; left out once every level is drawn. */
+  onDeepen?: () => void,
   onClose: () => void,
 }
 
@@ -76,7 +78,7 @@ const ChoiceList = <K extends string>({ title, choices, ticked, labelOf, onTick 
   </fieldset>
 );
 
-const ExpandFoldedForm: FunctionComponent<{ target: ExpandTarget, onExpand: ExpandFoldedDialogProps['onExpand'] }> = ({ target, onExpand }) => {
+const ExpandFoldedForm: FunctionComponent<Pick<ExpandFoldedDialogProps, 'onExpand' | 'onDeepen'> & { target: ExpandTarget }> = ({ target, onExpand, onDeepen }) => {
   const [types, setTypes] = useState<ReadonlySet<AssetCategory>>(new Set());
   const [roles, setRoles] = useState<ReadonlySet<SupportToPrimaryLinkRole>>(new Set());
   const choices = expandChoices(target.assets);
@@ -116,8 +118,8 @@ const ExpandFoldedForm: FunctionComponent<{ target: ExpandTarget, onExpand: Expa
         {beyondDepth > 0 && (
           <Text as="p" variant="content-caption" className="text-default-secondary">
             {plural(beyondDepth, {
-              one: '# more lies past the depth: the dashed node next to it draws one more level.',
-              other: '# more lie past the depth: the dashed node next to it draws one more level.',
+              one: '# more lies past the depth, which only one more level of the whole graph draws.',
+              other: '# more lie past the depth, which only one more level of the whole graph draws.',
             })}
           </Text>
         )}
@@ -126,6 +128,11 @@ const ExpandFoldedForm: FunctionComponent<{ target: ExpandTarget, onExpand: Expa
         <DialogClose asChild>
           <Button priority="secondary"><Trans>Cancel</Trans></Button>
         </DialogClose>
+        {beyondDepth > 0 && onDeepen !== undefined && (
+          <DialogClose asChild>
+            <Button priority="secondary" onClick={onDeepen}><Trans>Draw one more level</Trans></Button>
+          </DialogClose>
+        )}
         <DialogClose asChild>
           <Button disabled={picked.length === 0} onClick={() => onExpand(target.nodeId, picked)}>
             {picked.length === 0 ? <Trans>Expand</Trans> : plural(picked.length, { one: 'Draw # asset', other: 'Draw # assets' })}
@@ -137,7 +144,7 @@ const ExpandFoldedForm: FunctionComponent<{ target: ExpandTarget, onExpand: Expa
 };
 
 /** OpenCTI's investigation expand, on folded assets: counts by type and role, minus what is drawn, and only the ticked ones come in. */
-export const ExpandFoldedDialog: FunctionComponent<ExpandFoldedDialogProps> = ({ target, onExpand, onClose }) => {
+export const ExpandFoldedDialog: FunctionComponent<ExpandFoldedDialogProps> = ({ target, onExpand, onDeepen, onClose }) => {
   const [openedAt, setOpenedAt] = useState(0);
   return (
     <Dialog
@@ -158,7 +165,7 @@ export const ExpandFoldedDialog: FunctionComponent<ExpandFoldedDialogProps> = ({
             }
           }}
         >
-          <ExpandFoldedForm key={target.nodeId} target={target} onExpand={onExpand} />
+          <ExpandFoldedForm key={target.nodeId} target={target} onExpand={onExpand} onDeepen={onDeepen} />
         </DialogContent>
       )}
     </Dialog>

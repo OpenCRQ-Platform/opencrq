@@ -445,8 +445,8 @@ msgstr "{band}, donnée par l'utilisateur attribué"
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "Du {beforeDate} au {afterDate} · {dayLabel} · {runLabel}"
 
-msgid "{beyondDepth, plural, one {# more lies past the depth: the dashed node next to it draws one more level.} other {# more lie past the depth: the dashed node next to it draws one more level.}}"
-msgstr "{beyondDepth, plural, one {# autre est au-delà de la profondeur : le nœud en pointillés à côté dessine un niveau de plus.} other {# autres sont au-delà de la profondeur : le nœud en pointillés à côté dessine un niveau de plus.}}"
+msgid "{beyondDepth, plural, one {# more lies past the depth, which only one more level of the whole graph draws.} other {# more lie past the depth, which only one more level of the whole graph draws.}}"
+msgstr "{beyondDepth, plural, one {# autre est au-delà de la profondeur, que seul un niveau de plus de tout le graphe dessine.} other {# autres sont au-delà de la profondeur, que seul un niveau de plus de tout le graphe dessine.}}"
 
 msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
 msgstr "{broken, plural, one {{total}, dont # enfreinte} other {{total}, dont # enfreintes}}"
@@ -1242,8 +1242,11 @@ msgstr "{notApplicable, plural, one {# non applicable} other {# non applicables}
 msgid "{notCovered, plural, one {{covering} + # not covered} other {{covering} + # not covered}}"
 msgstr "{notCovered, plural, one {{covering} + # non couvert} other {{covering} + # non couverts}}"
 
-msgid "{notDrawn}: {line}. Double-click to choose."
-msgstr "{notDrawn} : {line}. Double-cliquez pour choisir."
+msgid "{notDrawn}: {line}. Double-click, or Choose what to expand in its menu."
+msgstr "{notDrawn} : {line}. Double-cliquez, ou Choisir quoi déplier dans son menu."
+
+msgid "{notDrawn}. Double-click, or Choose what to expand in its menu."
+msgstr "{notDrawn}. Double-cliquez, ou Choisir quoi déplier dans son menu."
 
 #. js-lingui-explicit-id
 msgid "{noToleranceCount, plural, one {# scenario with no tolerance, in {scopeName}} other {# scenarios with no tolerance, all in {scopeName}}}"
@@ -3928,6 +3931,9 @@ msgstr "Choisir les contrôles"
 msgid "Choose the primary asset the rule links to"
 msgstr "Choisissez l'actif primaire auquel la règle lie"
 
+msgid "Choose what to expand…"
+msgstr "Choisir quoi déplier…"
+
 msgid "Chronology"
 msgstr "Chronologie"
 
@@ -4014,6 +4020,9 @@ msgstr "Retirer le filtre de technique"
 
 msgid "Clearing {perWeekLabel} / week"
 msgstr "Résorption de {perWeekLabel} / semaine"
+
+msgid "Click for one more level"
+msgstr "Cliquer pour un niveau de plus"
 
 msgid "Click for the calculation"
 msgstr "Cliquer pour le détail du calcul"
@@ -5400,6 +5409,9 @@ msgstr "Preuves Drata"
 
 msgid "Drata maps no control to this requirement."
 msgstr "Drata n'associe aucun contrôle à cette exigence."
+
+msgid "Draw one more level"
+msgstr "Dessiner un niveau de plus"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Détermine chaque inducteur de perte indexé sur le chiffre d'affaires. La tranche de chiffre d'affaires du périmètre de risque est dérivée de ce montant."

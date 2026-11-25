@@ -494,7 +494,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       if (node.foldedBy === 'width') {
         return t`Too many to draw`;
       }
-      return canExpand ? t`Click to expand` : t`Beyond the depth`;
+      return canExpand ? t`Click for one more level` : t`Beyond the depth`;
     }
     return node.asset === null ? '' : getAssetCategoryLabel(node.asset.categoryId);
   };

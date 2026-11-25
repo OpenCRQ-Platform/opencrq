@@ -64,8 +64,21 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
 
   const neighbours = model === null || folded === null ? new Map<string, Array<string>>() : foldedNeighbours(model, folded);
   const drawsItself = (node: DependencyGraphNode): boolean => node.kind === 'asset' || node.kind === 'primary';
+  /** An asset's own fold counts in its `hiddenProviderCount`, the primary assets folded on either side of it do not. */
+  const primaryFolds = new Map<string, number>();
+  const byId = new Map((folded?.nodes ?? []).map((node) => [node.id, node]));
+  for (const link of folded?.links ?? []) {
+    const ends = [[link.source, link.target], [link.target, link.source]] as const;
+    for (const [nodeId, otherId] of ends) {
+      const other = byId.get(otherId);
+      if (other?.kind === 'aggregate' && other.primaryFoldSide !== undefined) {
+        primaryFolds.set(nodeId, (primaryFolds.get(nodeId) ?? 0) + other.hiddenProviderCount);
+      }
+    }
+  }
+  const beyondDepthOf = (node: DependencyGraphNode): number => node.hiddenProviderCount + (primaryFolds.get(node.id) ?? 0);
   const hiddenCounts = new Map((folded?.nodes ?? []).filter(drawsItself).flatMap((node) => {
-    const count = (neighbours.get(node.id)?.length ?? 0) + node.hiddenProviderCount;
+    const count = (neighbours.get(node.id)?.length ?? 0) + beyondDepthOf(node);
     return count > 0 ? [[node.id, count] as const] : [];
   }));
 
@@ -79,7 +92,7 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
     if (!drawsItself(node)) {
       return null;
     }
-    return { nodeId: node.id, name: node.label, assets: foldedAssets(model, neighbours.get(node.id) ?? [], node.id), beyondDepth: node.hiddenProviderCount };
+    return { nodeId: node.id, name: node.label, assets: foldedAssets(model, neighbours.get(node.id) ?? [], node.id), beyondDepth: beyondDepthOf(node) };
   };
   const targetNode = folded?.nodes.find((node) => node.id === targetId);
   const target = targetNode === undefined ? null : targetOf(targetNode);
@@ -135,7 +148,9 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
     }
     const count = hiddenCounts.get(node.id) ?? 0;
     const notDrawn = plural(count, { one: '# neighbour not drawn', other: '# neighbours not drawn' });
-    return hinted.assets.length === 0 ? notDrawn : t`${notDrawn}: ${line}. Double-click to choose.`;
+    return hinted.assets.length === 0
+      ? t`${notDrawn}. Double-click, or Choose what to expand in its menu.`
+      : t`${notDrawn}: ${line}. Double-click, or Choose what to expand in its menu.`;
   };
 
   return {

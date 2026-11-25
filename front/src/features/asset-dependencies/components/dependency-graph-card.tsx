@@ -513,7 +513,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     if (node.kind === 'group') {
       return grouping === undefined ? [] : [{
         id: 'expand-group',
-        label: t`Expand`,
+        label: t`Choose what to expand…`,
         icon: <UnfoldVertical className="size-4" />,
         onSelect: () => expansion.openExpand(node.id),
       }];
@@ -541,7 +541,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     return [
       {
         id: 'expand',
-        label: t`Expand`,
+        label: t`Choose what to expand…`,
         icon: <UnfoldVertical className="size-4" />,
         onSelect: () => expansion.openExpand(node.id),
         disabledReason: hidden === 0 ? t`Every neighbour is drawn` : undefined,
@@ -693,7 +693,12 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           {emptyState}
         </div>
       ) : graphCard}
-      <ExpandFoldedDialog target={expansion.target} onExpand={expansion.expand} onClose={expansion.closeExpand} />
+      <ExpandFoldedDialog
+        target={expansion.target}
+        onExpand={expansion.expand}
+        onDeepen={canExpand ? () => expansion.deepen(Math.min(depth + 1, DEPENDENCY_GRAPH_MAX_DEPTH)) : undefined}
+        onClose={expansion.closeExpand}
+      />
       <SupportToPrimaryLinkEditSheet link={editedLink} onClose={() => setEditedLink(null)} />
       {managed?.kind === 'supporting' && (
         <ManageSupportingAssetDependenciesDrawer

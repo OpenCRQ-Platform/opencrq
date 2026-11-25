@@ -445,8 +445,8 @@ msgstr "{band}, given by the assigned user"
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 
-msgid "{beyondDepth, plural, one {# more lies past the depth: the dashed node next to it draws one more level.} other {# more lie past the depth: the dashed node next to it draws one more level.}}"
-msgstr "{beyondDepth, plural, one {# more lies past the depth: the dashed node next to it draws one more level.} other {# more lie past the depth: the dashed node next to it draws one more level.}}"
+msgid "{beyondDepth, plural, one {# more lies past the depth, which only one more level of the whole graph draws.} other {# more lie past the depth, which only one more level of the whole graph draws.}}"
+msgstr "{beyondDepth, plural, one {# more lies past the depth, which only one more level of the whole graph draws.} other {# more lie past the depth, which only one more level of the whole graph draws.}}"
 
 msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
 msgstr "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
@@ -1242,8 +1242,11 @@ msgstr "{notApplicable, plural, one {# not applicable} other {# not applicable}}
 msgid "{notCovered, plural, one {{covering} + # not covered} other {{covering} + # not covered}}"
 msgstr "{notCovered, plural, one {{covering} + # not covered} other {{covering} + # not covered}}"
 
-msgid "{notDrawn}: {line}. Double-click to choose."
-msgstr "{notDrawn}: {line}. Double-click to choose."
+msgid "{notDrawn}: {line}. Double-click, or Choose what to expand in its menu."
+msgstr "{notDrawn}: {line}. Double-click, or Choose what to expand in its menu."
+
+msgid "{notDrawn}. Double-click, or Choose what to expand in its menu."
+msgstr "{notDrawn}. Double-click, or Choose what to expand in its menu."
 
 #. js-lingui-explicit-id
 msgid "{noToleranceCount, plural, one {# scenario with no tolerance, in {scopeName}} other {# scenarios with no tolerance, all in {scopeName}}}"
@@ -3928,6 +3931,9 @@ msgstr "Choose the controls"
 msgid "Choose the primary asset the rule links to"
 msgstr "Choose the primary asset the rule links to"
 
+msgid "Choose what to expand…"
+msgstr "Choose what to expand…"
+
 msgid "Chronology"
 msgstr "Chronology"
 
@@ -4014,6 +4020,9 @@ msgstr "Clear the technique filter"
 
 msgid "Clearing {perWeekLabel} / week"
 msgstr "Clearing {perWeekLabel} / week"
+
+msgid "Click for one more level"
+msgstr "Click for one more level"
 
 msgid "Click for the calculation"
 msgstr "Click for the calculation"
@@ -5400,6 +5409,9 @@ msgstr "Drata evidence"
 
 msgid "Drata maps no control to this requirement."
 msgstr "Drata maps no control to this requirement."
+
+msgid "Draw one more level"
+msgstr "Draw one more level"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
