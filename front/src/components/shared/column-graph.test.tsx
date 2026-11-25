@@ -620,6 +620,8 @@ describe('ColumnGraph selection', () => {
     fireEvent.click(button);
 
     expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.className).toContain('aria-disabled:text-default-disabled');
+    expect(button.className).toContain('aria-disabled:bg-transparent');
     expect(run).not.toHaveBeenCalled();
   });
 

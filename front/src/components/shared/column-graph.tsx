@@ -18,7 +18,6 @@ import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
-import type { CaptionBox } from './column-graph-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';

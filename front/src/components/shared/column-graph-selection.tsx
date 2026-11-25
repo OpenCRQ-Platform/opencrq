@@ -260,6 +260,8 @@ export const SelectionBar = ({
           priority="tertiary"
           size="sm"
           startIcon={action.icon}
+          /* Button paints only native `disabled`, which would drop the tab stop and the hint: these are its tertiary disabled classes under aria-disabled. */
+          className="aria-disabled:bg-transparent aria-disabled:text-default-disabled"
           aria-disabled={action.disabledReason !== undefined}
           onClick={() => onRunAction(action.id)}
         >
