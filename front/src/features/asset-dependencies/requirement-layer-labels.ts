@@ -1,9 +1,10 @@
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
 import type { GraphBusinessResource, RequirementGraphLink, RequirementReach } from './primary-asset-graph-utils';
 import { businessResourceName } from '../business-value-categories/business-resource-labels';
 import { securityCriterionLabel } from '../primary-assets/primary-asset-fields-labels';
 import { formatList } from '../../utils/format-list';
+import { formatNumber } from '../../utils/format-number';
 
 /** The letter a requirement node marks a criterion with, the initial of its translated name. */
 export const criterionInitial = (criterion: RequirementCriterion): string => {
@@ -42,4 +43,21 @@ export const reachText =(reach: RequirementReach, nameOf: (assetId: string) => s
   }
   const asset = nameOf(reach.assetId);
   return t`Through ${asset}`;
+};
+
+export const requirementCardFacts = (
+  interestedParty: string,
+  criteria: ReadonlyArray<RequirementCriterion>,
+  broken: boolean,
+  targetCount: number,
+): Array<{ label: string, value: string }> => [
+  { label: t`Interested party`, value: interestedParty },
+  { label: t`Criteria`, value: criteriaText(criteria) },
+  { label: t`Targets`, value: formatNumber(targetCount) },
+  { label: t`State`, value: broken ? t`Broken by at least one scenario` : t`Broken by no scenario` },
+];
+
+export const coveringRequirementsText = (count: number, broken: number): string => {
+  const total = formatNumber(count);
+  return broken === 0 ? total : plural(broken, { one: `${total}, # broken`, other: `${total}, # broken` });
 };

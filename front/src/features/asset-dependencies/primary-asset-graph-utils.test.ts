@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, criterionCounts, edgeStrength, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, coveringRequirements, criterionCounts, edgeStrength, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -300,5 +300,15 @@ describe('packColumns', () => {
     const rowOf = (id: string) => cellOf(model, id)[1] ?? 0;
     const groups = ['a1', 'b1', 'a2', 'b2'].sort((first, second) => rowOf(first) - rowOf(second)).map((id) => id[0]).join('');
     expect(['aabb', 'bbaa']).toContain(groups);
+  });
+});
+
+describe('coveringRequirements', () => {
+  it('should count the requirements covering an asset, directly or through a resource it carries, and the broken ones', () => {
+    const model = buildPrimaryAssetGraph(layerAssets, links, everything(), layer({ brokenIds: new Set(['gdpr']) }));
+
+    expect(coveringRequirements(model, 'hr')).toEqual({ count: 1, broken: 1 });
+    expect(coveringRequirements(model, 'payroll')).toEqual({ count: 1, broken: 0 });
+    expect(coveringRequirements(model, 'ledger')).toEqual({ count: 0, broken: 0 });
   });
 });

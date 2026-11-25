@@ -440,6 +440,9 @@ msgstr "{band}, donnée par l'utilisateur attribué"
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "Du {beforeDate} au {afterDate} · {dayLabel} · {runLabel}"
 
+msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
+msgstr "{broken, plural, one {{total}, dont # enfreinte} other {{total}, dont # enfreintes}}"
+
 msgid "{brokenCount, plural, one {# broken} other {# broken}}"
 msgstr "{brokenCount, plural, one {# enfreinte} other {# enfreintes}}"
 
@@ -670,6 +673,9 @@ msgstr "{count} éléments"
 
 msgid "{count} techniques"
 msgstr "{count} techniques"
+
+msgid "{criticalLabel}: {critical}, {importantLabel}: {important}"
+msgstr "{criticalLabel} : {critical}, {importantLabel} : {important}"
 
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
@@ -1068,6 +1074,9 @@ msgstr "{months, plural, one {# mois} other {# mois}}"
 
 msgid "{more, plural, one {# more} other {# more}}"
 msgstr "{more, plural, one {# autre} other {# autres}}"
+
+msgid "{more, plural, one {and # more} other {and # more}}"
+msgstr "{more, plural, one {et # autre} other {et # autres}}"
 
 msgid "{name} · {count} imported"
 msgstr "{name} · déjà {count}"
@@ -3522,6 +3531,9 @@ msgstr "Enfreinte par au moins un scénario"
 msgid "Broken by at least one scenario of the risk scope"
 msgstr "Enfreinte par au moins un scénario du périmètre de risque"
 
+msgid "Broken by no scenario"
+msgstr "Enfreinte par aucun scénario"
+
 msgid "Brought back within tolerance by the build work"
 msgstr "Ramenés dans la tolérance par les travaux"
 
@@ -4584,6 +4596,9 @@ msgstr "Créditable ici"
 msgid "credited at {credit} of it"
 msgstr "crédité à {credit} de cette efficacité"
 
+msgid "Criteria"
+msgstr "Critères"
+
 msgid "Criteria crossed"
 msgstr "Critères croisés"
 
@@ -5263,6 +5278,9 @@ msgstr "douteux (20)"
 
 msgid "Download"
 msgstr "Télécharger"
+
+msgid "Downstream"
+msgstr "En aval"
 
 msgid "Downtime not permitted"
 msgstr "Interruption de service impossible"
@@ -5974,6 +5992,9 @@ msgstr "Échec du chargement du graphe de dépendances"
 
 msgid "Failing"
 msgstr "En échec"
+
+msgid "Failing asset"
+msgstr "Actif en panne"
 
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Retard de {perWeekLabel} / semaine"
@@ -9977,6 +9998,9 @@ msgstr "sur les {estateAssets} actifs du périmètre"
 msgid "Outage days"
 msgstr "Jours d'indisponibilité"
 
+msgid "Outage path"
+msgstr "Chemin de la panne"
+
 msgid "Outbound payment flows"
 msgstr "Flux de paiements sortants"
 
@@ -10755,6 +10779,9 @@ msgstr "atteinte"
 
 msgid "Reached"
 msgstr "Atteint"
+
+msgid "Reached by"
+msgstr "Atteint par"
 
 msgid "Reached from"
 msgstr "Atteint depuis"
@@ -12932,6 +12959,9 @@ msgstr "Supporte"
 msgid "Supporting {named}"
 msgstr "Supporte {named}"
 
+msgid "Supporting asset"
+msgstr "Actif support"
+
 msgid "Supporting Asset"
 msgstr "Actif support"
 
@@ -15040,6 +15070,9 @@ msgstr "Téléversé le"
 
 msgid "Uploaded By"
 msgstr "Téléversé par"
+
+msgid "Upstream"
+msgstr "En amont"
 
 msgid "URL"
 msgstr "URL"

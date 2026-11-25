@@ -414,3 +414,13 @@ export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidt
   const placed = <T extends { id: string, level: number }>(node: T): T => ({ ...node, ...cells.get(node.id) });
   return { ...model, nodes: model.nodes.map(placed), requirements: model.requirements.map(placed) };
 };
+
+/** The requirements drawn as covering a primary asset, and how many of them a scenario breaks. */
+export const coveringRequirements = (
+  model: Pick<PrimaryGraphModel, 'requirements' | 'requirementLinks'>,
+  assetId: string,
+): { count: number, broken: number } => {
+  const ids = new Set(model.requirementLinks.filter((link) => link.target === assetId).map((link) => link.source));
+  const covering = model.requirements.filter((node) => ids.has(node.id));
+  return { count: covering.length, broken: covering.filter((node) => node.broken).length };
+};

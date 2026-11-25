@@ -1,12 +1,14 @@
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -28,6 +30,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { overallLevelColorProperty, overallLevelLabel } from '../../asset-dependencies/components/primary-asset-graph';
 import { GLYPHS, paintGlyph, PRIMARY_ASSET_GLYPH } from '../../asset-dependencies/dependency-graph-painter';
 import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
+import { requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
@@ -123,6 +126,21 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
   return t`${name}, overall level ${level}. Targeted by ${owed}.`;
 };
 
+const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode): ReactNode => {
+  const name = nodeName(node);
+  switch (node.kind) {
+    case 'requirement': {
+      const targetCount = model.edges.filter((edge) => edge.source === node.id).length;
+      const facts = requirementCardFacts(node.requirement.interestedParty, protectedCriteria(node.requirement), isBroken(node), targetCount);
+      return <GraphNodeCard title={name} subtitle={t`Requirement`} facts={facts} />;
+    }
+    case 'resource':
+      return <GraphNodeCard title={name} subtitle={t`Business resource`} facts={[]} />;
+    case 'asset':
+      return <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={[{ label: t`Overall level`, value: overallLevelLabel(node.overallLevel) }]} />;
+  }
+};
+
 interface RequirementsGraphProps {
   model: RequirementsGraphModel,
   selectedId: string | null,
@@ -167,8 +185,14 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   const tint = TINT_ALPHA[effectiveTheme];
 
   const focus = selectedId !== null && model.nodes.some((node) => node.id === selectedId) ? requirementsGraphFocus(model, selectedId) : null;
-  const nodeAlpha = (node: RequirementsGraphNode): number => (focus === null ? 1 : ringAlpha(focus.nodeIds.has(node.id) ? 1 : undefined));
-  const edgeAlpha = (edge: RequirementsGraphEdge): number => (focus === null ? 1 : ringAlpha(focus.edgeIds.has(edge.id) ? 1 : undefined));
+  const neighbours = neighbourIndex(model.edges);
+  /** With nothing selected, a node whose card is open keeps its neighbours and its own links lit and fades the rest. */
+  const nodeAlpha = (node: RequirementsGraphNode, hoveredNodeId: string | null): number => (focus === null
+    ? ringAlpha(isLitBeside(neighbours, hoveredNodeId, node.id) ? 1 : undefined)
+    : ringAlpha(focus.nodeIds.has(node.id) ? 1 : undefined));
+  const edgeAlpha = (edge: RequirementsGraphEdge, hoveredNodeId: string | null): number => (focus === null
+    ? ringAlpha(hoveredNodeId === null || edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 1 : undefined)
+    : ringAlpha(focus.edgeIds.has(edge.id) ? 1 : undefined));
 
   const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, ink: string): void => {
     const opacity = ctx.globalAlpha;
@@ -217,13 +241,13 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     });
   };
 
-  const paintNode = (node: PlacedNode<RequirementsGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  const paintNode = (node: PlacedNode<RequirementsGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedId === node.id;
     const reach = node.kind === 'resource' ? RESOURCE_RADIUS : HALF_SIZE;
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node);
+    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
     if (selected) {
       const gap = isBroken(node) ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0;
       paintHalo(ctx, x, y, reach + gap, node.kind === 'resource' ? null : CORNER + gap, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
@@ -278,11 +302,11 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     ctx.restore();
   };
 
-  const paintLink = (edge: RequirementsGraphEdge, curve: Curve, ctx: CanvasRenderingContext2D): void => {
+  const paintLink = (edge: RequirementsGraphEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     const line = trimCurve(curve, ARROW_LENGTH, 0);
     const focused = focus?.edgeIds.has(edge.id) === true;
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge) * LINK_INK_ALPHA;
+    ctx.globalAlpha = edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA;
     ctx.strokeStyle = palette.requirement;
     ctx.fillStyle = palette.requirement;
     ctx.lineWidth = focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH;
@@ -316,7 +340,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       paintNode={paintNode}
       paintLink={paintLink}
       onNodeClick={activate}
-      nodeCard={nodeName}
+      nodeCard={(node) => nodeCard(model, node)}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
       fitSignal={fitSignal}

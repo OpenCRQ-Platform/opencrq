@@ -249,3 +249,15 @@ export const radialLayout = (
   }
   return { placements, radii };
 };
+
+/** One asset on the way an outage travels, with the link it is reached by: `null` for the first, and for a supporting asset's own link. */
+export interface OutageStep {
+  id: string,
+  strength: PrimaryToPrimaryLinkStrength | null,
+}
+
+/** The path from the failing asset to `hit`, each asset after the first with the link that reaches it. */
+export const outageChain = (hit: Pick<BlastRadiusHit, 'path'>, hits: ReadonlyArray<Pick<BlastRadiusHit, 'assetId' | 'linkStrength'>>): Array<OutageStep> => {
+  const strengthOf = new Map(hits.map((candidate) => [candidate.assetId, candidate.linkStrength]));
+  return hit.path.map((id, index) => ({ id, strength: index === 0 ? null : strengthOf.get(id) ?? null }));
+};

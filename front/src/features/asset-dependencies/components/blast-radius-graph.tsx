@@ -1,11 +1,13 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit, RadialLayout } from '../blast-radius-utils';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -23,7 +25,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { levelRank } from '../blast-radius-utils';
+import { levelRank, outageChain } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
@@ -274,8 +276,15 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ctx.restore();
   };
 
-  const focusOf = (hoveredNodeId: string | null): Set<string> | null =>
-    focusedIds(hits, selectedId ?? pointedId ?? hoveredNodeId);
+  const pathFocus = focusedIds(hits, selectedId ?? pointedId);
+  const neighbours = neighbourIndex(links);
+  /** A selection lights its path and what hangs below it; a node whose card is open, its neighbours. */
+  const litOf = (hoveredNodeId: string | null): ((id: string) => boolean) | null => {
+    if (pathFocus !== null) {
+      return (id) => pathFocus.has(id);
+    }
+    return hoveredNodeId === null ? null : (id) => isLitBeside(neighbours, hoveredNodeId, id);
+  };
 
   const paintLink = (link: BlastRadiusLink, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
     const [start, tip] = inward ? [curve.end, curve.start] : [curve.start, curve.end];
@@ -288,9 +297,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const ux = dx / length;
     const uy = dy / length;
     const style = LINK_STYLE[strengthKey(link.strength)];
-    const focus = focusOf(hoveredNodeId);
+    const lit = litOf(hoveredNodeId);
     const target = nodesById.get(link.target)?.hit;
-    const dimmed = focus !== null && !(focus.has(link.source) && focus.has(link.target));
+    const dimmed = lit !== null && !(lit(link.source) && lit(link.target));
     ctx.save();
     ctx.globalAlpha = style.alpha * (dimmed ? FADED_ALPHA : 1) * (target?.isContext === true ? CONTEXT_ALPHA : 1);
     ctx.strokeStyle = link.toRequirement === true ? palette.requirement
@@ -338,7 +347,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const y = node.y ?? 0;
     const half = reachOf(node);
     const sizeScale = half / HALF_SIZE;
-    const focus = focusOf(hoveredNodeId);
+    const lit = litOf(hoveredNodeId);
     const diamond = (reach: number): void => {
       ctx.beginPath();
       ctx.moveTo(x, y - reach);
@@ -348,7 +357,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       ctx.closePath();
     };
     ctx.save();
-    ctx.globalAlpha = focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1;
+    ctx.globalAlpha = lit !== null && !lit(node.id) ? FADED_ALPHA : 1;
     diamond(half * 1.25);
     ctx.fillStyle = palette.surface;
     ctx.fill();
@@ -374,14 +383,14 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const isCentre = sourceById.has(node.id);
     const half = reachOf(node);
     const sizeScale = half / (isCentre ? CENTRE_HALF_SIZE : HALF_SIZE);
-    const focus = focusOf(hoveredNodeId);
+    const lit = litOf(hoveredNodeId);
     const centreSource = sourceById.get(node.id);
     const ink = centreSource?.isRequirement === true
       ? palette.requirement
       : isCentre ? (isMulti ? centreSource?.color ?? palette.failing : palette.failing) : levelInk(node.overallLevel);
     const hit = node.hit;
     ctx.save();
-    ctx.globalAlpha = (focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1)
+    ctx.globalAlpha = (lit !== null && !lit(node.id) ? FADED_ALPHA : 1)
       * (hit === null ? 1 : WEAKEST_ALPHA[strengthKey(hit.weakest)] * (hit.isContext ? CONTEXT_ALPHA : 1));
     if (isCentre) {
       paintHalo(ctx, x, y, half, CORNER + 3, { color: ink, alpha: HALO_ALPHA[effectiveTheme] });
@@ -435,7 +444,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
    */
   const paintNames = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<BlastRadiusNode, BlastRadiusLink>): Array<ColumnGraphLinkTarget> => {
     const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
-    const focus = focusOf(view.hoveredNodeId);
+    const lit = litOf(view.hoveredNodeId);
     const strongFirst = (node: BlastRadiusNode): number => (node.hit === null ? 5 : node.hit.weakest === null ? 4 : { critical: 3, important: 2, minor: 1, unknown: 0 }[node.hit.weakest]);
     const priority = (node: BlastRadiusNode): number => {
       if (sourceById.has(node.id)) {
@@ -444,7 +453,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId) {
         return -2;
       }
-      if (focus?.has(node.id) === true) {
+      if (lit?.(node.id) === true) {
         return -1 + (node.hit?.distance ?? 0) / 100;
       }
       return (node.hit?.distance ?? 0) * 100 - strongFirst(node) * 10 - levelRank(node.overallLevel);
@@ -477,7 +486,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       }
       painted.push(box);
       ctx.save();
-      ctx.globalAlpha = focus !== null && !focus.has(node.id) ? FADED_ALPHA : (node.hit?.isContext === true ? CONTEXT_ALPHA : 1);
+      ctx.globalAlpha = lit !== null && !lit(node.id) ? FADED_ALPHA : (node.hit?.isContext === true ? CONTEXT_ALPHA : 1);
       if (emphasised) {
         ctx.beginPath();
         ctx.roundRect(box.x - box.halfWidth - 4 * unit, box.y - box.halfHeight - 2 * unit, (box.halfWidth + 4 * unit) * 2, (box.halfHeight + 2 * unit) * 2, 4 * unit);
@@ -520,6 +529,71 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return lines.join('\n');
   };
 
+  const nameOf = (id: string): string => nodesById.get(id)?.name ?? '';
+  const directLabel = isRequirementCentre ? t`Covered by the requirement` : t`Direct support`;
+
+  /** From the failing asset outwards, or towards the centre when the outage travels inwards. */
+  const outagePath = (hit: BlastRadiusHit): ReactNode => {
+    const steps = outageChain(hit, hits);
+    const forward = steps.slice(1).map((step, index) => ({ from: steps[index].id, to: step.id, strength: step.strength }));
+    const ordered = inward ? forward.reverse().map((link) => ({ from: link.to, to: link.from, strength: link.strength })) : forward;
+    const first = ordered[0]?.from ?? hit.assetId;
+    return (
+      <div className="flex flex-col gap-0.5">
+        <span className="text-default-secondary">{t`Outage path`}</span>
+        <ol className="flex flex-col gap-0.5">
+          <li className="[overflow-wrap:anywhere]">{nameOf(first)}</li>
+          {ordered.map((link) => {
+            const name = nameOf(link.to);
+            const strength = link.strength === null ? directLabel : getLinkStrengthLabel(link.strength);
+            return (
+              <li key={`${link.from}>${link.to}`} className="flex gap-1.5">
+                <span aria-hidden className="text-default-secondary">→</span>
+                <span className="[overflow-wrap:anywhere]">{t`${name} (${strength})`}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  };
+
+  const nodeCard = (node: PlacedNode<BlastRadiusNode>): ReactNode => {
+    const { hit, name } = node;
+    if (node.requirement !== undefined) {
+      const state = node.requirement.broken ? t`At stake, and broken by a scenario of the scope` : t`At stake`;
+      return <GraphNodeCard title={name} subtitle={t`Requirement`} facts={[{ label: t`State`, value: state }]} />;
+    }
+    const level = overallLevelLabel(node.overallLevel);
+    if (hit === null) {
+      const isRequirement = sourceById.get(node.id)?.isRequirement === true;
+      return (
+        <GraphNodeCard
+          title={name}
+          subtitle={isRequirement ? t`Requirement` : t`Failing asset`}
+          facts={isRequirement ? [] : [{ label: t`Overall level`, value: level }]}
+        />
+      );
+    }
+    const facts = [
+      { label: t`Distance`, value: plural(hit.distance, { one: '# link away', other: '# links away' }) },
+      { label: t`Weakest link`, value: hit.weakest === null ? directLabel : getLinkStrengthLabel(hit.weakest) },
+      { label: t`Overall level`, value: level },
+    ];
+    if (isMulti && hit.reachedBy.length > 0) {
+      facts.push({ label: t`Reached by`, value: hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ') });
+    }
+    return (
+      <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={facts}>
+        {hit.loopPath !== null && (
+          <span>{isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : t`A failing asset also needs it: a loop`}</span>
+        )}
+        {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
+        {outagePath(hit)}
+      </GraphNodeCard>
+    );
+  };
+
   return (
     <ColumnGraph
       nodes={nodes}
@@ -534,7 +608,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       paintUnderlay={paintUnderlay}
       paintOverlay={paintNames}
       onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
-      nodeCard={(node) => <span className="whitespace-pre-line">{tooltipOf(node)}</span>}
+      nodeCard={nodeCard}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
       followedNodeId={selectedId}
       fitSignal={fitSignal}

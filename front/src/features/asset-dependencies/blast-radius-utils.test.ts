@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { blastRadius, blastWalk, combinedBlastRadius, radialLayout, requirementSlotId, requirementSlots } from './blast-radius-utils';
+import { blastRadius, blastWalk, combinedBlastRadius, outageChain, radialLayout, requirementSlotId, requirementSlots } from './blast-radius-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -121,5 +121,22 @@ describe('requirementSlots', () => {
     for (const hit of hits) {
       expect(placements.get(hit.assetId)?.ring).toBe(hit.distance);
     }
+  });
+});
+
+describe('outageChain', () => {
+  it('walks from the failing asset to the hit, each step with the link that reaches it', () => {
+    const { hits } = radiusOf(['critical', 'important', 'minor', 'unknown']);
+    const billing = hits.find((hit) => hit.assetId === 'billing');
+    if (billing === undefined) {
+      throw new Error('billing is not reached');
+    }
+
+    expect(outageChain(billing, hits)).toEqual([
+      { id: 'saas', strength: null },
+      { id: 'support', strength: 'critical' },
+      { id: 'onboarding', strength: 'minor' },
+      { id: 'billing', strength: 'critical' },
+    ]);
   });
 });

@@ -589,6 +589,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
           grammar={grammar}
           nodeActions={nodeActions}
+          groupedNodes={model.nodes}
         />
         {selectedNode !== null && (
           <DependencyGraphPanel

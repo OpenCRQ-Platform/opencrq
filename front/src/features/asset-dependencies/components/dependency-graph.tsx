@@ -1,5 +1,5 @@
 import { plural, t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
@@ -17,6 +17,8 @@ import type { AssetRelationDirection } from '../../supporting-assets/asset-relat
 import { postureSeverityBand } from '@app/module/client';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOf, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -66,16 +68,18 @@ import {
   isSelectableEdge,
   isStoredLinkKind,
   isUnknownStrengthEdge,
+  mostCriticalMembers,
   nodeNeighbours,
   nodePins,
   PRIMARY_LINK_COLOR_PROPERTY,
   primaryEdgeAlpha,
   primaryNeighbours,
   ringAlpha,
+  strengthCountsOf,
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
-import { getLinkStrengthLabel } from '../link-strength-labels';
+import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
 import { nodeGroupLabel } from './node-group-labels';
@@ -124,6 +128,7 @@ const LIFT_GLYPH_SIZE = 10;
 const LIFT_GLYPH_STROKE = 3;
 /** The pill's wash under its band's ink, as the criticality chip on the asset's header reads. */
 const CRITICALITY_WASH_ALPHA = 0.2;
+const GROUP_PREVIEW_SIZE = 5;
 
 interface DependencyGraphProps {
   model: DependencyGraphModel,
@@ -145,6 +150,8 @@ interface DependencyGraphProps {
   grammar?: GraphGrammar,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: DependencyGraphNode) => Array<ColumnGraphNodeAction>,
+  /** The nodes the group nodes of `model` stand for, which a group's card names. */
+  groupedNodes?: ReadonlyArray<DependencyGraphNode>,
 }
 
 /**
@@ -276,6 +283,42 @@ const edgeSentence = (edge: DrawnEdge, model: DependencyGraphModel): string => {
   }).join(' ');
 };
 
+const groupCard = (node: DependencyGraphNode, groupedNodes: ReadonlyArray<DependencyGraphNode>): ReactNode => {
+  const { shown, more } = mostCriticalMembers(groupedNodes, node.groupMemberIds ?? [], GROUP_PREVIEW_SIZE);
+  return (
+    <GraphNodeCard title={nodeName(node)} subtitle={plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })} facts={[]}>
+      <ul className="flex flex-col gap-0.5">
+        {shown.map((member) => (
+          <li key={member.id} className="flex justify-between gap-3">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{member.label}</span>
+            {member.asset !== null && <span className="shrink-0 text-default-secondary">{getAssetCriticalityLabel(member.asset.criticality)}</span>}
+          </li>
+        ))}
+        {more > 0 && <li className="text-default-secondary">{plural(more, { one: 'and # more', other: 'and # more' })}</li>}
+      </ul>
+    </GraphNodeCard>
+  );
+};
+
+/** A link carries a strength between two primary assets alone, so only a primary asset's card counts them. */
+const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): Array<{ label: string, value: string }> => {
+  if (node.kind === 'primary') {
+    const { upstream, downstream } = strengthCountsOf(model.links, node.id);
+    return [
+      { label: t`Upstream`, value: criticalImportantLabel(upstream) },
+      { label: t`Downstream`, value: criticalImportantLabel(downstream) },
+    ];
+  }
+  if (node.asset === null) {
+    return [];
+  }
+  return [
+    { label: t`Type`, value: getAssetCategoryLabel(node.asset.categoryId) },
+    { label: t`Criticality`, value: getAssetCriticalityLabel(node.asset.criticality) },
+    ...(node.asset.ownerName === null ? [] : [{ label: t`Owner`, value: node.asset.ownerName }]),
+  ];
+};
+
 /** How far a node's ink reaches from its centre, which is where a line touching it must stop. */
 const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined): number => {
   if (node.kind === 'primary') {
@@ -359,6 +402,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   markedNodeId,
   grammar,
   nodeActions,
+  groupedNodes,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -402,6 +446,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
 
   const nodeFocus = selectedId === null ? null : focusOnNode(model, selectedId);
   const focus = selectedEdge === undefined ? nodeFocus : focusOnEdge(selectedEdge);
+  const neighbours = neighbourIndex(edges);
+  const touches = (edge: DrawnEdge, nodeId: string | null): boolean => nodeId === null || edge.source === nodeId || edge.target === nodeId;
 
   const paintSelectionHalo = (ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, square: boolean): void =>
     paintHalo(ctx, x, y, radius, square ? PRIMARY_CORNER : null, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
@@ -551,12 +597,16 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
   };
 
-  const paintNode = (node: PlacedNode<DependencyGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  const paintNode = (node: PlacedNode<DependencyGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedId === node.id;
     ctx.save();
-    ctx.globalAlpha = focus === null ? 1 : ringAlpha(focus.nodeRings.get(node.id));
+    if (focus === null) {
+      ctx.globalAlpha = isLitBeside(neighbours, hoveredNodeId, node.id) ? 1 : ringAlpha(undefined);
+    } else {
+      ctx.globalAlpha = ringAlpha(focus.nodeRings.get(node.id));
+    }
 
     if (node.kind === 'primary') {
       if (selected) {
@@ -624,11 +674,11 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     ctx.restore();
   };
 
-  /** With nothing selected, the pointer on a node brings out its own links and fades the rest. */
+  /** With nothing selected, a node whose card is open keeps its own links lit and fades the rest. */
   const paintLink = (edge: DrawnEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     const mutual = isMutualEdge(edge);
     const hovering = focus === null && hoveredNodeId !== null;
-    const hoverRing = edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 1 : undefined;
+    const hoverRing = touches(edge, hoveredNodeId) ? 1 : undefined;
     const ring = focus === null ? (hovering ? hoverRing : undefined) : edgeRing(focus, edge);
     const headed = isDirectedEdge(edge, grammar ?? 'dependencies');
     const line = headed ? lineOf(curve, edge) : curve;
@@ -769,7 +819,11 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       const selected = selectedEdge?.id === edge.id;
       const unknown = edge.links[0].roles?.every((role) => role === 'unknown') ?? false;
       ctx.save();
-      ctx.globalAlpha = focus === null ? 1 : ringAlpha(edgeRing(focus, edge));
+      if (focus === null) {
+        ctx.globalAlpha = touches(edge, view.hoveredNodeId) ? 1 : ringAlpha(undefined);
+      } else {
+        ctx.globalAlpha = ringAlpha(edgeRing(focus, edge));
+      }
       ctx.beginPath();
       if (content === null) {
         ctx.arc(box.x, box.y, box.halfWidth, 0, Math.PI * 2);
@@ -827,6 +881,14 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     onSelect(selectedEdge?.id === edge.id ? null : { kind: 'edge', id: edge.id });
   };
 
+  const nodeCard = (node: DependencyGraphNode): ReactNode => {
+    if (node.kind === 'group') {
+      return groupCard(node, groupedNodes ?? model.nodes);
+    }
+    const subtitle = node.kind === 'asset' ? t`Supporting asset` : nodeTypeLabel(node);
+    return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} facts={nodeCardFacts(node, model)} />;
+  };
+
   return (
     <ColumnGraph
       nodes={model.nodes}
@@ -843,6 +905,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       isSelectableLink={isSelectableEdge}
       onNodeClick={activate}
       onLinkClick={activateEdge}
+      nodeCard={nodeCard}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
       fitSignal={fitSignal}

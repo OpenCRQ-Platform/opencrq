@@ -440,6 +440,9 @@ msgstr "{band}, given by the assigned user"
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 
+msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
+msgstr "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
+
 msgid "{brokenCount, plural, one {# broken} other {# broken}}"
 msgstr "{brokenCount, plural, one {# broken} other {# broken}}"
 
@@ -670,6 +673,9 @@ msgstr "{count} items"
 
 msgid "{count} techniques"
 msgstr "{count} techniques"
+
+msgid "{criticalLabel}: {critical}, {importantLabel}: {important}"
+msgstr "{criticalLabel}: {critical}, {importantLabel}: {important}"
 
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
@@ -1068,6 +1074,9 @@ msgstr "{months, plural, one {# month} other {# months}}"
 
 msgid "{more, plural, one {# more} other {# more}}"
 msgstr "{more, plural, one {# more} other {# more}}"
+
+msgid "{more, plural, one {and # more} other {and # more}}"
+msgstr "{more, plural, one {and # more} other {and # more}}"
 
 msgid "{name} · {count} imported"
 msgstr "{name} · {count} imported"
@@ -3522,6 +3531,9 @@ msgstr "Broken by at least one scenario"
 msgid "Broken by at least one scenario of the risk scope"
 msgstr "Broken by at least one scenario of the risk scope"
 
+msgid "Broken by no scenario"
+msgstr "Broken by no scenario"
+
 msgid "Brought back within tolerance by the build work"
 msgstr "Brought back within tolerance by the build work"
 
@@ -4584,6 +4596,9 @@ msgstr "Creditable here"
 msgid "credited at {credit} of it"
 msgstr "credited at {credit} of it"
 
+msgid "Criteria"
+msgstr "Criteria"
+
 msgid "Criteria crossed"
 msgstr "Criteria crossed"
 
@@ -5263,6 +5278,9 @@ msgstr "doubtful (20)"
 
 msgid "Download"
 msgstr "Download"
+
+msgid "Downstream"
+msgstr "Downstream"
 
 msgid "Downtime not permitted"
 msgstr "Downtime not permitted"
@@ -5974,6 +5992,9 @@ msgstr "Failed to load the dependency graph"
 
 msgid "Failing"
 msgstr "Failing"
+
+msgid "Failing asset"
+msgstr "Failing asset"
 
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
@@ -9977,6 +9998,9 @@ msgstr "out of the {estateAssets} assets of this scope"
 msgid "Outage days"
 msgstr "Outage days"
 
+msgid "Outage path"
+msgstr "Outage path"
+
 msgid "Outbound payment flows"
 msgstr "Outbound payment flows"
 
@@ -10755,6 +10779,9 @@ msgstr "reached"
 
 msgid "Reached"
 msgstr "Reached"
+
+msgid "Reached by"
+msgstr "Reached by"
 
 msgid "Reached from"
 msgstr "Reached from"
@@ -12932,6 +12959,9 @@ msgstr "Supporting"
 msgid "Supporting {named}"
 msgstr "Supporting {named}"
 
+msgid "Supporting asset"
+msgstr "Supporting asset"
+
 msgid "Supporting Asset"
 msgstr "Supporting Asset"
 
@@ -15040,6 +15070,9 @@ msgstr "Uploaded At"
 
 msgid "Uploaded By"
 msgstr "Uploaded By"
+
+msgid "Upstream"
+msgstr "Upstream"
 
 msgid "URL"
 msgstr "URL"

@@ -12,7 +12,8 @@ import type {
 } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
+import { compareText } from '@app/utils/text-fold';
+import { ASSET_CRITICALITY_VALUES, postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
 import { assetNameText } from '../../utils/asset-name-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -958,3 +959,49 @@ export const focusOnEdge = (edge: DrawnEdge): DependencyFocus => ({
 export const drawnEdgeBetween = (edges: Array<DrawnEdge>, one: string, other: string): DrawnEdge | undefined =>
   edges.find((edge) => isSelectableEdge(edge)
     && ((edge.source === one && edge.target === other) || (edge.source === other && edge.target === one)));
+
+export interface StrengthCounts {
+  critical: number,
+  important: number,
+}
+
+/** Upstream is what the node depends on, downstream what depends on it. */
+export interface UpDownStrengthCounts {
+  upstream: StrengthCounts,
+  downstream: StrengthCounts,
+}
+
+/**
+ * The Critical and Important links ending on a node, either way. A link is counted from its dependent
+ * (`source`) to its provider (`target`), and only a link between two primary assets carries a strength.
+ */
+export const strengthCountsOf = (
+  links: ReadonlyArray<{ source: string, target: string, strength?: PrimaryToPrimaryLinkStrength }>,
+  nodeId: string,
+): UpDownStrengthCounts => {
+  const counts: UpDownStrengthCounts = { upstream: { critical: 0, important: 0 }, downstream: { critical: 0, important: 0 } };
+  for (const { source, target, strength } of links) {
+    const side = source === nodeId ? counts.upstream : target === nodeId ? counts.downstream : null;
+    if (side !== null && (strength === 'critical' || strength === 'important')) {
+      side[strength] += 1;
+    }
+  }
+  return counts;
+};
+
+/** Most severe first, as the criticality bands are declared from the least severe. */
+const criticalityRank = (criticality: AssetCriticality): number => -ASSET_CRITICALITY_VALUES.indexOf(criticality);
+
+/** The members of a group a card names: the most critical first, then by name, and how many it leaves out. */
+export const mostCriticalMembers = (
+  nodes: ReadonlyArray<DependencyGraphNode>,
+  memberIds: ReadonlyArray<string>,
+  limit: number,
+): { shown: Array<DependencyGraphNode>, more: number } => {
+  const members = new Set(memberIds);
+  const sorted = nodes.filter((node) => members.has(node.id)).sort((first, second) =>
+    criticalityRank(first.asset?.criticality ?? 'unknown') - criticalityRank(second.asset?.criticality ?? 'unknown')
+    || compareText(first.label, second.label));
+  const shown = sorted.slice(0, limit);
+  return { shown, more: memberIds.length - shown.length };
+};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_CRITICALITY_VALUES } from '@app/module/client';
-import type { AccessRelationGraphPayload, DependencyGraphPayload, DependencyGraphPayloadAsset, PrimaryToPrimaryLinkGraphPayload } from './dependency-graph-utils';
+import type { AccessRelationGraphPayload, DependencyGraphNode, DependencyGraphPayload, DependencyGraphPayloadAsset, PrimaryToPrimaryLinkGraphPayload } from './dependency-graph-utils';
 import {
   aggregateNodeId,
   anchorColumns,
@@ -26,6 +26,7 @@ import {
   keepRole,
   keepStrengths,
   MAX_COLUMN_ASSETS,
+  mostCriticalMembers,
   nodeNeighbours,
   nodePins,
   presentDomains,
@@ -35,6 +36,7 @@ import {
   primaryNeighbours,
   ringAlpha,
   sidesOfAnchor,
+  strengthCountsOf,
 } from './dependency-graph-utils';
 
 const PRIMARY = { id: 'primary', name: 'Customer billing' };
@@ -1066,5 +1068,35 @@ describe('groupTallColumns', () => {
     expect(grouped.nodes.filter((node) => node.kind === 'group').map((node) => node.id)).toEqual(['group:1:role:processes']);
     expect(grouped.nodes.filter((node) => node.kind === 'asset')).toHaveLength(COUNT / 2 + 1);
     expect(groupTallColumns(grouped, 'primary', true, new Set())).toBe(grouped);
+  });
+});
+
+describe('strengthCountsOf', () => {
+  it('counts the Critical and Important links a node depends through and is depended on through', () => {
+    const links = [
+      { source: 'a', target: 'b', strength: 'critical' as const },
+      { source: 'a', target: 'c', strength: 'important' as const },
+      { source: 'a', target: 'd', strength: 'minor' as const },
+      { source: 'e', target: 'a', strength: 'critical' as const },
+      { source: 'f', target: 'a' },
+      { source: 'b', target: 'c', strength: 'critical' as const },
+    ];
+
+    expect(strengthCountsOf(links, 'a')).toEqual({ upstream: { critical: 1, important: 1 }, downstream: { critical: 1, important: 0 } });
+  });
+});
+
+describe('mostCriticalMembers', () => {
+  const member = (id: string, criticality: DependencyGraphPayloadAsset['criticality']): DependencyGraphNode => ({
+    id, label: id, kind: 'asset', level: 1, asset: asset(id, { criticality }), hiddenProviderCount: 0,
+  });
+
+  it('names the most critical members first, then by name, and counts the rest', () => {
+    const nodes = [member('d', 'low'), member('b', 'very_high'), member('a', 'high'), member('c', 'very_high'), member('e', 'unknown')];
+
+    const { shown, more } = mostCriticalMembers(nodes, ['a', 'b', 'c', 'd', 'e'], 3);
+
+    expect(shown.map((node) => node.id)).toEqual(['b', 'c', 'a']);
+    expect(more).toBe(2);
   });
 });

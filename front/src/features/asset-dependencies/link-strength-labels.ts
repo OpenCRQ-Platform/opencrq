@@ -10,3 +10,10 @@ export const getLinkStrengthLabel = (strength: PrimaryToPrimaryLinkStrength): st
   };
   return labels[strength];
 };
+
+export const criticalImportantLabel = (counts: { critical: number, important: number }): string => {
+  const criticalLabel = getLinkStrengthLabel('critical');
+  const importantLabel = getLinkStrengthLabel('important');
+  const { critical, important } = counts;
+  return t`${criticalLabel}: ${critical}, ${importantLabel}: ${important}`;
+};

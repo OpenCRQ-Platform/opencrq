@@ -1,6 +1,6 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type {
@@ -14,6 +14,8 @@ import type {
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
+import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
+import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOfEachOther, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -32,11 +34,11 @@ import {
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { criticalityRingProperty, focusOnNode, ringAlpha } from '../dependency-graph-utils';
+import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
-import { getLinkStrengthLabel } from '../link-strength-labels';
-import { edgeStrength, graphFocusLinks, packColumns } from '../primary-asset-graph-utils';
-import { criteriaText, criterionInitial, resourcesText, targetingText } from '../requirement-layer-labels';
+import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
+import { coveringRequirements, edgeStrength, graphFocusLinks, packColumns } from '../primary-asset-graph-utils';
+import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
 const HALF_SIZE = 23;
@@ -183,6 +185,27 @@ const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGrap
   return t`${requirement} covers ${asset}: ${targeting}.`;
 };
 
+const nodeCard = (model: PrimaryGraphModel, node: GraphNode): ReactNode => {
+  if (isRequirementNode(node)) {
+    const targetCount = model.requirementLinks.filter((link) => link.source === node.id).length;
+    const facts = requirementCardFacts(node.requirement.interestedParty, node.criteria, node.broken, targetCount);
+    return <GraphNodeCard title={node.requirement.name} subtitle={t`Requirement`} facts={facts} />;
+  }
+  const links = model.edges.flatMap((edge) => edge.links)
+    .map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId, strength: link.strength }));
+  const { upstream, downstream } = strengthCountsOf(links, node.id);
+  const facts = [
+    { label: t`Overall level`, value: overallLevelLabel(node.overallLevel) },
+    { label: t`Upstream`, value: criticalImportantLabel(upstream) },
+    { label: t`Downstream`, value: criticalImportantLabel(downstream) },
+  ];
+  if (model.requirements.length > 0) {
+    const { count, broken } = coveringRequirements(model, node.id);
+    facts.push({ label: t`Requirements`, value: coveringRequirementsText(count, broken) });
+  }
+  return <GraphNodeCard title={node.asset.name} subtitle={t`Primary asset`} facts={facts} />;
+};
+
 export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   model,
   selection,
@@ -231,15 +254,19 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ? new Set(keptAssetIds)
     : null;
 
-  const nodeAlpha = (node: GraphNode): number => {
+  const neighbours = neighbourIndex(links);
+  /** With nothing selected, a node whose card is open keeps its neighbours and its own links lit and fades the rest. */
+  const nodeAlpha = (node: GraphNode, hoveredNodeId: string | null): number => {
     const base = !isRequirementNode(node) && node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
     if (selectedEdge !== undefined) {
       return node.id === selectedEdge.source || node.id === selectedEdge.target ? base : ringAlpha(undefined);
     }
-    return focus === null ? base : Math.min(base, ringAlpha(focus.nodeRings.get(node.id)));
+    if (focus === null) {
+      return isLitBeside(neighbours, hoveredNodeId, node.id) ? base : ringAlpha(undefined);
+    }
+    return Math.min(base, ringAlpha(focus.nodeRings.get(node.id)));
   };
 
-  /** With nothing selected, the pointer on a node brings out its own links and fades the rest. */
   const edgeAlpha = (edge: GraphLink, hoveredNodeId: string | null): number => {
     if (selectedEdge !== undefined) {
       return selectedEdge.id === edge.id ? 1 : ringAlpha(undefined);
@@ -296,12 +323,12 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     });
   };
 
-  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D): void => {
+  const paintRequirement = (node: PlacedNode<RequirementGraphNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node);
+    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
     if (selected) {
       paintHalo(ctx, x, y, HALF_SIZE + (node.broken ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0), CORNER, {
         color: palette.accent,
@@ -321,13 +348,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.restore();
   };
 
-  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D): void => {
+  const paintAsset = (node: PlacedNode<PrimaryGraphNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
     const ink = levelInk(node.overallLevel);
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node);
+    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
     if (selected || matchedIds?.has(node.id) === true) {
       paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
@@ -336,11 +363,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.restore();
   };
 
-  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D): void => {
+  const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     if (isRequirementNode(node)) {
-      paintRequirement(node, ctx);
+      paintRequirement(node, ctx, hoveredNodeId);
     } else {
-      paintAsset(node, ctx);
+      paintAsset(node, ctx, hoveredNodeId);
     }
   };
 
@@ -392,7 +419,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       }
       placed.push(box);
       ctx.save();
-      ctx.globalAlpha = nodeAlpha(node);
+      ctx.globalAlpha = nodeAlpha(node, view.hoveredNodeId);
       const typeTop = paintNodeCaption(ctx, x, top, unit, {
         ...caption,
         weight,
@@ -525,7 +552,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       isSelectableLink={() => true}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeCard={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
+      nodeCard={(node) => nodeCard(model, node)}
       nodeMenu={nodeActions === undefined
         ? undefined
         : (node) => ({ name: isRequirementNode(node) ? node.requirement.name : node.asset.name, actions: nodeActions(node) })}
