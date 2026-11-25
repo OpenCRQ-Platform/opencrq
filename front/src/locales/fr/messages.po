@@ -8770,6 +8770,12 @@ msgstr "Aucun actif support dans le périmètre."
 msgid "No supporting asset matches."
 msgstr "Aucun actif support ne correspond."
 
+msgid "No supporting asset supports {primaryAssetName}."
+msgstr "Aucun actif support ne soutient {primaryAssetName}."
+
+msgid "No supporting asset supports the primary assets of this scenario."
+msgstr "Aucun actif support ne soutient les actifs primaires de ce scénario."
+
 msgid "No tags found"
 msgstr "Aucun tag trouvé"
 

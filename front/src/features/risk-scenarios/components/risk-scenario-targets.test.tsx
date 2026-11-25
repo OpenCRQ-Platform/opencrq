@@ -93,7 +93,9 @@ const LEDGER = { id: '00000000-0000-0000-0000-0000000000a1', name: 'Ledger' };
 const PAYMENTS = { id: '00000000-0000-0000-0000-0000000000a2', name: 'Payments' };
 const STORE_ID = '00000000-0000-0000-0000-0000000000b1';
 
-const graphOf = (primaryAssets: Array<{ id: string, name: string }>, linked: boolean) => ({
+const NO_PRIMARY_LINK = { primaryAssets: [], links: [], truncated: [] };
+
+const graphOf = (primaryAssets: Array<{ id: string, name: string }>, linked: boolean, primaryLinkGraph: unknown = NO_PRIMARY_LINK) => ({
   primaryAssets,
   assets: linked
     ? [{
@@ -112,6 +114,7 @@ const graphOf = (primaryAssets: Array<{ id: string, name: string }>, linked: boo
     : [],
   truncated: [],
   hiddenAssetCount: 0,
+  primaryLinkGraph,
 });
 
 const RANSOMWARE = { availability: 'full', integrity: 'lower', confidentiality: 'full', traceability: 'none' } as const;
@@ -211,6 +214,17 @@ describe('RiskScenarioTargets', () => {
     });
   });
 
+  it('should draw the primary assets a target depends on when it has no supporting asset', async () => {
+    renderWith(graphOf([LEDGER], false, {
+      primaryAssets: [PAYMENTS],
+      links: [{ id: 'p1', dependentId: LEDGER.id, providerId: PAYMENTS.id, strength: 'critical' }],
+      truncated: [],
+    }));
+
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toBe('Ledger,Payments'));
+    expect(screen.queryByText(/No dependency is declared/)).toBeNull();
+  });
+
   it('should name no primary asset when several have no dependency', async () => {
     renderWith(graphOf([LEDGER, PAYMENTS], false));
 
@@ -237,12 +251,12 @@ describe('RiskScenarioTargets', () => {
     expect(screen.queryByText(/No dependency is declared/)).toBeNull();
   });
 
-  it('should keep the no dependency message in the list when the primary assets have none', async () => {
+  it('should say the list holds no supporting asset when the primary assets have none', async () => {
     renderWith(graphOf([LEDGER], false), listOf([LEDGER], []));
 
     fireEvent.click(await screen.findByLabelText('List view'));
 
-    expect(await screen.findByText('No dependency is declared for Ledger.')).toBeTruthy();
+    expect(await screen.findByText('No supporting asset supports Ledger.')).toBeTruthy();
   });
 
   it('should keep the rows in the order the server ranked them, and read the truncated figure', async () => {

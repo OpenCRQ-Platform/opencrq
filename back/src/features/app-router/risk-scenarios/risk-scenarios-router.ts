@@ -16,6 +16,7 @@ import {
   EVIDENCE_HEALTH_STATES,
   EVIDENCE_HISTORY_ORIGINS,
   organizations,
+  PRIMARY_TO_PRIMARY_LINK_STRENGTHS,
   riskScenarios,
   SCENARIO_FINDING_SEVERITY_FILTERS,
   SCENARIO_FINDING_SORT_KEYS,
@@ -140,6 +141,11 @@ const RiskScenarioDependencyGraphSchema = z.object({
   })),
   truncated: z.array(z.object({ assetId: z.uuid(), hiddenProviderCount: z.number().int(), foldedBy: z.enum(DEPENDENCY_GRAPH_FOLDS) })),
   hiddenAssetCount: z.number().int(),
+  primaryLinkGraph: z.object({
+    primaryAssets: z.array(RelationSummarySchema),
+    links: z.array(z.object({ id: z.uuid(), dependentId: z.uuid(), providerId: z.uuid(), strength: z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS) })),
+    truncated: z.array(z.object({ assetId: z.uuid(), hiddenCount: z.number().int(), side: z.enum(['provider', 'dependent']) })),
+  }),
 });
 
 const ExploitationTechniqueSchema = z.object({

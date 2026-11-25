@@ -8770,6 +8770,12 @@ msgstr "No supporting asset in scope."
 msgid "No supporting asset matches."
 msgstr "No supporting asset matches."
 
+msgid "No supporting asset supports {primaryAssetName}."
+msgstr "No supporting asset supports {primaryAssetName}."
+
+msgid "No supporting asset supports the primary assets of this scenario."
+msgstr "No supporting asset supports the primary assets of this scenario."
+
 msgid "No tags found"
 msgstr "No tags found"
 

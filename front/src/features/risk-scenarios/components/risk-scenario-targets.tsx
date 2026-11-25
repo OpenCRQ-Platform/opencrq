@@ -145,7 +145,7 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
   if (targets?.total === 0) {
     return (
       <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-        <NoDependencyDeclared primaryAssets={targets.primaryAssets} />
+        <NoDependencyDeclared primaryAssets={targets.primaryAssets} supportingAssetsOnly />
       </Paper>
     );
   }
@@ -201,7 +201,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
   const internet = t`Internet`;
   // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
   const model = useMemo(
-    () => (graph ? buildDependencyGraph(graph.primaryAssets, graph, { unnamedAsset, internet }) : null),
+    () => (graph ? buildDependencyGraph(graph.primaryAssets, graph, { unnamedAsset, internet }, 'dependencies', graph.primaryLinkGraph) : null),
     [graph, unnamedAsset, internet],
   );
 
@@ -292,8 +292,14 @@ const NoPrimaryAssetCard: FunctionComponent = () => {
   );
 };
 
+interface NoDependencyDeclaredProps {
+  primaryAssets: Array<PrimaryAssetHeader>,
+  /** The list holds supporting assets alone, while the graph also draws the primary assets the targets depend on. */
+  supportingAssetsOnly?: boolean,
+}
+
 /** A dependency belongs to its primary asset, so the way to declare one is that asset's own tab. */
-const NoDependencyDeclared: FunctionComponent<{ primaryAssets: Array<PrimaryAssetHeader> }> = ({ primaryAssets }) => {
+const NoDependencyDeclared: FunctionComponent<NoDependencyDeclaredProps> = ({ primaryAssets, supportingAssetsOnly }) => {
   const { tenantId } = useTenant();
   const { organizationId } = useParams({ strict: false });
   const [soleAsset] = primaryAssets;
@@ -301,7 +307,9 @@ const NoDependencyDeclared: FunctionComponent<{ primaryAssets: Array<PrimaryAsse
   if (primaryAssets.length !== 1 || soleAsset === undefined) {
     return (
       <p className="text-default-secondary">
-        <Trans>No dependency is declared for the primary assets of this scenario.</Trans>
+        {supportingAssetsOnly === true
+          ? <Trans>No supporting asset supports the primary assets of this scenario.</Trans>
+          : <Trans>No dependency is declared for the primary assets of this scenario.</Trans>}
       </p>
     );
   }
@@ -310,7 +318,9 @@ const NoDependencyDeclared: FunctionComponent<{ primaryAssets: Array<PrimaryAsse
   return (
     <>
       <p className="text-default-secondary">
-        <Trans>No dependency is declared for {primaryAssetName}.</Trans>
+        {supportingAssetsOnly === true
+          ? <Trans>No supporting asset supports {primaryAssetName}.</Trans>
+          : <Trans>No dependency is declared for {primaryAssetName}.</Trans>}
       </p>
       <Button asChild priority="secondary">
         <Link

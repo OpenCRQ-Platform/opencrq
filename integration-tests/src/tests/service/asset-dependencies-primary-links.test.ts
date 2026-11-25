@@ -373,6 +373,27 @@ describe('Primary-to-primary links', () => {
       expect(graph.links).toHaveLength(3);
     });
 
+    it('should walk only what several primary assets depend on, below each of them', async () => {
+      await services.withOrigin(adminOrigin).assetDependencies.createPrimaryToPrimaryLinks([
+        link(billingId, ordersId, 'critical'),
+        link(ordersId, treasuryId),
+        link(paymentsId, reportingId, 'minor'),
+        link(reportingId, billingId),
+      ]);
+
+      const graph = await services.withOrigin(adminOrigin).assetDependencies.getPrimaryToPrimaryProvidersBelow([billingId, paymentsId], 3);
+
+      const nameOf = new Map([[billingId, 'Billing'], [ordersId, 'Orders'], [treasuryId, 'Treasury'], [paymentsId, 'Payments'], [reportingId, 'Reporting']]);
+      expect(namesOf(graph)).toEqual(['Order management', 'Reporting', 'Treasury']);
+      expect(pairsOf(graph, nameOf)).toEqual([
+        'Billing > Orders critical',
+        'Orders > Treasury unknown',
+        'Payments > Reporting minor',
+        'Reporting > Billing unknown',
+      ]);
+      expect(graph.truncated).toEqual([]);
+    });
+
     it('should return no primary asset for an asset no link reaches', async () => {
       expect(await graphOf(billingId, 3)).toEqual({ primaryAssets: [], links: [], truncated: [] });
     });

@@ -631,18 +631,23 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
 const ownEndOf = (side: PrimaryToPrimaryGraphTruncation['side']) => (side === 'provider' ? 'dependent' as const : 'provider' as const);
 
 /**
- * The primary assets a primary asset depends on and the ones depending on it, each side walked on
- * its own up to the depth: an asset a cycle puts on both sides keeps the neighbours of both. No
- * width bound, since primary assets are declared by hand.
+ * The primary assets the start ones depend on and the ones depending on them, each side of `sides`
+ * walked on its own up to the depth: an asset a cycle puts on both sides keeps the neighbours of
+ * both. No width bound, since primary assets are declared by hand.
  */
-const walkPrimaryToPrimaryLinks = async (repo: Repo, primaryAssetId: string, depth: number): Promise<PrimaryToPrimaryLinkGraph> => {
+const walkPrimaryToPrimaryLinks = async (
+  repo: Repo,
+  startIds: ReadonlyArray<string>,
+  depth: number,
+  sides: ReadonlyArray<PrimaryToPrimaryGraphTruncation['side']>,
+): Promise<PrimaryToPrimaryLinkGraph> => {
   const names = new Map<string, string>();
   const truncated: Array<PrimaryToPrimaryGraphTruncation> = [];
   const frontiers: Array<{ side: PrimaryToPrimaryGraphTruncation['side'], frontier: Array<string> }> = [];
-  for (const side of ['provider', 'dependent'] as const) {
+  for (const side of sides) {
     const ownEnd = ownEndOf(side);
-    const visited = new Set([primaryAssetId]);
-    let frontier = [primaryAssetId];
+    const visited = new Set(startIds);
+    let frontier = [...startIds];
     for (let level = 0; level < depth && frontier.length > 0; level += 1) {
       const next: Array<string> = [];
       for (const row of await repo.findPrimaryToPrimaryNeighboursBatch(frontier, ownEnd)) {
@@ -656,7 +661,7 @@ const walkPrimaryToPrimaryLinks = async (repo: Repo, primaryAssetId: string, dep
     }
     frontiers.push({ side, frontier });
   }
-  const drawn = new Set([primaryAssetId, ...names.keys()]);
+  const drawn = new Set([...startIds, ...names.keys()]);
   for (const { side, frontier } of frontiers) {
     const hidden = new Map<string, Set<string>>();
     for (const row of await repo.findPrimaryToPrimaryNeighboursBatch(frontier, ownEndOf(side))) {
@@ -1041,8 +1046,11 @@ export const assetDependenciesService = defineService(
     if (!(await repo.findVisiblePrimaryAssetIds([primaryAssetId])).has(primaryAssetId)) {
       throw new PrimaryAssetNotFoundError();
     }
-    return walkPrimaryToPrimaryLinks(repo, primaryAssetId, depth);
+    return walkPrimaryToPrimaryLinks(repo, [primaryAssetId], depth, ['provider', 'dependent']);
   },
+  /** Refuses no id: one the caller cannot see is left out by the secured read and contributes nothing. */
+  getPrimaryToPrimaryProvidersBelow: async ({ repo }, primaryAssetIds: Array<string>, depth: number): Promise<PrimaryToPrimaryLinkGraph> =>
+    walkPrimaryToPrimaryLinks(repo, primaryAssetIds, depth, ['provider']),
   /**
    * Brings the stored reach of every primary asset to the one its links give it, writing only the
    * rows that differ so a run with nothing to change writes nothing. One primary asset at a time,

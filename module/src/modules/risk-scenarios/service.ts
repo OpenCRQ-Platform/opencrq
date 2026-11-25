@@ -1,7 +1,7 @@
 import { diffSets } from '@app/utils';
 import { compareText } from '@app/utils/text-fold';
 import type { InferRepository } from '../../registry';
-import type { DependencyGraph } from '../asset-dependencies/constants';
+import type { DependencyGraph, PrimaryToPrimaryLinkGraph } from '../asset-dependencies/constants';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { CriteriaReached } from '../attack-outcomes/data/attack-outcomes-data';
 import type { RiskTolerance } from '../organizations/constants';
@@ -182,6 +182,8 @@ interface RiskScenarioImpactGraph extends RiskScenarioDependencyGraph {
   assets: Array<RiskScenarioDependencyGraph['assets'][number] & { impact: number, contributions: Array<ScenarioImpactContribution> }>,
   /** What a support-to-primary link transmits of the attack, `null` on a link between two supporting assets. */
   links: Array<RiskScenarioDependencyGraph['links'][number] & { attackShare: AttackShare | null }>,
+  /** The primary assets the targeted ones depend on, up to the depth: an outage among them reaches the targets. */
+  primaryLinkGraph: PrimaryToPrimaryLinkGraph,
 }
 
 const criteriaReachedOf = (context: NonNullable<Awaited<ReturnType<Repo['findScenarioImpactContext']>>>): CriteriaReached => ({
@@ -682,11 +684,15 @@ export const riskScenariosService = defineService(
     const criteriaReached = context ? criteriaReachedOf(context) : null;
     const impacts = criteriaReached ? computeScenarioImpacts(walk, primaryAssets, criteriaReached) : new Map<string, AssetImpact>();
     const names = namesOfWalk(walk, primaryAssets);
-    const graph = await deps.assetDependencies.getDependencyGraphBelow(
-      primaryAssets.map((asset) => asset.id),
-      depth,
-      new Map([...impacts].map(([assetId, assetImpact]) => [assetId, assetImpact.impact])),
-    );
+    const primaryAssetIds = primaryAssets.map((asset) => asset.id);
+    const [graph, primaryLinkGraph] = await Promise.all([
+      deps.assetDependencies.getDependencyGraphBelow(
+        primaryAssetIds,
+        depth,
+        new Map([...impacts].map(([assetId, assetImpact]) => [assetId, assetImpact.impact])),
+      ),
+      deps.assetDependencies.getPrimaryToPrimaryProvidersBelow(primaryAssetIds, depth),
+    ]);
     return {
       primaryAssets,
       attackOutcome: context && criteriaReached ? { name: context.attackOutcomeName, criteriaReached } : null,
@@ -702,6 +708,7 @@ export const riskScenariosService = defineService(
           ? shareOfAttackTransmitted(criteriaReached, inheritedCriteriaOfRoles(link.roles))
           : null,
       })),
+      primaryLinkGraph,
     };
   },
 

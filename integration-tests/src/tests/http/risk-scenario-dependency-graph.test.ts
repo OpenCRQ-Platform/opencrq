@@ -19,6 +19,7 @@ describe('Risk scenario dependency graph (HTTP/tRPC)', () => {
   let primaryAssetId: string;
   let storeId: string;
   let clusterId: string;
+  let organizationId: string;
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -34,7 +35,7 @@ describe('Risk scenario dependency graph (HTTP/tRPC)', () => {
     origin = { type: 'client', userId: adminId, tenantId };
     const scoped = services.withOrigin(origin);
 
-    const organizationId = uuidv7();
+    organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Graph Org' }]);
     primaryAssetId = uuidv7();
     await scoped.primaryAssets.createPrimaryAsset({
@@ -74,5 +75,28 @@ describe('Risk scenario dependency graph (HTTP/tRPC)', () => {
       expect.objectContaining({ dependentId: primaryAssetId, providerId: storeId, roles: ['stores', 'processes'] }),
       expect.objectContaining({ dependentId: storeId, providerId: clusterId, roles: null }),
     ]));
+  });
+
+  it('should carry the primary assets the targeted one depends on, and none depending on it', async () => {
+    const scoped = services.withOrigin(origin);
+    const ledgerId = uuidv7();
+    const reportingId = uuidv7();
+    for (const [id, name] of [[ledgerId, 'General ledger'], [reportingId, 'Reporting']]) {
+      await scoped.primaryAssets.createPrimaryAsset({ id, organizationId, name, description: null, ownerId: null, businessValueCategoryIds: [] });
+    }
+    const linkId = uuidv7();
+    await scoped.assetDependencies.createPrimaryToPrimaryLinks([
+      { id: linkId, dependentAssetId: primaryAssetId, providerAssetId: ledgerId, strength: 'critical' },
+      { id: uuidv7(), dependentAssetId: reportingId, providerAssetId: primaryAssetId, strength: 'minor' },
+    ]);
+
+    const res = await client.query('riskScenarios.getDependencyGraph', { riskScenarioId, depth: 3 }, { tenantId });
+
+    expect(res.status).toBe(200);
+    expect(res.json.result.data.primaryLinkGraph).toEqual({
+      primaryAssets: [{ id: ledgerId, name: 'General ledger' }],
+      links: [{ id: linkId, dependentId: primaryAssetId, providerId: ledgerId, strength: 'critical' }],
+      truncated: [],
+    });
   });
 });
