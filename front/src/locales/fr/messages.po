@@ -14131,6 +14131,12 @@ msgstr "Leur probabilité sur l'issue d'attaque, les CVE et les techniques se re
 msgid "Theme"
 msgstr "Thème"
 
+msgid "These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together."
+msgstr "Ces actifs et un actif en panne dépendent les uns des autres : en remettre un en service suppose l'autre, leur redémarrage est donc à planifier ensemble."
+
+msgid "These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together."
+msgstr "Ces actifs et les actifs que leur panne entraîne dépendent les uns des autres : en remettre un en service suppose l'autre, leur redémarrage est donc à planifier ensemble."
+
 msgid "These errors could not be read."
 msgstr "Ces erreurs n'ont pas pu être lues."
 

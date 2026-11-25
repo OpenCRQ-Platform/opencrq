@@ -14131,6 +14131,12 @@ msgstr "Their outcome probability, CVEs and techniques fill in once processing e
 msgid "Theme"
 msgstr "Theme"
 
+msgid "These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together."
+msgstr "These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together."
+
+msgid "These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together."
+msgstr "These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together."
+
 msgid "These errors could not be read."
 msgstr "These errors could not be read."
 

@@ -453,12 +453,15 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             </span>
           )}
           {loops > 0 && (
-            <span className="flex items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-              <Repeat className="size-3.5" aria-hidden />
-              {plural(loops, {
-                one: 'Loop: # of these assets both depends on a failing asset and is needed by it',
-                other: 'Loops: # of these assets both depend on a failing asset and are needed by it',
-              })}
+            <span className="flex flex-col gap-0.5 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+              <span className="flex items-center gap-1">
+                <Repeat className="size-3.5 shrink-0" aria-hidden />
+                {plural(loops, {
+                  one: 'Loop: # of these assets both depends on a failing asset and is needed by it',
+                  other: 'Loops: # of these assets both depend on a failing asset and are needed by it',
+                })}
+              </span>
+              <span><Trans>These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together.</Trans></span>
             </span>
           )}
         </div>

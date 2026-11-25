@@ -181,12 +181,15 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             </span>
           )}
           {loopCount > 0 && (
-            <span className="flex items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-              <Repeat className="size-3.5" aria-hidden />
-              {plural(loopCount, {
-                one: 'Loop: # of these assets depends on an asset its outage takes down, which in turn needs it',
-                other: 'Loops: # of these assets depend on an asset their outage takes down, which in turn needs them',
-              })}
+            <span className="flex flex-col gap-0.5 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+              <span className="flex items-center gap-1">
+                <Repeat className="size-3.5 shrink-0" aria-hidden />
+                {plural(loopCount, {
+                  one: 'Loop: # of these assets depends on an asset its outage takes down, which in turn needs it',
+                  other: 'Loops: # of these assets depend on an asset their outage takes down, which in turn needs them',
+                })}
+              </span>
+              <span><Trans>These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together.</Trans></span>
             </span>
           )}
         </div>
