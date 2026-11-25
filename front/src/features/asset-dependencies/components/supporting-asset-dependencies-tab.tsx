@@ -11,10 +11,11 @@ import type { IconButtonGroupItem } from '../../../components/ui/icon-button-gro
 import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
-import { usePersistedView } from '../../../hooks';
+import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
+import { supportingAssetDependenciesListSearchSchema } from '../supporting-asset-dependencies-list-search';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { GapIcon } from '../../../components/ui/gap-icon';
@@ -41,7 +42,9 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const { view, setView } = usePersistedView<'graph' | 'list'>('supporting-asset-dependencies', 'graph', ['graph', 'list']);
   const { view: layout, setView: setLayout } = usePersistedView<DependencyGraphView>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const drawsChain = layout !== 'blast';
-  const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const { filters: urlFilters, setFilters: setUrlFilters } = useUrlListFilters(supportingAssetDependenciesListSearchSchema);
+  const { depth } = urlFilters;
+  const setDepth = (next: number): void => setUrlFilters({ depth: next });
   const arrangement = useGraphArrangement('dependencies', supportingAssetId);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
     { supportingAssetId },

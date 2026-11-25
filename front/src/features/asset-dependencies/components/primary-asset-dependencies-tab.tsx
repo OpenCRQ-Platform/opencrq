@@ -44,10 +44,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
-  const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const arrangement = useGraphArrangement('dependencies', primaryAssetId);
-  const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
+  const { direction, depth } = filters;
+  const setDirection = (next: GraphDirection): void => setFilters({ direction: next });
+  const setDepth = (next: number): void => setFilters({ depth: next });
   const { setShown: setThreshold, resetShown: resetThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
   const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
@@ -130,9 +131,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         : []),
     ],
     onClear: () => {
-      setDirection('both');
-      setDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
-      setFilters({ role: ANY_LINK_ROLE, hiddenStrengths: [] });
+      setFilters({ direction: 'both', depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH, role: ANY_LINK_ROLE, hiddenStrengths: [] });
       resetThreshold();
     },
   };

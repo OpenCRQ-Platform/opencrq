@@ -5,6 +5,7 @@ import type { FunctionComponent } from 'react';
 import type { ColumnGraphMultiFilter, ColumnGraphSingleFilter } from '../../../components/shared/column-graph-filters-utils';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { GraphDirection } from '../dependency-graph-utils';
+import { GRAPH_DIRECTIONS } from '../dependency-graph-utils';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
@@ -101,8 +102,6 @@ export const resourceTypeFilter = (
   neutral: ANY_RESOURCE_TYPE,
   onChange,
 });
-
-const GRAPH_DIRECTIONS: ReadonlyArray<GraphDirection> = ['both', 'providers', 'dependents'];
 
 const graphDirectionLabel = (direction: GraphDirection): string => {
   switch (direction) {
