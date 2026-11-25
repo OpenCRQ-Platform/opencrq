@@ -148,6 +148,7 @@ msgstr "{0, plural, one {# kind of asset unanswered} other {# kinds of asset una
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# line} other {# lines}}"
 
+#. placeholder {0}: row.distance
 #. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# link} other {# links}}"
@@ -191,6 +192,10 @@ msgstr "{0, plural, one {# primary asset · sorted with the linked first} other 
 #. placeholder {0}: allRows.length
 msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 msgstr "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
+
+#. placeholder {0}: atStake.length
+msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
+msgstr "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -1288,6 +1293,9 @@ msgstr "{rateValue, plural, one {# object/s} other {# objects/s}}"
 #. js-lingui-explicit-id
 msgid "{ratio} the threshold"
 msgstr "{ratio} the threshold"
+
+msgid "{reach} · {distance}, weakest {weakest}"
+msgstr "{reach} · {distance}, weakest {weakest}"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
@@ -6393,6 +6401,9 @@ msgstr "Government"
 msgid "Grain"
 msgstr "Grain"
 
+msgid "Graph"
+msgstr "Graph"
+
 msgid "Graph depth"
 msgstr "Graph depth"
 
@@ -7030,6 +7041,9 @@ msgstr "It appears here once {name} holds the same threat, by its STIX id."
 
 msgid "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
 msgstr "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
+
+msgid "It covers no primary asset of the risk scope."
+msgstr "It covers no primary asset of the risk scope."
 
 msgid "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
 msgstr "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
@@ -8768,6 +8782,9 @@ msgstr "No run has priced these techniques yet"
 msgid "No run has priced this technique"
 msgstr "No run has priced this technique"
 
+msgid "No scenario of the risk scope breaks it."
+msgstr "No scenario of the risk scope breaks it."
+
 msgid "No scenario to suggest: none of your primary assets can be reached by an attack outcome. Add primary assets in the Protect step."
 msgstr "No scenario to suggest: none of your primary assets can be reached by an attack outcome. Add primary assets in the Protect step."
 
@@ -9450,6 +9467,9 @@ msgstr "Open {cveId} in OpenCTI"
 msgid "Open {label} findings at the end of each month"
 msgstr "Open {label} findings at the end of each month"
 
+msgid "Open {name}"
+msgstr "Open {name}"
+
 msgid "Open {primaryAssetName}"
 msgstr "Open {primaryAssetName}"
 
@@ -9519,6 +9539,9 @@ msgstr "Open the Drata connector"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
+
+msgid "Open the requirement"
+msgstr "Open the requirement"
 
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
@@ -10303,6 +10326,9 @@ msgstr "Primary assets shown on the graph"
 
 msgid "Primary assets targeted by no requirement are not drawn."
 msgstr "Primary assets targeted by no requirement are not drawn."
+
+msgid "Primary assets that put it at stake"
+msgstr "Primary assets that put it at stake"
 
 msgid "Primary assets, in equal parts"
 msgstr "Primary assets, in equal parts"

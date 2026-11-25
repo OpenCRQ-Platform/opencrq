@@ -148,6 +148,7 @@ msgstr "{0, plural, one {# type d'actif sans réponse} other {# types d'actif sa
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# ligne} other {# lignes}}"
 
+#. placeholder {0}: row.distance
 #. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# lien} other {# liens}}"
@@ -191,6 +192,10 @@ msgstr "{0, plural, one {# actif primaire · les liés en premier} other {# acti
 #. placeholder {0}: allRows.length
 msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 msgstr "{0, plural, one {# actif primaire dépend de celui-ci, directement ou par d'autres.} other {# actifs primaires dépendent de celui-ci, directement ou par d'autres.}}"
+
+#. placeholder {0}: atStake.length
+msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
+msgstr "{0, plural, one {# actif primaire la met en jeu en s'arrêtant : une cible, ou un actif primaire dont une cible dépend.} other {# actifs primaires la mettent en jeu en s'arrêtant : ses cibles, et les actifs primaires dont elles dépendent.}}"
 
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -1288,6 +1293,9 @@ msgstr "{rateValue, plural, one {# objet/s} other {# objets/s}}"
 #. js-lingui-explicit-id
 msgid "{ratio} the threshold"
 msgstr "{ratio} le seuil"
+
+msgid "{reach} · {distance}, weakest {weakest}"
+msgstr "{reach} · {distance}, maillon le plus faible {weakest}"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Son seul actif primaire} other {Somme de ses # actifs primaires}}"
@@ -6393,6 +6401,9 @@ msgstr "Gouvernement"
 msgid "Grain"
 msgstr "Granularité"
 
+msgid "Graph"
+msgstr "Graphe"
+
 msgid "Graph depth"
 msgstr "Profondeur du graphe"
 
@@ -7030,6 +7041,9 @@ msgstr "Il apparaît ici dès que {name} contient la même menace, par son ident
 
 msgid "It appears here once a source of the XTM One inventory reports the same OpenAEV asset, name, hostname, URL or address."
 msgstr "Il apparaît ici dès qu'une source de l'inventaire XTM One signale le même actif OpenAEV, nom, nom d'hôte, URL ou adresse."
+
+msgid "It covers no primary asset of the risk scope."
+msgstr "Elle ne couvre aucun actif primaire du périmètre de risque."
 
 msgid "It goes back to draft and can be edited again. Its publication date is cleared and its answers stop feeding the linked controls until it is published again."
 msgstr "Elle repasse en brouillon et redevient modifiable. Sa date de publication est effacée et ses réponses cessent d'alimenter les contrôles liés jusqu'à sa prochaine publication."
@@ -8768,6 +8782,9 @@ msgstr "Aucune simulation n'a encore chiffré ces techniques"
 msgid "No run has priced this technique"
 msgstr "Aucune simulation n'a chiffré cette technique"
 
+msgid "No scenario of the risk scope breaks it."
+msgstr "Aucun scénario du périmètre de risque ne l'enfreint."
+
 msgid "No scenario to suggest: none of your primary assets can be reached by an attack outcome. Add primary assets in the Protect step."
 msgstr "Aucun scénario à proposer : aucun de vos actifs primaires ne peut être atteint par une issue d'attaque. Ajoutez des actifs primaires à l'étape Protéger."
 
@@ -9450,6 +9467,9 @@ msgstr "Ouvrir {cveId} dans OpenCTI"
 msgid "Open {label} findings at the end of each month"
 msgstr "Findings {label} ouverts à la fin de chaque mois"
 
+msgid "Open {name}"
+msgstr "Ouvrir {name}"
+
 msgid "Open {primaryAssetName}"
 msgstr "Ouvrir {primaryAssetName}"
 
@@ -9519,6 +9539,9 @@ msgstr "Ouvrir le connecteur Drata"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Ouvrir le scénario OpenAEV de {threatName}"
+
+msgid "Open the requirement"
+msgstr "Ouvrir l'exigence"
 
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"
@@ -10303,6 +10326,9 @@ msgstr "Actifs primaires affichés sur le graphe"
 
 msgid "Primary assets targeted by no requirement are not drawn."
 msgstr "Les actifs primaires visés par aucune exigence ne sont pas dessinés."
+
+msgid "Primary assets that put it at stake"
+msgstr "Actifs primaires qui la mettent en jeu"
 
 msgid "Primary assets, in equal parts"
 msgstr "Actifs primaires, à parts égales"

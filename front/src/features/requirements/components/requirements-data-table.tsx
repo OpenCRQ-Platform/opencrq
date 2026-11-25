@@ -3,6 +3,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { EllipsisVertical, List, Network } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { useConfirmationDialog, useEditSelection, usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { useTenant } from '../../../providers/tenant-provider';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { requirementsListSearchSchema } from '../requirements-list-search';
@@ -33,6 +35,8 @@ const Chips: FunctionComponent<{ titles: Array<string> }> = ({ titles }) => (tit
 
 export const RequirementsDataTable: FunctionComponent<{ organizationId: string }> = ({ organizationId }) => {
   const trpc = useTRPC();
+  const navigate = useNavigate();
+  const { tenantId } = useTenant();
   const [createOpen, setCreateOpen] = useState(false);
   const { editId, openEdit, closeEdit } = useEditSelection();
   const confirmationDialog = useConfirmationDialog();
@@ -104,6 +108,14 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();
+                openEdit(row.original.id);
+              }}
+            >
+              {t`Edit`}
+            </IconActionsItem>
+            <IconActionsItem
+              onClick={(e) => {
+                e.stopPropagation();
                 requestConfirmation(row.original.id);
               }}
             >
@@ -153,7 +165,12 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
           leftHeaderContent={searchField}
           viewToggle={viewToggle}
           onCreate={() => setCreateOpen(true)}
-          onClickRow={(row) => openEdit(row.original.id)}
+          onClickRow={(row) => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/requirements/$requirementId',
+              params: { tenantId, organizationId, requirementId: row.original.id },
+            });
+          }}
           onDeleteItems={(ids) => deleteRequirements.mutate(ids)}
         />
       )}

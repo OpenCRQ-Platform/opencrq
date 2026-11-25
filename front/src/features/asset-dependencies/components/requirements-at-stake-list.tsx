@@ -6,6 +6,7 @@ import type { RequirementAtStake } from '../primary-asset-graph-utils';
 import { criteriaText, reachText } from '../requirement-layer-labels';
 import { BrokenBy } from './broken-by';
 import { BrokenTag } from './primary-asset-graph-panels';
+import { RequirementLink } from './requirement-link';
 
 interface RequirementsAtStakeListProps {
   entries: Array<RequirementAtStake>,
@@ -30,7 +31,7 @@ export const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListP
         return (
           <li key={node.id} className="flex flex-col gap-0.5">
             <span className="flex items-center gap-2">
-              <span className="min-w-0 break-words font-medium text-default-primary">{name}</span>
+              <RequirementLink id={node.id} name={name} organizationId={organizationId} />
               {node.broken && <BrokenTag />}
             </span>
             <span className="txt-sub-content text-default-secondary">

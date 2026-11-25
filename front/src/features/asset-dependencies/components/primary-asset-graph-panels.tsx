@@ -23,6 +23,7 @@ import { SecurityNeedChip } from '../../primary-assets/components/security-need-
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { BrokenBy } from './broken-by';
+import { RequirementLink, RequirementOpenLink } from './requirement-link';
 import { DependencyLoops } from './dependency-loops';
 import { resourceTypeLabel } from './primary-asset-graph';
 
@@ -135,10 +136,13 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
         : (
           <ul aria-label={title} className="m-0 flex list-none flex-col gap-1.5 p-0">
             {entries.map(({ node, reach }) => {
+              const name = onSelectNode === undefined
+                ? <RequirementLink id={node.id} name={node.requirement.name} organizationId={organizationId} className="flex-1 txt-sub-content" />
+                : <span className="min-w-0 flex-1 break-words txt-sub-content font-medium text-default-primary">{node.requirement.name}</span>;
               const content = (
                 <>
                   <span className="flex w-full items-center gap-2">
-                    <span className="min-w-0 flex-1 break-words txt-sub-content font-medium text-default-primary">{node.requirement.name}</span>
+                    {name}
                     {node.broken && <BrokenTag />}
                   </span>
                   <span className="txt-sub-content text-default-secondary">
@@ -156,13 +160,16 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
                       </div>
                     )
                     : (
-                      <button
-                        type="button"
-                        className="flex w-full flex-col items-start gap-0.5 rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
-                        onClick={() => onSelectNode(node.id)}
-                      >
-                        {content}
-                      </button>
+                      <span className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          className="flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
+                          onClick={() => onSelectNode(node.id)}
+                        >
+                          {content}
+                        </button>
+                        <RequirementOpenLink id={node.id} name={node.requirement.name} organizationId={organizationId} />
+                      </span>
                     )}
                 </li>
               );

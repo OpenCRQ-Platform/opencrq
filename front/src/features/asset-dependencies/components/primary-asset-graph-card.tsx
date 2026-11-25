@@ -52,6 +52,8 @@ interface PrimaryAssetGraphCardProps {
   onRequirementsLayerChange: (requirementsLayer: boolean) => void,
   hiddenCriteria: ReadonlyArray<RequirementCriterion>,
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
+  /** Draws this requirement alone, its layer always on, for a page about it. */
+  focusRequirementId?: string,
 }
 
 const chipClassName = (shown: boolean): string => cn(
@@ -143,19 +145,22 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   onRequirementsLayerChange,
   hiddenCriteria,
   onHiddenCriteriaChange,
+  focusRequirementId,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
-  const [selection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(organizationId) ?? null);
+  const graphKey = focusRequirementId === undefined ? organizationId : `${organizationId}:${focusRequirementId}`;
+  const [selection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(graphKey) ?? null);
   const setSelection = (next: DependencyGraphSelection | null): void => {
-    keptSelections.set(organizationId, next);
+    keptSelections.set(graphKey, next);
     setSelectionState(next);
   };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
-  const { data: requirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
+  const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
+  const requirements = focusRequirementId === undefined ? scopeRequirements : scopeRequirements?.filter((row) => row.id === focusRequirementId);
   const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }, { enabled: requirementsLayer }));
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
@@ -280,14 +285,18 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           </FilterPillItem>
         ))}
       </FilterPill>
-      <span aria-hidden className="basis-full" />
-      <LayerChip
-        count={requirements?.length ?? 0}
-        shown={requirementsLayer}
-        ink={requirementInk}
-        onToggle={() => onRequirementsLayerChange(!requirementsLayer)}
-      />
-      {requirementsLayer && (
+      {focusRequirementId === undefined && (
+        <>
+          <span aria-hidden className="basis-full" />
+          <LayerChip
+            count={requirements?.length ?? 0}
+            shown={requirementsLayer}
+            ink={requirementInk}
+            onToggle={() => onRequirementsLayerChange(!requirementsLayer)}
+          />
+        </>
+      )}
+      {requirementsLayer && focusRequirementId === undefined && (
         <>
           <span className="txt-sub-content text-default-secondary"><Trans>Protects</Trans></span>
           <div role="group" aria-label={t`Show the requirements protecting each criterion`} className="flex flex-wrap items-center gap-2">
@@ -377,7 +386,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             setFitSignal((signal) => signal + 1);
           }}
           height={isFullScreen ? undefined : graphHeight}
-          viewKey={`primary-asset-graph:${organizationId}`}
+          viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
         />
         {selectedNode !== undefined && (

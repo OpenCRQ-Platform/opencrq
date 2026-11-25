@@ -2,7 +2,7 @@ import { Button, Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Pencil } from 'lucide-react';
+import { ChevronRight, Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { BreakingScenario, GraphRequirement } from '../requirements-graph-utils';
@@ -138,7 +138,16 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
             </span>
           )}
       </Section>
-      <div className="px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+      <div className="flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+        <Button asChild priority="primary" className="w-full">
+          <Link
+            to="/$tenantId/{-$organizationId}/requirements/$requirementId"
+            params={{ tenantId, organizationId, requirementId: requirement.id }}
+          >
+            <Trans>Open the requirement</Trans>
+            <ChevronRight className="size-3.5" aria-hidden />
+          </Link>
+        </Button>
         <Button priority="secondary" className="w-full" onClick={() => setIsEditing(true)}>
           <Pencil className="size-3.5" aria-hidden />
           <Trans>Edit</Trans>
