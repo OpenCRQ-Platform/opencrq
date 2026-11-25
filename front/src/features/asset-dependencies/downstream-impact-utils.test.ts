@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink, RequirementAtStake } from './primary-asset-graph-utils';
-import { chainRequirements, chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, leadingClosingLinks, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
+import { chainRequirements, chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, leadingClosingLinks, outageReachCounts, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -214,5 +214,21 @@ describe('chainRequirements', () => {
       ['on-near', 1, 'minor'],
       ['on-far', 2, 'critical'],
     ]);
+  });
+});
+
+describe('outageReachCounts', () => {
+  it('counts what each outage stops, loops included, and how many of them through Critical or Important links alone', () => {
+    const links = [
+      link('l1', 'support', 'saas', 'critical'),
+      link('l2', 'onboarding', 'support', 'minor'),
+      link('l3', 'saas', 'onboarding', 'important'),
+    ];
+
+    expect(Object.fromEntries(outageReachCounts(links, ['saas', 'onboarding', 'lonely']))).toEqual({
+      saas: { count: 2, strong: 1 },
+      onboarding: { count: 2, strong: 2 },
+      lonely: { count: 0, strong: 0 },
+    });
   });
 });
