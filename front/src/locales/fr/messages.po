@@ -2467,6 +2467,9 @@ msgstr "Tous les inducteurs proportionnels au chiffre d'affaires"
 msgid "All risk scopes"
 msgstr "Tous les périmètres"
 
+msgid "All roles"
+msgstr "Tous les rôles"
+
 msgid "All sectors"
 msgstr "Tous les secteurs"
 

@@ -2467,6 +2467,9 @@ msgstr "All revenue-scaled drivers"
 msgid "All risk scopes"
 msgstr "All risk scopes"
 
+msgid "All roles"
+msgstr "All roles"
+
 msgid "All sectors"
 msgstr "All sectors"
 

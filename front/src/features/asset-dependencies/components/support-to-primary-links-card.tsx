@@ -15,15 +15,19 @@ import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-u
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { AssetName } from '../../../components/shared/asset-name';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { useConfirmationDialog } from '../../../hooks';
+import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { getAssetCategoryLabel } from '../../../utils';
+import { getAssetCategoryLabel, resolveOptionFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
+import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
+import { getLinkRoleLabel } from '../link-role-labels';
+import { ANY_LINK_ROLE, linkRoleSortKey, linkRolesPresent } from '../link-roles-utils';
+import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips } from './link-role-display';
 import { SupportToPrimaryLinkEditSheet } from './support-to-primary-link-edit-sheet';
 
@@ -58,6 +62,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
   const [editedLink, setEditedLink] = useState<EditedSupportToPrimaryLink | null>(null);
   const navigate = useNavigate();
   const confirmationDialog = useConfirmationDialog();
+  const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
 
   const { data: linksByPrimary } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId.queryOptions(
     { primaryAssetId: primaryAssetId! },
@@ -80,6 +85,10 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
   };
 
   const links = (primaryAssetId ? linksByPrimary : linksBySupporting) as Array<LinkRow> | undefined;
+  const roleOptions = links === undefined ? undefined : linkRolesPresent(links);
+  // Only a primary asset's page carries the role in its address.
+  const role = primaryAssetId === undefined ? ANY_LINK_ROLE : resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
+  const rows = role === ANY_LINK_ROLE ? links ?? [] : (links ?? []).filter((link) => link.roles.some((candidate) => candidate === role));
   const pendingLink = links?.find((link) => link.id === confirmationDialog.pendingId);
   const pendingRuleName = pendingLink?.source === 'rule' ? pendingLink.ruleName : null;
 
@@ -122,6 +131,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     {
       id: 'roles',
       header: t`Role`,
+      accessorFn: (row) => linkRoleSortKey(row.roles),
       cell: ({ row }): ReactElement => <LinkRoleChips roles={row.original.roles} />,
     },
     {
@@ -206,10 +216,22 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
       <SectionCard title={t`Support-to-Primary Dependencies`}>
         <DataTable
           i18nKey={getDataTableI18nKey()}
-          data={links ?? []}
+          data={rows}
           columns={withTextAwareSorting(columns)}
           toolbar={(
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-between gap-2">
+              {primaryAssetId === undefined ? <span /> : (
+                <FilterPill label={t`Role`} valueLabel={role === ANY_LINK_ROLE ? undefined : getLinkRoleLabel(role)}>
+                  <FilterPillItem selected={role === ANY_LINK_ROLE} onSelect={() => setFilters({ role: ANY_LINK_ROLE })}>
+                    <Trans>All roles</Trans>
+                  </FilterPillItem>
+                  {(roleOptions ?? []).map((option) => (
+                    <FilterPillItem key={option} selected={role === option} onSelect={() => setFilters({ role: option })}>
+                      {getLinkRoleLabel(option)}
+                    </FilterPillItem>
+                  ))}
+                </FilterPill>
+              )}
               <DataTableHeadBarOptions />
             </div>
           )}
