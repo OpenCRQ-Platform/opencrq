@@ -6068,6 +6068,123 @@
       }
     },
     {
+      "path": "graphArrangements.getGraphArrangement",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "surface": {
+            "type": "string",
+            "enum": [
+              "primary-assets",
+              "requirement-primary-assets",
+              "dependencies",
+              "blast-radius",
+              "requirement-blast-radius",
+              "requirements"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "surface",
+          "subjectId"
+        ]
+      }
+    },
+    {
+      "path": "graphArrangements.resetGraphArrangement",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "surface": {
+            "type": "string",
+            "enum": [
+              "primary-assets",
+              "requirement-primary-assets",
+              "dependencies",
+              "blast-radius",
+              "requirement-blast-radius",
+              "requirements"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "surface",
+          "subjectId"
+        ]
+      }
+    },
+    {
+      "path": "graphArrangements.saveGraphArrangement",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "surface": {
+            "type": "string",
+            "enum": [
+              "primary-assets",
+              "requirement-primary-assets",
+              "dependencies",
+              "blast-radius",
+              "requirement-blast-radius",
+              "requirements"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "positions": {
+            "maxItems": 5000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nodeId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "x": {
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                }
+              },
+              "required": [
+                "nodeId",
+                "x",
+                "y"
+              ]
+            }
+          }
+        },
+        "required": [
+          "surface",
+          "subjectId",
+          "positions"
+        ]
+      }
+    },
+    {
       "path": "groups.addRoleToGroup",
       "type": "mutation",
       "input": {

@@ -38,6 +38,7 @@ import { controlValidationService } from './control-validation';
 import { crqIndicatorsService } from './crq-indicators';
 import { dashboardService } from './dashboard';
 import { dashboardSettingsService } from './dashboard-settings';
+import { graphArrangementsService } from './graph-arrangements';
 import { onboardingWizardsService } from './onboarding-wizards';
 import { jobsService } from './jobs';
 import { jobDependenciesService } from './job-dependencies';
@@ -101,6 +102,7 @@ export * from './crq-indicators';
 export * from './dashboard';
 export * from './ale-change-explain';
 export * from './dashboard-settings';
+export * from './graph-arrangements';
 export * from './onboarding-wizards';
 export * from './events';
 export * from './jobs';
@@ -165,6 +167,7 @@ export const allServiceDefinitions = [
   dashboardService,
   aleChangeExplainService,
   dashboardSettingsService,
+  graphArrangementsService,
   onboardingWizardsService,
   jobsService,
   jobDependenciesService,

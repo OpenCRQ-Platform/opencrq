@@ -2,7 +2,7 @@ import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/modul
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type {
   PrimaryGraphEdge,
@@ -106,6 +106,8 @@ interface PrimaryAssetGraphProps {
   selection: DependencyGraphSelection | null,
   onSelect: (selection: DependencyGraphSelection | null) => void,
   fitSignal: number,
+  /** Where the reader's team pinned the nodes, kept between visits. */
+  arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
@@ -240,6 +242,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   selection,
   onSelect,
   fitSignal,
+  arrangement,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -636,6 +639,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       }}
       minZoom={LOWEST_ZOOM}
       fitSignal={fitSignal}
+      arrangement={arrangement}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}

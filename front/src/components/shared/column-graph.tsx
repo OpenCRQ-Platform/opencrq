@@ -7,6 +7,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { Frame, ScreenRect } from './column-graph-framing';
+import type { SavedNodePosition } from './column-graph-arrangement';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { Footprint, Home } from './column-graph-forces';
@@ -14,6 +15,7 @@ import type { LabelDetail } from './column-graph-paint';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
+import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, curveMidpoint, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
@@ -144,6 +146,8 @@ const CARD_OFFSET = 16;
 const CARD_ESTIMATED_HEIGHT = 160;
 /** Screen pixels a press travels before it counts as a pan rather than a click. */
 const PAN_THRESHOLD_PX = 4;
+/** A drop saves once the reader pauses, so pinning several nodes in a row sends one write. */
+const ARRANGEMENT_SAVE_DELAY_MS = 400;
 /** Screen pixels between a node's edge and the menu its keyboard gesture opens. */
 const KEYBOARD_MENU_GAP = 4;
 /** macOS opens the context menu on a Control click, which reports the left button. */
@@ -342,6 +346,20 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   labels: LabelDetail,
 }
 
+/**
+ * Where the nodes of a free layout were pinned, kept outside the page: the graph waits for it before
+ * its first paint, pins each saved node at its place, saves the held nodes after a drop or a pin and
+ * resets them on release, and takes a change made elsewhere as it arrives.
+ */
+export interface ColumnGraphArrangement {
+  /** Names the graph, and its view and hidden nodes in this browser when the graph has no `viewKey`. */
+  key: string,
+  /** `undefined` while it loads. */
+  positions: ReadonlyArray<SavedNodePosition> | undefined,
+  onSave: (positions: ReadonlyArray<SavedNodePosition>) => void,
+  onReset: () => void,
+}
+
 /** A box painted over the drawing that selects a link when clicked. */
 export interface ColumnGraphLinkTarget {
   linkId: string,
@@ -427,6 +445,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   viewKey?: string,
   /** Bumped by the caller; every new value refits the view to the whole drawing. */
   fitSignal: number,
+  /** Read in a free layout only. */
+  arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   /** Left out when the container sizes the graph itself, which is what full screen does. */
@@ -487,8 +507,38 @@ interface KeptView {
   centre: Point,
 }
 
-/** In memory, so a view survives a visit to another page and not a reload, which starts afresh. */
-const keptViews = new Map<string, KeptView>();
+const KEPT_VIEW_PREFIX = 'graph-view:';
+
+/** In the browser's storage, so the reader finds the view they made on their return to the graph. */
+const readKeptView = (key: string): KeptView | undefined => {
+  try {
+    const stored = localStorage.getItem(KEPT_VIEW_PREFIX + key);
+    const parsed: unknown = stored === null ? null : JSON.parse(stored);
+    if (typeof parsed !== 'object' || parsed === null || !('zoom' in parsed) || !('centre' in parsed)) {
+      return undefined;
+    }
+    const { zoom, centre } = parsed;
+    if (typeof zoom !== 'number' || typeof centre !== 'object' || centre === null || !('x' in centre) || !('y' in centre)) {
+      return undefined;
+    }
+    const { x, y } = centre;
+    return typeof x === 'number' && typeof y === 'number' ? { zoom, centre: { x, y } } : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const writeKeptView = (key: string, view: KeptView | undefined): void => {
+  try {
+    if (view === undefined) {
+      localStorage.removeItem(KEPT_VIEW_PREFIX + key);
+    } else {
+      localStorage.setItem(KEPT_VIEW_PREFIX + key, JSON.stringify(view));
+    }
+  } catch {
+    // A storage the browser refuses leaves the view to the framing on the next visit.
+  }
+};
 
 const clampZoom = (zoom: number, minZoom: number): number => Math.min(MAX_ZOOM, Math.max(minZoom, zoom));
 
@@ -650,8 +700,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   followedNodeId,
   framedNodeIds,
   rightInset,
-  viewKey,
+  viewKey: givenViewKey,
   fitSignal,
+  arrangement,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -663,6 +714,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   accessibleItems,
   selection,
 }: ColumnGraphProps<N, L>): ReactElement => {
+  const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
   const hiddenIds = hidden.key === hiddenKey ? hidden.ids : readHiddenIds(hiddenKey);
@@ -786,6 +838,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const [heldCount, setHeldCount] = useState(0);
   /** Raised by a drag, so the click ending it does not also select the node. */
   const draggedRef = useRef(false);
+  /** The arrangement as last applied or saved here, which a save from a narrower view keeps the rest of. */
+  const savedRef = useRef<ReadonlyArray<SavedNodePosition>>([]);
+  const savedSignatureRef = useRef<string | null>(null);
+  /** A drop not sent yet, which an arrangement arriving meanwhile must not undo. */
+  const pendingSaveRef = useRef<ReadonlyArray<SavedNodePosition> | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
   const rightPressRef = useRef<{ x: number, y: number, dragged: boolean } | null>(null);
   const openMenuAtPointRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
@@ -885,16 +943,89 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // throwing the whole drawing back at the reader.
     const present = new Set(nodes.map((node) => node.id));
     const heldIds = new Set([...heldIdsRef.current].filter((id) => present.has(id)));
+    // A node a change of depth, filter or hidden set brings back takes the place saved for it.
+    const drawnIds = new Set(graphData.nodes.map((node) => node.id));
+    const arrivals = new Set(isFree ? savedRef.current.map((position) => position.nodeId).filter((id) => present.has(id) && !drawnIds.has(id)) : []);
+    arrivals.forEach((id) => heldIds.add(id));
     heldIdsRef.current = heldIds;
     setHeldCount(heldIds.size);
     const relaid = laidOutAgain && layout === 'columns';
     const targets = layout === 'layered' ? layOutInLayers(nodes, links, halfHeightBy(measuresRef.current), columnGap).positions : undefined;
-    setGraphData((previous) => toGraphData(nodes, links, relaid ? [] : previous.nodes, layout, { columnGap, heldIds, targets }));
+    setGraphData((previous) => {
+      const next = toGraphData(nodes, links, relaid ? [] : previous.nodes, layout, { columnGap, heldIds, targets });
+      pinSaved(next.nodes, savedRef.current, arrivals);
+      return next;
+    });
     if (relaid) {
       revealedRef.current = false;
       setIsRevealed(false);
     }
-  }, [nodes, links, signature, shape, layout, columnGap]);
+  }, [nodes, links, signature, shape, layout, columnGap, graphData]);
+
+  const onSaveRef = useRef(arrangement?.onSave);
+  const flushSave = (): void => {
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    pendingSaveRef.current = null;
+    if (pending !== null) {
+      onSaveRef.current?.(pending);
+    }
+  };
+  /** Before `onSaveRef` moves on, so a drop on the graph left goes to that graph's own save. */
+  const arrangedKeyRef = useRef(arrangement?.key);
+  useEffect(() => {
+    if (arrangedKeyRef.current === arrangement?.key) {
+      return;
+    }
+    arrangedKeyRef.current = arrangement?.key;
+    flushSave();
+    savedRef.current = [];
+    savedSignatureRef.current = null;
+  });
+  useEffect(() => {
+    onSaveRef.current = arrangement?.onSave;
+  });
+  const [isArranged, setIsArranged] = useState(false);
+  const awaitingArrangement = isFree && arrangement !== undefined && !isArranged;
+  const incoming = isFree ? arrangement?.positions : undefined;
+  const incomingSignature = incoming === undefined ? null : positionsSignature(incoming);
+  useEffect(() => {
+    if (incoming === undefined || incomingSignature === savedSignatureRef.current || pendingSaveRef.current !== null) {
+      return;
+    }
+    const isFirst = savedSignatureRef.current === null;
+    savedRef.current = incoming;
+    savedSignatureRef.current = incomingSignature;
+    const savedIds = new Set(incoming.map((position) => position.nodeId));
+    letGo(graphData.nodes, new Set([...heldIdsRef.current].filter((id) => !savedIds.has(id))));
+    const pinned = pinSaved(graphData.nodes, incoming);
+    heldIdsRef.current = pinned;
+    setHeldCount(pinned.size);
+    if (isFirst) {
+      placeBesideSavedNeighbours(graphData.nodes, graphData.links, pinned);
+      setIsArranged(true);
+    }
+    graphRef.current?.d3ReheatSimulation();
+  }, [incoming, incomingSignature, graphData]);
+
+  useEffect(() => () => flushSave(), []);
+
+  const saveArrangement = (): void => {
+    if (!isFree || arrangement === undefined) {
+      return;
+    }
+    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current);
+    savedRef.current = positions;
+    savedSignatureRef.current = positionsSignature(positions);
+    pendingSaveRef.current = positions;
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(flushSave, ARRANGEMENT_SAVE_DELAY_MS);
+  };
 
   /**
    * Read by the forces at each tick, which are registered once and would otherwise keep the props of
@@ -913,10 +1044,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * Raised by a zoom or a pan of the reader's own and lowered by a fit, unlike `zoomedByHandRef`,
    * which a click and the framing of a node raise too.
    */
-  const viewByHandRef = useRef(viewKey !== undefined && keptViews.has(viewKey));
+  const viewByHandRef = useRef(viewKey !== undefined && readKeptView(viewKey) !== undefined);
   /** Where a press that may become a pan started; `null` for a press on a node a free layout drags instead. */
   const pressRef = useRef<Point | null>(null);
-  const restoredViewRef = useRef(viewKey === undefined ? undefined : keptViews.get(viewKey));
+  const restoredViewRef = useRef(viewKey === undefined ? undefined : readKeptView(viewKey));
   const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
   /**
    * Raised by any press, wheel or key of the reader's on the canvas, and lowered by each framing that
@@ -1017,7 +1148,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // d3's own default, which a constant set for another reading would otherwise keep.
     const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
     graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : isFree && inColumns ? COLUMN_LINK_STRENGTH : linkStrength);
-  }, [graphData, size, isFree, hasRings, inColumns]);
+  }, [graphData, size, isFree, hasRings, inColumns, awaitingArrangement]);
 
   /**
    * Each node's column is pinned and its height left to the forces, whose defaults spread a column by
@@ -1331,11 +1462,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (viewKey === undefined) {
       return;
     }
-    if (!zoomedByHandRef.current) {
-      keptViews.delete(viewKey);
-      return;
-    }
-    keptViews.set(viewKey, { zoom: view.k, centre: { x: view.x, y: view.y } });
+    writeKeptView(viewKey, zoomedByHandRef.current ? { zoom: view.k, centre: { x: view.x, y: view.y } } : undefined);
   };
 
   /**
@@ -1591,6 +1718,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else {
       glide(graphData.nodes, drawnPositions(graphData.nodes));
     }
+    if (isFree && arrangement !== undefined) {
+      pendingSaveRef.current = null;
+      flushSave();
+      savedRef.current = [];
+      savedSignatureRef.current = positionsSignature([]);
+      arrangement.onReset();
+    }
   };
 
   const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
@@ -1831,6 +1965,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       heldIdsRef.current = new Set([...heldIdsRef.current, nodeId]);
     }
     setHeldCount(heldIdsRef.current.size);
+    saveArrangement();
   };
 
   const copyName = (name: string): void => {
@@ -2478,7 +2613,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           pressRef.current = draggable && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
         }}
       >
-        {size.width > 0 && size.height > 0 && (
+        {size.width > 0 && size.height > 0 && !awaitingArrangement && (
           <div
             className="transition-opacity motion-reduce:transition-none"
             style={{ opacity: isRevealed ? 1 : 0 }}
@@ -2528,6 +2663,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 pinWhereTheyStand(graphData.nodes, moved);
                 heldIdsRef.current = new Set([...heldIdsRef.current, node.id, ...moved]);
                 setHeldCount(heldIdsRef.current.size);
+                saveArrangement();
               }}
               minZoom={lowestZoom}
               onZoomEnd={keepView}
@@ -2665,10 +2801,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             {heldCount > 0
               ? (
                 <Button priority="tertiary" size="sm" startIcon={<PinOff className="size-3" />} onClick={releaseHeld}>
-                  {plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })}
+                  {arrangement === undefined
+                    ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
+                    : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' })}
                 </Button>
               )
-              : <span className="text-content-caption text-default-secondary">{t`Drag a node to pin it`}</span>}
+              : (
+                <span className="text-content-caption text-default-secondary">
+                  {arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`}
+                </span>
+              )}
           </div>
         )}
         <div

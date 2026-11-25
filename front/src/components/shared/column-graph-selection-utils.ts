@@ -139,13 +139,13 @@ export const pinWhereTheyStand = (nodes: ReadonlyArray<Movable>, ids: ReadonlySe
 
 const HIDDEN_PREFIX = 'column-graph-hidden:';
 
-/** In the session of the tab, as the other view choices of a graph; storage that throws keeps nothing. */
+/** In the browser, as the other view choices of a graph, so they come back on a return to it; storage that throws keeps nothing. */
 export const readHiddenIds = (key: string | undefined): Set<string> => {
   if (key === undefined) {
     return new Set();
   }
   try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(HIDDEN_PREFIX + key) ?? '[]');
+    const stored: unknown = JSON.parse(localStorage.getItem(HIDDEN_PREFIX + key) ?? '[]');
     return new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []);
   } catch {
     return new Set();
@@ -158,9 +158,9 @@ export const writeHiddenIds = (key: string | undefined, ids: ReadonlySet<string>
   }
   try {
     if (ids.size === 0) {
-      sessionStorage.removeItem(HIDDEN_PREFIX + key);
+      localStorage.removeItem(HIDDEN_PREFIX + key);
     } else {
-      sessionStorage.setItem(HIDDEN_PREFIX + key, JSON.stringify([...ids]));
+      localStorage.setItem(HIDDEN_PREFIX + key, JSON.stringify([...ids]));
     }
   } catch {
     // A private window may refuse storage: the hidden nodes then last as long as the page.

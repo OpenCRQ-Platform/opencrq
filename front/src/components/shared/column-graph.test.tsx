@@ -15,6 +15,7 @@ interface DrawnNode {
 const graph = vi.hoisted(() => ({
   drawn: { nodes: [] as Array<DrawnNode> },
   paintLink: undefined as undefined | ((link: unknown, ctx: unknown, globalScale: number) => void),
+  dragEnd: undefined as undefined | ((node: DrawnNode) => void),
   handle: {
     d3Force: () => undefined,
     zoomToFit: () => undefined,
@@ -36,11 +37,13 @@ vi.mock('react-force-graph-2d', async () => {
     ref: (handle: unknown) => void,
     graphData: { nodes: Array<DrawnNode> },
     linkCanvasObject: (link: unknown, ctx: unknown, globalScale: number) => void,
+    onNodeDragEnd: (node: DrawnNode) => void,
   }
-  const FakeForceGraph = ({ ref, graphData, linkCanvasObject }: Props): null => {
+  const FakeForceGraph = ({ ref, graphData, linkCanvasObject, onNodeDragEnd }: Props): null => {
     useEffect(() => {
       graph.paintLink = linkCanvasObject;
-    }, [linkCanvasObject]);
+      graph.dragEnd = onNodeDragEnd;
+    }, [linkCanvasObject, onNodeDragEnd]);
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
@@ -54,6 +57,7 @@ vi.mock('react-force-graph-2d', async () => {
 });
 
 const { ColumnGraph, columnGraphNodeItem, toGraphData } = await import('./column-graph');
+type Arrangement = NonNullable<Parameters<typeof ColumnGraph>[0]['arrangement']>;
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class {
@@ -525,7 +529,7 @@ describe('ColumnGraph selection', () => {
   });
 
   afterEach(() => {
-    sessionStorage.clear();
+    localStorage.clear();
   });
 
   it('counts what is drawn, and adds a node to the selection on a Shift click without handing it to the caller', () => {
@@ -716,6 +720,77 @@ describe('ColumnGraph selection', () => {
     fireEvent.pointerUp(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
 
     expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+});
+
+describe('ColumnGraph arrangement', () => {
+  const arrangementWith = (positions: Arrangement['positions']) => ({
+    key: 'dependencies:subject',
+    positions,
+    onSave: vi.fn<Arrangement['onSave']>(),
+    onReset: vi.fn<Arrangement['onReset']>(),
+  });
+
+  const graphWith = (arrangement: Arrangement) => (
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={() => undefined}
+      fitSignal={0}
+      isFullScreen={false}
+      onToggleFullScreen={() => undefined}
+      height={460}
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      arrangement={arrangement}
+    />
+  );
+
+  it('waits for the saved arrangement before drawing, then pins each saved node at its place', () => {
+    graph.drawn = { nodes: [] };
+    const { rerender } = render(graphWith(arrangementWith(undefined)));
+
+    expect(graph.drawn.nodes).toEqual([]);
+
+    rerender(graphWith(arrangementWith([{ nodeId: 'left', x: 400, y: -300 }])));
+
+    expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
+    expect(graph.drawn.nodes.find((node) => node.id === 'middle')?.fx).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+  });
+
+  it('saves the dropped node once the reader pauses, keeping a saved node the drawing leaves out', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([{ nodeId: 'elsewhere', x: 1, y: 2 }]);
+      render(graphWith(arrangement));
+      const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+      Object.assign(middle, { x: 33.4, y: 44.6 });
+
+      act(() => graph.dragEnd?.(middle));
+
+      expect(arrangement.onSave).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(arrangement.onSave).toHaveBeenCalledWith([{ nodeId: 'elsewhere', x: 1, y: 2 }, { nodeId: 'middle', x: 33, y: 45 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('resets the saved arrangement when the reader releases the pinned nodes', () => {
+    const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
+    render(graphWith(arrangement));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
+
+    expect(arrangement.onReset).toHaveBeenCalledOnce();
+    expect(screen.getByText('Drag a node to pin it for everyone')).toBeDefined();
   });
 });
 

@@ -16,6 +16,7 @@ import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
+import { useGraphArrangement } from '../use-graph-arrangement';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
@@ -40,6 +41,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const { view: layout, setView: setLayout } = usePersistedView<DependencyGraphView>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const drawsChain = layout !== 'blast';
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const arrangement = useGraphArrangement('dependencies', supportingAssetId);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
     { supportingAssetId },
     { enabled: view === 'graph' && layout === 'blast' },
@@ -142,6 +144,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={supportingAssetId}
+          arrangement={arrangement}
           marksCurrentAsset
           emptyState={(
             <>

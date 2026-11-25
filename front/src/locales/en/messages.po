@@ -906,6 +906,9 @@ msgstr "{held} prevention results out of {total} blocked the attack"
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 
+msgid "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
+msgstr "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
+
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
 
@@ -5382,6 +5385,9 @@ msgstr "Draft"
 
 msgid "Drag a node to pin it"
 msgstr "Drag a node to pin it"
+
+msgid "Drag a node to pin it for everyone"
+msgstr "Drag a node to pin it for everyone"
 
 msgid "Drata"
 msgstr "Drata"

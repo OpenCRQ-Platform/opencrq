@@ -33,6 +33,7 @@ import { criterionInitial } from '../requirement-layer-labels';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
 import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
+import { useGraphArrangement } from '../use-graph-arrangement';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
@@ -178,6 +179,10 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
   const graphKey = focusRequirementId === undefined ? organizationId : `${organizationId}:${focusRequirementId}`;
+  const arrangement = useGraphArrangement(
+    focusRequirementId === undefined ? 'primary-assets' : 'requirement-primary-assets',
+    focusRequirementId ?? organizationId,
+  );
   const [selection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(graphKey) ?? null);
   const setSelection = (next: DependencyGraphSelection | null): void => {
     keptSelections.set(graphKey, next);
@@ -511,6 +516,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             }
           }}
           fitSignal={fitSignal}
+          arrangement={arrangement}
           isFullScreen={isFullScreen}
           onToggleFullScreen={() => {
             setIsFullScreen((current) => !current);

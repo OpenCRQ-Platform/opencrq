@@ -20,6 +20,7 @@ import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset
 import { StrengthChip } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { getLinkStrengthLabel } from '../../asset-dependencies/link-strength-labels';
 import { useAssetPages } from '../../asset-dependencies/hooks/use-asset-pages';
+import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { usePrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { requirementBlastRadius, requirementBlastWalk } from '../requirement-blast-radius-utils';
 
@@ -49,6 +50,7 @@ const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
  */
 export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId }) => {
   const chain = usePrimaryAssetChain(organizationId);
+  const arrangement = useGraphArrangement('requirement-blast-radius', requirementId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const pages = useAssetPages();
@@ -207,6 +209,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             pointedId={pointedId}
             onSelect={(id) => setSelectedId(id === requirementId ? null : id)}
             fitSignal={fitSignal}
+            arrangement={arrangement}
             isFullScreen={isFullScreen}
             onToggleFullScreen={() => {
               setIsFullScreen((current) => !current);

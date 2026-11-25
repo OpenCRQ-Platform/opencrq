@@ -15,7 +15,7 @@ import { ArrowUpRight, FoldVertical, Link2, Radar, Undo2, UnfoldHorizontal, Unfo
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
@@ -99,6 +99,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   /** Folds the tall columns into groups around this anchor, but for the groups and assets `expanded` holds. */
   grouping?: FoldGrouping,
   layout?: 'free' | 'layered',
+  arrangement?: ColumnGraphArrangement,
 }
 
 interface DependencyGraphLegendProps {
@@ -384,6 +385,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   grammar,
   grouping,
   layout,
+  arrangement,
 }) => {
   const trpc = useTRPC();
   const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
@@ -600,6 +602,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           layout={layout}
           canExpand={canExpand}
           fitSignal={fitSignal}
+          arrangement={arrangement}
           isFullScreen={isFullScreen}
           onToggleFullScreen={() => {
             setIsFullScreen((current) => !current);

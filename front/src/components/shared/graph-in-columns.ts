@@ -5,7 +5,7 @@ const STORAGE_KEY = 'graph-left-to-right';
 
 const read = (): boolean => {
   try {
-    return sessionStorage.getItem(STORAGE_KEY) !== 'false';
+    return localStorage.getItem(STORAGE_KEY) !== 'false';
   } catch {
     return true;
   }
@@ -14,11 +14,11 @@ const read = (): boolean => {
 let current = read();
 const listeners = new Set<() => void>();
 
-/** Held for the browser tab's session, so the arrangement a reader chose follows them from one graph to the next. */
+/** Held in the browser, so the arrangement a reader chose follows them from one graph to the next and comes back on their return. */
 export const setGraphInColumns = (inColumns: boolean): void => {
   current = inColumns;
   try {
-    sessionStorage.setItem(STORAGE_KEY, String(inColumns));
+    localStorage.setItem(STORAGE_KEY, String(inColumns));
   } catch {
     // A storage the browser refuses leaves the choice in memory for the page's life.
   }

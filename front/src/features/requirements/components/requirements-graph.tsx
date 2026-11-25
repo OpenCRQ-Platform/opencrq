@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
@@ -147,6 +147,8 @@ interface RequirementsGraphProps {
   selectedId: string | null,
   onSelect: (nodeId: string | null) => void,
   fitSignal: number,
+  /** Where the reader's team pinned the nodes, kept between visits. */
+  arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
@@ -159,6 +161,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   selectedId,
   onSelect,
   fitSignal,
+  arrangement,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -355,6 +358,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
         },
       }}
       fitSignal={fitSignal}
+      arrangement={arrangement}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}

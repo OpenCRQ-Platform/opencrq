@@ -906,6 +906,9 @@ msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Libérer # nœud épinglé} other {Libérer # nœuds épinglés}}"
 
+msgid "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
+msgstr "{heldCount, plural, one {Réinitialiser la disposition (# nœud épinglé)} other {Réinitialiser la disposition (# nœuds épinglés)}}"
+
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 
@@ -5382,6 +5385,9 @@ msgstr "Brouillon"
 
 msgid "Drag a node to pin it"
 msgstr "Faites glisser un nœud pour l'épingler"
+
+msgid "Drag a node to pin it for everyone"
+msgstr "Faites glisser un nœud pour l'épingler pour tous"
 
 msgid "Drata"
 msgstr "Drata"

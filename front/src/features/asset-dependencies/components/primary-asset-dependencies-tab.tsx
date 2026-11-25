@@ -21,6 +21,7 @@ import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-depen
 import { resolveOptionFilter } from '../../../utils';
 import { setBlastThreshold } from '../blast-radius-threshold';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
+import { useGraphArrangement } from '../use-graph-arrangement';
 import { LinkRoleFilter } from './link-role-filter';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
@@ -45,6 +46,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const arrangement = useGraphArrangement('dependencies', primaryAssetId);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
@@ -193,6 +195,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={primaryAssetId}
+          arrangement={arrangement}
           marksCurrentAsset={linksOtherPrimaryAssets}
           emptyState={(
             <>

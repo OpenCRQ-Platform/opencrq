@@ -3,7 +3,7 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit, RadialLayout, SourceBox } from '../blast-radius-utils';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
@@ -130,6 +130,8 @@ interface BlastRadiusGraphProps {
   pointedId: string | null,
   onSelect: (id: string | null) => void,
   fitSignal: number,
+  /** Where the reader's team pinned the nodes, kept between visits. */
+  arrangement?: ColumnGraphArrangement,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
@@ -175,6 +177,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   pointedId,
   onSelect,
   fitSignal,
+  arrangement,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -717,6 +720,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         },
       }}
       fitSignal={fitSignal}
+      arrangement={arrangement}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}

@@ -23,6 +23,7 @@ import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
+import { useGraphArrangement } from '../use-graph-arrangement';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
@@ -105,6 +106,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
 }) => {
   const trpc = useTRPC();
   const chain = usePrimaryAssetChain(organizationId);
+  const arrangement = useGraphArrangement('blast-radius', centreId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const pages = useAssetPages();
@@ -495,6 +497,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             pointedId={pointedId}
             onSelect={(id) => setSelectedId(id !== null && chosenIds.has(id) ? null : id)}
             fitSignal={fitSignal}
+            arrangement={arrangement}
             isFullScreen={isFullScreen}
             onToggleFullScreen={() => {
               setIsFullScreen((current) => !current);

@@ -15,6 +15,7 @@ import { cn } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
+import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { RequirementPanel } from './requirement-panel';
 import { BROKEN_INK_PROPERTY, criterionInitial, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
 
@@ -69,6 +70,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   onHiddenCriteriaChange,
 }) => {
   const trpc = useTRPC();
+  const arrangement = useGraphArrangement('requirements', organizationId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -229,6 +231,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           selectedId={selected === undefined ? null : selected.id}
           onSelect={setSelectedId}
           fitSignal={fitSignal}
+          arrangement={arrangement}
           isFullScreen={isFullScreen}
           onToggleFullScreen={() => {
             setIsFullScreen((current) => !current);
