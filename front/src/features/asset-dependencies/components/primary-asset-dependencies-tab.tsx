@@ -55,9 +55,10 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies', primaryLinkGraph),
         primaryAssetId,
         direction,
-      ), primaryAssetId)
+        depth,
+      ), primaryAssetId, direction)
       : null),
-    [data, primaryLinkGraph, primaryAssetId, primaryAssetName, unnamedAsset, internet, direction],
+    [data, primaryLinkGraph, primaryAssetId, primaryAssetName, unnamedAsset, internet, direction, depth],
   );
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 

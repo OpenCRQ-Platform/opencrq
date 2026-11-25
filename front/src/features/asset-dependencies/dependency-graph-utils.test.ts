@@ -902,29 +902,42 @@ describe('a graph drawn around one primary asset', () => {
     });
   });
 
-  it('reads an asset a cycle puts on both sides as a provider', () => {
-    const model = buildDependencyGraph([PRIMARY], payload(), LABELS, 'dependencies', primaryLinks({
-      primaryAssets: [{ id: 'provider', name: 'Core ledger' }, { id: 'dependent', name: 'Card payments' }],
-      links: [
-        { id: 'p1', dependentId: 'primary', providerId: 'provider', strength: 'critical' },
-        { id: 'p2', dependentId: 'provider', providerId: 'dependent', strength: 'minor' },
-        { id: 'p3', dependentId: 'dependent', providerId: 'primary', strength: 'minor' },
-      ],
-    }));
+  /** `dependent` depends on the asset directly and, round the cycle, provides to its provider. */
+  const cycleModel = () => buildDependencyGraph([PRIMARY], payload(), LABELS, 'dependencies', primaryLinks({
+    primaryAssets: [{ id: 'provider', name: 'Core ledger' }, { id: 'dependent', name: 'Card payments' }, { id: 'downstream', name: 'Merchant onboarding' }],
+    links: [
+      { id: 'p1', dependentId: 'primary', providerId: 'provider', strength: 'critical' },
+      { id: 'p2', dependentId: 'provider', providerId: 'dependent', strength: 'minor' },
+      { id: 'p3', dependentId: 'dependent', providerId: 'primary', strength: 'critical' },
+      { id: 'p4', dependentId: 'downstream', providerId: 'dependent', strength: 'critical' },
+    ],
+  }));
 
-    expect(sidesOfAnchor(model.links, 'primary').get('dependent')).toBe('provider');
+  it('puts an asset a cycle puts on both sides on the nearer one', () => {
+    const sides = sidesOfAnchor(cycleModel().links, 'primary');
+
+    expect([sides.get('provider'), sides.get('dependent')]).toEqual(['provider', 'dependent']);
+  });
+
+  it('keeps a direct dependent a cycle also puts upstream, and what depends on it, all left of the asset', () => {
+    const model = anchorColumns(keepDirection(cycleModel(), 'primary', 'dependents', 3), 'primary', 'dependents');
+
+    expect(model.nodes.map((node) => node.id).sort()).toEqual(['dependent', 'downstream', 'primary', 'provider']);
+    const anchor = levelOf(model.nodes, 'primary') ?? 0;
+    expect(['dependent', 'downstream', 'provider'].every((id) => (levelOf(model.nodes, id) ?? anchor) < anchor)).toBe(true);
+    expect(levelOf(model.nodes, 'dependent')).toBe(anchor - 1);
   });
 
   it('keeps the asset and one side, with the links among what it keeps', () => {
     const model = chainModel();
 
-    const providers = keepDirection(model, 'primary', 'providers');
-    const dependents = keepDirection(model, 'primary', 'dependents');
+    const providers = keepDirection(model, 'primary', 'providers', 3);
+    const dependents = keepDirection(model, 'primary', 'dependents', 3);
 
     expect(providers.nodes.map((node) => node.id).sort()).toEqual(['app', 'primary', 'provider', 'upstream']);
     expect(providers.links.map((link) => link.id).sort()).toEqual(['l1', 'p3', 'p4']);
     expect(dependents.nodes.map((node) => node.id).sort()).toEqual(['dependent', 'downstream', 'primary']);
-    expect(keepDirection(model, 'primary', 'both')).toBe(model);
+    expect(keepDirection(model, 'primary', 'both', 3)).toBe(model);
   });
 
   it('draws the dependents left of the asset and its providers right of it, whichever side runs deeper', () => {
@@ -936,8 +949,25 @@ describe('a graph drawn around one primary asset', () => {
     expect(['downstream', 'dependent', 'primary', 'provider', 'upstream'].map((id) => levelOf(deeper.nodes, id))).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it('leaves out what the other side drew past the depth on the kept one, round a cycle', () => {
+    const model = buildDependencyGraph([PRIMARY], payload(), LABELS, 'dependencies', primaryLinks({
+      primaryAssets: [{ id: 'provider', name: 'Core ledger' }, { id: 'far', name: 'Market data' }, { id: 'dependent', name: 'Card payments' }],
+      links: [
+        { id: 'p1', dependentId: 'primary', providerId: 'provider', strength: 'critical' },
+        { id: 'p2', dependentId: 'provider', providerId: 'far', strength: 'minor' },
+        { id: 'p3', dependentId: 'far', providerId: 'dependent', strength: 'minor' },
+        { id: 'p4', dependentId: 'dependent', providerId: 'primary', strength: 'critical' },
+      ],
+      truncated: [{ assetId: 'far', hiddenCount: 2, side: 'provider' }],
+    }));
+
+    const kept = keepDirection(model, 'primary', 'dependents', 1).nodes.map((node) => node.id).sort();
+
+    expect(kept).toEqual(['dependent', 'primary']);
+  });
+
   it('keeps the asset in the first column when nothing depends on it', () => {
-    const model = anchorColumns(keepDirection(chainModel(), 'primary', 'providers'), 'primary');
+    const model = anchorColumns(keepDirection(chainModel(), 'primary', 'providers', 3), 'primary');
 
     expect(levelOf(model.nodes, 'primary')).toBe(0);
     expect(levelOf(model.nodes, 'upstream')).toBe(2);

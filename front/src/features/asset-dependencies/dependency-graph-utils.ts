@@ -478,19 +478,20 @@ export const layoutColumns = (
 /** What a graph drawn around one asset shows of it: what it depends on, what depends on it, or both. */
 export type GraphDirection = 'providers' | 'dependents' | 'both';
 
-const reachedFrom = (links: ReadonlyArray<ColumnLink>, startId: string, towardsProviders: boolean): Set<string> => {
+/** How many links away each node sits from `startId`, walking towards its providers or its dependents. */
+const reachedFrom = (links: ReadonlyArray<ColumnLink>, startId: string, towardsProviders: boolean): Map<string, number> => {
   const next = new Map<string, Array<string>>();
   for (const link of links) {
     pushInto(next, towardsProviders ? link.source : link.target, towardsProviders ? link.target : link.source);
   }
-  const reached = new Set<string>();
+  const reached = new Map<string, number>();
   let frontier = [startId];
-  while (frontier.length > 0) {
+  for (let distance = 1; frontier.length > 0; distance += 1) {
     const following: Array<string> = [];
     for (const id of frontier) {
       for (const to of next.get(id) ?? []) {
         if (to !== startId && !reached.has(to)) {
-          reached.add(to);
+          reached.set(to, distance);
           following.push(to);
         }
       }
@@ -500,10 +501,19 @@ const reachedFrom = (links: ReadonlyArray<ColumnLink>, startId: string, towardsP
   return reached;
 };
 
-/** The side of the anchor every other node sits on; a node a cycle puts on both reads as a provider. */
+/**
+ * The side of the anchor every other node sits on. A node a cycle puts on both sits on the nearer
+ * one, the provider side when both are as near: a direct dependent stays one, however far round the
+ * cycle reaches it again.
+ */
 export const sidesOfAnchor = (links: ReadonlyArray<ColumnLink>, anchorId: string): Map<string, DependencyDirection> => {
-  const sides = new Map<string, DependencyDirection>([...reachedFrom(links, anchorId, true)].map((id) => [id, 'provider']));
-  for (const id of reachedFrom(links, anchorId, false)) {
+  const providers = reachedFrom(links, anchorId, true);
+  const dependents = reachedFrom(links, anchorId, false);
+  const sides = new Map<string, DependencyDirection>();
+  for (const [id, distance] of providers) {
+    sides.set(id, distance <= (dependents.get(id) ?? Number.POSITIVE_INFINITY) ? 'provider' : 'dependent');
+  }
+  for (const id of dependents.keys()) {
     if (!sides.has(id)) {
       sides.set(id, 'dependent');
     }
@@ -511,13 +521,29 @@ export const sidesOfAnchor = (links: ReadonlyArray<ColumnLink>, anchorId: string
   return sides;
 };
 
-export const keepDirection = (model: DependencyGraphModel, anchorId: string, direction: GraphDirection): DependencyGraphModel => {
+/**
+ * What the anchor reaches on one side within `depth` links, whatever a cycle also puts it on the other,
+ * so no kept node hangs from a dropped one. The walk of the other side draws nodes past the depth on
+ * this one, round a cycle: they are left out, and so are that side's folds. A fold or the internet
+ * node hangs one link past the last level.
+ */
+export const keepDirection = (model: DependencyGraphModel, anchorId: string, direction: GraphDirection, depth: number): DependencyGraphModel => {
   if (direction === 'both') {
     return model;
   }
   const side: DependencyDirection = direction === 'providers' ? 'provider' : 'dependent';
-  const sides = sidesOfAnchor(model.links, anchorId);
-  const kept = new Set(model.nodes.filter((node) => node.id === anchorId || sides.get(node.id) === side).map((node) => node.id));
+  const reached = reachedFrom(model.links, anchorId, side === 'provider');
+  const keeps = (node: DependencyGraphNode): boolean => {
+    const distance = reached.get(node.id);
+    if (node.id === anchorId) {
+      return true;
+    }
+    if (distance === undefined || (node.primaryFoldSide !== undefined && node.primaryFoldSide !== side)) {
+      return false;
+    }
+    return distance <= depth || ((node.kind === 'aggregate' || node.kind === 'internet') && distance <= depth + 1);
+  };
+  const kept = new Set(model.nodes.filter(keeps).map((node) => node.id));
   return {
     ...model,
     nodes: model.nodes.filter((node) => kept.has(node.id)),
@@ -528,11 +554,18 @@ export const keepDirection = (model: DependencyGraphModel, anchorId: string, dir
 /**
  * Dependents in the columns left of the anchor and providers right of it, each side laid out from the
  * anchor alone: a deeper walk on one side moves nothing of the other, and never the anchor across.
+ * With one side kept, every node is drawn on that side.
  */
-export const anchorColumns = (model: DependencyGraphModel, anchorId: string): DependencyGraphModel => {
-  const sides = sidesOfAnchor(model.links, anchorId);
+export const anchorColumns = (model: DependencyGraphModel, anchorId: string, direction: GraphDirection = 'both'): DependencyGraphModel => {
+  const nearest = sidesOfAnchor(model.links, anchorId);
+  const sideOf = (id: string): DependencyDirection | undefined => {
+    if (direction === 'both' || !nearest.has(id)) {
+      return nearest.get(id);
+    }
+    return direction === 'providers' ? 'provider' : 'dependent';
+  };
   const sideIds = (side: DependencyDirection): Set<string> =>
-    new Set([anchorId, ...model.nodes.filter((node) => sides.get(node.id) === side).map((node) => node.id)]);
+    new Set([anchorId, ...model.nodes.filter((node) => sideOf(node.id) === side).map((node) => node.id)]);
   const providerIds = sideIds('provider');
   const dependentIds = sideIds('dependent');
   const within = (ids: ReadonlySet<string>): Array<ColumnLink> => model.links.filter((link) => ids.has(link.source) && ids.has(link.target));
@@ -543,7 +576,7 @@ export const anchorColumns = (model: DependencyGraphModel, anchorId: string): De
     if (id === anchorId) {
       return anchorLevel;
     }
-    return sides.get(id) === 'dependent' ? anchorLevel - (left.get(id) ?? 1) : anchorLevel + (right.get(id) ?? 1);
+    return sideOf(id) === 'dependent' ? anchorLevel - (left.get(id) ?? 1) : anchorLevel + (right.get(id) ?? 1);
   };
   return { ...model, nodes: model.nodes.map((node) => ({ ...node, level: levelOf(node.id) })) };
 };
