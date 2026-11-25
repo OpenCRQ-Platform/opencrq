@@ -70,21 +70,36 @@ export const homeForce = <N extends MovingNode>(homeOf: (node: N) => Home | null
   return force;
 };
 
+/** The room a node keeps clear around its centre: a disc, or a box `halfWidth` to either side and `halfHeight` up and down. */
+export type Footprint = { radius: number } | { halfWidth: number, halfHeight: number };
+
+const halfExtents = (footprint: Footprint): { halfWidth: number, halfHeight: number } =>
+  ('radius' in footprint ? { halfWidth: footprint.radius, halfHeight: footprint.radius } : footprint);
+
+/** Two nodes on one spot part along a direction of their own, the same on every run. */
+const partingOffset = (index: number, other: number): { x: number, y: number } => ({
+  x: ((index * 7919 + other) % 13) - 6 || 1,
+  y: ((other * 104729 + index) % 11) - 5 || 1,
+});
+
 /**
- * Keeps two nodes at least the sum of their `radiusOf` apart, which the repulsion alone does not, so
- * neither the shapes nor the names beside them pile up. Neighbours are found through a grid of the
- * widest pair's cells, which keeps a tick linear in the number of nodes. A node the reader dropped is
- * never moved: its neighbours move away from it instead.
+ * Keeps the footprints of two nodes from overlapping, which the repulsion alone does not, so neither
+ * the shapes nor the names beside them pile up. Two discs part along the line between their centres;
+ * a pair with a box parts along the axis the boxes overlap least on for their size, so a column of
+ * names wider than tall stacks rather than zigzags, and a cluster spreads in the boxes' own shape.
+ * Neighbours are found through a grid of the widest pair's cells, which keeps a tick linear in the
+ * number of nodes. A node the reader dropped is never moved: its neighbours move away from it instead.
  */
-export const collideForce = <N extends MovingNode>(radiusOf: (node: N) => number, strength: number): GraphForce<N> => {
+export const collideForce = <N extends MovingNode>(footprintOf: (node: N) => Footprint, strength: number): GraphForce<N> => {
   let nodes: Array<N> = [];
   // Not scaled by the cooling factor, as d3's own collision is not: the links would otherwise win as the layout cools.
   const force = (): void => {
     if (nodes.length < 2) {
       return;
     }
-    const radii = nodes.map(radiusOf);
-    const cell = Math.max(1, ...radii) * 2;
+    const footprints = nodes.map(footprintOf);
+    const extents = footprints.map(halfExtents);
+    const cell = Math.max(1, ...extents.map((extent) => Math.max(extent.halfWidth, extent.halfHeight))) * 2;
     const grid = new Map<string, Array<number>>();
     nodes.forEach((node, index) => {
       const key = `${Math.floor((node.x ?? 0) / cell)}:${Math.floor((node.y ?? 0) / cell)}`;
@@ -95,6 +110,22 @@ export const collideForce = <N extends MovingNode>(radiusOf: (node: N) => number
         bucket.push(index);
       }
     });
+    const push = (node: N, peer: N, x: number, y: number): void => {
+      const nodeHeld = isHeld(node);
+      const peerHeld = isHeld(peer);
+      if (nodeHeld && peerHeld) {
+        return;
+      }
+      const share = nodeHeld || peerHeld ? 1 : 0.5;
+      if (!nodeHeld) {
+        node.vx = (node.vx ?? 0) - x * share;
+        node.vy = (node.vy ?? 0) - y * share;
+      }
+      if (!peerHeld) {
+        peer.vx = (peer.vx ?? 0) + x * share;
+        peer.vy = (peer.vy ?? 0) + y * share;
+      }
+    };
     nodes.forEach((node, index) => {
       const column = Math.floor((node.x ?? 0) / cell);
       const row = Math.floor((node.y ?? 0) / cell);
@@ -105,32 +136,34 @@ export const collideForce = <N extends MovingNode>(radiusOf: (node: N) => number
               continue;
             }
             const peer = nodes[other];
-            const gap = radii[index] + radii[other];
-            let offsetX = (peer.x ?? 0) - (node.x ?? 0);
-            let offsetY = (peer.y ?? 0) - (node.y ?? 0);
-            let distance = Math.hypot(offsetX, offsetY);
-            if (distance >= gap) {
+            const offsetX = (peer.x ?? 0) - (node.x ?? 0);
+            const offsetY = (peer.y ?? 0) - (node.y ?? 0);
+            const first = footprints[index];
+            const second = footprints[other];
+            if ('radius' in first && 'radius' in second) {
+              const gap = first.radius + second.radius;
+              const distance = Math.hypot(offsetX, offsetY);
+              if (distance >= gap) {
+                continue;
+              }
+              const along = distance === 0 ? partingOffset(index, other) : { x: offsetX, y: offsetY };
+              const length = Math.hypot(along.x, along.y);
+              const scale = ((gap - distance) / length) * strength;
+              push(node, peer, along.x * scale, along.y * scale);
               continue;
             }
-            if (distance === 0) {
-              // Two nodes on one spot part along a direction of their own, the same on every run.
-              offsetX = ((index * 7919 + other) % 13) - 6 || 1;
-              offsetY = ((other * 104729 + index) % 11) - 5 || 1;
-              distance = Math.hypot(offsetX, offsetY);
-            }
-            const nodeHeld = isHeld(node);
-            const peerHeld = isHeld(peer);
-            if (nodeHeld && peerHeld) {
+            const spanX = extents[index].halfWidth + extents[other].halfWidth;
+            const spanY = extents[index].halfHeight + extents[other].halfHeight;
+            const overlapX = spanX - Math.abs(offsetX);
+            const overlapY = spanY - Math.abs(offsetY);
+            if (overlapX <= 0 || overlapY <= 0) {
               continue;
             }
-            const push = ((gap - distance) / distance) * strength * (nodeHeld || peerHeld ? 1 : 0.5);
-            if (!nodeHeld) {
-              node.vx = (node.vx ?? 0) - offsetX * push;
-              node.vy = (node.vy ?? 0) - offsetY * push;
-            }
-            if (!peerHeld) {
-              peer.vx = (peer.vx ?? 0) + offsetX * push;
-              peer.vy = (peer.vy ?? 0) + offsetY * push;
+            const parting = partingOffset(index, other);
+            if (overlapX / spanX < overlapY / spanY) {
+              push(node, peer, (Math.sign(offsetX) || Math.sign(parting.x)) * overlapX * strength, 0);
+            } else {
+              push(node, peer, 0, (Math.sign(offsetY) || Math.sign(parting.y)) * overlapY * strength);
             }
           }
         }

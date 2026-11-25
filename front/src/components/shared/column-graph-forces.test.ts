@@ -49,7 +49,7 @@ describe('collideForce', () => {
     const left = node('a', 0, 0);
     const right = node('b', 10, 0);
 
-    run(collideForce<TestNode>(() => 10, 1), [left, right]);
+    run(collideForce<TestNode>(() => ({ radius: 10 }), 1), [left, right]);
 
     expect(left.vx).toBeLessThan(0);
     expect(right.vx).toBe(-(left.vx ?? 0));
@@ -60,7 +60,7 @@ describe('collideForce', () => {
     const left = node('a', 0, 0);
     const right = node('b', 20, 0);
 
-    run(collideForce<TestNode>(() => 10, 1), [left, right]);
+    run(collideForce<TestNode>(() => ({ radius: 10 }), 1), [left, right]);
 
     expect(left.vx).toBe(0);
     expect(right.vx).toBe(0);
@@ -70,7 +70,7 @@ describe('collideForce', () => {
     const held = node('held', 0, 0, true);
     const free = node('free', 5, 0);
 
-    run(collideForce<TestNode>(() => 10, 1), [held, free]);
+    run(collideForce<TestNode>(() => ({ radius: 10 }), 1), [held, free]);
 
     expect(held.vx).toBe(0);
     expect(free.vx).toBeGreaterThan(0);
@@ -80,11 +80,68 @@ describe('collideForce', () => {
     const first = [node('a', 0, 0), node('b', 0, 0)];
     const second = [node('a', 0, 0), node('b', 0, 0)];
 
-    run(collideForce<TestNode>(() => 10, 1), first);
-    run(collideForce<TestNode>(() => 10, 1), second);
+    run(collideForce<TestNode>(() => ({ radius: 10 }), 1), first);
+    run(collideForce<TestNode>(() => ({ radius: 10 }), 1), second);
 
     expect(first[0].vx).not.toBe(0);
     expect(first.map((each) => [each.vx, each.vy])).toEqual(second.map((each) => [each.vx, each.vy]));
+  });
+});
+
+describe('collideForce with boxes', () => {
+  const box = { halfWidth: 60, halfHeight: 20 };
+
+  it('parts two boxes one above the other upright, where they overlap least, though they stand closer across', () => {
+    const upper = node('a', 0, 0);
+    const lower = node('b', 10, 30);
+
+    run(collideForce<TestNode>(() => box, 1), [upper, lower]);
+
+    expect(upper.vx).toBe(0);
+    expect(upper.vy).toBe(-5);
+    expect(lower.vy).toBe(5);
+  });
+
+  it('parts two boxes side by side across', () => {
+    const left = node('a', 0, 0);
+    const right = node('b', 100, 5);
+
+    run(collideForce<TestNode>(() => box, 1), [left, right]);
+
+    expect(left.vx).toBe(-10);
+    expect(right.vx).toBe(10);
+    expect(left.vy).toBe(0);
+  });
+
+  it('weighs each overlap against the boxes\' size on its axis, so a cluster of wide boxes spreads across', () => {
+    const left = node('a', 0, 0);
+    const right = node('b', 90, 20);
+
+    run(collideForce<TestNode>(() => box, 1), [left, right]);
+
+    expect(left.vx).toBe(-15);
+    expect(right.vx).toBe(15);
+    expect(left.vy).toBe(0);
+  });
+
+  it('leaves two boxes alone once they clear on one axis, however close they stand on the other', () => {
+    const left = node('a', 0, 0);
+    const right = node('b', 10, 40);
+
+    run(collideForce<TestNode>(() => box, 1), [left, right]);
+
+    expect(left.vx).toBe(0);
+    expect(left.vy).toBe(0);
+  });
+
+  it('holds a disc against a box as the square around it', () => {
+    const disc = node('disc', 0, 0);
+    const boxed = node('box', 0, 25);
+
+    run(collideForce<TestNode>((candidate) => (candidate.id === 'disc' ? { radius: 10 } : box), 1), [disc, boxed]);
+
+    expect(disc.vy).toBe(-2.5);
+    expect(boxed.vy).toBe(2.5);
   });
 });
 

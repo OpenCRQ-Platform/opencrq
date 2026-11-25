@@ -31,6 +31,7 @@ import {
   MARKED_HALO_ALPHA,
   MIN_TEXT_SCALE,
   NODE_RADIUS,
+  nodeCaptionBox,
   paintArrowHead,
   paintHalo,
   paintNodeCaption,
@@ -284,6 +285,27 @@ const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined):
   return node.id === markedNodeId ? MARKED_REACH : NODE_RADIUS;
 };
 
+let captionContext: CanvasRenderingContext2D | null | undefined;
+/** By name and type, since the forces ask for every node's box at every tick. */
+const captionBoxes = new Map<string, Box | null>();
+
+/**
+ * The box `paintNodeCaption` fills from a `top` of zero at a text scale of one, and the selected
+ * weight, the widest. The forces ask for it outside any paint, so it is measured on a canvas of its
+ * own; `null` where there is no canvas to measure on.
+ */
+const captionBoxFromTop = (name: string, type: string): Box | null => {
+  const key = `${name}\n${type}`;
+  const known = captionBoxes.get(key);
+  if (known !== undefined) {
+    return known;
+  }
+  captionContext ??= document.createElement('canvas').getContext('2d');
+  const box = captionContext === null ? null : nodeCaptionBox(captionContext, 0, 0, 1, { name, weight: '600', type });
+  captionBoxes.set(key, box);
+  return box;
+};
+
 /** What is stroked: the curve short of each end that carries a head, which the pill has to sit on. */
 const lineOf = (curve: Curve, edge: DrawnEdge): Curve =>
   trimCurve(curve, ARROW_LENGTH, isMutualEdge(edge) ? ARROW_LENGTH : 0);
@@ -402,6 +424,20 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       return canExpand ? t`Click to expand` : t`Beyond the depth`;
     }
     return node.asset === null ? '' : getAssetCategoryLabel(node.asset.categoryId);
+  };
+
+  /** Centred on the node, so as tall above it as its caption and criticality pill run under it, which also covers the pins over it. */
+  const nodeBox = (node: DependencyGraphNode): { halfWidth: number, halfHeight: number } => {
+    const reach = nodeReach(node, markedNodeId);
+    const caption = captionBoxFromTop(nodeName(node), nodeTypeLabel(node));
+    if (caption === null) {
+      return { halfWidth: reach, halfHeight: reach };
+    }
+    const pill = drawsCriticality && node.asset !== null ? CRITICALITY_PILL_GAP + CRITICALITY_PILL_HEIGHT : 0;
+    return {
+      halfWidth: Math.max(reach, caption.halfWidth),
+      halfHeight: reach + LABEL_OFFSET + caption.y + caption.halfHeight + pill,
+    };
   };
 
   const paintLabels = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number): void => {
@@ -785,6 +821,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       columnGap={columnGap}
       layout="free"
       nodeReach={(node) => nodeReach(node, markedNodeId)}
+      nodeBox={nodeBox}
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={paintPills}

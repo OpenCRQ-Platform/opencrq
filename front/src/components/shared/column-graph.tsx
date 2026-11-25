@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { Box, Curve, Point } from './column-graph-geometry';
-import type { Home } from './column-graph-forces';
+import type { Footprint, Home } from './column-graph-forces';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { collideForce, homeForce, letGo } from './column-graph-forces';
 import { MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
@@ -56,6 +56,8 @@ const GRAVITY_X = 0.01;
 const GRAVITY_Y = 0.07;
 /** How far past its own ink a node keeps the next one in a free layout, for the name drawn beside or under it. */
 const COLLIDE_ALLOWANCE = 34;
+/** Graph units a node's box keeps past what its caller measured, so two names never touch. */
+const BOX_MARGIN = 8;
 const COLLIDE_STRENGTH = 0.7;
 const PIN_MARK_RADIUS = 4;
 /** Between a node's outline and the line touching it, so neither runs under the other's ink. */
@@ -70,6 +72,8 @@ const COLUMN_SPACING_PASSES = 12;
 const FIRST_FRAME_SPACING_PASSES = 200;
 /** How many frames the view is framed and the columns spread, before it is left to the reader. */
 const FIT_FRAMES = 90;
+/** A change of a free layout plays out over its whole cooldown, about one tick a frame, which the view follows to its end. */
+const FREE_FIT_FRAMES = 300;
 /** Wide enough for the outermost labels, which the fit itself measures nothing of. */
 const FIT_PADDING = 70;
 /** A short chain would otherwise be fitted to fill the card, blowing every glyph up. */
@@ -171,6 +175,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * drawing apart and the fit zoom out again.
    */
   nodeFootprint?: (node: PlacedNode<N>) => number,
+  /**
+   * In a free layout, the box about a node's centre its ink and its name fill, in graph units at every
+   * zoom, in place of the disc of `nodeFootprint`: a name much wider than tall keeps the next node
+   * clear of it without pushing a column apart by its width.
+   */
+  nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
@@ -326,6 +336,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   layout: givenLayout,
   nodeReach,
   nodeFootprint,
+  nodeBox,
   paintNode,
   paintLink,
   paintOverlay,
@@ -430,10 +441,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * the render that registered them.
    */
   const footprint = nodeFootprint ?? nodeReach;
-  const forceSettingsRef = useRef({ isFree, leftToRight, lastColumn: 0, columnGap, footprint });
+  const forceSettingsRef = useRef({ isFree, leftToRight, lastColumn: 0, columnGap, footprint, nodeBox });
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
   useEffect(() => {
-    forceSettingsRef.current = { isFree, leftToRight, lastColumn, columnGap, footprint };
+    forceSettingsRef.current = { isFree, leftToRight, lastColumn, columnGap, footprint, nodeBox };
   });
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
@@ -517,7 +528,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const linkedIds = new Set(graphData.links.flatMap((link) => [link.source, link.target])
       .map((end) => (typeof end === 'string' ? end : end.id)));
-    let framesLeft = FIT_FRAMES;
+    const framesToFollow = isFree ? FREE_FIT_FRAMES : FIT_FRAMES;
+    let framesLeft = framesToFollow;
     let frame = 0;
     const follow = (): void => {
       // force-graph runs its warm-up in a deferred digest, which may land after this frame.
@@ -527,7 +539,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         frame = requestAnimationFrame(follow);
         return;
       }
-      const isFirstFrame = framesLeft === FIT_FRAMES;
+      const isFirstFrame = framesLeft === framesToFollow;
       if (!isFree) {
         const passes = isFirstFrame ? FIRST_FRAME_SPACING_PASSES : COLUMN_SPACING_PASSES;
         for (let pass = 0; pass < passes; pass += 1) {
@@ -783,9 +795,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? (settings().leftToRight ? { y: 0 } : { x: 0 })
       : null), GRAVITY_X));
     instance.d3Force('gravityY', homeForce<PlacedNode<N>>((node) => (settings().isFree && !settings().leftToRight && node.ringRadius === undefined ? { y: 0 } : null), GRAVITY_Y));
-    instance.d3Force('collide', collideForce<PlacedNode<N>>((node) => (settings().isFree
-      ? Math.max(settings().footprint(node) + COLLIDE_ALLOWANCE, settings().columnGap / 2)
-      : 0), COLLIDE_STRENGTH));
+    instance.d3Force('collide', collideForce<PlacedNode<N>>((node): Footprint => {
+      const { isFree: free, columnGap: gap, footprint: reach, nodeBox: boxOf } = settings();
+      if (!free) {
+        return { radius: 0 };
+      }
+      const box = boxOf?.(node);
+      return box === undefined
+        ? { radius: Math.max(reach(node) + COLLIDE_ALLOWANCE, gap / 2) }
+        : { halfWidth: box.halfWidth + BOX_MARGIN, halfHeight: Math.max(box.halfHeight + BOX_MARGIN, gap / 2) };
+    }, COLLIDE_STRENGTH));
   };
 
   const releaseHeld = (): void => {
