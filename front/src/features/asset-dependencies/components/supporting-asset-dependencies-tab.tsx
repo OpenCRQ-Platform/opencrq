@@ -51,6 +51,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const [blastScope] = [...directByScope].sort((first, second) => second[1].length - first[1].length);
   const directRoles = new Map((directLinks ?? []).map((link) => [link.primaryAssetId, link.roles]));
   const [manageOpen, setManageOpen] = useState(false);
+  const [extraFailingIds, setExtraFailingIds] = useState<Array<string>>([]);
 
   const { data, isError } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
     { supportingAssetId, depth },
@@ -115,6 +116,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           organizationId={blastScope[0]}
           directPrimaryAssetIds={blastScope[1]}
           directRoles={directRoles}
+          extraSourceIds={extraFailingIds}
+          onExtraSourceIdsChange={setExtraFailingIds}
         />
       )}
       {view === 'graph' && layout === 'columns' && isError && (

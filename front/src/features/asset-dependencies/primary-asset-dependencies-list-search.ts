@@ -5,8 +5,14 @@ import { ANY_LINK_ROLE } from './link-roles-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
+const NO_FAILING: Array<string> = [];
 
-export const PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS = { resourceType: ANY_RESOURCE_TYPE, role: ANY_LINK_ROLE, hiddenStrengths: NO_HIDDEN_STRENGTHS } as const;
+export const PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS = {
+  resourceType: ANY_RESOURCE_TYPE,
+  role: ANY_LINK_ROLE,
+  hiddenStrengths: NO_HIDDEN_STRENGTHS,
+  failing: NO_FAILING,
+} as const;
 
 export const primaryAssetDependenciesListSearchSchema = z.object({
   // Which types the links carry is resolved by `resolveOptionFilter`.
@@ -14,4 +20,6 @@ export const primaryAssetDependenciesListSearchSchema = z.object({
   role: z.union([z.literal(ANY_LINK_ROLE), z.enum(SUPPORT_TO_PRIMARY_LINK_ROLES)]).catch(ANY_LINK_ROLE).default(ANY_LINK_ROLE),
   /** The graph's links between primary assets. */
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
+  /** The assets failing with the page's own in its blast radius, primary or supporting. */
+  failing: z.array(z.uuid()).catch([]).default([]),
 });

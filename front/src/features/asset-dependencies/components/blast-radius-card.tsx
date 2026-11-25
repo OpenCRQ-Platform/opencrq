@@ -69,6 +69,9 @@ interface BlastRadiusCardProps {
   directRoles?: ReadonlyMap<string, ReadonlyArray<SupportToPrimaryLinkRole>>,
   /** Offered from the selected asset, to look at its own blast radius; left out where the centre is the page's asset. */
   onCentreChange?: (assetId: string) => void,
+  /** The assets failing with the centre, primary or supporting, in the order they were added. */
+  extraSourceIds: ReadonlyArray<string>,
+  onExtraSourceIdsChange: (ids: Array<string>) => void,
 }
 
 interface FallenGroup {
@@ -88,6 +91,8 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   directPrimaryAssetIds,
   directRoles,
   onCentreChange,
+  extraSourceIds,
+  onExtraSourceIdsChange,
 }) => {
   const trpc = useTRPC();
   const chain = usePrimaryAssetChain(organizationId);
@@ -95,7 +100,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const { tenantId } = useTenant();
   const pages = useAssetPages();
   const shown = useBlastThreshold();
-  const [extraSources, setExtraSources] = useState<Array<ChosenSource>>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -110,6 +114,17 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     sortBy: 'mapped',
     membershipOrganizationId: organizationId,
   }));
+  const primaryNames = new Map((chain?.assets ?? []).map((asset) => [asset.id, asset.name]));
+  const supportingNames = new Map((supportingAssets?.items ?? []).map((asset) => [asset.id, asset.name ?? asset.derivedName ?? '']));
+  const extraSources = chain === null ? [] : [...new Set(extraSourceIds)].filter((id) => id !== centreId).flatMap((id): Array<ChosenSource> => {
+    const primaryName = primaryNames.get(id);
+    if (primaryName !== undefined) {
+      return [{ id, name: primaryName, kind: 'primary' }];
+    }
+    const supportingName = supportingNames.get(id);
+    return supportingName === undefined && supportingAssets !== undefined ? [] : [{ id, name: supportingName ?? '', kind: 'supporting' }];
+  }).slice(0, SOURCE_COLOR_PROPERTIES.length - 1);
+  const setExtraSources = (sources: ReadonlyArray<ChosenSource>): void => onExtraSourceIdsChange(sources.map((source) => source.id));
   const supportingSources = extraSources.filter((source) => source.kind === 'supporting');
   const supportingLinks = useQueries({
     queries: supportingSources.map((source) => trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions({ supportingAssetId: source.id })),

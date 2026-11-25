@@ -44,10 +44,18 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
-  const { view: layout, setView: setLayout } = usePersistedView<GraphLayout>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', ['columns', 'blast']);
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<GraphLayout>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', ['columns', 'blast']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
+  // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
+  const layout: GraphLayout = filters.failing.length > 0 ? 'blast' : persistedLayout;
+  const setLayout = (next: GraphLayout): void => {
+    persistLayout(next);
+    if (next === 'columns' && filters.failing.length > 0) {
+      setFilters({ failing: [] });
+    }
+  };
   const [manageOpen, setManageOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 
@@ -143,6 +151,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <BlastRadiusCard
           centreId={primaryAssetId}
           organizationId={organizationId}
+          extraSourceIds={filters.failing}
+          onExtraSourceIdsChange={(failing) => setFilters({ failing })}
         />
       )}
       {view === 'graph' && layout === 'columns' && (isError || isPrimaryLinkGraphError) && (

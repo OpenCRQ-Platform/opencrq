@@ -9,6 +9,7 @@ import { REQUIREMENT_CRITERIA } from '../requirements/requirements-utils';
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
 const NO_HIDDEN_CRITERIA: Array<RequirementCriterion> = [];
+const NO_FAILING: Array<string> = [];
 
 export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
   search: '',
@@ -18,9 +19,13 @@ export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
   hiddenStrengths: NO_HIDDEN_STRENGTHS,
   requirements: false,
   hiddenCriteria: NO_HIDDEN_CRITERIA,
+  failing: NO_FAILING,
 } as const;
 
-/** `resourceType`, `hiddenStrengths`, `requirements` and `hiddenCriteria` filter the graph view alone. */
+/**
+ * `resourceType`, `hiddenStrengths`, `requirements` and `hiddenCriteria` filter the graph view alone.
+ * `failing` is the graph's blast radius: the asset it is centred on, then those failing with it.
+ */
 export const primaryAssetsListSearchSchema = z.object({
   search: urlSearchText,
   businessFunction: urlSearchText,
@@ -30,4 +35,5 @@ export const primaryAssetsListSearchSchema = z.object({
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
   requirements: urlBoolean(false),
   hiddenCriteria: z.array(z.enum(REQUIREMENT_CRITERIA)).catch([]).default([]),
+  failing: z.array(z.uuid()).catch([]).default([]),
 });

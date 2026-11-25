@@ -11,7 +11,7 @@ vi.mock('../../../hooks', () => ({
     const [view, setView] = useState(defaultView);
     return { view, setView };
   },
-  useUrlListFilters: () => ({ filters: { role: 'all', resourceType: 'all' }, setFilters: () => undefined }),
+  useUrlListFilters: () => ({ filters: { role: 'all', resourceType: 'all', hiddenStrengths: [], failing: [] }, setFilters: () => undefined }),
 }));
 
 vi.mock('./dependency-graph-card', () => ({

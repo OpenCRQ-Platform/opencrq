@@ -66,6 +66,9 @@ interface PrimaryAssetGraphCardProps {
   focusRequirementId?: string,
   /** Stands for the card's own view switcher on a page offering views of its own, the card then drawing its columns only. */
   viewSwitcher?: ReactElement,
+  /** The blast radius view's failing assets, its centre first; any naming one opens that view. */
+  failingIds?: ReadonlyArray<string>,
+  onFailingIdsChange?: (failingIds: Array<string>) => void,
 }
 
 const chipClassName = (shown: boolean): string => cn(
@@ -159,6 +162,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   onHiddenCriteriaChange,
   focusRequirementId,
   viewSwitcher,
+  failingIds: givenFailingIds,
+  onFailingIdsChange,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -170,8 +175,16 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const { view: persistedLayout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
-  const layout = viewSwitcher === undefined ? persistedLayout : 'columns';
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
+  const failingIds = givenFailingIds ?? [];
+  const setFailingIds = (next: Array<string>): void => onFailingIdsChange?.(next);
+  const layout = viewSwitcher !== undefined ? 'columns' : failingIds.length > 0 ? 'blast' : persistedLayout;
+  const setLayout = (next: 'columns' | 'blast'): void => {
+    persistLayout(next);
+    if (next === 'columns' && failingIds.length > 0) {
+      setFailingIds([]);
+    }
+  };
   const layoutToggle = viewSwitcher ?? <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />;
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
@@ -272,8 +285,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         icon: <Radar className="size-4" />,
         onSelect: () => {
           if (viewSwitcher === undefined) {
-            setLayout('blast');
-            selectNode(node.id);
+            persistLayout('blast');
+            setFailingIds([node.id]);
           } else {
             pages.showBlastRadius('primary', node.id);
           }
@@ -443,7 +456,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         <PrimaryAssetGraph
           model={model}
           selection={selection}
-          onSelect={setSelection}
+          onSelect={(next) => {
+            if (layout === 'blast' && next?.kind === 'node' && model.nodes.some((node) => node.id === next.id)) {
+              setFailingIds([next.id]);
+            } else {
+              setSelection(next);
+            }
+          }}
           fitSignal={fitSignal}
           isFullScreen={isFullScreen}
           onToggleFullScreen={() => {
@@ -498,9 +517,10 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     );
   })();
 
-  const centre = layout === 'blast' && selectedNode !== undefined ? selectedNode : undefined;
+  const [centreId, ...extraFailingIds] = failingIds;
+  const centre = layout === 'blast' ? assets?.find((asset) => asset.id === centreId) : undefined;
   if (centre !== undefined) {
-    const centreName = centre.asset.name;
+    const centreName = centre.name;
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -508,7 +528,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           <span className="txt-sub-content text-default-secondary">
             <Trans>Blast radius centred on <strong className="text-default-primary">{centreName}</strong></Trans>
           </span>
-          <Button priority="tertiary" onClick={() => setSelection(null)}>
+          <Button priority="tertiary" onClick={() => setFailingIds([])}>
             <Trans>Choose another asset</Trans>
           </Button>
         </div>
@@ -516,7 +536,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           key={centre.id}
           centreId={centre.id}
           organizationId={organizationId}
-          onCentreChange={selectNode}
+          onCentreChange={(id) => setFailingIds([id])}
+          extraSourceIds={extraFailingIds}
+          onExtraSourceIdsChange={(ids) => setFailingIds([centre.id, ...ids])}
         />
       </div>
     );
