@@ -66,7 +66,9 @@ interface PrimaryAssetGraphProps {
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
 
 /** The canvas property of a level's ink: the tones of the level chip of the list. */
-export const overallLevelColorProperty = (level: SecurityNeedLevel | null): string => criticalityRingProperty(level ?? 'unknown');
+/** A need that does not apply is drawn in the neutral tone of an unset one. */
+export const overallLevelColorProperty = (level: SecurityNeedLevel | null): string =>
+  criticalityRingProperty(level === null || level === 'not_applicable' ? 'unknown' : level);
 
 export const resourceTypeLabel = (link: Pick<PrimaryGraphLink, 'dependencyResourceTypeName'>): string =>
   link.dependencyResourceTypeName ?? t`No type`;
@@ -148,7 +150,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       none: readCanvasColor(overallLevelColorProperty(null), '#7a7c85'),
     },
   };
-  const levelInk = (level: SecurityNeedLevel | null): string => (level === null ? palette.level.none : palette.level[level]);
+  const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
   const selectedEdge = selection?.kind === 'edge' ? model.edges.find((edge) => edge.id === selection.id) : undefined;
