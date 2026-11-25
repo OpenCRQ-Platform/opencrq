@@ -12776,6 +12776,9 @@ msgstr "Bien support mis à jour avec succès."
 msgid "Supporting assets"
 msgstr "Actifs support"
 
+msgid "Supporting the scenario's primary assets"
+msgstr "Soutiennent les actifs primaires du scénario"
+
 msgid "supports"
 msgstr "supporte"
 
@@ -14453,6 +14456,9 @@ msgstr "Via {resources}"
 
 msgid "Through a dependency"
 msgstr "Par une dépendance"
+
+msgid "Through a dependency of those primary assets"
+msgstr "Par une dépendance de ces actifs primaires"
 
 msgid "Through Critical or Important links"
 msgstr "Par des liens critiques ou importants"

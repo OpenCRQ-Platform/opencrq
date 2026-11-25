@@ -38,6 +38,8 @@ type TargetRow = TargetsPage['items'][number] & { id: string };
 const TABLE_ID = 'riskScenario.targets';
 const PAGE_LIMIT = 50;
 const DEFAULT_SORTING = [{ id: 'impact', desc: true }];
+/** The server ranks a scenario's own supporting assets first whatever the order, each group sorted on its own. */
+const TARGET_GROUPS = ['own', 'dependency'] as const;
 
 const toSortKey = (columnId: string | undefined): ScenarioSupportingAssetSortKey | undefined =>
   SCENARIO_SUPPORTING_ASSET_SORT_KEYS.find((key) => key === columnId);
@@ -206,6 +208,15 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
         initialSorting={DEFAULT_SORTING}
         pageIndex={page - 1}
         serverSorted
+        rowGroups={{
+          groupOf: (row) => (row.throughDependency ? 'dependency' : 'own'),
+          order: TARGET_GROUPS,
+          renderHeader: (group) => (
+            <span className="txt-category">
+              {group === 'own' ? <Trans>Supporting the scenario's primary assets</Trans> : <Trans>Through a dependency of those primary assets</Trans>}
+            </span>
+          ),
+        }}
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
         onClickRow={(row) => {
           void navigate({
