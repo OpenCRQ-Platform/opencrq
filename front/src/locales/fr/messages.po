@@ -2637,6 +2637,9 @@ msgstr "Une erreur est survenue lors de la lecture des relations d'accès. Veuil
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
 
+msgid "an identity"
+msgstr "une identité"
+
 msgid "an identity no longer in the inventory, which gave {band}"
 msgstr "une identité qui n'est plus dans l'inventaire, qui a donné {band}"
 
@@ -4582,6 +4585,42 @@ msgstr "Criticité {criticality}, déclarée sur l'actif ; aucun vecteur n'a ét
 
 msgid "Criticality {criticality}, as declared on the asset."
 msgstr "Criticité {criticality}, telle que déclarée sur l'actif."
+
+msgid "Criticality {criticality}, as reported by {connectors}, times the vector impact."
+msgstr "Criticité {criticality}, signalée par {connectors}, multipliée par l'impact du vecteur."
+
+msgid "Criticality {criticality}, as reported by {connectors}; no vector was published."
+msgstr "Criticité {criticality}, signalée par {connectors} ; aucun vecteur n'a été publié."
+
+msgid "Criticality {criticality}, as reported by {connectors}."
+msgstr "Criticité {criticality}, signalée par {connectors}."
+
+msgid "Criticality {criticality}, derived from the {criterion} need of {primaryAssets}, times the vector impact."
+msgstr "Criticité {criticality}, dérivée du besoin en {criterion} de {primaryAssets}, multipliée par l'impact du vecteur."
+
+msgid "Criticality {criticality}, derived from the {criterion} need of {primaryAssets}; no vector was published."
+msgstr "Criticité {criticality}, dérivée du besoin en {criterion} de {primaryAssets} ; aucun vecteur n'a été publié."
+
+msgid "Criticality {criticality}, derived from the {criterion} need of {primaryAssets}."
+msgstr "Criticité {criticality}, dérivée du besoin en {criterion} de {primaryAssets}."
+
+msgid "Criticality {criticality}, lifted by {identity}, the identity that primarily uses this device, times the vector impact."
+msgstr "Criticité {criticality}, relevée par {identity}, l'identité qui utilise principalement cet appareil, multipliée par l'impact du vecteur."
+
+msgid "Criticality {criticality}, lifted by {identity}, the identity that primarily uses this device; no vector was published."
+msgstr "Criticité {criticality}, relevée par {identity}, l'identité qui utilise principalement cet appareil ; aucun vecteur n'a été publié."
+
+msgid "Criticality {criticality}, lifted by {identity}, the identity that primarily uses this device."
+msgstr "Criticité {criticality}, relevée par {identity}, l'identité qui utilise principalement cet appareil."
+
+msgid "Criticality {criticality}, saved by hand on the asset, times the vector impact."
+msgstr "Criticité {criticality}, saisie à la main sur l'actif, multipliée par l'impact du vecteur."
+
+msgid "Criticality {criticality}, saved by hand on the asset; no vector was published."
+msgstr "Criticité {criticality}, saisie à la main sur l'actif ; aucun vecteur n'a été publié."
+
+msgid "Criticality {criticality}, saved by hand on the asset."
+msgstr "Criticité {criticality}, saisie à la main sur l'actif."
 
 msgid "criticality factor"
 msgstr "facteur de criticité"

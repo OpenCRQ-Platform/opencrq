@@ -9,7 +9,7 @@ import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../../uti
 import { CrqIndicatorsSettingsLink } from '../../../crq-indicator-settings';
 import { coverageLabel } from '../../../controls/capability/ui/coverage-label';
 import { strengthLabel } from '../../../controls/capability/ui/strength-label';
-import { criticalityLabel, cvssMetricLabel, cvssValueLabel, exposureLabel } from '../column-vocabulary';
+import { cvssMetricLabel, cvssValueLabel, exposureLabel } from '../column-vocabulary';
 import { attackGroupLabel, confidenceLabel } from '../technique-mapping-vocabulary';
 import {
   CalcOperator,
@@ -23,6 +23,7 @@ import {
   ExplanationSection,
   ExplanationTerms,
 } from './explanation-blocks';
+import { criticalityOriginSentence } from './criticality-origin-labels';
 import { formatCreditShare, formatFactor, formatWeight, toDefenceFigure, toFigure } from './score-explanation-utils';
 
 export type FactorSubject = 'reachability' | 'threat' | 'exploitationControls' | 'potentialImpact' | 'impactControls';
@@ -557,7 +558,6 @@ export const ImpactControlsExplanation: FunctionComponent<ExplanationProps> = ({
 
 export const PotentialImpactSource: FunctionComponent<ExplanationProps> = ({ finding }) => {
   const { terms } = finding.factors.potentialImpact;
-  const criticality = criticalityLabel(finding.columns.potentialImpact.criticality);
   const countedAs = getAssetCriticalityLabel(terms.criticalityCountedAs);
   if (finding.columns.potentialImpact.criticality === 'unknown') {
     return terms.cvssImpact === null ? (
@@ -576,13 +576,10 @@ export const PotentialImpactSource: FunctionComponent<ExplanationProps> = ({ fin
       </Trans>
     );
   }
-  return terms.cvssImpact === null
-    ? <Trans>Criticality {criticality}, as declared on the asset; no vector was published.</Trans>
-    : <Trans>Criticality {criticality}, as declared on the asset, times the vector impact.</Trans>;
+  return <>{criticalityOriginSentence(finding.columns.potentialImpact, terms.cvssImpact === null ? 'noVector' : 'timesVector')}</>;
 };
 
 const CriticalitySource: FunctionComponent<ExplanationProps> = ({ finding }) => {
-  const criticality = criticalityLabel(finding.columns.potentialImpact.criticality);
   const countedAs = getAssetCriticalityLabel(finding.factors.potentialImpact.terms.criticalityCountedAs);
   return finding.columns.potentialImpact.criticality === 'unknown'
     ? (
@@ -593,7 +590,7 @@ const CriticalitySource: FunctionComponent<ExplanationProps> = ({ finding }) => 
         </CrqIndicatorsSettingsLink>.
       </Trans>
     )
-    : <Trans>Criticality {criticality}, as declared on the asset.</Trans>;
+    : <>{criticalityOriginSentence(finding.columns.potentialImpact, 'none')}</>;
 };
 
 const VectorImpact: FunctionComponent<ExplanationProps> = ({ finding }) => {
