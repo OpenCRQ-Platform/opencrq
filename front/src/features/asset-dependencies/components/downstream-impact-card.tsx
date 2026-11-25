@@ -12,7 +12,6 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { DownstreamHit } from '../downstream-impact-utils';
 import { SectionCard } from '../../../components';
-import { EmptyValue } from '../../../components/ui/empty-value';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
@@ -50,7 +49,8 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
-  const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(SHOWN_BY_DEFAULT);
+  // From a supporting asset every chain starts on an unknown link, which the default would hide whole.
+  const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(directPrimaryAssetIds === undefined ? SHOWN_BY_DEFAULT : PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
   const title = givenTitle ?? t`If this asset stops`;
 
   if (chain === null) {
@@ -68,7 +68,8 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
   const allRows: Array<HitRow> = victims
     .map((hit) => ({ ...hit, id: hit.assetId, name: nameOf(hit.assetId), trail: pathLabel(hit, nameOf) }))
     .sort((first, second) => compareHits(first, second) || compareText(first.name, second.name));
-  const rows = allRows.filter((row) => row.weakest === null || shown.includes(row.weakest));
+  const rows = allRows.filter((row) => shown.includes(row.weakest));
+  const directIds = new Set(directPrimaryAssetIds ?? []);
   const hiddenCount = allRows.length - rows.length;
   const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
@@ -111,14 +112,19 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     {
       id: 'weakest',
       header: t`Weakest link`,
-      accessorFn: (row) => (row.weakest === null ? -1 : STRENGTH_ORDER[row.weakest]),
+      accessorFn: (row) => STRENGTH_ORDER[row.weakest],
       size: 110,
       cell: ({ row }): ReactElement => {
-        if (row.original.weakest !== null) {
+        if (!directIds.has(row.original.assetId)) {
           return <span>{getLinkStrengthLabel(row.original.weakest)}</span>;
         }
         const roles = directRoles?.get(row.original.assetId) ?? [];
-        return roles.length === 0 ? <EmptyValue /> : <span title={t`A supporting asset's link has a role, not a strength`}>{formatList(roles.map(getLinkRoleLabel))}</span>;
+        return (
+          <span className="flex flex-col" title={t`A supporting asset's link has a role, not a strength: it counts as unknown`}>
+            <span>{t`Not qualified`}</span>
+            {roles.length > 0 && <span className="txt-sub-content text-default-secondary">{formatList(roles.map(getLinkRoleLabel))}</span>}
+          </span>
+        );
       },
     },
   ];

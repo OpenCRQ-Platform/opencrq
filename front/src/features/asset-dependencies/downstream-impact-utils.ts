@@ -9,9 +9,11 @@ export interface DownstreamHit {
   distance: number,
   /** From the stopped asset to this one, both included. */
   path: Array<string>,
-  /** `null` for a primary asset a supporting asset supports directly: that link has no strength. */
-  weakest: PrimaryToPrimaryLinkStrength | null,
+  /** A supporting asset's own link to a primary asset carries a role, not a strength: it counts as unknown. */
+  weakest: PrimaryToPrimaryLinkStrength,
 }
+
+type Walked = Omit<DownstreamHit, 'weakest'> & { weakest: PrimaryToPrimaryLinkStrength | null };
 
 /** An unknown strength vouches for nothing, so it ranks below a minor one; no link at all weakens nothing. */
 const rankOf = (strength: PrimaryToPrimaryLinkStrength | null): number => {
@@ -28,7 +30,7 @@ const rankOf = (strength: PrimaryToPrimaryLinkStrength | null): number => {
  * Every primary asset an outage of `assetId` reaches through the assets depending on it, at any
  * distance. Each is reached along a shortest chain and, among those, the one whose weakest link is
  * the strongest. A supporting asset starts from the primary assets it supports, `directIds`, one
- * link away.
+ * unknown link away.
  */
 export const downstreamImpact = (
   links: ReadonlyArray<PrimaryGraphLink>,
@@ -39,12 +41,12 @@ export const downstreamImpact = (
   for (const link of links) {
     dependentsOf.set(link.providerAssetId, [...(dependentsOf.get(link.providerAssetId) ?? []), link]);
   }
-  const start: DownstreamHit = { assetId, distance: 0, path: [assetId], weakest: null };
-  const direct = (directIds ?? []).map((id): DownstreamHit => ({ assetId: id, distance: 1, path: [assetId, id], weakest: null }));
-  const hits = new Map<string, DownstreamHit>([[assetId, start], ...direct.map((hit): [string, DownstreamHit] => [hit.assetId, hit])]);
+  const start: Walked = { assetId, distance: 0, path: [assetId], weakest: null };
+  const direct = (directIds ?? []).map((id): Walked => ({ assetId: id, distance: 1, path: [assetId, id], weakest: 'unknown' }));
+  const hits = new Map<string, Walked>([[assetId, start], ...direct.map((hit): [string, Walked] => [hit.assetId, hit])]);
   let frontier = directIds === undefined ? [start] : direct;
   for (let distance = frontier[0]?.distance ?? 0; frontier.length > 0; distance += 1) {
-    const reached = new Map<string, DownstreamHit>();
+    const reached = new Map<string, Walked>();
     for (const from of frontier) {
       for (const link of dependentsOf.get(from.assetId) ?? []) {
         const to = link.dependentAssetId;
@@ -64,7 +66,7 @@ export const downstreamImpact = (
     frontier = [...reached.values()];
   }
   hits.delete(assetId);
-  return [...hits.values()];
+  return [...hits.values()].map((hit) => ({ ...hit, weakest: hit.weakest ?? 'unknown' }));
 };
 
 export interface DependencyLoop {

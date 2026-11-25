@@ -2050,8 +2050,8 @@ msgstr "Un actif support est ce sur quoi un scénario est mesuré : son expositi
 msgid "A supporting asset matches when it meets every condition set here."
 msgstr "Un actif support correspond lorsqu'il remplit toutes les conditions définies ici."
 
-msgid "A supporting asset's link has a role, not a strength"
-msgstr "Le lien d'un actif support porte un rôle, pas une force"
+msgid "A supporting asset's link has a role, not a strength: it counts as unknown"
+msgstr "Le lien d'un actif support porte un rôle, pas une robustesse : il compte comme inconnu"
 
 msgid "A tag “{targetName}” already exists. Merge “{name}” into “{targetName}”?"
 msgstr "Un tag « {targetName} » existe déjà. Fusionner « {name} » dans « {targetName} » ?"
@@ -9168,6 +9168,9 @@ msgstr "Non chiffré : aucun actif mappé"
 
 msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
 msgstr "Non chiffré : aucun actif mappé. Ce périmètre de risque est mesuré sur les actifs qui y sont mappés, n'en mappe aucun et ne déclare aucun parc. Mappez-lui des actifs, ou déclarez son parc."
+
+msgid "Not qualified"
+msgstr "Non qualifié"
 
 msgid "not reachable from the Internet"
 msgstr "non joignable depuis Internet"
