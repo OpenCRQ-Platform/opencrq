@@ -1,3 +1,6 @@
+import type { Box, Point } from './column-graph-geometry';
+import { boxContains } from './column-graph-geometry';
+
 export interface PositionedNode {
   x?: number,
   y?: number,
@@ -118,4 +121,35 @@ export const nearestNodeAt = <T extends PositionedNode>(nodes: ReadonlyArray<T>,
     }
   }
   return nearest?.node;
+};
+
+/** The box a caller's overlay painted a node's name in, which a click on the name acts on. */
+export interface CaptionBox {
+  nodeId: string,
+  box: Box,
+}
+
+/**
+ * The node a click at `point` acts on: the node whose square holds the point, else the node whose
+ * painted name does, the last painted first since it lies on top. A name of a big node can cover the
+ * square of a small one beside it, so squares come first. A node `isHittable` refuses is passed over.
+ */
+export const nodeHitAt = <T extends PositionedNode & { id: string }>(
+  nodes: ReadonlyArray<T>,
+  captions: ReadonlyArray<CaptionBox>,
+  point: Point,
+  reach: (node: T) => number,
+  isHittable: (node: T) => boolean,
+): T | undefined => {
+  const square = nearestNodeAt(nodes, point, reach);
+  if (square !== undefined && isHittable(square)) {
+    return square;
+  }
+  for (const { nodeId, box } of [...captions].reverse()) {
+    const named = boxContains(box, point) ? nodes.find((node) => node.id === nodeId) : undefined;
+    if (named !== undefined && isHittable(named)) {
+      return named;
+    }
+  }
+  return undefined;
 };

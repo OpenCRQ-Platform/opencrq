@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLitBeside, nearestNodeAt, neighbourIndex, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import { isLitBeside, nearestNodeAt, neighbourIndex, nodeHitAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 
 describe('spreadPeersOnce', () => {
   it('pushes two nodes of one row apart, symmetrically', () => {
@@ -118,5 +118,39 @@ describe('nearestNodeAt', () => {
 
     expect(nearestNodeAt(nodes, { x: 10, y: 0 }, reach)?.id).toBe('near');
     expect(nearestNodeAt(nodes, { x: 0, y: 13 }, reach)).toBeUndefined();
+  });
+});
+
+describe('nodeHitAt', () => {
+  const reach = (): number => 10;
+  const always = (): boolean => true;
+  const big = { id: 'big', x: 0, y: 0 };
+  const small = { id: 'small', x: 0, y: 40 };
+  const nodes = [big, small];
+  const bigName = { nodeId: 'big', box: { x: 0, y: 40, halfWidth: 60, halfHeight: 12 } };
+
+  it('takes a point on a name as its node', () => {
+    expect(nodeHitAt(nodes, [bigName], { x: 40, y: 45 }, reach, always)?.id).toBe('big');
+  });
+
+  it('prefers the square of a node to a name painted over it', () => {
+    expect(nodeHitAt(nodes, [bigName], { x: 0, y: 40 }, reach, always)?.id).toBe('small');
+  });
+
+  it('takes the name painted last where two overlap', () => {
+    const second = { nodeId: 'small', box: { x: 0, y: 40, halfWidth: 60, halfHeight: 12 } };
+
+    expect(nodeHitAt(nodes, [bigName, second], { x: 40, y: 45 }, reach, always)?.id).toBe('small');
+  });
+
+  it('finds nothing off the squares and the names', () => {
+    expect(nodeHitAt(nodes, [bigName], { x: 200, y: 200 }, reach, always)).toBeUndefined();
+  });
+
+  it('passes over a node it is not allowed to hit, square and name alike', () => {
+    const notBig = (node: { id: string }): boolean => node.id !== 'big';
+
+    expect(nodeHitAt(nodes, [bigName], { x: 40, y: 45 }, reach, notBig)).toBeUndefined();
+    expect(nodeHitAt(nodes, [], { x: 0, y: 0 }, reach, notBig)).toBeUndefined();
   });
 });

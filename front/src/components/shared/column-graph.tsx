@@ -48,7 +48,8 @@ import {
   writeHiddenIds,
 } from './column-graph-selection-utils';
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
-import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import type { CaptionBox } from './column-graph-utils';
+import { nodeHitAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { GapIcon } from '../ui/gap-icon';
 
@@ -344,6 +345,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   isFaded: (id: string) => boolean,
   /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
   labels: LabelDetail,
+  /** Called with each name the painter paints, so that a click on it acts on its node. */
+  reportCaption: (nodeId: string, box: Box) => void,
 }
 
 /**
@@ -1494,6 +1497,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** Filled by the last frame painted, which is the only place a target's size in graph units is known. */
   const targetsRef = useRef<Array<ColumnGraphLinkTarget>>([]);
+  const captionsRef = useRef<Array<CaptionBox>>([]);
 
   const curveOf = (placed: PlacedLink<N, L>): Curve | null => {
     const { source, target } = placed;
@@ -1652,6 +1656,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       paintLoopTags(ctx, globalScale);
     }
     if (paintOverlay !== undefined) {
+      const captions: Array<CaptionBox> = [];
+      captionsRef.current = captions;
       targetsRef.current = paintOverlay(ctx, globalScale, {
         nodes: graphData.nodes,
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
@@ -1659,6 +1665,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         hoveredNodeId,
         isFaded,
         labels: labelDetail(globalScale, graphData.nodes.length),
+        reportCaption: (nodeId, box) => {
+          captions.push({ nodeId, box });
+        },
       });
     }
     paintCursor(ctx, globalScale);
@@ -1736,8 +1745,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const bounds = container.getBoundingClientRect();
     const point = graph.screen2GraphCoords(clientX - bounds.left, clientY - bounds.top);
-    const node = nearestNodeAt(graphData.nodes, point, nodeReach);
-    if (node !== undefined && !isFaded(node.id)) {
+    const node = nodeHitAt(graphData.nodes, captionsRef.current, point, nodeReach, (candidate) => !isFaded(candidate.id));
+    if (node !== undefined) {
       return { kind: 'node', node };
     }
     const target = targetsRef.current.find((candidate) => boxContains(candidate.box, point));

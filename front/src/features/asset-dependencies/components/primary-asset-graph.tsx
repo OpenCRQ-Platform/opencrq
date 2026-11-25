@@ -460,6 +460,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         continue;
       }
       placed.push(box);
+      view.reportCaption(node.id, box);
       ctx.save();
       ctx.globalAlpha = nodeAlpha(node, view.hoveredNodeId);
       const typeTop = paintNodeCaption(ctx, x, top, unit, {
