@@ -13,7 +13,7 @@ import type {
 } from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { ColumnGraph } from '../../../components/shared/column-graph';
+import { ColumnGraph, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { boxesClearOfEachOther, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -35,7 +35,7 @@ import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-lab
 import { criticalityRingProperty, focusOnNode, ringAlpha } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { edgeStrength, graphFocusLinks } from '../primary-asset-graph-utils';
+import { edgeStrength, graphFocusLinks, packColumns } from '../primary-asset-graph-utils';
 import { criteriaText, criterionInitial, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
@@ -45,6 +45,8 @@ const CORNER = 9;
 const COLUMN_GAP = 110;
 /** A requirement adds a line of criteria under its two caption lines. */
 const LAYER_COLUMN_GAP = 140;
+/** Past the column gap, so a name clears the node under it at the zoom a packed drawing fits at. */
+const ROW_GAP_MARGIN = 20;
 const BROKEN_RING_GAP = 3;
 const BROKEN_RING_WIDTH = 2;
 const CRITERION_BOX = 14;
@@ -53,6 +55,8 @@ const CRITERION_GAP = 3;
 const LOWEST_ZOOM = 0.1;
 /** What the side panel covers on the right of the canvas: its width and its offset from the edge. */
 const PANEL_INSET = 336;
+/** What the zoom controls cover on the left of the canvas, which the first column's names would run under. */
+const CONTROLS_INSET = 56;
 /** The order names claim their room in, after the selection, the hovered node and the selected chain. */
 const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
   very_high: 0, high: 1, medium: 2, low: 3, not_applicable: 4, none: 4,
@@ -184,7 +188,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   viewKey,
 }) => {
   const { effectiveTheme } = useTheme();
-  const nodes: Array<GraphNode> = [...model.requirements, ...model.nodes];
+  const columnGap = model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP;
+  const packed = packColumns(model, columnGap + ROW_GAP_MARGIN, LEVEL_DISTANCE);
+  const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes];
   const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks];
   const nodeIds = new Set(nodes.map((node) => node.id));
 
@@ -329,6 +335,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
+  /** 0 for a name always painted, under 100 for one on the selected chain. */
   const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => {
     if (node.id === selectedNodeId || node.id === hoveredNodeId) {
       return 0;
@@ -343,7 +350,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   /**
    * Every name that fits, at any zoom: the selection's and the hovered node's always, then the
    * selected chain's, nearest first, then the rest by level, each left out where it would cover a
-   * node or a name already painted.
+   * name already painted or, off the chain, a node.
    */
   const paintCaptions = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<GraphNode, GraphLink>): void => {
     const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
@@ -361,8 +368,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });
       const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
       const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
-      const forced = captionRank(node, view.hoveredNodeId) === 0;
-      if (!forced && (squares.some((square) => boxesOverlap(square, box)) || placed.some((other) => boxesOverlap(other, box)))) {
+      const rank = captionRank(node, view.hoveredNodeId);
+      const onChain = rank < 100;
+      if (rank > 0 && ((!onChain && squares.some((square) => boxesOverlap(square, box))) || placed.some((other) => boxesOverlap(other, box)))) {
         continue;
       }
       placed.push(box);
@@ -488,7 +496,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       links={links}
       signature={graphSignature(model)}
       shapeSignature={shapeSignature(model)}
-      columnGap={model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP}
+      columnGap={columnGap}
       nodeReach={nodeReach}
       paintNode={paintNode}
       paintLink={paintLink}
@@ -502,6 +510,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
       framedNodeIds={chainRings === null ? undefined : [...chainRings.keys()]}
       rightInset={selection === null ? 0 : PANEL_INSET}
+      controlsInset={CONTROLS_INSET}
       viewKey={viewKey}
       minZoom={LOWEST_ZOOM}
       fitSignal={fitSignal}

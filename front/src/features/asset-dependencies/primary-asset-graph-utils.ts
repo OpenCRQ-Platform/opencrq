@@ -44,6 +44,8 @@ export interface PrimaryGraphNode {
   id: string,
   /** The column, dependents on the left of what they depend on. */
   level: number,
+  /** Set by `packColumns`, which leaves no height to the forces. */
+  pinnedY?: number,
   asset: PrimaryGraphAsset,
   overallLevel: SecurityNeedLevel | null,
   /** Drawn only as the direct neighbour of an asset the filters keep. */
@@ -67,6 +69,7 @@ export interface PrimaryGraphEdge {
 export interface RequirementGraphNode {
   id: string,
   level: number,
+  pinnedY?: number,
   requirement: GraphRequirement,
   criteria: Array<RequirementCriterion>,
   /** Broken by at least one scenario of the risk scope. */
@@ -314,4 +317,85 @@ export const requirementsAtStake = (model: PrimaryGraphModel, assetId: string, f
   return entries
     .sort((first, second) => first.ring - second.ring || compareText(first.node.requirement.name, second.node.requirement.name))
     .map(({ node, reach }) => ({ node, reach }));
+};
+
+/** The canvas is about twice as wide as it is tall, so a drawing of that shape fits it at the largest zoom. */
+const CANVAS_ASPECT = 2;
+const ORDERING_SWEEPS = 4;
+
+/**
+ * The rows each column holds before it is split, chosen so the whole drawing fits the canvas at the
+ * largest zoom: more rows make it taller, fewer make the split columns run wider.
+ */
+const rowsPerColumn = (counts: ReadonlyArray<number>, rowGap: number, columnWidth: number): number => {
+  const tallest = Math.max(1, ...counts);
+  let best = { rows: tallest, zoom: 0 };
+  for (let rows = 1; rows <= tallest; rows += 1) {
+    const columns = counts.reduce((total, count) => total + Math.ceil(count / rows), 0);
+    const zoom = Math.min(CANVAS_ASPECT / (columns * columnWidth), 1 / (rows * rowGap));
+    if (zoom > best.zoom) {
+      best = { rows, zoom };
+    }
+  }
+  return best.rows;
+};
+
+/**
+ * Lays the drawing out as a grid the forces never move: each column's nodes ordered by the average
+ * place of their neighbours, which keeps links short and crossings few, and a column too tall for the
+ * canvas split into neighbouring columns, its nodes dealt across them in turn and staggered, so the
+ * names of two neighbours never sit level. A small part linked to nothing else lands in the grid like
+ * the rest, instead of drifting away and widening the frame.
+ */
+export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidth: number): PrimaryGraphModel => {
+  const names = new Map<string, string>([
+    ...model.nodes.map((node): [string, string] => [node.id, node.asset.name]),
+    ...model.requirements.map((node): [string, string] => [node.id, node.requirement.name]),
+  ]);
+  const levels = new Map<number, Array<string>>();
+  for (const node of [...model.requirements, ...model.nodes]) {
+    levels.set(node.level, [...(levels.get(node.level) ?? []), node.id]);
+  }
+  const neighbours = new Map<string, Array<string>>();
+  for (const { source, target } of [...model.edges, ...model.requirementLinks]) {
+    neighbours.set(source, [...(neighbours.get(source) ?? []), target]);
+    neighbours.set(target, [...(neighbours.get(target) ?? []), source]);
+  }
+
+  const order = [...levels.keys()].sort((first, second) => first - second);
+  const place = new Map<string, number>();
+  const settle = (ids: Array<string>): void => {
+    ids.forEach((id, index) => place.set(id, (index - (ids.length - 1) / 2) / Math.max(1, ids.length)));
+  };
+  for (const level of order) {
+    const ids = levels.get(level) ?? [];
+    ids.sort((first, second) => compareText(names.get(first) ?? '', names.get(second) ?? ''));
+    settle(ids);
+  }
+  for (let sweep = 0; sweep < ORDERING_SWEEPS; sweep += 1) {
+    for (const level of sweep % 2 === 0 ? order : [...order].reverse()) {
+      const ids = levels.get(level) ?? [];
+      const centre = new Map(ids.map((id) => {
+        const around = (neighbours.get(id) ?? []).map((other) => place.get(other) ?? 0);
+        return [id, around.length === 0 ? place.get(id) ?? 0 : around.reduce((total, value) => total + value, 0) / around.length];
+      }));
+      ids.sort((first, second) => (centre.get(first) ?? 0) - (centre.get(second) ?? 0));
+      settle(ids);
+    }
+  }
+
+  const rows = rowsPerColumn(order.map((level) => levels.get(level)?.length ?? 0), rowGap, columnWidth);
+  const cells = new Map<string, { level: number, pinnedY: number }>();
+  let column = 0;
+  for (const level of order) {
+    const ids = levels.get(level) ?? [];
+    const split = Math.ceil(ids.length / rows);
+    ids.forEach((id, index) => cells.set(id, {
+      level: column + (index % split),
+      pinnedY: ((index - (ids.length - 1) / 2) * rowGap) / split,
+    }));
+    column += split;
+  }
+  const placed = <T extends { id: string, level: number }>(node: T): T => ({ ...node, ...cells.get(node.id) });
+  return { ...model, nodes: model.nodes.map(placed), requirements: model.requirements.map(placed) };
 };

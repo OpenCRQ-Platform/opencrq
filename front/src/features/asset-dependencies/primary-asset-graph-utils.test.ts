@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, criterionCounts, edgeStrength, linksOfKeptAssets, requirementsAtStake, strengthCounts } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, criterionCounts, edgeStrength, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -245,5 +245,53 @@ describe('requirementsAtStake', () => {
 describe('criterionCounts', () => {
   it('should count the requirements protecting each criterion', () => {
     expect(criterionCounts(requirements)).toEqual({ confidentiality: 1, integrity: 2, availability: 2 });
+  });
+});
+
+describe('packColumns', () => {
+  const ROW_GAP = 130;
+  const COLUMN_WIDTH = 260;
+  const graphOf = (graphAssets: Array<PrimaryGraphAsset>, graphLinks: Array<PrimaryGraphLink>) => packColumns(
+    buildPrimaryAssetGraph(graphAssets, graphLinks, { keptIds: new Set(graphAssets.map((candidate) => candidate.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE }),
+    ROW_GAP,
+    COLUMN_WIDTH,
+  );
+  const cellOf = (model: ReturnType<typeof graphOf>, id: string) => {
+    const node = model.nodes.find((candidate) => candidate.id === id);
+    return [node?.level, node?.pinnedY];
+  };
+
+  it('keeps a short chain in its columns, each node on the middle row', () => {
+    const model = graphOf([asset('closing', 'Finance'), asset('payroll', 'Finance'), asset('hr', 'HR')], [
+      link('l1', 'closing', 'payroll'),
+      link('l2', 'payroll', 'hr'),
+    ]);
+
+    expect(['closing', 'payroll', 'hr'].map((id) => cellOf(model, id))).toEqual([[0, 0], [1, 0], [2, 0]]);
+  });
+
+  it('splits a column too tall for the canvas into neighbouring columns, its nodes on distinct rows', () => {
+    const dependents = Array.from({ length: 10 }, (_, index) => `dependent-${index}`);
+    const model = graphOf([...dependents, 'provider'].map((id) => asset(id, 'Ops')), dependents.map((id) => link(`to-${id}`, id, 'provider')));
+
+    const cells = dependents.map((id) => cellOf(model, id));
+    expect(new Set(cells.map(([level]) => level))).toEqual(new Set([0, 1, 2]));
+    expect(new Set(cells.map((cell) => cell.join()))).toHaveProperty('size', 10);
+    expect(cellOf(model, 'provider')[0]).toBe(3);
+    const firstColumn = cells.filter(([level]) => level === 0).map(([, row]) => row ?? 0).sort((first, second) => first - second);
+    expect(firstColumn[1] - firstColumn[0]).toBe(ROW_GAP);
+  });
+
+  it('puts the dependents of one provider next to each other', () => {
+    const model = graphOf(['a1', 'b1', 'a2', 'b2', 'pa', 'pb'].map((id) => asset(id, 'Ops')), [
+      link('l1', 'a1', 'pa'),
+      link('l2', 'a2', 'pa'),
+      link('l3', 'b1', 'pb'),
+      link('l4', 'b2', 'pb'),
+    ]);
+
+    const rowOf = (id: string) => cellOf(model, id)[1] ?? 0;
+    const groups = ['a1', 'b1', 'a2', 'b2'].sort((first, second) => rowOf(first) - rowOf(second)).map((id) => id[0]).join('');
+    expect(['aabb', 'bbaa']).toContain(groups);
   });
 });
