@@ -155,13 +155,24 @@ export const boxesOverlap = (first: Box, second: Box): boolean =>
   Math.abs(first.x - second.x) < first.halfWidth + second.halfWidth
   && Math.abs(first.y - second.y) < first.halfHeight + second.halfHeight;
 
-/** Kept in the order given, each one dropped when it would overlap one kept before it. */
-export const boxesClearOfEachOther = <T extends { box: Box }>(items: ReadonlyArray<T>): Array<T> => {
+/**
+ * Kept in the order given, each one dropped when it would overlap one kept before it or an obstacle,
+ * except one `isAlwaysKept` holds, which the ones after it then have to clear.
+ */
+export const boxesClearOf = <T extends { box: Box }>(
+  items: ReadonlyArray<T>,
+  obstacles: ReadonlyArray<Box>,
+  isAlwaysKept: (item: T) => boolean,
+): Array<T> => {
   const kept: Array<T> = [];
   for (const item of items) {
-    if (!kept.some((other) => boxesOverlap(other.box, item.box))) {
+    const clear = !kept.some((other) => boxesOverlap(other.box, item.box)) && !obstacles.some((obstacle) => boxesOverlap(obstacle, item.box));
+    if (clear || isAlwaysKept(item)) {
       kept.push(item);
     }
   }
   return kept;
 };
+
+/** Kept in the order given, each one dropped when it would overlap one kept before it. */
+export const boxesClearOfEachOther = <T extends { box: Box }>(items: ReadonlyArray<T>): Array<T> => boxesClearOf(items, [], () => false);

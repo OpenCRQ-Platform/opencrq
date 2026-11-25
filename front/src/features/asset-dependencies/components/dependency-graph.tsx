@@ -17,7 +17,7 @@ import type { AssetRelationDirection } from '../../supporting-assets/asset-relat
 import { postureSeverityBand } from '@app/module/client';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph } from '../../../components/shared/column-graph';
-import { boxesClearOfEachOther, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { boxesClearOf, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   GLYPH_SIZE,
@@ -711,8 +711,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   };
 
   /**
-   * After the nodes, so a pill sits over the label under it. A pill touching one already placed is
-   * left out, since a pill half under another names neither, and the selected link's goes first.
+   * After the nodes. A pill touching one already placed, a node or its caption is left out, since a
+   * pill half over another names neither. The selected link's is always kept; the hovered node's claim
+   * their room before the rest under the same rule, since a hub's would pile up on each other.
    */
   const paintPills = (
     ctx: CanvasRenderingContext2D,
@@ -720,8 +721,18 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     view: ColumnGraphView<DependencyGraphNode, DrawnEdge>,
   ): Array<ColumnGraphLinkTarget> => {
     const screenPx = 1 / globalScale;
+    const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+    const nodeBoxes = view.nodes.flatMap((node): Array<Box> => {
+      const x = node.x ?? 0;
+      const y = node.y ?? 0;
+      const reach = nodeReach(node, markedNodeId);
+      const weight = selectedId === node.id || node.id === markedNodeId ? '600' : '500';
+      const caption = nodeCaptionBox(ctx, x, y + reach + LABEL_OFFSET, unit, { name: nodeName(node), weight, type: nodeTypeLabel(node) });
+      return [{ x, y, halfWidth: reach, halfHeight: reach }, caption];
+    });
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
     ctx.font = `500 ${PILL_TEXT_PX * screenPx}px sans-serif`;
+    const isHovered = (edge: DrawnEdge): boolean => view.hoveredNodeId !== null && (edge.source === view.hoveredNodeId || edge.target === view.hoveredNodeId);
     const pills: Array<ColumnGraphLinkTarget & { edge: DrawnEdge, content: PillContent | null }> = [];
     for (const { link: edge, curve } of view.links) {
       const content = pillContent(edge, nodesById);
@@ -737,18 +748,19 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
           halfWidth: (pillContentWidth(ctx, content, screenPx) + PILL_PADDING_PX * 2 * screenPx) / 2,
           halfHeight: (PILL_HEIGHT_PX * screenPx) / 2,
         };
-      const entry = { linkId: edge.id, box, edge, content };
-      if (selectedEdge?.id === edge.id) {
-        pills.unshift(entry);
-      } else {
-        pills.push(entry);
-      }
+      pills.push({ linkId: edge.id, box, edge, content });
     }
+    const rank = (edge: DrawnEdge): number => (selectedEdge?.id === edge.id ? 0 : isHovered(edge) ? 1 : 2);
+    pills.sort((first, second) => rank(first.edge) - rank(second.edge));
     const margin = (PILL_GAP_PX / 2) * screenPx;
-    const placed = boxesClearOfEachOther(pills.map((pill) => ({
-      pill,
-      box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
-    }))).map(({ pill }) => pill);
+    const placed = boxesClearOf(
+      pills.map((pill) => ({
+        pill,
+        box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
+      })),
+      nodeBoxes,
+      ({ pill }) => selectedEdge?.id === pill.edge.id,
+    ).map(({ pill }) => pill);
 
     for (const { edge, box, content } of placed) {
       const selected = selectedEdge?.id === edge.id;
