@@ -145,10 +145,7 @@ const DeclareDependencyForm: FunctionComponent<DeclareDependencyFormProps> = ({ 
           control={form.control}
           name="roles"
           render={({ field, fieldState }) => (
-            <div className="flex flex-col gap-2">
-              <LinkRolesField value={field.value} onChange={field.onChange} />
-              {fieldState.error !== undefined && <Text as="p" variant="content-compact" className="text-[var(--fds-color-feedback-error-primary)]">{fieldState.error.message}</Text>}
-            </div>
+            <LinkRolesField value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
           )}
         />
       )}

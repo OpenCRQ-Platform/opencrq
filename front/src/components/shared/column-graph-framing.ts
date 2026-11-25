@@ -129,3 +129,53 @@ export const frameBoxes = (
     .map((insets) => frameWithin(boxes, size, insets, options))
     .reduce((best, frame) => (frame.zoom > best.zoom ? frame : best));
 };
+
+/**
+ * Whether any of the points, in canvas pixels, lies outside the canvas kept `margin` from its edges
+ * or under a panel laid over it, which is to say out of the reader's sight.
+ */
+export const anyPointOutOfSight = (
+  points: ReadonlyArray<{ x: number, y: number }>,
+  size: { width: number, height: number },
+  panels: ReadonlyArray<ScreenRect>,
+  margin: number,
+): boolean => points.some((point) => {
+  const outside = point.x < margin || point.x > size.width - margin || point.y < margin || point.y > size.height - margin;
+  return outside || panels.some((panel) => point.x >= panel.left && point.x <= panel.right && point.y >= panel.top && point.y <= panel.bottom);
+});
+
+/**
+ * Identifies the set of nodes a drawing holds, whatever their order, so a view kept for one drawing
+ * is not restored on another: a zoom made for a part of a graph crops the whole of it.
+ */
+export const nodeSetDigest = (ids: ReadonlyArray<string>): string => {
+  let hash = 0x811c9dc5;
+  for (const char of [...ids].sort().join('\n')) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  return `${ids.length}:${hash.toString(16)}`;
+};
+
+/** A view kept without the digest of its drawing, as before the digest existed, never applies. */
+export const keptViewApplies = (keptDigest: string | undefined, digest: string): boolean => keptDigest === digest;
+
+/**
+ * The box a node takes in the fit: its caller's own, else its ink with the widest name drawn under it.
+ * `captionAllowance` is the room under the ink, in graph units, kept for that name.
+ */
+export const fitBoxOf = (
+  point: { x: number, y: number },
+  reach: number,
+  box: { halfWidth: number, halfHeight: number } | undefined,
+  nameWidth: number,
+  captionAllowance: number,
+): Box => (box === undefined
+  ? { x: point.x, y: point.y + captionAllowance / 2, halfWidth: Math.max(reach, nameWidth / 2), halfHeight: reach + captionAllowance / 2 }
+  : { x: point.x, y: point.y, ...box });
+
+/** How far the furthest of the points moved, for two readings of the same points in the same order. */
+export const largestMove = (before: ReadonlyArray<{ x: number, y: number }>, after: ReadonlyArray<{ x: number, y: number }>): number =>
+  before.reduce((largest, point, index) => {
+    const next = after[index];
+    return next === undefined ? largest : Math.max(largest, Math.hypot(next.x - point.x, next.y - point.y));
+  }, 0);

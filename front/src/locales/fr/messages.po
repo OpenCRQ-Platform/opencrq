@@ -1208,6 +1208,9 @@ msgstr "{name} dépend de cet actif par {down}, et cet actif dépend directement
 msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 msgstr "{name} dépend de cet actif par {down}, et cet actif dépend de lui par {up}."
 
+msgid "{name} depends on, and supports, these primary assets…"
+msgstr "{name} dépend de ces actifs primaires et les soutient…"
+
 msgid "{name} depends on…"
 msgstr "{name} dépend de…"
 
@@ -4245,6 +4248,8 @@ msgstr "Replier la section"
 
 msgid "Collector unreachable"
 msgstr "Collecteur injoignable"
+msgid "Collapse the legend"
+msgstr "Replier la légende"
 
 msgid "Columns"
 msgstr "Colonnes"
@@ -5267,6 +5272,9 @@ msgstr "Supprimer la règle « {pendingName} »"
 msgid "Delete the tag “{name}”"
 msgstr "Supprimer le tag « {name} »"
 
+msgid "Delete this link"
+msgstr "Supprimer ce lien"
+
 msgid "Delete threat"
 msgstr "Supprimer la menace"
 
@@ -6170,6 +6178,9 @@ msgstr "Tout déplier"
 
 msgid "Expand section"
 msgstr "Déplier la section"
+
+msgid "Expand the legend"
+msgstr "Déplier la légende"
 
 msgid "Expectation"
 msgstr "Attente"
@@ -7269,6 +7280,9 @@ msgstr "Si cet actif s'arrête"
 
 msgid "If this asset stops, in {name}"
 msgstr "Si cet actif s'arrête, dans {name}"
+
+msgid "Image exported."
+msgstr "Image exportée."
 
 msgid "impact"
 msgstr "impact"
@@ -8506,9 +8520,6 @@ msgstr "Min doit être ≤ Max"
 msgid "Min must be ≤ Most Likely"
 msgstr "Min doit être ≤ Plus Probable"
 
-msgid "Minimise the legend"
-msgstr "Réduire la légende"
-
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -9049,6 +9060,9 @@ msgstr "Aucun contrôle déclaré ne prévient cette technique, donc la prévent
 
 msgid "No dependency between primary assets matches the filters."
 msgstr "Aucune dépendance entre actifs primaires ne correspond aux filtres."
+
+msgid "No dependency between primary assets."
+msgstr "Aucune dépendance entre actifs primaires."
 
 msgid "No dependency is declared between the primary assets of this risk scope."
 msgstr "Aucune dépendance n'est déclarée entre les actifs primaires de ce périmètre de risque."
@@ -14175,6 +14189,9 @@ msgstr "La probabilité maximale, acceptée par l'organisation, que la perte d'u
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "La probabilité maximale que l'organisation accepte qu'une perte annuelle dépasse un montant. Appliquée à chaque scénario du périmètre séparément, jamais à leur somme."
 
+msgid "The image could not be exported."
+msgstr "L'image n'a pas pu être exportée."
+
 msgid "The integration runs as an account the tenant already has."
 msgstr "L'intégration s'exécute avec un compte que le tenant possède déjà."
 
@@ -15648,6 +15665,9 @@ msgstr "Non scorée"
 
 msgid "Unscored: {unscored}"
 msgstr "Non scorées : {unscored}"
+
+msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
+msgstr "Décochez une dépendance pour la retirer. Une nouvelle se déclare en la dessinant sur le graphe."
 
 msgid "Update"
 msgstr "Modifier"

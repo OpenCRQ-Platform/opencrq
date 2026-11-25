@@ -1208,6 +1208,9 @@ msgstr "{name} depends on this asset through {down}, and this asset relies on it
 msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 msgstr "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 
+msgid "{name} depends on, and supports, these primary assets…"
+msgstr "{name} depends on, and supports, these primary assets…"
+
 msgid "{name} depends on…"
 msgstr "{name} depends on…"
 
@@ -4245,6 +4248,8 @@ msgstr "Collapse section"
 
 msgid "Collector unreachable"
 msgstr "Collector unreachable"
+msgid "Collapse the legend"
+msgstr "Collapse the legend"
 
 msgid "Columns"
 msgstr "Columns"
@@ -5267,6 +5272,9 @@ msgstr "Delete the rule “{pendingName}”"
 msgid "Delete the tag “{name}”"
 msgstr "Delete the tag “{name}”"
 
+msgid "Delete this link"
+msgstr "Delete this link"
+
 msgid "Delete threat"
 msgstr "Delete threat"
 
@@ -6170,6 +6178,9 @@ msgstr "Expand all"
 
 msgid "Expand section"
 msgstr "Expand section"
+
+msgid "Expand the legend"
+msgstr "Expand the legend"
 
 msgid "Expectation"
 msgstr "Expectation"
@@ -7269,6 +7280,9 @@ msgstr "If this asset stops"
 
 msgid "If this asset stops, in {name}"
 msgstr "If this asset stops, in {name}"
+
+msgid "Image exported."
+msgstr "Image exported."
 
 msgid "impact"
 msgstr "impact"
@@ -8506,9 +8520,6 @@ msgstr "Min must be ≤ Max"
 msgid "Min must be ≤ Most Likely"
 msgstr "Min must be ≤ Most Likely"
 
-msgid "Minimise the legend"
-msgstr "Minimise the legend"
-
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -9049,6 +9060,9 @@ msgstr "No declared control prevents this technique, so prevention holds nothing
 
 msgid "No dependency between primary assets matches the filters."
 msgstr "No dependency between primary assets matches the filters."
+
+msgid "No dependency between primary assets."
+msgstr "No dependency between primary assets."
 
 msgid "No dependency is declared between the primary assets of this risk scope."
 msgstr "No dependency is declared between the primary assets of this risk scope."
@@ -14175,6 +14189,9 @@ msgstr "The highest probability of a year's loss exceeding an amount the organis
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 
+msgid "The image could not be exported."
+msgstr "The image could not be exported."
+
 msgid "The integration runs as an account the tenant already has."
 msgstr "The integration runs as an account the tenant already has."
 
@@ -15648,6 +15665,9 @@ msgstr "Unscored"
 
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
+
+msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
+msgstr "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
 
 msgid "Update"
 msgstr "Update"

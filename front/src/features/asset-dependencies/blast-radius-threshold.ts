@@ -1,18 +1,16 @@
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useSyncExternalStore } from 'react';
+import { useUrlListFilters } from '../../hooks';
+import { blastThresholdSearchSchema } from './blast-radius-threshold-search';
+import { DEFAULT_BLAST_THRESHOLD, normalizeBlastThreshold, parseStoredBlastThreshold, resolveBlastThreshold } from './blast-radius-threshold-utils';
 
 const STORAGE_KEY = 'blast-radius-threshold';
 
-/** Most of what a minor or unknown link carries is noise for "what stops", so a reader starts on the two others. */
-const DEFAULT_THRESHOLD: ReadonlyArray<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
-
 const read = (): ReadonlyArray<PrimaryToPrimaryLinkStrength> => {
   try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
-    return Array.isArray(stored) ? PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => stored.includes(strength)) : DEFAULT_THRESHOLD;
+    return parseStoredBlastThreshold(sessionStorage.getItem(STORAGE_KEY)) ?? DEFAULT_BLAST_THRESHOLD;
   } catch {
-    return DEFAULT_THRESHOLD;
+    return DEFAULT_BLAST_THRESHOLD;
   }
 };
 
@@ -20,8 +18,8 @@ let current = read();
 const listeners = new Set<() => void>();
 
 /** Held for the browser tab's session, so the threshold a reader set follows them from one asset to the next. */
-export const setBlastThreshold = (shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>): void => {
-  current = PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => shown.includes(strength));
+const storeBlastThreshold = (shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>): void => {
+  current = normalizeBlastThreshold(shown);
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(current));
   } catch {
@@ -35,4 +33,21 @@ const subscribe = (listener: () => void): (() => void) => {
   return () => listeners.delete(listener);
 };
 
-export const useBlastThreshold = (): ReadonlyArray<PrimaryToPrimaryLinkStrength> => useSyncExternalStore(subscribe, () => current);
+/**
+ * The strengths a blast radius counts and how to change them: the address's `threshold` where it names
+ * one, so a shared link shows its sender's count, else the tab's. A change goes to both.
+ */
+export const useBlastThreshold = (): {
+  shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
+  setShown: (shown: ReadonlyArray<PrimaryToPrimaryLinkStrength>) => void,
+} => {
+  const stored = useSyncExternalStore(subscribe, () => current);
+  const { filters, setFilters } = useUrlListFilters(blastThresholdSearchSchema);
+  return {
+    shown: resolveBlastThreshold(filters.threshold, stored),
+    setShown: (next) => {
+      storeBlastThreshold(next);
+      setFilters({ threshold: normalizeBlastThreshold(next) });
+    },
+  };
+};

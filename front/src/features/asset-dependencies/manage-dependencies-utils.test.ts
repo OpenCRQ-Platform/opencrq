@@ -10,6 +10,7 @@ import {
   pendingMarker,
   pendingTotal,
   primaryLinkWrites,
+  primaryToPrimaryLinkWrites,
   reconcileDelta,
   sameLinkState,
   setLinkRoles,
@@ -407,5 +408,39 @@ describe('supportLinkWrites', () => {
       ids: ['a'],
       links: [{ id: 'new', providerAssetId: 'edited', dependentAssetId: 'a' }],
     });
+  });
+});
+
+describe('primaryToPrimaryLinkWrites', () => {
+  it('should send the removals of the list, keyed by link id', () => {
+    const delta: LinkDelta<Row> = {
+      'link-a': { kind: 'remove', row: row('link-a'), linkId: 'link-a' },
+      'link-b': { kind: 'remove', row: row('link-b'), linkId: 'link-b' },
+    };
+
+    expect(primaryToPrimaryLinkWrites(delta)).toEqual([
+      { kind: 'deletePrimaryToPrimary', ids: ['link-a', 'link-b'], linkIds: ['link-a', 'link-b'] },
+    ]);
+  });
+
+  it('should send nothing for a change that is not a removal, nor for an empty delta', () => {
+    expect(primaryToPrimaryLinkWrites({ a: { kind: 'add', row: row('a'), roles: null } })).toEqual([]);
+    expect(primaryToPrimaryLinkWrites(EMPTY)).toEqual([]);
+  });
+
+  it('should split the removals into requests of as many links as one call takes', () => {
+    const delta: LinkDelta<Row> = Object.fromEntries(Array.from({ length: 501 }, (_, index) => {
+      const key = `link-${String(index)}`;
+      return [key, { kind: 'remove', row: row(key), linkId: key }];
+    }));
+
+    expect(primaryToPrimaryLinkWrites(delta).map((write) => write.ids.length)).toEqual([500, 1]);
+  });
+
+  it('should leave a removal pending until the list stores the link as removed or gone', () => {
+    const removed = toggleLink(EMPTY, row('link-a'), { linkId: 'link-a', roles: null });
+    expect(removed['link-a']).toEqual({ kind: 'remove', row: row('link-a'), linkId: 'link-a' });
+    expect(toggleLink(removed, row('link-a'), { linkId: 'link-a', roles: null })).toEqual({});
+    expect(reconcileDelta(removed, () => null)).toEqual({});
   });
 });

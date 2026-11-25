@@ -9,6 +9,7 @@ import { uuidv7 } from 'uuidv7';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { DependencyWrite, LinkDelta, PendingCounts, SaveOperation, StoredLink } from '../manage-dependencies-utils';
 import type { PrimaryCandidateRow } from './primary-asset-candidates';
+import type { PrimaryToPrimaryLinkRow } from './primary-to-primary-links-list';
 import type { SupportingCandidateRow } from './supporting-asset-candidates';
 import { useToast, useTRPC } from '../../../lib';
 import { formatList } from '../../../utils';
@@ -27,12 +28,14 @@ import {
   pendingMarker,
   pendingTotal,
   primaryLinkWrites,
+  primaryToPrimaryLinkWrites,
   reconcileDelta,
   settleOperations,
   supportLinkWrites,
   withoutSettled,
 } from '../manage-dependencies-utils';
 import { PrimaryAssetCandidates } from './primary-asset-candidates';
+import { PrimaryToPrimaryLinksList } from './primary-to-primary-links-list';
 import { SupportingAssetCandidates } from './supporting-asset-candidates';
 
 /**
@@ -83,6 +86,7 @@ const useDependencyWrites = () => {
   const deletePrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions(WRITE_OPTIONS));
   const createSupportLinks = useMutation(trpc.assetDependencies.createSupportToSupportLinks.mutationOptions(WRITE_OPTIONS));
   const deleteSupportLinks = useMutation(trpc.assetDependencies.deleteSupportToSupportLinks.mutationOptions(WRITE_OPTIONS));
+  const deletePrimaryToPrimaryLinks = useMutation(trpc.assetDependencies.deletePrimaryToPrimaryLinks.mutationOptions(WRITE_OPTIONS));
   return <List extends string>(list: List, writes: ReadonlyArray<DependencyWrite>): Array<SaveOperation<List>> =>
     writes.map((write) => ({
       list,
@@ -102,6 +106,9 @@ const useDependencyWrites = () => {
             return NOTHING_LEFT_OUT;
           case 'deleteSupport':
             await deleteSupportLinks.mutateAsync(write.linkIds);
+            return NOTHING_LEFT_OUT;
+          case 'deletePrimaryToPrimary':
+            await deletePrimaryToPrimaryLinks.mutateAsync(write.linkIds);
             return NOTHING_LEFT_OUT;
         }
       },
@@ -373,47 +380,104 @@ interface PrimaryAssetDependenciesFormProps {
   primaryAssetName: string,
 }
 
+type PrimaryAssetDependencyTab = 'supportedBy' | 'primaryLinks';
+const isPrimaryTab = (value: string): value is PrimaryAssetDependencyTab => value === 'supportedBy' || value === 'primaryLinks';
+
+interface PrimaryDeltas {
+  supportedBy: LinkDelta<SupportingCandidateRow>,
+  primaryLinks: LinkDelta<PrimaryToPrimaryLinkRow>,
+}
+const EMPTY_PRIMARY_DELTAS: PrimaryDeltas = { supportedBy: {}, primaryLinks: {} };
+
 const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFormProps> = ({ primaryAssetId, primaryAssetName }) => {
   const trpc = useTRPC();
-  const [stagedDelta, setDelta] = useState<LinkDelta<SupportingCandidateRow>>({});
+  const [tab, setTab] = useState<PrimaryAssetDependencyTab>('supportedBy');
+  const [stagedDeltas, setDeltas] = useState(EMPTY_PRIMARY_DELTAS);
   const links = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId.queryOptions({ primaryAssetId }));
+  const primaryLinks = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinks.queryOptions({ primaryAssetId }));
   const toOperations = useDependencyWrites();
-  const { isSaving, save } = useSaveChanges<'supportedBy'>((settled) =>
-    setDelta((current) => withoutSettled(current, settled.get('supportedBy') ?? new Set())));
+  const { isSaving, save } = useSaveChanges<keyof PrimaryDeltas>((settled) => setDeltas((current) => ({
+    supportedBy: withoutSettled(current.supportedBy, settled.get('supportedBy') ?? new Set()),
+    primaryLinks: withoutSettled(current.primaryLinks, settled.get('primaryLinks') ?? new Set()),
+  })));
 
   const stored = new Map<string, StoredLink>((links.data ?? []).map((link) => [link.supportingAssetId, { linkId: link.id, roles: link.roles }]));
-  const delta = links.data === undefined ? stagedDelta : reconcileDelta(stagedDelta, storedOfIn(stored));
-  const total = Object.keys(delta).length;
+  const storedPrimaryLinks = new Map<string, StoredLink>((primaryLinks.data ?? []).map((link) => [link.id, { linkId: link.id, roles: null }]));
+  const delta: PrimaryDeltas = {
+    supportedBy: links.data === undefined ? stagedDeltas.supportedBy : reconcileDelta(stagedDeltas.supportedBy, storedOfIn(stored)),
+    primaryLinks: primaryLinks.data === undefined ? stagedDeltas.primaryLinks : reconcileDelta(stagedDeltas.primaryLinks, storedOfIn(storedPrimaryLinks)),
+  };
+  const total = pendingTotal([delta.supportedBy, delta.primaryLinks]);
   useFormDrawerDirtyState(total > 0);
+  const counts = { supportedBy: pendingCounts(delta.supportedBy), primaryLinks: pendingCounts(delta.primaryLinks) };
 
   const onSave = () => {
-    void save(toOperations('supportedBy', primaryLinkWrites(delta, (supportingAssetId) => ({ supportingAssetId, primaryAssetId }), uuidv7)), total);
+    void save([
+      ...toOperations('supportedBy', primaryLinkWrites(delta.supportedBy, (supportingAssetId) => ({ supportingAssetId, primaryAssetId }), uuidv7)),
+      ...toOperations('primaryLinks', primaryToPrimaryLinkWrites(delta.primaryLinks)),
+    ], total);
   };
 
   const name = <strong>{primaryAssetName}</strong>;
+  const trigger = (value: PrimaryAssetDependencyTab, label: string) => {
+    const marker = pendingMarker(counts[value]);
+    return (
+      <TabsTrigger value={value} badge={marker} badgeInvisible={marker === ''} badgeLabel={pendingBadgeLabel(counts[value])}>
+        {label}
+      </TabsTrigger>
+    );
+  };
   return (
-    <DrawerFormBody inert={isSaving} onSubmit={preventSubmit}>
-      {!links.isSuccess && <LinksLoading isError={links.isError} />}
-      {links.isSuccess && (
-        <SupportingAssetCandidates
-          relation="supportsPrimary"
-          assetId={primaryAssetId}
-          sentence={<Trans>{name} is supported by…</Trans>}
-          storedLinks={stored}
-          delta={delta}
-          onDeltaChange={setDelta}
-          withRoles
+    <DrawerTabs
+      value={tab}
+      onValueChange={(value) => {
+        if (isPrimaryTab(value)) {
+          setTab(value);
+        }
+      }}
+    >
+      <DrawerSubHeader>
+        <TabsList>
+          {trigger('supportedBy', i18n._({ id: 'Supporting assets · {count}', message: 'Supporting assets · {count}', values: { count: stored.size } }))}
+          {trigger('primaryLinks', i18n._({ id: 'Primary assets · {count}', message: 'Primary assets · {count}', values: { count: storedPrimaryLinks.size } }))}
+        </TabsList>
+      </DrawerSubHeader>
+      <DrawerFormBody inert={isSaving} onSubmit={preventSubmit}>
+        <TabsContent value="supportedBy">
+          {!links.isSuccess && <LinksLoading isError={links.isError} />}
+          {links.isSuccess && (
+            <SupportingAssetCandidates
+              relation="supportsPrimary"
+              assetId={primaryAssetId}
+              sentence={<Trans>{name} is supported by…</Trans>}
+              storedLinks={stored}
+              delta={delta.supportedBy}
+              onDeltaChange={(supportedBy) => setDeltas((current) => ({ ...current, supportedBy }))}
+              withRoles
+            />
+          )}
+        </TabsContent>
+        <TabsContent value="primaryLinks">
+          {!primaryLinks.isSuccess && <LinksLoading isError={primaryLinks.isError} />}
+          {primaryLinks.isSuccess && (
+            <PrimaryToPrimaryLinksList
+              sentence={<Trans>{name} depends on, and supports, these primary assets…</Trans>}
+              links={primaryLinks.data}
+              delta={delta.primaryLinks}
+              onDeltaChange={(primaryLinksDelta) => setDeltas((current) => ({ ...current, primaryLinks: primaryLinksDelta }))}
+            />
+          )}
+        </TabsContent>
+        <DrawerFormActions
+          submitType="button"
+          onSubmit={onSave}
+          isPending={isSaving}
+          disabled={total === 0}
+          submitLabel={saveLabel(total)}
+          summary={<PendingSummary counts={addAll(counts.supportedBy, counts.primaryLinks)} />}
         />
-      )}
-      <DrawerFormActions
-        submitType="button"
-        onSubmit={onSave}
-        isPending={isSaving}
-        disabled={total === 0}
-        submitLabel={saveLabel(total)}
-        summary={<PendingSummary counts={pendingCounts(delta)} />}
-      />
-    </DrawerFormBody>
+      </DrawerFormBody>
+    </DrawerTabs>
   );
 };
 
@@ -424,7 +488,7 @@ interface ManagePrimaryAssetDependenciesDrawerProps {
   primaryAssetName: string,
 }
 
-/** The supporting assets of a primary asset and their roles, edited as one delta and saved together. */
+/** The supporting assets of a primary asset with their roles, and its links to other primary assets, saved together. */
 export const ManagePrimaryAssetDependenciesDrawer: FunctionComponent<ManagePrimaryAssetDependenciesDrawerProps> = ({
   open,
   onClose,

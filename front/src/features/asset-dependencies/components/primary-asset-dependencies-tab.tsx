@@ -19,7 +19,7 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
-import { setBlastThreshold } from '../blast-radius-threshold';
+import { useBlastThreshold } from '../blast-radius-threshold';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { LinkRoleFilter } from './link-role-filter';
@@ -49,6 +49,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const arrangement = useGraphArrangement('dependencies', primaryAssetId);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
+  const { setShown: setThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
   const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
   const drawsChain = layout !== 'blast';
@@ -103,7 +104,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
       : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate));
     setFilters({ hiddenStrengths: hidden });
-    setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !hidden.includes(candidate)));
+    setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !hidden.includes(candidate)));
   };
   // eslint-disable-next-line no-restricted-syntax -- a new object each render would lay the graph out again.
   const grouping = useMemo(

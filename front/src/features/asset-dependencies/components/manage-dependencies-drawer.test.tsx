@@ -30,6 +30,11 @@ vi.mock('./supporting-asset-candidates', () => ({
 }));
 
 beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  });
   i18n.load('en', {});
   i18n.activate('en');
 });
@@ -109,5 +114,37 @@ describe('ManagePrimaryAssetDependenciesDrawer', () => {
     call.reject(new Error('unavailable'));
 
     await waitFor(() => expect(listIsInert()).toBe(false));
+  });
+});
+
+describe('ManagePrimaryAssetDependenciesDrawer, primary assets tab', () => {
+  it('should list the links to other primary assets and delete the one unticked', async () => {
+    const deleteLinks = vi.fn(() => undefined);
+    const onClose = vi.fn();
+    renderWithTrpc(
+      <ManagePrimaryAssetDependenciesDrawer open onClose={onClose} primaryAssetId="primary-1" primaryAssetName="Payroll" />,
+      {
+        answers: {
+          'assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId': [],
+          'assetDependencies.getPrimaryToPrimaryLinks': [{
+            id: 'link-1',
+            direction: 'depends',
+            relatedAssetId: 'primary-2',
+            relatedAssetName: 'Ledger',
+            strength: 'critical',
+            dependencyResourceTypeId: null,
+            dependencyResourceTypeName: null,
+          }],
+          'assetDependencies.deletePrimaryToPrimaryLinks': deleteLinks,
+        },
+      },
+    );
+
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: /Primary assets/ }), { button: 0 });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Link Ledger' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(deleteLinks).toHaveBeenCalledWith(['link-1']);
   });
 });

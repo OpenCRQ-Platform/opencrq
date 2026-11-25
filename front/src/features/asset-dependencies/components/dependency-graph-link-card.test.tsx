@@ -203,3 +203,43 @@ describe('DependencyGraphLinkCard on an access relation', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 });
+
+describe('DependencyGraphLinkCard on a link between two primary assets', () => {
+  const payments: DependencyGraphNode = { ...primary, id: 'payments', label: 'Payments', level: 1 };
+  const primaryModel: DependencyGraphModel = {
+    nodes: [primary, payments],
+    links: [{ id: 'p1', source: 'primary', target: 'payments', kind: 'primary_dependency', roles: null, strength: 'critical' }],
+    hiddenAssetCount: 0,
+  };
+
+  const renderPrimaryLink = (deletesPrimaryLinks: boolean) => {
+    const onDelete = vi.fn();
+    render(
+      <I18nProvider i18n={i18n}>
+        <DependencyGraphLinkCard
+          edge={drawnEdges(primaryModel)[0]}
+          model={primaryModel}
+          onClose={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={onDelete}
+          deletesPrimaryLinks={deletesPrimaryLinks}
+        />
+      </I18nProvider>,
+    );
+    return onDelete;
+  };
+
+  it('deletes the link where the reader can write dependencies', () => {
+    const onDelete = renderPrimaryLink(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(onDelete).toHaveBeenCalledWith(primaryModel.links[0]);
+  });
+
+  it('only reads the link where the reader cannot', () => {
+    renderPrimaryLink(false);
+
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+});
