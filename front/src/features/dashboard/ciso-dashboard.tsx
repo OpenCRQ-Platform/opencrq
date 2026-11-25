@@ -2,6 +2,7 @@ import type { FunctionComponent } from 'react';
 import { AggregateRiskGroup } from './widgets/aggregate-risk-group';
 import { AttackSurfaceGroup } from './widgets/attack-surface-group';
 import { DefensesGroup } from './widgets/defenses-group';
+import { ResilienceGroup } from './widgets/resilience-group';
 import { AllRiskScopesGroup, RiskScopeGroup } from './widgets/risk-scope-group';
 import { ThreatsGroup } from './widgets/threats-group';
 import { ToleranceGapGroup } from './widgets/tolerance-gap-group';
@@ -17,6 +18,7 @@ export const CisoDashboard: FunctionComponent<CisoDashboardProps> = ({ organizat
     {organizationId === undefined
       ? <AllRiskScopesGroup />
       : <RiskScopeGroup organizationId={organizationId} />}
+    {organizationId !== undefined && <ResilienceGroup organizationId={organizationId} />}
     <AggregateRiskGroup organizationId={organizationId} />
     <TreatmentRecommendationsGroup organizationId={organizationId} />
     <ToleranceGapGroup organizationId={organizationId} />

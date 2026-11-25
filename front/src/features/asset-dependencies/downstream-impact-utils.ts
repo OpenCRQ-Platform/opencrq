@@ -100,16 +100,20 @@ export const outageReachCounts = (links: ReadonlyArray<PrimaryGraphLink>, assetI
   const dependentsOf = dependentsIndex(links);
   return new Map(assetIds.map((assetId) => {
     const hits = walkDownstream(dependentsOf, assetId);
-    return [assetId, { count: hits.length, strong: hits.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length }];
+    return [assetId, { count: hits.length, strong: hits.filter(stopsThroughStrongLinks).length }];
   }));
 };
 
-/** Every asset one of the start paths' last assets depends on, at any distance, each with the path leading to it. */
-const upstreamPaths = (links: ReadonlyArray<PrimaryGraphLink>, startPaths: ReadonlyArray<Array<string>>): Map<string, Array<string>> => {
+const providersIndex = (links: ReadonlyArray<PrimaryGraphLink>): Map<string, Array<string>> => {
   const providersOf = new Map<string, Array<string>>();
   for (const link of links) {
     providersOf.set(link.dependentAssetId, [...(providersOf.get(link.dependentAssetId) ?? []), link.providerAssetId]);
   }
+  return providersOf;
+};
+
+/** Every asset one of the start paths' last assets depends on, at any distance, each with the path leading to it. */
+const upstreamPaths = (providersOf: ReadonlyMap<string, ReadonlyArray<string>>, startPaths: ReadonlyArray<Array<string>>): Map<string, Array<string>> => {
   const paths = new Map<string, Array<string>>(startPaths.map((path) => [path.at(-1) ?? '', path]));
   let frontier = [...paths.keys()];
   while (frontier.length > 0) {
@@ -137,11 +141,42 @@ export const flagLoops = (
   hits: ReadonlyArray<DownstreamHit>,
   assetId: string,
   directIds?: ReadonlyArray<string>,
+): Array<FlaggedHit> => flagLoopsOn(providersIndex(links), hits, assetId, directIds);
+
+const flagLoopsOn = (
+  providersOf: ReadonlyMap<string, ReadonlyArray<string>>,
+  hits: ReadonlyArray<DownstreamHit>,
+  assetId: string,
+  directIds?: ReadonlyArray<string>,
 ): Array<FlaggedHit> => {
-  const upPaths = upstreamPaths(links, directIds === undefined ? [[assetId]] : directIds.map((id) => [assetId, id]));
+  const upPaths = upstreamPaths(providersOf, directIds === undefined ? [[assetId]] : directIds.map((id) => [assetId, id]));
   const direct = new Set(directIds ?? [assetId]);
   return hits.map((hit) => ({ ...hit, loopPath: direct.has(hit.assetId) ? null : upPaths.get(hit.assetId) ?? null }));
 };
+
+/** An asset whose outage is walked; a supporting asset starts from the primary assets it supports. */
+export interface OutageStart {
+  assetId: string,
+  directIds?: ReadonlyArray<string>,
+}
+
+/**
+ * The flagged walk of the outage card for each start, by its asset id, the links indexed once for
+ * all of them.
+ */
+export const outageWalks = (links: ReadonlyArray<PrimaryGraphLink>, starts: ReadonlyArray<OutageStart>): Map<string, Array<FlaggedHit>> => {
+  const dependentsOf = dependentsIndex(links);
+  const providersOf = providersIndex(links);
+  return new Map(starts.map(({ assetId, directIds }) =>
+    [assetId, flagLoopsOn(providersOf, walkDownstream(dependentsOf, assetId, directIds), assetId, directIds)]));
+};
+
+/**
+ * Stopped through Critical or Important links alone, or supported directly by a stopped supporting
+ * asset: what the outage card shows by default.
+ */
+export const stopsThroughStrongLinks = (hit: DownstreamHit): boolean =>
+  hit.weakest === null || hit.weakest === 'critical' || hit.weakest === 'important';
 
 export interface ClosingLink {
   dependentId: string,

@@ -262,6 +262,10 @@ msgstr "{0, plural, one {# sans propriétaire} other {# sans propriétaire}}"
 msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 msgstr "{0, plural, one {# sans lien, non dessiné} other {# sans lien, non dessinés}}"
 
+#. placeholder {0}: requirement.scenarios.length
+msgid "{0, plural, one {Broken by # scenario} other {Broken by # scenarios}}"
+msgstr "{0, plural, one {Enfreinte par # scénario} other {Enfreinte par # scénarios}}"
+
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
@@ -443,6 +447,9 @@ msgstr "{band}, donnée par l'utilisateur attribué"
 
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "Du {beforeDate} au {afterDate} · {dayLabel} · {runLabel}"
+
+msgid "{brokenCount, plural, one {# broken by a scenario} other {# broken by a scenario}}"
+msgstr "{brokenCount, plural, one {# enfreinte par un scénario} other {# enfreintes par un scénario}}"
 
 msgid "{brokenCount, plural, one {# broken} other {# broken}}"
 msgstr "{brokenCount, plural, one {# enfreinte} other {# enfreintes}}"
@@ -988,6 +995,9 @@ msgstr "{linkedCount, plural, one {Afficher les liés · #} other {Afficher les 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / jour"
 
+msgid "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
+msgstr "{loopedCount, plural, one {Par # actif primaire} other {Par # actifs primaires}}"
+
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
 msgstr "{low} employés ou plus"
@@ -1282,6 +1292,12 @@ msgstr "{pricedScenarioCount, plural, one {Présente dans {scenarioCount} de vos
 
 msgid "{primaryAssetName} depends on nothing declared."
 msgstr "{primaryAssetName} ne dépend de rien de déclaré."
+
+msgid "{primaryCount, plural, one {Of # primary asset} other {Of # primary assets}}"
+msgstr "{primaryCount, plural, one {Sur # actif primaire} other {Sur # actifs primaires}}"
+
+msgid "{primaryPointCount} primary, {supportingPointCount} supporting"
+msgstr "{primaryPointCount} primaires, {supportingPointCount} support"
 
 msgid "{probability} at closing"
 msgstr "{probability} à la clôture"
@@ -1949,6 +1965,9 @@ msgstr "Un tiret signifie que le scénario ne porte aucun chiffre courant, non q
 msgid "a deleted user"
 msgstr "un utilisateur supprimé"
 
+msgid "A dependency loop brings back assets the stopped one relies on: they are counted as stopped, as the outage cards count them."
+msgstr "Une boucle de dépendance ramène des actifs dont l'actif arrêté dépend : ils sont comptés comme arrêtés, comme la carte « Si cet actif s'arrête » les compte."
+
 msgid "A desire to assert superiority over someone or something else."
 msgstr "Un désir d'affirmer sa supériorité sur quelqu'un ou quelque chose."
 
@@ -1994,6 +2013,9 @@ msgstr "Une ligne qui touche plusieurs fonctions compte dans chacune : les monta
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "Un lien entre deux actifs supports ne porte pas de rôle : {assetName} reprend tout ce qu'hérite {dependent}."
 
+msgid "A loop is a primary asset an outage stops while the stopped asset also relies on it. Each loop is closed by its weakest link, and a link counts the loops it closes over every primary asset's outage card."
+msgstr "Une boucle est un actif primaire qu'une panne arrête alors que l'actif arrêté en dépend aussi. Chaque boucle se referme par son lien le plus faible, et un lien compte les boucles qu'il referme sur la carte « Si cet actif s'arrête » de chaque actif primaire."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "Une borne basse, en connaissance de cause : le taux de découverte est ajusté sur des brèches finalement découvertes, et les brèches jamais découvertes sont absentes de ces données par construction. La vraie part inaperçue est au moins ce chiffre."
 
@@ -2032,6 +2054,9 @@ msgstr "Un administrateur de la plateforme active OpenAEV pour ce tenant : défi
 
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "Un administrateur de la plateforme active OpenCTI pour ce tenant : définissez les variables ci-dessous dans l'environnement de la plateforme, puis redémarrez-la."
+
+msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
+msgstr "Une exigence est en jeu quand elle couvre l'actif arrêté ou un actif primaire qui en dépend, à toute distance, directement ou par une ressource métier. Chacune nomme l'actif très élevé le plus proche dont la panne l'atteint."
 
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "Un délai de restauration jamais testé n'est pas une preuve. Une réponse vierge est traitée comme testée."
@@ -3104,6 +3129,9 @@ msgstr "{max} caractères au plus"
 
 msgid "At most ten years"
 msgstr "Dix ans au plus"
+
+msgid "At stake is not broken: no breach is computed along the chain."
+msgstr "En jeu ne veut pas dire enfreinte : aucune atteinte n'est calculée le long de la chaîne."
 
 msgid "At the fiscal year end"
 msgstr "Fin d'exercice"
@@ -4957,6 +4985,12 @@ msgstr "Dépendance supprimée avec succès."
 msgid "Dependency graph"
 msgstr "Graphe de dépendances"
 
+msgid "Dependency loops"
+msgstr "Boucles de dépendance"
+
+msgid "Dependency loops to review"
+msgstr "Boucles de dépendance à revoir"
+
 msgid "Dependency Resource Types"
 msgstr "Types de ressources des dépendances"
 
@@ -5659,6 +5693,9 @@ msgstr "Tous les jours à {time} ({timeZone})"
 msgid "Every error this run recorded, one row per failed attempt."
 msgstr "Toutes les erreurs enregistrées par cette exécution, une ligne par tentative échouée."
 
+msgid "Every figure is read by the walk of the outage card of each asset, run over the whole scope."
+msgstr "Chaque chiffre est lu par le parcours de la carte « Si cet actif s'arrête » de chaque actif, appliqué à tout le périmètre."
+
 msgid "Every finding in this scenario's blast radius is set aside or no longer reported."
 msgstr "Tous les findings dans le rayon d'impact de ce scénario sont mis de côté ou ne sont plus signalés."
 
@@ -5833,6 +5870,9 @@ msgstr "Exposée"
 
 msgid "Exposed assets"
 msgstr "Actifs exposés"
+
+msgid "Exposed requirements"
+msgstr "Exigences exposées"
 
 msgid "Exposure"
 msgstr "Exposition"
@@ -6756,6 +6796,9 @@ msgstr "Identité"
 
 msgid "Identity security posture management"
 msgstr "Gestion de la posture de sécurité des identités"
+
+msgid "If {asset} stops"
+msgstr "Si {asset} s'arrête"
 
 msgid "If it stops"
 msgstr "S'il s'arrête"
@@ -8339,6 +8382,9 @@ msgstr "Aucun actif n'est encore mappé."
 msgid "No asset matches."
 msgstr "Aucun actif ne correspond."
 
+msgid "No asset stops two very high primary assets or more."
+msgstr "Aucun actif n'arrête deux actifs primaires très élevés ou plus."
+
 msgid "No asset with active findings."
 msgstr "Aucun actif avec des findings actifs."
 
@@ -8497,6 +8543,9 @@ msgstr "Aucune dépendance déclarée pour {supportingAssetName}."
 
 msgid "No dependency is declared for the primary assets of this scenario."
 msgstr "Aucune dépendance déclarée pour les actifs primaires de ce scénario."
+
+msgid "No dependency loop between primary assets."
+msgstr "Aucune boucle de dépendance entre actifs primaires."
 
 msgid "No dependency rules yet"
 msgstr "Aucune règle de dépendance pour l'instant"
@@ -8738,8 +8787,14 @@ msgstr "Aucun actif primaire"
 msgid "No primary asset depends on this one."
 msgstr "Aucun actif primaire ne dépend de celui-ci."
 
+msgid "No primary asset has a very high overall level."
+msgstr "Aucun actif primaire n'a un niveau global très élevé."
+
 msgid "No primary asset matches."
 msgstr "Aucun actif primaire ne correspond."
+
+msgid "No primary asset."
+msgstr "Aucun actif primaire."
 
 msgid "No primary assets found"
 msgstr "Aucun actif primaire trouvé"
@@ -8773,6 +8828,9 @@ msgstr "Aucune menace pertinente identifiée pour le moment."
 
 msgid "No requirement covers this asset or the assets depending on it."
 msgstr "Aucune exigence ne couvre cet actif ni les actifs qui en dépendent."
+
+msgid "No requirement is broken by a scenario or at stake through a very high primary asset."
+msgstr "Aucune exigence n'est enfreinte par un scénario ni en jeu par un actif primaire très élevé."
 
 msgid "No requirement matches the search."
 msgstr "Aucune exigence ne correspond à la recherche."
@@ -8920,6 +8978,9 @@ msgstr "Aucun actif support ne soutient {primaryAssetName}."
 
 msgid "No supporting asset supports the primary assets of this scenario."
 msgstr "Aucun actif support ne soutient les actifs primaires de ce scénario."
+
+msgid "No supporting asset."
+msgstr "Aucun actif support."
 
 msgid "No tags found"
 msgstr "Aucun tag trouvé"
@@ -10361,6 +10422,9 @@ msgstr "Actifs primaires"
 msgid "Primary assets · {count}"
 msgstr "Actifs primaires · {count}"
 
+msgid "Primary assets an outage stops while the stopped asset also relies on them, counted on each outage card."
+msgstr "Les actifs primaires qu'une panne arrête alors que l'actif arrêté en dépend aussi, comptés sur la carte « Si cet actif s'arrête » de chaque actif."
+
 msgid "Primary assets hit"
 msgstr "Actifs primaires touchés"
 
@@ -11061,6 +11125,9 @@ msgstr "Réinitialiser au profil global"
 
 msgid "Reset to the shipped techniques"
 msgstr "Réinitialiser sur les techniques livrées"
+
+msgid "Resilience"
+msgstr "Résilience"
 
 msgid "resistance"
 msgstr "résistance"
@@ -11764,6 +11831,8 @@ msgstr "Familles de plateformes de sécurité"
 
 msgid "See all assessments"
 msgstr "Voir toutes les évaluations"
+msgid "See all"
+msgstr "Tout voir"
 
 msgid "See all assets"
 msgstr "Voir tous les actifs"
@@ -11842,6 +11911,12 @@ msgstr "Voir les évaluations"
 
 msgid "See it in the threat event frequency"
 msgstr "Voir dans la fréquence des événements de menace"
+
+msgid "See primary assets"
+msgstr "Voir les actifs primaires"
+
+msgid "See requirements"
+msgstr "Voir les exigences"
 
 msgid "See the documentation"
 msgstr "Voir la documentation"
@@ -12326,6 +12401,9 @@ msgstr "Simulateur"
 msgid "single"
 msgstr "unique"
 
+msgid "Single points of failure"
+msgstr "Points uniques de défaillance"
+
 msgid "Single-page app"
 msgstr "Application monopage"
 
@@ -12572,6 +12650,12 @@ msgstr "Import STIX"
 
 msgid "Stopped in OpenCTI"
 msgstr "Arrêté dans OpenCTI"
+
+msgid "Stops {stops} ({strong} critical)"
+msgstr "Arrête {stops} ({strong} critiques)"
+
+msgid "Stops {strong}, {critical} very high"
+msgstr "Arrête {strong}, dont {critical} très élevés"
 
 msgid "Storage"
 msgstr "Stockage"
@@ -13163,6 +13247,9 @@ msgstr "Les actifs du périmètre par catégorie, la plus grande d'abord, chaque
 msgid "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 msgstr "Les actifs que la liste des actifs affiche sur le même périmètre, sous la catégorie et la sous-catégorie qu'elle leur donne. Les actifs encore à classer sont comptés à part."
 
+msgid "The assets whose outage alone stops two very high primary assets or more through Critical or Important links."
+msgstr "Les actifs dont la panne arrête à elle seule deux actifs primaires très élevés ou plus par des liens critiques ou importants."
+
 msgid "The assumed activity age must be a whole number of days."
 msgstr "L'âge supposé de l'activité doit être un nombre entier de jours."
 
@@ -13269,6 +13356,9 @@ msgstr "les contrôles maintenus, comparés à leur absence"
 msgid "The controls that detect it are ranked and credited the same way."
 msgstr "Les contrôles qui la détectent sont classés et crédités de la même façon."
 
+msgid "The count is the primary assets that stop with each one, at any distance, loops included, as its outage card reads them; in brackets those it stops through Critical or Important links alone."
+msgstr "Le compte est celui des actifs primaires qui s'arrêtent avec chacun, à toute distance, boucles comprises, comme sa carte « Si cet actif s'arrête » les lit ; entre parenthèses ceux qu'il arrête par des liens critiques ou importants seulement."
+
 msgid "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 msgstr "Criticité à laquelle équivaut un actif qui n'en déclare aucune : dans le score du finding, et dans la simulation, pour pondérer les actifs que l'attaquant traverse."
 
@@ -13367,6 +13457,8 @@ msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas
 
 msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
 msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, jamais testée ici. Non tenue : testée, tenue par aucun, sans vulnérabilité. Non évaluée : aucun de ces cas."
+msgid "The first figure counts the primary assets the outage stops through Critical or Important links, and a supporting asset's counts those it supports directly too. The second is how many of them have a very high overall level, which ranks the list."
+msgstr "Le premier chiffre compte les actifs primaires que la panne arrête par des liens critiques ou importants, et celui d'un actif support compte aussi ceux qu'il soutient directement. Le second dit combien d'entre eux ont un niveau global très élevé, ce qui classe la liste."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "La première prise par un worker, pas la mise en file."
@@ -13433,6 +13525,9 @@ msgstr "La dernière simulation n'a conservé aucune distribution des pertes ann
 
 msgid "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 msgstr "La ligne est la valeur attendue à chaque date échantillonnée : la moyenne de la simulation la plus récente de chaque scénario à cette date, additionnée. Elle est plate entre deux simulations plutôt qu'interpolée. La zone grisée à droite est réservée aux projections."
+
+msgid "The links between primary assets that close the most dependency loops, which often mark a link declared the wrong way."
+msgstr "Les liens entre actifs primaires qui referment le plus de boucles de dépendance, souvent le signe d'un lien déclaré à l'envers."
 
 msgid "The links this rule wrote are removed. Links a person made stay."
 msgstr "Les liens écrits par cette règle sont retirés. Les liens créés par une personne restent."
@@ -13599,8 +13694,17 @@ msgstr "La pratique est mise en œuvre au cas par cas et dépend des personnes."
 msgid "The practice is repeated in places and partly documented."
 msgstr "La pratique est reproduite par endroits et en partie documentée."
 
+msgid "The primary and supporting assets whose outage alone stops two very high primary assets or more, those stopping the most first."
+msgstr "Les actifs primaires et support dont la panne arrête à elle seule deux actifs primaires très élevés ou plus, ceux qui en arrêtent le plus d'abord."
+
 msgid "The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through Critical or Important links alone. A high count marks a point of failure."
 msgstr "Les actifs primaires qui s'arrêtent avec celui-ci, à toute distance, boucles comprises, et entre parenthèses ceux qu'il arrête par des liens critiques ou importants seulement. Un compte élevé signale un point de défaillance."
+
+msgid "The primary assets whose overall level is very high, and what their outage stops."
+msgstr "Les actifs primaires de niveau global très élevé, et ce que leur panne arrête."
+
+msgid "The primary assets whose overall level, the highest of their security needs, is very high."
+msgstr "Les actifs primaires dont le niveau global, le plus haut de leurs besoins de sécurité, est très élevé."
 
 msgid "The probability of at least one loss event in the year, across the scope's scenarios."
 msgstr "La probabilité d'au moins un événement de perte dans l'année, sur l'ensemble des scénarios du périmètre."
@@ -13638,6 +13742,12 @@ msgstr "L'enregistrement déclare ce composant affecté sans nommer de version p
 
 msgid "The registration answer cannot be read."
 msgstr "La réponse à l'enregistrement est illisible."
+
+msgid "The requirements a scenario breaks, and those at stake when a very high primary asset stops."
+msgstr "Les exigences qu'un scénario enfreint, et celles en jeu quand un actif primaire très élevé s'arrête."
+
+msgid "The requirements a scenario of the scope already breaks, then those an outage of a very high primary asset puts at stake."
+msgstr "Les exigences qu'un scénario du périmètre enfreint déjà, puis celles que la panne d'un actif primaire très élevé met en jeu."
 
 msgid "The return of the build work alone, across scopes: the loss it avoided minus what it cost, divided by what it cost. Both are summed over the latest review of each scope that priced and paid for its build work, then divided. The run spending is left out: its return is measured against removing every existing control."
 msgstr "Le retour des travaux seuls, tous périmètres confondus : la perte qu'ils ont évitée moins ce qu'ils ont coûté, divisée par ce qu'ils ont coûté. On additionne les deux sur le dernier bilan de chaque périmètre ayant chiffré et payé des travaux, puis on fait le rapport. Le fonctionnement est exclu : son retour se mesure contre la suppression de tous les contrôles existants."
@@ -14659,6 +14769,9 @@ msgstr "Les TTP n'ont pas pu être chargées."
 msgid "Turns annual revenue into a daily rate."
 msgstr "Convertit le chiffre d'affaires annuel en taux journalier."
 
+msgid "Two assets depending on each other make two loops, one on each one's outage card."
+msgstr "Deux actifs qui dépendent l'un de l'autre font deux boucles, une sur la carte « Si cet actif s'arrête » de chacun."
+
 msgid "Two runs of the same scenario over different estates answer two different questions, and the figures are not comparable."
 msgstr "Deux simulations du même scénario sur des parcs différents répondent à deux questions différentes : les chiffres ne sont pas comparables."
 
@@ -14984,6 +15097,9 @@ msgstr "très élevé"
 msgid "Very High"
 msgstr "Très élevé"
 
+msgid "Very high primary assets"
+msgstr "Actifs primaires très élevés"
+
 msgid "via"
 msgstr "via"
 
@@ -15193,6 +15309,9 @@ msgstr "Quelle part de chaque tranche du parc porte au moins un finding ouvert."
 
 msgid "What stays intact"
 msgstr "Ce qui reste intact"
+
+msgid "What stops when an asset of the scope stops, and the obligations exposed, from the dependencies declared between its assets."
+msgstr "Ce qui s'arrête quand un actif du périmètre s'arrête, et les obligations exposées, d'après les dépendances déclarées entre ses actifs."
 
 msgid "What stops, how fast it hurts, and how long it takes to come back."
 msgstr "Ce qui s'arrête, à quelle vitesse cela fait mal, et combien de temps il faut pour revenir."

@@ -262,6 +262,10 @@ msgstr "{0, plural, one {# unowned} other {# unowned}}"
 msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 msgstr "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 
+#. placeholder {0}: requirement.scenarios.length
+msgid "{0, plural, one {Broken by # scenario} other {Broken by # scenarios}}"
+msgstr "{0, plural, one {Broken by # scenario} other {Broken by # scenarios}}"
+
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
@@ -443,6 +447,9 @@ msgstr "{band}, given by the assigned user"
 
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
+
+msgid "{brokenCount, plural, one {# broken by a scenario} other {# broken by a scenario}}"
+msgstr "{brokenCount, plural, one {# broken by a scenario} other {# broken by a scenario}}"
 
 msgid "{brokenCount, plural, one {# broken} other {# broken}}"
 msgstr "{brokenCount, plural, one {# broken} other {# broken}}"
@@ -988,6 +995,9 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
 
+msgid "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
+msgstr "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
+
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
 msgstr "{low} employees or more"
@@ -1282,6 +1292,12 @@ msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your ri
 
 msgid "{primaryAssetName} depends on nothing declared."
 msgstr "{primaryAssetName} depends on nothing declared."
+
+msgid "{primaryCount, plural, one {Of # primary asset} other {Of # primary assets}}"
+msgstr "{primaryCount, plural, one {Of # primary asset} other {Of # primary assets}}"
+
+msgid "{primaryPointCount} primary, {supportingPointCount} supporting"
+msgstr "{primaryPointCount} primary, {supportingPointCount} supporting"
 
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
@@ -1949,6 +1965,9 @@ msgstr "A dash means the scenario carries no current figure, not that its exposu
 msgid "a deleted user"
 msgstr "a deleted user"
 
+msgid "A dependency loop brings back assets the stopped one relies on: they are counted as stopped, as the outage cards count them."
+msgstr "A dependency loop brings back assets the stopped one relies on: they are counted as stopped, as the outage cards count them."
+
 msgid "A desire to assert superiority over someone or something else."
 msgstr "A desire to assert superiority over someone or something else."
 
@@ -1994,6 +2013,9 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 
+msgid "A loop is a primary asset an outage stops while the stopped asset also relies on it. Each loop is closed by its weakest link, and a link counts the loops it closes over every primary asset's outage card."
+msgstr "A loop is a primary asset an outage stops while the stopped asset also relies on it. Each loop is closed by its weakest link, and a link counts the loops it closes over every primary asset's outage card."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 
@@ -2032,6 +2054,9 @@ msgstr "A platform administrator enables OpenAEV for this tenant: set the variab
 
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
+
+msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
+msgstr "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "A restore time that has never been tested is not evidence. A blank is treated as tested."
@@ -3104,6 +3129,9 @@ msgstr "At most {max} characters"
 
 msgid "At most ten years"
 msgstr "At most ten years"
+
+msgid "At stake is not broken: no breach is computed along the chain."
+msgstr "At stake is not broken: no breach is computed along the chain."
 
 msgid "At the fiscal year end"
 msgstr "At the fiscal year end"
@@ -4957,6 +4985,12 @@ msgstr "Dependency deleted successfully."
 msgid "Dependency graph"
 msgstr "Dependency graph"
 
+msgid "Dependency loops"
+msgstr "Dependency loops"
+
+msgid "Dependency loops to review"
+msgstr "Dependency loops to review"
+
 msgid "Dependency Resource Types"
 msgstr "Dependency Resource Types"
 
@@ -5659,6 +5693,9 @@ msgstr "Every day at {time} ({timeZone})"
 msgid "Every error this run recorded, one row per failed attempt."
 msgstr "Every error this run recorded, one row per failed attempt."
 
+msgid "Every figure is read by the walk of the outage card of each asset, run over the whole scope."
+msgstr "Every figure is read by the walk of the outage card of each asset, run over the whole scope."
+
 msgid "Every finding in this scenario's blast radius is set aside or no longer reported."
 msgstr "Every finding in this scenario's blast radius is set aside or no longer reported."
 
@@ -5833,6 +5870,9 @@ msgstr "Exposed"
 
 msgid "Exposed assets"
 msgstr "Exposed assets"
+
+msgid "Exposed requirements"
+msgstr "Exposed requirements"
 
 msgid "Exposure"
 msgstr "Exposure"
@@ -6756,6 +6796,9 @@ msgstr "Identity"
 
 msgid "Identity security posture management"
 msgstr "Identity security posture management"
+
+msgid "If {asset} stops"
+msgstr "If {asset} stops"
 
 msgid "If it stops"
 msgstr "If it stops"
@@ -8339,6 +8382,9 @@ msgstr "No asset is mapped yet."
 msgid "No asset matches."
 msgstr "No asset matches."
 
+msgid "No asset stops two very high primary assets or more."
+msgstr "No asset stops two very high primary assets or more."
+
 msgid "No asset with active findings."
 msgstr "No asset with active findings."
 
@@ -8497,6 +8543,9 @@ msgstr "No dependency is declared for {supportingAssetName}."
 
 msgid "No dependency is declared for the primary assets of this scenario."
 msgstr "No dependency is declared for the primary assets of this scenario."
+
+msgid "No dependency loop between primary assets."
+msgstr "No dependency loop between primary assets."
 
 msgid "No dependency rules yet"
 msgstr "No dependency rules yet"
@@ -8738,8 +8787,14 @@ msgstr "No primary asset"
 msgid "No primary asset depends on this one."
 msgstr "No primary asset depends on this one."
 
+msgid "No primary asset has a very high overall level."
+msgstr "No primary asset has a very high overall level."
+
 msgid "No primary asset matches."
 msgstr "No primary asset matches."
+
+msgid "No primary asset."
+msgstr "No primary asset."
 
 msgid "No primary assets found"
 msgstr "No primary assets found"
@@ -8773,6 +8828,9 @@ msgstr "No relevant threats identified yet."
 
 msgid "No requirement covers this asset or the assets depending on it."
 msgstr "No requirement covers this asset or the assets depending on it."
+
+msgid "No requirement is broken by a scenario or at stake through a very high primary asset."
+msgstr "No requirement is broken by a scenario or at stake through a very high primary asset."
 
 msgid "No requirement matches the search."
 msgstr "No requirement matches the search."
@@ -8920,6 +8978,9 @@ msgstr "No supporting asset supports {primaryAssetName}."
 
 msgid "No supporting asset supports the primary assets of this scenario."
 msgstr "No supporting asset supports the primary assets of this scenario."
+
+msgid "No supporting asset."
+msgstr "No supporting asset."
 
 msgid "No tags found"
 msgstr "No tags found"
@@ -10361,6 +10422,9 @@ msgstr "Primary Assets"
 msgid "Primary assets · {count}"
 msgstr "Primary assets · {count}"
 
+msgid "Primary assets an outage stops while the stopped asset also relies on them, counted on each outage card."
+msgstr "Primary assets an outage stops while the stopped asset also relies on them, counted on each outage card."
+
 msgid "Primary assets hit"
 msgstr "Primary assets hit"
 
@@ -11061,6 +11125,9 @@ msgstr "Reset to global"
 
 msgid "Reset to the shipped techniques"
 msgstr "Reset to the shipped techniques"
+
+msgid "Resilience"
+msgstr "Resilience"
 
 msgid "resistance"
 msgstr "resistance"
@@ -11764,6 +11831,8 @@ msgstr "Security platform families"
 
 msgid "See all assessments"
 msgstr "See all assessments"
+msgid "See all"
+msgstr "See all"
 
 msgid "See all assets"
 msgstr "See all assets"
@@ -11842,6 +11911,12 @@ msgstr "See assessments"
 
 msgid "See it in the threat event frequency"
 msgstr "See it in the threat event frequency"
+
+msgid "See primary assets"
+msgstr "See primary assets"
+
+msgid "See requirements"
+msgstr "See requirements"
 
 msgid "See the documentation"
 msgstr "See the documentation"
@@ -12326,6 +12401,9 @@ msgstr "Simulator"
 msgid "single"
 msgstr "single"
 
+msgid "Single points of failure"
+msgstr "Single points of failure"
+
 msgid "Single-page app"
 msgstr "Single-page app"
 
@@ -12572,6 +12650,12 @@ msgstr "STIX import"
 
 msgid "Stopped in OpenCTI"
 msgstr "Stopped in OpenCTI"
+
+msgid "Stops {stops} ({strong} critical)"
+msgstr "Stops {stops} ({strong} critical)"
+
+msgid "Stops {strong}, {critical} very high"
+msgstr "Stops {strong}, {critical} very high"
 
 msgid "Storage"
 msgstr "Storage"
@@ -13163,6 +13247,9 @@ msgstr "The assets of the scope per category, largest first, each bar cut into i
 msgid "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 msgstr "The assets the assets list shows on the same scope, under the category and subcategory it shows them in. The assets still to classify are counted apart."
 
+msgid "The assets whose outage alone stops two very high primary assets or more through Critical or Important links."
+msgstr "The assets whose outage alone stops two very high primary assets or more through Critical or Important links."
+
 msgid "The assumed activity age must be a whole number of days."
 msgstr "The assumed activity age must be a whole number of days."
 
@@ -13269,6 +13356,9 @@ msgstr "the controls kept running, against their absence"
 msgid "The controls that detect it are ranked and credited the same way."
 msgstr "The controls that detect it are ranked and credited the same way."
 
+msgid "The count is the primary assets that stop with each one, at any distance, loops included, as its outage card reads them; in brackets those it stops through Critical or Important links alone."
+msgstr "The count is the primary assets that stop with each one, at any distance, loops included, as its outage card reads them; in brackets those it stops through Critical or Important links alone."
+
 msgid "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 msgstr "The criticality an asset that declares none counts as: in the finding score, and in the simulation, to weigh the assets the attacker moves through."
 
@@ -13367,6 +13457,8 @@ msgstr "The findings for this scenario are unavailable, so this is not a clean s
 
 msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
 msgstr "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
+msgid "The first figure counts the primary assets the outage stops through Critical or Important links, and a supporting asset's counts those it supports directly too. The second is how many of them have a very high overall level, which ranks the list."
+msgstr "The first figure counts the primary assets the outage stops through Critical or Important links, and a supporting asset's counts those it supports directly too. The second is how many of them have a very high overall level, which ranks the list."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."
@@ -13433,6 +13525,9 @@ msgstr "The latest simulation kept no annual loss distribution, so there is no c
 
 msgid "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 msgstr "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
+
+msgid "The links between primary assets that close the most dependency loops, which often mark a link declared the wrong way."
+msgstr "The links between primary assets that close the most dependency loops, which often mark a link declared the wrong way."
 
 msgid "The links this rule wrote are removed. Links a person made stay."
 msgstr "The links this rule wrote are removed. Links a person made stay."
@@ -13599,8 +13694,17 @@ msgstr "The practice is performed ad hoc and depends on individuals."
 msgid "The practice is repeated in places and partly documented."
 msgstr "The practice is repeated in places and partly documented."
 
+msgid "The primary and supporting assets whose outage alone stops two very high primary assets or more, those stopping the most first."
+msgstr "The primary and supporting assets whose outage alone stops two very high primary assets or more, those stopping the most first."
+
 msgid "The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through Critical or Important links alone. A high count marks a point of failure."
 msgstr "The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through Critical or Important links alone. A high count marks a point of failure."
+
+msgid "The primary assets whose overall level is very high, and what their outage stops."
+msgstr "The primary assets whose overall level is very high, and what their outage stops."
+
+msgid "The primary assets whose overall level, the highest of their security needs, is very high."
+msgstr "The primary assets whose overall level, the highest of their security needs, is very high."
 
 msgid "The probability of at least one loss event in the year, across the scope's scenarios."
 msgstr "The probability of at least one loss event in the year, across the scope's scenarios."
@@ -13638,6 +13742,12 @@ msgstr "The record names this component as affected without naming a version tha
 
 msgid "The registration answer cannot be read."
 msgstr "The registration answer cannot be read."
+
+msgid "The requirements a scenario breaks, and those at stake when a very high primary asset stops."
+msgstr "The requirements a scenario breaks, and those at stake when a very high primary asset stops."
+
+msgid "The requirements a scenario of the scope already breaks, then those an outage of a very high primary asset puts at stake."
+msgstr "The requirements a scenario of the scope already breaks, then those an outage of a very high primary asset puts at stake."
 
 msgid "The return of the build work alone, across scopes: the loss it avoided minus what it cost, divided by what it cost. Both are summed over the latest review of each scope that priced and paid for its build work, then divided. The run spending is left out: its return is measured against removing every existing control."
 msgstr "The return of the build work alone, across scopes: the loss it avoided minus what it cost, divided by what it cost. Both are summed over the latest review of each scope that priced and paid for its build work, then divided. The run spending is left out: its return is measured against removing every existing control."
@@ -14659,6 +14769,9 @@ msgstr "TTPs could not be loaded."
 msgid "Turns annual revenue into a daily rate."
 msgstr "Turns annual revenue into a daily rate."
 
+msgid "Two assets depending on each other make two loops, one on each one's outage card."
+msgstr "Two assets depending on each other make two loops, one on each one's outage card."
+
 msgid "Two runs of the same scenario over different estates answer two different questions, and the figures are not comparable."
 msgstr "Two runs of the same scenario over different estates answer two different questions, and the figures are not comparable."
 
@@ -14984,6 +15097,9 @@ msgstr "very high"
 msgid "Very High"
 msgstr "Very High"
 
+msgid "Very high primary assets"
+msgstr "Very high primary assets"
+
 msgid "via"
 msgstr "via"
 
@@ -15193,6 +15309,9 @@ msgstr "What share of each slice of the estate carries at least one open finding
 
 msgid "What stays intact"
 msgstr "What stays intact"
+
+msgid "What stops when an asset of the scope stops, and the obligations exposed, from the dependencies declared between its assets."
+msgstr "What stops when an asset of the scope stops, and the obligations exposed, from the dependencies declared between its assets."
 
 msgid "What stops, how fast it hurts, and how long it takes to come back."
 msgstr "What stops, how fast it hurts, and how long it takes to come back."
