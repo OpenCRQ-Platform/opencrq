@@ -320,7 +320,7 @@ describe('ColumnGraph', () => {
     { view: 'framed for the panel alone', zoomFirst: false, refits: 1 },
     { view: 'zoomed by the reader since', zoomFirst: true, refits: 0 },
   ])('fits the drawing to the whole canvas again when the panel inset goes, a view $view', ({ zoomFirst, refits }) => {
-    const zoomToFit = vi.spyOn(graph.handle, 'zoomToFit');
+    const centerAt = vi.spyOn(graph.handle, 'centerAt');
     const graphWith = (rightInset: number) => (
       <ColumnGraph
         nodes={NODES}
@@ -348,8 +348,8 @@ describe('ColumnGraph', () => {
 
     rerender(graphWith(0));
 
-    expect(zoomToFit).toHaveBeenCalledTimes(refits);
-    zoomToFit.mockRestore();
+    expect(centerAt).toHaveBeenCalledTimes(refits);
+    centerAt.mockRestore();
   });
 
   describe('context menu', () => {
@@ -405,15 +405,15 @@ describe('ColumnGraph', () => {
     });
 
     it('opens the graph menu on the background, recentring the graph', () => {
-      const zoomToFit = vi.spyOn(graph.handle, 'zoomToFit');
+      const centerAt = vi.spyOn(graph.handle, 'centerAt');
       renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
 
       rightClick(canvasOf(), { clientX: 500, clientY: -400 });
       expect(screen.getByRole('menuitem', { name: /Release the pinned nodes/ }).getAttribute('aria-disabled')).toBe('true');
       fireEvent.click(screen.getByRole('menuitem', { name: 'Recentre the graph' }));
 
-      expect(zoomToFit).toHaveBeenCalled();
-      zoomToFit.mockRestore();
+      expect(centerAt).toHaveBeenCalled();
+      centerAt.mockRestore();
     });
 
     it('pins a node of a free layout, unpins it, and releases every pinned node from the graph menu', () => {

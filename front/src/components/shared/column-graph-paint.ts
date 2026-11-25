@@ -24,7 +24,7 @@ export const MIN_ZOOM = 0.3;
 const LABEL_PILL_PADDING = 5;
 const LABEL_PILL_HEIGHT = 16;
 /** A name longer than this is cut: the whole of it is one click away. */
-const MAX_LABEL_WIDTH = 150;
+export const MAX_LABEL_WIDTH = 150;
 export const HALO_GAP = 6;
 export const HALO_WIDTH = 4;
 /** Read against the card behind it, like the tint, which is why it is not one value. */

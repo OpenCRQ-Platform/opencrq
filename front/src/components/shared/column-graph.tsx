@@ -6,12 +6,14 @@ import type { KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
+import type { Frame, ScreenRect } from './column-graph-framing';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { Footprint, Home } from './column-graph-forces';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
+import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import { MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { GapIcon } from '../ui/gap-icon';
 import { setGraphLeftToRight, useGraphLeftToRight } from './graph-left-to-right';
@@ -81,10 +83,8 @@ const COLUMN_SPACING_PASSES = 12;
 const FIRST_FRAME_SPACING_PASSES = 200;
 /** How many frames the view is framed and the columns spread, before it is left to the reader. */
 const FIT_FRAMES = 90;
-/** A change of a free layout plays out over its whole cooldown, about one tick a frame, which the view follows to its end. */
-const FREE_FIT_FRAMES = 300;
-/** Wide enough for the outermost labels, which the fit itself measures nothing of. */
-const FIT_PADDING = 70;
+/** Screen pixels between the outermost name and the room the fit leaves the drawing. */
+const FIT_MARGIN = 16;
 /** A short chain would otherwise be fitted to fill the card, blowing every glyph up. */
 const MAX_FIT_ZOOM = 1.2;
 const ZOOM_STEP = 1.35;
@@ -357,16 +357,19 @@ const keptViews = new Map<string, KeptView>();
 
 const clampZoom = (zoom: number, minZoom: number): number => Math.min(MAX_ZOOM, Math.max(minZoom, zoom));
 
-type Framed = Pick<ForceGraphMethods, 'getGraphBbox' | 'zoom' | 'centerAt'>;
+const applyFrame = (graph: Pick<ForceGraphMethods, 'zoom' | 'centerAt'>, frame: Frame, ms: number): void => {
+  graph.zoom(frame.zoom, ms);
+  graph.centerAt(frame.x, frame.y, ms);
+};
 
-/** Fits the drawing into the canvas short of `inset` on its left, never past the reading scale. */
-const fitClearOf = (graph: Framed, width: number, height: number, inset: number, minZoom: number, ms: number): void => {
-  const box = graph.getGraphBbox();
-  const spanX = Math.max(1, box.x[1] - box.x[0]);
-  const spanY = Math.max(1, box.y[1] - box.y[0]);
-  const zoom = clampZoom(Math.min(MAX_FIT_ZOOM, (width - inset - FIT_PADDING * 2) / spanX, (height - FIT_PADDING * 2) / spanY), minZoom);
-  graph.zoom(zoom, ms);
-  graph.centerAt((box.x[0] + box.x[1]) / 2 - inset / (2 * zoom), (box.y[0] + box.y[1]) / 2, ms);
+/** Where an element laid over the canvas stands, in the canvas's own pixels. */
+const rectWithin = (element: HTMLElement | null, container: HTMLElement): Array<ScreenRect> => {
+  if (element === null) {
+    return [];
+  }
+  const outer = container.getBoundingClientRect();
+  const inner = element.getBoundingClientRect();
+  return [{ left: inner.left - outer.left, top: inner.top - outer.top, right: inner.right - outer.left, bottom: inner.bottom - outer.top }];
 };
 
 const idsSignature = (nodes: ReadonlyArray<ColumnGraphNode>, links: ReadonlyArray<ColumnGraphLink>): string =>
@@ -611,6 +614,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * warm-up at the previous zoom, and every node would visibly jump to its place.
    */
   const [isRevealed, setIsRevealed] = useState(false);
+  /** `isRevealed` for the framing loop, which must not restart when it changes. */
+  const revealedRef = useRef(false);
   const builtSignatureRef = useRef(signature);
   const builtShapeRef = useRef(shape);
   useEffect(() => {
@@ -628,6 +633,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     setHeldCount(heldIds.size);
     setGraphData((previous) => toGraphData(nodes, links, laidOutAgain && !isFree ? [] : previous.nodes, layout, { columnGap, heldIds }));
     if (laidOutAgain && !isFree) {
+      revealedRef.current = false;
       setIsRevealed(false);
     }
   }, [nodes, links, signature, shape, isFree, layout, columnGap]);
@@ -654,6 +660,50 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const pressRef = useRef<Point | null>(null);
   const restoredViewRef = useRef(viewKey === undefined ? undefined : keptViews.get(viewKey));
   const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
+  /**
+   * Raised by any press, wheel or key of the reader's on the canvas, and lowered by each framing that
+   * starts: a framing still running then stops, so the view never moves under the pointer.
+   */
+  const framingStoppedRef = useRef(false);
+  const railRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * The view showing every node whole, its name included, clear of the controls laid over the canvas
+   * and of the insets, with the nodes at `at` where it gives them. Read by the framing loops, which
+   * outlive the render that started them.
+   */
+  const frameRef = useRef<(at?: ReadonlyMap<string, Point>) => Frame | null>(() => null);
+  useEffect(() => {
+    frameRef.current = (at) => {
+      const container = containerRef.current;
+      if (container === null) {
+        return null;
+      }
+      const { width, height } = size;
+      const panels = [
+        ...rectWithin(railRef.current, container),
+        ...rectWithin(toolbarRef.current, container),
+        ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: height }]),
+        ...((rightInset ?? 0) > 0 ? [{ left: width - (rightInset ?? 0), top: 0, right: width, bottom: height }] : []),
+      ];
+      const boxes = graphData.nodes.map((node): Box => {
+        const { x, y } = at?.get(node.id) ?? { x: node.x ?? 0, y: node.y ?? 0 };
+        const box = nodeBox?.(node);
+        const reach = nodeReach(node);
+        // With no box of its caller's, the name is taken as the widest one drawn, under the node.
+        return box === undefined
+          ? { x, y: y + CAPTION_ALLOWANCE / 2, halfWidth: Math.max(reach, MAX_LABEL_WIDTH / 2), halfHeight: reach + CAPTION_ALLOWANCE / 2 }
+          : { x, y, ...box };
+      });
+      return frameBoxes(boxes, size, panels, {
+        padding: FIT_MARGIN,
+        minZoom: lowestZoom,
+        maxZoom: MAX_FIT_ZOOM,
+        boxScale: (zoom) => Math.max(zoom, MIN_TEXT_SCALE),
+      });
+    };
+  });
 
   /**
    * The wheel is driven here rather than left to d3-zoom, which multiplies a delta by ten when Ctrl
@@ -667,6 +717,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     const zoomOnWheel = (event: WheelEvent): void => {
+      framingStoppedRef.current = true;
       if (!event.ctrlKey && !event.metaKey) {
         return;
       }
@@ -687,14 +738,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   }, [lowestZoom]);
 
   /**
-   * Each node's column is pinned and its height left to the forces, whose defaults spread a
-   * column by a few pixels, so siblings land on top of each other. The tuning below runs while the
-   * engine still has cooldown ticks to burn: a `d3ReheatSimulation` would leave that counter where
-   * it was and drive the engine for ever.
-   *
-   * Both the framing and the column spacing run on an animation frame of our own: `onEngineStop` is
-   * one of the props `react-force-graph-2d` does not forward, and a force added through `d3Force`
-   * under a name of ours is initialised and then never called.
+   * Runs while the engine still has cooldown ticks to burn: a `d3ReheatSimulation` would leave that
+   * counter where it was and drive the engine for ever. The measured size is a dependency because the
+   * graph mounts only once measured: without it this runs once, on the render before there is
+   * anything to tune.
    */
   useEffect(() => {
     const graph = graphRef.current;
@@ -713,19 +760,34 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // d3's own default, which a constant set for another reading would otherwise keep.
     const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
     graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : isFree && leftToRight ? COLUMN_LINK_STRENGTH : linkStrength);
+  }, [graphData, size, isFree, hasRings, leftToRight]);
 
+  /**
+   * Each node's column is pinned and its height left to the forces, whose defaults spread a column by
+   * a few pixels, so siblings land on top of each other: the columns are spread here, and the view
+   * framed, on an animation frame of our own, since `onEngineStop` is one of the props
+   * `react-force-graph-2d` does not forward, and a force added through `d3Force` under a name of ours
+   * is initialised and then never called. A free layout is settled before its first frame, so it is
+   * framed once; a later drawing of it is framed by its glide.
+   */
+  useEffect(() => {
+    const dataChanged = framedRef.current.graphData !== graphData;
     // A resize alone leaves the view where the reader put it: only a new drawing or an explicit
     // recentre hands it back to the framing.
-    const reframed = framedRef.current.fitSignal !== fitSignal || (viewKey === undefined && framedRef.current.graphData !== graphData);
+    const reframed = framedRef.current.fitSignal !== fitSignal || (viewKey === undefined && dataChanged);
     framedRef.current = { graphData, fitSignal };
     if (reframed) {
       zoomedByHandRef.current = false;
       viewByHandRef.current = false;
       restoredViewRef.current = undefined;
     }
+    if (isFree && dataChanged && revealedRef.current) {
+      return undefined;
+    }
+    framingStoppedRef.current = false;
     const linkedIds = new Set(graphData.links.flatMap((link) => [link.source, link.target])
       .map((end) => (typeof end === 'string' ? end : end.id)));
-    const framesToFollow = isFree ? FREE_FIT_FRAMES : FIT_FRAMES;
+    const framesToFollow = isFree ? 1 : FIT_FRAMES;
     let framesLeft = framesToFollow;
     let frame = 0;
     const follow = (): void => {
@@ -753,17 +815,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         current.zoom(restored.zoom, 0);
         current.centerAt(restored.centre.x, restored.centre.y, 0);
       }
-      if (!zoomedByHandRef.current) {
-        if (current !== undefined && controlsInset !== undefined) {
-          fitClearOf(current, size.width, size.height, controlsInset, lowestZoom, 0);
-        } else {
-          current?.zoomToFit(0, FIT_PADDING);
-          if (current !== undefined && current.zoom() > MAX_FIT_ZOOM) {
-            current.zoom(MAX_FIT_ZOOM);
-          }
-        }
+      const fitted = zoomedByHandRef.current || framingStoppedRef.current ? null : frameRef.current();
+      if (current !== undefined && fitted !== null) {
+        applyFrame(current, fitted, 0);
       }
       if (isFirstFrame) {
+        revealedRef.current = true;
         setIsRevealed(true);
       }
       framesLeft -= 1;
@@ -771,9 +828,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-    // The measured size is a dependency because the graph mounts only once measured: without it this
-    // runs once, on the render before there is anything to tune.
-  }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom, viewKey, isFree, hasRings, leftToRight]);
+  }, [graphData, fitSignal, size, columnGap, viewKey, isFree]);
 
   /** The nodes a glide holds on its way, which it hands back to the forces once over. */
   const glideRef = useRef<{ frame: number, nodes: ReadonlyArray<PlacedNode<N>>, pinned: ReadonlySet<string> }>({ frame: 0, nodes: [], pinned: new Set() });
@@ -791,7 +846,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * Moves every node the reader did not drop from `from` to where the forces bring it to rest, which
    * `settle` works out first. Each node is held on its way, or the engine, which a new shape restarts,
    * would pull it off. A new shape reaches the engine after the commit, so the forces are ticked only
-   * once every node carries the velocity the engine gives the nodes it takes in.
+   * once every node carries the velocity the engine gives the nodes it takes in. The view glides along
+   * to the frame of the settled drawing, unless the reader made a view of their own.
    */
   const glide = (glided: ReadonlyArray<PlacedNode<N>>, from: ReadonlyMap<string, Point>): void => {
     stopGlide();
@@ -829,6 +885,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           holdAt(node, from.get(node.id));
         }
       }
+      const view: Frame = { zoom: graph.zoom(), ...graph.centerAt() };
+      const framed = viewByHandRef.current ? null : frameRef.current(targets);
+      framingStoppedRef.current = false;
       const duration = prefersReducedMotion() ? 0 : GLIDE_MS;
       const startedAt = performance.now();
       const step = (): void => {
@@ -840,6 +899,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             const start = from.get(node.id) ?? target;
             holdAt(node, { x: mix(start.x, target.x, eased), y: mix(start.y, target.y, eased) });
           }
+        }
+        if (framed !== null && !framingStoppedRef.current) {
+          applyFrame(graph, { zoom: mix(view.zoom, framed.zoom, eased), x: mix(view.x, framed.x, eased), y: mix(view.y, framed.y, eased) }, 0);
         }
         if (progress < 1) {
           glideRef.current.frame = requestAnimationFrame(step);
@@ -922,10 +984,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
-    if (controlsInset !== undefined) {
-      fitClearOf(graph, size.width, size.height, controlsInset, lowestZoom, ms);
-    } else {
-      graph.zoomToFit(ms, FIT_PADDING);
+    const framed = frameRef.current();
+    if (framed !== null) {
+      applyFrame(graph, framed, ms);
     }
   };
 
@@ -1427,12 +1488,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onContextMenu={openMenuOnCanvas}
         onPointerMove={pointAt}
         onPointerLeave={leaveCard}
+        onKeyDownCapture={() => {
+          framingStoppedRef.current = true;
+        }}
         // Captured, because d3-zoom stops the propagation of the press that starts a pan: the
         // framing loop would otherwise pull the view back under the reader's hand every frame.
         onPointerDownCapture={(event) => {
           if (event.target instanceof Element && event.target.closest('[data-column-graph-card]') !== null) {
             return;
           }
+          framingStoppedRef.current = true;
           pressingRef.current = true;
           closeCard();
           if (event.button === 2) {
@@ -1576,6 +1641,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         </Menu>
         {isFree && (
           <div
+            ref={toolbarRef}
             className="absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow-sm"
             onClick={(event) => event.stopPropagation()}
             onPointerMove={(event) => event.stopPropagation()}
@@ -1594,6 +1660,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           </div>
         )}
         <div
+          ref={railRef}
           className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-1 shadow-sm"
           onClick={(event) => event.stopPropagation()}
           onPointerMove={(event) => event.stopPropagation()}
