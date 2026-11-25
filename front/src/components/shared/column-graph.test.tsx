@@ -24,7 +24,10 @@ const graph = vi.hoisted(() => ({
   },
 }));
 
-/** Stands in for the simulation: every node settles where its pins put it, at a zoom of one with the origin at the canvas corner. */
+/**
+ * Stands in for the simulation: every node settles where its pins put it, a free one where it starts,
+ * at a zoom of one with the origin at the canvas corner.
+ */
 vi.mock('react-force-graph-2d', async () => {
   const { useEffect } = await import('react');
   interface Props {
@@ -39,7 +42,7 @@ vi.mock('react-force-graph-2d', async () => {
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
-        Object.assign(node, { x: node.fx ?? 0, y: node.fy ?? 0 });
+        Object.assign(node, { x: node.fx ?? node.x ?? 0, y: node.fy ?? node.y ?? 0 });
       }
       ref(graph.handle);
     }, [ref, graphData]);
@@ -48,7 +51,7 @@ vi.mock('react-force-graph-2d', async () => {
   return { default: FakeForceGraph };
 });
 
-const { ColumnGraph } = await import('./column-graph');
+const { ColumnGraph, toGraphData } = await import('./column-graph');
 
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class {
@@ -213,9 +216,74 @@ describe('ColumnGraph', () => {
     expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
   });
 
+  it.each([
+    { view: 'framed for the panel alone', zoomFirst: false, refits: 1 },
+    { view: 'zoomed by the reader since', zoomFirst: true, refits: 0 },
+  ])('fits the drawing to the whole canvas again when the panel inset goes, a view $view', ({ zoomFirst, refits }) => {
+    const zoomToFit = vi.spyOn(graph.handle, 'zoomToFit');
+    const graphWith = (rightInset: number) => (
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        rightInset={rightInset}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+      />
+    );
+    const { rerender } = render(graphWith(336));
+    if (zoomFirst) {
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    }
+
+    rerender(graphWith(0));
+
+    expect(zoomToFit).toHaveBeenCalledTimes(refits);
+    zoomToFit.mockRestore();
+  });
+
   it('carries the text equivalent the caller gives', () => {
     renderGraph();
 
     expect(screen.getByRole('list', { name: 'Graph' }).textContent).toBe('Said in words');
+  });
+});
+
+describe('toGraphData', () => {
+  const settled = [
+    { id: 'kept', level: 0, pinnedY: 0, x: 40, y: 50 },
+    { id: 'held', level: 0, x: 70, y: 80, fx: 70, fy: 80 },
+  ];
+
+  it('keeps each node of a free layout that stays where it is drawn, even with a new home, and starts a new one at its home', () => {
+    const data = toGraphData(
+      [
+        { id: 'kept', level: 0, pinnedY: 300 },
+        { id: 'held', level: 0 },
+        { id: 'pinned', level: 1, pinnedX: 5, pinnedY: 6 },
+        { id: 'columned', level: 1 },
+      ],
+      [],
+      settled,
+      'free',
+      { columnGap: 100, heldIds: new Set(['held']) },
+    );
+
+    expect(data.nodes.map((node) => [node.id, node.x, node.y, node.fx, node.fy])).toEqual([
+      ['kept', 40, 50, undefined, undefined],
+      ['held', 70, 80, 70, 80],
+      ['pinned', 5, 6, undefined, undefined],
+      ['columned', 130, 50, undefined, undefined],
+    ]);
   });
 });

@@ -24,7 +24,10 @@ const LINK_DISTANCE = 90;
  */
 const WARMUP_TICKS = 160;
 const COOLDOWN_TICKS = 40;
-/** A free layout settles before its first paint too, and stops on the cooling factor rather than a tick count. */
+/**
+ * A free layout settles before its first paint too, and stops on the cooling factor rather than a
+ * tick count. A later change is not warmed up: the reader follows each node to its new place.
+ */
 const FREE_WARMUP_TICKS = 300;
 const FREE_ALPHA_MIN = 0.002;
 const FREE_CHARGE_STRENGTH = -420;
@@ -86,6 +89,8 @@ const MAX_ZOOM = 6;
 const NO_LABEL = (): string => '';
 /** Screen pixels between a hovered node's top and its tooltip. */
 const TOOLTIP_GAP = 6;
+/** Screen pixels a press travels before it counts as a pan rather than a click. */
+const PAN_THRESHOLD_PX = 4;
 
 export interface ColumnGraphNode {
   id: string,
@@ -263,16 +268,16 @@ const columnX = (level: number, lastColumn: number): number => (level - lastColu
  * Columns mode pins each node to its column rather than leaving it to force-graph's DAG mode, which
  * lays a cycle out nowhere: the columns come with the nodes.
  *
- * A free layout starts each new node in its column, at its pinned point when it has one, and a node
- * that stays keeps where the forces settled it, except one with a pinned point on a new shape: its
- * caller laid the drawing out afresh. A node the reader dropped keeps its place whatever the change.
+ * A free layout starts each new node at its pinned point, else in its column, and a node that stays
+ * keeps where it is drawn, so the reader keeps their bearings: a home its caller moved draws it there
+ * through the forces only. A node the reader dropped keeps its place whatever the change.
  */
-const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink>(
+export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink>(
   nodes: ReadonlyArray<N>,
   links: ReadonlyArray<L>,
   settled: ReadonlyArray<PlacedNode<N>>,
   layout: ColumnGraphLayout,
-  options: { columnGap: number, isNewShape: boolean, heldIds: ReadonlySet<string> },
+  options: { columnGap: number, heldIds: ReadonlySet<string> },
 ) => {
   const placed = new Map(settled.map((node) => [node.id, node]));
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
@@ -290,12 +295,10 @@ const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink>(
         const pinned = node.pinnedY === undefined ? { fx } : { fx, fy: node.pinnedY };
         return previous === undefined ? { ...node, ...pinned } : { ...node, ...pinned, x: previous.x, y: previous.y };
       }
-      if (previous !== undefined && options.heldIds.has(node.id)) {
-        return { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy };
-      }
-      const hasHome = node.pinnedX !== undefined || node.pinnedY !== undefined;
-      if (previous !== undefined && !(hasHome && options.isNewShape)) {
-        return { ...node, x: previous.x, y: previous.y };
+      if (previous !== undefined) {
+        return options.heldIds.has(node.id)
+          ? { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy }
+          : { ...node, x: previous.x, y: previous.y };
       }
       const rank = rankInColumn.get(node.id) ?? 0;
       const size = columnSizes.get(node.level) ?? 1;
@@ -395,7 +398,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * identity is the layout, and the React Compiler re-derives a manual memo's dependencies, leaving
    * the component reading an array the simulation is not moving.
    */
-  const [graphData, setGraphData] = useState(() => toGraphData(nodes, links, [], layout, { columnGap, isNewShape: true, heldIds: new Set<string>() }));
+  const [graphData, setGraphData] = useState(() => toGraphData(nodes, links, [], layout, { columnGap, heldIds: new Set<string>() }));
   /**
    * Off until the first frame spread and framed a new layout: the frame before it shows the raw
    * warm-up at the previous zoom, and every node would visibly jump to its place.
@@ -416,7 +419,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const heldIds = new Set([...heldIdsRef.current].filter((id) => present.has(id)));
     heldIdsRef.current = heldIds;
     setHeldCount(heldIds.size);
-    setGraphData((previous) => toGraphData(nodes, links, laidOutAgain && !isFree ? [] : previous.nodes, layout, { columnGap, isNewShape: laidOutAgain, heldIds }));
+    setGraphData((previous) => toGraphData(nodes, links, laidOutAgain && !isFree ? [] : previous.nodes, layout, { columnGap, heldIds }));
     if (laidOutAgain && !isFree) {
       setIsRevealed(false);
     }
@@ -435,6 +438,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
   const zoomedByHandRef = useRef(false);
+  /**
+   * Raised by a zoom or a pan of the reader's own and lowered by a fit, unlike `zoomedByHandRef`,
+   * which a click and the framing of a node raise too.
+   */
+  const viewByHandRef = useRef(viewKey !== undefined && keptViews.has(viewKey));
+  /** Where a press that may become a pan started; `null` for a press on a node a free layout drags instead. */
+  const pressRef = useRef<Point | null>(null);
   const restoredViewRef = useRef(viewKey === undefined ? undefined : keptViews.get(viewKey));
   const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
 
@@ -459,6 +469,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return;
       }
       zoomedByHandRef.current = true;
+      viewByHandRef.current = true;
       restoredViewRef.current = undefined;
       setHover(null);
       graph.zoom(clampZoom(graph.zoom() * (event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP), lowestZoom));
@@ -501,6 +512,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     framedRef.current = { graphData, fitSignal };
     if (reframed) {
       zoomedByHandRef.current = false;
+      viewByHandRef.current = false;
       restoredViewRef.current = undefined;
     }
     const linkedIds = new Set(graphData.links.flatMap((link) => [link.source, link.target])
@@ -562,6 +574,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     readingRef.current = leftToRight;
     zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
     restoredViewRef.current = undefined;
     graphRef.current?.d3ReheatSimulation();
   }, [leftToRight]);
@@ -600,6 +613,29 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graph.zoom(zoom, ZOOM_MS);
     graph.centerAt(centre.x + (rightInset ?? 0) / (2 * zoom), centre.y, ZOOM_MS);
   }, [framedKey, graphData, rightInset, lowestZoom]);
+
+  const fitWhole = (graph: GraphHandle<N, L>, ms: number): void => {
+    zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
+    restoredViewRef.current = undefined;
+    if (controlsInset !== undefined) {
+      fitClearOf(graph, size.width, size.height, controlsInset, lowestZoom, ms);
+    } else {
+      graph.zoomToFit(ms, FIT_PADDING);
+    }
+  };
+
+  /** An inset gone hands back the canvas its framing packed the drawing short of, unless the reader made a view of their own since. */
+  const insetRef = useRef(rightInset ?? 0);
+  useEffect(() => {
+    const previous = insetRef.current;
+    insetRef.current = rightInset ?? 0;
+    const graph = graphRef.current;
+    if (graph === undefined || previous === 0 || insetRef.current > 0 || viewByHandRef.current) {
+      return;
+    }
+    fitWhole(graph, ZOOM_MS);
+  });
 
   /**
    * A programmatic fit ends a zoom too, so only a view the reader made is kept. force-graph reports
@@ -808,6 +844,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** On the canvas itself, whose own cursor rule an ancestor's would not override. */
   const pointAt = (event: PointerEvent<HTMLDivElement>): void => {
+    const press = pressRef.current;
+    if (press !== null && event.buttons !== 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PAN_THRESHOLD_PX) {
+      viewByHandRef.current = true;
+    }
     const canvas = containerRef.current?.querySelector('canvas');
     if (canvas === null || canvas === undefined) {
       return;
@@ -831,6 +871,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     zoomedByHandRef.current = true;
+    viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     graph.zoom(clampZoom(graph.zoom() * factor, lowestZoom), ZOOM_MS);
   };
@@ -842,6 +883,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     zoomedByHandRef.current = true;
+    viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     graph.centerAt(markedNode.x ?? 0, markedNode.y ?? 0, ZOOM_MS);
     graph.zoom(Math.max(graph.zoom(), MAX_FIT_ZOOM), ZOOM_MS);
@@ -864,10 +906,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onPointerLeave={() => setHover(null)}
         // Captured, because d3-zoom stops the propagation of the press that starts a pan: the
         // framing loop would otherwise pull the view back under the reader's hand every frame.
-        onPointerDownCapture={() => {
+        onPointerDownCapture={(event) => {
           zoomedByHandRef.current = true;
           restoredViewRef.current = undefined;
           draggedRef.current = false;
+          pressRef.current = isFree && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
         }}
       >
         {size.width > 0 && size.height > 0 && (
@@ -885,7 +928,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               width={size.width}
               height={size.height}
               backgroundColor="transparent"
-              warmupTicks={isFree ? FREE_WARMUP_TICKS : WARMUP_TICKS}
+              warmupTicks={isFree ? (isRevealed ? 0 : FREE_WARMUP_TICKS) : WARMUP_TICKS}
               cooldownTicks={isFree ? Number.POSITIVE_INFINITY : COOLDOWN_TICKS}
               d3AlphaMin={isFree ? FREE_ALPHA_MIN : 0}
               d3VelocityDecay={0.35}
@@ -967,13 +1010,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             aria-label={t`Recentre the graph`}
             icon={<GapIcon name="scan" size={16} />}
             onClick={() => {
-              zoomedByHandRef.current = false;
-              restoredViewRef.current = undefined;
               const graph = graphRef.current;
-              if (graph !== undefined && controlsInset !== undefined) {
-                fitClearOf(graph, size.width, size.height, controlsInset, lowestZoom, ZOOM_MS);
-              } else {
-                graph?.zoomToFit(ZOOM_MS, FIT_PADDING);
+              if (graph !== undefined) {
+                fitWhole(graph, ZOOM_MS);
               }
             }}
           />
