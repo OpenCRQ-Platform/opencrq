@@ -2916,6 +2916,9 @@ msgstr "Are you sure you want to delete this dependency? This action cannot be u
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange in columns"
+msgstr "Arrange in columns"
+
 msgid "Artificial intelligence"
 msgstr "Artificial intelligence"
 
@@ -10855,9 +10858,6 @@ msgstr "Read from the stream"
 
 msgid "Read in the TEF catalog for this risk scope's country, sector and size."
 msgstr "Read in the TEF catalog for this risk scope's country, sector and size."
-
-msgid "Read left to right"
-msgstr "Read left to right"
 
 msgid "Read less"
 msgstr "Read less"

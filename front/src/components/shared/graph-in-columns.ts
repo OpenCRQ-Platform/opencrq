@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+/** Unlike the names here: a new key would drop the choice open sessions already stored. */
 const STORAGE_KEY = 'graph-left-to-right';
 
 const read = (): boolean => {
@@ -13,11 +14,11 @@ const read = (): boolean => {
 let current = read();
 const listeners = new Set<() => void>();
 
-/** Held for the browser tab's session, so the reading a reader chose follows them from one graph to the next. */
-export const setGraphLeftToRight = (leftToRight: boolean): void => {
-  current = leftToRight;
+/** Held for the browser tab's session, so the arrangement a reader chose follows them from one graph to the next. */
+export const setGraphInColumns = (inColumns: boolean): void => {
+  current = inColumns;
   try {
-    sessionStorage.setItem(STORAGE_KEY, String(leftToRight));
+    sessionStorage.setItem(STORAGE_KEY, String(inColumns));
   } catch {
     // A storage the browser refuses leaves the choice in memory for the page's life.
   }
@@ -29,4 +30,4 @@ const subscribe = (listener: () => void): (() => void) => {
   return () => listeners.delete(listener);
 };
 
-export const useGraphLeftToRight = (): boolean => useSyncExternalStore(subscribe, () => current);
+export const useGraphInColumns = (): boolean => useSyncExternalStore(subscribe, () => current);

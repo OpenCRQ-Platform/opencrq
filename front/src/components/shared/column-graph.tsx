@@ -16,8 +16,8 @@ import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { GapIcon } from '../ui/gap-icon';
-import { setGraphLeftToRight, useGraphLeftToRight } from './graph-left-to-right';
 
 /** Along the chain, so it has to clear a label of its own width rather than a node's diameter. */
 export const LEVEL_DISTANCE = 260;
@@ -44,7 +44,7 @@ const VELOCITY_DECAY = 0.35;
 const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide'];
 const FREE_CHARGE_STRENGTH = -420;
 const FREE_LINK_DISTANCE = 140;
-/** Pulls a node towards its column while the graph is read left to right, loose enough for a node to leave it when dragged. */
+/** Pulls a node towards its column while the graph is arranged in columns, loose enough for a node to leave it when dragged. */
 const COLUMN_PULL = 1;
 /** Pulls a node onto its ring: the ring is what the layout means, so it holds harder than a column. */
 const RING_PULL = 1;
@@ -56,7 +56,7 @@ const RING_PULL = 1;
 const ANCHOR_PULL = 0.2;
 /** Barely more than the collision: the ring, not the repulsion, says how far a node stands. */
 const RING_CHARGE_STRENGTH = -60;
-/** A link between two columns would pull its ends level, so read left to right links barely pull and the repulsion spreads a column. */
+/** A link between two columns would pull its ends level, so in columns links barely pull and the repulsion spreads a column. */
 const COLUMN_LINK_STRENGTH = 0.08;
 /** Links of a ring layout barely pull, or a branch would fold its children inside their ring. */
 const RING_LINK_STRENGTH = 0.05;
@@ -580,8 +580,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const layout = givenLayout ?? 'columns';
   const isFree = layout === 'free';
   const hasRings = nodes.some((node) => node.ringRadius !== undefined);
-  const storedLeftToRight = useGraphLeftToRight();
-  const leftToRight = isFree && !hasRings && storedLeftToRight;
+  const storedInColumns = useGraphInColumns();
+  const inColumns = isFree && !hasRings && storedInColumns;
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
   const [heldCount, setHeldCount] = useState(0);
@@ -657,10 +657,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * the render that registered them.
    */
   const footprint = nodeFootprint ?? nodeReach;
-  const forceSettingsRef = useRef({ isFree, leftToRight, lastColumn: 0, columnGap, footprint, nodeBox });
+  const forceSettingsRef = useRef({ isFree, inColumns, lastColumn: 0, columnGap, footprint, nodeBox });
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
   useEffect(() => {
-    forceSettingsRef.current = { isFree, leftToRight, lastColumn, columnGap, footprint, nodeBox };
+    forceSettingsRef.current = { isFree, inColumns, lastColumn, columnGap, footprint, nodeBox };
   });
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
@@ -772,8 +772,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     // d3's own default, which a constant set for another reading would otherwise keep.
     const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
-    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : isFree && leftToRight ? COLUMN_LINK_STRENGTH : linkStrength);
-  }, [graphData, size, isFree, hasRings, leftToRight]);
+    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : isFree && inColumns ? COLUMN_LINK_STRENGTH : linkStrength);
+  }, [graphData, size, isFree, hasRings, inColumns]);
 
   /**
    * Each node's column is pinned and its height left to the forces, whose defaults spread a column by
@@ -952,13 +952,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   });
 
-  /** A change of reading moves every node, which the view follows. */
-  const readingRef = useRef(leftToRight);
+  /** Arranging the graph in columns or not moves every node, which the view follows. */
+  const arrangementRef = useRef(inColumns);
   useEffect(() => {
-    if (readingRef.current === leftToRight) {
+    if (arrangementRef.current === inColumns) {
       return;
     }
-    readingRef.current = leftToRight;
+    arrangementRef.current = inColumns;
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
@@ -1163,7 +1163,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // Registered here, before force-graph's deferred digest runs the warm-up, which an effect may miss.
     const settings = (): typeof forceSettingsRef.current => forceSettingsRef.current;
     instance.d3Force('ring', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius !== undefined ? { radius: node.ringRadius } : null), RING_PULL));
-    // A node its caller gave a height keeps near it while the graph reads left to right, so a grid
+    // A node its caller gave a height keeps near it while the graph is arranged in columns, so a grid
     // laid out to fill the card survives the forces.
     instance.d3Force('anchor', homeForce<PlacedNode<N>>((node): Home | null => {
       if (!settings().isFree) {
@@ -1172,16 +1172,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       if (node.ringRadius !== undefined) {
         return { x: node.pinnedX, y: node.pinnedY };
       }
-      return settings().leftToRight && node.pinnedY !== undefined ? { y: node.pinnedY } : null;
+      return settings().inColumns && node.pinnedY !== undefined ? { y: node.pinnedY } : null;
     }, ANCHOR_PULL));
-    instance.d3Force('column', homeForce<PlacedNode<N>>((node): Home | null => (settings().isFree && settings().leftToRight && node.ringRadius === undefined
+    instance.d3Force('column', homeForce<PlacedNode<N>>((node): Home | null => (settings().isFree && settings().inColumns && node.ringRadius === undefined
       ? { x: columnX(node.level, settings().lastColumn) }
       : null), COLUMN_PULL));
-    // Read left to right, the columns already hold the drawing across, and a hard pull upright would squash them.
+    // In columns, the columns already hold the drawing across, and a hard pull upright would squash them.
     instance.d3Force('gravityX', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius === undefined
-      ? (settings().leftToRight ? { y: 0 } : { x: 0 })
+      ? (settings().inColumns ? { y: 0 } : { x: 0 })
       : null), GRAVITY_X));
-    instance.d3Force('gravityY', homeForce<PlacedNode<N>>((node) => (settings().isFree && !settings().leftToRight && node.ringRadius === undefined ? { y: 0 } : null), GRAVITY_Y));
+    instance.d3Force('gravityY', homeForce<PlacedNode<N>>((node) => (settings().isFree && !settings().inColumns && node.ringRadius === undefined ? { y: 0 } : null), GRAVITY_Y));
     instance.d3Force('collide', collideForce<PlacedNode<N>>((node): Footprint => {
       const { isFree: free, columnGap: gap, footprint: reach, nodeBox: boxOf } = settings();
       if (!free) {
@@ -1669,7 +1669,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             onPointerEnter={leaveCard}
           >
             {!hasRings && (
-              <Switch label={t`Read left to right`} checked={storedLeftToRight} onCheckedChange={setGraphLeftToRight} />
+              <Switch label={t`Arrange in columns`} checked={storedInColumns} onCheckedChange={setGraphInColumns} />
             )}
             {heldCount > 0
               ? (

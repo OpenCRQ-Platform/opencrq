@@ -2916,6 +2916,9 @@ msgstr "Êtes-vous sûr de vouloir supprimer cette dépendance ? Cette action es
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange in columns"
+msgstr "Ranger en colonnes"
+
 msgid "Artificial intelligence"
 msgstr "Intelligence artificielle"
 
@@ -10855,9 +10858,6 @@ msgstr "Lus du flux"
 
 msgid "Read in the TEF catalog for this risk scope's country, sector and size."
 msgstr "Lue dans le catalogue TEF pour le pays, le secteur et la taille de ce périmètre de risque."
-
-msgid "Read left to right"
-msgstr "Lire de gauche à droite"
 
 msgid "Read less"
 msgstr "Lire moins"
