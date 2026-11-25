@@ -262,10 +262,6 @@ msgstr "{0, plural, one {carries} other {carry}}"
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 
-#. placeholder {0}: loopHits.length
-msgid "{0, plural, one {Loops back, not stopped · #} other {Loop back, not stopped · #}}"
-msgstr "{0, plural, one {Loops back, not stopped · #} other {Loop back, not stopped · #}}"
-
 #. placeholder {0}: kpis.activeCount
 msgid "{0, plural, one {out of # active plan} other {out of # active plans}}"
 msgstr "{0, plural, one {out of # active plan} other {out of # active plans}}"
@@ -459,11 +455,8 @@ msgstr "{categoryLabel} category"
 msgid "{centreLines, plural, one {# line} other {# lines}}"
 msgstr "{centreLines, plural, one {# line} other {# lines}}"
 
-msgid "{centreName} relies on it: it loops back and is not stopped"
-msgstr "{centreName} relies on it: it loops back and is not stopped"
-
-msgid "{centreName} relies on it: it loops back and is not stopped."
-msgstr "{centreName} relies on it: it loops back and is not stopped."
+msgid "{centreName} also needs it: a loop"
+msgstr "{centreName} also needs it: a loop"
 
 msgid "{change} on {previousName}"
 msgstr "{change} on {previousName}"
@@ -981,8 +974,8 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
 
-msgid "{loops, plural, one {# loops back: relied on by this asset, not stopped} other {# loop back: relied on by this asset, not stopped}}"
-msgstr "{loops, plural, one {# loops back: relied on by this asset, not stopped} other {# loop back: relied on by this asset, not stopped}}"
+msgid "{loops, plural, one {# of them is also needed by this asset: a loop} other {# of them are also needed by this asset: loops}}"
+msgstr "{loops, plural, one {# of them is also needed by this asset: a loop} other {# of them are also needed by this asset: loops}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1993,6 +1986,9 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 
+msgid "A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgstr "A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 
@@ -2581,6 +2577,9 @@ msgstr "Also booked once a day, even when nothing changed."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
+
+msgid "also needed by the failing asset: a loop"
+msgstr "also needed by the failing asset: a loop"
 
 msgid "amortized {percent}"
 msgstr "amortized {percent}"
@@ -7528,9 +7527,6 @@ msgstr "Logs / monitors"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Loop: also upstream of this asset"
-
-msgid "loops back: relied on, not stopped"
-msgstr "loops back: relied on, not stopped"
 
 msgid "Loss avoided"
 msgstr "Loss avoided"

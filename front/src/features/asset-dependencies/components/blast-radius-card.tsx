@@ -1,7 +1,7 @@
 import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
 import { useNavigate } from '@tanstack/react-router';
@@ -9,8 +9,10 @@ import { Repeat } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTenant } from '../../../providers/tenant-provider';
-import { blastRadius, radialLayout } from '../blast-radius-utils';
-import { downstreamImpact, pathLabel } from '../downstream-impact-utils';
+import { blastRadius, blastWalk, radialLayout } from '../blast-radius-utils';
+import { requirementsAtStakeThrough } from '../downstream-impact-utils';
+import { getLinkRoleLabel } from '../link-role-labels';
+import { formatList } from '../../../utils/format-list';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
@@ -31,16 +33,36 @@ const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 interface BlastRadiusCardProps {
   centreId: string,
   organizationId: string,
+  /** A supporting asset's name, which the risk scope's primary assets do not hold. */
+  centreName?: string,
+  /** On a supporting asset, the primary assets it supports: the first ring, reached by links without strength. */
+  directPrimaryAssetIds?: ReadonlyArray<string>,
+  /** The roles of those links, which stand in for their strength. */
+  directRoles?: ReadonlyMap<string, ReadonlyArray<SupportToPrimaryLinkRole>>,
+  /** The strengths shown, shared with the columns layout of the same page; held here when left out. */
+  shown?: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
+  onShownChange?: (shown: Array<PrimaryToPrimaryLinkStrength>) => void,
   /** Offered from the selected asset, to look at its own blast radius; left out where the centre is the page's asset. */
   onCentreChange?: (assetId: string) => void,
 }
 
 /** Answers "if this asset stops, what falls with it, how far and how surely", on a radial drawing centred on it. */
-export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centreId, organizationId, onCentreChange }) => {
+export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
+  centreId,
+  organizationId,
+  centreName: givenCentreName,
+  directPrimaryAssetIds,
+  directRoles,
+  shown: givenShown,
+  onShownChange,
+  onCentreChange,
+}) => {
   const chain = usePrimaryAssetChain(organizationId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
-  const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(SHOWN_BY_DEFAULT);
+  const [ownShown, setOwnShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(SHOWN_BY_DEFAULT);
+  const shown = givenShown ?? ownShown;
+  const setShown = (next: Array<PrimaryToPrimaryLinkStrength>): void => (onShownChange === undefined ? setOwnShown(next) : onShownChange(next));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -87,21 +109,25 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const levels = new Map<string, SecurityNeedLevel | null>(chain.model.nodes.map((node) => [node.id, node.overallLevel]));
   const nameOf = (id: string): string => names.get(id) ?? '';
-  const centreName = nameOf(centreId);
-  const allHits = downstreamImpact(chain.links, centreId);
+  const centreName = givenCentreName ?? nameOf(centreId);
+  const allHits = blastWalk(chain.links, centreId, directPrimaryAssetIds);
   const radius = blastRadius(chain.links, centreId, allHits, new Set(shown));
   const layout = radialLayout(centreId, radius.hits, names, RING_GAP, MIN_ARC);
-  const falling = radius.hits.filter((hit) => !hit.isContext && !hit.isLoop);
-  const loopHits = radius.hits.filter((hit) => !hit.isContext && hit.isLoop);
+  const falling = radius.hits.filter((hit) => !hit.isContext);
   const direct = falling.filter((hit) => hit.distance === 1).length;
-  const loops = loopHits.length;
+  const loops = falling.filter((hit) => hit.loopPath !== null).length;
   const fallingIds = new Set(falling.map((hit) => hit.assetId));
-  const atStake = requirementsAtStake(chain.model, centreId)
+  const atStake = (directPrimaryAssetIds === undefined ? requirementsAtStake(chain.model, centreId) : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds))
     .filter((entry) => entry.reach.kind === 'own' || fallingIds.has(entry.reach.assetId));
+  const directLabel = (assetId: string): string => {
+    const roles = directRoles?.get(assetId) ?? [];
+    return roles.length === 0 ? t`Direct` : formatList(roles.map(getLinkRoleLabel));
+  };
   const brokenCount = atStake.filter((entry) => entry.node.broken).length;
   const rings = [...new Set(falling.map((hit) => hit.distance))].sort((a, b) => a - b);
   const selected = radius.hits.find((hit) => hit.assetId === selectedId) ?? null;
   const selectedWeakest = selected?.weakest === null || selected === null ? null : getLinkStrengthLabel(selected.weakest);
+  const selectedLoop = selected === null || selected.loopPath === null ? null : selected.loopPath.slice(1).map(nameOf).join(' → ');
 
   const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
@@ -155,13 +181,13 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
           {loops > 0 && (
             <span className="flex items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
               <Repeat className="size-3.5" aria-hidden />
-              {plural(loops, { one: '# loops back: relied on by this asset, not stopped', other: '# loop back: relied on by this asset, not stopped' })}
+              {plural(loops, { one: '# of them is also needed by this asset: a loop', other: '# of them are also needed by this asset: loops' })}
             </span>
           )}
         </div>
       </div>
       <div className={`flex flex-wrap ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
-        <div ref={areaRef} className="relative flex min-w-0 flex-[1_1_480px] flex-col">
+        <div ref={areaRef} className="relative flex min-w-0 flex-[1_1_360px] flex-col">
           <BlastRadiusGraph
             centreId={centreId}
             centreName={centreName}
@@ -183,7 +209,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
         </div>
         <aside
           aria-label={t`What falls, ring by ring`}
-          className="flex min-w-[260px] flex-[0_1_320px] flex-col overflow-y-auto"
+          className="flex min-w-0 flex-[1_1_260px] flex-col overflow-y-auto lg:max-w-[340px]"
           style={{ borderLeft: SUBTLE_BORDER, maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >
@@ -192,14 +218,14 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
               <span className="font-medium text-default-primary">{nameOf(selected.assetId)}</span>
               <span className="txt-sub-content text-default-secondary">
                 {plural(selected.distance, { one: '# link away', other: '# links away' })}
-                {selected.distance > 1 && ` · ${pathLabel(selected, nameOf)}`}
+                {selected.distance > 1 && ` · ${selected.path.slice(1, -1).map(nameOf).join(' → ')}`}
               </span>
               <span className="txt-sub-content text-default-secondary">
-                {selectedWeakest === null ? t`Direct support` : t`Weakest link: ${selectedWeakest}`}
+                {selectedWeakest === null ? directLabel(selected.assetId) : t`Weakest link: ${selectedWeakest}`}
               </span>
-              {selected.isLoop && (
+              {selectedLoop !== null && (
                 <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-                  <Trans>{centreName} relies on it: it loops back and is not stopped.</Trans>
+                  <Trans>A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
                 </span>
               )}
               <div className="mt-1 flex flex-wrap gap-2">
@@ -237,9 +263,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
                       >
                         <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: `var(${overallLevelColorProperty(levels.get(hit.assetId) ?? null)})` }} />
                         <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
-                        {hit.isLoop && <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-label={t`Reached round a loop`} />}
+                        {hit.loopPath !== null && <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-label={t`Reached round a loop`} />}
                         <span className="shrink-0 txt-sub-content text-default-secondary">
-                          {hit.weakest === null ? t`Direct` : getLinkStrengthLabel(hit.weakest)}
+                          {hit.weakest === null ? directLabel(hit.assetId) : getLinkStrengthLabel(hit.weakest)}
                         </span>
                       </button>
                     </li>
@@ -248,29 +274,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
               </section>
             );
           })}
-          {loopHits.length > 0 && (
-            <section className="flex flex-col">
-              <h3 className="sticky top-0 m-0 bg-[var(--fds-bg-elevation-default-layer-1)] px-4 py-2 txt-container-title text-[color:var(--fds-color-feedback-warning-primary)]">
-                {plural(loopHits.length, { one: 'Loops back, not stopped · #', other: 'Loop back, not stopped · #' })}
-              </h3>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {loopHits.map((hit) => (
-                  <li key={hit.assetId}>
-                    <button
-                      type="button"
-                      aria-pressed={selectedId === hit.assetId}
-                      onPointerEnter={() => setPointedId(hit.assetId)}
-                      onClick={() => setSelectedId(selectedId === hit.assetId ? null : hit.assetId)}
-                      className={`flex w-full items-center gap-2 border-0 bg-transparent px-4 py-1.5 text-left hover:bg-hover ${selectedId === hit.assetId ? 'bg-primary/20' : ''}`}
-                    >
-                      <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate txt-sub-content text-default-secondary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           {atStake.length > 0 && (
             <section className="flex flex-col gap-1 px-4 py-3" style={{ borderTop: SUBTLE_BORDER }}>
               <h3 className="m-0 txt-container-title text-default-secondary"><Trans>Requirements at stake</Trans></h3>
@@ -288,7 +291,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({ centr
         <span><Trans>Rings: links away from the failing asset</Trans></span>
         <span><Trans>Line: strength of the link the outage travels</Trans></span>
         <span><Trans>Square border: overall level</Trans></span>
-        <span className="flex items-center gap-1"><Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden /><Trans>loops back: relied on, not stopped</Trans></span>
+        <span className="flex items-center gap-1"><Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden /><Trans>also needed by the failing asset: a loop</Trans></span>
       </div>
     </Paper>
   );

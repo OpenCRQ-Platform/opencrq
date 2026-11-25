@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { blastRadius, radialLayout } from './blast-radius-utils';
-import { downstreamImpact } from './downstream-impact-utils';
+import { blastRadius, blastWalk, radialLayout } from './blast-radius-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -16,7 +15,7 @@ const LINKS = [
   link('l6', 'hosting', 'billing', 'minor'),
 ];
 
-const radiusOf = (shown: Array<PrimaryGraphLink['strength']>) => blastRadius(LINKS, 'saas', downstreamImpact(LINKS, 'saas'), new Set(shown));
+const radiusOf = (shown: Array<PrimaryGraphLink['strength']>) => blastRadius(LINKS, 'saas', blastWalk(LINKS, 'saas'), new Set(shown));
 
 describe('blastRadius', () => {
   it('keeps what the threshold shows and counts the rest as hidden', () => {
@@ -33,12 +32,20 @@ describe('blastRadius', () => {
     expect(hits.some((hit) => hit.assetId === 'portal')).toBe(false);
   });
 
-  it('marks an asset also upstream of the centre, which an outage reaches only round a loop', () => {
+  it('keeps an asset the centre also needs as falling, with the path by which the centre needs it', () => {
     const { hits } = radiusOf(['critical', 'important', 'minor', 'unknown']);
 
-    expect(hits.find((hit) => hit.assetId === 'hosting')).toMatchObject({ isLoop: true, distance: 4 });
-    expect(hits.find((hit) => hit.assetId === 'billing')).toMatchObject({ isLoop: true, parentId: 'onboarding' });
-    expect(hits.find((hit) => hit.assetId === 'portal')?.isLoop).toBe(false);
+    expect(hits.find((hit) => hit.assetId === 'hosting')).toMatchObject({ isContext: false, distance: 4, loopPath: ['saas', 'hosting'] });
+    expect(hits.find((hit) => hit.assetId === 'billing')).toMatchObject({ isContext: false, loopPath: ['saas', 'hosting', 'billing'] });
+    expect(hits.find((hit) => hit.assetId === 'portal')?.loopPath).toBeNull();
+  });
+
+  it('starts a supporting asset from the primary assets it supports, links that no threshold hides', () => {
+    const walk = blastWalk(LINKS, 'server', ['support']);
+    const { hits } = blastRadius(LINKS, 'server', walk, new Set(['critical']));
+
+    expect(hits.find((hit) => hit.assetId === 'support')).toMatchObject({ distance: 1, weakest: null, linkStrength: null, isContext: false });
+    expect(hits.find((hit) => hit.assetId === 'billing')).toBeUndefined();
   });
 });
 
@@ -62,7 +69,7 @@ describe('radialLayout', () => {
       link('a1', 'a1', 'a', 'critical'), link('a2', 'a2', 'a', 'critical'),
       link('b1', 'b1', 'b', 'critical'), link('b2', 'b2', 'b', 'critical'),
     ];
-    const { hits } = blastRadius(links, 'c', downstreamImpact(links, 'c'), new Set(['critical']));
+    const { hits } = blastRadius(links, 'c', blastWalk(links, 'c'), new Set(['critical']));
     const { placements } = radialLayout('c', hits, new Map(), 100, 50);
     const angle = (id: string): number => placements.get(id)?.angle ?? 0;
 

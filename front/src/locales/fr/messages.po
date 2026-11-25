@@ -262,10 +262,6 @@ msgstr "{0, plural, one {concerne} other {concernent}}"
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {dernier bilan de # périmètre} other {derniers bilans de # périmètres}}"
 
-#. placeholder {0}: loopHits.length
-msgid "{0, plural, one {Loops back, not stopped · #} other {Loop back, not stopped · #}}"
-msgstr "{0, plural, one {Revient en boucle, non arrêté · #} other {Reviennent en boucle, non arrêtés · #}}"
-
 #. placeholder {0}: kpis.activeCount
 msgid "{0, plural, one {out of # active plan} other {out of # active plans}}"
 msgstr "{0, plural, one {sur # plan actif} other {sur # plans actifs}}"
@@ -459,11 +455,8 @@ msgstr "Catégorie {categoryLabel}"
 msgid "{centreLines, plural, one {# line} other {# lines}}"
 msgstr "{centreLines, plural, one {# ligne} other {# lignes}}"
 
-msgid "{centreName} relies on it: it loops back and is not stopped"
-msgstr "{centreName} en dépend : il revient en boucle et n'est pas arrêté"
-
-msgid "{centreName} relies on it: it loops back and is not stopped."
-msgstr "{centreName} en dépend : il revient en boucle et n'est pas arrêté."
+msgid "{centreName} also needs it: a loop"
+msgstr "{centreName} en dépend aussi : une boucle"
 
 msgid "{change} on {previousName}"
 msgstr "{change} sur {previousName}"
@@ -981,8 +974,8 @@ msgstr "{linkedCount, plural, one {Afficher les liés · #} other {Afficher les 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / jour"
 
-msgid "{loops, plural, one {# loops back: relied on by this asset, not stopped} other {# loop back: relied on by this asset, not stopped}}"
-msgstr "{loops, plural, one {# revient en boucle : cet actif en dépend, il n'est pas arrêté} other {# reviennent en boucle : cet actif en dépend, ils ne sont pas arrêtés}}"
+msgid "{loops, plural, one {# of them is also needed by this asset: a loop} other {# of them are also needed by this asset: loops}}"
+msgstr "{loops, plural, one {# d'entre eux est aussi nécessaire à cet actif : une boucle} other {# d'entre eux sont aussi nécessaires à cet actif : des boucles}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1993,6 +1986,9 @@ msgstr "Une ligne qui touche plusieurs fonctions compte dans chacune : les monta
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "Un lien entre deux actifs supports ne porte pas de rôle : {assetName} reprend tout ce qu'hérite {dependent}."
 
+msgid "A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgstr "Une boucle : {centreName} en dépend aussi, par {selectedLoop}. Il tombe quand même, car il perd ce dont il dépend."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "Une borne basse, en connaissance de cause : le taux de découverte est ajusté sur des brèches finalement découvertes, et les brèches jamais découvertes sont absentes de ces données par construction. La vraie part inaperçue est au moins ce chiffre."
 
@@ -2581,6 +2577,9 @@ msgstr "Également programmée une fois par jour, même si rien n'a changé."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Aussi citée comme {revokedIds}, {revokedCount, plural, one {un identifiant ATT&CK révoqué} other {des identifiants ATT&CK révoqués}}"
+
+msgid "also needed by the failing asset: a loop"
+msgstr "l'actif en panne en dépend aussi : une boucle"
 
 msgid "amortized {percent}"
 msgstr "amorti {percent}"
@@ -7528,9 +7527,6 @@ msgstr "Journalise / supervise"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Boucle : aussi en amont de cet actif"
-
-msgid "loops back: relied on, not stopped"
-msgstr "revient en boucle : en amont, non arrêté"
 
 msgid "Loss avoided"
 msgstr "Perte évitée"

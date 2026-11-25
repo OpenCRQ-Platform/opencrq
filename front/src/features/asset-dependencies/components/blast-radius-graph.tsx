@@ -32,6 +32,8 @@ const LABEL_GAP = 7;
 /** Screen pixels: a name longer is cut, its whole shown on hover and in the list. */
 const LABEL_MAX_PX = 200;
 const LOWEST_ZOOM = 0.1;
+/** What the zoom controls cover on the left of the canvas, which the fit keeps the drawing clear of. */
+const CONTROLS_INSET = 56;
 /** Screen pixels a node's half never shrinks under, so a large blast radius fitted whole keeps its nodes visible. */
 const MIN_HALF_PX = 9;
 const MIN_CENTRE_HALF_PX = 14;
@@ -165,7 +167,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
 
   const signature = [
     centreId,
-    ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.isLoop === true}`),
+    ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.loopPath != null}`),
   ].join('|');
   const ringLabels = layout.radii.map((_, ring) => plural(ring, { one: '# link', other: '# links' }));
 
@@ -237,7 +239,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const target = nodesById.get(link.target)?.hit;
     const dimmed = focus !== null && !(focus.has(link.source) && focus.has(link.target));
     ctx.save();
-    ctx.globalAlpha = style.alpha * (dimmed ? FADED_ALPHA : 1) * (target?.isContext === true || target?.isLoop === true ? CONTEXT_ALPHA : 1);
+    ctx.globalAlpha = style.alpha * (dimmed ? FADED_ALPHA : 1) * (target?.isContext === true ? CONTEXT_ALPHA : 1);
     ctx.strokeStyle = link.strength === 'unknown' ? palette.unknown : link.strength === null ? palette.accent : palette.link;
     ctx.fillStyle = ctx.strokeStyle;
     const widthScale = Math.max(1, 0.7 / globalScale);
@@ -269,7 +271,12 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ctx.lineWidth = 2 * sizeScale;
     ctx.strokeStyle = palette.loop;
     ctx.stroke();
-    paintArrowHead(ctx, { x: cx + radius * Math.cos(Math.PI * 1.75) + 2, y: cy + radius * Math.sin(Math.PI * 1.75) + 1 }, { x: 0.6, y: 0.8 });
+    ctx.save();
+    ctx.translate(cx + radius * Math.cos(Math.PI * 1.75), cy + radius * Math.sin(Math.PI * 1.75));
+    ctx.scale(sizeScale * 0.8, sizeScale * 0.8);
+    ctx.fillStyle = palette.loop;
+    paintArrowHead(ctx, { x: 4, y: 4 }, { x: Math.SQRT1_2, y: Math.SQRT1_2 });
+    ctx.restore();
   };
 
   const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
@@ -283,7 +290,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const hit = node.hit;
     ctx.save();
     ctx.globalAlpha = (focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1)
-      * (hit === null ? 1 : WEAKEST_ALPHA[strengthKey(hit.weakest)] * (hit.isContext || hit.isLoop ? CONTEXT_ALPHA : 1));
+      * (hit === null ? 1 : WEAKEST_ALPHA[strengthKey(hit.weakest)] * (hit.isContext ? CONTEXT_ALPHA : 1));
     if (isCentre) {
       paintHalo(ctx, x, y, half, CORNER + 3, { color: palette.failing, alpha: HALO_ALPHA[effectiveTheme] });
     } else if (node.id === selectedId) {
@@ -300,13 +307,13 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ctx.globalAlpha = opacity;
     ctx.lineWidth = (isCentre ? 3 : 2) * sizeScale;
     ctx.strokeStyle = ink;
-    if (hit?.isContext === true || hit?.isLoop === true) {
+    if (hit?.isContext === true) {
       ctx.setLineDash([4 * sizeScale, 3 * sizeScale]);
     }
     ctx.stroke();
     ctx.setLineDash([]);
     paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, (isCentre ? GLYPH_SIZE + 6 : GLYPH_SIZE - 2) * sizeScale, ink);
-    if (hit?.isLoop === true) {
+    if (hit !== null && hit.loopPath !== null) {
       paintLoopMark(ctx, x, y, half, sizeScale);
     }
     ctx.restore();
@@ -361,7 +368,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       }
       painted.push(box);
       ctx.save();
-      ctx.globalAlpha = focus !== null && !focus.has(node.id) ? FADED_ALPHA : (node.hit?.isContext === true || node.hit?.isLoop === true ? CONTEXT_ALPHA : 1);
+      ctx.globalAlpha = focus !== null && !focus.has(node.id) ? FADED_ALPHA : (node.hit?.isContext === true ? CONTEXT_ALPHA : 1);
       if (emphasised) {
         ctx.beginPath();
         ctx.roundRect(box.x - box.halfWidth - 4 * unit, box.y - box.halfHeight - 2 * unit, (box.halfWidth + 4 * unit) * 2, (box.halfHeight + 2 * unit) * 2, 4 * unit);
@@ -387,8 +394,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const strength = hit.weakest === null ? null : getLinkStrengthLabel(hit.weakest);
     const weakest = strength === null ? t`Direct support` : t`Weakest link: ${strength}`;
     const lines = [name, [distance, weakest, level].join(' · ')];
-    if (hit.isLoop) {
-      lines.push(t`${centreName} relies on it: it loops back and is not stopped`);
+    if (hit.loopPath !== null) {
+      lines.push(t`${centreName} also needs it: a loop`);
     }
     if (hit.isContext) {
       lines.push(t`Under the threshold, drawn for what hangs from it`);
@@ -417,6 +424,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       markedNodeId={centreId}
       centreOnMarkedLabel={t`Centre on the failing asset`}
       minZoom={LOWEST_ZOOM}
+      controlsInset={CONTROLS_INSET}
       accessibleLabel={t`Blast radius of ${centreName}`}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>
