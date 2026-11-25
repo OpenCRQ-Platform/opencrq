@@ -184,6 +184,12 @@ export interface ColumnGraphNodeMenu {
  */
 export const columnGraphNodeItem = (nodeId: string): { 'data-column-graph-node': string } => ({ 'data-column-graph-node': nodeId });
 
+/**
+ * Spread on an element its caller lays over the canvas, a sibling of the graph, so the framing keeps
+ * the drawing clear of it as it does of its own toolbars.
+ */
+export const columnGraphPanel = { 'data-column-graph-panel': '' } as const;
+
 const nodeItemIdOf = (target: EventTarget): string | null =>
   (target instanceof Element ? target.closest<HTMLElement>('[data-column-graph-node]')?.dataset.columnGraphNode ?? null : null);
 
@@ -1138,6 +1144,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const panels = [
         ...rectWithin(railRef.current, container),
         ...rectWithin(toolbarRef.current, container),
+        ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
         ...(controlsInset === undefined ? [] : [{ left: 0, top: 0, right: controlsInset, bottom: size.height }]),
         ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
       ];

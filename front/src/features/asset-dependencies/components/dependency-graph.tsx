@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro';
 import { PencilLine } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
-import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
+import type { AssetCriticality, AssetRelationKind, SeverityBand, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
@@ -387,14 +387,25 @@ interface PillContent {
   lift: AssetCriticality | null,
 }
 
-const pillLabel = (edge: DrawnEdge): string | null => {
-  const [link] = edge.links;
-  if (link.roles === null || link.roles.length === 0) {
+const roleLabel = (roles: Array<SupportToPrimaryLinkRole> | null): string | null => {
+  if (roles === null || roles.length === 0) {
     return null;
   }
-  const [first] = link.roles;
-  const more = link.roles.length - 1;
+  const [first] = roles;
+  const more = roles.length - 1;
   return more > 0 ? `${getLinkRoleLabel(first)} +${more}` : getLinkRoleLabel(first);
+};
+
+/** A link a type group merged says how many it stands for, as "supports (3)". */
+const pillLabel = (edge: DrawnEdge): string | null => {
+  const [link] = edge.links;
+  const label = roleLabel(link.roles);
+  const merged = link.mergedCount ?? 1;
+  if (merged < 2) {
+    return label;
+  }
+  const named = label ?? t`supports`;
+  return t`${named} (${merged})`;
 };
 
 const pillContent = (edge: DrawnEdge, nodesById: ReadonlyMap<string, DependencyGraphNode>): PillContent | null => {

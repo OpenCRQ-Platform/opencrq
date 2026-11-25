@@ -835,6 +835,8 @@ msgstr "{figure} · {verdict}"
 
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} moved with no input, model or estate change recorded between these runs"
+msgid "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
+msgstr "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -1241,6 +1243,9 @@ msgstr "{name}: one notch lower"
 #. js-lingui-explicit-id
 msgid "{name}: typed by hand, {likely} per year"
 msgstr "{name}: typed by hand, {likely} per year"
+
+msgid "{named} ({merged})"
+msgstr "{named} ({merged})"
 
 msgid "{named} and {remaining} more"
 msgstr "{named} and {remaining} more"
@@ -3567,6 +3572,12 @@ msgstr "Between 1 and {maxYears} whole years, or empty for the full spend."
 msgid "Between primary assets"
 msgstr "Between primary assets"
 
+msgid "Between primary assets: {strength}"
+msgstr "Between primary assets: {strength}"
+
+msgid "Between supporting assets"
+msgstr "Between supporting assets"
+
 msgid "Beyond the depth"
 msgstr "Beyond the depth"
 
@@ -3615,6 +3626,9 @@ msgstr "Breaks"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
+
+msgid "Bring back {label}"
+msgstr "Bring back {label}"
 
 msgid "Broad"
 msgstr "Broad"
@@ -4924,6 +4938,9 @@ msgstr "Dashboard unavailable"
 msgid "Dashboards"
 msgstr "Dashboards"
 
+msgid "dashed: not declared, or strength unknown"
+msgstr "dashed: not declared, or strength unknown"
+
 msgid "Data"
 msgstr "Data"
 
@@ -6147,6 +6164,9 @@ msgstr "Extortion payment will be recorded as zero across the board, rather than
 msgid "F · Funds and IP"
 msgstr "F · Funds and IP"
 
+msgid "Fade {label}"
+msgstr "Fade {label}"
+
 msgid "Faded: directly linked, outside the filters."
 msgstr "Faded: directly linked, outside the filters."
 
@@ -6173,6 +6193,9 @@ msgstr "Failing asset"
 
 msgid "Failing assets"
 msgstr "Failing assets"
+
+msgid "faint: a minor dependency"
+msgstr "faint: a minor dependency"
 
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
@@ -6747,6 +6770,9 @@ msgstr "Graph depth"
 msgid "Graph direction"
 msgstr "Graph direction"
 
+msgid "Graph legend"
+msgstr "Graph legend"
+
 msgid "Graph of the dependencies between primary assets"
 msgstr "Graph of the dependencies between primary assets"
 
@@ -6773,6 +6799,9 @@ msgstr "Group created successfully."
 
 msgid "Group deleted successfully."
 msgstr "Group deleted successfully."
+
+msgid "Group every {label} into one node"
+msgstr "Group every {label} into one node"
 
 msgid "Group name"
 msgstr "Group name"
@@ -7685,6 +7714,9 @@ msgstr "Left blank, the estimate is unbounded."
 msgid "Legal Entity Name"
 msgstr "Legal Entity Name"
 
+msgid "Legend"
+msgstr "Legend"
+
 msgid "Less"
 msgstr "Less"
 
@@ -7717,6 +7749,9 @@ msgstr "Likelihood over time"
 
 msgid "Likely (events/year)"
 msgstr "Likely (events/year)"
+
+msgid "Line styles"
+msgstr "Line styles"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Line: strength of the link the outage travels"
@@ -8319,6 +8354,9 @@ msgstr "Min must be ≤ Max"
 
 msgid "Min must be ≤ Most Likely"
 msgstr "Min must be ≤ Most Likely"
+
+msgid "Minimise the legend"
+msgstr "Minimise the legend"
 
 msgid "Minimum"
 msgstr "Minimum"
@@ -12677,6 +12715,9 @@ msgstr "Share of the threat"
 msgid "Share of turnover that stops when IT stops"
 msgstr "Share of turnover that stops when IT stops"
 
+msgid "Shared assets only"
+msgstr "Shared assets only"
+
 msgid "Shared mailbox"
 msgstr "Shared mailbox"
 
@@ -12697,6 +12738,9 @@ msgstr "Show all categories"
 
 msgid "Show all techniques"
 msgstr "Show all techniques"
+
+msgid "Show each {label} again"
+msgstr "Show each {label} again"
 
 msgid "Show fewer categories"
 msgstr "Show fewer categories"
@@ -14448,6 +14492,9 @@ msgstr "They are an XTM One super administrator, who already reaches every tenan
 
 msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
 msgstr "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
+
+msgid "thick: between primary assets"
+msgstr "thick: between primary assets"
 
 msgid "Thin client"
 msgstr "Thin client"

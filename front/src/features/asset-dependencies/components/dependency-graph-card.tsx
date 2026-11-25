@@ -2,7 +2,7 @@ import { Button, Paper, Spinner, Text, Icon, Skeleton, SkeletonGroup } from '@fi
 import { Skeleton, toast } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AssetRelationKind, PrimaryToPrimaryLinkStrength } from '@app/module/client';
+import type { AssetCategory, AssetRelationKind, PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import {
   ASSET_CRITICALITY_VALUES,
   DEPENDENCY_GRAPH_MAX_DEPTH,
@@ -14,11 +14,12 @@ import {
 } from '@app/module/client';
 import { ArrowUpRight, FoldVertical, Link2, Radar, Undo2, UnfoldHorizontal, UnfoldVertical } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ColumnGraphArrangement, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
+import type { NodeTypeKey } from '../dependency-graph-legend-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { FoldGrouping } from './use-fold-expansion';
 import type { DeclaredDependency } from './declare-dependency-drawer';
@@ -26,6 +27,7 @@ import type { DrawnDependency } from '../drawn-dependency-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useTRPC } from '../../../lib';
+import { usePersistedView } from '../../../hooks';
 import { severityBandFillColor, severityBandLabel } from '../../finding-score';
 import { postureBandLabel } from '../../supporting-assets/components/posture-band-word';
 import { assetRelationLegendLabel } from '../../supporting-assets/asset-relation-labels';
@@ -44,6 +46,15 @@ import {
   PRIMARY_LINK_STRENGTH_ALPHA,
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
+import {
+  fadedTypeIds,
+  groupTypes,
+  isTypeGroupId,
+  keepSharedAssets,
+  legendTypes,
+  linkKindCounts,
+  sharedAssetCount,
+} from '../dependency-graph-legend-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { LINK_INK, MARKED_HALO_INK, TINT_ALPHA } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
@@ -55,6 +66,7 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { DependencyGraphCounters } from './dependency-graph-counters';
 import { assetDomainLabel, dependencyGraphImageCaption } from './dependency-graph-image-caption';
+import { DependencyGraphLegendPanel } from './dependency-graph-legend-panel';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
 import { DependencyGraphPanel } from './dependency-graph-panel';
 import { ManagePrimaryAssetDependenciesDrawer, ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
@@ -397,6 +409,10 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
   /** A dependency just declared, until the graph draws it or is found not to. */
   const [awaited, setAwaited] = useState<DrawnDependency | null>(null);
+  const [fadedTypes, setFadedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
+  const [groupedCategories, setGroupedCategories] = useState<ReadonlySet<AssetCategory>>(new Set());
+  const [sharedOnly, setSharedOnly] = useState(false);
+  const { view: legendView, setView: setLegendView } = usePersistedView<'open' | 'closed'>('dependency-graph-legend', 'open', ['open', 'closed']);
 
   const deleteSupportToPrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -454,13 +470,40 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const exposedAssetCount = model?.links.filter((link) => link.kind === 'internet_exposure').length ?? 0;
   const hasUnknownRole = model?.links.some((link) => link.roles?.includes(UNKNOWN_LINK_ROLE) === true) ?? false;
 
-  const expansion = useFoldExpansion({ model, grouping, depth, onDepthChange });
+  // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
+  const shaped = useMemo(
+    () => (model === null ? model : groupTypes(sharedOnly ? keepSharedAssets(model) : model, groupedCategories)),
+    [model, sharedOnly, groupedCategories],
+  );
+  const expansion = useFoldExpansion({ model: shaped, grouping, depth, onDepthChange });
   const { drawn } = expansion;
-  const fadedIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
+  const toggleGrouped = (categoryId: AssetCategory): void => {
+    const next = new Set(groupedCategories);
+    if (!next.delete(categoryId)) {
+      next.add(categoryId);
+    }
+    setGroupedCategories(next);
+  };
+  /** A type group the legend folded unfolds whole; any other opens the choice of what to draw. */
+  const expandGroupAt = (groupId: string): void => {
+    const group = drawn?.nodes.find((node) => node.id === groupId)?.group;
+    if (isTypeGroupId(groupId) && group?.by === 'type') {
+      toggleGrouped(group.categoryId);
+    } else {
+      expansion.openExpand(groupId);
+    }
+  };
+  const filteredIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
+  const typeFadedIds = drawn === null ? new Set<string>() : fadedTypeIds(drawn, fadedTypes);
+  const fadedIds = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
   const selectNode = (id: string | null): void => {
     const folding = id === null ? undefined : drawn?.nodes.find((node) => node.groupMemberIds?.includes(id) === true);
     if (folding !== undefined) {
-      expansion.expandGroup(folding.id);
+      if (isTypeGroupId(folding.id)) {
+        expandGroupAt(folding.id);
+      } else {
+        expansion.expandGroup(folding.id);
+      }
     }
     setSelection(id === null ? null : { kind: 'node', id });
   };
@@ -543,11 +586,11 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 
   const nodeActions = (node: DependencyGraphNode): Array<ColumnGraphNodeAction> => {
     if (node.kind === 'group') {
-      return grouping === undefined ? [] : [{
+      return grouping === undefined && !isTypeGroupId(node.id) ? [] : [{
         id: 'expand-group',
         label: t`Choose what to expand…`,
         icon: <UnfoldVertical className="size-4" />,
-        onSelect: () => expansion.openExpand(node.id),
+        onSelect: () => expandGroupAt(node.id),
       }];
     }
     if (node.kind === 'aggregate') {
@@ -627,7 +670,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           selection={selection}
           onSelect={setSelection}
           onExpand={() => expansion.deepen(Math.min(depth + 1, DEPENDENCY_GRAPH_MAX_DEPTH))}
-          onExpandGroup={grouping === undefined ? undefined : expansion.openExpand}
+          onExpandGroup={expandGroupAt}
           hiddenCounts={expansion.hiddenCounts}
           onExpandNode={expansion.openExpand}
           nodeHint={expansion.nodeHint}
@@ -669,6 +712,23 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             </TooltipHintProvider>
           </div>
         )}
+        <DependencyGraphLegendPanel
+          isOpen={legendView === 'open'}
+          onOpenChange={(isOpen) => setLegendView(isOpen ? 'open' : 'closed')}
+          types={legendTypes(drawn ?? model)}
+          fadedTypes={fadedTypes}
+          onToggleFaded={(key) => {
+            const next = new Set(fadedTypes);
+            if (!next.delete(key)) {
+              next.add(key);
+            }
+            setFadedTypes(next);
+          }}
+          groupedCategories={groupedCategories}
+          onToggleGrouped={toggleGrouped}
+          linkKinds={linkKindCounts(drawn ?? model)}
+          sharedOnly={grammar === 'access_relations' ? undefined : { checked: sharedOnly, count: sharedAssetCount(model), onChange: setSharedOnly }}
+        />
         {selectedNode !== null && (
           <DependencyGraphPanel
             node={selectedNode}

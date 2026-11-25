@@ -277,6 +277,8 @@ export interface DependencyGraphEdge {
   strength?: PrimaryToPrimaryLinkStrength,
   /** Stands for the links of the assets a group node folds, which no panel can show as one. */
   grouped?: boolean,
+  /** On a link a type group merged, how many links it stands for. */
+  mergedCount?: number,
 }
 
 export interface DependencyGraphModel {

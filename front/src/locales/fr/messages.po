@@ -835,6 +835,8 @@ msgstr "{figure} · {verdict}"
 
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} a bougé sans changement d'entrée, de modèle ou de parc enregistré entre ces exécutions"
+msgid "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
+msgstr "{filterCount, plural, one {Légende, # filtre} other {Légende, # filtres}}"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -1241,6 +1243,9 @@ msgstr "{name} : un cran plus bas"
 #. js-lingui-explicit-id
 msgid "{name}: typed by hand, {likely} per year"
 msgstr "{name} : saisie à la main, {likely} par an"
+
+msgid "{named} ({merged})"
+msgstr "{named} ({merged})"
 
 msgid "{named} and {remaining} more"
 msgstr "{named} et {remaining} autres"
@@ -3567,6 +3572,12 @@ msgstr "Entre 1 et {maxYears} années entières, ou vide pour la dépense entiè
 msgid "Between primary assets"
 msgstr "Entre actifs primaires"
 
+msgid "Between primary assets: {strength}"
+msgstr "Entre actifs primaires : {strength}"
+
+msgid "Between supporting assets"
+msgstr "Entre actifs support"
+
 msgid "Beyond the depth"
 msgstr "Au-delà de la profondeur"
 
@@ -3615,6 +3626,9 @@ msgstr "Enfreint"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Relie des équipements IoT ou OT à un réseau"
+
+msgid "Bring back {label}"
+msgstr "Réafficher {label}"
 
 msgid "Broad"
 msgstr "Large"
@@ -4924,6 +4938,9 @@ msgstr "Tableau de bord indisponible"
 msgid "Dashboards"
 msgstr "Tableaux de bord"
 
+msgid "dashed: not declared, or strength unknown"
+msgstr "pointillé : non déclaré, ou robustesse inconnue"
+
 msgid "Data"
 msgstr "Données"
 
@@ -6147,6 +6164,9 @@ msgstr "Le paiement d'extorsion sera systématiquement enregistré à zéro, plu
 msgid "F · Funds and IP"
 msgstr "F · Fonds et propriété intellectuelle"
 
+msgid "Fade {label}"
+msgstr "Estomper {label}"
+
 msgid "Faded: directly linked, outside the filters."
 msgstr "Estompé : relié directement, hors filtre."
 
@@ -6173,6 +6193,9 @@ msgstr "Actif en panne"
 
 msgid "Failing assets"
 msgstr "Actifs en panne"
+
+msgid "faint: a minor dependency"
+msgstr "pâle : une dépendance mineure"
 
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Retard de {perWeekLabel} / semaine"
@@ -6747,6 +6770,9 @@ msgstr "Profondeur du graphe"
 msgid "Graph direction"
 msgstr "Sens du graphe"
 
+msgid "Graph legend"
+msgstr "Légende du graphe"
+
 msgid "Graph of the dependencies between primary assets"
 msgstr "Graphe des dépendances entre actifs primaires"
 
@@ -6773,6 +6799,9 @@ msgstr "Groupe créé avec succès."
 
 msgid "Group deleted successfully."
 msgstr "Groupe supprimé avec succès."
+
+msgid "Group every {label} into one node"
+msgstr "Regrouper chaque {label} en un seul nœud"
 
 msgid "Group name"
 msgstr "Nom du groupe"
@@ -7685,6 +7714,9 @@ msgstr "Laissé vierge, l'estimation reste non plafonnée."
 msgid "Legal Entity Name"
 msgstr "Raison sociale"
 
+msgid "Legend"
+msgstr "Légende"
+
 msgid "Less"
 msgstr "Moins"
 
@@ -7717,6 +7749,9 @@ msgstr "Vraisemblance dans le temps"
 
 msgid "Likely (events/year)"
 msgstr "Probable (événements/an)"
+
+msgid "Line styles"
+msgstr "Styles de ligne"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Trait : force du lien que suit la panne"
@@ -8319,6 +8354,9 @@ msgstr "Min doit être ≤ Max"
 
 msgid "Min must be ≤ Most Likely"
 msgstr "Min doit être ≤ Plus Probable"
+
+msgid "Minimise the legend"
+msgstr "Réduire la légende"
 
 msgid "Minimum"
 msgstr "Minimum"
@@ -12677,6 +12715,9 @@ msgstr "Part de la menace"
 msgid "Share of turnover that stops when IT stops"
 msgstr "Part du chiffre d'affaires qui s'arrête quand l'informatique s'arrête"
 
+msgid "Shared assets only"
+msgstr "Actifs partagés seulement"
+
 msgid "Shared mailbox"
 msgstr "Boîte aux lettres partagée"
 
@@ -12697,6 +12738,9 @@ msgstr "Afficher toutes les catégories"
 
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
+
+msgid "Show each {label} again"
+msgstr "Réafficher chaque {label}"
 
 msgid "Show fewer categories"
 msgstr "Afficher moins de catégories"
@@ -14448,6 +14492,9 @@ msgstr "C'est un super administrateur XTM One, qui accède déjà à chaque tena
 
 msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
 msgstr "Ils agissent quand le pointeur est sur le graphe ou que le focus y est. Les flèches parcourent ses éléments, et le canevas marque celui où est le clavier : Entrée le sélectionne, Maj + Entrée l'ajoute à la sélection."
+
+msgid "thick: between primary assets"
+msgstr "épais : entre actifs primaires"
 
 msgid "Thin client"
 msgstr "Client léger"
