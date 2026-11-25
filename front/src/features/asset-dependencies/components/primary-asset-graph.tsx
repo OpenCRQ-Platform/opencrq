@@ -63,6 +63,8 @@ const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
 };
 /** A neighbour outside the list's filters stays legible as context. */
 const OUTSIDE_FILTERS_ALPHA = 0.4;
+/** Past this many, a search or a filter keeps too much of the graph for each match to be pointed out. */
+const MAX_POINTED_MATCHES = 12;
 /** Strength is told by ink alone, every line having the same width. */
 export const STRENGTH_INK_ALPHA: Record<PrimaryToPrimaryLinkStrength, number> = {
   critical: 1,
@@ -220,6 +222,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
   const selectedEdge = selection?.kind === 'edge' ? links.find((edge) => edge.id === selection.id) : undefined;
   const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(model) }, selectedNodeId) : null;
+  /** The assets a search or a filter kept, when it kept few enough of them for each to be pointed out. */
+  const keptAssetIds = model.nodes.filter((node) => !node.outsideFilters).map((node) => node.id);
+  const matchedIds = keptAssetIds.length > 0 && keptAssetIds.length < model.nodes.length && keptAssetIds.length <= MAX_POINTED_MATCHES
+    ? new Set(keptAssetIds)
+    : null;
 
   const nodeAlpha = (node: GraphNode): number => {
     const base = !isRequirementNode(node) && node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
@@ -318,7 +325,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const ink = levelInk(node.overallLevel);
     ctx.save();
     ctx.globalAlpha = nodeAlpha(node);
-    if (selected) {
+    if (selected || matchedIds?.has(node.id) === true) {
       paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
     paintSquare(ctx, x, y, ink);
@@ -339,7 +346,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
-  /** 0 for a name always painted, under 100 for one on the selected chain. */
+  /** 0 for a name always painted, under 100 for one on the selected chain or kept by a narrow search. */
   const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => {
     if (node.id === selectedNodeId || node.id === hoveredNodeId) {
       return 0;
@@ -347,6 +354,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const ring = chainRings?.get(node.id);
     if (ring !== undefined) {
       return 1 + ring;
+    }
+    if (matchedIds?.has(node.id) === true) {
+      return 50;
     }
     return 100 + (isRequirementNode(node) ? 0 : 1 + LEVEL_RANK[node.overallLevel ?? 'none']);
   };
@@ -513,7 +523,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       onNodeClick={activate}
       onLinkClick={activateEdge}
       nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
-      framedNodeIds={chainRings === null ? undefined : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
+      framedNodeIds={chainRings === null
+        ? (matchedIds === null ? undefined : [...matchedIds])
+        : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
       rightInset={selection === null ? 0 : PANEL_INSET}
       controlsInset={CONTROLS_INSET}
       viewKey={viewKey}
