@@ -389,6 +389,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       isInteractiveNode={(node) => !node.isCurrent}
       onNodeClick={activate}
       nodeCard={nodeCard}
+      nodeName={(node) => node.name}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={() => {

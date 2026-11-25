@@ -60,7 +60,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const { tenantId } = useTenant();
   const pages = useAssetPages();
   const { effectiveTheme } = useTheme();
-  const { shown, setShown } = useBlastThreshold();
+  const { shown, setShown, resetShown } = useBlastThreshold();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -150,7 +150,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
       defaults: DEFAULT_BLAST_THRESHOLD,
       onToggle: toggle,
     })],
-    onClear: () => setShown(DEFAULT_BLAST_THRESHOLD),
+    onClear: resetShown,
   };
 
   const openAsset = (assetId: string): void => {

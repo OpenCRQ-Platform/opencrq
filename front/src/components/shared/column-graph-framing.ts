@@ -8,6 +8,9 @@ export interface ScreenRect {
   bottom: number,
 }
 
+/** A box whose centre sits `offsetY` graph units below its point, scaled as the box is, not as the points are. */
+export type FitBox = Box & { offsetY?: number };
+
 /** A zoom, and the graph point shown at the centre of the canvas. */
 export interface Frame {
   zoom: number,
@@ -57,21 +60,22 @@ const merge = (insets: Insets, extra: Partial<Insets>): Insets => ({
 });
 
 /** The screen extent of the boxes at `zoom`, about the graph origin. */
-const extentAt = (boxes: ReadonlyArray<Box>, zoom: number, scale: number): ScreenRect => {
+const extentAt = (boxes: ReadonlyArray<FitBox>, zoom: number, scale: number): ScreenRect => {
   let left = Number.POSITIVE_INFINITY;
   let top = Number.POSITIVE_INFINITY;
   let right = Number.NEGATIVE_INFINITY;
   let bottom = Number.NEGATIVE_INFINITY;
   for (const box of boxes) {
+    const centreY = box.y * zoom + (box.offsetY ?? 0) * scale;
     left = Math.min(left, box.x * zoom - box.halfWidth * scale);
     right = Math.max(right, box.x * zoom + box.halfWidth * scale);
-    top = Math.min(top, box.y * zoom - box.halfHeight * scale);
-    bottom = Math.max(bottom, box.y * zoom + box.halfHeight * scale);
+    top = Math.min(top, centreY - box.halfHeight * scale);
+    bottom = Math.max(bottom, centreY + box.halfHeight * scale);
   }
   return { left, top, right, bottom };
 };
 
-const frameWithin = (boxes: ReadonlyArray<Box>, size: { width: number, height: number }, insets: Insets, options: FrameOptions): Frame => {
+const frameWithin = (boxes: ReadonlyArray<FitBox>, size: { width: number, height: number }, insets: Insets, options: FrameOptions): Frame => {
   const roomWidth = size.width - insets.left - insets.right - options.padding * 2;
   const roomHeight = size.height - insets.top - insets.bottom - options.padding * 2;
   const fits = (zoom: number): boolean => {
@@ -125,7 +129,7 @@ const areaLeftBy = (size: { width: number, height: number }, insets: Insets): nu
  * combination clears is left out. `null` with no box.
  */
 export const frameBoxes = (
-  boxes: ReadonlyArray<Box>,
+  boxes: ReadonlyArray<FitBox>,
   size: { width: number, height: number },
   panels: ReadonlyArray<ScreenRect>,
   options: FrameOptions,
@@ -146,7 +150,7 @@ export const frameBoxes = (
  * `options.padding` from its edges.
  */
 export const boxesClearAt = (
-  boxes: ReadonlyArray<Box>,
+  boxes: ReadonlyArray<FitBox>,
   view: Frame,
   size: { width: number, height: number },
   panels: ReadonlyArray<ScreenRect>,
@@ -201,8 +205,8 @@ export const fitBoxOf = (
   box: { halfWidth: number, halfHeight: number } | undefined,
   nameWidth: number,
   captionAllowance: number,
-): Box => (box === undefined
-  ? { x: point.x, y: point.y + captionAllowance / 2, halfWidth: Math.max(reach, nameWidth / 2), halfHeight: reach + captionAllowance / 2 }
+): FitBox => (box === undefined
+  ? { x: point.x, y: point.y, offsetY: captionAllowance / 2, halfWidth: Math.max(reach, nameWidth / 2), halfHeight: reach + captionAllowance / 2 }
   : { x: point.x, y: point.y, ...box });
 
 /** How far the furthest of the points moved, for two readings of the same points in the same order. */

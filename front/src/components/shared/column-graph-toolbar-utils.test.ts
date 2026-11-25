@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolbarCandidate, ToolbarMetrics } from './column-graph-toolbar-utils';
-import { planToolbarOverflow } from './column-graph-toolbar-utils';
+import { planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 
 const METRICS: ToolbarMetrics = { action: 40, divider: 20, more: 40 };
 
@@ -102,5 +102,23 @@ describe('planToolbarOverflow', () => {
     const plan = planToolbarOverflow([...CANDIDATES, candidate('rare', 'help', 0)], Number.POSITIVE_INFINITY, METRICS);
     expect(plan.shown.size).toBe(4);
     expect(plan.overflowed).toEqual(['rare']);
+  });
+});
+
+describe('planToolbarSearch', () => {
+  const withViews = [candidate('view:a', 'layout', 95, true), candidate('view:b', 'layout', 95, true), ...CANDIDATES];
+  const viewsWidth = 2 * 40 + 20;
+
+  it('is a field while the toolbar is not measured', () => {
+    expect(planToolbarSearch(CANDIDATES, Number.POSITIVE_INFINITY, METRICS)).toBe('field');
+  });
+
+  it('is a field over every action that can leave the toolbar', () => {
+    expect(planToolbarSearch(withViews, viewsWidth + TOOLBAR_SEARCH_FIELD_WIDTH, METRICS)).toBe('field');
+    expect(planToolbarSearch(CANDIDATES, TOOLBAR_SEARCH_FIELD_WIDTH, METRICS)).toBe('field');
+  });
+
+  it('is an icon where the pinned actions and the field do not fit together', () => {
+    expect(planToolbarSearch(withViews, viewsWidth + TOOLBAR_SEARCH_FIELD_WIDTH - 1, METRICS)).toBe('icon');
   });
 });

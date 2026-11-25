@@ -1,5 +1,5 @@
 import type { SecurityNeedLevel } from '@app/module/client';
-import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
+import { SECURITY_NEED_LEVELS } from '@app/module/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { OverallLevelFilter } from '../primary-asset-fields-utils';
@@ -84,7 +84,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
   const { confirm, requestConfirmation } = confirmationDialog;
 
   const { filters, setFilters } = useUrlListFilters(primaryAssetsListSearchSchema);
-  const { setShown: setBlastThreshold } = useBlastThreshold();
+  const { resetShown: resetBlastThreshold } = useBlastThreshold();
   const { view, setView } = usePersistedView<'list' | 'graph'>('primaryAssets', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
@@ -304,7 +304,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             onFailingIdsChange={(failing) => setFilters({ failing })}
             onClearFilters={() => {
               setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [] });
-              setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+              resetBlastThreshold();
             }}
           />
         </div>

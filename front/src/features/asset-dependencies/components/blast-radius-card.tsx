@@ -117,7 +117,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const pages = useAssetPages();
-  const { shown, setShown } = useBlastThreshold();
+  const { shown, setShown, resetShown } = useBlastThreshold();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -401,7 +401,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
 
   const filters = {
     sections: [strengthFilter({ id: 'weakest-link', title: t`Weakest link`, countOf: (strength) => tally[strength], shown, defaults: DEFAULT_BLAST_THRESHOLD, onToggle: toggle })],
-    onClear: () => setShown(DEFAULT_BLAST_THRESHOLD),
+    onClear: resetShown,
   };
   const fallingCount = falling.length;
   const requirementCount = atStake.length;

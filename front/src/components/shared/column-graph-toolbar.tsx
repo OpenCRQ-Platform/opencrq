@@ -1,6 +1,6 @@
 import { IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Ellipsis } from 'lucide-react';
+import { Ellipsis, Info } from 'lucide-react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ColumnGraphFilters } from './column-graph-filters-utils';
@@ -10,8 +10,8 @@ import type { ToolbarGroupId } from './column-graph-toolbar-utils';
 import { ColumnGraphFiltersMenu } from './column-graph-filters';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
-import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, TOOLBAR_GROUPS } from './column-graph-toolbar-utils';
-import { TooltipHintProvider } from './tooltip-hint';
+import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
+import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { useRovingToolbar } from './use-roving-toolbar';
 
 export interface ToolbarMenuEntry {
@@ -73,14 +73,12 @@ export interface ToolbarCounter {
 /** What a card puts in its graph's toolbar. */
 export interface ColumnGraphToolbarSlots<V extends string = string> {
   views?: ColumnGraphViews<V>,
-  /** Dropped one by one, the last first, when the toolbar has no room: they take what the actions leave. */
+  /** Listed in an info button's tooltip, in place of the toolbar, when the toolbar has no room for them whole. */
   counters?: ReadonlyArray<ToolbarCounter>,
   /** Actions of the card's own, set among the toolbar's by their group and priority. */
   actions?: ReadonlyArray<ToolbarAction>,
   /** A Filters button with its menu, after the icon groups. */
   filters?: ColumnGraphFilters,
-  /** A search field, on the right. */
-  search?: ReactNode,
   /** The legend laid over the canvas's bottom left corner, which a toggle of the View group shows or hides. */
   legend?: ColumnGraphLegendContent,
 }
@@ -97,6 +95,46 @@ const groupLabels = (): Record<ToolbarGroupId, string> => ({
 /** Room between two controls of the row, and its padding on each side. */
 const GAP_PX = 4;
 const PADDING_PX = 12;
+/** An icon button and the gap after it. */
+const ICON_WIDTH_PX = 40;
+
+/**
+ * A pointer that lands on the submenu in one move, rather than gliding to it, leaves the trigger
+ * outside the area Radix grants for the crossing and hands the parent menu the focus, which closes
+ * the submenu under the pointer. The point the pointer left the trigger at tells it landed there.
+ */
+const SubMenuEntry = ({ entry, entries }: { entry: ToolbarMenuEntry, entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const exitRef = useRef<{ x: number, y: number } | null>(null);
+  return (
+    <MenuSub>
+      <MenuSubTrigger
+        startIcon={entry.icon}
+        disabled={entries.length === 0}
+        onPointerEnter={() => {
+          exitRef.current = null;
+        }}
+        onPointerLeave={(event) => {
+          exitRef.current = { x: event.clientX, y: event.clientY };
+        }}
+      >
+        {entry.label}
+      </MenuSubTrigger>
+      <MenuSubContent
+        ref={contentRef}
+        onFocusOutside={(event) => {
+          const rect = contentRef.current?.getBoundingClientRect();
+          const exit = exitRef.current;
+          if (rect !== undefined && exit !== null && exit.x >= rect.left && exit.x <= rect.right && exit.y >= rect.top && exit.y <= rect.bottom) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <MenuEntries entries={entries} />
+      </MenuSubContent>
+    </MenuSub>
+  );
+};
 
 const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
   <>
@@ -119,14 +157,7 @@ const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }):
               )}
             </MenuItem>
           )
-          : (
-            <MenuSub>
-              <MenuSubTrigger startIcon={entry.icon} disabled={entry.entries.length === 0}>{entry.label}</MenuSubTrigger>
-              <MenuSubContent>
-                <MenuEntries entries={entry.entries} />
-              </MenuSubContent>
-            </MenuSub>
-          )}
+          : <SubMenuEntry entry={entry} entries={entry.entries} />}
       </Fragment>
     ))}
   </>
@@ -216,8 +247,11 @@ interface ColumnGraphToolbarProps {
   counters?: ReadonlyArray<ToolbarCounter>,
   /** After the groups, behind a Filters button. */
   filters?: ColumnGraphFilters,
-  /** On the right, where a search field goes. */
-  searchSlot?: ReactNode,
+  /**
+   * On the right: given whether the toolbar has no room for the field, which then stands as an icon,
+   * and the callback the field reports through whether it holds focus or text, which keeps it a field.
+   */
+  searchSlot?: (collapsed: boolean, onEngagedChange: (engaged: boolean) => void) => ReactNode,
   rootRef: RefObject<HTMLDivElement | null>,
   onPointerEnter: () => void,
   onPointerLeave: () => void,
@@ -233,6 +267,11 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const [pinnedWidth, setPinnedWidth] = useState(0);
+  const [searchEngaged, setSearchEngaged] = useState(false);
+  const [countersFold, setCountersFold] = useState(false);
+  const countersRef = useRef<HTMLDivElement>(null);
+  const countersTextRef = useRef<HTMLDivElement>(null);
+  const slackRef = useRef<HTMLSpanElement>(null);
   const roving = useRovingToolbar(rowRef, 'horizontal');
 
   const measure = (): void => {
@@ -245,6 +284,13 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
     const pinned = [...row.querySelectorAll<HTMLElement>(':scope > [data-toolbar-pinned]')]
       .reduce((sum, element) => sum + Math.ceil(element.scrollWidth) + GAP_PX, 0);
     setPinnedWidth((current) => (Math.abs(current - pinned) > 1 ? pinned : current));
+    const text = countersTextRef.current;
+    const block = countersRef.current;
+    if (text !== null && block !== null) {
+      const room = block.clientWidth + (slackRef.current?.clientWidth ?? 0);
+      const folds = Math.ceil(text.scrollWidth) > room;
+      setCountersFold((current) => (current === folds ? current : folds));
+    }
   };
   // After every render, since what the pinned parts hold changes with the selection.
   useLayoutEffect(measure);
@@ -258,8 +304,10 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
     return () => observer.disconnect();
   }, []);
 
-  const room = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
-  const plan = planToolbarOverflow(actions, room);
+  const roomBeforeSearch = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
+  const searchMode = searchSlot === undefined ? null : (searchEngaged ? 'field' : planToolbarSearch(actions, roomBeforeSearch));
+  const searchWidth = searchMode === 'field' ? TOOLBAR_SEARCH_FIELD_WIDTH : (searchMode === 'icon' ? ICON_WIDTH_PX : 0);
+  const plan = planToolbarOverflow(actions, roomBeforeSearch - searchWidth);
   const overflowed = actions.filter((action) => !plan.shown.has(action.id));
   const labels = groupLabels();
   const shownGroups = TOOLBAR_GROUPS.filter((group) => actions.some((action) => action.group === group && plan.shown.has(action.id)));
@@ -280,7 +328,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
         role="toolbar"
         aria-label={t`Graph toolbar`}
         aria-orientation="horizontal"
-        className="flex size-full flex-nowrap items-center gap-1 overflow-hidden px-3"
+        className="flex size-full flex-nowrap items-center gap-1 px-3 [overflow:clip_visible]"
         onFocus={roving.onFocus}
         onKeyDown={roving.onKeyDown}
       >
@@ -289,13 +337,30 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
             <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{leading}</div>
           )}
           {hasCounters && (
-            <div className="flex h-6 min-w-0 shrink flex-wrap items-center gap-x-2 overflow-hidden text-content-caption leading-content-caption text-default-secondary">
-              {counters.map((counter) => (
-                <span key={counter.id} className="inline-flex h-6 items-center gap-x-2 whitespace-nowrap">
-                  <span aria-hidden>·</span>
-                  {counter.label}
-                </span>
-              ))}
+            <div ref={countersRef} className="relative flex h-6 min-w-0 shrink items-center overflow-hidden text-content-caption leading-content-caption text-default-secondary">
+              <div ref={countersTextRef} aria-hidden={countersFold} className={countersFold ? 'invisible absolute flex whitespace-nowrap' : 'flex items-center gap-x-2 whitespace-nowrap'}>
+                {counters.map((counter) => (
+                  <span key={counter.id} className="inline-flex h-6 items-center gap-x-2 whitespace-nowrap">
+                    <span aria-hidden>·</span>
+                    {counter.label}
+                  </span>
+                ))}
+              </div>
+              {countersFold && (
+                <TooltipHint
+                  hint={(
+                    <span className="flex flex-col gap-0.5">
+                      {counters.map((counter) => <span key={counter.id}>{counter.label}</span>)}
+                    </span>
+                  )}
+                >
+                  <IconButton
+                    priority="tertiary"
+                    aria-label={counters.map((counter) => counter.label).join(', ')}
+                    icon={<Info className="size-4" aria-hidden />}
+                  />
+                </TooltipHint>
+              )}
             </div>
           )}
           {shownGroups.map((group, index) => (
@@ -314,10 +379,8 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
               <ColumnGraphFiltersMenu filters={filters} />
             </div>
           )}
-          <span className="min-w-0 flex-1" />
-          {searchSlot !== undefined && (
-            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{searchSlot}</div>
-          )}
+          <span ref={slackRef} className="min-w-0 flex-1" />
+          {searchSlot !== undefined && searchSlot(searchMode === 'icon', setSearchEngaged)}
           {overflowed.length > 0 && <MoreActions actions={overflowed} />}
         </TooltipHintProvider>
       </div>

@@ -35,6 +35,9 @@ const TOOLBAR_METRICS: ToolbarMetrics = {
   more: TOOLBAR_ACTION_WIDTH,
 };
 
+/** The search field (220 px) and the toolbar gap after it. */
+export const TOOLBAR_SEARCH_FIELD_WIDTH = 224;
+
 interface ToolbarPlan {
   shown: ReadonlySet<string>,
   /** In the order the candidates were given: what "More actions" lists. */
@@ -85,4 +88,26 @@ export const planToolbarOverflow = (
   const everything = fitWithin(candidates, room, metrics);
   const plan = split(everything);
   return plan.overflowed.length === 0 ? plan : split(fitWithin(candidates, room - metrics.more, metrics));
+};
+
+/**
+ * Whether the search is a field or an icon button that opens it. The field outranks every action that
+ * can leave the toolbar: only the pinned ones, which never leave it, are paid for before it, so it gives
+ * way to an icon only where the pinned actions and the field together do not fit.
+ */
+export const planToolbarSearch = (
+  candidates: ReadonlyArray<ToolbarCandidate>,
+  room: number,
+  metrics: ToolbarMetrics = TOOLBAR_METRICS,
+): 'field' | 'icon' => {
+  if (!Number.isFinite(room)) {
+    return 'field';
+  }
+  const openGroups = new Set<string>();
+  let pinnedWidth = 0;
+  for (const candidate of candidates.filter((other) => other.pinned === true)) {
+    pinnedWidth += metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
+    openGroups.add(candidate.group);
+  }
+  return pinnedWidth + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
 };

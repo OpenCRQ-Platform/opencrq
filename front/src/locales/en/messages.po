@@ -159,6 +159,14 @@ msgstr "{0, plural, one {# loop} other {# loops}}"
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# mapped asset} other {# mapped assets}}"
 
+#. placeholder {0}: found.fadedCount
+msgid "{0, plural, one {# match is filtered out} other {# matches are filtered out}}"
+msgstr "{0, plural, one {# match is filtered out} other {# matches are filtered out}}"
+
+#. placeholder {0}: found.hiddenCount
+msgid "{0, plural, one {# match is hidden} other {# matches are hidden}}"
+msgstr "{0, plural, one {# match is hidden} other {# matches are hidden}}"
+
 #. placeholder {0}: rest.length
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# more} other {# more}}"
@@ -809,6 +817,9 @@ msgstr "{distance}, not qualified"
 
 msgid "{distance}, weakest {weakest}"
 msgstr "{distance}, weakest {weakest}"
+
+msgid "{drawn, plural, one {# match} other {# matches}}"
+msgstr "{drawn, plural, one {# match} other {# matches}}"
 
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# edited} other {# edited}}"
@@ -8348,6 +8359,9 @@ msgstr "Master"
 msgid "Match"
 msgstr "Match"
 
+msgid "Match {position} of {drawn}"
+msgstr "Match {position} of {drawn}"
+
 msgid "Matched:"
 msgstr "Matched:"
 
@@ -9190,6 +9204,9 @@ msgstr "No framework found"
 msgid "No frequency: the scenario declares no threat event frequency."
 msgstr "No frequency: the scenario declares no threat event frequency."
 
+msgid "No group is expanded"
+msgstr "No group is expanded"
+
 msgid "No groups found"
 msgstr "No groups found"
 
@@ -9294,6 +9311,9 @@ msgstr "No new notifications"
 
 msgid "No node is pinned"
 msgstr "No node is pinned"
+
+msgid "No node matches"
+msgstr "No node matches"
 
 msgid "No one found"
 msgstr "No one found"

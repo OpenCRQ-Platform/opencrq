@@ -159,6 +159,14 @@ msgstr "{0, plural, one {# boucle} other {# boucles}}"
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# actif mappé} other {# actifs mappés}}"
 
+#. placeholder {0}: found.fadedCount
+msgid "{0, plural, one {# match is filtered out} other {# matches are filtered out}}"
+msgstr "{0, plural, one {# correspondance est filtrée} other {# correspondances sont filtrées}}"
+
+#. placeholder {0}: found.hiddenCount
+msgid "{0, plural, one {# match is hidden} other {# matches are hidden}}"
+msgstr "{0, plural, one {# correspondance est masquée} other {# correspondances sont masquées}}"
+
 #. placeholder {0}: rest.length
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# de plus} other {# de plus}}"
@@ -809,6 +817,9 @@ msgstr "{distance}, non qualifié"
 
 msgid "{distance}, weakest {weakest}"
 msgstr "{distance}, maillon le plus faible {weakest}"
+
+msgid "{drawn, plural, one {# match} other {# matches}}"
+msgstr "{drawn, plural, one {# correspondance} other {# correspondances}}"
 
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# modifié} other {# modifiés}}"
@@ -8348,6 +8359,9 @@ msgstr "Maîtrise"
 msgid "Match"
 msgstr "Correspondance"
 
+msgid "Match {position} of {drawn}"
+msgstr "Correspondance {position} sur {drawn}"
+
 msgid "Matched:"
 msgstr "Correspondance :"
 
@@ -9190,6 +9204,9 @@ msgstr "Aucun référentiel trouvé"
 msgid "No frequency: the scenario declares no threat event frequency."
 msgstr "Pas de fréquence : le scénario ne déclare aucune fréquence d'événement de menace."
 
+msgid "No group is expanded"
+msgstr "Aucun groupe n'est déplié"
+
 msgid "No groups found"
 msgstr "Aucun groupe trouvé"
 
@@ -9294,6 +9311,9 @@ msgstr "Aucune nouvelle notification"
 
 msgid "No node is pinned"
 msgstr "Aucun nœud n'est épinglé"
+
+msgid "No node matches"
+msgstr "Aucun nœud ne correspond"
 
 msgid "No one found"
 msgstr "Aucune personne trouvée"

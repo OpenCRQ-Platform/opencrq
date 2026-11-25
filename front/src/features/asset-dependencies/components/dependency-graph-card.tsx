@@ -457,7 +457,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       { id: 'exposed', label: t`Exposed assets`, nodeIds: highlights.exposed.map((asset) => asset.id) },
       { id: 'unowned', label: t`Unowned assets`, nodeIds: highlights.unowned.map((asset) => asset.id) },
     ].filter((reading) => reading.nodeIds.length > 0);
-  const toolbarActions: Array<ToolbarAction> = grouping === undefined || grouping.expanded.size === 0
+  const toolbarActions: Array<ToolbarAction> = grouping === undefined
     ? []
     : [{
       id: 'regroup-all',
@@ -465,6 +465,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       priority: 0,
       label: t`Group the assets again`,
       icon: <FoldVertical className="size-4" aria-hidden />,
+      disabledReason: grouping.expanded.size === 0 ? t`No group is expanded` : undefined,
       onSelect: () => grouping.onExpandedChange(new Set()),
     }];
 

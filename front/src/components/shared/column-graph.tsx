@@ -7,10 +7,12 @@ import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement,
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
-import type { Frame, ScreenRect } from './column-graph-framing';
+import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
+import type { ColumnGraphSearchHandle } from './column-graph-search';
+import type { SearchCandidate } from './column-graph-search-utils';
 import type { ScreenDisc } from './column-graph-link-draw';
 import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
@@ -32,6 +34,7 @@ import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN
 import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
+import { ColumnGraphSearch } from './column-graph-search';
 import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
 import { ColumnGraphToolbar } from './column-graph-toolbar';
@@ -458,6 +461,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    */
   nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
   /**
+   * What the fit keeps in sight of a node, where its name is not drawn centred under it and the
+   * layout needs no box of its own: a box about the node's centre, in graph units at the text scale.
+   */
+  fitBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
    * Graph units a node's caption runs under its ink, where a node draws more than a name and a type
    * line: the fit keeps that much room under it. Ignored for a node with a `nodeBox`.
    */
@@ -775,6 +783,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   minNodeHitPx,
   nodeFootprint,
   nodeBox,
+  fitBox,
   captionDepth,
   nodeName,
   paintNode,
@@ -982,7 +991,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** The element of the accessible list the keyboard is on, which the canvas marks while the list has the focus. */
   const [cursor, setCursor] = useState<SelectedElement | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [searchReachable, setSearchReachable] = useState(false);
+  const searchRef = useRef<ColumnGraphSearchHandle>(null);
+  /** The selection the toolbar's search made, which clearing the search takes back only while it is still the one in force. */
+  const searchPickRef = useRef<GraphSelection | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   /** The list item that holds the list's one tab stop. */
   const listStopRef = useRef<HTMLElement | null>(null);
@@ -1194,21 +1205,24 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
   /** The box a node takes in a fit, its name included, with the node at `at` where it is given. */
-  const fitBoxFor = (node: PlacedNode<N>, at?: Point): Box => {
+  const fitBoxFor = (node: PlacedNode<N>, at?: Point): FitBox => {
     const { x, y } = at ?? { x: node.x ?? 0, y: node.y ?? 0 };
     // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-    return fitBoxOf({ x, y }, nodeReach(node), nodeBox?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    return fitBoxOf({ x, y }, nodeReach(node), (fitBox ?? nodeBox)?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
   };
-  /** The graph point to centre the view on so that `node` and its name read in the middle of the room the panels leave. */
-  const centreClearOf = (node: PlacedNode<N>, zoom: number): Point => {
+  /**
+   * The closest view on `node` and its name that stays whole in the room the panels leave: at the zoom
+   * the reader holds, or `LOCATE_ZOOM` if closer, backed off only as far as the name needs.
+   */
+  const closeFrameOf = (node: PlacedNode<N>, current: number): Frame => {
     const container = containerRef.current;
     const frame = frameBoxes([fitBoxFor(node)], size, container === null ? [] : panelsOver(container), {
       padding: FIT_MARGIN,
-      minZoom: zoom,
-      maxZoom: zoom,
+      minZoom: lowestZoom,
+      maxZoom: clampZoom(Math.max(current, LOCATE_ZOOM), lowestZoom),
       boxScale: textScaleAt,
     });
-    return { x: frame?.x ?? node.x ?? 0, y: frame?.y ?? node.y ?? 0 };
+    return frame ?? { zoom: clampZoom(Math.max(current, LOCATE_ZOOM), lowestZoom), x: node.x ?? 0, y: node.y ?? 0 };
   };
   /** Read by the framing effect, which must not run again for every panel measure the render closes over. */
   const clearRef = useRef({ panels: panelsOver, boxOf: fitBoxFor });
@@ -1222,7 +1236,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = graphData.nodes.map((node): Box => fitBoxFor(node, at?.get(node.id)));
+      const boxes = graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id)));
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -1614,7 +1628,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const onCanvas = (node: PlacedNode<N>): Point => graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
       const panels = panelsOver(container);
       const pinned = graphData.nodes.filter((node) => heldIdsRef.current.has(node.id)).map(onCanvas);
-      if (anyPointOutOfSight(pinned, size, panels, FOLLOW_MARGIN) || anyPointOutOfSight(graphData.nodes.map(onCanvas), size, panels, FIT_MARGIN)) {
+      const view: Frame = { zoom: graph.zoom(), ...graph.centerAt() };
+      const wholeInSight = boxesClearAt(graphData.nodes.map((node) => fitBoxFor(node)), view, size, panels, { padding: FIT_MARGIN, boxScale: textScaleAt });
+      if (anyPointOutOfSight(pinned, size, panels, FOLLOW_MARGIN) || !wholeInSight) {
         frameWhole(graph, zoomMs);
       }
     };
@@ -2366,10 +2382,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    const zoom = clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom);
-    const centre = centreClearOf(markedNode, zoom);
-    graph.centerAt(centre.x, centre.y, zoomMs);
-    graph.zoom(zoom, zoomMs);
+    applyFrame(graph, closeFrameOf(markedNode, graph.zoom()), zoomMs);
   };
 
   /** What "select all", its counter and the inverse agree on: faded nodes are out of the pointer's reach, so out of every selection. */
@@ -2608,31 +2621,60 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
-  /** The page's own search, which a graph's list shares; none in full screen, which covers it. */
-  const searchField = (): HTMLInputElement | null => {
-    if (isFullScreen) {
-      return null;
-    }
-    const scope = containerRef.current?.closest('main') ?? document;
-    return scope.querySelector<HTMLInputElement>('input[type="search"]');
-  };
-
-  const locate = (): boolean => {
+  const centreOn = (target: PlacedNode<N> | undefined): boolean => {
     const graph = graphRef.current;
-    const target = graphData.nodes.find((node) => node.id === cursorNodeId)
-      ?? graphData.nodes.find((node) => drawnPicked.nodeIds.has(node.id))
-      ?? graphData.nodes.find((node) => isElement(callerSelection, 'node', node.id));
     if (graph === undefined || target === undefined) {
       return false;
     }
-    const zoom = clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom);
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    const centre = centreClearOf(target, zoom);
-    graph.centerAt(centre.x, centre.y, zoomMs);
-    graph.zoom(zoom, zoomMs);
+    applyFrame(graph, closeFrameOf(target, graph.zoom()), zoomMs);
     return true;
+  };
+
+  const locate = (): boolean => centreOn(
+    graphData.nodes.find((node) => node.id === cursorNodeId)
+      ?? graphData.nodes.find((node) => drawnPicked.nodeIds.has(node.id))
+      ?? graphData.nodes.find((node) => isElement(callerSelection, 'node', node.id)),
+  );
+
+  const nameOfNode = (node: PlacedNode<N>): string => nodeName?.(node) ?? nodeMenu?.(node)?.name ?? '';
+
+  /** Every node the search reads, the hidden ones and those a filter fades included, so it can say where a match is. */
+  const searchCandidates = (): Array<SearchCandidate> => givenNodes.map((node) => ({
+    id: node.id,
+    name: nameOfNode(node),
+    typeLabel: typeOf(node)?.label ?? '',
+    state: hiddenIds.has(node.id) ? 'hidden' : (isFaded(node.id) ? 'faded' : 'drawn'),
+  }));
+
+  const searchSelect = (ids: ReadonlyArray<string>): void => {
+    const matched = new Set(ids);
+    const drawn = graphData.nodes.filter((node) => matched.has(node.id));
+    const selectable = drawn.filter((node) => isPickable(node)).map((node) => node.id);
+    if (selection !== undefined && selectable.length > 0) {
+      const next = withNodes(EMPTY_SELECTION, selectable, false);
+      pick(next);
+      setFadingSelection(next);
+      searchPickRef.current = next;
+    } else {
+      searchPickRef.current = null;
+    }
+    frameNodes(drawn);
+  };
+
+  const searchLocate = (id: string): void => {
+    centreOn(graphData.nodes.find((node) => node.id === id));
+  };
+
+  const searchHoldsSelection = (): boolean => searchPickRef.current === null || searchPickRef.current === picked;
+
+  const searchClear = (): void => {
+    if (searchPickRef.current !== null && searchPickRef.current === picked) {
+      pick(EMPTY_SELECTION);
+    }
+    searchPickRef.current = null;
   };
 
   /**
@@ -2684,7 +2726,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const openShortcuts = (): void => {
     shortcutsOpenerRef.current = document.activeElement;
     sizeFrozenRef.current = true;
-    setSearchReachable(searchField() !== null);
     setShortcutsOpen(true);
   };
 
@@ -2727,11 +2768,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return true;
       case 'locate':
         return locate();
-      case 'search': {
-        const field = searchField();
-        field?.focus();
-        return field !== null;
-      }
+      case 'search':
+        searchRef.current?.focus();
+        return true;
       case 'selectNeighbours':
         if (selection !== undefined && hasPicked) {
           selectNeighbours();
@@ -2830,10 +2869,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     'zoomOut',
     'fullScreen',
     'help',
+    'search',
     ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
     ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden', 'escape'] as const),
-    ...(searchReachable ? ['search' as const] : []),
   ]);
 
   /**
@@ -3505,7 +3544,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         leading={toolbarLeading}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
-        searchSlot={toolbar?.search}
+        searchSlot={(collapsed, onEngagedChange) => (
+          <ColumnGraphSearch
+            ref={searchRef}
+            collapsed={collapsed}
+            onEngagedChange={onEngagedChange}
+            candidates={searchCandidates}
+            onSelect={searchSelect}
+            onLocate={searchLocate}
+            onClear={searchClear}
+            holdsSelection={searchHoldsSelection}
+          />
+        )}
         onPointerEnter={() => {
           pointerInsideRef.current = true;
           leaveCard();

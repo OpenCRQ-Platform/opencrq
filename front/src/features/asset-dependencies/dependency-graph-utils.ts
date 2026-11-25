@@ -496,7 +496,8 @@ export const layoutColumns = (
 };
 
 /** What a graph drawn around one asset shows of it: what it depends on, what depends on it, or both. */
-export type GraphDirection = 'providers' | 'dependents' | 'both';
+export const GRAPH_DIRECTIONS = ['both', 'providers', 'dependents'] as const;
+export type GraphDirection = typeof GRAPH_DIRECTIONS[number];
 
 /** How many links away each node sits from `startId`, walking towards its providers or its dependents. */
 const reachedFrom = (links: ReadonlyArray<ColumnLink>, startId: string, towardsProviders: boolean): Map<string, number> => {
