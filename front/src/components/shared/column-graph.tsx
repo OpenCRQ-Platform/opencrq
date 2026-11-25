@@ -342,6 +342,7 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   nodes: ReadonlyArray<PlacedNode<N>>,
   links: ReadonlyArray<DrawnLink<L>>,
   screenToGraph: (x: number, y: number) => Point,
+  /** The node whose card is open, else the one the keyboard is on. */
   hoveredNodeId: string | null,
   /** Whether the node or link of this id is among `fadedIds`. */
   isFaded: (id: string) => boolean,
@@ -424,7 +425,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   onLinkClick?: (link: L) => void,
   /**
    * The card beside a node the pointer rests on, `null` for none. While it is open, its node is the one
-   * the painters are handed as hovered, whether the caller gives a card or not.
+   * the painters are handed as hovered, whether the caller gives a card or not. With none open, the
+   * node the keyboard is on is.
    */
   nodeCard?: (node: PlacedNode<N>) => ReactNode,
   /**
@@ -1539,7 +1541,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * centre: a node is painted over it, so the line shows through whatever the node's own opacity
    * leaves translucent. Trimming both ends against `nodeReach` is what keeps one off the other.
    */
-  const hoveredNodeId = card?.id ?? null;
+  const cursorNodeId = cursor?.kind === 'node' ? cursor.id : null;
+  const hoveredNodeId = card?.id ?? cursorNodeId;
   const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
   const paintFadedIf = (faded: boolean, ctx: CanvasRenderingContext2D, paint: () => void): void => {
     if (!faded) {
@@ -2156,7 +2159,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /** The node the keyboard is on is brought into view, as a node selected from outside the canvas is. */
-  const cursorNodeId = cursor?.kind === 'node' ? cursor.id : null;
   /**
    * Raised by a key that moves the keyboard, and only by one: the focus coming back to the list, as
    * it does when a dialog closes, must not move the view under the pointer.

@@ -280,7 +280,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       caption = overallLevelLabel(node.overallLevel);
     }
 
-    if (selected || globalScale >= NAME_MIN_SCALE) {
+    if (selected || hoveredNodeId === node.id || globalScale >= NAME_MIN_SCALE) {
       const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
       const typeTop = paintNodeCaption(ctx, x, y + reach + (isBroken(node) ? BROKEN_RING_GAP + 7 : 7), unit, {
         name: nodeName(node),

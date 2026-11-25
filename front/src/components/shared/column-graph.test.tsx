@@ -306,6 +306,24 @@ describe('ColumnGraph', () => {
 
       expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
     });
+
+    it('hands the node the keyboard is on to the painters as hovered, until the keyboard leaves the list', () => {
+      const paintLink = vi.fn();
+      renderGraph({
+        paintLink,
+        accessibleItems: <li><button type="button" {...columnGraphNodeItem('middle')}>middle</button></li>,
+      });
+      const [left, middle] = [drawnNode('left'), drawnNode('middle')];
+      const paint = (): void => graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
+
+      act(() => screen.getByRole('button', { name: 'middle' }).focus());
+      paint();
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+
+      act(() => screen.getByRole('button', { name: 'middle' }).blur());
+      paint();
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+    });
   });
 
   it.each([
