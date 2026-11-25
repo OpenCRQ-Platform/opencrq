@@ -250,6 +250,47 @@ describe('Requirements', () => {
       expect(await brokenNames(await createScenario(AttackOutcome_ServiceDisruption, [assetId]))).toEqual([]);
     });
 
+    it('should list the requirements of the scope broken by at least one of its scenarios, each with those scenarios once', async () => {
+      const otherScopeId = uuidv7();
+      await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: otherScopeId, name: 'Other scope' }]);
+      const portalId = await createAsset('Customer portal', [BusinessValueCategory_ServicesUnderCommitments]);
+      const hostingId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+      const brokenId = await createRequirement({
+        name: 'Broken twice',
+        primaryAssetIds: [portalId],
+        businessValueCategoryIds: [seeded(BusinessValueCategory_ServicesUnderCommitments)],
+      });
+      await createRequirement({ name: 'Confidentiality only', protectsAvailability: false, protectsConfidentiality: true, primaryAssetIds: [hostingId] });
+      await createRequirement({ name: 'Other scope', businessValueCategoryIds: [seeded(BusinessValueCategory_ServicesUnderCommitments)] }, otherScopeId);
+      const onPortal = await createScenario(AttackOutcome_ServiceDisruption, [portalId]);
+      const onBoth = await createScenario(AttackOutcome_ServiceDisruption, [portalId, hostingId]);
+      await createScenario(AttackOutcome_ServiceDisruption, [hostingId]);
+
+      const broken = await services.withOrigin(adminOrigin).requirements.getBrokenRequirementsInScope(organizationId);
+
+      expect(broken).toHaveLength(1);
+      expect(broken[0].requirementId).toBe(brokenId);
+      expect(broken[0].riskScenarios.map((scenario) => scenario.id).toSorted()).toEqual([onPortal, onBoth].toSorted());
+      expect(await services.withOrigin(adminOrigin).requirements.getBrokenRequirementsInScope(otherScopeId)).toEqual([]);
+    });
+
+    it('should agree with the broken requirements of each scenario', async () => {
+      const portalId = await createAsset('Customer portal', [BusinessValueCategory_ServicesUnderCommitments]);
+      await createRequirement({ name: 'Availability', businessValueCategoryIds: [seeded(BusinessValueCategory_ServicesUnderCommitments)] });
+      await createRequirement({ name: 'Confidentiality', protectsAvailability: false, protectsConfidentiality: true, primaryAssetIds: [portalId] });
+      const scenarioIds = [
+        await createScenario(AttackOutcome_ServiceDisruption, [portalId]),
+        await createScenario(AttackOutcome_Espionage, [portalId]),
+      ];
+
+      const scopeWide = await services.withOrigin(adminOrigin).requirements.getBrokenRequirementsInScope(organizationId);
+      const fromScope = scopeWide.flatMap((row) => row.riskScenarios.map((scenario) => `${row.requirementId}:${scenario.id}`));
+      const perScenario = (await Promise.all(scenarioIds.map(async (scenarioId) =>
+        (await services.withOrigin(adminOrigin).requirements.getBrokenRequirements(scenarioId)).map((row) => `${row.id}:${scenarioId}`)))).flat();
+      expect(fromScope.toSorted()).toEqual(perScenario.toSorted());
+      expect(fromScope).toHaveLength(2);
+    });
+
     it('should propose the union of the matrix drivers and the broken requirements drivers, each once with its origin', async () => {
       const assetId = await createAsset('Customer portal', [BusinessValueCategory_ServicesUnderCommitments]);
       const scenarioId = await createScenario(AttackOutcome_ServiceDisruption, [assetId]);

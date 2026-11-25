@@ -134,4 +134,16 @@ export const requirementsService = defineService(
       lossDrivers: drivers.filter((driver) => driver.requirementId === row.id).map(({ id, name }) => ({ id, name })),
     }));
   },
+
+  /** The requirements of the risk scope broken by at least one of its scenarios, each with those scenarios ordered by name. */
+  getBrokenRequirementsInScope: async ({ repo }, organizationId: string) => {
+    const pairs = await repo.findBrokenRequirementsForScope(organizationId);
+    const byRequirement = new Map<string, Map<string, { id: string, name: string }>>();
+    for (const pair of pairs) {
+      const scenarios = byRequirement.get(pair.requirementId) ?? new Map<string, { id: string, name: string }>();
+      scenarios.set(pair.riskScenarioId, { id: pair.riskScenarioId, name: pair.riskScenarioName });
+      byRequirement.set(pair.requirementId, scenarios);
+    }
+    return [...byRequirement].map(([requirementId, scenarios]) => ({ requirementId, riskScenarios: [...scenarios.values()] }));
+  },
 });

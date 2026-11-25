@@ -178,4 +178,39 @@ export const requirementsRepository = defineRepository({
       .where(inArray(views.requirements.id, brokenIds))
       .orderBy(...orderByFolded(views.requirements.nameFolded, views.requirements.name, false));
   },
+
+  /**
+   * Every (requirement, scenario) pair of the risk scope where the scenario breaks the requirement,
+   * by the rule of `findBrokenRequirementsForScenario`. A pair repeats once per matching target.
+   */
+  findBrokenRequirementsForScope: ({ db, views }, organizationId: string) =>
+    db.select({
+      requirementId: views.requirements.id,
+      riskScenarioId: views.riskScenarios.id,
+      riskScenarioName: views.riskScenarios.name,
+    })
+      .from(views.riskScenarios)
+      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
+      .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.riskScenarioId, views.riskScenarios.id))
+      .leftJoin(
+        views.primaryAssetBusinessValueCategories,
+        eq(views.primaryAssetBusinessValueCategories.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId),
+      )
+      .innerJoin(views.requirementTargets, or(
+        eq(views.requirementTargets.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId),
+        eq(views.requirementTargets.businessValueCategoryId, views.primaryAssetBusinessValueCategories.businessValueCategoryId),
+      ))
+      .innerJoin(views.requirements, and(
+        eq(views.requirements.id, views.requirementTargets.requirementId),
+        eq(views.requirements.organizationId, views.riskScenarios.organizationId),
+      ))
+      .where(and(
+        eq(views.riskScenarios.organizationId, organizationId),
+        or(
+          and(eq(views.requirements.protectsConfidentiality, true), reaches(views.attackOutcomes.reachesConfidentiality)),
+          and(eq(views.requirements.protectsIntegrity, true), reaches(views.attackOutcomes.reachesIntegrity)),
+          and(eq(views.requirements.protectsAvailability, true), reaches(views.attackOutcomes.reachesAvailability)),
+        ),
+      ))
+      .orderBy(...orderByFolded(views.riskScenarios.nameFolded, views.riskScenarios.name, false)),
 });

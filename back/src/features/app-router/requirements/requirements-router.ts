@@ -79,4 +79,13 @@ export const requirementsRouter = (procedure: TenantProcedure) => router({
     })))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .requirements.getBrokenRequirements(input.riskScenarioId)),
+  // bounded-by: the requirements of one risk scope, each with the scenarios of that scope
+  getBrokenRequirementsInScope: procedure
+    .input(z.object({ organizationId: z.uuid() }))
+    .output(z.array(z.object({
+      requirementId: z.uuid(),
+      riskScenarios: z.array(NamedRefSchema),
+    })))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .requirements.getBrokenRequirementsInScope(input.organizationId)),
 });
