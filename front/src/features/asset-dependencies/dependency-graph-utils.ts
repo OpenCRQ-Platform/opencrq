@@ -418,13 +418,18 @@ export interface ColumnLink {
 /**
  * The column of every node: one past its furthest dependent, so every link runs left to right. The
  * assets of a mutual dependency are one unit sharing a column, since no order of the two is right,
- * and a longer stored cycle is cut at the link that closes it, in the order the roots reach it.
+ * and a longer stored cycle is cut at the link that closes it, in the order the roots reach it. Past
+ * the roots, the nodes and links are walked sorted by id, so the same graph gets the same columns
+ * whatever order its rows come in.
  */
 export const layoutColumns = (
   rootIds: Array<string>,
-  nodeIds: Array<string>,
-  links: Array<ColumnLink>,
+  givenNodeIds: Array<string>,
+  givenLinks: Array<ColumnLink>,
 ): Map<string, number> => {
+  const byText = (first: string, second: string): number => (first < second ? -1 : first > second ? 1 : 0);
+  const nodeIds = [...givenNodeIds].sort(byText);
+  const links = [...givenLinks].sort((first, second) => byText(first.source, second.source) || byText(first.target, second.target));
   const unitOf = new Map(nodeIds.map((id) => [id, id]));
   const find = (id: string): string => {
     let unit = unitOf.get(id) ?? id;

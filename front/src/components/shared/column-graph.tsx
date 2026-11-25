@@ -13,7 +13,8 @@ import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
-import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
+import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
+import { boxContains, curveMidpoint, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -44,6 +45,7 @@ import {
   withNodes,
   writeHiddenIds,
 } from './column-graph-selection-utils';
+import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { GapIcon } from '../ui/gap-icon';
@@ -212,6 +214,16 @@ interface OpenMenu {
   /** The accessible item the keyboard opened it from, which takes the focus back when it closes. */
   returnFocus: HTMLElement | null,
 }
+/** How long the nodes take to slide to their places in the layered layout, as OpenCTI's layout changes do. */
+const LAYERED_MOVE_MS = 480;
+/** Enough frames for the engine, whose ticks are what repaints, to outlast the slide. */
+const LAYERED_COOLDOWN_TICKS = 60;
+/** Screen pixels of the tag naming a link that closes a loop. */
+const LOOP_TAG_TEXT_PX = 10;
+const LOOP_TAG_HEIGHT_PX = 16;
+const LOOP_TAG_PADDING_PX = 6;
+/** Graph units a node is taken to reach under its centre, its name included, when its caller measures no box. */
+const CAPTION_REACH = 40;
 /** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
 const BORN_NEAR_RADIUS = 24;
 const BORN_NEAR_STEP = 6;
@@ -283,9 +295,10 @@ export interface ColumnGraphNode {
 /**
  * `columns` pins each node in its column. `free` places it there, or at its pinned point, and then
  * leaves it to the forces: the reader drags a node, which stays where it is dropped, and the rest
- * moves around it.
+ * moves around it. `layered` pins each node where `layeredLayout` places it in its column, the same
+ * picture for the same graph, and a dragged node stays where it is dropped.
  */
-export type ColumnGraphLayout = 'columns' | 'free';
+export type ColumnGraphLayout = 'columns' | 'free' | 'layered';
 
 export interface ColumnGraphLink {
   id: string,
@@ -304,8 +317,12 @@ interface PlacedLink<N extends ColumnGraphNode, L extends ColumnGraphLink> {
 
 interface DrawnLink<L extends ColumnGraphLink> {
   link: L,
-  /** `null` while an end is not placed yet, or when the two ends are too close for a line between them. */
+  /**
+   * `null` while an end is not placed yet, or when the two ends are too close for a line between them.
+   * The middle segment of a route, where its name goes.
+   */
   curve: Curve | null,
+  route?: LinkRoute,
 }
 
 /** What the overlay painter reads: the placed nodes, each link along its curve, and the screen's own frame. */
@@ -356,7 +373,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
   /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, labels: LabelDetail) => void,
-  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
+  /** `curve` is the middle segment of `route` when the layered layout routes the link in several. */
+  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, route?: LinkRoute) => void,
   /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
   paintUnderlay?: (ctx: CanvasRenderingContext2D, globalScale: number) => void,
   /** Painted after the nodes; returns the boxes a click on selects their link. */
@@ -497,6 +515,32 @@ const idsSignature = (nodes: ReadonlyArray<ColumnGraphNode>, links: ReadonlyArra
 
 const columnX = (level: number, lastColumn: number): number => (level - lastColumn / 2) * LEVEL_DISTANCE;
 
+const linkEndId = <N extends ColumnGraphNode>(end: string | PlacedNode<N>): string => (typeof end === 'string' ? end : end.id);
+
+interface Measures<N extends ColumnGraphNode> {
+  nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  reach: (node: PlacedNode<N>) => number,
+}
+
+/** How far a node and its name reach above and below its centre, for the layered layout to keep two of a column apart. */
+const halfHeightBy = <N extends ColumnGraphNode>(measures: Measures<N>) => (node: PlacedNode<N>): number =>
+  measures.nodeBox?.(node).halfHeight ?? measures.reach(node) + CAPTION_REACH;
+
+/** The layered drawing of the graph, in the columns the free layout uses, so a switch between the two keeps them. */
+const layOutInLayers = <N extends ColumnGraphNode>(
+  nodes: ReadonlyArray<N>,
+  links: ReadonlyArray<{ id: string, source: string | PlacedNode<N>, target: string | PlacedNode<N> }>,
+  halfHeight: (node: N) => number,
+  columnGap: number,
+): LayeredLayout => {
+  const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
+  return layeredLayout(
+    nodes.map((node) => ({ id: node.id, level: node.level, halfHeight: halfHeight(node) })),
+    links.map((link) => ({ id: link.id, source: linkEndId(link.source), target: linkEndId(link.target) })),
+    { columnX: (level) => columnX(level, lastColumn), gap: columnGap },
+  );
+};
+
 /**
  * Columns mode pins each node to its column rather than leaving it to force-graph's DAG mode, which
  * lays a cycle out nowhere: the columns come with the nodes.
@@ -510,7 +554,7 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
   links: ReadonlyArray<L>,
   settled: ReadonlyArray<PlacedNode<N>>,
   layout: ColumnGraphLayout,
-  options: { columnGap: number, heldIds: ReadonlySet<string> },
+  options: { columnGap: number, heldIds: ReadonlySet<string>, targets?: ReadonlyMap<string, Point> },
 ) => {
   const placed = new Map(settled.map((node) => [node.id, node]));
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
@@ -546,11 +590,16 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return { ...node, ...fixed };
       }
       if (previous !== undefined) {
-        return options.heldIds.has(node.id)
+        return options.heldIds.has(node.id) || layout === 'layered'
           ? { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy }
           : { ...node, x: previous.x, y: previous.y };
       }
       const born = bornPoint(node);
+      const target = options.targets?.get(node.id);
+      if (layout === 'layered') {
+        const start = born ?? target ?? { x: columnX(node.level, lastColumn), y: 0 };
+        return { ...node, x: start.x, y: start.y, fx: start.x, fy: start.y };
+      }
       if (born !== null) {
         return { ...node, ...born };
       }
@@ -717,6 +766,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const shape = shapeSignature ?? idsSignature(nodes, links);
   const layout = givenLayout ?? 'columns';
   const isFree = layout === 'free';
+  const isLayered = layout === 'layered';
+  const draggable = isFree || isLayered;
   const hasRings = nodes.some((node) => node.ringRadius !== undefined);
   const storedInColumns = useGraphInColumns();
   const inColumns = isFree && !hasRings && storedInColumns;
@@ -728,6 +779,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
   const rightPressRef = useRef<{ x: number, y: number, dragged: boolean } | null>(null);
   const openMenuAtPointRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
+  /** What the layered layout measures each node by, read in effects that must not run again on a new callback. */
+  const measuresRef = useRef<Measures<N> & { columnGap: number }>({ nodeBox, reach: nodeFootprint ?? nodeReach, columnGap });
+  useEffect(() => {
+    measuresRef.current = { nodeBox, reach: nodeFootprint ?? nodeReach, columnGap };
+  });
 
   const callerSelection = selection?.current ?? null;
   const [picked, setPicked] = useState<GraphSelection>(() => selectionOf(callerSelection));
@@ -788,7 +844,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * identity is the layout, and the React Compiler re-derives a manual memo's dependencies, leaving
    * the component reading an array the simulation is not moving.
    */
-  const [graphData, setGraphData] = useState(() => toGraphData(nodes, links, [], layout, { columnGap, heldIds: new Set<string>() }));
+  const [graphData, setGraphData] = useState(() => toGraphData(nodes, links, [], layout, {
+    columnGap,
+    heldIds: new Set<string>(),
+    targets: layout === 'layered'
+      ? layOutInLayers(nodes, links, halfHeightBy({ nodeBox, reach: nodeFootprint ?? nodeReach }), columnGap).positions
+      : undefined,
+  }));
   /**
    * Off until the first frame spread and framed a new layout: the frame before it shows the raw
    * warm-up at the previous zoom, and every node would visibly jump to its place.
@@ -811,12 +873,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const heldIds = new Set([...heldIdsRef.current].filter((id) => present.has(id)));
     heldIdsRef.current = heldIds;
     setHeldCount(heldIds.size);
-    setGraphData((previous) => toGraphData(nodes, links, laidOutAgain && !isFree ? [] : previous.nodes, layout, { columnGap, heldIds }));
-    if (laidOutAgain && !isFree) {
+    const relaid = laidOutAgain && layout === 'columns';
+    const targets = layout === 'layered' ? layOutInLayers(nodes, links, halfHeightBy(measuresRef.current), columnGap).positions : undefined;
+    setGraphData((previous) => toGraphData(nodes, links, relaid ? [] : previous.nodes, layout, { columnGap, heldIds, targets }));
+    if (relaid) {
       revealedRef.current = false;
       setIsRevealed(false);
     }
-  }, [nodes, links, signature, shape, isFree, layout, columnGap]);
+  }, [nodes, links, signature, shape, layout, columnGap]);
 
   /**
    * Read by the forces at each tick, which are registered once and would otherwise keep the props of
@@ -978,7 +1042,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return;
       }
       const isFirstFrame = framesLeft === framesToFollow;
-      if (!isFree) {
+      if (layout === 'columns') {
         const passes = isFirstFrame ? FIRST_FRAME_SPACING_PASSES : COLUMN_SPACING_PASSES;
         for (let pass = 0; pass < passes; pass += 1) {
           spreadPeersOnce(graphData.nodes, 'y', columnGap, COLUMN_TOLERANCE, COLUMN_SPACING_STRENGTH);
@@ -1009,7 +1073,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [graphData, fitSignal, size, columnGap, viewKey, isFree]);
+  }, [graphData, fitSignal, size, columnGap, viewKey, isFree, layout]);
 
   /** The nodes a glide holds on its way, which it hands back to the forces once over. */
   const glideRef = useRef<{ frame: number, nodes: ReadonlyArray<PlacedNode<N>>, pinned: ReadonlySet<string> }>({ frame: 0, nodes: [], pinned: new Set() });
@@ -1098,6 +1162,62 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     new Map(placed.map((node) => [node.id, { x: node.x ?? 0, y: node.y ?? 0 }]));
 
   useEffect(() => () => cancelAnimationFrame(glideRef.current.frame), []);
+
+  /** A change of layout moves every node, which the view follows from the whole drawing. */
+  const shownLayoutRef = useRef(layout);
+  useEffect(() => {
+    if (shownLayoutRef.current === layout) {
+      return;
+    }
+    shownLayoutRef.current = layout;
+    zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
+    restoredViewRef.current = undefined;
+  }, [layout]);
+
+  /**
+   * The layered layout, laid out again whenever the drawing changes: each node the reader did not
+   * drop slides from where it is drawn to its place and is pinned there. Leaving the layout hands
+   * those nodes back to the forces.
+   */
+  const layeredRef = useRef<LayeredLayout | null>(null);
+  const wasLayeredRef = useRef(isLayered);
+  const [relayoutSignal, setRelayoutSignal] = useState(0);
+  useEffect(() => {
+    const wasLayered = wasLayeredRef.current;
+    wasLayeredRef.current = isLayered;
+    const free = new Set(graphData.nodes.filter((node) => !heldIdsRef.current.has(node.id)).map((node) => node.id));
+    if (!isLayered) {
+      layeredRef.current = null;
+      if (wasLayered) {
+        letGo(graphData.nodes, free);
+        graphRef.current?.d3ReheatSimulation();
+      }
+      return;
+    }
+    const laid = layOutInLayers(graphData.nodes, graphData.links, halfHeightBy(measuresRef.current), measuresRef.current.columnGap);
+    layeredRef.current = laid;
+    const slides = graphData.nodes.flatMap((node) => {
+      const to = laid.positions.get(node.id);
+      return to === undefined || !free.has(node.id) ? [] : [{ node, from: { x: node.x ?? to.x, y: node.y ?? to.y }, to }];
+    });
+    const instant = prefersReducedMotion();
+    const started = performance.now();
+    let frame = 0;
+    const step = (now: number): void => {
+      const progress = instant ? 1 : Math.min(1, (now - started) / LAYERED_MOVE_MS);
+      slideAlong(slides, progress);
+      if (progress < 1) {
+        frame = requestAnimationFrame(step);
+      }
+      const graph = graphRef.current;
+      if (graph !== undefined) {
+        repaint(graph);
+      }
+    };
+    step(started);
+    return () => cancelAnimationFrame(frame);
+  }, [isLayered, graphData, relayoutSignal]);
 
   useEffect(() => {
     const graph = graphRef.current;
@@ -1240,7 +1360,29 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
     const to = { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP };
+    const route = routeOf(placed);
+    if (route !== null) {
+      return route.segments[Math.floor(route.segments.length / 2)];
+    }
     return isFree ? straightCurve(from, to) : edgeCurve(from, to, COLUMN_TOLERANCE);
+  };
+
+  /** Several segments for a link the layered layout sends back along a lane or through the columns it skips. */
+  const routeOf = (placed: PlacedLink<N, L>): LinkRoute | null => {
+    const laid = layeredRef.current;
+    const { source, target } = placed;
+    if (!isLayered || laid === null || typeof source === 'string' || typeof target === 'string') {
+      return null;
+    }
+    const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
+    const to = { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP };
+    const lane = laid.backLanes.get(placed.id);
+    if (lane !== undefined) {
+      return { segments: laneRoute(from, to, lane, LEVEL_DISTANCE), closesLoop: true };
+    }
+    const waypoints = laid.waypoints.get(placed.id);
+    const segments = waypoints === undefined ? null : passRoute(from, to, waypoints);
+    return segments === null ? null : { segments, closesLoop: false };
   };
 
   /**
@@ -1263,8 +1405,45 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const paintPlacedLink = (placed: PlacedLink<N, L>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
     const curve = curveOf(placed);
     if (curve !== null) {
-      paintFadedIf(isFaded(placed.id), ctx, () => paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId));
+      const route = routeOf(placed);
+      paintFadedIf(isFaded(placed.id), ctx, () => (route === null
+        ? paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId)
+        : paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, route)));
     }
+  };
+
+  /** Names, on its way down to the lane, each link the layered layout sends back because it closes a loop. */
+  const paintLoopTags = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    const screenPx = 1 / globalScale;
+    const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
+    const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
+    const label = t`Loop`;
+    ctx.save();
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `600 ${LOOP_TAG_TEXT_PX * screenPx}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tagHeight = LOOP_TAG_HEIGHT_PX * screenPx;
+    const tagWidth = ctx.measureText(label).width + LOOP_TAG_PADDING_PX * 2 * screenPx;
+    for (const placed of graphData.links) {
+      const route = routeOf(placed);
+      if (route === null || !route.closesLoop) {
+        continue;
+      }
+      const at = curveMidpoint(route.segments[0]);
+      ctx.beginPath();
+      ctx.roundRect(at.x - tagWidth / 2, at.y - tagHeight / 2, tagWidth, tagHeight, tagHeight / 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.lineWidth = screenPx;
+      ctx.strokeStyle = ink;
+      ctx.setLineDash([3 * screenPx, 2 * screenPx]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = ink;
+      ctx.fillText(label, at.x, at.y);
+    }
+    ctx.restore();
   };
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
@@ -1327,10 +1506,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
+    if (isLayered) {
+      paintLoopTags(ctx, globalScale);
+    }
     if (paintOverlay !== undefined) {
       targetsRef.current = paintOverlay(ctx, globalScale, {
         nodes: graphData.nodes,
-        links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed) })),
+        links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
         hoveredNodeId,
         isFaded,
@@ -1390,7 +1572,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
     setHeldCount(0);
-    glide(graphData.nodes, drawnPositions(graphData.nodes));
+    if (isLayered) {
+      setRelayoutSignal((signal) => signal + 1);
+    } else {
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
+    }
   };
 
   const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
@@ -1418,7 +1604,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     for (const placed of graphData.links) {
       const link = linkOf(placed);
       const curve = isSelectableLink(link) && !isFaded(placed.id) ? curveOf(placed) : null;
-      const distance = curve === null ? Number.POSITIVE_INFINITY : distanceToCurve(curve, point);
+      const segments = curve === null ? [] : routeOf(placed)?.segments ?? [curve];
+      const distance = Math.min(Number.POSITIVE_INFINITY, ...segments.map((segment) => distanceToCurve(segment, point)));
       if (distance <= reach && (nearest === null || distance < nearest.distance)) {
         nearest = { link, distance };
       }
@@ -1495,7 +1682,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     pointerRef.current = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
-    canvas.style.cursor = hit === null ? '' : (isFree && hit.kind === 'node' ? 'grab' : 'pointer');
+    canvas.style.cursor = hit === null ? '' : (draggable && hit.kind === 'node' ? 'grab' : 'pointer');
     if (pressingRef.current || event.buttons !== 0 || openMenu !== null) {
       return;
     }
@@ -1511,7 +1698,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     setOpenMenu({ target, x, y, returnFocus });
   };
 
-  const nodeTarget = (node: PlacedNode<N>): MenuTarget => ({ kind: 'node', nodeId: node.id, pinned: isFree && heldIdsRef.current.has(node.id) });
+  const nodeTarget = (node: PlacedNode<N>): MenuTarget => ({ kind: 'node', nodeId: node.id, pinned: draggable && heldIdsRef.current.has(node.id) });
 
   /** A node without a menu of its caller's opens none, and a link one only where a click on it opens something. */
   const openMenuAtPoint = (clientX: number, clientY: number): void => {
@@ -1619,7 +1806,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (pinned) {
       letGo([node], new Set([nodeId]));
       heldIdsRef.current = new Set([...heldIdsRef.current].filter((id) => id !== nodeId));
-      glide(graphData.nodes, drawnPositions(graphData.nodes));
+      if (isLayered) {
+        setRelayoutSignal((signal) => signal + 1);
+      } else {
+        glide(graphData.nodes, drawnPositions(graphData.nodes));
+      }
     } else {
       node.fx = node.x;
       node.fy = node.y;
@@ -2099,7 +2290,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const { pinned } = menuTarget;
       return [
         ...nodeMenuShown.actions.map(({ onSelect, ...action }) => ({ ...action, run: onSelect })),
-        ...(isFree
+        ...(draggable
           ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
           : []),
         ...nodeSelectionEntries,
@@ -2113,7 +2304,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     if (menuTarget?.kind === 'canvas') {
       return [
-        ...(isFree
+        ...(draggable
           ? [{
             id: 'release',
             run: 'release' as const,
@@ -2222,7 +2413,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           zoomedByHandRef.current = true;
           restoredViewRef.current = undefined;
           draggedRef.current = false;
-          pressRef.current = isFree && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
+          pressRef.current = draggable && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
         }}
       >
         {size.width > 0 && size.height > 0 && (
@@ -2240,8 +2431,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               width={size.width}
               height={size.height}
               backgroundColor="transparent"
-              warmupTicks={isFree ? (isRevealed ? 0 : FREE_WARMUP_TICKS) : WARMUP_TICKS}
-              cooldownTicks={isFree ? FREE_COOLDOWN_TICKS : COOLDOWN_TICKS}
+              warmupTicks={isFree ? (isRevealed ? 0 : FREE_WARMUP_TICKS) : isLayered ? 0 : WARMUP_TICKS}
+              cooldownTicks={isFree ? FREE_COOLDOWN_TICKS : isLayered ? LAYERED_COOLDOWN_TICKS : COOLDOWN_TICKS}
               d3AlphaMin={isFree ? FREE_ALPHA_MIN : 0}
               d3AlphaDecay={ALPHA_DECAY}
               d3VelocityDecay={VELOCITY_DECAY}
@@ -2250,7 +2441,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               linkCanvasObject={paintPlacedLink}
               onRenderFramePre={paintBelow}
               onRenderFramePost={paintAbove}
-              enableNodeDrag={isFree}
+              enableNodeDrag={draggable}
               nodePointerAreaPaint={(node, color, ctx) => {
                 ctx.beginPath();
                 ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node), 0, Math.PI * 2);
@@ -2394,7 +2585,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             </MenuContent>
           )}
         </Menu>
-        {isFree && (
+        {draggable && (
           <div
             ref={toolbarRef}
             role="toolbar"
@@ -2406,7 +2597,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             onPointerMove={(event) => event.stopPropagation()}
             onPointerEnter={leaveCard}
           >
-            {!hasRings && (
+            {isFree && !hasRings && (
               <Switch label={t`Arrange in columns`} checked={storedInColumns} onCheckedChange={setGraphInColumns} />
             )}
             {heldCount > 0

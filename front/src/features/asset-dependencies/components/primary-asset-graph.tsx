@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type {
   PrimaryGraphEdge,
   PrimaryGraphLink,
@@ -12,6 +13,7 @@ import type {
   RequirementGraphNode,
 } from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
+import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
@@ -120,6 +122,8 @@ interface PrimaryAssetGraphProps {
   /** How many primary assets fall if each drawn one fails, following the links of `threshold`. */
   fallCounts: ReadonlyMap<string, number>,
   threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
+  /** Free by default; layered draws the same picture for the same graph. */
+  layout?: 'free' | 'layered',
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -246,6 +250,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   allLinks,
   fallCounts,
   threshold,
+  layout,
 }) => {
   const { effectiveTheme } = useTheme();
   const largestCount = Math.max(0, ...model.nodes.map((node) => fallCounts.get(node.id) ?? 0));
@@ -468,7 +473,14 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
   };
 
-  const paintLink = (edge: GraphLink, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
+  const paintLink = (
+    edge: GraphLink,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    _globalScale: number,
+    hoveredNodeId: string | null,
+    route?: LinkRoute,
+  ): void => {
     const line = lineOf(curve, edge);
     const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
     ctx.save();
@@ -480,17 +492,24 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = selectedEdge?.id === edge.id ? SELECTED_LINK_WIDTH : LINK_WIDTH;
-    if (strength === 'unknown') {
+    if (strength === 'unknown' || route?.closesLoop === true) {
       ctx.setLineDash([5, 4]);
     }
-    ctx.beginPath();
-    ctx.moveTo(line.start.x, line.start.y);
-    ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    const segments = route?.segments ?? [curve];
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    if (route === undefined) {
+      ctx.beginPath();
+      ctx.moveTo(line.start.x, line.start.y);
+      ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    } else {
+      traceRoute(ctx, segments, ARROW_LENGTH, isMutual(edge) ? ARROW_LENGTH : 0);
+    }
     ctx.stroke();
     ctx.setLineDash([]);
-    paintArrowHead(ctx, curve.start, startTangent(curve));
+    paintArrowHead(ctx, first.start, startTangent(first));
     if (isMutual(edge)) {
-      paintArrowHead(ctx, curve.end, endTangent(curve));
+      paintArrowHead(ctx, last.end, endTangent(last));
     }
     ctx.restore();
   };
@@ -581,7 +600,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       signature={graphSignature(packed, fallCounts)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
-      layout="free"
+      layout={layout ?? 'free'}
       nodeReach={nodeReach}
       paintNode={paintNode}
       paintLink={paintLink}

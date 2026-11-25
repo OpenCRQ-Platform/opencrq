@@ -7083,6 +7083,9 @@ msgstr "Dans « {heldName} »"
 msgid "In brief"
 msgstr "En bref"
 
+msgid "In layers, the same each time"
+msgstr "En couches, identique à chaque fois"
+
 msgid "In progress runs ({count})"
 msgstr "Exécutions en cours ({count})"
 
@@ -7755,6 +7758,9 @@ msgstr "Journaux"
 
 msgid "Logs / monitors"
 msgstr "Journalise / supervise"
+
+msgid "Loop"
+msgstr "Boucle"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Boucle : aussi en amont de cet actif"

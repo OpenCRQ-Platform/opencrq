@@ -13,10 +13,11 @@ import type { RequirementCriterion } from '../../requirements/requirements-utils
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
+import type { DependencyGraphView } from '../graph-view-options';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
@@ -184,13 +185,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const { view: persistedLayout, setView: persistLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const failingIds = givenFailingIds ?? [];
   const setFailingIds = (next: Array<string>): void => onFailingIdsChange?.(next);
   const layout = viewSwitcher !== undefined ? 'columns' : failingIds.length > 0 ? 'blast' : persistedLayout;
-  const setLayout = (next: 'columns' | 'blast'): void => {
+  const setLayout = (next: DependencyGraphView): void => {
     persistLayout(next);
-    if (next === 'columns' && failingIds.length > 0) {
+    if (next !== 'blast' && failingIds.length > 0) {
       setFailingIds([]);
     }
   };
@@ -523,6 +524,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           allLinks={links ?? []}
           fallCounts={fallCounts}
           threshold={threshold}
+          layout={layout === 'layered' ? 'layered' : 'free'}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

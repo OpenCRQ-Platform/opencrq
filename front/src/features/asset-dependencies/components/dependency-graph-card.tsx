@@ -98,6 +98,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   grammar?: GraphGrammar,
   /** Folds the tall columns into groups around this anchor, but for the groups and assets `expanded` holds. */
   grouping?: FoldGrouping,
+  layout?: 'free' | 'layered',
 }
 
 interface DependencyGraphLegendProps {
@@ -382,6 +383,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   impactExplanations,
   grammar,
   grouping,
+  layout,
 }) => {
   const trpc = useTRPC();
   const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
@@ -595,6 +597,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           hiddenCounts={expansion.hiddenCounts}
           onExpandNode={expansion.openExpand}
           nodeHint={expansion.nodeHint}
+          layout={layout}
           canExpand={canExpand}
           fitSignal={fitSignal}
           isFullScreen={isFullScreen}

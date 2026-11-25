@@ -7083,6 +7083,9 @@ msgstr "In “{heldName}”"
 msgid "In brief"
 msgstr "In brief"
 
+msgid "In layers, the same each time"
+msgstr "In layers, the same each time"
+
 msgid "In progress runs ({count})"
 msgstr "In progress runs ({count})"
 
@@ -7755,6 +7758,9 @@ msgstr "Logs"
 
 msgid "Logs / monitors"
 msgstr "Logs / monitors"
+
+msgid "Loop"
+msgstr "Loop"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Loop: also upstream of this asset"

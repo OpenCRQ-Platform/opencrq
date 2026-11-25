@@ -8,9 +8,10 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
+import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
@@ -29,8 +30,6 @@ import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-draw
 import { PrimaryToPrimaryLinksCard } from './primary-to-primary-links-card';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
 
-type GraphLayout = 'columns' | 'blast';
-
 interface PrimaryAssetDependenciesTabProps {
   primaryAssetId: string,
   primaryAssetName: string,
@@ -44,15 +43,16 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
-  const { view: persistedLayout, setView: persistLayout } = usePersistedView<GraphLayout>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', ['columns', 'blast']);
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const layout: GraphLayout = filters.failing.length > 0 ? 'blast' : persistedLayout;
-  const setLayout = (next: GraphLayout): void => {
+  const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
+  const drawsChain = layout !== 'blast';
+  const setLayout = (next: DependencyGraphView): void => {
     persistLayout(next);
-    if (next === 'columns' && filters.failing.length > 0) {
+    if (next !== 'blast' && filters.failing.length > 0) {
       setFilters({ failing: [] });
     }
   };
@@ -62,11 +62,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
     { primaryAssetId, depth },
-    { enabled: view === 'graph' && layout === 'columns' },
+    { enabled: view === 'graph' && drawsChain },
   ));
   const { data: primaryLinkGraph, isError: isPrimaryLinkGraphError } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinkGraph.queryOptions(
     { primaryAssetId, depth },
-    { enabled: view === 'graph' && layout === 'columns' },
+    { enabled: view === 'graph' && drawsChain },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
@@ -120,7 +120,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
         {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
-        {view === 'graph' && layout === 'columns' && (
+        {view === 'graph' && drawsChain && (
           <>
             <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />
             {(roleOptions?.length ?? 0) > 0 && (
@@ -155,7 +155,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           onExtraSourceIdsChange={(failing) => setFilters({ failing })}
         />
       )}
-      {view === 'graph' && layout === 'columns' && (isError || isPrimaryLinkGraphError) && (
+      {view === 'graph' && drawsChain && (isError || isPrimaryLinkGraphError) && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
@@ -168,7 +168,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           </div>
         </Paper>
       )}
-      {view === 'graph' && layout === 'columns' && hasPrimaryLinks && (
+      {view === 'graph' && drawsChain && hasPrimaryLinks && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
           <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
@@ -184,8 +184,9 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           </div>
         </div>
       )}
-      {view === 'graph' && layout === 'columns' && !isError && !isPrimaryLinkGraphError && (
+      {view === 'graph' && drawsChain && !isError && !isPrimaryLinkGraphError && (
         <DependencyGraphCard
+          layout={layout === 'layered' ? 'layered' : 'free'}
           grouping={grouping}
           model={model}
           kept={kept}

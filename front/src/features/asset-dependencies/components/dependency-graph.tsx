@@ -3,7 +3,8 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphLayout, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type {
   CategoryGlyph,
   DependencyFocus,
@@ -16,6 +17,7 @@ import type {
 } from '../dependency-graph-utils';
 import type { AssetRelationDirection } from '../../supporting-assets/asset-relations-utils';
 import { postureSeverityBand } from '@app/module/client';
+import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
@@ -163,6 +165,8 @@ interface DependencyGraphProps {
   onExpandNode?: (nodeId: string) => void,
   /** Added to the card of the hovered node, `null` for nothing. */
   nodeHint?: (node: DependencyGraphNode) => ReactNode,
+  /** Free by default; layered draws the same picture for the same graph. */
+  layout?: Extract<ColumnGraphLayout, 'free' | 'layered'>,
 }
 
 /**
@@ -419,6 +423,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   hiddenCounts,
   onExpandNode,
   nodeHint,
+  layout,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -734,7 +739,14 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   };
 
   /** With nothing selected, a node whose card is open keeps its own links lit and fades the rest. */
-  const paintLink = (edge: DrawnEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
+  const paintLink = (
+    edge: DrawnEdge,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    _globalScale: number,
+    hoveredNodeId: string | null,
+    route?: LinkRoute,
+  ): void => {
     const mutual = isMutualEdge(edge);
     const hovering = focus === null && hoveredNodeId !== null;
     const hoverRing = touches(edge, hoveredNodeId) ? 1 : undefined;
@@ -754,19 +766,26 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     } else {
       ctx.lineWidth = (ring === undefined ? LINK_WIDTH : FOCUSED_LINK_WIDTH) * (betweenPrimaryAssets ? PRIMARY_LINK_WIDTH_FACTOR : 1);
     }
-    if (undeclared || unknownStrength) {
+    if (undeclared || unknownStrength || route?.closesLoop === true) {
       ctx.setLineDash([5, 4]);
     }
-    ctx.beginPath();
-    ctx.moveTo(line.start.x, line.start.y);
-    ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    const segments = route?.segments ?? [curve];
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    if (route === undefined) {
+      ctx.beginPath();
+      ctx.moveTo(line.start.x, line.start.y);
+      ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    } else {
+      traceRoute(ctx, segments, headed ? ARROW_LENGTH : 0, headed && mutual ? ARROW_LENGTH : 0);
+    }
     ctx.stroke();
     ctx.setLineDash([]);
     if (headed) {
-      paintArrowHead(ctx, curve.start, startTangent(curve));
+      paintArrowHead(ctx, first.start, startTangent(first));
     }
     if (mutual) {
-      paintArrowHead(ctx, curve.end, endTangent(curve));
+      paintArrowHead(ctx, last.end, endTangent(last));
     }
     ctx.restore();
   };
@@ -962,7 +981,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       signature={graphSignature(model)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
-      layout="free"
+      layout={layout ?? 'free'}
       nodeReach={(node) => nodeReach(node, markedNodeId)}
       nodeBox={nodeBox}
       paintNode={paintNode}

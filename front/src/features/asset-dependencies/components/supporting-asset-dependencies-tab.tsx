@@ -7,9 +7,10 @@ import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
@@ -36,7 +37,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('supporting-asset-dependencies', 'graph', ['graph', 'list']);
-  const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', ['columns', 'blast']);
+  const { view: layout, setView: setLayout } = usePersistedView<DependencyGraphView>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
+  const drawsChain = layout !== 'blast';
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
     { supportingAssetId },
@@ -56,7 +58,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const { data, isError } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
     { supportingAssetId, depth },
     // The two tables run their own queries, and this one costs a walk per level on each side.
-    { enabled: view === 'graph' && layout === 'columns' },
+    { enabled: view === 'graph' && drawsChain },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
@@ -78,7 +80,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
         {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
-        {view === 'graph' && layout === 'columns' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
+        {view === 'graph' && drawsChain && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
         <span className="flex-1" />
         <Button priority="secondary" onClick={() => setManageOpen(true)}>
           <Trans>Manage</Trans>
@@ -120,7 +122,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           onExtraSourceIdsChange={setExtraFailingIds}
         />
       )}
-      {view === 'graph' && layout === 'columns' && isError && (
+      {view === 'graph' && drawsChain && isError && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
@@ -133,8 +135,9 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           </div>
         </Paper>
       )}
-      {view === 'graph' && layout === 'columns' && !isError && (
+      {view === 'graph' && drawsChain && !isError && (
         <DependencyGraphCard
+          layout={layout === 'layered' ? 'layered' : 'free'}
           model={model}
           depth={depth}
           onDepthChange={setDepth}
