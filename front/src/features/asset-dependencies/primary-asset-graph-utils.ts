@@ -319,20 +319,18 @@ export const requirementsAtStake = (model: PrimaryGraphModel, assetId: string, f
     .map(({ node, reach }) => ({ node, reach }));
 };
 
-/** The canvas is about twice as wide as it is tall, so a drawing of that shape fits it at the largest zoom. */
-const CANVAS_ASPECT = 2;
 const ORDERING_SWEEPS = 4;
 
 /**
  * The rows each column holds before it is split, chosen so the whole drawing fits the canvas at the
  * largest zoom: more rows make it taller, fewer make the split columns run wider.
  */
-const rowsPerColumn = (counts: ReadonlyArray<number>, rowGap: number, columnWidth: number): number => {
+const rowsPerColumn = (counts: ReadonlyArray<number>, rowGap: number, columnWidth: number, aspect: number): number => {
   const tallest = Math.max(1, ...counts);
   let best = { rows: tallest, zoom: 0 };
   for (let rows = 1; rows <= tallest; rows += 1) {
     const columns = counts.reduce((total, count) => total + Math.ceil(count / rows), 0);
-    const zoom = Math.min(CANVAS_ASPECT / (columns * columnWidth), 1 / (rows * rowGap));
+    const zoom = Math.min(aspect / (columns * columnWidth), 1 / (rows * rowGap));
     if (zoom > best.zoom) {
       best = { rows, zoom };
     }
@@ -347,7 +345,7 @@ const rowsPerColumn = (counts: ReadonlyArray<number>, rowGap: number, columnWidt
  * names of two neighbours never sit level. A small part linked to nothing else lands in the grid like
  * the rest, instead of drifting away and widening the frame.
  */
-export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidth: number): PrimaryGraphModel => {
+export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidth: number, aspect: number): PrimaryGraphModel => {
   const names = new Map<string, string>([
     ...model.nodes.map((node): [string, string] => [node.id, node.asset.name]),
     ...model.requirements.map((node): [string, string] => [node.id, node.requirement.name]),
@@ -384,7 +382,7 @@ export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidt
     }
   }
 
-  const rows = rowsPerColumn(order.map((level) => levels.get(level)?.length ?? 0), rowGap, columnWidth);
+  const rows = rowsPerColumn(order.map((level) => levels.get(level)?.length ?? 0), rowGap, columnWidth, aspect);
   const cells = new Map<string, { level: number, pinnedY: number }>();
   let column = 0;
   for (const level of order) {

@@ -100,6 +100,8 @@ interface PrimaryAssetGraphProps {
   height?: number,
   /** Keeps the reader's zoom and pan across filters and a visit to another page. */
   viewKey: string,
+  /** The canvas's width over its height, which the grid takes the shape of. */
+  aspect: number,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -113,9 +115,9 @@ export const resourceTypeLabel = (link: Pick<PrimaryGraphLink, 'dependencyResour
   link.dependencyResourceTypeName ?? t`No type`;
 
 const graphSignature = (model: PrimaryGraphModel): string => [
-  ...model.nodes.map((node) => [node.id, node.level, node.asset.name, node.overallLevel ?? '', node.outsideFilters].join(':')),
+  ...model.nodes.map((node) => [node.id, node.level, node.pinnedY ?? '', node.asset.name, node.overallLevel ?? '', node.outsideFilters].join(':')),
   ...model.edges.map((edge) => [edge.id, ...edge.links.map((link) => `${link.id}:${link.strength}:${link.dependencyResourceTypeName ?? ''}`)].join(':')),
-  ...model.requirements.map((node) => [node.id, node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
+  ...model.requirements.map((node) => [node.id, node.level, node.pinnedY ?? '', node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
   ...model.requirementLinks.map((link) => [link.id, link.direct, ...link.resources.map((resource) => resource.id)].join(':')),
 ].sort().join('|');
 
@@ -186,10 +188,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   onToggleFullScreen,
   height,
   viewKey,
+  aspect,
 }) => {
   const { effectiveTheme } = useTheme();
   const columnGap = model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP;
-  const packed = packColumns(model, columnGap + ROW_GAP_MARGIN, LEVEL_DISTANCE);
+  const packed = packColumns(model, columnGap + ROW_GAP_MARGIN, LEVEL_DISTANCE, aspect);
   const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes];
   const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks];
   const nodeIds = new Set(nodes.map((node) => node.id));
@@ -226,12 +229,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     return focus === null ? base : Math.min(base, ringAlpha(focus.nodeRings.get(node.id)));
   };
 
-  const edgeAlpha = (edge: GraphLink): number => {
+  /** With nothing selected, the pointer on a node brings out its own links and fades the rest. */
+  const edgeAlpha = (edge: GraphLink, hoveredNodeId: string | null): number => {
     if (selectedEdge !== undefined) {
       return selectedEdge.id === edge.id ? 1 : ringAlpha(undefined);
     }
     if (focus === null) {
-      return 1;
+      return hoveredNodeId === null || edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 1 : ringAlpha(undefined);
     }
     const reached = isRequirementLink(edge) ? focus.linkRings.has(edge.id) : edge.links.some((link) => focus.linkRings.has(link.id));
     return ringAlpha(reached ? 1 : undefined);
@@ -390,11 +394,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
   };
 
-  const paintLink = (edge: GraphLink, curve: Curve, ctx: CanvasRenderingContext2D): void => {
+  const paintLink = (edge: GraphLink, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     const line = lineOf(curve, edge);
     const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
+    ctx.globalAlpha = edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
     if (strength === null) {
       ctx.strokeStyle = palette.requirement;
     } else {
@@ -494,7 +498,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     <ColumnGraph
       nodes={nodes}
       links={links}
-      signature={graphSignature(model)}
+      signature={graphSignature(packed)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
       nodeReach={nodeReach}
@@ -508,7 +512,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       onNodeClick={activate}
       onLinkClick={activateEdge}
       nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
-      framedNodeIds={chainRings === null ? undefined : [...chainRings.keys()]}
+      framedNodeIds={chainRings === null ? undefined : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
       rightInset={selection === null ? 0 : PANEL_INSET}
       controlsInset={CONTROLS_INSET}
       viewKey={viewKey}

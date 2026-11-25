@@ -255,6 +255,7 @@ describe('packColumns', () => {
     buildPrimaryAssetGraph(graphAssets, graphLinks, { keptIds: new Set(graphAssets.map((candidate) => candidate.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE }),
     ROW_GAP,
     COLUMN_WIDTH,
+    2,
   );
   const cellOf = (model: ReturnType<typeof graphOf>, id: string) => {
     const node = model.nodes.find((candidate) => candidate.id === id);

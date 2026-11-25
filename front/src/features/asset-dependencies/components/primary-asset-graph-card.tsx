@@ -27,12 +27,17 @@ import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLink
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
+/** Rounded, so a resize of a few pixels does not lay the graph out again. */
+const roundedAspect = (width: number, height: number): number => Math.round((width / Math.max(1, height)) * 10) / 10;
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 
 const UNKNOWN_INK = 'var(--fds-color-feedback-neutral-primary)';
 const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
+
+/** In memory, as the graph keeps its view: back from an asset page, the reader finds what they had selected. */
+const keptSelections = new Map<string, DependencyGraphSelection | null>();
 
 interface PrimaryAssetGraphCardProps {
   organizationId: string,
@@ -141,7 +146,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
-  const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
+  const [selection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(organizationId) ?? null);
+  const setSelection = (next: DependencyGraphSelection | null): void => {
+    keptSelections.set(organizationId, next);
+    setSelectionState(next);
+  };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -167,6 +176,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     && (!requirementsLayer || (requirements !== undefined && broken !== undefined));
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
+  const [graphAspect, setGraphAspect] = useState(2);
   // Measured rather than summed, since the filter row wraps. The resize this causes measures again,
   // to the same value, so it settles.
   useEffect(() => {
@@ -179,7 +189,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       const areaBox = area.getBoundingClientRect();
       const below = card.getBoundingClientRect().bottom - areaBox.bottom;
       const top = areaBox.top + window.scrollY;
-      setGraphHeight(Math.max(GRAPH_HEIGHT, Math.floor(window.innerHeight - top - below - PAGE_BOTTOM_GAP)));
+      const height = Math.max(GRAPH_HEIGHT, Math.floor(window.innerHeight - top - below - PAGE_BOTTOM_GAP));
+      setGraphHeight(height);
+      setGraphAspect(roundedAspect(areaBox.width, height));
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -366,6 +378,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           }}
           height={isFullScreen ? undefined : graphHeight}
           viewKey={`primary-asset-graph:${organizationId}`}
+          aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

@@ -45,6 +45,7 @@ const FOLLOW_MARGIN = 60;
 const CAPTION_ALLOWANCE = 40;
 /** Graph units kept around a framed node's centre, past the ink of any node drawn. */
 const FRAME_REACH = 30;
+const FRAMING_ZOOM_OUT = 0.6;
 const MAX_ZOOM = 6;
 /** force-graph shows a node's `name` in a tooltip of its own by default. */
 const NO_LABEL = (): string => '';
@@ -126,7 +127,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   followedNodeId?: string | null,
   /**
    * Nodes the view brings into sight, clear of `rightInset`, whenever the list changes and any of them
-   * is out of that area: zoomed out as far as needed, never further than `minZoom`.
+   * is out of that area, zooming out to `FRAMING_ZOOM_OUT` of its zoom at most: past that the names
+   * would go, so a list that would need more keeps the zoom and is centred on its first node.
    */
   framedNodeIds?: ReadonlyArray<string>,
   /** Screen pixels on the right something laid over the canvas covers, a side panel. */
@@ -422,11 +424,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // runs once, on the render before there is anything to tune.
   }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom, viewKey]);
 
-  const framedKey = framedNodeIds === undefined ? '' : [...framedNodeIds].sort().join();
+  const framedKey = framedNodeIds === undefined ? '' : [framedNodeIds[0], ...[...framedNodeIds.slice(1)].sort()].join();
   useEffect(() => {
     const graph = graphRef.current;
     const container = containerRef.current;
-    const framed = graphData.nodes.filter((node) => framedKey.split(',').includes(node.id));
+    const framedIds = framedKey.split(',');
+    const framed = graphData.nodes.filter((node) => framedIds.includes(node.id))
+      .sort((first, second) => framedIds.indexOf(first.id) - framedIds.indexOf(second.id));
     if (graph === undefined || container === null || framed.length === 0 || framed.some((node) => node.x === undefined)) {
       return;
     }
@@ -444,11 +448,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (inView || areaWidth <= 0 || areaHeight <= 0) {
       return;
     }
-    const zoom = clampZoom(Math.min(graph.zoom(), areaWidth / Math.max(1, right - left), areaHeight / Math.max(1, bottom - top)), lowestZoom);
+    const fitting = Math.min(areaWidth / Math.max(1, right - left), areaHeight / Math.max(1, bottom - top));
+    const fits = fitting >= graph.zoom() * FRAMING_ZOOM_OUT && fitting >= lowestZoom;
+    const zoom = fits ? clampZoom(Math.min(graph.zoom(), fitting), lowestZoom) : graph.zoom();
+    const [first] = framed;
+    const centre = fits ? { x: (left + right) / 2, y: (top + bottom) / 2 } : { x: first.x ?? 0, y: first.y ?? 0 };
     zoomedByHandRef.current = true;
     restoredViewRef.current = undefined;
     graph.zoom(zoom, ZOOM_MS);
-    graph.centerAt((left + right) / 2 + (rightInset ?? 0) / (2 * zoom), (top + bottom) / 2, ZOOM_MS);
+    graph.centerAt(centre.x + (rightInset ?? 0) / (2 * zoom), centre.y, ZOOM_MS);
   }, [framedKey, graphData, rightInset, lowestZoom]);
 
   /**
