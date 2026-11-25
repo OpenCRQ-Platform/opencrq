@@ -446,6 +446,20 @@ export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidt
   return { ...model, nodes: model.nodes.map(placed), requirements: model.requirements.map(placed) };
 };
 
+/**
+ * From 0 to 3, so a size reads as a rank rather than a measure: 0 under two, then the thirds of
+ * `largest`, the largest count drawn.
+ */
+export const concentrationStep = (count: number, largest: number): number => {
+  if (count < 2) {
+    return 0;
+  }
+  if (count * 3 > largest * 2) {
+    return 3;
+  }
+  return count * 3 > largest ? 2 : 1;
+};
+
 /** The requirements drawn as covering a primary asset, and how many of them a scenario breaks. */
 export const coveringRequirements = (
   model: Pick<PrimaryGraphModel, 'requirements' | 'requirementLinks'>,

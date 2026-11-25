@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -340,6 +340,21 @@ describe('packColumns', () => {
     const rowOf = (id: string) => cellOf(model, id)[1] ?? 0;
     const groups = ['a1', 'b1', 'a2', 'b2'].sort((first, second) => rowOf(first) - rowOf(second)).map((id) => id[0]).join('');
     expect(['aabb', 'bbaa']).toContain(groups);
+  });
+});
+
+describe('concentrationStep', () => {
+  it('keeps an asset taking down fewer than two at the smallest step', () => {
+    expect(concentrationStep(0, 12)).toBe(0);
+    expect(concentrationStep(1, 12)).toBe(0);
+  });
+
+  it('ranks the rest by thirds of the largest count', () => {
+    expect([2, 4, 5, 8, 9, 12].map((count) => concentrationStep(count, 12))).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+
+  it('puts the largest count at the top step however small it is', () => {
+    expect(concentrationStep(2, 2)).toBe(3);
   });
 });
 

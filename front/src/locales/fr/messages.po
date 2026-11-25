@@ -656,6 +656,9 @@ msgstr "{count, plural, one {Masquer son contrôle} other {Masquer ses # contrô
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Afficher son contrôle} other {Afficher ses # contrôles}}"
 
+msgid "{count, plural, one {Takes down # primary asset if it fails, through {threshold} links} other {Takes down # primary assets if it fails, through {threshold} links}}"
+msgstr "{count, plural, one {Fait tomber # actif primaire s'il tombe, par les dépendances {threshold}} other {Fait tomber # actifs primaires s'il tombe, par les dépendances {threshold}}}"
+
 msgid "{count, plural, one {View the # result} other {View the # results}}"
 msgstr "{count, plural, one {Voir le # résultat} other {Voir les # résultats}}"
 
@@ -674,8 +677,8 @@ msgstr "{count} éléments"
 msgid "{count} techniques"
 msgstr "{count} techniques"
 
-msgid "{criticalLabel}: {critical}, {importantLabel}: {important}"
-msgstr "{criticalLabel} : {critical}, {importantLabel} : {important}"
+msgid "{critical} ({criticalLabel}), {important} ({importantLabel})"
+msgstr "{critical} ({criticalLabel}), {important} ({importantLabel})"
 
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
@@ -965,6 +968,9 @@ msgstr "{label} : {measured} mesurés"
 
 msgid "{label}: {valueLabel}"
 msgstr "{label} : {valueLabel}"
+
+msgid "{level} · takes down {count}"
+msgstr "{level} · fait tomber {count}"
 
 msgid "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 msgstr "{lineCount, plural, one {# ligne · {amount}} other {# lignes · {amount}}}"
@@ -3484,6 +3490,9 @@ msgstr "Entre actifs primaires"
 msgid "Beyond the depth"
 msgstr "Au-delà de la profondeur"
 
+msgid "Bigger: more primary assets fall if it fails, through {links} links"
+msgstr "Plus grand : fait tomber plus d'actifs primaires s'il tombe, par les dépendances {links}"
+
 msgid "Bind a service account with Configure."
 msgstr "Associez un compte de service via Configurer."
 
@@ -5047,6 +5056,9 @@ msgstr "Fournit des acteurs"
 msgid "Department"
 msgstr "Service"
 
+msgid "Depend on it"
+msgstr "En dépendent"
+
 msgid "Depended on by"
 msgstr "Dont dépendent"
 
@@ -5308,9 +5320,6 @@ msgstr "douteux (20)"
 
 msgid "Download"
 msgstr "Télécharger"
-
-msgid "Downstream"
-msgstr "En aval"
 
 msgid "Downtime not permitted"
 msgstr "Interruption de service impossible"
@@ -15094,9 +15103,6 @@ msgstr "Téléversé le"
 
 msgid "Uploaded By"
 msgstr "Téléversé par"
-
-msgid "Upstream"
-msgstr "En amont"
 
 msgid "URL"
 msgstr "URL"

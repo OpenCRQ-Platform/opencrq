@@ -656,6 +656,9 @@ msgstr "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Show its control} other {Show its # controls}}"
 
+msgid "{count, plural, one {Takes down # primary asset if it fails, through {threshold} links} other {Takes down # primary assets if it fails, through {threshold} links}}"
+msgstr "{count, plural, one {Takes down # primary asset if it fails, through {threshold} links} other {Takes down # primary assets if it fails, through {threshold} links}}"
+
 msgid "{count, plural, one {View the # result} other {View the # results}}"
 msgstr "{count, plural, one {View the # result} other {View the # results}}"
 
@@ -674,8 +677,8 @@ msgstr "{count} items"
 msgid "{count} techniques"
 msgstr "{count} techniques"
 
-msgid "{criticalLabel}: {critical}, {importantLabel}: {important}"
-msgstr "{criticalLabel}: {critical}, {importantLabel}: {important}"
+msgid "{critical} ({criticalLabel}), {important} ({importantLabel})"
+msgstr "{critical} ({criticalLabel}), {important} ({importantLabel})"
 
 #. js-lingui-explicit-id
 msgid "{curveLabel} over the scenario's runs"
@@ -965,6 +968,9 @@ msgstr "{label}: {measured} measured"
 
 msgid "{label}: {valueLabel}"
 msgstr "{label}: {valueLabel}"
+
+msgid "{level} · takes down {count}"
+msgstr "{level} · takes down {count}"
 
 msgid "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
 msgstr "{lineCount, plural, one {# line · {amount}} other {# lines · {amount}}}"
@@ -3484,6 +3490,9 @@ msgstr "Between primary assets"
 msgid "Beyond the depth"
 msgstr "Beyond the depth"
 
+msgid "Bigger: more primary assets fall if it fails, through {links} links"
+msgstr "Bigger: more primary assets fall if it fails, through {links} links"
+
 msgid "Bind a service account with Configure."
 msgstr "Bind a service account with Configure."
 
@@ -5047,6 +5056,9 @@ msgstr "Delivers threat actors"
 msgid "Department"
 msgstr "Department"
 
+msgid "Depend on it"
+msgstr "Depend on it"
+
 msgid "Depended on by"
 msgstr "Depended on by"
 
@@ -5308,9 +5320,6 @@ msgstr "doubtful (20)"
 
 msgid "Download"
 msgstr "Download"
-
-msgid "Downstream"
-msgstr "Downstream"
 
 msgid "Downtime not permitted"
 msgstr "Downtime not permitted"
@@ -15094,9 +15103,6 @@ msgstr "Uploaded At"
 
 msgid "Uploaded By"
 msgstr "Uploaded By"
-
-msgid "Upstream"
-msgstr "Upstream"
 
 msgid "URL"
 msgstr "URL"

@@ -308,8 +308,8 @@ const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): 
   if (node.kind === 'primary') {
     const { upstream, downstream } = strengthCountsOf(model.links, node.id);
     return [
-      { label: t`Upstream`, value: criticalImportantLabel(upstream) },
-      { label: t`Downstream`, value: criticalImportantLabel(downstream) },
+      { label: t`Depends on`, value: criticalImportantLabel(upstream) },
+      { label: t`Depend on it`, value: criticalImportantLabel(downstream) },
     ];
   }
   if (node.asset === null) {

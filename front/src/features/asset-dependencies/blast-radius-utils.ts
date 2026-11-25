@@ -76,6 +76,19 @@ export const blastRadius = (
   return { hits: drawn, hiddenCount: hits.length - keptIds.size };
 };
 
+/**
+ * How many primary assets fall if each of `assetIds` fails alone: the hits of the shared outage walk
+ * whose weakest link `shown` keeps, as `blastRadius` keeps them, context left out.
+ */
+export const fallingCounts = (
+  links: ReadonlyArray<PrimaryGraphLink>,
+  assetIds: ReadonlyArray<string>,
+  shown: ReadonlySet<PrimaryToPrimaryLinkStrength>,
+): Map<string, number> => new Map(assetIds.map((id) => [
+  id,
+  downstreamImpact(links, id).filter((hit) => hit.weakest === null || shown.has(hit.weakest)).length,
+]));
+
 /** A failing asset: a primary asset, or a supporting asset starting from the primary assets it supports. */
 export interface FailingAsset {
   id: string,

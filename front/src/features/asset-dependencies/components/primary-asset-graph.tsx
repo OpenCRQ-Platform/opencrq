@@ -36,12 +36,14 @@ import { useTheme } from '../../../providers/theme-provider';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
-import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
-import { coveringRequirements, edgeStrength, graphFocusLinks, packColumns, withoutFaded } from '../primary-asset-graph-utils';
+import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
+import { concentrationStep, coveringRequirements, edgeStrength, graphFocusLinks, packColumns, withoutFaded } from '../primary-asset-graph-utils';
 import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
 const HALF_SIZE = 23;
+const STEP_HALF_SIZES = [HALF_SIZE, 29, 35, 41];
+const COUNTED_STEP = 2;
 const CORNER = 9;
 /** Sized for a node and its two caption lines. */
 const COLUMN_GAP = 110;
@@ -111,6 +113,11 @@ interface PrimaryAssetGraphProps {
   aspect: number,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode) => Array<ColumnGraphNodeAction>,
+  /** Every link between the primary assets of the scope, whatever the filters keep, which a hover card counts on. */
+  allLinks: ReadonlyArray<PrimaryGraphLink>,
+  /** How many primary assets fall if each drawn one fails, following the links of `threshold`. */
+  fallCounts: ReadonlyMap<string, number>,
+  threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -123,8 +130,10 @@ export const overallLevelColorProperty = (level: SecurityNeedLevel | null): stri
 export const resourceTypeLabel = (link: Pick<PrimaryGraphLink, 'dependencyResourceTypeName'>): string =>
   link.dependencyResourceTypeName ?? t`No type`;
 
-const graphSignature = (model: PrimaryGraphModel): string => [
-  ...model.nodes.map((node) => [node.id, node.level, node.pinnedY ?? '', node.asset.name, node.overallLevel ?? '', node.outsideFilters].join(':')),
+const graphSignature = (model: PrimaryGraphModel, fallCounts: ReadonlyMap<string, number>): string => [
+  ...model.nodes.map((node) => [
+    node.id, node.level, node.pinnedY ?? '', node.asset.name, node.overallLevel ?? '', node.outsideFilters, fallCounts.get(node.id) ?? 0,
+  ].join(':')),
   ...model.edges.map((edge) => [edge.id, ...edge.links.map((link) => `${link.id}:${link.strength}:${link.dependencyResourceTypeName ?? ''}`)].join(':')),
   ...model.requirements.map((node) => [node.id, node.level, node.pinnedY ?? '', node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
   ...model.requirementLinks.map((link) => [link.id, link.direct, ...link.resources.map((resource) => resource.id)].join(':')),
@@ -143,7 +152,7 @@ const nameIn = (model: PrimaryGraphModel, id: string): string =>
   model.nodes.find((node) => node.id === id)?.asset.name ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
 
 /** A canvas has no nodes to focus, so the same selection is offered from a list only a keyboard or a reader reaches. */
-const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode): string => {
+const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode, takesDown: string): string => {
   const links = model.edges.flatMap((edge) => edge.links);
   const level = overallLevelLabel(node.overallLevel);
   const dependsOn = links.filter((link) => link.dependentAssetId === node.id).map((link) => nameIn(model, link.providerAssetId)).join(', ');
@@ -159,6 +168,7 @@ const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode): string 
   if (supports !== '') {
     said.push(t`Supports ${supports}`);
   }
+  said.push(takesDown);
   return `${said.join('. ')}.`;
 };
 
@@ -188,25 +198,34 @@ const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGrap
   return t`${requirement} covers ${asset}: ${targeting}.`;
 };
 
-const nodeCard = (model: PrimaryGraphModel, node: GraphNode): ReactNode => {
+/** Counted on `allLinks`, so a link the filters fade still counts. */
+const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyArray<PrimaryGraphLink>, takesDown: string): ReactNode => {
   if (isRequirementNode(node)) {
     const targetCount = model.requirementLinks.filter((link) => link.source === node.id).length;
     const facts = requirementCardFacts(node.requirement.interestedParty, node.criteria, node.broken, targetCount);
     return <GraphNodeCard title={node.requirement.name} subtitle={t`Requirement`} facts={facts} />;
   }
-  const links = model.edges.flatMap((edge) => edge.links)
-    .map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId, strength: link.strength }));
+  const links = allLinks.map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId, strength: link.strength }));
   const { upstream, downstream } = strengthCountsOf(links, node.id);
   const facts = [
     { label: t`Overall level`, value: overallLevelLabel(node.overallLevel) },
-    { label: t`Upstream`, value: criticalImportantLabel(upstream) },
-    { label: t`Downstream`, value: criticalImportantLabel(downstream) },
+    { label: t`Depends on`, value: criticalImportantLabel(upstream) },
+    { label: t`Depend on it`, value: criticalImportantLabel(downstream) },
   ];
   if (model.requirements.length > 0) {
     const { count, broken } = coveringRequirements(model, node.id);
     facts.push({ label: t`Requirements`, value: coveringRequirementsText(count, broken) });
   }
-  return <GraphNodeCard title={node.asset.name} subtitle={t`Primary asset`} facts={facts} />;
+  return (
+    <GraphNodeCard title={node.asset.name} subtitle={t`Primary asset`} facts={facts}>
+      <div>{takesDown}</div>
+    </GraphNodeCard>
+  );
+};
+
+const assetCaptionType = (node: PrimaryGraphNode, step: number, count: number): string => {
+  const level = overallLevelLabel(node.overallLevel);
+  return step < COUNTED_STEP ? level : t`${level} · takes down ${count}`;
 };
 
 export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
@@ -221,8 +240,16 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   viewKey,
   aspect,
   nodeActions,
+  allLinks,
+  fallCounts,
+  threshold,
 }) => {
   const { effectiveTheme } = useTheme();
+  const largestCount = Math.max(0, ...model.nodes.map((node) => fallCounts.get(node.id) ?? 0));
+  const countOf = (node: PrimaryGraphNode): number => fallCounts.get(node.id) ?? 0;
+  const stepOf = (node: PrimaryGraphNode): number => concentrationStep(countOf(node), largestCount);
+  const halfSizeOf = (node: GraphNode): number => (isRequirementNode(node) ? HALF_SIZE : STEP_HALF_SIZES[stepOf(node)] ?? HALF_SIZE);
+  const takesDownOf = (node: PrimaryGraphNode): string => takesDownLabel(countOf(node), threshold);
   const columnGap = model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP;
   const packed = packColumns(model, columnGap + ROW_GAP_MARGIN, LEVEL_DISTANCE, aspect);
   const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes];
@@ -284,10 +311,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     return ringAlpha(reached ? 1 : undefined);
   };
 
-  const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, ink: string, outline = ink): void => {
+  const paintSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, ink: string, outline = ink): void => {
     const opacity = ctx.globalAlpha;
     ctx.beginPath();
-    ctx.roundRect(x - HALF_SIZE, y - HALF_SIZE, HALF_SIZE * 2, HALF_SIZE * 2, CORNER);
+    ctx.roundRect(x - half, y - half, half * 2, half * 2, CORNER);
     ctx.fillStyle = palette.surface;
     ctx.fill();
     ctx.fillStyle = ink;
@@ -341,7 +368,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         alpha: HALO_ALPHA[effectiveTheme],
       });
     }
-    paintSquare(ctx, x, y, palette.requirement, node.broken ? palette.broken : palette.requirement);
+    paintSquare(ctx, x, y, HALF_SIZE, palette.requirement, node.broken ? palette.broken : palette.requirement);
     if (node.broken) {
       const outer = HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH / 2;
       ctx.beginPath();
@@ -359,13 +386,14 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
     const ink = levelInk(node.overallLevel);
+    const half = halfSizeOf(node);
     ctx.save();
     ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected || matchedIds?.has(node.id) === true) {
-      paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+      paintHalo(ctx, x, y, half, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
-    paintSquare(ctx, x, y, ink);
-    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2, ink);
+    paintSquare(ctx, x, y, half, ink);
+    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2 + (half - HALF_SIZE) / 2, ink);
     ctx.restore();
   };
 
@@ -377,12 +405,12 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
   };
 
-  const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE);
+  const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
 
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
-  /** 0 for a name always painted, under 100 for one on the selected chain or kept by a narrow search. */
+  /** 0 for a name always painted, under 100 for one on the selected chain or kept by a narrow search, then the biggest squares first. */
   const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => {
     if (node.id === selectedNodeId || node.id === hoveredNodeId) {
       return 0;
@@ -394,7 +422,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     if (matchedIds?.has(node.id) === true) {
       return 50;
     }
-    return 100 + (isRequirementNode(node) ? 0 : 1 + LEVEL_RANK[node.overallLevel ?? 'none']);
+    return 100 + (isRequirementNode(node) ? 0 : 1 + (STEP_HALF_SIZES.length - 1 - stepOf(node)) * 10 + LEVEL_RANK[node.overallLevel ?? 'none']);
   };
 
   /**
@@ -413,7 +441,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const selected = node.id === selectedNodeId;
       const caption = isRequirementNode(node)
         ? { name: node.requirement.name, type: node.requirement.interestedParty }
-        : { name: node.asset.name, type: overallLevelLabel(node.overallLevel) };
+        : { name: node.asset.name, type: assetCaptionType(node, stepOf(node), countOf(node)) };
       const weight = selected ? '600' : '500';
       const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });
       const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
@@ -553,7 +581,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     <ColumnGraph
       nodes={nodes}
       links={links}
-      signature={graphSignature(packed)}
+      signature={graphSignature(packed, fallCounts)}
       shapeSignature={shapeSignature(model)}
       columnGap={columnGap}
       layout="free"
@@ -568,7 +596,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeCard={(node) => nodeCard(live, node)}
+      nodeCard={(node) => nodeCard(live, node, allLinks, isRequirementNode(node) ? '' : takesDownOf(node))}
       nodeMenu={nodeActions === undefined
         ? undefined
         : (node) => ({ name: isRequirementNode(node) ? node.requirement.name : node.asset.name, actions: nodeActions(node) })}
@@ -596,7 +624,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
           {live.nodes.map((node) => (
             <li key={node.id}>
               <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
-                {nodeSentence(live, node)}
+                {nodeSentence(live, node, takesDownOf(node))}
               </button>
             </li>
           ))}

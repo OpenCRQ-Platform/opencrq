@@ -25,11 +25,12 @@ import { cn, resolveOptionFilter } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { getLinkStrengthLabel } from '../link-strength-labels';
+import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, criterionCounts, fadedIdsOfPrimary, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
-import { setBlastThreshold } from '../blast-radius-threshold';
+import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
+import { fallingCounts } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
@@ -47,6 +48,7 @@ const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 const UNKNOWN_INK = 'var(--fds-color-feedback-neutral-primary)';
 const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
+const SIZE_SAMPLES = [8, 11, 14];
 
 /** In memory, as the graph keeps its view: back from an asset page, the reader finds what they had selected. */
 const keptSelections = new Map<string, DependencyGraphSelection | null>();
@@ -149,6 +151,11 @@ const CriterionChip: FunctionComponent<CriterionChipProps> = ({ criterion, count
     <span className="tabular-nums text-default-secondary">{count}</span>
   </button>
 );
+
+const sizeLegend = (threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>): string => {
+  const links = thresholdLabel(threshold);
+  return t`Bigger: more primary assets fall if it fails, through ${links} links`;
+};
 
 export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps> = ({
   organizationId,
@@ -253,6 +260,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ? model
     : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
   const fadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
+  const threshold = useBlastThreshold();
+  const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
 
   const keptCount = model.nodes.filter((node) => !node.outsideFilters).length;
@@ -439,6 +448,16 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           </span>
         </span>
       )}
+      {threshold.length > 0 && (
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span aria-hidden className="flex items-end gap-0.5">
+            {SIZE_SAMPLES.map((size) => (
+              <span key={size} className="rounded-[2px] border border-[color:var(--fds-text-default-secondary)]" style={{ width: size, height: size }} />
+            ))}
+          </span>
+          {sizeLegend(threshold)}
+        </span>
+      )}
       <span><Trans>The arrow points at the dependent, the way an outage travels.</Trans></span>
       {neighbourCount > 0 && <span><Trans>Faded: directly linked, outside the filters.</Trans></span>}
     </div>
@@ -486,6 +505,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
           nodeActions={nodeActions}
+          allLinks={links ?? []}
+          fallCounts={fallCounts}
+          threshold={threshold}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

@@ -5,6 +5,7 @@ import {
   blastWalk,
   combinedBlastRadius,
   failingReachedByAnother,
+  fallingCounts,
   freestAngle,
   loopNeeded,
   loopReturn,
@@ -108,6 +109,20 @@ describe('radialLayout', () => {
     const aSide = [angle('a1'), angle('a2')];
     const bSide = [angle('b1'), angle('b2')];
     expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});
+
+describe('fallingCounts', () => {
+  it('counts what falls through the links the threshold shows, at any distance', () => {
+    const counts = fallingCounts(LINKS, ['saas', 'support', 'portal'], new Set(['critical', 'important']));
+
+    expect(counts).toEqual(new Map([['saas', 2], ['support', 0], ['portal', 0]]));
+  });
+
+  it('counts every asset reached once every strength is shown', () => {
+    const counts = fallingCounts(LINKS, ['saas'], new Set(['critical', 'important', 'minor', 'unknown']));
+
+    expect(counts.get('saas')).toBe(5);
   });
 });
 
