@@ -104,7 +104,7 @@ const LayerChip: FunctionComponent<LayerChipProps> = ({ count, shown, ink, onTog
     <svg aria-hidden width="20" height="8" className="shrink-0">
       <line x1="0" y1="4" x2="20" y2="4" strokeWidth="1.6" style={{ stroke: ink }} />
     </svg>
-    <span className={shown ? 'text-default-primary' : undefined}><Trans>Requirements</Trans></span>
+    <span className={shown ? 'text-default-primary' : 'line-through'}><Trans>Requirements</Trans></span>
     <span className="tabular-nums text-default-secondary">{count}</span>
   </button>
 );
