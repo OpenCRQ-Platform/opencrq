@@ -49,7 +49,8 @@ type RelationPayloadLink = AccessRelationGraphPayload['links'][number];
  * access relation graph its relations' sources and observation window.
  */
 export type DependencyGraphInput = Omit<DependencyGraphPayload, 'assets' | 'links'> & {
-  assets: Array<DependencyGraphPayloadAsset & { impact?: number }>,
+  /** `impact` is `null` on an asset reached only through a dependency, which carries no share of the scenario's loss. */
+  assets: Array<DependencyGraphPayloadAsset & { impact?: number | null }>,
   links: Array<(DependencyGraphPayload['links'][number] & { attackShare?: LinkAttackShare | null }) | RelationPayloadLink>,
 };
 
@@ -748,7 +749,7 @@ export const buildDependencyGraph = (
       label: assetNameText(asset, labels.unnamedAsset),
       kind: 'asset',
       asset,
-      impact: asset.impact,
+      impact: asset.impact ?? undefined,
       hiddenProviderCount: foldOf.get(asset.id)?.hiddenProviderCount ?? 0,
     });
   }

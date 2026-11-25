@@ -20,6 +20,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { AssetName } from '../../../components/shared/asset-name';
 import { InfoTooltip } from '../../../components/shared/info-tooltip';
+import { getLinkStrengthLabel } from '../../asset-dependencies/link-strength-labels';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -45,7 +46,21 @@ interface RiskScenarioTargetsProps {
   riskScenarioId: string,
 }
 
+/** No share of the scenario's loss is read through a dependency: the chain it runs on has a strength, not an attack share. */
+const DependencyReachCell: FunctionComponent<{ reach: NonNullable<TargetRow['dependencyReach']> }> = ({ reach }) => {
+  const { primaryAssetName } = reach;
+  return (
+    <span className="flex flex-col">
+      <span>{getLinkStrengthLabel(reach.weakestLink)}</span>
+      <span className="txt-sub-content text-default-secondary">{t`via ${primaryAssetName}`}</span>
+    </span>
+  );
+};
+
 const ImpactCell: FunctionComponent<{ row: TargetRow, context: ImpactScenarioContext }> = ({ row, context }) => {
+  if (row.dependencyReach !== null) {
+    return <DependencyReachCell reach={row.dependencyReach} />;
+  }
   const pct = wholePercent(row.impact);
   const band = resolveSeverityBand(pct);
   const bandWord = severityBandLabel(band);
@@ -137,7 +152,8 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
           <InfoTooltip label={t`About the impact if compromised`}>
             <Trans>
               The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of
-              its links to the scenario's primary assets. Reached through a dependency, it is read towards the primary asset it supports.
+              its links to the scenario's primary assets. An asset reached through a dependency carries no share: it shows the
+              weakest link of the chain from the scenario's primary assets to the one it supports.
             </Trans>
           </InfoTooltip>
         </span>
@@ -233,7 +249,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
   const impactExplanations = {
     asset: (assetId: string): ReactNode => {
       const node = nodeById.get(assetId);
-      return node && graphContext
+      return node && node.impact !== null && graphContext
         ? <ImpactExplanationButton assetName={assetNameText(node, unnamedAsset)} impact={node.impact} contributions={node.contributions} context={graphContext} />
         : null;
     },

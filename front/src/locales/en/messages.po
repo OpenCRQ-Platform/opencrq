@@ -13672,8 +13672,8 @@ msgstr "The share of attack runs that reach their objective and are never discov
 msgid "The share of the scenario's estate carrying no vulnerability finding at all."
 msgstr "The share of the scenario's estate carrying no vulnerability finding at all."
 
-msgid "The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of its links to the scenario's primary assets. Reached through a dependency, it is read towards the primary asset it supports."
-msgstr "The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of its links to the scenario's primary assets. Reached through a dependency, it is read towards the primary asset it supports."
+msgid "The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of its links to the scenario's primary assets. An asset reached through a dependency carries no share: it shows the weakest link of the chain from the scenario's primary assets to the one it supports."
+msgstr "The share of the scenario's loss that goes through this asset if an attacker compromises it, read from the roles of its links to the scenario's primary assets. An asset reached through a dependency carries no share: it shows the weakest link of the chain from the scenario's primary assets to the one it supports."
 
 msgid "The share of the scenario's loss that would pass through this asset if it were compromised. An asset that touches no primary asset takes the share of the one it runs, halved at every hop."
 msgstr "The share of the scenario's loss that would pass through this asset if it were compromised. An asset that touches no primary asset takes the share of the one it runs, halved at every hop."
@@ -14911,6 +14911,9 @@ msgstr "via"
 
 msgid "Via"
 msgstr "Via"
+
+msgid "via {primaryAssetName}"
+msgstr "via {primaryAssetName}"
 
 msgid "via <0>{name}</0>"
 msgstr "via <0>{name}</0>"

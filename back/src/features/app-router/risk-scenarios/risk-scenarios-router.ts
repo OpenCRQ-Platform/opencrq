@@ -104,7 +104,14 @@ const ScenarioSupportingAssetsSchema = z.object({
   })),
 });
 
-const ScenarioSupportingAssetsPageSchema = pagedOutput(ScenarioSupportingAssetsSchema.shape.assets.element.extend({ throughDependency: z.boolean() })).extend({
+const ScenarioSupportingAssetsPageSchema = pagedOutput(ScenarioSupportingAssetsSchema.shape.assets.element.extend({
+  throughDependency: z.boolean(),
+  dependencyReach: z.object({
+    primaryAssetId: z.uuid(),
+    primaryAssetName: z.string(),
+    weakestLink: z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS),
+  }).nullable(),
+})).extend({
   attackOutcome: ScenarioSupportingAssetsSchema.shape.attackOutcome,
   primaryAssets: ScenarioSupportingAssetsSchema.shape.primaryAssets,
   directCount: z.number().int(),
@@ -128,7 +135,7 @@ const RiskScenarioDependencyGraphSchema = z.object({
     postureScore: z.number().int().nullable(),
     criticalFindingCount: z.number().int(),
     highFindingCount: z.number().int(),
-    impact: z.number(),
+    impact: z.number().nullable(),
     contributions: ScenarioSupportingAssetsSchema.shape.assets.element.shape.contributions,
   })),
   links: z.array(z.object({

@@ -128,6 +128,7 @@ const targetRow = (id: string, name: string, impact: number, overrides: Record<s
   roles: ['reads'],
   outOfScope: false,
   throughDependency: false,
+  dependencyReach: null,
   impact,
   contributions: [{
     primaryAssetId: LEDGER.id,
@@ -263,13 +264,20 @@ describe('RiskScenarioTargets', () => {
   it('should count and mark the supporting assets of the primary assets the targets depend on', async () => {
     renderWith(graphOf([LEDGER], true), listOf([LEDGER], [
       targetRow(STORE_ID, 'db-core-prod', 0.359),
-      targetRow('00000000-0000-0000-0000-0000000000b9', 'ovh-cloud', 0.2, { throughDependency: true, via: [PAYMENTS] }),
+      targetRow('00000000-0000-0000-0000-0000000000b9', 'ovh-cloud', 0, {
+        throughDependency: true,
+        via: [PAYMENTS],
+        dependencyReach: { primaryAssetId: PAYMENTS.id, primaryAssetName: PAYMENTS.name, weakestLink: 'important' },
+        contributions: [],
+      }),
     ]));
 
     fireEvent.click(await screen.findByLabelText('List view'));
 
     expect(await screen.findByText(/1 direct and 1 transitive supporting assets/)).toBeTruthy();
     expect(screen.getByText('Through a dependency')).toBeTruthy();
+    expect(screen.getByText('via Payments')).toBeTruthy();
+    expect(screen.getByText('Important')).toBeTruthy();
   });
 
   it('should keep the rows in the order the server ranked them, and read the truncated figure', async () => {

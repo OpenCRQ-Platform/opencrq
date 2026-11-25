@@ -172,7 +172,7 @@ describe('Risk Scenarios Service', () => {
       const first = await scoped.listDerivedSupportingAssets(scenarioId, { page: 1, limit: 3, sortDesc: true });
 
       expect(first).toMatchObject({ total: 8, directCount: 6, transitiveCount: 2 });
-      expect(first!.items).toEqual((await scoped.getDerivedSupportingAssets(scenarioId))!.assets.slice(0, 3).map((row) => ({ ...row, throughDependency: false })));
+      expect(first!.items).toEqual((await scoped.getDerivedSupportingAssets(scenarioId))!.assets.slice(0, 3).map((row) => ({ ...row, throughDependency: false, dependencyReach: null })));
       expect(await names({ page: 3, limit: 3, sortDesc: true })).toEqual(['Edge Load Balancer', 'Splunk SIEM']);
       expect(await names({ page: 1, limit: 3, sortBy: 'supportingAsset', sortDesc: false }))
         .toEqual(['Azure Cloud Subscription', 'Backup Vault', 'Card Authorization Engine']);
