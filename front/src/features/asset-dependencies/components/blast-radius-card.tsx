@@ -128,7 +128,18 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const rings = [...new Set(falling.map((hit) => hit.distance))].sort((a, b) => a - b);
   const selected = radius.hits.find((hit) => hit.assetId === selectedId) ?? null;
   const selectedWeakest = selected?.weakest === null || selected === null ? null : getLinkStrengthLabel(selected.weakest);
-  const selectedLoop = selected === null || selected.loopPath === null ? null : selected.loopPath.slice(1).map(nameOf).join(' → ');
+  const linkStrength = (dependentId: string, providerId: string): string => {
+    const found = chain.links.filter((link) => link.dependentAssetId === dependentId && link.providerAssetId === providerId);
+    const [strongest] = PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => found.some((link) => link.strength === strength));
+    return strongest === undefined ? '' : getLinkStrengthLabel(strongest);
+  };
+  const selectedLoop = selected === null || selected.loopPath === null
+    ? null
+    : selected.loopPath.slice(1).map((id, index) => {
+      const name = nameOf(id);
+      const strength = linkStrength(selected.loopPath?.[index] ?? '', id);
+      return strength === '' ? name : `${name} (${strength})`;
+    }).join(' → ');
 
   const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
