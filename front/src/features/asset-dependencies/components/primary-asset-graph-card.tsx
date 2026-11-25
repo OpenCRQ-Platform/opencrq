@@ -77,7 +77,7 @@ interface StrengthChipProps {
 }
 
 /** Legend and filter at once: each chip draws its strength's line and counts the links it shows or hides. */
-const StrengthChip: FunctionComponent<StrengthChipProps> = ({ strength, count, shown, onToggle }) => (
+export const StrengthChip: FunctionComponent<StrengthChipProps> = ({ strength, count, shown, onToggle }) => (
   <button type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
     <StrengthSample strength={strength} />
     <span className={shown ? undefined : 'line-through'}>{getLinkStrengthLabel(strength)}</span>

@@ -49,3 +49,11 @@ export const downstreamImpact = (links: ReadonlyArray<PrimaryGraphLink>, assetId
   hits.delete(assetId);
   return [...hits.values()];
 };
+
+/** Nearest first, then along the strongest chain. */
+export const compareHits = (first: DownstreamHit, second: DownstreamHit): number =>
+  first.distance - second.distance || STRENGTH_RANK[second.weakest] - STRENGTH_RANK[first.weakest];
+
+/** The assets between the stopped one and the one hit, which the row names elsewhere. */
+export const pathLabel = (hit: DownstreamHit, nameOf: (assetId: string) => string): string =>
+  hit.path.slice(1, -1).map(nameOf).join(' → ');

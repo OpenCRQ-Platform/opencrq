@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { downstreamImpact } from './downstream-impact-utils';
+import { compareHits, downstreamImpact, pathLabel } from './downstream-impact-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -43,5 +43,26 @@ describe('downstreamImpact', () => {
     ], 'stop');
 
     expect(hits.map((hit) => hit.assetId)).toEqual(['a']);
+  });
+});
+
+describe('pathLabel', () => {
+  const hit = (path: Array<string>) => ({ assetId: path.at(-1) ?? '', distance: path.length - 1, path, weakest: 'critical' as const });
+
+  it('names the assets in between', () => {
+    expect(pathLabel(hit(['stop', 'a', 'b', 'c', 'd']), (id) => id.toUpperCase())).toBe('A → B → C');
+    expect(pathLabel(hit(['stop', 'a', 'd']), (id) => id.toUpperCase())).toBe('A');
+  });
+});
+
+describe('compareHits', () => {
+  it('puts the nearest first, then the one along the strongest chain', () => {
+    const hits = [
+      { assetId: 'far', distance: 2, path: [], weakest: 'critical' as const },
+      { assetId: 'weak', distance: 1, path: [], weakest: 'minor' as const },
+      { assetId: 'strong', distance: 1, path: [], weakest: 'important' as const },
+    ];
+
+    expect(hits.toSorted(compareHits).map((hit) => hit.assetId)).toEqual(['strong', 'weak', 'far']);
   });
 });

@@ -6,16 +6,20 @@ import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table';
+import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
+import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
+import { useState } from 'react';
 import type { DownstreamHit } from '../downstream-impact-utils';
 import { SectionCard } from '../../../components';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
-import { downstreamImpact } from '../downstream-impact-utils';
+import { compareHits, downstreamImpact, pathLabel } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
+import { StrengthChip } from './primary-asset-graph-card';
 import { RequirementsAtStakeList } from './requirements-at-stake-list';
 
 const STRENGTH_ORDER = { critical: 0, important: 1, minor: 2, unknown: 3 } as const;
@@ -25,13 +29,17 @@ interface DownstreamImpactCardProps {
   organizationId: string,
 }
 
-type HitRow = DownstreamHit & { id: string, name: string, pathText: string };
+type HitRow = DownstreamHit & { id: string, name: string, trail: string };
+
+/** Most of what a minor or unknown link carries is noise for "what stops", so the card opens on the two others. */
+const SHOWN_BY_DEFAULT: Array<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
 export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ primaryAssetId, organizationId }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
+  const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(SHOWN_BY_DEFAULT);
   const title = t`If this asset stops`;
 
   if (chain === null) {
@@ -44,9 +52,14 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
 
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const nameOf = (assetId: string): string => names.get(assetId) ?? '';
-  const rows: Array<HitRow> = downstreamImpact(chain.links, primaryAssetId)
-    .map((hit) => ({ ...hit, id: hit.assetId, name: nameOf(hit.assetId), pathText: hit.path.map(nameOf).join(' → ') }))
-    .sort((first, second) => first.distance - second.distance || compareText(first.name, second.name));
+  const allRows: Array<HitRow> = downstreamImpact(chain.links, primaryAssetId)
+    .map((hit) => ({ ...hit, id: hit.assetId, name: nameOf(hit.assetId), trail: pathLabel(hit, nameOf) }))
+    .sort((first, second) => compareHits(first, second) || compareText(first.name, second.name));
+  const rows = allRows.filter((row) => shown.includes(row.weakest));
+  const hiddenCount = allRows.length - rows.length;
+  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
+    ? shown.filter((candidate) => candidate !== strength)
+    : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
   const atStake = requirementsAtStake(chain.model, primaryAssetId);
 
   const columns: Array<ColumnDefWithOptionsHeader<HitRow, unknown>> = [
@@ -54,29 +67,36 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       id: 'asset',
       header: t`Primary asset`,
       accessorFn: (row) => row.name,
-      size: 220,
+      size: 260,
       cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
     },
     {
       id: 'distance',
       header: t`Distance`,
       accessorFn: (row) => row.distance,
-      size: 100,
+      size: 90,
       cell: ({ row }): ReactElement => <span>{plural(row.original.distance, { one: '# link', other: '# links' })}</span>,
     },
     {
       id: 'path',
-      header: t`Path`,
-      accessorFn: (row) => row.pathText,
-      size: 420,
+      header: t`Through`,
+      accessorFn: (row) => row.trail,
+      size: 380,
       enableSorting: false,
-      cell: ({ row }): ReactElement => <span className="text-default-secondary">{row.original.pathText}</span>,
+      cell: ({ row }): ReactElement => (row.original.distance === 1
+        ? <span className="text-default-secondary">{t`Direct`}</span>
+        : (
+          // Right to left, so a long chain is cut at its start and keeps the end nearest the asset hit.
+          <span title={row.original.trail} dir="rtl" className="block max-w-[380px] truncate text-left text-default-secondary">
+            <bdi dir="ltr">{row.original.trail}</bdi>
+          </span>
+        )),
     },
     {
       id: 'weakest',
       header: t`Weakest link`,
       accessorFn: (row) => STRENGTH_ORDER[row.weakest],
-      size: 140,
+      size: 120,
       cell: ({ row }): ReactElement => <span>{getLinkStrengthLabel(row.original.weakest)}</span>,
     },
   ];
@@ -85,11 +105,32 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     <SectionCard title={title}>
       <div className="flex flex-col gap-4">
         <p className="txt-sub-content text-default-secondary">
-          {plural(rows.length, {
+          {plural(allRows.length, {
             one: '# primary asset depends on this one, directly or through others.',
             other: '# primary assets depend on this one, directly or through others.',
           })}
         </p>
+        {allRows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
+            <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
+              {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
+                <StrengthChip
+                  key={strength}
+                  strength={strength}
+                  count={allRows.filter((row) => row.weakest === strength).length}
+                  shown={shown.includes(strength)}
+                  onToggle={() => toggle(strength)}
+                />
+              ))}
+            </div>
+            {hiddenCount > 0 && (
+              <span className="txt-sub-content text-default-secondary">
+                {plural(hiddenCount, { one: '# hidden by this filter', other: '# hidden by this filter' })}
+              </span>
+            )}
+          </div>
+        )}
         {rows.length > 0 && (
           <DataTable
             i18nKey={getDataTableI18nKey()}

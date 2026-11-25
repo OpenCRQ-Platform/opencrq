@@ -180,7 +180,7 @@ msgstr "{0, plural, one {# pending change} other {# pending changes}}"
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 msgstr "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 
-#. placeholder {0}: rows.length
+#. placeholder {0}: allRows.length
 msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 msgstr "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 
@@ -857,6 +857,9 @@ msgstr "{held} prevention results out of {total} blocked the attack"
 
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
+
+msgid "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
+msgstr "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
@@ -12126,6 +12129,9 @@ msgstr "Show the link with {name} in the graph"
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Show the loss exceedance curve of {name}"
 
+msgid "Show the primary assets reached through each weakest link"
+msgstr "Show the primary assets reached through each weakest link"
+
 msgid "Show the requirements protecting each criterion"
 msgstr "Show the requirements protecting each criterion"
 
@@ -14317,6 +14323,9 @@ msgstr "Threshold applied"
 
 msgid "Through XTM One"
 msgstr "Through XTM One"
+msgid "Through"
+msgstr "Through"
+
 msgid "Through {asset}"
 msgstr "Through {asset}"
 
