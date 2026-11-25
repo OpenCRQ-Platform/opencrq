@@ -1,7 +1,8 @@
 import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import type { GraphDirection } from '../dependency-graph-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole } from '../dependency-graph-utils';
+import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
@@ -18,6 +19,7 @@ import { resolveOptionFilter } from '../../../utils';
 import { LinkRoleFilter } from './link-role-filter';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
 import { DownstreamImpactCard } from './downstream-impact-card';
+import { StrengthChip } from './primary-asset-graph-card';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { PrimaryToPrimaryLinksCard } from './primary-to-primary-links-card';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -39,6 +41,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
   const [manageOpen, setManageOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
@@ -62,12 +65,30 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   );
   const roleOptions = built === null ? undefined : linkRolesPresent(anchorLinkRoles(built, primaryAssetId));
   const role = resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
+  const { hiddenStrengths } = filters;
   // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
   const model = useMemo(
-    () => (built === null
-      ? null
-      : anchorColumns(keepDirection(role === ANY_LINK_ROLE ? built : keepRole(built, primaryAssetId, role), primaryAssetId, direction, depth), primaryAssetId, direction)),
-    [built, primaryAssetId, role, direction, depth],
+    () => {
+      if (built === null) {
+        return null;
+      }
+      const byRole = role === ANY_LINK_ROLE ? built : keepRole(built, primaryAssetId, role);
+      const byStrength = keepStrengths(byRole, primaryAssetId, new Set(hiddenStrengths));
+      return anchorColumns(keepDirection(byStrength, primaryAssetId, direction, depth), primaryAssetId, direction);
+    },
+    [built, primaryAssetId, role, hiddenStrengths, direction, depth],
+  );
+  const strengthCounts = built === null ? null : primaryLinkStrengthCounts(built);
+  const hasPrimaryLinks = strengthCounts !== null && Object.values(strengthCounts).some((count) => count > 0);
+  const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => setFilters({
+    hiddenStrengths: hiddenStrengths.includes(strength)
+      ? hiddenStrengths.filter((candidate) => candidate !== strength)
+      : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate)),
+  });
+  // eslint-disable-next-line no-restricted-syntax -- a new object each render would lay the graph out again.
+  const grouping = useMemo(
+    () => ({ anchorId: primaryAssetId, byRole: role === ANY_LINK_ROLE, expanded: expandedGroups, onExpandedChange: setExpandedGroups }),
+    [primaryAssetId, role, expandedGroups],
   );
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
@@ -87,6 +108,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
               <LinkRoleFilter roles={roleOptions ?? []} role={role} onChange={(next) => setFilters({ role: next })} />
             )}
             <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />
+            {expandedGroups.size > 0 && (
+              <Button priority="secondary" onClick={() => setExpandedGroups(new Set())}>
+                <Trans>Group the assets again</Trans>
+              </Button>
+            )}
           </>
         )}
         <span className="flex-1" />
@@ -115,8 +141,25 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           </div>
         </Paper>
       )}
+      {view === 'graph' && hasPrimaryLinks && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
+          <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
+            {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
+              <StrengthChip
+                key={strength}
+                strength={strength}
+                count={strengthCounts[strength]}
+                shown={!hiddenStrengths.includes(strength)}
+                onToggle={() => toggleStrength(strength)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       {view === 'graph' && !isError && !isPrimaryLinkGraphError && (
         <DependencyGraphCard
+          grouping={grouping}
           model={model}
           depth={depth}
           onDepthChange={setDepth}

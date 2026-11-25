@@ -94,6 +94,10 @@ msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merg
 msgstr "{0, plural, one {# actif · fusionné le {mergedOn}} other {# actifs · fusionné le {mergedOn}}}"
 
 #. placeholder {0}: node.hiddenProviderCount
+msgid "{0, plural, one {# asset, click to show it} other {# assets, click to show them}}"
+msgstr "{0, plural, one {# actif, cliquer pour l'afficher} other {# actifs, cliquer pour les afficher}}"
+
+#. placeholder {0}: node.hiddenProviderCount
 #. placeholder {0}: organization.mappedAssetCount
 #. placeholder {0}: target?.assetCount ?? 0
 msgid "{0, plural, one {# asset} other {# assets}}"
@@ -6424,6 +6428,9 @@ msgstr "Groupe supprimé avec succès."
 
 msgid "Group name"
 msgstr "Nom du groupe"
+
+msgid "Group the assets again"
+msgstr "Regrouper les actifs"
 
 msgid "Group updated successfully."
 msgstr "Groupe mis à jour avec succès."

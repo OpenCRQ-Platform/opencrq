@@ -77,6 +77,7 @@ import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
+import { nodeGroupLabel } from './node-group-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 
 /** Graph units, not pixels: the view is fitted to the drawing, so these only set relative sizes. */
@@ -129,6 +130,8 @@ interface DependencyGraphProps {
   onSelect: (selection: DependencyGraphSelection | null) => void,
   /** What an aggregate node's expand link does: the assets behind it only exist one depth further. */
   onExpand: () => void,
+  /** Draws the assets a group node stands for in its place. */
+  onExpandGroup?: (groupId: string) => void,
   canExpand: boolean,
   /** Bumped by the recentre button; every new value refits the view to the whole drawing. */
   fitSignal: number,
@@ -164,6 +167,9 @@ const shapeSignature = (model: DependencyGraphModel): string =>
 
 /** An aggregate node's name is the count it stands for, which no plural of the model can hold. */
 const nodeName = (node: DependencyGraphNode): string => {
+  if (node.group !== undefined) {
+    return nodeGroupLabel(node.group);
+  }
   if (node.kind !== 'aggregate') {
     return node.label;
   }
@@ -187,7 +193,9 @@ const primaryNeighbourName = (neighbour: PrimaryNeighbour): string => {
  */
 const nodeSentence = (node: DependencyGraphNode, model: DependencyGraphModel, grammar: GraphGrammar): string => {
   const { providers, dependents } = nodeNeighbours(model, node.id);
-  const name = nodeName(node);
+  const name = node.kind === 'group'
+    ? [nodeName(node), plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })].join(', ')
+    : nodeName(node);
   const { asset } = node;
   const said = [
     asset === null ? name : [
@@ -318,6 +326,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   selection,
   onSelect,
   onExpand,
+  onExpandGroup,
   canExpand,
   fitSignal,
   isFullScreen,
@@ -383,6 +392,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     if (node.kind === 'internet') {
       return t`Not inventoried`;
     }
+    if (node.kind === 'group') {
+      return plural(node.hiddenProviderCount, { one: '# asset, click to show it', other: '# assets, click to show them' });
+    }
     if (node.kind === 'aggregate') {
       if (node.foldedBy === 'width') {
         return t`Too many to draw`;
@@ -402,7 +414,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       nameInk: selected ? palette.surface : palette.label,
       highlight: selected ? palette.accent : null,
       type: nodeTypeLabel(node),
-      typeInk: node.kind === 'aggregate' && expandsOnClick(node) ? palette.accent : palette.glyph,
+      typeInk: node.kind === 'group' || (node.kind === 'aggregate' && expandsOnClick(node)) ? palette.accent : palette.glyph,
     });
     if (typeTop !== null && drawsCriticality && node.asset !== null) {
       const lifted = node.asset.criticalityLift !== undefined && node.asset.criticalityLift !== null;
@@ -535,6 +547,15 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.stroke();
       ctx.setLineDash([]);
       paintGlyph(ctx, INTERNET_GLYPH, x, y, GLYPH_SIZE + 14, palette.glyph);
+    } else if (node.kind === 'group') {
+      ctx.beginPath();
+      ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = palette.surface;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = palette.accent;
+      ctx.stroke();
+      paintGlyph(ctx, AGGREGATE_GLYPH, x, y, GLYPH_SIZE, palette.accent);
     } else if (node.kind === 'aggregate') {
       ctx.beginPath();
       ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
@@ -736,6 +757,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   const activate = (node: DependencyGraphNode | undefined): void => {
     if (node === undefined) {
       onSelect(null);
+      return;
+    }
+    if (node.kind === 'group') {
+      onExpandGroup?.(node.id);
       return;
     }
     if (node.kind === 'aggregate') {

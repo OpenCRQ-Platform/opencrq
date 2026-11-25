@@ -12,7 +12,7 @@ import {
   UNKNOWN_LINK_ROLE,
 } from '@app/module/client';
 import type { FunctionComponent, ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
@@ -28,6 +28,7 @@ import {
   assetDomainColor,
   criticalityRingProperty,
   drawnEdges,
+  groupTallColumns,
   isMutualEdge,
   isStoredLinkKind,
   presentDomains,
@@ -80,6 +81,13 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   },
   /** The access relations draw each asset's criticality band, which the dependencies leave to the panel. */
   grammar?: GraphGrammar,
+  /** Folds the tall columns into groups around this anchor, but for the groups `expanded` holds. */
+  grouping?: {
+    anchorId: string,
+    byRole: boolean,
+    expanded: ReadonlySet<string>,
+    onExpandedChange: (expanded: ReadonlySet<string>) => void,
+  },
 }
 
 interface DependencyGraphLegendProps {
@@ -362,6 +370,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   hidesCounters,
   impactExplanations,
   grammar,
+  grouping,
 }) => {
   const trpc = useTRPC();
   const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
@@ -426,7 +435,18 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const exposedAssetCount = model?.links.filter((link) => link.kind === 'internet_exposure').length ?? 0;
   const hasUnknownRole = model?.links.some((link) => link.roles?.includes(UNKNOWN_LINK_ROLE) === true) ?? false;
 
-  const selectNode = (id: string | null): void => setSelection(id === null ? null : { kind: 'node', id });
+  // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
+  const drawn = useMemo(
+    () => (model === null || grouping === undefined ? model : groupTallColumns(model, grouping.anchorId, grouping.byRole, grouping.expanded)),
+    [model, grouping],
+  );
+  const selectNode = (id: string | null): void => {
+    const folding = id === null ? undefined : drawn?.nodes.find((node) => node.groupMemberIds?.includes(id) === true);
+    if (folding !== undefined && grouping !== undefined) {
+      grouping.onExpandedChange(new Set([...grouping.expanded, folding.id]));
+    }
+    setSelection(id === null ? null : { kind: 'node', id });
+  };
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
 
   const labelOf = (id: string): string => model?.nodes.find((node) => node.id === id)?.label ?? '';
@@ -481,10 +501,11 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       )}
       <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
         <DependencyGraph
-          model={model}
+          model={drawn ?? model}
           selection={selection}
           onSelect={setSelection}
           onExpand={() => onDepthChange(Math.min(depth + 1, DEPENDENCY_GRAPH_MAX_DEPTH))}
+          onExpandGroup={grouping === undefined ? undefined : (groupId) => grouping.onExpandedChange(new Set([...grouping.expanded, groupId]))}
           canExpand={canExpand}
           fitSignal={fitSignal}
           isFullScreen={isFullScreen}

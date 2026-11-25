@@ -215,7 +215,10 @@ export type PrimaryFoldSide = 'provider' | 'dependent';
 
 export const primaryAggregateNodeId = (assetId: string, side: PrimaryFoldSide): string => `aggregate:${side}:${assetId}`;
 
-export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate';
+export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate' | 'group';
+
+/** What the supporting assets a group node stands for share: the roles of their links to the anchor, or their type. */
+export type NodeGroup = { by: 'role', roles: Array<SupportToPrimaryLinkRole> } | { by: 'type', categoryId: AssetCategory };
 
 /**
  * `internet_exposure` is inferred from an asset's exposure and `beyond_depth` stands for the links the
@@ -247,6 +250,10 @@ export interface DependencyGraphNode {
   foldedBy?: DependencyGraphFold,
   /** On an aggregate node standing for primary assets alone. */
   primaryFoldSide?: PrimaryFoldSide,
+  /** On a group node alone, whose `hiddenProviderCount` is the count of the assets it stands for. */
+  group?: NodeGroup,
+  /** On a group node alone: the ids of the assets it stands for. */
+  groupMemberIds?: Array<string>,
 }
 
 export interface DependencyGraphEdge {
@@ -264,6 +271,8 @@ export interface DependencyGraphEdge {
   relation?: RelationFacts,
   /** On a link between two primary assets alone. */
   strength?: PrimaryToPrimaryLinkStrength,
+  /** Stands for the links of the assets a group node folds, which no panel can show as one. */
+  grouped?: boolean,
 }
 
 export interface DependencyGraphModel {
@@ -551,18 +560,122 @@ export const keepDirection = (model: DependencyGraphModel, anchorId: string, dir
   };
 };
 
-/**
- * The anchor's own links to its supporting assets narrowed to those carrying `role`, and what the
- * dropped ones alone held on the canvas: a node is kept while a link still ties it to the anchor.
- */
-export const keepRole = (model: DependencyGraphModel, anchorId: string, role: SupportToPrimaryLinkRole): DependencyGraphModel => {
-  const links = model.links.filter((link) => link.source !== anchorId || link.roles === null || link.roles.includes(role));
+/** The links `keeps` accepts, and the nodes still tied to the anchor through them. */
+const keepLinks = (model: DependencyGraphModel, anchorId: string, keeps: (link: DependencyGraphEdge) => boolean): DependencyGraphModel => {
+  const links = model.links.filter(keeps);
   const kept = new Set([anchorId, ...reachedFrom(links, anchorId, true).keys(), ...reachedFrom(links, anchorId, false).keys()]);
   return {
     ...model,
     nodes: model.nodes.filter((node) => kept.has(node.id)),
     links: links.filter((link) => kept.has(link.source) && kept.has(link.target)),
   };
+};
+
+/** The anchor's own links to its supporting assets narrowed to those carrying `role`, and what the dropped ones alone held on the canvas. */
+export const keepRole = (model: DependencyGraphModel, anchorId: string, role: SupportToPrimaryLinkRole): DependencyGraphModel =>
+  keepLinks(model, anchorId, (link) => link.source !== anchorId || link.roles === null || link.roles.includes(role));
+
+/** The links between primary assets narrowed to the strengths shown, and what the dropped ones alone held on the canvas. */
+export const keepStrengths = (model: DependencyGraphModel, anchorId: string, hidden: ReadonlySet<PrimaryToPrimaryLinkStrength>): DependencyGraphModel =>
+  (hidden.size === 0 ? model : keepLinks(model, anchorId, (link) => link.strength === undefined || !hidden.has(link.strength)));
+
+/** How many links between primary assets carry each strength, which the strength filter counts. */
+export const primaryLinkStrengthCounts = (model: DependencyGraphModel): Record<PrimaryToPrimaryLinkStrength, number> => {
+  const counts = { critical: 0, important: 0, minor: 0, unknown: 0 };
+  for (const link of model.links) {
+    if (link.strength !== undefined) {
+      counts[link.strength] += 1;
+    }
+  }
+  return counts;
+};
+
+/** More supporting assets than this in one column and they are drawn as groups: a column of 40 names reads as noise. */
+export const MAX_COLUMN_ASSETS = 12;
+
+const groupKey = (group: NodeGroup): string => (group.by === 'role' ? `role:${group.roles.join('+')}` : `type:${group.categoryId}`);
+
+/**
+ * Folds the supporting assets of a column holding more than `MAX_COLUMN_ASSETS` into one group node
+ * per role set of their link to the anchor (`byRole`, and only for the assets linked to it) or per
+ * type, each group's links merged into one per end. A group of one asset is never drawn, nor a
+ * group whose id `expanded` holds: its assets are drawn as they are.
+ */
+export const groupTallColumns = (
+  model: DependencyGraphModel,
+  anchorId: string,
+  byRole: boolean,
+  expanded: ReadonlySet<string>,
+): DependencyGraphModel => {
+  const anchorRoles = new Map(model.links.flatMap((link) => (link.source === anchorId && link.roles !== null && link.roles.length > 0
+    ? [[link.target, [...link.roles].sort()] as const]
+    : [])));
+  const columns = new Map<string, Array<DependencyGraphNode & { asset: DependencyGraphPayloadAsset }>>();
+  for (const node of model.nodes) {
+    if (node.kind === 'asset' && node.asset !== null) {
+      pushInto(columns, String(node.level), { ...node, asset: node.asset });
+    }
+  }
+
+  const groupOf = new Map<string, DependencyGraphNode>();
+  const groups: Array<DependencyGraphNode> = [];
+  for (const [level, nodes] of columns) {
+    if (nodes.length <= MAX_COLUMN_ASSETS) {
+      continue;
+    }
+    const buckets = new Map<string, { group: NodeGroup, ids: Array<string> }>();
+    for (const node of nodes) {
+      const roles = byRole ? anchorRoles.get(node.id) : undefined;
+      const group: NodeGroup = roles === undefined ? { by: 'type', categoryId: node.asset.categoryId } : { by: 'role', roles };
+      const id = `group:${level}:${groupKey(group)}`;
+      const bucket = buckets.get(id) ?? { group, ids: [] };
+      bucket.ids.push(node.id);
+      buckets.set(id, bucket);
+    }
+    for (const [id, { group, ids }] of buckets) {
+      if (ids.length < 2 || expanded.has(id)) {
+        continue;
+      }
+      const node: DependencyGraphNode = {
+        id, label: '', kind: 'group', level: Number(level), asset: null, hiddenProviderCount: ids.length, group, groupMemberIds: ids,
+      };
+      groups.push(node);
+      for (const assetId of ids) {
+        groupOf.set(assetId, node);
+      }
+    }
+  }
+  if (groups.length === 0) {
+    return model;
+  }
+
+  const endOf = (id: string): string => groupOf.get(id)?.id ?? id;
+  const links: Array<DependencyGraphEdge> = [];
+  const merged = new Set<string>();
+  for (const link of model.links) {
+    const source = endOf(link.source);
+    const target = endOf(link.target);
+    if (source === link.source && target === link.target) {
+      links.push(link);
+      continue;
+    }
+    const id = `group-link:${source}>${target}:${link.kind}`;
+    if (source === target || merged.has(id)) {
+      continue;
+    }
+    merged.add(id);
+    const group = groupOf.get(link.target)?.group ?? groupOf.get(link.source)?.group;
+    links.push({
+      id,
+      source,
+      target,
+      kind: link.kind,
+      roles: group?.by === 'role' && link.roles !== null ? group.roles : null,
+      strength: link.strength,
+      grouped: true,
+    });
+  }
+  return { ...model, nodes: [...model.nodes.filter((node) => !groupOf.has(node.id)), ...groups], links };
 };
 
 /** The roles the anchor's own links to its supporting assets carry, which the role filter offers. */
@@ -719,7 +832,8 @@ export interface DrawnEdge {
 
 export const isMutualEdge = (edge: DrawnEdge): boolean => edge.links.length > 1;
 
-export const isSelectableEdge = (edge: DrawnEdge): boolean => isStoredLinkKind(edge.kind) || edge.kind === 'primary_dependency';
+export const isSelectableEdge = (edge: DrawnEdge): boolean =>
+  (isStoredLinkKind(edge.kind) || edge.kind === 'primary_dependency') && !edge.links.some((link) => link.grouped === true);
 
 /** A mutual edge between primary assets takes the ink of its stronger link. */
 export const primaryEdgeAlpha = (edge: DrawnEdge): number =>

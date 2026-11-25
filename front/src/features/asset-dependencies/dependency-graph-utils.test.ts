@@ -16,6 +16,7 @@ import {
   findingPills,
   focusOnEdge,
   focusOnNode,
+  groupTallColumns,
   INTERNET_NODE_ID,
   isDirectedEdge,
   isMutualEdge,
@@ -23,11 +24,14 @@ import {
   isUnknownStrengthEdge,
   keepDirection,
   keepRole,
+  keepStrengths,
+  MAX_COLUMN_ASSETS,
   nodeNeighbours,
   nodePins,
   presentDomains,
   primaryAggregateNodeId,
   primaryEdgeAlpha,
+  primaryLinkStrengthCounts,
   primaryNeighbours,
   ringAlpha,
   sidesOfAnchor,
@@ -992,5 +996,75 @@ describe('a graph drawn around one primary asset', () => {
 
     expect(levelOf(model.nodes, 'primary')).toBe(0);
     expect(levelOf(model.nodes, 'upstream')).toBe(2);
+  });
+});
+
+describe('keepStrengths', () => {
+  const model = buildDependencyGraph([PRIMARY], payload({
+    assets: [asset('app')],
+    links: [{ id: 'l1', dependentId: 'primary', providerId: 'app', kind: 'depends_on', roles: ['processes'] }],
+  }), LABELS, 'dependencies', primaryLinks({
+    primaryAssets: [{ id: 'dependent', name: 'Card payments' }, { id: 'downstream', name: 'Merchant onboarding' }],
+    links: [
+      { id: 'p1', dependentId: 'dependent', providerId: 'primary', strength: 'critical' },
+      { id: 'p2', dependentId: 'downstream', providerId: 'dependent', strength: 'minor' },
+    ],
+  }));
+
+  it('drops the links between primary assets of a hidden strength, and what only they held', () => {
+    const kept = keepStrengths(model, 'primary', new Set(['critical']));
+
+    expect(kept.nodes.map((node) => node.id).sort()).toEqual(['app', 'primary']);
+    expect(kept.links.map((link) => link.id)).toEqual(['l1']);
+  });
+
+  it('counts the links between primary assets by strength', () => {
+    expect(primaryLinkStrengthCounts(model)).toEqual({ critical: 1, important: 0, minor: 1, unknown: 0 });
+  });
+});
+
+describe('groupTallColumns', () => {
+  const COUNT = MAX_COLUMN_ASSETS + 2;
+  const ids = Array.from({ length: COUNT }, (_, index) => `asset-${index}`);
+  /** Every asset is linked to the anchor, the first half processing it, the rest storing it; the last one is a cloud resource; two run on a hypervisor. */
+  const tall = anchorColumns(buildDependencyGraph([PRIMARY], payload({
+    assets: [...ids.map((id, index) => asset(id, { categoryId: index === COUNT - 1 ? 'cloud_resource' : 'host' })), asset('hypervisor')],
+    links: [
+      ...ids.map((id, index) => ({
+        id: `l-${id}`, dependentId: 'primary', providerId: id, kind: 'depends_on' as const, roles: [index < COUNT / 2 ? 'processes' as const : 'stores' as const],
+      })),
+      { id: 'h1', dependentId: 'asset-0', providerId: 'hypervisor', kind: 'depends_on' },
+      { id: 'h2', dependentId: 'asset-1', providerId: 'hypervisor', kind: 'depends_on' },
+    ],
+  }), LABELS), 'primary');
+
+  it('folds a tall column into one node per role, with one link per end', () => {
+    const grouped = groupTallColumns(tall, 'primary', true, new Set());
+
+    expect(grouped.nodes.filter((node) => node.kind === 'group').map((node) => [node.id, node.hiddenProviderCount])).toEqual([
+      ['group:1:role:processes', COUNT / 2],
+      ['group:1:role:stores', COUNT / 2],
+    ]);
+    expect(grouped.links.map((link) => [link.source, link.target, link.roles])).toEqual([
+      ['primary', 'group:1:role:processes', ['processes']],
+      ['primary', 'group:1:role:stores', ['stores']],
+      ['group:1:role:processes', 'hypervisor', null],
+    ]);
+    expect(isSelectableEdge(drawnEdges(grouped)[0])).toBe(false);
+  });
+
+  it('folds by type with a role picked, and leaves a type of one asset drawn', () => {
+    const grouped = groupTallColumns(tall, 'primary', false, new Set());
+
+    expect(grouped.nodes.filter((node) => node.kind === 'group').map((node) => node.id)).toEqual(['group:1:type:host']);
+    expect(grouped.nodes.some((node) => node.id === `asset-${COUNT - 1}`)).toBe(true);
+  });
+
+  it('draws the assets of an expanded group, and leaves a short column alone', () => {
+    const grouped = groupTallColumns(tall, 'primary', true, new Set(['group:1:role:stores']));
+
+    expect(grouped.nodes.filter((node) => node.kind === 'group').map((node) => node.id)).toEqual(['group:1:role:processes']);
+    expect(grouped.nodes.filter((node) => node.kind === 'asset')).toHaveLength(COUNT / 2 + 1);
+    expect(groupTallColumns(grouped, 'primary', true, new Set())).toBe(grouped);
   });
 });

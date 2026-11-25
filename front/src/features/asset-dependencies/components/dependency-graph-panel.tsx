@@ -48,6 +48,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 import { CriticalityBandPill } from './criticality-band-pill';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
+import { nodeGroupLabel } from './node-group-labels';
 
 /** Past this many names a neighbour line stops listing and counts the rest. */
 const MAX_NAMED_NEIGHBOURS = 3;
@@ -73,6 +74,9 @@ const formatObservation = (value: string | null): string => (value === null ? EM
 
 /** An aggregate node has no name of its own: it is the count of the assets it stands for. */
 const neighbourName = (node: DependencyGraphNode): string => {
+  if (node.group !== undefined) {
+    return nodeGroupLabel(node.group);
+  }
   if (node.kind !== 'aggregate') {
     return node.label;
   }
@@ -83,7 +87,7 @@ const neighbourName = (node: DependencyGraphNode): string => {
 
 /** How many assets a neighbour stands for: an aggregate node is all the assets it folds. */
 const assetWeight = (node: DependencyGraphNode): number =>
-  (node.kind === 'aggregate' ? node.hiddenProviderCount : 1);
+  (node.kind === 'aggregate' || node.kind === 'group' ? node.hiddenProviderCount : 1);
 
 /** The roles travel in the trigger's name too, since a tooltip opens on hover and focus alone. */
 const LinkRolesHint: FunctionComponent<{ name: string, roles: ReadonlyArray<SupportToPrimaryLinkRole> }> = ({ name, roles }) => {
