@@ -537,6 +537,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           {atStake.length > 0 && (
             <section className="flex flex-col gap-1 px-4 py-3" style={{ borderTop: SUBTLE_BORDER }}>
               <h3 className="m-0 txt-container-title text-default-secondary"><Trans>Requirements at stake</Trans></h3>
+              <p className="m-0 txt-sub-content text-default-secondary">
+                <Trans>At stake: this outage would put it at risk. Broken: a risk scenario of the scope breaks it today, outage or not.</Trans>
+              </p>
               {atStake.map(({ node }) => (
                 <span key={node.id} className="flex items-center gap-2 txt-sub-content text-default-primary">
                   <span className="min-w-0 flex-1 truncate" title={node.requirement.name}>{node.requirement.name}</span>

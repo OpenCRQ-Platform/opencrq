@@ -597,7 +597,15 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const { hit, name } = node;
     if (node.requirement !== undefined) {
       const state = node.requirement.broken ? t`At stake, and broken by a scenario of the scope` : t`At stake`;
-      return <GraphNodeCard title={name} subtitle={t`Requirement`} facts={[{ label: t`State`, value: state }]} />;
+      return (
+        <GraphNodeCard title={name} subtitle={t`Requirement`} facts={[{ label: t`State`, value: state }]}>
+          <span className="text-default-secondary">
+            {node.requirement.broken
+              ? t`Broken: a risk scenario of the scope breaks it today, outage or not. At stake: this outage would also put it at risk.`
+              : t`At stake: this outage would put it at risk. It is not broken: no risk scenario of the scope breaks it today.`}
+          </span>
+        </GraphNodeCard>
+      );
     }
     const level = overallLevelLabel(node.overallLevel);
     if (hit === null) {
