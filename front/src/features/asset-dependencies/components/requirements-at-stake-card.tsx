@@ -2,6 +2,7 @@ import { Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { SectionCard } from '../../../components';
+import { downstreamImpact } from '../downstream-impact-utils';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { RequirementsAtStakeList } from './requirements-at-stake-list';
@@ -28,6 +29,7 @@ export const RequirementsAtStakeCard: FunctionComponent<RequirementsAtStakeCardP
         nameOf={(assetId) => names.get(assetId) ?? ''}
         brokenBy={chain.brokenBy}
         organizationId={organizationId}
+        hits={downstreamImpact(chain.links, primaryAssetId)}
       />
     </SectionCard>
   );

@@ -68,7 +68,8 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
 
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const nameOf = (id: string): string => names.get(id) ?? '';
-  const hits = flagLoops(chain.links, downstreamImpact(chain.links, assetId, directPrimaryAssetIds), assetId, directPrimaryAssetIds);
+  const walk = downstreamImpact(chain.links, assetId, directPrimaryAssetIds);
+  const hits = flagLoops(chain.links, walk, assetId, directPrimaryAssetIds);
   const loops = hits.filter(isLoop);
   const allRows: Array<HitRow> = hits
     .map((hit) => ({
@@ -212,7 +213,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
         </div>
       </SectionCard>
       <SectionCard title={requirementsTitle}>
-        <RequirementsAtStakeList entries={atStake} nameOf={nameOf} brokenBy={chain.brokenBy} organizationId={organizationId} />
+        <RequirementsAtStakeList entries={atStake} nameOf={nameOf} brokenBy={chain.brokenBy} organizationId={organizationId} hits={walk} />
       </SectionCard>
     </>
   );

@@ -181,6 +181,31 @@ export const compareHits = (first: DownstreamHit, second: DownstreamHit): number
 export const pathLabel = (hit: DownstreamHit, nameOf: (assetId: string) => string): string =>
   hit.path.slice(1, -1).map(nameOf).join(' → ');
 
+export type ChainedRequirement = RequirementAtStake & {
+  /** 0 on the stopped asset itself. */
+  distance: number,
+  /** `null` on the stopped asset itself, and through a primary asset a supporting asset supports directly. */
+  weakest: PrimaryToPrimaryLinkStrength | null,
+};
+
+/**
+ * Each requirement at stake with the chain the outage reaches it along, `hits` being that outage's
+ * walk: nearest first, then along the strongest chain, the order given kept on a tie.
+ */
+export const chainRequirements = (entries: ReadonlyArray<RequirementAtStake>, hits: ReadonlyArray<DownstreamHit>): Array<ChainedRequirement> => {
+  const hitOf = new Map(hits.map((hit) => [hit.assetId, hit]));
+  return entries
+    .map((entry): ChainedRequirement => {
+      const hit = entry.reach.kind === 'dependent' ? hitOf.get(entry.reach.assetId) : undefined;
+      return { ...entry, distance: hit?.distance ?? 0, weakest: hit?.weakest ?? null };
+    })
+    .map((entry, index) => ({ entry, index }))
+    .sort((first, second) => first.entry.distance - second.entry.distance
+      || (first.entry.distance === 0 ? 0 : rankOf(second.entry.weakest) - rankOf(first.entry.weakest))
+      || first.index - second.index)
+    .map(({ entry }) => entry);
+};
+
 /**
  * The requirements an outage of a supporting asset puts at stake, through the primary assets it
  * supports: a requirement covering one of them is reached through it, and each is kept once, through

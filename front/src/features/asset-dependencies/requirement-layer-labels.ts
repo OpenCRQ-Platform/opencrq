@@ -1,9 +1,11 @@
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
+import type { ChainedRequirement } from './downstream-impact-utils';
 import type { GraphBusinessResource, RequirementGraphLink, RequirementReach } from './primary-asset-graph-utils';
 import { businessResourceName } from '../business-value-categories/business-resource-labels';
 import { securityCriterionLabel } from '../primary-assets/primary-asset-fields-labels';
 import { formatList } from '../../utils/format-list';
+import { getLinkStrengthLabel } from './link-strength-labels';
 
 /** The letter a requirement node marks a criterion with, the initial of its translated name. */
 export const criterionInitial = (criterion: RequirementCriterion): string => {
@@ -42,4 +44,17 @@ export const reachText =(reach: RequirementReach, nameOf: (assetId: string) => s
   }
   const asset = nameOf(reach.assetId);
   return t`Through ${asset}`;
+};
+
+/** How far the outage reaches a requirement and along how strong a chain; empty on the stopped asset itself. */
+export const chainText = (entry: Pick<ChainedRequirement, 'distance' | 'weakest'>): string => {
+  if (entry.distance === 0) {
+    return '';
+  }
+  const distance = plural(entry.distance, { one: '# link', other: '# links' });
+  if (entry.weakest === null) {
+    return t`${distance}, not qualified`;
+  }
+  const weakest = getLinkStrengthLabel(entry.weakest);
+  return t`${distance}, weakest ${weakest}`;
 };

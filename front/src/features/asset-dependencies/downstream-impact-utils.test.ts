@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from './primary-asset-graph-utils';
-import { chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
+import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink, RequirementAtStake } from './primary-asset-graph-utils';
+import { chainRequirements, chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -173,6 +173,39 @@ describe('requirementsAtStakeThrough', () => {
 
     expect(requirementsAtStakeThrough(model, ['hosting']).map(({ node, reach }) => [node.id, reach])).toEqual([
       ['invoicing', { kind: 'dependent', assetId: 'billing' }],
+    ]);
+  });
+});
+
+describe('chainRequirements', () => {
+  const node = (id: string): RequirementAtStake['node'] => ({
+    id,
+    level: 0,
+    criteria: ['availability'],
+    broken: false,
+    requirement: {
+      id, name: id, interestedParty: 'party', protectsConfidentiality: false, protectsIntegrity: false, protectsAvailability: true, primaryAssets: [], businessValueCategories: [],
+    },
+  });
+  const hits = downstreamImpact([
+    link('l1', 'near', 'stop', 'minor'),
+    link('l2', 'strong', 'stop', 'critical'),
+    link('l3', 'far', 'strong', 'critical'),
+  ], 'stop');
+
+  it('reads each requirement at its distance and weakest link, nearest first, then strongest', () => {
+    const chained = chainRequirements([
+      { node: node('on-far'), reach: { kind: 'dependent', assetId: 'far' } },
+      { node: node('on-near'), reach: { kind: 'dependent', assetId: 'near' } },
+      { node: node('on-strong'), reach: { kind: 'dependent', assetId: 'strong' } },
+      { node: node('own'), reach: { kind: 'own', direct: true, resources: [] } },
+    ], hits);
+
+    expect(chained.map((entry) => [entry.node.id, entry.distance, entry.weakest])).toEqual([
+      ['own', 0, null],
+      ['on-strong', 1, 'critical'],
+      ['on-near', 1, 'minor'],
+      ['on-far', 2, 'critical'],
     ]);
   });
 });

@@ -144,6 +144,7 @@ msgstr "{0, plural, one {# type d'actif sans réponse} other {# types d'actif sa
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# ligne} other {# lignes}}"
 
+#. placeholder {0}: entry.distance
 #. placeholder {0}: row.distance
 #. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
@@ -733,6 +734,12 @@ msgstr "{directAssetName} {roles}, part de l'attaque transmise {share} %, 1 acti
 
 msgid "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 msgstr "{directCount} actifs supports directs et {transitiveCount} transitifs dérivés des chaînes de dépendances."
+
+msgid "{distance}, not qualified"
+msgstr "{distance}, non qualifié"
+
+msgid "{distance}, weakest {weakest}"
+msgstr "{distance}, maillon le plus faible {weakest}"
 
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# modifié} other {# modifiés}}"
