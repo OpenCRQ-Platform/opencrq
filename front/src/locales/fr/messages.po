@@ -7139,6 +7139,9 @@ msgstr "Si cet actif s'arrête"
 msgid "If this asset stops, in {name}"
 msgstr "Si cet actif s'arrête, dans {name}"
 
+msgid "Image exported."
+msgstr "Image exportée."
+
 msgid "impact"
 msgstr "impact"
 
@@ -13989,6 +13992,9 @@ msgstr "La probabilité maximale, acceptée par l'organisation, que la perte d'u
 
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "La probabilité maximale que l'organisation accepte qu'une perte annuelle dépasse un montant. Appliquée à chaque scénario du périmètre séparément, jamais à leur somme."
+
+msgid "The image could not be exported."
+msgstr "L'image n'a pas pu être exportée."
 
 msgid "The integration runs as an account the tenant already has."
 msgstr "L'intégration s'exécute avec un compte que le tenant possède déjà."

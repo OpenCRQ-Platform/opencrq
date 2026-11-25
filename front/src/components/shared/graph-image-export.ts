@@ -246,9 +246,11 @@ export const graphImageFileName = (title: string, day: string): string => {
   return `${name === '' ? 'graph' : name}-${day}.png`;
 };
 
-export const downloadCanvasAsPng = (canvas: HTMLCanvasElement, fileName: string): void => {
+/** `onDone` runs once, with whether a file was handed to the browser. */
+export const downloadCanvasAsPng = (canvas: HTMLCanvasElement, fileName: string, onDone: (saved: boolean) => void): void => {
   canvas.toBlob((blob) => {
     if (blob === null) {
+      onDone(false);
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -257,5 +259,6 @@ export const downloadCanvasAsPng = (canvas: HTMLCanvasElement, fileName: string)
     anchor.download = fileName;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
+    onDone(true);
   }, 'image/png');
 };

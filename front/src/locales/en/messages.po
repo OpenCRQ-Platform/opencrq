@@ -7139,6 +7139,9 @@ msgstr "If this asset stops"
 msgid "If this asset stops, in {name}"
 msgstr "If this asset stops, in {name}"
 
+msgid "Image exported."
+msgstr "Image exported."
+
 msgid "impact"
 msgstr "impact"
 
@@ -13989,6 +13992,9 @@ msgstr "The highest probability of a year's loss exceeding an amount the organis
 
 msgid "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
 msgstr "The highest probability the organization accepts that a year's loss exceeds an amount. Applied to each scenario of the scope on its own, never to their sum."
+
+msgid "The image could not be exported."
+msgstr "The image could not be exported."
 
 msgid "The integration runs as an account the tenant already has."
 msgstr "The integration runs as an account the tenant already has."

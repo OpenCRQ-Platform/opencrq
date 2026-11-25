@@ -1750,6 +1750,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     paintCursor(ctx, globalScale);
   };
 
+  const toastExportFailed = (): void => {
+    toast({ title: t`Error`, description: t`The image could not be exported.`, variant: 'destructive', duration: 2000 });
+  };
+
   /**
    * Every name drawn whatever the crowding, with nothing hovered: the pointer is where the reader
    * happened to leave it, not what they prepared. What a filter fades is left out, as hidden nodes are.
@@ -1800,9 +1804,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         });
       },
     }, caption, formatDate(now), readImagePalette());
-    if (canvas !== null) {
-      downloadCanvasAsPng(canvas, graphImageFileName(caption.title, isoDay(now)));
+    if (canvas === null) {
+      toastExportFailed();
+      return;
     }
+    downloadCanvasAsPng(canvas, graphImageFileName(caption.title, isoDay(now)), (saved) => {
+      if (saved) {
+        toast({ description: t`Image exported.`, duration: 2000 });
+      } else {
+        toastExportFailed();
+      }
+    });
   };
 
   /**
