@@ -483,7 +483,11 @@ describe('ColumnGraph selection', () => {
     showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
   };
 
-  const graphWith = (onNodeClick: (node: { id: string } | undefined) => void, current: string | null = null) => (
+  const graphWith = (
+    onNodeClick: (node: { id: string } | undefined) => void,
+    current: string | null = null,
+    actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }>,
+  ) => (
     <ColumnGraph
       nodes={NODES}
       links={LINKS}
@@ -501,7 +505,7 @@ describe('ColumnGraph selection', () => {
       viewKey="selection-test"
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
-      selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS }}
+      selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS, actions }}
     />
   );
 
@@ -543,6 +547,31 @@ describe('ColumnGraph selection', () => {
     fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
 
     expect(onNodeClick).toHaveBeenCalledWith(undefined);
+  });
+
+  it('hands an action of the caller the selected nodes in the order they were picked, then lets go of the selection', () => {
+    const run = vi.fn<(nodeIds: ReadonlyArray<string>) => void>();
+    const actions = (nodeIds: ReadonlyArray<string>) => [{ id: 'act', label: 'Act on the selection', icon: null, onSelect: () => run(nodeIds) }];
+    render(graphWith(() => undefined, null, actions));
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Act on the selection' }));
+
+    expect(run).toHaveBeenCalledWith(['right', 'left']);
+    expect(screen.queryByRole('button', { name: '2 of 3 selected' })).toBeNull();
+  });
+
+  it('keeps an action of the caller greyed out, and does not run it, while it gives a reason', () => {
+    const run = vi.fn<() => void>();
+    const actions = () => [{ id: 'act', label: 'Act on the selection', icon: null, onSelect: run, disabledReason: 'Nothing to act on' }];
+    render(graphWith(() => undefined, null, actions));
+
+    const button = screen.getByRole('button', { name: 'Act on the selection' });
+    fireEvent.click(button);
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('takes the hidden nodes and their links out of the drawing, and brings them back', () => {

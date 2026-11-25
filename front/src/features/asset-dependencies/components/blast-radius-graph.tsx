@@ -138,6 +138,8 @@ interface BlastRadiusGraphProps {
   inward?: boolean,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: BlastRadiusNode) => Array<ColumnGraphNodeAction>,
+  /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
+  selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -179,6 +181,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   requirementEnds: givenRequirementEnds,
   inward: givenInward,
   nodeActions,
+  selectionActions,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -703,6 +706,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       selection={{
         current: selectedId === null ? null : { kind: 'node', id: selectedId },
         labels: assetGraphSelectionLabels(),
+        actions: selectionActions,
         nodeType: ({ hit, requirement }) => {
           if (requirement !== undefined) {
             return { id: 'requirement', label: t`At stake` };

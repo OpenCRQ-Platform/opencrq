@@ -196,6 +196,13 @@ export interface RadialLayout {
   radii: Array<number>,
 }
 
+/** Failing at once, the centre included: each gets a hue of its own on the graph, and a sixth would repeat one. */
+export const MAX_FAILING_ASSETS = 5;
+
+/** The nodes that are primary assets, once each and in the order given, at most `limit` of them. */
+export const pickedPrimaryAssets = (nodeIds: ReadonlyArray<string>, primaryIds: ReadonlySet<string>, limit: number): Array<string> =>
+  [...new Set(nodeIds)].filter((id) => primaryIds.has(id)).slice(0, limit);
+
 const LEVEL_RANK: Record<SecurityNeedLevel, number> = { very_high: 4, high: 3, medium: 2, low: 1, not_applicable: 0 };
 
 /** The higher an asset's overall level, the higher its rank; an unset level ranks last. */

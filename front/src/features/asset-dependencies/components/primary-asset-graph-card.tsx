@@ -6,7 +6,7 @@ import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, Radar } from 'lucide-react';
+import { ArrowUpRight, Radar, Unplug } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
@@ -30,7 +30,7 @@ import { buildPrimaryAssetGraph, criterionCounts, fadedIdsOfPrimary, linksOfKept
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
-import { fallingCounts } from '../blast-radius-utils';
+import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
@@ -315,6 +315,20 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ];
   };
 
+  const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), MAX_FAILING_ASSETS);
+    return [{
+      id: 'fail-selection',
+      label: t`Make the selection fail`,
+      icon: <Unplug className="size-4" />,
+      onSelect: () => {
+        persistLayout('blast');
+        setFailingIds(failing);
+      },
+      disabledReason: failing.length === 0 ? t`Select a primary asset first` : undefined,
+    }];
+  };
+
   const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
     const nextHidden = hidden.has(strength)
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
@@ -505,6 +519,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
           nodeActions={nodeActions}
+          selectionActions={viewSwitcher === undefined ? failSelection : undefined}
           allLinks={links ?? []}
           fallCounts={fallCounts}
           threshold={threshold}
@@ -572,6 +587,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           onCentreChange={(id) => setFailingIds([id])}
           extraSourceIds={extraFailingIds}
           onExtraSourceIdsChange={(ids) => setFailingIds([centre.id, ...ids])}
+          onFailingIdsChange={setFailingIds}
         />
       </div>
     );

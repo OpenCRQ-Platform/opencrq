@@ -10,6 +10,7 @@ import {
   loopNeeded,
   loopReturn,
   outageChain,
+  pickedPrimaryAssets,
   radialLayout,
   requirementSlotId,
   requirementSlots,
@@ -109,6 +110,22 @@ describe('radialLayout', () => {
     const aSide = [angle('a1'), angle('a2')];
     const bSide = [angle('b1'), angle('b2')];
     expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});
+
+describe('pickedPrimaryAssets', () => {
+  const primary = new Set(['a', 'b', 'c', 'd']);
+
+  it('keeps the primary assets once each, in the order picked, and drops the other nodes', () => {
+    expect(pickedPrimaryAssets(['c', 'slot:req', 'a', 'c', 'x'], primary, 5)).toEqual(['c', 'a']);
+  });
+
+  it('stops at the limit', () => {
+    expect(pickedPrimaryAssets(['d', 'c', 'b', 'a'], primary, 2)).toEqual(['d', 'c']);
+  });
+
+  it('is empty when nothing picked is a primary asset', () => {
+    expect(pickedPrimaryAssets(['x'], primary, 5)).toEqual([]);
   });
 });
 

@@ -7886,6 +7886,9 @@ msgstr "Mainframe"
 msgid "Make it fail too"
 msgstr "Le mettre aussi en panne"
 
+msgid "Make the selection fail"
+msgstr "Faire tomber la sélection"
+
 msgid "Manage"
 msgstr "Gérer"
 
@@ -12193,6 +12196,9 @@ msgstr "Sélectionnez d'abord un nœud"
 
 msgid "Select a primary asset"
 msgstr "Sélectionnez un actif primaire"
+
+msgid "Select a primary asset first"
+msgstr "Sélectionnez d'abord un actif primaire"
 
 msgid "Select a revenue band"
 msgstr "Sélectionner une tranche de chiffre d'affaires"

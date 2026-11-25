@@ -14,6 +14,7 @@ import { t } from '@lingui/core/macro';
 import { ChevronDown, Eye, EyeOff, Lasso, ListChecks, Network, Repeat, SquareDashed, Tags, X } from 'lucide-react';
 import type { PointerEvent, ReactElement } from 'react';
 import { useRef, useState } from 'react';
+import type { ColumnGraphNodeAction } from './column-graph';
 import type { Point } from './column-graph-geometry';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
@@ -150,6 +151,9 @@ interface SelectionBarProps {
   onSelectAll: () => void,
   onClear: () => void,
   onHide: () => void,
+  /** The caller's own, in the order it gave them. */
+  actions: ReadonlyArray<ColumnGraphNodeAction>,
+  onRunAction: (actionId: string) => void,
   /** `null` while nothing is hidden. */
   showHiddenLabel: string | null,
   onShowHidden: () => void,
@@ -171,6 +175,8 @@ export const SelectionBar = ({
   onSelectAll,
   onClear,
   onHide,
+  actions,
+  onRunAction,
   showHiddenLabel,
   onShowHidden,
 }: SelectionBarProps): ReactElement => (
@@ -248,6 +254,19 @@ export const SelectionBar = ({
         }}
       />
     </ToolHint>
+    {actions.map((action) => (
+      <ToolHint key={action.id} label={action.label} reason={action.disabledReason}>
+        <Button
+          priority="tertiary"
+          size="sm"
+          startIcon={action.icon}
+          aria-disabled={action.disabledReason !== undefined}
+          onClick={() => onRunAction(action.id)}
+        >
+          {action.label}
+        </Button>
+      </ToolHint>
+    ))}
     {showHiddenLabel !== null && (
       <ToolHint label={showHiddenLabel} shortcut="showHidden">
         <Button priority="tertiary" size="sm" startIcon={<Eye className="size-3" aria-hidden />} onClick={onShowHidden}>

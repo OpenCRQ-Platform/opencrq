@@ -193,7 +193,8 @@ const itemElementOf = (target: EventTarget | null): SelectedElement | null => {
 const LIST_ITEMS = 'button, a[href], [role="button"]';
 
 type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre'
-  | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden';
+  | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
+  | `selection:${string}`;
 
 /**
  * The entries every node, link or graph has touch the graph's refs, which the React Compiler allows only
@@ -244,6 +245,12 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
   isSelectable?: (node: N) => boolean,
   /** What a node is, for selecting by type: `null` leaves it out of every type. */
   nodeType?: (node: N) => { id: string, label: string } | null,
+  /**
+   * What the caller does with the selected nodes, which it is given in the order they were picked:
+   * offered in the selection bar and in the menus, greyed out under its `disabledReason`. The
+   * graph lets go of its selection once one has run.
+   */
+  actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
 }
 
 export interface ColumnGraphNode {
@@ -2010,6 +2017,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** A node inside a wider selection acts for the whole of it. */
   const menuNodeInPicked = menuNode !== undefined && drawnPicked.nodeIds.has(menuNode.id) && drawnPicked.nodeIds.size > 1;
   const pickedCount = drawnPicked.nodeIds.size;
+  const selectionActions = selection?.actions?.([...drawnPicked.nodeIds]) ?? [];
+  const selectionActionEntries = selectionActions.map(({ id, label, icon, disabledReason }): MenuEntry => ({ id, label, icon, disabledReason, run: `selection:${id}` }));
   const nodeSelectionEntries: Array<MenuEntry> = selection === undefined || menuNode === undefined || !isPickable(menuNode) ? [] : [
     {
       id: 'toggle-picked',
@@ -2024,6 +2033,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       label: menuNodeInPicked ? t`Hide the selection (${pickedCount})` : t`Hide`,
       icon: <EyeOff className="size-4" />,
     },
+    ...(drawnPicked.nodeIds.has(menuNode.id) ? selectionActionEntries : []),
   ];
   const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
     { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <ListChecks className="size-4" /> },
@@ -2075,13 +2085,23 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }]
           : []),
         { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" /> },
+        ...selectionActionEntries,
         ...canvasSelectionEntries,
       ];
     }
     return null;
   })();
+  const runSelectionAction = (id: string): void => {
+    const action = selectionActions.find((candidate) => candidate.id === id);
+    if (action !== undefined && action.disabledReason === undefined) {
+      action.onSelect();
+      clearSelection();
+    }
+  };
   const runGeneric = (action: GenericAction): void => {
-    if (action === 'pin' && menuTarget?.kind === 'node') {
+    if (action.startsWith('selection:')) {
+      runSelectionAction(action.slice('selection:'.length));
+    } else if (action === 'pin' && menuTarget?.kind === 'node') {
       togglePin(menuTarget.nodeId, menuTarget.pinned);
     } else if (action === 'copy-name') {
       copyName(nodeMenuShown?.name ?? '');
@@ -2257,6 +2277,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               onSelectAll={selectAll}
               onClear={clearSelection}
               onHide={hideSelection}
+              actions={selectionActions}
+              onRunAction={runSelectionAction}
               showHiddenLabel={hiddenCount === 0 ? null : selection.labels.showHidden(hiddenCount)}
               onShowHidden={showHidden}
             />

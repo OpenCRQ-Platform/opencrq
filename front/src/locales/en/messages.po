@@ -7886,6 +7886,9 @@ msgstr "Mainframe"
 msgid "Make it fail too"
 msgstr "Make it fail too"
 
+msgid "Make the selection fail"
+msgstr "Make the selection fail"
+
 msgid "Manage"
 msgstr "Manage"
 
@@ -12193,6 +12196,9 @@ msgstr "Select a node first"
 
 msgid "Select a primary asset"
 msgstr "Select a primary asset"
+
+msgid "Select a primary asset first"
+msgstr "Select a primary asset first"
 
 msgid "Select a revenue band"
 msgstr "Select a revenue band"

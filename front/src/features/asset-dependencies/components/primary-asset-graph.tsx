@@ -113,6 +113,8 @@ interface PrimaryAssetGraphProps {
   aspect: number,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode) => Array<ColumnGraphNodeAction>,
+  /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
+  selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   /** Every link between the primary assets of the scope, whatever the filters keep, which a hover card counts on. */
   allLinks: ReadonlyArray<PrimaryGraphLink>,
   /** How many primary assets fall if each drawn one fails, following the links of `threshold`. */
@@ -240,6 +242,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   viewKey,
   aspect,
   nodeActions,
+  selectionActions,
   allLinks,
   fallCounts,
   threshold,
@@ -603,6 +606,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       selection={{
         current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },
         labels: model.requirements.length > 0 ? elementGraphSelectionLabels() : assetGraphSelectionLabels(),
+        actions: selectionActions,
         nodeType: (node) => {
           if (isRequirementNode(node)) {
             return { id: 'requirement', label: t`Requirement` };

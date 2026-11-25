@@ -18,7 +18,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
-import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
@@ -39,7 +39,7 @@ const MIN_ARC = 80;
 const MAX_RING_GAP = 380;
 /** The layout's root when several assets fail: a point the failing assets sit around, which no node stands on. */
 const SEVERAL_FAILING_ROOT = 'failing-assets';
-/** One hue per failing asset, so the dots of what each reaches tell them apart; a sixth would repeat one. */
+/** One hue per failing asset, so the dots of what each reaches tell them apart, which is why `MAX_FAILING_ASSETS` is as many. */
 const SOURCE_COLOR_PROPERTIES = [
   '--fds-color-feedback-error-primary',
   '--fds-color-filigran-ia-primary',
@@ -71,6 +71,8 @@ interface BlastRadiusCardProps {
   /** The assets failing with the centre, primary or supporting, in the order they were added. */
   extraSourceIds: ReadonlyArray<string>,
   onExtraSourceIdsChange: (ids: Array<string>) => void,
+  /** Where the centre can change too: given the selected primary assets, the first becomes the centre. Left out, the centre stays and the selection fails with it. */
+  onFailingIdsChange?: (ids: Array<string>) => void,
 }
 
 interface FallenGroup {
@@ -99,6 +101,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   onCentreChange,
   extraSourceIds,
   onExtraSourceIdsChange,
+  onFailingIdsChange,
 }) => {
   const trpc = useTRPC();
   const chain = usePrimaryAssetChain(organizationId);
@@ -129,7 +132,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     }
     const supportingName = supportingNames.get(id);
     return supportingName === undefined && supportingAssets !== undefined ? [] : [{ id, name: supportingName ?? '', kind: 'supporting' }];
-  }).slice(0, SOURCE_COLOR_PROPERTIES.length - 1);
+  }).slice(0, MAX_FAILING_ASSETS - 1);
   const setExtraSources = (sources: ReadonlyArray<ChosenSource>): void => onExtraSourceIdsChange(sources.map((source) => source.id));
   const supportingSources = extraSources.filter((source) => source.kind === 'supporting');
   const supportingLinks = useQueries({
@@ -320,7 +323,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   };
 
   const requirementOfSlot = new Map(atStake.map((entry) => [requirementSlotId(entry.node.id), entry.node.id]));
-  const canAddSource = chosen.length < SOURCE_COLOR_PROPERTIES.length;
+  const canAddSource = chosen.length < MAX_FAILING_ASSETS;
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => {
     const requirementId = requirementOfSlot.get(node.id);
     if (requirementId !== undefined) {
@@ -374,6 +377,19 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     ];
   };
 
+  const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    const picked = pickedPrimaryAssets(nodeIds, new Set(primaryNames.keys()), MAX_FAILING_ASSETS);
+    const failingWithCentre = picked.filter((id) => id !== centreId).slice(0, MAX_FAILING_ASSETS - 1);
+    const hasNothingToAdd = onFailingIdsChange === undefined && failingWithCentre.length === 0;
+    return [{
+      id: 'fail-selection',
+      label: t`Make the selection fail`,
+      icon: <Unplug className="size-4" />,
+      onSelect: () => (onFailingIdsChange === undefined ? onExtraSourceIdsChange(failingWithCentre) : onFailingIdsChange(picked)),
+      disabledReason: picked.length === 0 ? t`Select a primary asset first` : hasNothingToAdd ? t`The blast radius is centred on it` : undefined,
+    }];
+  };
+
   const fallingCount = falling.length;
   const requirementCount = atStake.length;
   const hiddenCount = radius.hiddenCount;
@@ -400,7 +416,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               )}
             </span>
           ))}
-          {chosen.length < SOURCE_COLOR_PROPERTIES.length && (
+          {chosen.length < MAX_FAILING_ASSETS && (
             <FailingAssetPicker options={options} label={t`Add a failing asset`} onPick={addSource} />
           )}
         </div>
@@ -487,6 +503,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             height={isFullScreen ? undefined : graphHeight}
             requirementEnds={requirementEnds}
             nodeActions={nodeActions}
+            selectionActions={failSelection}
           />
         </div>
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
@@ -515,7 +532,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
                 </span>
               )}
               <div className="mt-1 flex flex-wrap gap-2">
-                {chosen.length < SOURCE_COLOR_PROPERTIES.length && (
+                {chosen.length < MAX_FAILING_ASSETS && (
                   <Button priority="secondary" onClick={() => addSource({ id: selected.assetId, name: nameOf(selected.assetId), kind: 'primary' })}>
                     <Trans>Make it fail too</Trans>
                   </Button>
