@@ -30,7 +30,7 @@ import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, criterionCounts, fadedIdsOfPrimary, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
-import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
+import { useBlastThreshold } from '../blast-radius-threshold';
 import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
@@ -270,7 +270,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ? model
     : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
   const fadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
-  const threshold = useBlastThreshold();
+  const { shown: threshold, setShown: setThreshold } = useBlastThreshold();
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
 
@@ -344,7 +344,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
       : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate));
     onHiddenStrengthsChange(nextHidden);
-    setBlastThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !nextHidden.includes(candidate)));
+    setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !nextHidden.includes(candidate)));
   };
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hiddenCriterionSet.has(criterion)

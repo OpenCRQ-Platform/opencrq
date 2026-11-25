@@ -17,7 +17,7 @@ import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
-import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
+import { useBlastThreshold } from '../blast-radius-threshold';
 import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -111,7 +111,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const pages = useAssetPages();
-  const shown = useBlastThreshold();
+  const { shown, setShown } = useBlastThreshold();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -303,7 +303,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       });
   })();
 
-  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setBlastThreshold(shown.includes(strength)
+  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
 

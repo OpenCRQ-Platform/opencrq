@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
 import { urlSearchText } from '../../utils';
 import { urlBoolean } from '../../utils/url-boolean';
+import { BLAST_THRESHOLD_SEARCH_SHAPE } from '../asset-dependencies/blast-radius-threshold-search';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from '../asset-dependencies/primary-to-primary-links-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements/requirements-utils';
 
@@ -24,7 +25,8 @@ export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
 
 /**
  * `resourceType`, `hiddenStrengths`, `requirements` and `hiddenCriteria` filter the graph view alone.
- * `failing` is the graph's blast radius: the asset it is centred on, then those failing with it.
+ * `failing` is the graph's blast radius: the asset it is centred on, then those failing with it, and
+ * `threshold` the strengths that radius counts.
  */
 export const primaryAssetsListSearchSchema = z.object({
   search: urlSearchText,
@@ -36,4 +38,5 @@ export const primaryAssetsListSearchSchema = z.object({
   requirements: urlBoolean(false),
   hiddenCriteria: z.array(z.enum(REQUIREMENT_CRITERIA)).catch([]).default([]),
   failing: z.array(z.uuid()).catch([]).default([]),
+  ...BLAST_THRESHOLD_SEARCH_SHAPE,
 });

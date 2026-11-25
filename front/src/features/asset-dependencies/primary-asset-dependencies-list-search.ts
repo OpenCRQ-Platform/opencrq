@@ -1,6 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 import { z } from 'zod';
+import { BLAST_THRESHOLD_SEARCH_SHAPE } from './blast-radius-threshold-search';
 import { ANY_LINK_ROLE } from './link-roles-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -22,4 +23,6 @@ export const primaryAssetDependenciesListSearchSchema = z.object({
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
   /** The assets failing with the page's own in its blast radius, primary or supporting. */
   failing: z.array(z.uuid()).catch([]).default([]),
+  /** The strengths the blast radius counts. */
+  ...BLAST_THRESHOLD_SEARCH_SHAPE,
 });

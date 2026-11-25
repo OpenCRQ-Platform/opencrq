@@ -13,7 +13,7 @@ import type { BlastRadiusNode, DrawnSource } from '../../asset-dependencies/comp
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
-import { setBlastThreshold, useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
 import { compareFallen, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
 import { blastRadiusImageCaption } from '../../asset-dependencies/components/blast-radius-image-caption';
@@ -56,7 +56,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const { tenantId } = useTenant();
   const pages = useAssetPages();
   const { effectiveTheme } = useTheme();
-  const shown = useBlastThreshold();
+  const { shown, setShown } = useBlastThreshold();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -133,7 +133,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const selectedNeeded = selected === null ? null : loopNeededOf(selected);
   const selectedLoopVia = selected?.loopPath === null || selected === null || selected.loopPath.length < 3 ? null : selected.loopPath.slice(1, -1).map(nameOf).join(' → ');
 
-  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setBlastThreshold(shown.includes(strength)
+  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
 
