@@ -1,33 +1,21 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
+import type { FlaggedHit } from './downstream-impact-utils';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
+import { downstreamImpact, flagLoops } from './downstream-impact-utils';
 
 const STRENGTH_RANK: Record<PrimaryToPrimaryLinkStrength, number> = { critical: 3, important: 2, minor: 1, unknown: 0 };
 
 /** `null` is a supporting asset's own link to a primary asset, which carries a role and no strength: it weakens nothing. */
 const strengthRank = (strength: PrimaryToPrimaryLinkStrength | null): number => (strength === null ? 4 : STRENGTH_RANK[strength]);
 
-export interface BlastRadiusWalk {
-  assetId: string,
-  distance: number,
-  /** From the centre to this asset, both included. */
-  path: Array<string>,
-  /** The weakest link along `path`; `null` when every link on it is a supporting asset's own. */
-  weakest: PrimaryToPrimaryLinkStrength | null,
-}
-
-export interface BlastRadiusHit extends BlastRadiusWalk {
+export interface BlastRadiusHit extends FlaggedHit {
   /** The asset before this one on its path: the centre for the first ring. */
   parentId: string,
   /** The link from `parentId` to this asset, the strongest when several join them; `null` for a supporting asset's own link. */
   linkStrength: PrimaryToPrimaryLinkStrength | null,
   /** Under the threshold, drawn only because an asset kept hangs from it. */
   isContext: boolean,
-  /**
-   * How the centre depends on this asset in turn, from the centre to it, when it does: the loop's
-   * other half. Such an asset still falls when reached within the threshold, losing what it needs.
-   */
-  loopPath: Array<string> | null,
 }
 
 export interface BlastRadius {
@@ -36,71 +24,12 @@ export interface BlastRadius {
   hiddenCount: number,
 }
 
-/**
- * Every primary asset an outage of `centreId` reaches through the assets depending on it, along a
- * shortest chain and, among those, the one whose weakest link is the strongest. A supporting asset
- * starts from the primary assets it supports, `directIds`, one link away.
- */
+/** What an outage of `centreId` reaches and the loops among it, in the walk every outage reading shares. */
 export const blastWalk = (
   links: ReadonlyArray<PrimaryGraphLink>,
   centreId: string,
   directIds?: ReadonlyArray<string>,
-): Array<BlastRadiusWalk> => {
-  const dependentsOf = new Map<string, Array<PrimaryGraphLink>>();
-  for (const link of links) {
-    dependentsOf.set(link.providerAssetId, [...(dependentsOf.get(link.providerAssetId) ?? []), link]);
-  }
-  const start: BlastRadiusWalk = { assetId: centreId, distance: 0, path: [centreId], weakest: null };
-  const direct = (directIds ?? []).map((id): BlastRadiusWalk => ({ assetId: id, distance: 1, path: [centreId, id], weakest: null }));
-  const reached = new Map<string, BlastRadiusWalk>([[centreId, start], ...direct.map((hit): [string, BlastRadiusWalk] => [hit.assetId, hit])]);
-  let frontier = directIds === undefined ? [start] : direct;
-  while (frontier.length > 0) {
-    const next = new Map<string, BlastRadiusWalk>();
-    for (const from of frontier) {
-      for (const link of dependentsOf.get(from.assetId) ?? []) {
-        const to = link.dependentAssetId;
-        if (reached.has(to)) {
-          continue;
-        }
-        const weakest = strengthRank(link.strength) < strengthRank(from.weakest) ? link.strength : from.weakest;
-        const current = next.get(to);
-        if (current === undefined || strengthRank(weakest) > strengthRank(current.weakest)) {
-          next.set(to, { assetId: to, distance: from.distance + 1, path: [...from.path, to], weakest });
-        }
-      }
-    }
-    for (const [id, hit] of next) {
-      reached.set(id, hit);
-    }
-    frontier = [...next.values()];
-  }
-  reached.delete(centreId);
-  return [...reached.values()];
-};
-
-/** Every asset the centre depends on, at any distance, with the shortest path from the centre to it. */
-const upstreamPaths = (links: ReadonlyArray<PrimaryGraphLink>, centreId: string): Map<string, Array<string>> => {
-  const providersOf = new Map<string, Array<string>>();
-  for (const link of links) {
-    providersOf.set(link.dependentAssetId, [...(providersOf.get(link.dependentAssetId) ?? []), link.providerAssetId]);
-  }
-  const paths = new Map<string, Array<string>>([[centreId, [centreId]]]);
-  let frontier = [centreId];
-  while (frontier.length > 0) {
-    const next: Array<string> = [];
-    for (const id of frontier) {
-      for (const provider of providersOf.get(id) ?? []) {
-        if (!paths.has(provider)) {
-          paths.set(provider, [...(paths.get(id) ?? []), provider]);
-          next.push(provider);
-        }
-      }
-    }
-    frontier = next;
-  }
-  paths.delete(centreId);
-  return paths;
-};
+): Array<FlaggedHit> => flagLoops(links, downstreamImpact(links, centreId, directIds), centreId, directIds);
 
 /**
  * The hits a threshold keeps: each whose weakest link it shows, and the assets on their paths, kept
@@ -109,7 +38,7 @@ const upstreamPaths = (links: ReadonlyArray<PrimaryGraphLink>, centreId: string)
 export const blastRadius = (
   links: ReadonlyArray<PrimaryGraphLink>,
   centreId: string,
-  hits: ReadonlyArray<BlastRadiusWalk>,
+  hits: ReadonlyArray<FlaggedHit>,
   shown: ReadonlySet<PrimaryToPrimaryLinkStrength>,
 ): BlastRadius => {
   const strongest = new Map<string, PrimaryToPrimaryLinkStrength>();
@@ -120,7 +49,7 @@ export const blastRadius = (
       strongest.set(key, link.strength);
     }
   }
-  const passes = (hit: BlastRadiusWalk): boolean => hit.weakest === null || shown.has(hit.weakest);
+  const passes = (hit: FlaggedHit): boolean => hit.weakest === null || shown.has(hit.weakest);
   const keptIds = new Set(hits.filter(passes).map((hit) => hit.assetId));
   const contextIds = new Set<string>();
   for (const hit of hits) {
@@ -132,7 +61,6 @@ export const blastRadius = (
       }
     }
   }
-  const upstream = upstreamPaths(links, centreId);
   const drawn = hits.filter((hit) => keptIds.has(hit.assetId) || contextIds.has(hit.assetId)).map((hit): BlastRadiusHit => {
     const parentId = hit.path[hit.path.length - 2] ?? centreId;
     return {
@@ -140,7 +68,6 @@ export const blastRadius = (
       parentId,
       linkStrength: strongest.get(`${parentId}\u0000${hit.assetId}`) ?? null,
       isContext: !keptIds.has(hit.assetId),
-      loopPath: upstream.get(hit.assetId) ?? null,
     };
   });
   return { hits: drawn, hiddenCount: hits.length - keptIds.size };
