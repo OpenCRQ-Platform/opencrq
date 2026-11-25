@@ -61,6 +61,8 @@ const COLLIDE_ALLOWANCE = 34;
 const BOX_MARGIN = 8;
 const COLLIDE_STRENGTH = 0.7;
 const PIN_MARK_RADIUS = 4;
+/** What is left of the ink of a node or link `fadedIds` holds. */
+export const FADED_ALPHA = 0.18;
 /** Between a node's outline and the line touching it, so neither runs under the other's ink. */
 const LINK_GAP = 3;
 /** Screen pixels either side of a curve a click still lands on, for a link whose pill is hidden. */
@@ -202,6 +204,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   links: ReadonlyArray<DrawnLink<L>>,
   screenToGraph: (x: number, y: number) => Point,
   hoveredNodeId: string | null,
+  /** Whether the node or link of this id is among `fadedIds`. */
+  isFaded: (id: string) => boolean,
 }
 
 /** A box painted over the drawing that selects a link when clicked. */
@@ -246,6 +250,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   paintOverlay?: (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<N, L>) => Array<ColumnGraphLinkTarget>,
   /** Whether a click near the link's curve selects it. */
   isSelectableLink?: (link: L) => boolean,
+  /**
+   * Nodes and links a filter leaves out that stay in the drawing, so nothing moves when the filter
+   * changes: painted at `FADED_ALPHA` of their ink, and out of reach of the pointer. A painter sets its
+   * opacity relative to the one it is handed (`ctx.globalAlpha *= …`), or the fade is lost.
+   */
+  fadedIds?: ReadonlySet<string>,
   /** Whether the pointer over the node shows it can be clicked and hovers it; every node by default. */
   isInteractiveNode?: (node: PlacedNode<N>) => boolean,
   /** `undefined` for a click on the background. */
@@ -424,6 +434,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   paintOverlay,
   paintUnderlay,
   isSelectableLink,
+  fadedIds,
   isInteractiveNode,
   onNodeClick,
   onLinkClick,
@@ -882,15 +893,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * leaves translucent. Trimming both ends against `nodeReach` is what keeps one off the other.
    */
   const hoveredNodeId = card?.id ?? null;
+  const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
+  const paintFadedIf = (faded: boolean, ctx: CanvasRenderingContext2D, paint: () => void): void => {
+    if (!faded) {
+      paint();
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha *= FADED_ALPHA;
+    paint();
+    ctx.restore();
+  };
   const paintPlacedLink = (placed: PlacedLink<N, L>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
     const curve = curveOf(placed);
     if (curve !== null) {
-      paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId);
+      paintFadedIf(isFaded(placed.id), ctx, () => paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId));
     }
   };
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
-    paintNode(node, ctx, globalScale, hoveredNodeId);
+    paintFadedIf(isFaded(node.id), ctx, () => paintNode(node, ctx, globalScale, hoveredNodeId));
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
 
@@ -931,6 +953,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed) })),
       screenToGraph,
       hoveredNodeId,
+      isFaded,
     });
   };
 
@@ -996,11 +1019,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const bounds = container.getBoundingClientRect();
     const point = graph.screen2GraphCoords(clientX - bounds.left, clientY - bounds.top);
     const node = nearestNodeAt(graphData.nodes, point, nodeReach);
-    if (node !== undefined) {
+    if (node !== undefined && !isFaded(node.id)) {
       return { kind: 'node', node };
     }
     const target = targetsRef.current.find((candidate) => boxContains(candidate.box, point));
-    const targetLink = target === undefined ? undefined : currentLinks.get(target.linkId);
+    const targetLink = target === undefined || isFaded(target.linkId) ? undefined : currentLinks.get(target.linkId);
     if (targetLink !== undefined) {
       return { kind: 'link', link: targetLink };
     }
@@ -1011,7 +1034,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     let nearest: { link: L, distance: number } | null = null;
     for (const placed of graphData.links) {
       const link = linkOf(placed);
-      const curve = isSelectableLink(link) ? curveOf(placed) : null;
+      const curve = isSelectableLink(link) && !isFaded(placed.id) ? curveOf(placed) : null;
       const distance = curve === null ? Number.POSITIVE_INFINITY : distanceToCurve(curve, point);
       if (distance <= reach && (nearest === null || distance < nearest.distance)) {
         nearest = { link, distance };

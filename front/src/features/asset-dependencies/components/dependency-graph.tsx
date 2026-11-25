@@ -152,6 +152,8 @@ interface DependencyGraphProps {
   nodeActions?: (node: DependencyGraphNode) => Array<ColumnGraphNodeAction>,
   /** The nodes the group nodes of `model` stand for, which a group's card names. */
   groupedNodes?: ReadonlyArray<DependencyGraphNode>,
+  /** The nodes and drawn edges a filter leaves out, drawn faded where they are rather than removed. */
+  fadedIds?: ReadonlySet<string>,
 }
 
 /**
@@ -403,6 +405,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   grammar,
   nodeActions,
   groupedNodes,
+  fadedIds,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -603,9 +606,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const selected = selectedId === node.id;
     ctx.save();
     if (focus === null) {
-      ctx.globalAlpha = isLitBeside(neighbours, hoveredNodeId, node.id) ? 1 : ringAlpha(undefined);
+      ctx.globalAlpha *= isLitBeside(neighbours, hoveredNodeId, node.id) ? 1 : ringAlpha(undefined);
     } else {
-      ctx.globalAlpha = ringAlpha(focus.nodeRings.get(node.id));
+      ctx.globalAlpha *= ringAlpha(focus.nodeRings.get(node.id));
     }
 
     if (node.kind === 'primary') {
@@ -687,7 +690,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const unknownStrength = betweenPrimaryAssets && isUnknownStrengthEdge(edge);
 
     ctx.save();
-    ctx.globalAlpha = (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
+    ctx.globalAlpha *= (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
     ctx.strokeStyle = undeclared ? palette.glyph : unknownStrength ? palette.unknownStrength : betweenPrimaryAssets ? palette.primaryEdge : palette.edge;
     ctx.fillStyle = ctx.strokeStyle;
     if (selectedEdge?.id === edge.id) {
@@ -790,7 +793,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     for (const { link: edge, curve } of view.links) {
       const content = pillContent(edge, nodesById);
       const mutual = isMutualEdge(edge);
-      if (curve === null || (content === null && !mutual)) {
+      if (curve === null || (content === null && !mutual) || view.isFaded(edge.id)) {
         continue;
       }
       const middle = curveMidpoint(lineOf(curve, edge));
@@ -903,6 +906,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       paintLink={paintLink}
       paintOverlay={paintPills}
       isSelectableLink={isSelectableEdge}
+      fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}
       nodeCard={nodeCard}
@@ -917,7 +921,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
       accessibleItems={(
         <>
-          {model.nodes.map((node) => (
+          {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => (
             <li key={node.id}>
               <button
                 type="button"
@@ -929,7 +933,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
               </button>
             </li>
           ))}
-          {edges.filter(isSelectableEdge).map((edge) => (
+          {edges.filter((edge) => isSelectableEdge(edge) && fadedIds?.has(edge.id) !== true).map((edge) => (
             <li key={edge.id}>
               <button
                 type="button"

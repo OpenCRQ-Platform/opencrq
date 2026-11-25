@@ -13,6 +13,7 @@ import {
   drawnEdgeBetween,
   drawnEdges,
   edgeLift,
+  fadedIdsOf,
   findingPills,
   focusOnEdge,
   focusOnNode,
@@ -1023,6 +1024,13 @@ describe('keepStrengths', () => {
   it('counts the links between primary assets by strength', () => {
     expect(primaryLinkStrengthCounts(model)).toEqual({ critical: 1, important: 0, minor: 1, unknown: 0 });
   });
+
+  it('fades what a hidden strength drops, in place of removing it', () => {
+    const faded = fadedIdsOf(model, keepStrengths(model, 'primary', new Set(['critical'])));
+
+    expect([...faded].sort()).toEqual(['dependent', 'downstream', 'p1', 'p2']);
+    expect(fadedIdsOf(model, model).size).toBe(0);
+  });
 });
 
 describe('groupTallColumns', () => {
@@ -1068,6 +1076,15 @@ describe('groupTallColumns', () => {
     expect(grouped.nodes.filter((node) => node.kind === 'group').map((node) => node.id)).toEqual(['group:1:role:processes']);
     expect(grouped.nodes.filter((node) => node.kind === 'asset')).toHaveLength(COUNT / 2 + 1);
     expect(groupTallColumns(grouped, 'primary', true, new Set())).toBe(grouped);
+  });
+
+  it('fades a group once every member is faded, and the link it merges with it', () => {
+    const storing = new Set(ids.slice(COUNT / 2));
+    const kept = { ...tall, nodes: tall.nodes.filter((node) => !storing.has(node.id)), links: tall.links.filter((link) => !storing.has(link.target)) };
+
+    const faded = fadedIdsOf(groupTallColumns(tall, 'primary', true, new Set()), kept);
+
+    expect([...faded].sort()).toEqual(['group-link:primary>group:1:role:stores:depends_on', 'group:1:role:stores']);
   });
 });
 

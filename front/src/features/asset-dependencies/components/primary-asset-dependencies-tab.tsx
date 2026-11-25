@@ -81,11 +81,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         return null;
       }
       const byRole = role === ANY_LINK_ROLE ? built : keepRole(built, primaryAssetId, role);
-      const byStrength = keepStrengths(byRole, primaryAssetId, new Set(hiddenStrengths));
-      return anchorColumns(keepDirection(byStrength, primaryAssetId, direction, depth), primaryAssetId, direction);
+      return anchorColumns(keepDirection(byRole, primaryAssetId, direction, depth), primaryAssetId, direction);
     },
-    [built, primaryAssetId, role, hiddenStrengths, direction, depth],
+    [built, primaryAssetId, role, direction, depth],
   );
+  const kept = model === null ? null : keepStrengths(model, primaryAssetId, new Set(hiddenStrengths));
   const strengthCounts = built === null ? null : primaryLinkStrengthCounts(built);
   const hasPrimaryLinks = strengthCounts !== null && Object.values(strengthCounts).some((count) => count > 0);
   const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
@@ -178,6 +178,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <DependencyGraphCard
           grouping={grouping}
           model={model}
+          kept={kept}
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={primaryAssetId}

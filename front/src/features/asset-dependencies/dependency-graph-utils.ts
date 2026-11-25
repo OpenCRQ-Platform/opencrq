@@ -581,6 +581,27 @@ export const keepRole = (model: DependencyGraphModel, anchorId: string, role: Su
 export const keepStrengths = (model: DependencyGraphModel, anchorId: string, hidden: ReadonlySet<PrimaryToPrimaryLinkStrength>): DependencyGraphModel =>
   (hidden.size === 0 ? model : keepLinks(model, anchorId, (link) => link.strength === undefined || !hidden.has(link.strength)));
 
+/**
+ * The nodes and drawn edges of `drawn` that `kept` leaves out, which a graph fading rather than
+ * removing what a filter drops paints faded. A group is kept while any member is, and a link a group
+ * merges has an id of its own, so it follows its ends alone.
+ */
+export const fadedIdsOf = (drawn: DependencyGraphModel, kept: DependencyGraphModel): Set<string> => {
+  const keptNodeIds = new Set(kept.nodes.map((node) => node.id));
+  const keptLinkIds = new Set(kept.links.map((link) => link.id));
+  const faded = new Set(drawn.nodes
+    .filter((node) => !(node.groupMemberIds ?? [node.id]).some((id) => keptNodeIds.has(id)))
+    .map((node) => node.id));
+  const isFadedLink = (link: DependencyGraphEdge): boolean =>
+    faded.has(link.source) || faded.has(link.target) || (link.grouped !== true && !keptLinkIds.has(link.id));
+  for (const edge of drawnEdges(drawn)) {
+    if (edge.links.every(isFadedLink)) {
+      faded.add(edge.id);
+    }
+  }
+  return faded;
+};
+
 /** How many links between primary assets carry each strength, which the strength filter counts. */
 export const primaryLinkStrengthCounts = (model: DependencyGraphModel): Record<PrimaryToPrimaryLinkStrength, number> => {
   const counts = { critical: 0, important: 0, minor: 0, unknown: 0 };

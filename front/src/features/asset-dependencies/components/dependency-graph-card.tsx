@@ -31,6 +31,7 @@ import {
   assetDomainColor,
   criticalityRingProperty,
   drawnEdges,
+  fadedIdsOf,
   groupTallColumns,
   isMutualEdge,
   isStoredLinkKind,
@@ -70,6 +71,11 @@ interface DependencyGraphDepthSelectProps {
 interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   /** `null` while the graph loads: a failed query is the caller's to render, or it spins for ever. */
   model: DependencyGraphModel | null,
+  /**
+   * The part of `model` the filters keep, counted and said in words: the rest stays drawn, faded, so
+   * nothing moves when a filter changes. All of it by default.
+   */
+  kept?: DependencyGraphModel | null,
   /** Shown when the model holds no link, or no node at all with `drawsUnlinkedNodes`. */
   emptyState: ReactNode,
   /** Draws the nodes of a model that holds no link yet, rather than the empty state. */
@@ -366,6 +372,7 @@ const DependencyGraphPlaceholder: FunctionComponent<{ isFullScreen: boolean, hei
 /** The model has to keep its identity across renders: the graph hands it to a simulation that owns its nodes. */
 export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = ({
   model,
+  kept,
   depth,
   onDepthChange,
   emptyState,
@@ -447,6 +454,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     () => (model === null || grouping === undefined ? model : groupTallColumns(model, grouping.anchorId, grouping.byRole, grouping.expanded)),
     [model, grouping],
   );
+  const fadedIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
   const selectNode = (id: string | null): void => {
     const folding = id === null ? undefined : drawn?.nodes.find((node) => node.groupMemberIds?.includes(id) === true);
     if (folding !== undefined && grouping !== undefined) {
@@ -481,7 +489,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
     setSelection(null);
   };
-  const assetCount = model?.nodes.filter((node) => node.kind === 'asset').length ?? 0;
+  const assetCount = (kept ?? model)?.nodes.filter((node) => node.kind === 'asset').length ?? 0;
   const hiddenCount = model?.hiddenAssetCount ?? 0;
   const totalAssetCount = assetCount + hiddenCount;
   const shownCount = formatNumber(assetCount);
@@ -564,7 +572,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     <>
       {hidesCounters !== true && (
         <DependencyGraphCounters
-          model={model}
+          model={kept ?? model}
           assetCount={assetCount}
           selectedId={selectedId}
           onSelect={selectNode}
@@ -590,6 +598,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           grammar={grammar}
           nodeActions={nodeActions}
           groupedNodes={model.nodes}
+          fadedIds={fadedIds}
         />
         {selectedNode !== null && (
           <DependencyGraphPanel
