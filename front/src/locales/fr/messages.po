@@ -13544,6 +13544,10 @@ msgstr "Bien support mis à jour avec succès."
 msgid "Supporting assets"
 msgstr "Actifs support"
 
+#. js-lingui-explicit-id
+msgid "Supporting assets · {count}"
+msgstr "Actifs support · {count}"
+
 msgid "Supporting the scenario's primary assets"
 msgstr "Soutiennent les actifs primaires du scénario"
 
