@@ -351,9 +351,10 @@ describe('Risk Scenarios Service', () => {
       await dependsOn(app, cluster);
 
       const scoped = services.withOrigin(adminOrigin);
-      const { primaryAssets, attackOutcome: _attackOutcome, assets, links, ...graph } = await scoped.riskScenarios.getDependencyGraph(await scenario([ledger]), 1);
+      const { primaryAssets, attackOutcome: _attackOutcome, assets, links, primaryLinkGraph, ...graph } = await scoped.riskScenarios.getDependencyGraph(await scenario([ledger]), 1);
 
       expect(primaryAssets).toEqual([{ id: ledger, name: 'Ledger' }]);
+      expect(primaryLinkGraph).toEqual({ primaryAssets: [], links: [], truncated: [] });
       expect({
         ...graph,
         assets: assets.map(({ impact: _impact, contributions: _contributions, ...node }) => node),
@@ -434,7 +435,7 @@ describe('Risk Scenarios Service', () => {
     it('should return no primary asset and an empty graph for a scenario without one', async () => {
       const { attackOutcome: _attackOutcome, ...graph } = await services.withOrigin(adminOrigin).riskScenarios.getDependencyGraph(await scenario([]), 3);
 
-      expect(graph).toEqual({ primaryAssets: [], assets: [], links: [], truncated: [], hiddenAssetCount: 0 });
+      expect(graph).toEqual({ primaryAssets: [], assets: [], links: [], truncated: [], hiddenAssetCount: 0, primaryLinkGraph: { primaryAssets: [], links: [], truncated: [] } });
     });
   });
 

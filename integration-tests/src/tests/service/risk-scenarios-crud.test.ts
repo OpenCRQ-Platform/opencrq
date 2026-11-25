@@ -523,7 +523,9 @@ describe('Risk Scenarios Service', () => {
       });
 
       const graph = await services.withOrigin(tenantBOrigin).riskScenarios.getDependencyGraph(scenarioId, 3);
-      expect(graph).toEqual({ primaryAssets: [], attackOutcome: null, assets: [], links: [], truncated: [], hiddenAssetCount: 0 });
+      expect(graph).toEqual({
+        primaryAssets: [], attackOutcome: null, assets: [], links: [], truncated: [], hiddenAssetCount: 0, primaryLinkGraph: { primaryAssets: [], links: [], truncated: [] },
+      });
     });
   });
 });
