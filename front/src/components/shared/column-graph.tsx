@@ -212,6 +212,11 @@ interface OpenMenu {
   /** The accessible item the keyboard opened it from, which takes the focus back when it closes. */
   returnFocus: HTMLElement | null,
 }
+/** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
+const BORN_NEAR_RADIUS = 24;
+const BORN_NEAR_STEP = 6;
+/** The golden angle, which spreads any number of nodes born at one point without two landing together. */
+const BORN_NEAR_ANGLE = 2.39996;
 
 /** The closest the view comes on a node it locates, which then reads at a glance among its neighbours. */
 const LOCATE_ZOOM = 2.5;
@@ -268,6 +273,11 @@ export interface ColumnGraphNode {
   ringRadius?: number,
   /** In a free layout, holds the node at its pinned point, which the forces move the others round. */
   isFixed?: boolean,
+  /**
+   * A node new to the drawing starts where this one is drawn, so the reader sees it come out of the
+   * node it was expanded from rather than appear in its column.
+   */
+  bornNear?: string,
 }
 
 /**
@@ -363,6 +373,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   isInteractiveNode?: (node: PlacedNode<N>) => boolean,
   /** `undefined` for a click on the background. */
   onNodeClick: (node: PlacedNode<N> | undefined) => void,
+  /** The second click of a double-click on a node is then not handed to `onNodeClick`. */
+  onNodeDoubleClick?: (node: PlacedNode<N>) => void,
   onLinkClick?: (link: L) => void,
   /**
    * The card beside a node the pointer rests on, `null` for none. While it is open, its node is the one
@@ -508,6 +520,17 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
     rankInColumn.set(node.id, columnSizes.get(node.level) ?? 0);
     columnSizes.set(node.level, (columnSizes.get(node.level) ?? 0) + 1);
   }
+  const bornSoFar = new Map<string, number>();
+  const bornPoint = (node: N): Point | null => {
+    const parent = node.bornNear === undefined ? undefined : placed.get(node.bornNear);
+    if (node.bornNear === undefined || parent?.x === undefined || parent.y === undefined) {
+      return null;
+    }
+    const rank = bornSoFar.get(node.bornNear) ?? 0;
+    bornSoFar.set(node.bornNear, rank + 1);
+    const radius = BORN_NEAR_RADIUS + rank * BORN_NEAR_STEP;
+    return { x: parent.x + radius * Math.cos(rank * BORN_NEAR_ANGLE), y: parent.y + radius * Math.sin(rank * BORN_NEAR_ANGLE) };
+  };
   return {
     nodes: nodes.map((node): PlacedNode<N> => {
       const previous = placed.get(node.id);
@@ -526,6 +549,10 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return options.heldIds.has(node.id)
           ? { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy }
           : { ...node, x: previous.x, y: previous.y };
+      }
+      const born = bornPoint(node);
+      if (born !== null) {
+        return { ...node, ...born };
       }
       const rank = rankInColumn.get(node.id) ?? 0;
       const size = columnSizes.get(node.level) ?? 1;
@@ -562,6 +589,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   fadedIds,
   isInteractiveNode,
   onNodeClick,
+  onNodeDoubleClick,
   onLinkClick,
   nodeCard,
   nodeMenu,
@@ -1439,7 +1467,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (IS_MAC && event.ctrlKey) {
       return;
     }
+    if (event.detail > 1 && onNodeDoubleClick !== undefined && hitAt(event)?.kind === 'node') {
+      return;
+    }
     selectAtPoint(event.clientX, event.clientY, event);
+  };
+
+  const expandAt = (event: MouseEvent<HTMLDivElement>): void => {
+    const hit = onNodeDoubleClick === undefined ? null : hitAt(event);
+    if (hit?.kind === 'node' && isInteractiveNode?.(hit.node) !== false) {
+      onNodeDoubleClick?.(hit.node);
+    }
   };
 
   /** On the canvas itself, whose own cursor rule an ancestor's would not override. */
@@ -2153,6 +2191,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         style={height === undefined ? undefined : { height }}
         onClick={selectAt}
         onContextMenu={openMenuOnCanvas}
+        onDoubleClick={expandAt}
         onPointerMove={pointAt}
         onPointerEnter={() => {
           pointerInsideRef.current = true;

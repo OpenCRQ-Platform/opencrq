@@ -1079,6 +1079,16 @@ describe('groupTallColumns', () => {
     expect(groupTallColumns(grouped, 'primary', true, new Set())).toBe(grouped);
   });
 
+  it('draws an asset out of its group by its own id, the rest of the group staying folded', () => {
+    const grouped = groupTallColumns(tall, 'primary', true, new Set(['asset-0', 'asset-1']));
+
+    expect(grouped.nodes.filter((node) => node.kind === 'group').map((node) => [node.id, node.hiddenProviderCount])).toEqual([
+      ['group:1:role:processes', COUNT / 2 - 2],
+      ['group:1:role:stores', COUNT / 2],
+    ]);
+    expect(grouped.links.map((link) => [link.source, link.target])).toContainEqual(['asset-0', 'hypervisor']);
+  });
+
   it('fades a group once every member is faded, and the link it merges with it', () => {
     const storing = new Set(ids.slice(COUNT / 2));
     const kept = { ...tall, nodes: tall.nodes.filter((node) => !storing.has(node.id)), links: tall.links.filter((link) => !storing.has(link.target)) };

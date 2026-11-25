@@ -84,6 +84,7 @@ import { getLinkRoleLabel } from '../link-role-labels';
 import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
+import { hiddenCountLabel } from '../graph-expand-utils';
 import { nodeGroupLabel } from './node-group-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 
@@ -156,6 +157,12 @@ interface DependencyGraphProps {
   groupedNodes?: ReadonlyArray<DependencyGraphNode>,
   /** The nodes and drawn edges a filter leaves out, drawn faded where they are rather than removed. */
   fadedIds?: ReadonlySet<string>,
+  /** How many neighbours of each node are not drawn, which a bubble on it counts. */
+  hiddenCounts?: ReadonlyMap<string, number>,
+  /** Offers to draw what a node keeps folded: on a double-click, and from the text equivalent. */
+  onExpandNode?: (nodeId: string) => void,
+  /** Added to the card of the hovered node, `null` for nothing. */
+  nodeHint?: (node: DependencyGraphNode) => ReactNode,
 }
 
 /**
@@ -409,6 +416,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   nodeActions,
   groupedNodes,
   fadedIds,
+  hiddenCounts,
+  onExpandNode,
+  nodeHint,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -470,7 +480,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       return t`Not inventoried`;
     }
     if (node.kind === 'group') {
-      return plural(node.hiddenProviderCount, { one: '# asset, click to show it', other: '# assets, click to show them' });
+      return plural(node.hiddenProviderCount, { one: '# asset, click to choose', other: '# assets, click to choose' });
     }
     if (node.kind === 'aggregate') {
       if (node.foldedBy === 'width') {
@@ -610,6 +620,33 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
   };
 
+  /** Top right, mirroring the finding pills, in the accent a fold is drawn in. */
+  const paintHiddenBubble = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number): void => {
+    const count = hiddenCounts?.get(node.id) ?? 0;
+    if (count === 0) {
+      return;
+    }
+    const screenPx = 1 / globalScale;
+    const pillHeight = FINDING_PILL_HEIGHT_PX * screenPx;
+    const label = hiddenCountLabel(count);
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `700 ${FINDING_PILL_TEXT_PX * screenPx}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const width = Math.max(FINDING_PILL_MIN_WIDTH_PX * screenPx, ctx.measureText(label).width + FINDING_PILL_PADDING_PX * 2 * screenPx);
+    const left = x + FINDING_PILL_INSET_X;
+    const top = y - FINDING_PILL_TOP;
+    ctx.beginPath();
+    ctx.roundRect(left, top, width, pillHeight, pillHeight / 2);
+    ctx.fillStyle = palette.surface;
+    ctx.fill();
+    ctx.lineWidth = 1.5 * screenPx;
+    ctx.strokeStyle = palette.accent;
+    ctx.stroke();
+    ctx.fillStyle = palette.accent;
+    ctx.fillText(label, left + width / 2, top + pillHeight / 2);
+  };
+
   const paintNode = (
     node: PlacedNode<DependencyGraphNode>,
     ctx: CanvasRenderingContext2D,
@@ -689,6 +726,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       paintFindingPills(node, ctx, x, y, globalScale);
     }
 
+    paintHiddenBubble(node, ctx, x, y, globalScale);
     if (hasCaption(node, hoveredNodeId)) {
       paintLabels(node, ctx, x, y, globalScale, node.id === hoveredNodeId ? { names: true, types: true } : labels);
     }
@@ -903,11 +941,18 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   };
 
   const nodeCard = (node: DependencyGraphNode): ReactNode => {
+    const hint = nodeHint?.(node);
+    const folded = hint === undefined || hint === null ? null : <div className="text-default-secondary">{hint}</div>;
     if (node.kind === 'group') {
-      return groupCard(node, groupedNodes ?? model.nodes);
+      return (
+        <div className="flex flex-col gap-2">
+          {groupCard(node, groupedNodes ?? model.nodes)}
+          {folded}
+        </div>
+      );
     }
     const subtitle = node.kind === 'asset' ? t`Supporting asset` : nodeTypeLabel(node);
-    return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} facts={nodeCardFacts(node, model)} />;
+    return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} facts={nodeCardFacts(node, model)}>{folded}</GraphNodeCard>;
   };
 
   return (
@@ -926,6 +971,11 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       isSelectableLink={isSelectableEdge}
       fadedIds={fadedIds}
       onNodeClick={activate}
+      onNodeDoubleClick={onExpandNode === undefined ? undefined : (node) => {
+        if ((hiddenCounts?.get(node.id) ?? 0) > 0) {
+          onExpandNode(node.id);
+        }
+      }}
       onLinkClick={activateEdge}
       nodeCard={nodeCard}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
@@ -948,18 +998,27 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
       accessibleItems={(
         <>
-          {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => (
-            <li key={node.id}>
-              <button
-                type="button"
-                aria-pressed={selectedId === node.id}
-                onClick={() => activate(node)}
-                {...columnGraphNodeItem(node.id)}
-              >
-                {nodeSentence(node, model, grammar ?? 'dependencies')}
-              </button>
-            </li>
-          ))}
+          {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {
+            const hidden = hiddenCounts?.get(node.id) ?? 0;
+            const name = nodeName(node);
+            return (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  aria-pressed={selectedId === node.id}
+                  onClick={() => activate(node)}
+                  {...columnGraphNodeItem(node.id)}
+                >
+                  {nodeSentence(node, model, grammar ?? 'dependencies')}
+                </button>
+                {hidden > 0 && onExpandNode !== undefined && (
+                  <button type="button" onClick={() => onExpandNode(node.id)}>
+                    {plural(hidden, { one: `Expand ${name}: # neighbour not drawn`, other: `Expand ${name}: # neighbours not drawn` })}
+                  </button>
+                )}
+              </li>
+            );
+          })}
           {edges.filter((edge) => isSelectableEdge(edge) && fadedIds?.has(edge.id) !== true).map((edge) => (
             <li key={edge.id}>
               <button

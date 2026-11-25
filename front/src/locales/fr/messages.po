@@ -94,8 +94,8 @@ msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merg
 msgstr "{0, plural, one {# actif · fusionné le {mergedOn}} other {# actifs · fusionné le {mergedOn}}}"
 
 #. placeholder {0}: node.hiddenProviderCount
-msgid "{0, plural, one {# asset, click to show it} other {# assets, click to show them}}"
-msgstr "{0, plural, one {# actif, cliquer pour l'afficher} other {# actifs, cliquer pour les afficher}}"
+msgid "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
+msgstr "{0, plural, one {# actif, cliquer pour choisir} other {# actifs, cliquer pour choisir}}"
 
 #. placeholder {0}: node.hiddenProviderCount
 #. placeholder {0}: organization.mappedAssetCount
@@ -259,6 +259,10 @@ msgstr "{0, plural, one {# sans lien, non dessiné} other {# sans lien, non dess
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
+
+#. placeholder {0}: picked.length
+msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
+msgstr "{0, plural, one {Dessiner # actif} other {Dessiner # actifs}}"
 
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -441,6 +445,9 @@ msgstr "{band}, donnée par l'utilisateur attribué"
 msgid "{beforeDate} to {afterDate} · {dayLabel} · {runLabel}"
 msgstr "Du {beforeDate} au {afterDate} · {dayLabel} · {runLabel}"
 
+msgid "{beyondDepth, plural, one {# more lies past the depth: the dashed node next to it draws one more level.} other {# more lie past the depth: the dashed node next to it draws one more level.}}"
+msgstr "{beyondDepth, plural, one {# autre est au-delà de la profondeur : le nœud en pointillés à côté dessine un niveau de plus.} other {# autres sont au-delà de la profondeur : le nœud en pointillés à côté dessine un niveau de plus.}}"
+
 msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
 msgstr "{broken, plural, one {{total}, dont # enfreinte} other {{total}, dont # enfreintes}}"
 
@@ -605,6 +612,9 @@ msgstr "{count, plural, one {# moyenne} other {# moyennes}}"
 
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# membre} other {# membres}}"
+
+msgid "{count, plural, one {# neighbour not drawn} other {# neighbours not drawn}}"
+msgstr "{count, plural, one {# voisin non dessiné} other {# voisins non dessinés}}"
 
 msgid "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 msgstr "{count, plural, one {# actif primaire dans ce périmètre} other {# actifs primaires dans ce périmètre}}"
@@ -820,6 +830,9 @@ msgstr "{firstValue} et {secondValue}"
 msgid "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
 msgstr "{fleetAssetCount, plural, one {sur # actif} other {sur # actifs}}"
 
+msgid "{folded, plural, one {# asset is folded next to it. Tick the types to draw, and the roles to keep to.} other {# assets are folded next to it. Tick the types to draw, and the roles to keep to.}}"
+msgstr "{folded, plural, one {# actif est replié à côté. Cochez les types à dessiner, et les rôles auxquels vous en tenir.} other {# actifs sont repliés à côté. Cochez les types à dessiner, et les rôles auxquels vous en tenir.}}"
+
 msgid "{folded, plural, one {# other actor} other {# other actors}}"
 msgstr "{folded, plural, one {# autre acteur} other {# autres acteurs}}"
 
@@ -896,6 +909,9 @@ msgstr "{heldCount, plural, one {Libérer # nœud épinglé} other {Libérer # n
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 
+msgid "{hidden, plural, one {Expand {name}: # neighbour not drawn} other {Expand {name}: # neighbours not drawn}}"
+msgstr "{hidden, plural, one {Déplier {name} : # voisin non dessiné} other {Déplier {name} : # voisins non dessinés}}"
+
 msgid "{hiddenCount, plural, one {# hidden by the threshold} other {# hidden by the threshold}}"
 msgstr "{hiddenCount, plural, one {# masqué par le seuil} other {# masqués par le seuil}}"
 
@@ -949,6 +965,9 @@ msgstr "{keptCount, plural, one {# actif primaire relié} other {# actifs primai
 
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} activement exploitées"
+
+msgid "{label} ({count})"
+msgstr "{label} ({count})"
 
 #. js-lingui-explicit-id
 msgid "{label} occupancy over the last 6 months"
@@ -1219,6 +1238,9 @@ msgstr "{notApplicable, plural, one {# non applicable} other {# non applicables}
 
 msgid "{notCovered, plural, one {{covering} + # not covered} other {{covering} + # not covered}}"
 msgstr "{notCovered, plural, one {{covering} + # non couvert} other {{covering} + # non couverts}}"
+
+msgid "{notDrawn}: {line}. Double-click to choose."
+msgstr "{notDrawn} : {line}. Double-cliquez pour choisir."
 
 #. js-lingui-explicit-id
 msgid "{noToleranceCount, plural, one {# scenario with no tolerance, in {scopeName}} other {# scenarios with no tolerance, all in {scopeName}}}"
@@ -1629,6 +1651,9 @@ msgstr "{totalLabel} : {actorsLabel}, {intrusionSetsLabel}, {campaignsLabel}"
 
 msgid "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
 msgstr "{totalLength, plural, one {{dataLength} sur # entité} other {{dataLength} sur # entités}}"
+
+msgid "{types}. Roles: {roles}"
+msgstr "{types}. Rôles : {roles}"
 
 #. js-lingui-explicit-id
 msgid "{unansweredCount} of {totalCount} kinds"
@@ -5840,6 +5865,9 @@ msgstr "Toutes les données d'entrée sont renseignées et prises en compte par 
 msgid "Every member of the tenant sees what the connector reads in OpenCTI, whatever their own rights there."
 msgstr "Tous les membres du tenant voient ce que lit le connecteur dans OpenCTI, quels que soient leurs propres droits dans OpenCTI."
 
+msgid "Every neighbour is drawn"
+msgstr "Tous ses voisins sont dessinés"
+
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Toutes les paires qu'une capacité du catalogue pourrait contester, moins les paires qu'au moins un de vos contrôles déployés couvre sur cette famille."
 
@@ -5905,6 +5933,9 @@ msgstr "Sauf"
 
 msgid "Expand"
 msgstr "Déplier"
+
+msgid "Expand {name}"
+msgstr "Déplier {name}"
 
 msgid "Expand all"
 msgstr "Tout déplier"
@@ -6399,6 +6430,9 @@ msgstr "Parc : détecté {held}/{total}"
 
 msgid "Fleet: prevented {held}/{total}"
 msgstr "Parc : bloqué {held}/{total}"
+
+msgid "Folds again what the last expansion drew"
+msgstr "Replie ce que le dernier dépliage a dessiné"
 
 msgid "Follow in Integrations"
 msgstr "Suivre dans Intégrations"
@@ -8768,6 +8802,9 @@ msgstr "Aucune preuve"
 msgid "No evidence line matches the filters. Clear the filters to see every line."
 msgstr "Aucune ligne de preuve ne correspond aux filtres. Effacez les filtres pour voir toutes les lignes."
 
+msgid "No expansion to undo yet"
+msgstr "Aucun dépliage à annuler pour l'instant"
+
 msgid "No expiry"
 msgstr "Sans expiration"
 
@@ -9578,6 +9615,9 @@ msgstr "Rien dans le périmètre"
 
 msgid "Nothing in this threat's profile matches this scenario."
 msgstr "Rien dans le profil de cette menace ne correspond à ce scénario."
+
+msgid "Nothing is folded next to it."
+msgstr "Rien n'est replié à côté."
 
 msgid "Nothing is hidden"
 msgstr "Rien n'est masqué"
@@ -12557,9 +12597,6 @@ msgstr "Afficher moins de techniques"
 msgid "Show highlighted only"
 msgstr "Afficher uniquement les techniques surlignées"
 
-msgid "Show its assets"
-msgstr "Afficher ses actifs"
-
 msgid "Show older events"
 msgstr "Afficher les événements plus anciens"
 
@@ -15078,6 +15115,9 @@ msgstr "Annuler une fusion dans « {name} »"
 
 msgid "Undo a merge…"
 msgstr "Annuler une fusion…"
+
+msgid "Undo the last expansion"
+msgstr "Annuler le dernier dépliage"
 
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"

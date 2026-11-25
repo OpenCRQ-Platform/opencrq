@@ -256,6 +256,8 @@ export interface DependencyGraphNode {
   group?: NodeGroup,
   /** On a group node alone: the ids of the assets it stands for. */
   groupMemberIds?: Array<string>,
+  /** On a node an expansion drew: the node it was expanded from, where it first appears. */
+  bornNear?: string,
 }
 
 export interface DependencyGraphEdge {
@@ -622,7 +624,8 @@ const groupKey = (group: NodeGroup): string => (group.by === 'role' ? `role:${gr
  * Folds the supporting assets of a column holding more than `MAX_COLUMN_ASSETS` into one group node
  * per role set of their link to the anchor (`byRole`, and only for the assets linked to it) or per
  * type, each group's links merged into one per end. A group of one asset is never drawn, nor a
- * group whose id `expanded` holds: its assets are drawn as they are.
+ * group whose id `expanded` holds: its assets are drawn as they are, as is an asset whose own id it
+ * holds, the rest of its group staying folded.
  */
 export const groupTallColumns = (
   model: DependencyGraphModel,
@@ -648,6 +651,9 @@ export const groupTallColumns = (
     }
     const buckets = new Map<string, { group: NodeGroup, ids: Array<string> }>();
     for (const node of nodes) {
+      if (expanded.has(node.id)) {
+        continue;
+      }
       const roles = byRole ? anchorRoles.get(node.id) : undefined;
       const group: NodeGroup = roles === undefined ? { by: 'type', categoryId: node.asset.categoryId } : { by: 'role', roles };
       const id = `group:${level}:${groupKey(group)}`;
