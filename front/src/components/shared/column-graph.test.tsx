@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface DrawnNode {
   id: string,
@@ -82,7 +82,7 @@ const LINKS = [{ id: 'l1', source: 'left', target: 'middle' }];
 
 interface RenderProps {
   onNodeClick?: (node: { id: string } | undefined) => void,
-  tooltip?: boolean,
+  card?: boolean,
   isInteractiveNode?: (node: { id: string }) => boolean,
   minZoom?: number,
   paintLink?: (link: unknown, curve: unknown, ctx: unknown, globalScale: number, hoveredNodeId: string | null) => void,
@@ -106,7 +106,7 @@ const renderGraph = (props: RenderProps = {}): void => {
       isInteractiveNode={props.isInteractiveNode}
       minZoom={props.minZoom}
       onNodeClick={props.onNodeClick ?? (() => undefined)}
-      nodeTooltip={props.tooltip === true ? (node) => `Open ${node.id}` : undefined}
+      nodeCard={props.card === true ? (node) => <a href={`#${node.id}`}>{`Open ${node.id}`}</a> : undefined}
       fitSignal={0}
       isFullScreen={false}
       onToggleFullScreen={() => undefined}
@@ -145,54 +145,148 @@ describe('ColumnGraph', () => {
     expect(onNodeClick.mock.calls.map(([node]) => node?.id)).toEqual(['right', undefined]);
   });
 
-  it('shows the tooltip of the node under the pointer, and hides it when the pointer leaves', () => {
-    renderGraph({ tooltip: true });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    container.appendChild(document.createElement('canvas'));
-    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+  describe('hover card', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    expect(screen.getByRole('tooltip').textContent).toBe('Open middle');
+    const containerOf = (): Element => {
+      const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+      if (container === null) {
+        throw new Error('the canvas container is missing');
+      }
+      return container;
+    };
+    const drawnNode = (id: string): DrawnNode => graph.drawn.nodes.find((node) => node.id === id) ?? { id };
+    const cardOf = (): HTMLElement | null => screen.queryByRole('group', { name: 'Details on hover' });
+    const wait = (ms: number): void => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
 
-    fireEvent.pointerLeave(container);
-    expect(screen.queryByRole('tooltip')).toBeNull();
-  });
+    it('opens once the pointer has rested on a node, not before', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
 
-  it('hides the tooltip when the pointer goes from a node straight onto the controls', () => {
-    renderGraph({ tooltip: true });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    container.appendChild(document.createElement('canvas'));
-    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(200);
+      expect(cardOf()).toBeNull();
+      wait(100);
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Zoom in' }));
+      expect(cardOf()?.textContent).toContain('Open middle');
+    });
 
-    expect(screen.queryByRole('tooltip')).toBeNull();
-  });
+    it('stays open while the pointer is over the card, and closes a while after it leaves', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
 
-  it('offers neither the pointer cursor nor the tooltip on a node the caller marks inert', () => {
-    renderGraph({ tooltip: true, isInteractiveNode: (node) => node.id !== 'middle' });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    const canvas = container.appendChild(document.createElement('canvas'));
-    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
-    const right = graph.drawn.nodes.find((node) => node.id === 'right') ?? { id: 'missing' };
+      fireEvent.pointerLeave(container);
+      const card = cardOf();
+      if (card === null) {
+        throw new Error('the card is missing');
+      }
+      fireEvent.pointerEnter(card);
+      wait(1000);
+      expect(screen.getByRole('link', { name: 'Open middle' })).toBeTruthy();
 
-    fireEvent.pointerMove(container, pointAt(middle));
-    expect(canvas.style.cursor).toBe('');
-    expect(screen.queryByRole('tooltip')).toBeNull();
+      fireEvent.pointerLeave(card);
+      wait(200);
+      expect(cardOf()).not.toBeNull();
+      wait(30);
+      expect(cardOf()).toBeNull();
+    });
 
-    fireEvent.pointerMove(container, pointAt(right));
-    expect(canvas.style.cursor).toBe('pointer');
-    expect(screen.getByRole('tooltip').textContent).toBe('Open right');
+    it('never opens while a button is pressed, and closes on the press', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      const canvas = container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      fireEvent.pointerDown(canvas, { button: 0, ...pointAt(drawnNode('middle')) });
+      expect(cardOf()).toBeNull();
+      fireEvent.pointerMove(container, { buttons: 1, ...pointAt(drawnNode('right')) });
+      wait(1000);
+
+      expect(cardOf()).toBeNull();
+    });
+
+    it('closes on Escape', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      expect(cardOf()).toBeNull();
+    });
+
+    it('closes when the pointer goes from a node straight onto the controls', () => {
+      renderGraph({ card: true });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      fireEvent.pointerEnter(screen.getByRole('button', { name: 'Zoom in' }));
+      wait(300);
+
+      expect(cardOf()).toBeNull();
+    });
+
+    it('offers neither the pointer cursor nor the card on a node the caller marks inert', () => {
+      renderGraph({ card: true, isInteractiveNode: (node) => node.id !== 'middle' });
+      const container = containerOf();
+      const canvas = container.appendChild(document.createElement('canvas'));
+
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+      expect(canvas.style.cursor).toBe('');
+      expect(cardOf()).toBeNull();
+
+      fireEvent.pointerMove(container, pointAt(drawnNode('right')));
+      wait(300);
+      expect(canvas.style.cursor).toBe('pointer');
+      expect(cardOf()?.textContent).toContain('Open right');
+    });
+
+    it('says the node has a menu when it has one', () => {
+      renderGraph({ card: true, nodeMenu: (node) => ({ name: node.id, actions: [] }) });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+
+      fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
+      wait(300);
+
+      expect(cardOf()?.textContent).toContain('Right-click for its actions');
+    });
+
+    it('hands the node of the open card to the link painter as hovered, and none before it opens', () => {
+      const paintLink = vi.fn();
+      renderGraph({ paintLink });
+      const container = containerOf();
+      container.appendChild(document.createElement('canvas'));
+      const [left, middle] = [drawnNode('left'), drawnNode('middle')];
+      const paint = (): void => graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
+
+      fireEvent.pointerMove(container, pointAt(middle));
+      paint();
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+      wait(300);
+      paint();
+
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+    });
   });
 
   it.each([
@@ -206,22 +300,6 @@ describe('ColumnGraph', () => {
 
     expect(zoom).toHaveBeenLastCalledWith(reached, expect.any(Number));
     zoom.mockRestore();
-  });
-
-  it('hands the hovered node to the link painter of a graph that shows no tooltip', () => {
-    const paintLink = vi.fn();
-    renderGraph({ paintLink });
-    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
-    if (container === null) {
-      throw new Error('the canvas container is missing');
-    }
-    container.appendChild(document.createElement('canvas'));
-    const [left, middle] = ['left', 'middle'].map((id) => graph.drawn.nodes.find((node) => node.id === id) ?? { id });
-
-    fireEvent.pointerMove(container, pointAt(middle));
-    graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
-
-    expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
   });
 
   it.each([

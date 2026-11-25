@@ -64,3 +64,41 @@ export const pinUnlinkedBelow = (nodes: Array<PinnableNode>, linkedIds: Readonly
     node.fy = node.y;
   }
 };
+
+export const neighbourIndex = (links: ReadonlyArray<{ source: string, target: string }>): ReadonlyMap<string, ReadonlySet<string>> => {
+  const index = new Map<string, Set<string>>();
+  const add = (from: string, to: string): void => {
+    const neighbours = index.get(from) ?? new Set<string>();
+    neighbours.add(to);
+    index.set(from, neighbours);
+  };
+  for (const { source, target } of links) {
+    add(source, target);
+    add(target, source);
+  }
+  return index;
+};
+
+/** Whether a node stays lit while the card of `hoveredId` is open: it, or one of its neighbours. Every node is, with no card open. */
+export const isLitBeside = (index: ReadonlyMap<string, ReadonlySet<string>>, hoveredId: string | null, nodeId: string): boolean =>
+  hoveredId === null || nodeId === hoveredId || index.get(hoveredId)?.has(nodeId) === true;
+
+export interface CardPlacement {
+  left: number,
+  top: number,
+}
+
+/**
+ * Beside the pointer, on its right unless the card would run past the canvas's right edge, and as low
+ * as the canvas lets the card stand without leaving it; a card taller than the canvas
+ * starts at its top.
+ */
+export const placeCard = (
+  pointer: { x: number, y: number },
+  canvas: { width: number, height: number },
+  card: { width: number, height: number },
+  offset: number,
+): CardPlacement => ({
+  left: pointer.x + offset + card.width > canvas.width ? Math.max(0, pointer.x - offset - card.width) : pointer.x + offset,
+  top: Math.max(0, Math.min(pointer.y + offset, canvas.height - card.height)),
+});

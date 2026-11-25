@@ -1,9 +1,9 @@
-import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Switch, Icon } from '@filigran/design-system';
+import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Switch, Text, Icon } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Copy, Pin, PinOff, Scan, Spline } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { Box, Curve, Point } from './column-graph-geometry';
@@ -11,8 +11,8 @@ import type { Footprint, Home } from './column-graph-forces';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { collideForce, homeForce, letGo } from './column-graph-forces';
 import { MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import { pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { GapIcon } from '../ui/gap-icon';
-import { pinUnlinkedBelow, spreadPeersOnce } from './column-graph-utils';
 import { setGraphLeftToRight, useGraphLeftToRight } from './graph-left-to-right';
 
 /** Along the chain, so it has to clear a label of its own width rather than a node's diameter. */
@@ -92,8 +92,14 @@ const FRAMING_ZOOM_OUT = 0.6;
 const MAX_ZOOM = 6;
 /** force-graph shows a node's `name` in a tooltip of its own by default. */
 const NO_LABEL = (): string => '';
-/** Screen pixels between a hovered node's top and its tooltip. */
-const TOOLTIP_GAP = 6;
+/** How long the pointer rests on a node before its card opens, and how long the card outlives the pointer leaving. */
+const HOVER_OPEN_MS = 280;
+const HOVER_CLOSE_MS = 220;
+const CARD_WIDTH = 300;
+/** Screen pixels between the pointer and the card. */
+const CARD_OFFSET = 16;
+/** The height a card is placed for until it is measured. */
+const CARD_ESTIMATED_HEIGHT = 160;
 /** Screen pixels a press travels before it counts as a pan rather than a click. */
 const PAN_THRESHOLD_PX = 4;
 /** Screen pixels between a node's edge and the menu its keyboard gesture opens. */
@@ -245,8 +251,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   /** `undefined` for a click on the background. */
   onNodeClick: (node: PlacedNode<N> | undefined) => void,
   onLinkClick?: (link: L) => void,
-  /** Shown above the hovered node; the hovered node is also handed to `paintNode`. */
-  nodeTooltip?: (node: PlacedNode<N>) => ReactNode,
+  /**
+   * The card beside a node the pointer rests on, `null` for none. While it is open, its node is the one
+   * the painters are handed as hovered, whether the caller gives a card or not.
+   */
+  nodeCard?: (node: PlacedNode<N>) => ReactNode,
   /**
    * Opened by a right click on the node, a Control click on macOS, or the context-menu key and
    * Shift+F10 on its accessible item (see `columnGraphNodeItem`). The menu adds copying the name and,
@@ -296,11 +305,27 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
 type GraphHandle<N extends ColumnGraphNode, L extends ColumnGraphLink> =
   ForceGraphMethods<NodeObject<PlacedNode<N>>, LinkObject<PlacedNode<N>, PlacedLink<N, L>>>;
 
-interface Hover {
+/** The node whose card is open, and the pointer it opened under, in the canvas's own pixels. */
+interface OpenCard {
   id: string,
   x: number,
   y: number,
 }
+
+interface HoverTimers {
+  open: ReturnType<typeof setTimeout> | undefined,
+  close: ReturnType<typeof setTimeout> | undefined,
+  /** The node the open timer runs for, so moving over it does not start the delay again. */
+  pendingId: string | null,
+}
+
+const stopHoverTimers = (timers: HoverTimers): void => {
+  clearTimeout(timers.open);
+  clearTimeout(timers.close);
+  timers.open = undefined;
+  timers.close = undefined;
+  timers.pendingId = null;
+};
 
 type CanvasHit<N extends ColumnGraphNode, L extends ColumnGraphLink> = { kind: 'node', node: PlacedNode<N> } | { kind: 'link', link: L };
 
@@ -402,7 +427,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   isInteractiveNode,
   onNodeClick,
   onLinkClick,
-  nodeTooltip,
+  nodeCard,
   nodeMenu,
   followedNodeId,
   framedNodeIds,
@@ -423,7 +448,92 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [hover, setHover] = useState<Hover | null>(null);
+  const [card, setCard] = useState<OpenCard | null>(null);
+  const hoverTimersRef = useRef<HoverTimers>({ open: undefined, close: undefined, pendingId: null });
+  const pointerRef = useRef<Point>({ x: 0, y: 0 });
+  /** Raised from a press on the canvas to its release, during which no card opens: a drag or a pan is under way. */
+  const pressingRef = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardHeight, setCardHeight] = useState(CARD_ESTIMATED_HEIGHT);
+
+  const closeCard = (): void => {
+    stopHoverTimers(hoverTimersRef.current);
+    setCard(null);
+  };
+  const keepCard = (): void => {
+    clearTimeout(hoverTimersRef.current.close);
+    hoverTimersRef.current.close = undefined;
+  };
+  /** Once per leave: a pointer still moving off the node must not put the close off. */
+  const leaveCard = (): void => {
+    const timers = hoverTimersRef.current;
+    clearTimeout(timers.open);
+    timers.open = undefined;
+    timers.pendingId = null;
+    if (timers.close === undefined) {
+      timers.close = setTimeout(() => {
+        timers.close = undefined;
+        setCard(null);
+      }, HOVER_CLOSE_MS);
+    }
+  };
+  const restOn = (nodeId: string): void => {
+    const timers = hoverTimersRef.current;
+    if (card?.id === nodeId) {
+      keepCard();
+      clearTimeout(timers.open);
+      timers.open = undefined;
+      timers.pendingId = null;
+      return;
+    }
+    if (timers.pendingId === nodeId) {
+      return;
+    }
+    clearTimeout(timers.open);
+    timers.pendingId = nodeId;
+    timers.open = setTimeout(() => {
+      timers.open = undefined;
+      timers.pendingId = null;
+      keepCard();
+      setCard({ id: nodeId, ...pointerRef.current });
+    }, HOVER_OPEN_MS);
+  };
+
+  useEffect(() => {
+    const timers = hoverTimersRef.current;
+    const release = (): void => {
+      pressingRef.current = false;
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    return () => {
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+      stopHoverTimers(timers);
+    };
+  }, []);
+
+  const isCardOpen = card !== null;
+  useEffect(() => {
+    if (!isCardOpen) {
+      return;
+    }
+    const closeOnEscape = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        stopHoverTimers(hoverTimersRef.current);
+        setCard(null);
+      }
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [isCardOpen]);
+
+  useLayoutEffect(() => {
+    const measured = cardRef.current?.offsetHeight;
+    if (measured !== undefined && measured > 0 && measured !== cardHeight) {
+      setCardHeight(measured);
+    }
+  }, [card, cardHeight]);
   const shape = shapeSignature ?? idsSignature(nodes, links);
   const layout = givenLayout ?? 'columns';
   const isFree = layout === 'free';
@@ -543,7 +653,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       zoomedByHandRef.current = true;
       viewByHandRef.current = true;
       restoredViewRef.current = undefined;
-      setHover(null);
+      stopHoverTimers(hoverTimersRef.current);
+      setCard(null);
       graph.zoom(clampZoom(graph.zoom() * (event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP), lowestZoom));
     };
     container.addEventListener('wheel', zoomOnWheel, { passive: false });
@@ -688,6 +799,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   }, [framedKey, graphData, rightInset, lowestZoom]);
 
   const fitWhole = (graph: GraphHandle<N, L>, ms: number): void => {
+    closeCard();
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
@@ -769,7 +881,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * centre: a node is painted over it, so the line shows through whatever the node's own opacity
    * leaves translucent. Trimming both ends against `nodeReach` is what keeps one off the other.
    */
-  const hoveredNodeId = hover?.id ?? null;
+  const hoveredNodeId = card?.id ?? null;
   const paintPlacedLink = (placed: PlacedLink<N, L>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
     const curve = curveOf(placed);
     if (curve !== null) {
@@ -934,25 +1046,28 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (press !== null && event.buttons !== 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PAN_THRESHOLD_PX) {
       viewByHandRef.current = true;
     }
-    const canvas = containerRef.current?.querySelector('canvas');
-    if (canvas === null || canvas === undefined) {
+    const container = containerRef.current;
+    const canvas = container?.querySelector('canvas');
+    if (container === null || canvas === null || canvas === undefined) {
       return;
     }
+    const bounds = container.getBoundingClientRect();
+    pointerRef.current = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
     canvas.style.cursor = hit === null ? '' : (isFree && hit.kind === 'node' ? 'grab' : 'pointer');
-    const graph = graphRef.current;
-    if (hit?.kind !== 'node' || graph === undefined) {
-      setHover(null);
+    if (pressingRef.current || event.buttons !== 0 || openMenu !== null) {
       return;
     }
-    const onScreen = graph.graph2ScreenCoords(hit.node.x ?? 0, hit.node.y ?? 0);
-    const next = { id: hit.node.id, x: onScreen.x, y: onScreen.y - nodeReach(hit.node) * graph.zoom() - TOOLTIP_GAP };
-    setHover((previous) => (previous?.id === next.id && previous.x === next.x && previous.y === next.y ? previous : next));
+    if (hit?.kind === 'node') {
+      restOn(hit.node.id);
+    } else {
+      leaveCard();
+    }
   };
 
   const openMenuOn = (target: MenuTarget, x: number, y: number, returnFocus: HTMLElement | null): void => {
-    setHover(null);
+    closeCard();
     setOpenMenu({ target, x, y, returnFocus });
   };
 
@@ -1085,6 +1200,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined) {
       return;
     }
+    closeCard();
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
@@ -1097,6 +1213,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || markedNode === undefined) {
       return;
     }
+    closeCard();
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
@@ -1104,9 +1221,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graph.zoom(Math.max(graph.zoom(), MAX_FIT_ZOOM), ZOOM_MS);
   };
 
-  const hoveredNode = hover === null ? undefined : graphData.nodes.find((node) => node.id === hover.id);
-  const tooltip = hoveredNode === undefined || nodeTooltip === undefined ? null : nodeTooltip(hoveredNode);
-  const hasMenu = tooltip !== null && hoveredNode !== undefined && nodeMenu !== undefined && nodeMenu(hoveredNode) !== null;
+  const cardNode = card === null ? undefined : graphData.nodes.find((node) => node.id === card.id);
+  const cardContent = cardNode === undefined || nodeCard === undefined ? null : nodeCard(cardNode);
+  const cardHasMenu = cardContent !== null && cardNode !== undefined && nodeMenu !== undefined && nodeMenu(cardNode) !== null;
+  const cardPlacement = card === null ? null : placeCard(card, size, { width: CARD_WIDTH, height: cardHeight }, CARD_OFFSET);
 
   const menuTarget = openMenu?.target;
   const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
@@ -1179,10 +1297,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onClick={selectAt}
         onContextMenu={openMenuOnCanvas}
         onPointerMove={pointAt}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={leaveCard}
         // Captured, because d3-zoom stops the propagation of the press that starts a pan: the
         // framing loop would otherwise pull the view back under the reader's hand every frame.
         onPointerDownCapture={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-column-graph-card]') !== null) {
+            return;
+          }
+          pressingRef.current = true;
+          closeCard();
           if (event.button === 2) {
             rightPressRef.current = event.target instanceof HTMLCanvasElement ? { x: event.clientX, y: event.clientY, dragged: false } : null;
             return;
@@ -1229,7 +1352,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               }}
               onNodeDrag={() => {
                 draggedRef.current = true;
-                setHover(null);
+                closeCard();
               }}
               onNodeDragEnd={(node) => {
                 // force-graph lets go of a dragged node; the reader put it there, so it stays.
@@ -1246,15 +1369,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             />
           </div>
         )}
-        {tooltip !== null && hover !== null && (
-          <div
-            role="tooltip"
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-sm border border-elevation-subtle bg-[var(--fds-bg-elevation-default-layer-2)] px-2 py-1 text-content-caption text-default-primary shadow-md"
-            style={{ left: hover.x, top: hover.y }}
+        {cardContent !== null && cardPlacement !== null && (
+          <Paper
+            ref={cardRef}
+            elevation={3}
+            padding={16}
+            role="group"
+            aria-label={t`Details on hover`}
+            data-column-graph-card=""
+            className="absolute z-10 overflow-y-auto shadow-md motion-safe:animate-in motion-safe:fade-in"
+            style={{ left: cardPlacement.left, top: cardPlacement.top, width: CARD_WIDTH, maxHeight: size.height }}
+            onPointerEnter={keepCard}
+            onPointerLeave={leaveCard}
+            onPointerMove={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
-            {tooltip}
-            {hasMenu && <span className="block text-default-secondary">{t`Right-click for its actions`}</span>}
-          </div>
+            <div className="flex flex-col gap-2">
+              <Text variant="content-compact" as="div">{cardContent}</Text>
+              {cardHasMenu && <Text variant="content-caption" as="div" className="text-default-secondary">{t`Right-click for its actions`}</Text>}
+            </div>
+          </Paper>
         )}
         <Menu
           open={menuActions !== null}
@@ -1311,7 +1445,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             className="absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow-sm"
             onClick={(event) => event.stopPropagation()}
             onPointerMove={(event) => event.stopPropagation()}
-            onPointerEnter={() => setHover(null)}
+            onPointerEnter={leaveCard}
           >
             {!hasRings && (
               <Switch label={t`Read left to right`} checked={storedLeftToRight} onCheckedChange={setGraphLeftToRight} />
@@ -1329,7 +1463,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-1 shadow-sm"
           onClick={(event) => event.stopPropagation()}
           onPointerMove={(event) => event.stopPropagation()}
-          onPointerEnter={() => setHover(null)}
+          onPointerEnter={leaveCard}
         >
           {markedNode !== undefined && centreOnMarkedLabel !== undefined && (
             <IconButton

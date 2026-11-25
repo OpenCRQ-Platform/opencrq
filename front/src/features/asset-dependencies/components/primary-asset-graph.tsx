@@ -525,7 +525,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       isSelectableLink={() => true}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
+      nodeCard={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
       nodeMenu={nodeActions === undefined
         ? undefined
         : (node) => ({ name: isRequirementNode(node) ? node.requirement.name : node.asset.name, actions: nodeActions(node) })}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pinUnlinkedBelow, spreadPeersOnce } from './column-graph-utils';
+import { isLitBeside, neighbourIndex, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 
 describe('spreadPeersOnce', () => {
   it('pushes two nodes of one row apart, symmetrically', () => {
@@ -73,5 +73,35 @@ describe('pinUnlinkedBelow', () => {
     const unlinked = [{ id: 'a', x: 0, y: 10 }, { id: 'b', x: 0, y: -400 }];
     pinUnlinkedBelow(unlinked, new Set(), 60);
     expect(unlinked.map((node) => node.y)).toEqual([10, -400]);
+  });
+});
+
+describe('isLitBeside', () => {
+  const index = neighbourIndex([{ source: 'a', target: 'b' }, { source: 'c', target: 'a' }, { source: 'b', target: 'd' }]);
+
+  it('keeps the hovered node and its neighbours on either end of a link', () => {
+    expect(['a', 'b', 'c', 'd'].filter((id) => isLitBeside(index, 'a', id))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps every node with no card open', () => {
+    expect(isLitBeside(index, null, 'd')).toBe(true);
+  });
+});
+
+describe('placeCard', () => {
+  const canvas = { width: 800, height: 400 };
+  const card = { width: 300, height: 120 };
+
+  it('stands right of and below the pointer where it fits', () => {
+    expect(placeCard({ x: 100, y: 50 }, canvas, card, 16)).toEqual({ left: 116, top: 66 });
+  });
+
+  it('flips to the left of the pointer near the right edge', () => {
+    expect(placeCard({ x: 600, y: 50 }, canvas, card, 16)).toEqual({ left: 284, top: 66 });
+  });
+
+  it('rises to stay inside the canvas near its bottom, never above its top', () => {
+    expect(placeCard({ x: 100, y: 380 }, canvas, card, 16).top).toBe(280);
+    expect(placeCard({ x: 100, y: 380 }, canvas, { ...card, height: 500 }, 16).top).toBe(0);
   });
 });

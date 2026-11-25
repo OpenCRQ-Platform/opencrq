@@ -5111,6 +5111,9 @@ msgstr "Attaque destructrice"
 msgid "Details"
 msgstr "Détails"
 
+msgid "Details on hover"
+msgstr "Détails au survol"
+
 msgid "Detect"
 msgstr "Détecter"
 
