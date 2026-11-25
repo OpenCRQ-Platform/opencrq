@@ -4,7 +4,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
-import type { BlastRadiusHit, RadialLayout } from '../blast-radius-utils';
+import type { BlastRadiusHit, RadialLayout, SourceBox } from '../blast-radius-utils';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
@@ -25,7 +25,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { levelRank, outageChain } from '../blast-radius-utils';
+import { freestAngle, levelRank, outageChain } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
@@ -42,6 +42,18 @@ const MIN_HALF_PX = 9;
 const MIN_CENTRE_HALF_PX = 14;
 const FADED_ALPHA = 0.18;
 const CONTEXT_ALPHA = 0.4;
+/** The layout runs before any canvas can measure a name, so a source's is estimated from an average glyph. */
+const AVERAGE_GLYPH_PX = 7;
+const RING_LABEL_CANDIDATES = 24;
+/** Graph units between a ring's label and the nearest node: half the label and a node with its name's start. */
+const RING_LABEL_CLEARANCE = 60;
+
+/** What a failing asset's node and its name under it cover at the zoom the graph opens at, for the layout to keep sources apart. */
+export const sourceBox = (name: string): SourceBox => ({
+  halfWidth: Math.max(CENTRE_HALF_SIZE, Math.min(LABEL_MAX_PX, name.length * AVERAGE_GLYPH_PX) / 2),
+  above: CENTRE_HALF_SIZE,
+  below: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT,
+});
 
 /** Ink and width by the strength of the link a hit is reached by; a direct support link has none. */
 const LINK_STYLE: Record<PrimaryToPrimaryLinkStrength | 'direct', { width: number, alpha: number }> = {
@@ -67,6 +79,7 @@ export interface BlastRadiusNode {
   pinnedX: number,
   pinnedY: number,
   ringRadius: number,
+  isFixed?: boolean,
   name: string,
   overallLevel: SecurityNeedLevel | null,
   /** `null` for the centre. */
@@ -194,6 +207,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         pinnedX: placement?.x ?? 0,
         pinnedY: placement?.y ?? 0,
         ringRadius: layout.radii[placement?.ring ?? 0] ?? 0,
+        isFixed: true,
         name: source.name,
         overallLevel: levels.get(source.id) ?? null,
         hit: null,
@@ -231,6 +245,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.loopPath != null}:${node.hit?.reachedBy.join('+') ?? ''}`),
   ].join('|');
   const ringLabels = layout.radii.map((_, ring) => plural(ring, { one: '# link', other: '# links' }));
+  const placedPoints = [...layout.placements.values()];
+  const ringLabelAngles = layout.radii.map((radius) => freestAngle(radius, placedPoints, RING_LABEL_CANDIDATES, RING_LABEL_CLEARANCE));
 
   /** The zoom the last frame was painted at, which the hit test reads for nodes drawn larger than their graph size. */
   const scaleRef = useRef(1);
@@ -264,14 +280,16 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const text = ringLabels[ring];
       const width = ctx.measureText(text).width + 10 / globalScale;
       const pillHeight = 16 / globalScale;
+      const x = Math.cos(ringLabelAngles[ring]) * radius;
+      const y = Math.sin(ringLabelAngles[ring]) * radius;
       ctx.beginPath();
-      ctx.roundRect(-width / 2, -radius - pillHeight / 2, width, pillHeight, pillHeight / 2);
+      ctx.roundRect(x - width / 2, y - pillHeight / 2, width, pillHeight, pillHeight / 2);
       ctx.fillStyle = palette.surface;
       ctx.fill();
       ctx.strokeStyle = palette.ring;
       ctx.stroke();
       ctx.fillStyle = palette.muted;
-      ctx.fillText(text, 0, -radius);
+      ctx.fillText(text, x, y);
     });
     ctx.restore();
   };
@@ -438,7 +456,24 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   /**
-   * Names beside their node, on the side facing away from the centre, claimed in order and each left
+   * The width a failing asset's name has under it: the box the layout kept it apart from the others
+   * by, or alone, what stays inside the first ring once its nodes are cleared.
+   */
+  const sourceNameRoom = (node: PlacedNode<BlastRadiusNode>, textHeight: number): number => {
+    if (isMulti) {
+      return sourceBox(node.name).halfWidth * 2;
+    }
+    const firstRing = layout.radii[1];
+    if (firstRing === undefined) {
+      return Number.POSITIVE_INFINITY;
+    }
+    const clear = firstRing - Math.max(HALF_SIZE, MIN_HALF_PX / scaleRef.current) - LABEL_GAP;
+    const bottom = reachOf(node) + LABEL_GAP + textHeight;
+    return 2 * Math.sqrt(Math.max(0, clear * clear - bottom * bottom));
+  };
+
+  /**
+   * Names beside their node, on the side facing away from the centre, a failing asset's under it, claimed in order and each left
    * out where it would cover a name already painted or a node: the focus first, then ring by ring,
    * the strongest first. A name left out comes back on hover, on zoom, and stands in the list.
    */
@@ -468,11 +503,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const emphasised = isCentre || node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
       // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
       ctx.font = `${emphasised ? 600 : 500} ${LABEL_TEXT * unit}px sans-serif`;
-      const name = emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
-      const width = ctx.measureText(name).width;
       const textHeight = LABEL_TEXT * unit;
+      const name = isCentre ? fitLabel(ctx, node.name, sourceNameRoom(node, textHeight)) : emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
+      const width = ctx.measureText(name).width;
       const rightward = (node.x ?? 0) >= 0;
-      const box: Box = isCentre && !isMulti
+      const box: Box = isCentre
         ? { x, y: y + reachOf(node) + LABEL_GAP + textHeight / 2, halfWidth: width / 2, halfHeight: textHeight / 2 }
         : {
           x: rightward ? x + reachOf(node) + LABEL_GAP + width / 2 : x - reachOf(node) - LABEL_GAP - width / 2,

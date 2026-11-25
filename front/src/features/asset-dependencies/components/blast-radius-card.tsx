@@ -27,7 +27,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useAssetPages } from '../hooks/use-asset-pages';
-import { BlastRadiusGraph } from './blast-radius-graph';
+import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
 import { overallLevelColorProperty } from './primary-asset-graph';
 import { StrengthChip } from './primary-asset-graph-card';
 import { BrokenTag } from './primary-asset-graph-panels';
@@ -233,6 +233,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     MIN_ARC,
     MAX_RING_GAP,
     levels,
+    new Map(chosen.map((source) => [source.id, sourceBox(source.name)])),
   );
   const requirementEnds: Array<RequirementEnd> = atStake.map((entry) => ({
     id: requirementSlotId(entry.node.id),

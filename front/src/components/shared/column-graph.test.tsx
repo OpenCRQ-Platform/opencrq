@@ -473,4 +473,23 @@ describe('toGraphData', () => {
       ['columned', 130, 50, undefined, undefined],
     ]);
   });
+
+  it('holds a fixed node of a free layout at its pinned point, unless the reader dropped it elsewhere', () => {
+    const nodes: Array<{ id: string, level: number, pinnedX?: number, pinnedY?: number, isFixed?: boolean }> = [
+      { id: 'kept', level: 0, pinnedX: 1, pinnedY: 2, isFixed: true },
+      { id: 'held', level: 0, pinnedX: 3, pinnedY: 4, isFixed: true },
+    ];
+    const data = toGraphData(
+      nodes,
+      [],
+      settled,
+      'free',
+      { columnGap: 100, heldIds: new Set(['held']) },
+    );
+
+    expect(data.nodes.map((node) => [node.id, node.x, node.y, node.fx, node.fy])).toEqual([
+      ['kept', 1, 2, 1, 2],
+      ['held', 70, 80, 70, 80],
+    ]);
+  });
 });

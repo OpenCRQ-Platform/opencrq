@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { blastRadius, blastWalk, combinedBlastRadius, outageChain, radialLayout, requirementSlotId, requirementSlots } from './blast-radius-utils';
+import { blastRadius, blastWalk, combinedBlastRadius, freestAngle, outageChain, radialLayout, requirementSlotId, requirementSlots, sourceRingRadius } from './blast-radius-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -94,6 +94,49 @@ describe('radialLayout', () => {
     const aSide = [angle('a1'), angle('a2')];
     const bSide = [angle('b1'), angle('b2')];
     expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});
+
+describe('sourceRingRadius', () => {
+  const box = { halfWidth: 100, above: 20, below: 40 };
+
+  it('keeps two failing assets side by side far enough for their names', () => {
+    const radius = sourceRingRadius([0, Math.PI], [box, box], 10);
+
+    expect(radius * 2).toBeGreaterThanOrEqual(200);
+  });
+
+  it('needs only the height of a name for two failing assets one above the other', () => {
+    const radius = sourceRingRadius([-Math.PI / 2, Math.PI / 2], [box, box], 10);
+
+    expect(radius * 2).toBeGreaterThanOrEqual(60);
+    expect(radius * 2).toBeLessThan(200);
+  });
+});
+
+describe('freestAngle', () => {
+  it('places a ring label at the top when it is clear, else at the next clear point clockwise', () => {
+    expect(freestAngle(100, [{ x: 100, y: 0 }], 4, 50)).toBeCloseTo(-Math.PI / 2);
+    expect(freestAngle(100, [{ x: 0, y: -100 }], 4, 50)).toBeCloseTo(0);
+  });
+
+  it('falls back on the point furthest from every node when none is clear', () => {
+    expect(freestAngle(100, [{ x: 0, y: -100 }, { x: 100, y: 0 }, { x: -100, y: 0 }], 4, 500)).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe('radialLayout with several failing assets', () => {
+  it('puts the failing assets on a ring wide enough for their names, the first ring past them', () => {
+    const sources = ['a', 'b', 'c'].map((id) => ({
+      assetId: id, distance: 0, path: ['root', id], weakest: null, loopPath: null, parentId: 'root', linkStrength: null, isContext: false, reachedBy: [id],
+    }));
+    const hit = { ...sources[0], assetId: 'h', distance: 1, path: ['root', 'a', 'h'], parentId: 'a' };
+    const boxes = new Map(['a', 'b', 'c'].map((id) => [id, { halfWidth: 100, above: 26, below: 60 }]));
+    const { placements, radii } = radialLayout('root', [...sources, hit], new Map(), 100, 50, 300, new Map(), boxes);
+    const [b, c] = [placements.get('b'), placements.get('c')];
+
+    expect(Math.abs((b?.x ?? 0) - (c?.x ?? 0)) >= 200 || Math.abs((b?.y ?? 0) - (c?.y ?? 0)) >= 86).toBe(true);
+    expect(radii[1] - radii[0]).toBeGreaterThan(60);
   });
 });
 

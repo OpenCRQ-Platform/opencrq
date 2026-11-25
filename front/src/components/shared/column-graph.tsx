@@ -168,6 +168,8 @@ export interface ColumnGraphNode {
    * for a layout read outwards from a centre.
    */
   ringRadius?: number,
+  /** In a free layout, holds the node at its pinned point, which the forces move the others round. */
+  isFixed?: boolean,
 }
 
 /**
@@ -396,6 +398,12 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
         const fx = node.pinnedX ?? columnX(node.level, lastColumn);
         const pinned = node.pinnedY === undefined ? { fx } : { fx, fy: node.pinnedY };
         return previous === undefined ? { ...node, ...pinned } : { ...node, ...pinned, x: previous.x, y: previous.y };
+      }
+      const fixed = node.isFixed === true && !options.heldIds.has(node.id) && node.pinnedX !== undefined && node.pinnedY !== undefined
+        ? { x: node.pinnedX, y: node.pinnedY, fx: node.pinnedX, fy: node.pinnedY }
+        : null;
+      if (fixed !== null) {
+        return { ...node, ...fixed };
       }
       if (previous !== undefined) {
         return options.heldIds.has(node.id)

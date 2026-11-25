@@ -180,13 +180,63 @@ const siblingOrder = (names: ReadonlyMap<string, string>, levels: ReadonlyMap<st
     || levelRank(levels.get(second.assetId)) - levelRank(levels.get(first.assetId))
     || compareText(names.get(first.assetId) ?? '', names.get(second.assetId) ?? '');
 
+/** What a failing asset's node and the name under it cover about its centre, in graph units. */
+export interface SourceBox {
+  halfWidth: number,
+  above: number,
+  below: number,
+}
+
+const SOURCE_MARGIN = 16;
+
+const sourceBoxesOverlap = (first: { x: number, y: number, box: SourceBox }, second: { x: number, y: number, box: SourceBox }): boolean =>
+  Math.abs(first.x - second.x) < first.box.halfWidth + second.box.halfWidth + SOURCE_MARGIN
+  && first.y - first.box.above < second.y + second.box.below + SOURCE_MARGIN
+  && second.y - second.box.above < first.y + first.box.below + SOURCE_MARGIN;
+
+/** The least radius, from `least`, at which failing assets at `angles` keep their boxes apart. */
+export const sourceRingRadius = (angles: ReadonlyArray<number>, boxes: ReadonlyArray<SourceBox>, least: number): number => {
+  let radius = Math.max(1, least);
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const placed = angles.map((angle, index) => ({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, box: boxes[index] }));
+    if (!placed.some((first, index) => placed.slice(index + 1).some((second) => sourceBoxesOverlap(first, second)))) {
+      return radius;
+    }
+    radius *= 1.1;
+  }
+  return radius;
+};
+
+/**
+ * The angle, among `candidates` spread clockwise from the top, of the first point of the circle of
+ * `radius` at least `clearance` from every point, or of the one furthest from them when none is.
+ */
+export const freestAngle = (radius: number, points: ReadonlyArray<{ x: number, y: number }>, candidates: number, clearance: number): number => {
+  let best = { angle: -Math.PI / 2, room: -1 };
+  for (let index = 0; index < candidates; index += 1) {
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / candidates;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    const room = Math.min(Number.POSITIVE_INFINITY, ...points.map((point) => Math.hypot(point.x - x, point.y - y)));
+    if (room >= clearance) {
+      return angle;
+    }
+    if (room > best.room) {
+      best = { angle, room };
+    }
+  }
+  return best.angle;
+};
+
 /**
  * Each hit on the ring of its distance, in a sector of its parent's proportional to the assets
  * hanging from it and to the room each needs on its ring, so that no branch crosses another. The rings are evenly spaced, a distance being
  * read as a radius, as far apart as the most crowded ring needs for its neighbours to sit `minArc`
  * apart along it, never closer than `ringGap` and never further than `maxRingGap`: past it a large
  * radius would fit the canvas only at a zoom where nothing reads, and a name too crowded to paint is
- * left to the hover and the list.
+ * left to the hover and the list. The first ring alone may reach twice `maxRingGap`, since nodes
+ * crowded there are pushed in onto the centre. Several failing assets sit on a ring of their own,
+ * wide enough for `sourceBoxes` to keep apart.
  */
 export const radialLayout = (
   centreId: string,
@@ -196,6 +246,7 @@ export const radialLayout = (
   minArc: number,
   maxRingGap: number = Number.POSITIVE_INFINITY,
   levels: ReadonlyMap<string, SecurityNeedLevel | null> = new Map(),
+  sourceBoxes: ReadonlyMap<string, SourceBox> = new Map(),
 ): RadialLayout => {
   const childrenOf = new Map<string, Array<BlastRadiusHit>>();
   for (const hit of hits) {
@@ -230,19 +281,27 @@ export const radialLayout = (
   assign(centreId, -Math.PI / 2, Math.PI * 2);
 
   const rings = Math.max(0, ...[...angles.values()].map((entry) => entry.ring));
-  let spacing = ringGap;
-  for (let ring = 1; ring <= rings; ring += 1) {
+  const needs = Array.from({ length: rings + 1 }, (_, ring) => {
     const onRing = [...angles.values()].filter((entry) => entry.ring === ring).map((entry) => entry.angle).sort((a, b) => a - b);
-    if (onRing.length > 1) {
-      const gaps = onRing.map((angle, index) => (index === 0 ? angle + Math.PI * 2 - onRing[onRing.length - 1] : angle - onRing[index - 1]));
-      spacing = Math.max(spacing, minArc / Math.max(Math.min(...gaps), 1e-3) / ring);
+    if (ring === 0 || onRing.length < 2) {
+      return ringGap;
     }
-  }
-  const ringSpacing = Math.min(spacing, Math.max(ringGap, maxRingGap));
-  // Several failing assets sit on a small ring of their own around the drawing's centre.
-  const sourceCount = [...angles.values()].filter((entry) => entry.ring === 0).length;
-  const inner = sourceCount > 1 ? Math.max(ringGap / 2, (minArc * sourceCount) / (Math.PI * 2)) : 0;
-  const radii = Array.from({ length: rings + 1 }, (_, ring) => inner + ring * ringSpacing);
+    const gaps = onRing.map((angle, index) => (index === 0 ? angle + Math.PI * 2 - onRing[onRing.length - 1] : angle - onRing[index - 1]));
+    return minArc / Math.max(Math.min(...gaps), 1e-3) / ring;
+  });
+  const cap = Math.max(ringGap, maxRingGap);
+  const ringSpacing = Math.min(Math.max(ringGap, ...needs.slice(1)), cap);
+  const firstRing = Math.min(Math.max(ringSpacing, needs[1] ?? 0), cap * 2);
+  const sources = [...angles].filter(([, entry]) => entry.ring === 0);
+  const inner = sources.length > 1
+    ? sourceRingRadius(
+      sources.map(([, entry]) => entry.angle),
+      sources.map(([id]) => sourceBoxes.get(id) ?? { halfWidth: minArc / 2, above: minArc / 2, below: minArc / 2 }),
+      ringGap / 2,
+    )
+    : 0;
+  const sourceReach = Math.max(0, ...sources.map(([id]) => sourceBoxes.get(id)?.below ?? 0));
+  const radii = Array.from({ length: rings + 1 }, (_, ring) => (ring === 0 ? inner : inner + sourceReach + firstRing + (ring - 1) * ringSpacing));
   const placements = new Map<string, RadialPlacement>([[centreId, { x: 0, y: 0, angle: 0, ring: 0 }]]);
   for (const [id, { angle, ring }] of angles) {
     placements.set(id, { x: Math.cos(angle) * radii[ring], y: Math.sin(angle) * radii[ring], angle, ring });
