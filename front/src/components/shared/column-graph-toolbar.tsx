@@ -1,6 +1,6 @@
 import { IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Ellipsis } from 'lucide-react';
+import { Ellipsis, Info } from 'lucide-react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ColumnGraphFilters } from './column-graph-filters-utils';
@@ -11,7 +11,7 @@ import { ColumnGraphFiltersMenu } from './column-graph-filters';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
 import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
-import { TooltipHintProvider } from './tooltip-hint';
+import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { useRovingToolbar } from './use-roving-toolbar';
 
 export interface ToolbarMenuEntry {
@@ -73,7 +73,7 @@ export interface ToolbarCounter {
 /** What a card puts in its graph's toolbar. */
 export interface ColumnGraphToolbarSlots<V extends string = string> {
   views?: ColumnGraphViews<V>,
-  /** Dropped one by one, the last first, when the toolbar has no room: they take what the actions leave. */
+  /** Listed in an info button's tooltip, in place of the toolbar, when the toolbar has no room for them whole. */
   counters?: ReadonlyArray<ToolbarCounter>,
   /** Actions of the card's own, set among the toolbar's by their group and priority. */
   actions?: ReadonlyArray<ToolbarAction>,
@@ -237,6 +237,10 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
   const [rowWidth, setRowWidth] = useState(0);
   const [pinnedWidth, setPinnedWidth] = useState(0);
   const [searchEngaged, setSearchEngaged] = useState(false);
+  const [countersFold, setCountersFold] = useState(false);
+  const countersRef = useRef<HTMLDivElement>(null);
+  const countersTextRef = useRef<HTMLDivElement>(null);
+  const slackRef = useRef<HTMLSpanElement>(null);
   const roving = useRovingToolbar(rowRef, 'horizontal');
 
   const measure = (): void => {
@@ -249,6 +253,13 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
     const pinned = [...row.querySelectorAll<HTMLElement>(':scope > [data-toolbar-pinned]')]
       .reduce((sum, element) => sum + Math.ceil(element.scrollWidth) + GAP_PX, 0);
     setPinnedWidth((current) => (Math.abs(current - pinned) > 1 ? pinned : current));
+    const text = countersTextRef.current;
+    const block = countersRef.current;
+    if (text !== null && block !== null) {
+      const room = block.clientWidth + (slackRef.current?.clientWidth ?? 0);
+      const folds = Math.ceil(text.scrollWidth) > room;
+      setCountersFold((current) => (current === folds ? current : folds));
+    }
   };
   // After every render, since what the pinned parts hold changes with the selection.
   useLayoutEffect(measure);
@@ -295,13 +306,30 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
             <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{leading}</div>
           )}
           {hasCounters && (
-            <div className="flex h-6 min-w-0 shrink flex-wrap items-center gap-x-2 overflow-hidden text-content-caption leading-content-caption text-default-secondary">
-              {counters.map((counter) => (
-                <span key={counter.id} className="inline-flex h-6 items-center gap-x-2 whitespace-nowrap">
-                  <span aria-hidden>·</span>
-                  {counter.label}
-                </span>
-              ))}
+            <div ref={countersRef} className="relative flex h-6 min-w-0 shrink items-center overflow-hidden text-content-caption leading-content-caption text-default-secondary">
+              <div ref={countersTextRef} aria-hidden={countersFold} className={countersFold ? 'invisible absolute flex whitespace-nowrap' : 'flex items-center gap-x-2 whitespace-nowrap'}>
+                {counters.map((counter) => (
+                  <span key={counter.id} className="inline-flex h-6 items-center gap-x-2 whitespace-nowrap">
+                    <span aria-hidden>·</span>
+                    {counter.label}
+                  </span>
+                ))}
+              </div>
+              {countersFold && (
+                <TooltipHint
+                  hint={(
+                    <span className="flex flex-col gap-0.5">
+                      {counters.map((counter) => <span key={counter.id}>{counter.label}</span>)}
+                    </span>
+                  )}
+                >
+                  <IconButton
+                    priority="tertiary"
+                    aria-label={counters.map((counter) => counter.label).join(', ')}
+                    icon={<Info className="size-4" aria-hidden />}
+                  />
+                </TooltipHint>
+              )}
             </div>
           )}
           {shownGroups.map((group, index) => (
@@ -320,7 +348,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
               <ColumnGraphFiltersMenu filters={filters} />
             </div>
           )}
-          <span className="min-w-0 flex-1" />
+          <span ref={slackRef} className="min-w-0 flex-1" />
           {searchSlot !== undefined && searchSlot(searchMode === 'icon', setSearchEngaged)}
           {overflowed.length > 0 && <MoreActions actions={overflowed} />}
         </TooltipHintProvider>
