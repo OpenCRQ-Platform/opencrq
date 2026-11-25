@@ -248,6 +248,17 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
     .output(z.array(SUPPORT_TO_PRIMARY_LINK_BY_PRIMARY_ROW_SCHEMA))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId(input.primaryAssetId)),
+  // eslint-disable-next-line app/no-unbounded-list-query -- grows with the links of one risk scope's primary assets, 627 on a real business impact analysis
+  getSupportToPrimaryLinksOfOrganization: procedure
+    .input(z.object({ organizationId: z.uuid() }))
+    .output(z.array(z.object({
+      supportingAssetId: z.uuid(),
+      primaryAssetId: z.uuid(),
+      supportingAssetName: z.string().nullable(),
+      supportingAssetDerivedName: z.string().nullable(),
+    })))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .assetDependencies.getSupportToPrimaryLinksOfOrganization(input.organizationId)),
 
   getPrimaryAssetDependencyGraph: procedure
     .input(z.object({

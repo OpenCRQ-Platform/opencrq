@@ -3,7 +3,7 @@ import { supportToPrimaryLinks } from '@app/module';
 import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenantWithAdmin } from '../../helpers/factories';
+import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -12,6 +12,8 @@ const services = createTestServices(db);
 describe('Asset Dependencies Service', () => {
   let adminOrigin: EventOrigin;
   let adminTenantId: string;
+  let adminUserId: string;
+  let organizationId: string;
   let primaryAssetId: string;
   let supportingAssetId: string;
   let supportingAssetId2: string;
@@ -21,8 +23,9 @@ describe('Asset Dependencies Service', () => {
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
     adminTenantId = setup.tenantId;
+    adminUserId = setup.userId;
 
-    const organizationId = uuidv7();
+    organizationId = uuidv7();
     await services.withOrigin(adminOrigin).organizations.createOrganizations([{
       id: organizationId, name: 'Test Org',
     }]);
@@ -161,6 +164,48 @@ describe('Asset Dependencies Service', () => {
         ]),
       ).rejects.toThrow('at least one role');
       expect(await services.withOrigin(adminOrigin).assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId(primaryAssetId)).toHaveLength(0);
+    });
+  });
+
+  describe('Support-to-Primary links of a risk scope', () => {
+    const linksOfScope = (origin: EventOrigin, organization: string) =>
+      services.withOrigin(origin).assetDependencies.getSupportToPrimaryLinksOfOrganization(organization);
+
+    it('should read every link reaching a primary asset of the scope, with the name of the supporting asset', async () => {
+      await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([
+        { id: uuidv7(), supportingAssetId, primaryAssetId },
+        { id: uuidv7(), supportingAssetId: supportingAssetId2, primaryAssetId },
+      ]);
+
+      const rows = await linksOfScope(adminOrigin, organizationId);
+      expect(rows.map((row) => row.supportingAssetName).sort()).toEqual(['Database Server', 'Web Server']);
+      expect(rows.every((row) => row.primaryAssetId === primaryAssetId)).toBe(true);
+    });
+
+    it('should leave out the links of the primary assets of another risk scope', async () => {
+      const otherOrganizationId = uuidv7();
+      await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: otherOrganizationId, name: 'Subsidiary' }]);
+      const payrollId = uuidv7();
+      await services.withOrigin(adminOrigin).primaryAssets.createPrimaryAsset({
+        id: payrollId, organizationId: otherOrganizationId, name: 'Payroll', description: null, ownerId: null, businessValueCategoryIds: [],
+      });
+      await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([
+        { id: uuidv7(), supportingAssetId, primaryAssetId: payrollId },
+      ]);
+
+      expect(await linksOfScope(adminOrigin, organizationId)).toEqual([]);
+      expect(await linksOfScope(adminOrigin, otherOrganizationId)).toEqual([
+        { supportingAssetId, primaryAssetId: payrollId, supportingAssetName: 'Database Server', supportingAssetDerivedName: null },
+      ]);
+    });
+
+    it('should read none of the links of another tenant', async () => {
+      await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([
+        { id: uuidv7(), supportingAssetId, primaryAssetId },
+      ]);
+      const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: await createTenant(services, adminUserId) };
+
+      expect(await linksOfScope(otherOrigin, organizationId)).toEqual([]);
     });
   });
 
