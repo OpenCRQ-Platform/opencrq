@@ -759,6 +759,8 @@ export const assetDependenciesService = defineService(
     (await repo.findSupportToPrimaryLinksBySupportingAssetId(supportingAssetId)).map(withLinkSource),
   getSupportToPrimaryLinksByPrimaryAssetId: async ({ repo }, primaryAssetId: string) =>
     (await repo.findSupportToPrimaryLinksByPrimaryAssetId(primaryAssetId)).map(withLinkSource),
+  getSupportToPrimaryLinksOfOrganization: async ({ repo }, organizationId: string) =>
+    await repo.findSupportToPrimaryLinksOfOrganization(organizationId),
 
   /** Every rule of the tenant by name, with how many links it holds now. */
   listDependencyRules: async ({ repo }) => {

@@ -126,6 +126,17 @@ export const assetDependenciesRepository = defineRepository({
       .leftJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .leftJoin(views.dependencyRules, eq(views.supportToPrimaryLinks.ruleId, views.dependencyRules.id))
       .where(eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId)),
+  findSupportToPrimaryLinksOfOrganization: async ({ db, views }, organizationId: string) =>
+    db.select({
+      supportingAssetId: views.supportToPrimaryLinks.supportingAssetId,
+      primaryAssetId: views.supportToPrimaryLinks.primaryAssetId,
+      supportingAssetName: views.supportingAssets.name,
+      supportingAssetDerivedName: views.supportingAssets.derivedName,
+    }).from(views.supportToPrimaryLinks)
+      .innerJoin(views.primaryAssets, eq(views.supportToPrimaryLinks.primaryAssetId, views.primaryAssets.id))
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
+      .where(eq(views.primaryAssets.organizationId, organizationId))
+      .orderBy(views.supportToPrimaryLinks.supportingAssetId, views.supportToPrimaryLinks.primaryAssetId),
 
   /** The pairs of the links among `ids` the caller can see, so a person's removal can be kept. */
   findLinkPairsAmong: async ({ db, views }, ids: ReadonlyArray<string>) => {
