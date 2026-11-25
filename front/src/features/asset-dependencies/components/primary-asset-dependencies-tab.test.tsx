@@ -15,6 +15,7 @@ vi.mock('../../../hooks', () => ({
 
 vi.mock('./dependency-graph-card', () => ({
   DependencyGraphDepthSelect: () => null,
+  DependencyGraphDirectionSelect: () => null,
   DependencyGraphCard: () => <div data-testid="graph-card" />,
 }));
 

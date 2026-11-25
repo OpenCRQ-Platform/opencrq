@@ -6,12 +6,13 @@ import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import type { GraphDirection } from '../dependency-graph-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { buildDependencyGraph } from '../dependency-graph-utils';
+import { anchorColumns, buildDependencyGraph, keepDirection } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
-import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
+import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { PrimaryToPrimaryLinksCard } from './primary-to-primary-links-card';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -28,6 +29,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const [direction, setDirection] = useState<GraphDirection>('both');
   const [manageOpen, setManageOpen] = useState(false);
 
   // The list below runs its own query, and these cost a walk per level.
@@ -46,9 +48,13 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   // eslint-disable-next-line no-restricted-syntax -- see above: the model's identity is the simulation's state.
   const model = useMemo(
     () => (data && primaryLinkGraph
-      ? buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies', primaryLinkGraph)
+      ? anchorColumns(keepDirection(
+        buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies', primaryLinkGraph),
+        primaryAssetId,
+        direction,
+      ), primaryAssetId)
       : null),
-    [data, primaryLinkGraph, primaryAssetId, primaryAssetName, unnamedAsset, internet],
+    [data, primaryLinkGraph, primaryAssetId, primaryAssetName, unnamedAsset, internet, direction],
   );
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
@@ -61,7 +67,12 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
+        {view === 'graph' && (
+          <>
+            <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />
+            <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />
+          </>
+        )}
         <span className="flex-1" />
         <Button priority="secondary" onClick={() => setManageOpen(true)}>
           <Trans>Manage</Trans>
@@ -97,7 +108,9 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           emptyState={(
             <>
               <p className="text-default-secondary">
-                <Trans>No dependency is declared for {primaryAssetName}.</Trans>
+                {direction === 'both' && <Trans>No dependency is declared for {primaryAssetName}.</Trans>}
+                {direction === 'providers' && <Trans>{primaryAssetName} depends on nothing declared.</Trans>}
+                {direction === 'dependents' && <Trans>Nothing declared depends on {primaryAssetName}.</Trans>}
               </p>
               <Button priority="secondary" onClick={() => setManageOpen(true)}>
                 <Trans>Manage dependencies</Trans>

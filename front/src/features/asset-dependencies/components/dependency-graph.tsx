@@ -564,9 +564,12 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     ctx.restore();
   };
 
-  const paintLink = (edge: DrawnEdge, curve: Curve, ctx: CanvasRenderingContext2D): void => {
+  /** With nothing selected, the pointer on a node brings out its own links and fades the rest. */
+  const paintLink = (edge: DrawnEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     const mutual = isMutualEdge(edge);
-    const ring = focus === null ? undefined : edgeRing(focus, edge);
+    const hovering = focus === null && hoveredNodeId !== null;
+    const hoverRing = edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 1 : undefined;
+    const ring = focus === null ? (hovering ? hoverRing : undefined) : edgeRing(focus, edge);
     const headed = isDirectedEdge(edge, grammar ?? 'dependencies');
     const line = headed ? lineOf(curve, edge) : curve;
     const undeclared = edge.kind === 'internet_exposure';
@@ -574,7 +577,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const unknownStrength = betweenPrimaryAssets && isUnknownStrengthEdge(edge);
 
     ctx.save();
-    ctx.globalAlpha = (focus === null ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
+    ctx.globalAlpha = (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
     ctx.strokeStyle = undeclared ? palette.glyph : unknownStrength ? palette.unknownStrength : betweenPrimaryAssets ? palette.primaryEdge : palette.edge;
     ctx.fillStyle = ctx.strokeStyle;
     if (selectedEdge?.id === edge.id) {

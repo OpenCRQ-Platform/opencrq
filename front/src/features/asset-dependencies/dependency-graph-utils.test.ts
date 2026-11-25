@@ -3,6 +3,7 @@ import { ASSET_CRITICALITY_VALUES } from '@app/module/client';
 import type { AccessRelationGraphPayload, DependencyGraphPayload, DependencyGraphPayloadAsset, PrimaryToPrimaryLinkGraphPayload } from './dependency-graph-utils';
 import {
   aggregateNodeId,
+  anchorColumns,
   assetDomain,
   assetDomainColor,
   buildDependencyGraph,
@@ -20,6 +21,7 @@ import {
   isMutualEdge,
   isSelectableEdge,
   isUnknownStrengthEdge,
+  keepDirection,
   nodeNeighbours,
   nodePins,
   presentDomains,
@@ -27,6 +29,7 @@ import {
   primaryEdgeAlpha,
   primaryNeighbours,
   ringAlpha,
+  sidesOfAnchor,
 } from './dependency-graph-utils';
 
 const PRIMARY = { id: 'primary', name: 'Customer billing' };
@@ -882,5 +885,61 @@ describe('the access relation graph', () => {
     expect(isDirectedEdge(truncation, 'access_relations')).toBe(false);
     expect(isDirectedEdge(drawnEdges(model).find((edge) => edge.kind === 'primary_user_of')!, 'access_relations')).toBe(true);
     expect(isDirectedEdge(truncation, 'dependencies')).toBe(true);
+  });
+});
+
+describe('a graph drawn around one primary asset', () => {
+  const chainModel = (over: Partial<PrimaryToPrimaryLinkGraphPayload> = {}) => buildDependencyGraph([PRIMARY], payload({
+    assets: [asset('app')],
+    links: [{ id: 'l1', dependentId: 'primary', providerId: 'app', kind: 'depends_on', roles: ['stores'] }],
+  }), LABELS, 'dependencies', primaryLinks({ ...PRIMARY_CHAIN, ...over }));
+
+  it('puts what the asset depends on on the provider side and what depends on it on the other', () => {
+    const sides = sidesOfAnchor(chainModel().links, 'primary');
+
+    expect(Object.fromEntries(sides)).toEqual({
+      app: 'provider', provider: 'provider', upstream: 'provider', dependent: 'dependent', downstream: 'dependent',
+    });
+  });
+
+  it('reads an asset a cycle puts on both sides as a provider', () => {
+    const model = buildDependencyGraph([PRIMARY], payload(), LABELS, 'dependencies', primaryLinks({
+      primaryAssets: [{ id: 'provider', name: 'Core ledger' }, { id: 'dependent', name: 'Card payments' }],
+      links: [
+        { id: 'p1', dependentId: 'primary', providerId: 'provider', strength: 'critical' },
+        { id: 'p2', dependentId: 'provider', providerId: 'dependent', strength: 'minor' },
+        { id: 'p3', dependentId: 'dependent', providerId: 'primary', strength: 'minor' },
+      ],
+    }));
+
+    expect(sidesOfAnchor(model.links, 'primary').get('dependent')).toBe('provider');
+  });
+
+  it('keeps the asset and one side, with the links among what it keeps', () => {
+    const model = chainModel();
+
+    const providers = keepDirection(model, 'primary', 'providers');
+    const dependents = keepDirection(model, 'primary', 'dependents');
+
+    expect(providers.nodes.map((node) => node.id).sort()).toEqual(['app', 'primary', 'provider', 'upstream']);
+    expect(providers.links.map((link) => link.id).sort()).toEqual(['l1', 'p3', 'p4']);
+    expect(dependents.nodes.map((node) => node.id).sort()).toEqual(['dependent', 'downstream', 'primary']);
+    expect(keepDirection(model, 'primary', 'both')).toBe(model);
+  });
+
+  it('draws the dependents left of the asset and its providers right of it, whichever side runs deeper', () => {
+    const shallow = anchorColumns(chainModel(), 'primary');
+    const deeper = anchorColumns(chainModel({ truncated: [{ assetId: 'downstream', hiddenCount: 4, side: 'dependent' }] }), 'primary');
+
+    expect(['downstream', 'dependent', 'primary', 'provider', 'upstream', 'app'].map((id) => levelOf(shallow.nodes, id))).toEqual([0, 1, 2, 3, 4, 3]);
+    expect(levelOf(deeper.nodes, primaryAggregateNodeId('downstream', 'dependent'))).toBe(0);
+    expect(['downstream', 'dependent', 'primary', 'provider', 'upstream'].map((id) => levelOf(deeper.nodes, id))).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('keeps the asset in the first column when nothing depends on it', () => {
+    const model = anchorColumns(keepDirection(chainModel(), 'primary', 'providers'), 'primary');
+
+    expect(levelOf(model.nodes, 'primary')).toBe(0);
+    expect(levelOf(model.nodes, 'upstream')).toBe(2);
   });
 });

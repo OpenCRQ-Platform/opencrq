@@ -1213,6 +1213,9 @@ msgstr "{pricedCount} of {totalCount} priced."
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 
+msgid "{primaryAssetName} depends on nothing declared."
+msgstr "{primaryAssetName} depends on nothing declared."
+
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
 
@@ -3340,6 +3343,10 @@ msgstr "Blocked before the objective"
 msgid "Blocked by sibling"
 msgstr "Blocked by sibling"
 
+msgctxt "graph direction"
+msgid "Both"
+msgstr "Both"
+
 msgid "Both distributions come from the latest simulation that priced the review, with shared random draws. On an open review, a scenario that changed since then reads Older than the ALE until it is simulated again. The tolerance is the scenario's own, else the scope's, read now for an open review and as it stood at closing for a closed one."
 msgstr "Both distributions come from the latest simulation that priced the review, with shared random draws. On an open review, a scenario that changed since then reads Older than the ALE until it is simulated again. The tolerance is the scenario's own, else the scope's, read now for an open review and as it stood at closing for a closed one."
 
@@ -4874,9 +4881,17 @@ msgstr "Dependency Rules"
 msgid "Dependency updated successfully."
 msgstr "Dependency updated successfully."
 
+msgctxt "graph direction"
+msgid "Dependents"
+msgstr "Dependents"
+
 msgid "depends on"
 msgstr "depends on"
 
+msgid "Depends on"
+msgstr "Depends on"
+
+msgctxt "graph direction"
 msgid "Depends on"
 msgstr "Depends on"
 
@@ -6334,6 +6349,9 @@ msgstr "Grain"
 
 msgid "Graph depth"
 msgstr "Graph depth"
+
+msgid "Graph direction"
+msgstr "Graph direction"
 
 msgid "Graph of the dependencies between primary assets"
 msgstr "Graph of the dependencies between primary assets"
@@ -9172,6 +9190,9 @@ msgstr "Not the sum of the build lines: controls that cover the same techniques 
 
 msgid "Not the sum of the run lines: removing controls together costs more than removing them one by one."
 msgstr "Not the sum of the run lines: removing controls together costs more than removing them one by one."
+
+msgid "Nothing declared depends on {primaryAssetName}."
+msgstr "Nothing declared depends on {primaryAssetName}."
 
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Nothing has been imported yet. Press Sync now."

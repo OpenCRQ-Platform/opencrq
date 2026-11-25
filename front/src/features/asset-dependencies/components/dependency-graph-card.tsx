@@ -14,7 +14,7 @@ import {
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphSelection, GraphGrammar } from '../dependency-graph-utils';
+import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
@@ -103,6 +103,36 @@ export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthS
       {DEPTH_OPTIONS.map((option) => (
         <SelectItem key={option} value={String(option)}>
           {plural(option, { one: '# level', other: '# levels' })}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
+const GRAPH_DIRECTIONS: Array<GraphDirection> = ['both', 'providers', 'dependents'];
+
+const graphDirectionLabel = (direction: GraphDirection): string => {
+  switch (direction) {
+    case 'both': return t({ message: 'Both', context: 'graph direction' });
+    case 'providers': return t({ message: 'Depends on', context: 'graph direction' });
+    case 'dependents': return t({ message: 'Dependents', context: 'graph direction' });
+  }
+};
+
+interface DependencyGraphDirectionSelectProps {
+  direction: GraphDirection,
+  onDirectionChange: (direction: GraphDirection) => void,
+}
+
+export const DependencyGraphDirectionSelect: FunctionComponent<DependencyGraphDirectionSelectProps> = ({ direction, onDirectionChange }) => (
+  <Select value={direction} onValueChange={(value) => onDirectionChange(GRAPH_DIRECTIONS.find((candidate) => candidate === value) ?? 'both')}>
+    <SelectTrigger className="w-[180px]" aria-label={t`Graph direction`}>
+      <SelectValue />
+    </SelectTrigger>
+    <SelectContent>
+      {GRAPH_DIRECTIONS.map((option) => (
+        <SelectItem key={option} value={option}>
+          {graphDirectionLabel(option)}
         </SelectItem>
       ))}
     </SelectContent>

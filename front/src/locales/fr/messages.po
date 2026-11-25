@@ -1213,6 +1213,9 @@ msgstr "{pricedCount} sur {totalCount} chiffré(s)."
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Présente dans {scenarioCount} de vos scénarios de risque. Le seul qui a une perte annuelle attendue en porte {exposure}.} other {Présente dans {scenarioCount} de vos scénarios de risque. Les # qui ont une perte annuelle attendue totalisent {exposure}.}}"
 
+msgid "{primaryAssetName} depends on nothing declared."
+msgstr "{primaryAssetName} ne dépend de rien de déclaré."
+
 msgid "{probability} at closing"
 msgstr "{probability} à la clôture"
 
@@ -3340,6 +3343,10 @@ msgstr "Bloquées avant l'objectif"
 msgid "Blocked by sibling"
 msgstr "Bloqué par un job du même type"
 
+msgctxt "graph direction"
+msgid "Both"
+msgstr "Les deux"
+
 msgid "Both distributions come from the latest simulation that priced the review, with shared random draws. On an open review, a scenario that changed since then reads Older than the ALE until it is simulated again. The tolerance is the scenario's own, else the scope's, read now for an open review and as it stood at closing for a closed one."
 msgstr "Les deux distributions viennent de la dernière simulation qui a chiffré le bilan, avec les mêmes tirages aléatoires. Sur un bilan ouvert, un scénario modifié depuis est signalé Antérieur à l'ALE tant qu'il n'est pas simulé à nouveau. La tolérance est celle du scénario, à défaut celle du périmètre, lue maintenant pour un bilan ouvert et telle qu'elle était à la clôture pour un bilan clôturé."
 
@@ -4874,9 +4881,17 @@ msgstr "Règles de dépendance"
 msgid "Dependency updated successfully."
 msgstr "Dépendance mise à jour avec succès."
 
+msgctxt "graph direction"
+msgid "Dependents"
+msgstr "Dépendants"
+
 msgid "depends on"
 msgstr "dépend de"
 
+msgid "Depends on"
+msgstr "Dépend de"
+
+msgctxt "graph direction"
 msgid "Depends on"
 msgstr "Dépend de"
 
@@ -6334,6 +6349,9 @@ msgstr "Granularité"
 
 msgid "Graph depth"
 msgstr "Profondeur du graphe"
+
+msgid "Graph direction"
+msgstr "Sens du graphe"
 
 msgid "Graph of the dependencies between primary assets"
 msgstr "Graphe des dépendances entre actifs primaires"
@@ -9172,6 +9190,9 @@ msgstr "Ce n'est pas la somme des lignes de travaux : des contrôles qui couvren
 
 msgid "Not the sum of the run lines: removing controls together costs more than removing them one by one."
 msgstr "Ce n'est pas la somme des lignes de fonctionnement : retirer des contrôles ensemble coûte plus que les retirer un par un."
+
+msgid "Nothing declared depends on {primaryAssetName}."
+msgstr "Rien de déclaré ne dépend de {primaryAssetName}."
 
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Rien n'a encore été importé. Lancez une synchronisation."

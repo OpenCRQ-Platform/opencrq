@@ -475,6 +475,79 @@ export const layoutColumns = (
   return new Map(nodeIds.map((id) => [id, columns.get(find(id)) ?? 1]));
 };
 
+/** What a graph drawn around one asset shows of it: what it depends on, what depends on it, or both. */
+export type GraphDirection = 'providers' | 'dependents' | 'both';
+
+const reachedFrom = (links: ReadonlyArray<ColumnLink>, startId: string, towardsProviders: boolean): Set<string> => {
+  const next = new Map<string, Array<string>>();
+  for (const link of links) {
+    pushInto(next, towardsProviders ? link.source : link.target, towardsProviders ? link.target : link.source);
+  }
+  const reached = new Set<string>();
+  let frontier = [startId];
+  while (frontier.length > 0) {
+    const following: Array<string> = [];
+    for (const id of frontier) {
+      for (const to of next.get(id) ?? []) {
+        if (to !== startId && !reached.has(to)) {
+          reached.add(to);
+          following.push(to);
+        }
+      }
+    }
+    frontier = following;
+  }
+  return reached;
+};
+
+/** The side of the anchor every other node sits on; a node a cycle puts on both reads as a provider. */
+export const sidesOfAnchor = (links: ReadonlyArray<ColumnLink>, anchorId: string): Map<string, DependencyDirection> => {
+  const sides = new Map<string, DependencyDirection>([...reachedFrom(links, anchorId, true)].map((id) => [id, 'provider']));
+  for (const id of reachedFrom(links, anchorId, false)) {
+    if (!sides.has(id)) {
+      sides.set(id, 'dependent');
+    }
+  }
+  return sides;
+};
+
+export const keepDirection = (model: DependencyGraphModel, anchorId: string, direction: GraphDirection): DependencyGraphModel => {
+  if (direction === 'both') {
+    return model;
+  }
+  const side: DependencyDirection = direction === 'providers' ? 'provider' : 'dependent';
+  const sides = sidesOfAnchor(model.links, anchorId);
+  const kept = new Set(model.nodes.filter((node) => node.id === anchorId || sides.get(node.id) === side).map((node) => node.id));
+  return {
+    ...model,
+    nodes: model.nodes.filter((node) => kept.has(node.id)),
+    links: model.links.filter((link) => kept.has(link.source) && kept.has(link.target)),
+  };
+};
+
+/**
+ * Dependents in the columns left of the anchor and providers right of it, each side laid out from the
+ * anchor alone: a deeper walk on one side moves nothing of the other, and never the anchor across.
+ */
+export const anchorColumns = (model: DependencyGraphModel, anchorId: string): DependencyGraphModel => {
+  const sides = sidesOfAnchor(model.links, anchorId);
+  const sideIds = (side: DependencyDirection): Set<string> =>
+    new Set([anchorId, ...model.nodes.filter((node) => sides.get(node.id) === side).map((node) => node.id)]);
+  const providerIds = sideIds('provider');
+  const dependentIds = sideIds('dependent');
+  const within = (ids: ReadonlySet<string>): Array<ColumnLink> => model.links.filter((link) => ids.has(link.source) && ids.has(link.target));
+  const right = layoutColumns([anchorId], [...providerIds], within(providerIds));
+  const left = layoutColumns([anchorId], [...dependentIds], within(dependentIds).map((link) => ({ source: link.target, target: link.source })));
+  const anchorLevel = Math.max(0, ...left.values());
+  const levelOf = (id: string): number => {
+    if (id === anchorId) {
+      return anchorLevel;
+    }
+    return sides.get(id) === 'dependent' ? anchorLevel - (left.get(id) ?? 1) : anchorLevel + (right.get(id) ?? 1);
+  };
+  return { ...model, nodes: model.nodes.map((node) => ({ ...node, level: levelOf(node.id) })) };
+};
+
 /**
  * The payload as the canvas draws it: every asset nothing depends on as a root, which is every
  * primary asset and, on a walk that starts from a supporting asset, whatever the chain above it ends

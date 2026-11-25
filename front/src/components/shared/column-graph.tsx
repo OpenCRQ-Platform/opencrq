@@ -105,7 +105,7 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   /** How far a node's ink reaches from its centre, which is where a line touching it stops and a click on it lands. */
   nodeReach: (node: PlacedNode<N>) => number,
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
-  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number) => void,
+  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   /** Painted after the nodes; returns the boxes a click on selects their link. */
   paintOverlay?: (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<N, L>) => Array<ColumnGraphLinkTarget>,
   /** Whether a click near the link's curve selects it. */
@@ -430,14 +430,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * centre: a node is painted over it, so the line shows through whatever the node's own opacity
    * leaves translucent. Trimming both ends against `nodeReach` is what keeps one off the other.
    */
+  const hoveredNodeId = hover?.id ?? null;
   const paintPlacedLink = (placed: PlacedLink<N, L>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
     const curve = curveOf(placed);
     if (curve !== null) {
-      paintLink(linkOf(placed), curve, ctx, globalScale);
+      paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId);
     }
   };
 
-  const hoveredNodeId = hover?.id ?? null;
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
     paintNode(node, ctx, globalScale, hoveredNodeId);
 
