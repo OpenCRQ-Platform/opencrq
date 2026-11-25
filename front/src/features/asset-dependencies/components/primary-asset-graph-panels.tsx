@@ -86,7 +86,7 @@ const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, 
   </div>
 );
 
-const BrokenTag: FunctionComponent = () => (
+export const BrokenTag: FunctionComponent = () => (
   <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--fds-color-feedback-error-primary)_18%,transparent)] px-2 txt-sub-content font-medium text-[var(--fds-color-feedback-error-primary)]">
     <Trans>Broken</Trans>
   </span>

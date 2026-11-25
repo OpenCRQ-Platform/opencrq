@@ -1,0 +1,40 @@
+import { t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
+import type { FunctionComponent } from 'react';
+import type { RequirementAtStake } from '../primary-asset-graph-utils';
+import { criteriaText, reachText } from '../requirement-layer-labels';
+import { BrokenTag } from './primary-asset-graph-panels';
+
+interface RequirementsAtStakeListProps {
+  entries: Array<RequirementAtStake>,
+  nameOf: (assetId: string) => string,
+}
+
+/** What an outage of the asset puts at stake, not what it breaks: the criteria let the reader judge. */
+export const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> = ({ entries, nameOf }) => {
+  if (entries.length === 0) {
+    return (
+      <p className="txt-sub-content text-default-secondary">
+        <Trans>No requirement covers this asset or the assets depending on it.</Trans>
+      </p>
+    );
+  }
+  return (
+    <ul aria-label={t`Requirements at stake`} className="m-0 flex list-none flex-col gap-2 p-0">
+      {entries.map(({ node, reach }) => {
+        const { name, interestedParty } = node.requirement;
+        return (
+          <li key={node.id} className="flex flex-col gap-0.5">
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 break-words font-medium text-default-primary">{name}</span>
+              {node.broken && <BrokenTag />}
+            </span>
+            <span className="txt-sub-content text-default-secondary">
+              {`${t`Owed to ${interestedParty}`} · ${reachText(reach, nameOf)} · ${criteriaText(node.criteria)}`}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};

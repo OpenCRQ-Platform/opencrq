@@ -19,7 +19,7 @@ const PrimaryAssetDependenciesPage = () => {
   if (!primaryAsset) {
     return null;
   }
-  return <PrimaryAssetDependenciesTab primaryAssetId={primaryAsset.id} primaryAssetName={primaryAsset.name} />;
+  return <PrimaryAssetDependenciesTab primaryAssetId={primaryAsset.id} primaryAssetName={primaryAsset.name} organizationId={primaryAsset.organizationId} />;
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies')({

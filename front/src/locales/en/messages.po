@@ -140,6 +140,10 @@ msgstr "{0, plural, one {# kind of asset unanswered} other {# kinds of asset una
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# line} other {# lines}}"
 
+#. placeholder {0}: row.original.distance
+msgid "{0, plural, one {# link} other {# links}}"
+msgstr "{0, plural, one {# link} other {# links}}"
+
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# linked primary asset} other {# linked primary assets}}"
 msgstr "{0, plural, one {# linked primary asset} other {# linked primary assets}}"
@@ -175,6 +179,10 @@ msgstr "{0, plural, one {# pending change} other {# pending changes}}"
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 msgstr "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
+
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
+msgstr "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -5056,6 +5064,9 @@ msgstr "Disabled"
 msgid "Discard"
 msgstr "Discard"
 
+msgid "Distance"
+msgstr "Distance"
+
 msgid "Distributed by XTM One"
 msgstr "Distributed by XTM One"
 
@@ -6659,6 +6670,9 @@ msgstr "Identity"
 
 msgid "Identity security posture management"
 msgstr "Identity security posture management"
+
+msgid "If this asset stops"
+msgstr "If this asset stops"
 
 msgid "impact"
 msgstr "impact"
@@ -8650,6 +8664,9 @@ msgstr "No relevant threats found"
 msgid "No relevant threats identified yet."
 msgstr "No relevant threats identified yet."
 
+msgid "No requirement covers this asset or the assets depending on it."
+msgstr "No requirement covers this asset or the assets depending on it."
+
 msgid "No requirement matches the search."
 msgstr "No requirement matches the search."
 
@@ -9780,6 +9797,9 @@ msgstr "Overview"
 msgctxt "remediation pace dashboard group"
 msgid "Overview"
 msgstr "Overview"
+
+msgid "Owed to {interestedParty}"
+msgstr "Owed to {interestedParty}"
 
 msgid "Own funds and payment authority"
 msgstr "Own funds and payment authority"
@@ -14892,6 +14912,9 @@ msgstr "weak"
 
 msgid "Weak"
 msgstr "Weak"
+
+msgid "Weakest link"
+msgstr "Weakest link"
 
 msgid "weakest path"
 msgstr "weakest path"

@@ -140,6 +140,10 @@ msgstr "{0, plural, one {# type d'actif sans réponse} other {# types d'actif sa
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# ligne} other {# lignes}}"
 
+#. placeholder {0}: row.original.distance
+msgid "{0, plural, one {# link} other {# links}}"
+msgstr "{0, plural, one {# lien} other {# liens}}"
+
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# linked primary asset} other {# linked primary assets}}"
 msgstr "{0, plural, one {# actif primaire lié} other {# actifs primaires liés}}"
@@ -175,6 +179,10 @@ msgstr "{0, plural, one {# changement en attente} other {# changements en attent
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
 msgstr "{0, plural, one {# actif primaire · les liés en premier} other {# actifs primaires · les liés en premier}}"
+
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
+msgstr "{0, plural, one {# actif primaire dépend de celui-ci, directement ou par d'autres.} other {# actifs primaires dépendent de celui-ci, directement ou par d'autres.}}"
 
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -5056,6 +5064,9 @@ msgstr "Désactivé"
 msgid "Discard"
 msgstr "Abandonner"
 
+msgid "Distance"
+msgstr "Distance"
+
 msgid "Distributed by XTM One"
 msgstr "Distribuée par XTM One"
 
@@ -6659,6 +6670,9 @@ msgstr "Identité"
 
 msgid "Identity security posture management"
 msgstr "Gestion de la posture de sécurité des identités"
+
+msgid "If this asset stops"
+msgstr "Si cet actif s'arrête"
 
 msgid "impact"
 msgstr "impact"
@@ -8650,6 +8664,9 @@ msgstr "Aucune menace pertinente trouvée"
 msgid "No relevant threats identified yet."
 msgstr "Aucune menace pertinente identifiée pour le moment."
 
+msgid "No requirement covers this asset or the assets depending on it."
+msgstr "Aucune exigence ne couvre cet actif ni les actifs qui en dépendent."
+
 msgid "No requirement matches the search."
 msgstr "Aucune exigence ne correspond à la recherche."
 
@@ -9780,6 +9797,9 @@ msgstr "Aperçu"
 msgctxt "remediation pace dashboard group"
 msgid "Overview"
 msgstr "Vue d'ensemble"
+
+msgid "Owed to {interestedParty}"
+msgstr "Envers {interestedParty}"
 
 msgid "Own funds and payment authority"
 msgstr "Fonds propres et pouvoir de paiement"
@@ -14892,6 +14912,9 @@ msgstr "faible"
 
 msgid "Weak"
 msgstr "Faible"
+
+msgid "Weakest link"
+msgstr "Lien le plus faible"
 
 msgid "weakest path"
 msgstr "chemin le plus faible"

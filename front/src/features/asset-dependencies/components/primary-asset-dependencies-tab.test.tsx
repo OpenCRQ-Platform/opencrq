@@ -19,6 +19,10 @@ vi.mock('./dependency-graph-card', () => ({
   DependencyGraphCard: () => <div data-testid="graph-card" />,
 }));
 
+vi.mock('./downstream-impact-card', () => ({
+  DownstreamImpactCard: () => null,
+}));
+
 vi.mock('./manage-dependencies-drawer', () => ({
   ManagePrimaryAssetDependenciesDrawer: () => null,
 }));
@@ -41,7 +45,7 @@ afterEach(() => {
 });
 
 const renderWith = (answer: typeof FAILED | typeof NEVER, primaryLinksAnswer: typeof FAILED | typeof NEVER = NEVER) => {
-  renderWithTrpc(<PrimaryAssetDependenciesTab primaryAssetId="00000000-0000-0000-0000-0000000000a1" primaryAssetName="Ledger" />, {
+  renderWithTrpc(<PrimaryAssetDependenciesTab primaryAssetId="00000000-0000-0000-0000-0000000000a1" primaryAssetName="Ledger" organizationId="00000000-0000-0000-0000-0000000000e1" />, {
     answers: {
       'assetDependencies.getPrimaryAssetDependencyGraph': answer,
       'assetDependencies.getPrimaryToPrimaryLinkGraph': primaryLinksAnswer,

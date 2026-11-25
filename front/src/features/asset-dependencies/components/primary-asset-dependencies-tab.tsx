@@ -13,6 +13,7 @@ import { useTRPC } from '../../../lib';
 import { anchorColumns, buildDependencyGraph, keepDirection } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
+import { DownstreamImpactCard } from './downstream-impact-card';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { PrimaryToPrimaryLinksCard } from './primary-to-primary-links-card';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -20,11 +21,13 @@ import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
 interface PrimaryAssetDependenciesTabProps {
   primaryAssetId: string,
   primaryAssetName: string,
+  organizationId: string,
 }
 
 export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependenciesTabProps> = ({
   primaryAssetId,
   primaryAssetName,
+  organizationId,
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
@@ -83,6 +86,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <>
           <SupportToPrimaryLinksCard primaryAssetId={primaryAssetId} assetName={primaryAssetName} />
           <PrimaryToPrimaryLinksCard primaryAssetId={primaryAssetId} />
+          <DownstreamImpactCard primaryAssetId={primaryAssetId} organizationId={organizationId} />
         </>
       )}
       {view === 'graph' && (isError || isPrimaryLinkGraphError) && (
