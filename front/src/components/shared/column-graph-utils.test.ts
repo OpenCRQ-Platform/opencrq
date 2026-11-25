@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLitBeside, neighbourIndex, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import { isLitBeside, nearestNodeAt, neighbourIndex, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 
 describe('spreadPeersOnce', () => {
   it('pushes two nodes of one row apart, symmetrically', () => {
@@ -103,5 +103,20 @@ describe('placeCard', () => {
   it('rises to stay inside the canvas near its bottom, never above its top', () => {
     expect(placeCard({ x: 100, y: 380 }, canvas, card, 16).top).toBe(280);
     expect(placeCard({ x: 100, y: 380 }, canvas, { ...card, height: 500 }, 16).top).toBe(0);
+  });
+});
+
+describe('nearestNodeAt', () => {
+  const reach = (): number => 10;
+
+  it('takes a point in the corner of a node\'s square as the node', () => {
+    expect(nearestNodeAt([{ id: 'a', x: 0, y: 0 }], { x: 11, y: 11 }, reach)?.id).toBe('a');
+  });
+
+  it('picks the nearest of two nodes under the point, and none past their squares', () => {
+    const nodes = [{ id: 'far', x: 0, y: 0 }, { id: 'near', x: 15, y: 0 }];
+
+    expect(nearestNodeAt(nodes, { x: 10, y: 0 }, reach)?.id).toBe('near');
+    expect(nearestNodeAt(nodes, { x: 0, y: 13 }, reach)).toBeUndefined();
   });
 });

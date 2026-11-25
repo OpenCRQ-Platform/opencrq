@@ -11,7 +11,7 @@ import type { Footprint, Home } from './column-graph-forces';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { collideForce, homeForce, letGo } from './column-graph-forces';
 import { MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
-import { pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { GapIcon } from '../ui/gap-icon';
 import { setGraphLeftToRight, useGraphLeftToRight } from './graph-left-to-right';
 
@@ -995,9 +995,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const bounds = container.getBoundingClientRect();
     const point = graph.screen2GraphCoords(clientX - bounds.left, clientY - bounds.top);
-    const node = graphData.nodes.find(
-      (candidate) => Math.hypot((candidate.x ?? 0) - point.x, (candidate.y ?? 0) - point.y) <= nodeReach(candidate) + 2,
-    );
+    const node = nearestNodeAt(graphData.nodes, point, nodeReach);
     if (node !== undefined) {
       return { kind: 'node', node };
     }

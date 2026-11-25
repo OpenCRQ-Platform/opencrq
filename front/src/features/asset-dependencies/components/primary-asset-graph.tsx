@@ -16,7 +16,7 @@ import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
-import { boxesClearOfEachOther, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { boxesClearOf, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   GLYPH_SIZE,
@@ -471,7 +471,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
 
   /**
    * The resource types are named on the links of the selection only: written on every line of a
-   * graph this size, they would cover it. A pill touching one already placed is left out.
+   * graph this size, they would cover it. A pill touching one already placed or a node is left out,
+   * the selected link's excepted.
    */
   const paintPills = (
     ctx: CanvasRenderingContext2D,
@@ -501,10 +502,15 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       pills.push({ linkId: edge.id, box, text, selected: selectedEdge?.id === edge.id });
     }
     const margin = (PILL_GAP_PX / 2) * screenPx;
-    const placed = boxesClearOfEachOther(pills.map((pill) => ({
-      pill,
-      box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
-    }))).map(({ pill }) => pill);
+    const squares = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) }));
+    const placed = boxesClearOf(
+      pills.map((pill) => ({
+        pill,
+        box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
+      })),
+      squares,
+      ({ pill }) => pill.selected,
+    ).map(({ pill }) => pill);
 
     for (const { box, text, selected } of placed) {
       ctx.save();

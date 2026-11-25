@@ -102,3 +102,20 @@ export const placeCard = (
   left: pointer.x + offset + card.width > canvas.width ? Math.max(0, pointer.x - offset - card.width) : pointer.x + offset,
   top: Math.max(0, Math.min(pointer.y + offset, canvas.height - card.height)),
 });
+
+/**
+ * The node under `point`, the nearest when several are: within the square of its reach, so a click
+ * on a node's corner lands on the node rather than on a pill or a link painted over it.
+ */
+export const nearestNodeAt = <T extends PositionedNode>(nodes: ReadonlyArray<T>, point: { x: number, y: number }, reach: (node: T) => number): T | undefined => {
+  let nearest: { node: T, distance: number } | undefined;
+  for (const node of nodes) {
+    const dx = Math.abs((node.x ?? 0) - point.x);
+    const dy = Math.abs((node.y ?? 0) - point.y);
+    const distance = Math.hypot(dx, dy);
+    if (Math.max(dx, dy) <= reach(node) + 2 && (nearest === undefined || distance < nearest.distance)) {
+      nearest = { node, distance };
+    }
+  }
+  return nearest?.node;
+};
