@@ -3544,10 +3544,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         leading={toolbarLeading}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
-        searchSlot={(collapsed) => (
+        searchSlot={(collapsed, onEngagedChange) => (
           <ColumnGraphSearch
             ref={searchRef}
             collapsed={collapsed}
+            onEngagedChange={onEngagedChange}
             candidates={searchCandidates}
             onSelect={searchSelect}
             onLocate={searchLocate}

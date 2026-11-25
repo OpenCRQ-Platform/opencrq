@@ -216,8 +216,11 @@ interface ColumnGraphToolbarProps {
   counters?: ReadonlyArray<ToolbarCounter>,
   /** After the groups, behind a Filters button. */
   filters?: ColumnGraphFilters,
-  /** On the right: given whether the toolbar has no room for the field, which then stands as an icon. */
-  searchSlot?: (collapsed: boolean) => ReactNode,
+  /**
+   * On the right: given whether the toolbar has no room for the field, which then stands as an icon,
+   * and the callback the field reports through whether it holds focus or text, which keeps it a field.
+   */
+  searchSlot?: (collapsed: boolean, onEngagedChange: (engaged: boolean) => void) => ReactNode,
   rootRef: RefObject<HTMLDivElement | null>,
   onPointerEnter: () => void,
   onPointerLeave: () => void,
@@ -233,6 +236,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const [pinnedWidth, setPinnedWidth] = useState(0);
+  const [searchEngaged, setSearchEngaged] = useState(false);
   const roving = useRovingToolbar(rowRef, 'horizontal');
 
   const measure = (): void => {
@@ -259,7 +263,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
   }, []);
 
   const roomBeforeSearch = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
-  const searchMode = searchSlot === undefined ? null : planToolbarSearch(actions, roomBeforeSearch);
+  const searchMode = searchSlot === undefined ? null : (searchEngaged ? 'field' : planToolbarSearch(actions, roomBeforeSearch));
   const searchWidth = searchMode === 'field' ? TOOLBAR_SEARCH_FIELD_WIDTH : (searchMode === 'icon' ? ICON_WIDTH_PX : 0);
   const plan = planToolbarOverflow(actions, roomBeforeSearch - searchWidth);
   const overflowed = actions.filter((action) => !plan.shown.has(action.id));
@@ -317,7 +321,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
             </div>
           )}
           <span className="min-w-0 flex-1" />
-          {searchSlot !== undefined && searchSlot(searchMode === 'icon')}
+          {searchSlot !== undefined && searchSlot(searchMode === 'icon', setSearchEngaged)}
           {overflowed.length > 0 && <MoreActions actions={overflowed} />}
         </TooltipHintProvider>
       </div>

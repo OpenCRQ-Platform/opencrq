@@ -106,21 +106,19 @@ describe('planToolbarOverflow', () => {
 });
 
 describe('planToolbarSearch', () => {
-  const everything = 4 * 40 + 3 * 20;
+  const withViews = [candidate('view:a', 'layout', 95, true), candidate('view:b', 'layout', 95, true), ...CANDIDATES];
+  const viewsWidth = 2 * 40 + 20;
 
   it('is a field while the toolbar is not measured', () => {
     expect(planToolbarSearch(CANDIDATES, Number.POSITIVE_INFINITY, METRICS)).toBe('field');
   });
 
-  it('is a field when it costs no action its room', () => {
-    expect(planToolbarSearch(CANDIDATES, everything + TOOLBAR_SEARCH_FIELD_WIDTH, METRICS)).toBe('field');
+  it('is a field over every action that can leave the toolbar', () => {
+    expect(planToolbarSearch(withViews, viewsWidth + TOOLBAR_SEARCH_FIELD_WIDTH, METRICS)).toBe('field');
+    expect(planToolbarSearch(CANDIDATES, TOOLBAR_SEARCH_FIELD_WIDTH, METRICS)).toBe('field');
   });
 
-  it('is an icon when the field would push an action to More actions that the icon keeps', () => {
-    expect(planToolbarSearch(CANDIDATES, everything + 40, METRICS)).toBe('icon');
-  });
-
-  it('is a field when even the icon alone keeps nothing more', () => {
-    expect(planToolbarSearch(CANDIDATES, 0, METRICS)).toBe('field');
+  it('is an icon where the pinned actions and the field do not fit together', () => {
+    expect(planToolbarSearch(withViews, viewsWidth + TOOLBAR_SEARCH_FIELD_WIDTH - 1, METRICS)).toBe('icon');
   });
 });

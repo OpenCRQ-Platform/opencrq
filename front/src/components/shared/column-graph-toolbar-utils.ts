@@ -91,8 +91,9 @@ export const planToolbarOverflow = (
 };
 
 /**
- * Whether the search is a field or an icon button that opens it. The field is kept as long as it
- * costs no action its room: where the icon alone would keep more of them in the toolbar, it gives way.
+ * Whether the search is a field or an icon button that opens it. The field outranks every action that
+ * can leave the toolbar: only the pinned ones, which never leave it, are paid for before it, so it gives
+ * way to an icon only where the pinned actions and the field together do not fit.
  */
 export const planToolbarSearch = (
   candidates: ReadonlyArray<ToolbarCandidate>,
@@ -102,7 +103,11 @@ export const planToolbarSearch = (
   if (!Number.isFinite(room)) {
     return 'field';
   }
-  const keptWithIcon = planToolbarOverflow(candidates, room - metrics.action, metrics).shown.size;
-  const keptWithField = planToolbarOverflow(candidates, room - TOOLBAR_SEARCH_FIELD_WIDTH, metrics).shown.size;
-  return keptWithField >= keptWithIcon ? 'field' : 'icon';
+  const openGroups = new Set<string>();
+  let pinnedWidth = 0;
+  for (const candidate of candidates.filter((other) => other.pinned === true)) {
+    pinnedWidth += metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
+    openGroups.add(candidate.group);
+  }
+  return pinnedWidth + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
 };

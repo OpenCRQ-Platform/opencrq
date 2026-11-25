@@ -22,7 +22,7 @@ const CANDIDATES: Array<SearchCandidate> = [
 ];
 
 const setup = (overrides: { collapsed?: boolean, holds?: boolean } = {}) => {
-  const handlers = { onSelect: vi.fn(), onLocate: vi.fn(), onClear: vi.fn() };
+  const handlers = { onSelect: vi.fn(), onLocate: vi.fn(), onClear: vi.fn(), onEngagedChange: vi.fn() };
   render(
     <TooltipHintProvider>
       <ColumnGraphSearch
@@ -78,11 +78,31 @@ describe('ColumnGraphSearch', () => {
     expect(onSelect.mock.calls).toEqual([[['a']], [['b']]]);
   });
 
-  it('says no node matches when nothing does', () => {
-    const { onSelect } = setup();
+  it('says no node matches when nothing does, and lets go of the selection of the search before', () => {
+    const { onSelect, onClear } = setup();
     fireEvent.keyDown(type('zzz'), { key: 'Enter' });
     expect(screen.getByRole('status').textContent).toBe('No node matches');
     expect(onSelect).not.toHaveBeenCalled();
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves the camera to a single match as it does for several', () => {
+    const { onSelect, onLocate } = setup();
+    fireEvent.keyDown(type('paie'), { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledWith(['a']);
+    expect(onLocate).toHaveBeenCalledWith('a');
+  });
+
+  it('reports that it is engaged while it holds focus or text, and not once it holds neither', () => {
+    const { onEngagedChange } = setup();
+    const input = screen.getByRole('searchbox');
+    fireEvent.focus(input);
+    expect(onEngagedChange).toHaveBeenLastCalledWith(true);
+    type('paie');
+    fireEvent.blur(input);
+    expect(onEngagedChange).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onEngagedChange).toHaveBeenLastCalledWith(false);
   });
 
   it('says where a match is when it is hidden', () => {
