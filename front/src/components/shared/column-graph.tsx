@@ -1546,7 +1546,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * can pin a node where this window cannot show it. The saved places are left as they are.
    */
   const arrangementKey = arrangement?.key;
-  const drawingKey = arrangementKey ?? viewKey ?? '';
+  // The node set is part of the drawing: a layer toggled on keeps the same keys but hands the view a new drawing to check.
+  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}`;
   const checkedDrawingRef = useRef<string | undefined>(undefined);
   const frameUnseenRef = useRef<() => void>(() => undefined);
   useEffect(() => {
