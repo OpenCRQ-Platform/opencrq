@@ -6,7 +6,7 @@ import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table';
-import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -18,6 +18,8 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
+import { getLinkRoleLabel } from '../link-role-labels';
+import { formatList } from '../../../utils/format-list';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { StrengthChip } from './primary-asset-graph-card';
@@ -31,6 +33,8 @@ interface DownstreamImpactCardProps {
   organizationId: string,
   /** On a supporting asset, the primary assets of this risk scope it supports. */
   directPrimaryAssetIds?: ReadonlyArray<string>,
+  /** The roles of those links, which carry no strength: they stand in the weakest link's column. */
+  directRoles?: ReadonlyMap<string, ReadonlyArray<SupportToPrimaryLinkRole>>,
   /** Set when a supporting asset reaches several risk scopes, one card each. */
   title?: string,
 }
@@ -41,7 +45,7 @@ type HitRow = DownstreamHit & { id: string, name: string, trail: string };
 const SHOWN_BY_DEFAULT: Array<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
-export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, title: givenTitle }) => {
+export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
@@ -70,26 +74,27 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     ? requirementsAtStake(chain.model, assetId)
     : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds);
 
+  // Sized for an 800 px window, which the table widens in proportion on a wider one.
   const columns: Array<ColumnDefWithOptionsHeader<HitRow, unknown>> = [
     {
       id: 'asset',
       header: t`Primary asset`,
       accessorFn: (row) => row.name,
-      size: 260,
+      size: 190,
       cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
     },
     {
       id: 'distance',
       header: t`Distance`,
       accessorFn: (row) => row.distance,
-      size: 90,
+      size: 80,
       cell: ({ row }): ReactElement => <span>{plural(row.original.distance, { one: '# link', other: '# links' })}</span>,
     },
     {
       id: 'path',
       header: t`Through`,
       accessorFn: (row) => row.trail,
-      size: 380,
+      size: 180,
       enableSorting: false,
       cell: ({ row }): ReactElement => (row.original.distance === 1
         ? <span className="text-default-secondary">{t`Direct`}</span>
@@ -104,8 +109,14 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       id: 'weakest',
       header: t`Weakest link`,
       accessorFn: (row) => (row.weakest === null ? -1 : STRENGTH_ORDER[row.weakest]),
-      size: 120,
-      cell: ({ row }): ReactElement => (row.original.weakest === null ? <EmptyValue /> : <span>{getLinkStrengthLabel(row.original.weakest)}</span>),
+      size: 110,
+      cell: ({ row }): ReactElement => {
+        if (row.original.weakest !== null) {
+          return <span>{getLinkStrengthLabel(row.original.weakest)}</span>;
+        }
+        const roles = directRoles?.get(row.original.assetId) ?? [];
+        return roles.length === 0 ? <EmptyValue /> : <span title={t`A supporting asset's link has a role, not a strength`}>{formatList(roles.map(getLinkRoleLabel))}</span>;
+      },
     },
   ];
 

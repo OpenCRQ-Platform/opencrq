@@ -13,6 +13,7 @@ export const SupportingAssetImpactCards: FunctionComponent<SupportingAssetImpact
   const trpc = useTRPC();
   const { data: links } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions({ supportingAssetId }));
   const scopes = new Map<string, { name: string, primaryAssetIds: Array<string> }>();
+  const directRoles = new Map((links ?? []).map((link) => [link.primaryAssetId, link.roles]));
   for (const link of links ?? []) {
     if (link.organizationId === null) {
       continue;
@@ -29,6 +30,7 @@ export const SupportingAssetImpactCards: FunctionComponent<SupportingAssetImpact
       assetId={supportingAssetId}
       organizationId={organizationId}
       directPrimaryAssetIds={primaryAssetIds}
+      directRoles={directRoles}
       title={scopes.size > 1 ? t`If this asset stops, in ${name}` : undefined}
     />
   ));

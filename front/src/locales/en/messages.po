@@ -2034,6 +2034,9 @@ msgstr "A supporting asset is what a scenario is measured over: its exposure and
 msgid "A supporting asset matches when it meets every condition set here."
 msgstr "A supporting asset matches when it meets every condition set here."
 
+msgid "A supporting asset's link has a role, not a strength"
+msgstr "A supporting asset's link has a role, not a strength"
+
 msgid "A tag “{targetName}” already exists. Merge “{name}” into “{targetName}”?"
 msgstr "A tag “{targetName}” already exists. Merge “{name}” into “{targetName}”?"
 
