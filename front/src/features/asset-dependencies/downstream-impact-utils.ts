@@ -45,11 +45,21 @@ export const downstreamImpact = (
   links: ReadonlyArray<PrimaryGraphLink>,
   assetId: string,
   directIds?: ReadonlyArray<string>,
-): Array<DownstreamHit> => {
+): Array<DownstreamHit> => walkDownstream(dependentsIndex(links), assetId, directIds);
+
+const dependentsIndex = (links: ReadonlyArray<PrimaryGraphLink>): Map<string, Array<PrimaryGraphLink>> => {
   const dependentsOf = new Map<string, Array<PrimaryGraphLink>>();
   for (const link of links) {
     dependentsOf.set(link.providerAssetId, [...(dependentsOf.get(link.providerAssetId) ?? []), link]);
   }
+  return dependentsOf;
+};
+
+const walkDownstream = (
+  dependentsOf: ReadonlyMap<string, ReadonlyArray<PrimaryGraphLink>>,
+  assetId: string,
+  directIds?: ReadonlyArray<string>,
+): Array<DownstreamHit> => {
   const start: DownstreamHit = { assetId, distance: 0, path: [assetId], weakest: null };
   const direct = (directIds ?? []).map((id): DownstreamHit => ({ assetId: id, distance: 1, path: [assetId, id], weakest: null }));
   const hits = new Map<string, DownstreamHit>([[assetId, start], ...direct.map((hit): [string, DownstreamHit] => [hit.assetId, hit])]);
@@ -76,6 +86,22 @@ export const downstreamImpact = (
   }
   hits.delete(assetId);
   return [...hits.values()];
+};
+
+export interface OutageReachCount {
+  /** Every primary asset its outage stops, loops included. */
+  count: number,
+  /** Those it stops through Critical or Important links alone. */
+  strong: number,
+}
+
+/** What an outage of each of `assetIds` stops, read by the walk of the outage card, the links indexed once for all of them. */
+export const outageReachCounts = (links: ReadonlyArray<PrimaryGraphLink>, assetIds: ReadonlyArray<string>): Map<string, OutageReachCount> => {
+  const dependentsOf = dependentsIndex(links);
+  return new Map(assetIds.map((assetId) => {
+    const hits = walkDownstream(dependentsOf, assetId);
+    return [assetId, { count: hits.length, strong: hits.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length }];
+  }));
 };
 
 /** Every asset one of the start paths' last assets depends on, at any distance, each with the path leading to it. */

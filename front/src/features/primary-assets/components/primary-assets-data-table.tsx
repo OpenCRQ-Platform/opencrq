@@ -16,6 +16,8 @@ import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-d
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { BadgeGroup } from '../../../components/ui/badge-group';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { InfoTooltip } from '../../../components/shared/info-tooltip';
+import { outageReachCounts } from '../../asset-dependencies/downstream-impact-utils';
 import { DataPageToolbar } from '../../../components/ui/data-page-toolbar';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -83,6 +85,8 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
   const { view, setView } = usePersistedView<'list' | 'graph'>('primaryAssets', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
+  const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
+  const outageReach = links === undefined ? undefined : outageReachCounts(links, (data ?? []).map((asset) => asset.id));
   const functionOptions = data === undefined ? undefined : businessFunctionSuggestions(data);
   const businessFunction = resolveBusinessFunctionFilter(filters.businessFunction, functionOptions);
   const rows = filterByNativeFields(filterPrimaryAssets(data ?? [], filters.search), { businessFunction, level: filters.level });
@@ -142,6 +146,31 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
       cell: ({ row }): ReactElement => {
         const level = overallSecurityNeed(row.original);
         return level === null ? <EmptyValue /> : <SecurityNeedChip level={level} />;
+      },
+    },
+    {
+      id: 'outageReach',
+      accessorFn: (row) => outageReach?.get(row.id)?.count,
+      sortUndefined: 'last',
+      header: (): ReactElement => (
+        <span className="flex items-center gap-1.5">
+          {t`If it stops`}
+          <InfoTooltip label={t`About what stops`}>
+            <Trans>
+              The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through
+              Critical or Important links alone. A high count marks a point of failure.
+            </Trans>
+          </InfoTooltip>
+        </span>
+      ),
+      size: 140,
+      cell: ({ row }): ReactElement => {
+        const reach = outageReach?.get(row.original.id);
+        if (reach === undefined) {
+          return <EmptyValue />;
+        }
+        const { count, strong } = reach;
+        return <span className="tabular-nums">{t`${count} (${strong} critical)`}</span>;
       },
     },
     {

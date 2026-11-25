@@ -669,6 +669,9 @@ msgstr "{count} ({share})"
 msgid "{count} ({sharePercent}%)"
 msgstr "{count} ({sharePercent}%)"
 
+msgid "{count} ({strong} critical)"
+msgstr "{count} ({strong} critical)"
+
 msgid "{count} items"
 msgstr "{count} items"
 
@@ -2180,6 +2183,9 @@ msgstr "About this schedule"
 
 msgid "About this source"
 msgstr "About this source"
+
+msgid "About what stops"
+msgstr "About what stops"
 
 msgid "Absorbed an ask"
 msgstr "Absorbed an ask"
@@ -13592,6 +13598,9 @@ msgstr "The practice is performed ad hoc and depends on individuals."
 
 msgid "The practice is repeated in places and partly documented."
 msgstr "The practice is repeated in places and partly documented."
+
+msgid "The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through Critical or Important links alone. A high count marks a point of failure."
+msgstr "The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through Critical or Important links alone. A high count marks a point of failure."
 
 msgid "The probability of at least one loss event in the year, across the scope's scenarios."
 msgstr "The probability of at least one loss event in the year, across the scope's scenarios."

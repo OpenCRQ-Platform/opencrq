@@ -669,6 +669,9 @@ msgstr "{count} ({share})"
 msgid "{count} ({sharePercent}%)"
 msgstr "{count} ({sharePercent} %)"
 
+msgid "{count} ({strong} critical)"
+msgstr "{count} ({strong} critiques)"
+
 msgid "{count} items"
 msgstr "{count} éléments"
 
@@ -2180,6 +2183,9 @@ msgstr "À propos de cette planification"
 
 msgid "About this source"
 msgstr "À propos de cette source"
+
+msgid "About what stops"
+msgstr "À propos de ce qui s'arrête"
 
 msgid "Absorbed an ask"
 msgstr "A absorbé une demande"
@@ -13592,6 +13598,9 @@ msgstr "La pratique est mise en œuvre au cas par cas et dépend des personnes."
 
 msgid "The practice is repeated in places and partly documented."
 msgstr "La pratique est reproduite par endroits et en partie documentée."
+
+msgid "The primary assets that stop with this one, at any distance, loops included, and in brackets those it stops through Critical or Important links alone. A high count marks a point of failure."
+msgstr "Les actifs primaires qui s'arrêtent avec celui-ci, à toute distance, boucles comprises, et entre parenthèses ceux qu'il arrête par des liens critiques ou importants seulement. Un compte élevé signale un point de défaillance."
 
 msgid "The probability of at least one loss event in the year, across the scope's scenarios."
 msgstr "La probabilité d'au moins un événement de perte dans l'année, sur l'ensemble des scénarios du périmètre."
