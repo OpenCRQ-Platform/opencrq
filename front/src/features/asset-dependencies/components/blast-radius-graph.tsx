@@ -79,9 +79,17 @@ interface BlastRadiusLink {
   strength: PrimaryToPrimaryLinkStrength | null,
 }
 
+/** A failing asset as drawn: its own ink, which the dots of the assets it reaches repeat. */
+export interface DrawnSource {
+  id: string,
+  name: string,
+  color: string,
+}
+
 interface BlastRadiusGraphProps {
-  centreId: string,
-  centreName: string,
+  /** The layout's root: the failing asset itself, or a point no node stands on when several fail. */
+  rootId: string,
+  sources: ReadonlyArray<DrawnSource>,
   hits: ReadonlyArray<BlastRadiusHit>,
   layout: RadialLayout,
   names: ReadonlyMap<string, string>,
@@ -119,8 +127,8 @@ const focusedIds = (hits: ReadonlyArray<BlastRadiusHit>, id: string | null): Set
 };
 
 export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
-  centreId,
-  centreName,
+  rootId,
+  sources,
   hits,
   layout,
   names,
@@ -147,8 +155,23 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
   const levelInk = (level: SecurityNeedLevel | null): string => readCanvasColor(overallLevelColorProperty(level), '#7a7c85');
 
+  const sourceById = new Map(sources.map((source) => [source.id, source]));
+  const sourceNames = sources.map((source) => source.name).join(', ');
+  const isMulti = sources.length > 1;
   const nodes: Array<BlastRadiusNode> = [
-    { id: centreId, level: 0, pinnedX: 0, pinnedY: 0, name: centreName, overallLevel: levels.get(centreId) ?? null, angle: 0, hit: null },
+    ...sources.map((source): BlastRadiusNode => {
+      const placement = layout.placements.get(source.id);
+      return {
+        id: source.id,
+        level: 0,
+        pinnedX: placement?.x ?? 0,
+        pinnedY: placement?.y ?? 0,
+        name: source.name,
+        overallLevel: levels.get(source.id) ?? null,
+        angle: placement?.angle ?? 0,
+        hit: null,
+      };
+    }),
     ...hits.map((hit): BlastRadiusNode => {
       const placement = layout.placements.get(hit.assetId);
       return {
@@ -167,14 +190,14 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   const links: Array<BlastRadiusLink> = hits.map((hit) => ({ id: `${hit.parentId}>${hit.assetId}`, source: hit.parentId, target: hit.assetId, strength: hit.linkStrength }));
 
   const signature = [
-    centreId,
-    ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.loopPath != null}`),
+    rootId,
+    ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.loopPath != null}:${node.hit?.reachedBy.join('+') ?? ''}`),
   ].join('|');
   const ringLabels = layout.radii.map((_, ring) => plural(ring, { one: '# link', other: '# links' }));
 
   /** The zoom the last frame was painted at, which the hit test reads for nodes drawn larger than their graph size. */
   const scaleRef = useRef(1);
-  const reachOf = (node: Pick<BlastRadiusNode, 'id'>): number => (node.id === centreId
+  const reachOf = (node: Pick<BlastRadiusNode, 'id'>): number => (sourceById.has(node.id)
     ? Math.max(CENTRE_HALF_SIZE, MIN_CENTRE_HALF_PX / scaleRef.current)
     : Math.max(HALF_SIZE, MIN_HALF_PX / scaleRef.current));
 
@@ -283,17 +306,17 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
-    const isCentre = node.id === centreId;
+    const isCentre = sourceById.has(node.id);
     const half = reachOf(node);
     const sizeScale = half / (isCentre ? CENTRE_HALF_SIZE : HALF_SIZE);
     const focus = focusOf(hoveredNodeId);
-    const ink = isCentre ? palette.failing : levelInk(node.overallLevel);
+    const ink = isCentre ? (isMulti ? sourceById.get(node.id)?.color ?? palette.failing : palette.failing) : levelInk(node.overallLevel);
     const hit = node.hit;
     ctx.save();
     ctx.globalAlpha = (focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1)
       * (hit === null ? 1 : WEAKEST_ALPHA[strengthKey(hit.weakest)] * (hit.isContext ? CONTEXT_ALPHA : 1));
     if (isCentre) {
-      paintHalo(ctx, x, y, half, CORNER + 3, { color: palette.failing, alpha: HALO_ALPHA[effectiveTheme] });
+      paintHalo(ctx, x, y, half, CORNER + 3, { color: ink, alpha: HALO_ALPHA[effectiveTheme] });
     } else if (node.id === selectedId) {
       paintHalo(ctx, x, y, half, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
@@ -317,6 +340,23 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     if (hit !== null && hit.loopPath !== null) {
       paintLoopMark(ctx, x, y, half, sizeScale);
     }
+    if (isMulti && hit !== null && hit.reachedBy.length > 0) {
+      if (hit.reachedBy.length === sources.length) {
+        ctx.beginPath();
+        ctx.roundRect(x - half - 4 * sizeScale, y - half - 4 * sizeScale, (half + 4 * sizeScale) * 2, (half + 4 * sizeScale) * 2, CORNER + 4 * sizeScale);
+        ctx.lineWidth = 2 * sizeScale;
+        ctx.strokeStyle = palette.label;
+        ctx.stroke();
+      }
+      const dot = 3.5 * sizeScale;
+      const step = dot * 2.6;
+      hit.reachedBy.forEach((sourceId, index) => {
+        ctx.beginPath();
+        ctx.arc(x - ((hit.reachedBy.length - 1) * step) / 2 + index * step, y + half + dot * 2, dot, 0, Math.PI * 2);
+        ctx.fillStyle = sourceById.get(sourceId)?.color ?? palette.failing;
+        ctx.fill();
+      });
+    }
     ctx.restore();
   };
 
@@ -330,7 +370,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const focus = focusOf(view.hoveredNodeId);
     const strongFirst = (node: BlastRadiusNode): number => (node.hit === null ? 5 : node.hit.weakest === null ? 4 : { critical: 3, important: 2, minor: 1, unknown: 0 }[node.hit.weakest]);
     const priority = (node: BlastRadiusNode): number => {
-      if (node.id === centreId) {
+      if (sourceById.has(node.id)) {
         return -3;
       }
       if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId) {
@@ -347,7 +387,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     for (const node of ordered) {
       const x = node.x ?? 0;
       const y = node.y ?? 0;
-      const isCentre = node.id === centreId;
+      const isCentre = sourceById.has(node.id);
       const emphasised = isCentre || node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
       // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
       ctx.font = `${emphasised ? 600 : 500} ${LABEL_TEXT * unit}px sans-serif`;
@@ -355,7 +395,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const width = ctx.measureText(name).width;
       const textHeight = LABEL_TEXT * unit;
       const rightward = Math.cos(node.angle) >= 0;
-      const box: Box = isCentre
+      const box: Box = isCentre && !isMulti
         ? { x, y: y + reachOf(node) + LABEL_GAP + textHeight / 2, halfWidth: width / 2, halfHeight: textHeight / 2 }
         : {
           x: rightward ? x + reachOf(node) + LABEL_GAP + width / 2 : x - reachOf(node) - LABEL_GAP - width / 2,
@@ -376,7 +416,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         ctx.fillStyle = palette.surface;
         ctx.fill();
       }
-      ctx.fillStyle = isCentre ? palette.failing : palette.label;
+      ctx.fillStyle = isCentre ? (sourceById.get(node.id)?.color ?? palette.failing) : palette.label;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(name, box.x, box.y);
@@ -396,7 +436,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const weakest = strength === null ? t`Direct support` : t`Weakest link: ${strength}`;
     const lines = [name, [distance, weakest, level].join(' · ')];
     if (hit.loopPath !== null) {
-      lines.push(t`${centreName} also needs it: a loop`);
+      lines.push(t`A failing asset also needs it: a loop`);
+    }
+    if (isMulti && hit.reachedBy.length > 0) {
+      const who = hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ');
+      lines.push(t`Falls if any of these fails: ${who}`);
     }
     if (hit.isContext) {
       lines.push(t`Under the threshold, drawn for what hangs from it`);
@@ -422,11 +466,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
-      markedNodeId={centreId}
+      markedNodeId={sources[0]?.id}
       centreOnMarkedLabel={t`Centre on the failing asset`}
       minZoom={LOWEST_ZOOM}
       controlsInset={CONTROLS_INSET}
-      accessibleLabel={t`Blast radius of ${centreName}`}
+      accessibleLabel={t`Blast radius of ${sourceNames}`}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>
           <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)}>

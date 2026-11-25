@@ -16,6 +16,8 @@ export interface BlastRadiusHit extends FlaggedHit {
   linkStrength: PrimaryToPrimaryLinkStrength | null,
   /** Under the threshold, drawn only because an asset kept hangs from it. */
   isContext: boolean,
+  /** The failing assets whose outage reaches this one within the threshold. */
+  reachedBy: Array<string>,
 }
 
 export interface BlastRadius {
@@ -68,9 +70,49 @@ export const blastRadius = (
       parentId,
       linkStrength: strongest.get(`${parentId}\u0000${hit.assetId}`) ?? null,
       isContext: !keptIds.has(hit.assetId),
+      reachedBy: keptIds.has(hit.assetId) ? [centreId] : [],
     };
   });
   return { hits: drawn, hiddenCount: hits.length - keptIds.size };
+};
+
+/** A failing asset: a primary asset, or a supporting asset starting from the primary assets it supports. */
+export interface FailingAsset {
+  id: string,
+  directIds?: ReadonlyArray<string>,
+}
+
+const isCloser = (candidate: BlastRadiusHit, current: BlastRadiusHit): boolean =>
+  candidate.distance !== current.distance
+    ? candidate.distance < current.distance
+    : candidate.isContext !== current.isContext
+      ? !candidate.isContext
+      : strengthRank(candidate.weakest) > strengthRank(current.weakest);
+
+/**
+ * The radius of several assets failing at once: each asset reached at its shortest distance from any
+ * of them, along that one's path, and `reachedBy` every one that reaches it within the threshold.
+ * A failing asset is never a hit of another: it is already down.
+ */
+export const combinedBlastRadius = (
+  links: ReadonlyArray<PrimaryGraphLink>,
+  sources: ReadonlyArray<FailingAsset>,
+  shown: ReadonlySet<PrimaryToPrimaryLinkStrength>,
+): BlastRadius => {
+  const sourceIds = new Set(sources.map((source) => source.id));
+  const merged = new Map<string, BlastRadiusHit>();
+  const walked = new Set<string>();
+  for (const source of sources) {
+    const walk = blastWalk(links, source.id, source.directIds).filter((hit) => !sourceIds.has(hit.assetId));
+    walk.forEach((hit) => walked.add(hit.assetId));
+    for (const hit of blastRadius(links, source.id, walk, shown).hits) {
+      const current = merged.get(hit.assetId);
+      const reachedBy = [...(current?.reachedBy ?? []), ...hit.reachedBy];
+      merged.set(hit.assetId, current === undefined || isCloser(hit, current) ? { ...hit, reachedBy } : { ...current, reachedBy });
+    }
+  }
+  const hits = [...merged.values()].map((hit) => ({ ...hit, isContext: hit.reachedBy.length === 0 }));
+  return { hits, hiddenCount: walked.size - hits.filter((hit) => !hit.isContext).length };
 };
 
 export interface RadialPlacement {
@@ -169,7 +211,10 @@ export const radialLayout = (
     }
   }
   const ringSpacing = Math.min(spacing, Math.max(ringGap, maxRingGap));
-  const radii = Array.from({ length: rings + 1 }, (_, ring) => ring * ringSpacing);
+  // Several failing assets sit on a small ring of their own around the drawing's centre.
+  const sourceCount = [...angles.values()].filter((entry) => entry.ring === 0).length;
+  const inner = sourceCount > 1 ? Math.max(ringGap / 2, (minArc * sourceCount) / (Math.PI * 2)) : 0;
+  const radii = Array.from({ length: rings + 1 }, (_, ring) => inner + ring * ringSpacing);
   const placements = new Map<string, RadialPlacement>([[centreId, { x: 0, y: 0, angle: 0, ring: 0 }]]);
   for (const [id, { angle, ring }] of angles) {
     placements.set(id, { x: Math.cos(angle) * radii[ring], y: Math.sin(angle) * radii[ring], angle, ring });

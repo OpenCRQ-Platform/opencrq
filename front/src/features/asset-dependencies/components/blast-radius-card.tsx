@@ -1,18 +1,27 @@
-import { Button, Paper, Spinner } from '@filigran/design-system';
+import { Button, Combobox, ComboboxControls, ComboboxField, ComboboxInput, ComboboxTrigger, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
+import { compareText } from '@app/utils/text-fold';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Repeat } from 'lucide-react';
+import { Repeat, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
+import type { RequirementAtStake } from '../primary-asset-graph-utils';
+import type { DrawnSource } from './blast-radius-graph';
+import { ComboboxPanel } from '../../../components/shared';
+import { readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
+import { filterOptionsByLabel } from '../../../utils';
+import { formatList } from '../../../utils/format-list';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
-import { blastRadius, blastWalk, compareFallen, radialLayout } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, radialLayout } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
-import { formatList } from '../../../utils/format-list';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
@@ -27,8 +36,25 @@ const RING_GAP = 190;
 /** Along a ring, between two neighbours: a node and a short name beside it. */
 const MIN_ARC = 80;
 const MAX_RING_GAP = 380;
+/** The layout's root when several assets fail: a point the failing assets sit around, which no node stands on. */
+const SEVERAL_FAILING_ROOT = 'failing-assets';
+/** One hue per failing asset, so the dots of what each reaches tell them apart; a sixth would repeat one. */
+const SOURCE_COLOR_PROPERTIES = [
+  '--fds-color-feedback-error-primary',
+  '--fds-color-filigran-ia-primary',
+  '--fds-color-feedback-info-primary',
+  '--fds-color-feedback-warning-primary',
+  '--fds-color-filigran-tonic-primary',
+] as const;
+const SUPPORTING_ASSET_OPTIONS_LIMIT = 500;
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
+
+interface ChosenSource {
+  id: string,
+  name: string,
+  kind: 'primary' | 'supporting',
+}
 
 interface BlastRadiusCardProps {
   centreId: string,
@@ -43,7 +69,16 @@ interface BlastRadiusCardProps {
   onCentreChange?: (assetId: string) => void,
 }
 
-/** Answers "if this asset stops, what falls with it, how far and how surely", on a radial drawing centred on it. */
+interface FallenGroup {
+  key: string,
+  title: string,
+  hits: Array<BlastRadiusHit>,
+}
+
+/**
+ * Answers "if this asset stops, what falls with it, how far and how surely", on a radial drawing
+ * centred on it, and the same for several assets failing at once.
+ */
 export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   centreId,
   organizationId,
@@ -52,11 +87,12 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   directRoles,
   onCentreChange,
 }) => {
+  const trpc = useTRPC();
   const chain = usePrimaryAssetChain(organizationId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const shown = useBlastThreshold();
-  const setShown = setBlastThreshold;
+  const [extraSources, setExtraSources] = useState<Array<ChosenSource>>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
@@ -64,6 +100,17 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const areaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   const isLoaded = chain !== null;
+
+  const { data: supportingAssets } = useQuery(trpc.supportingAssets.listSupportingAssets.queryOptions({
+    organizationId,
+    limit: SUPPORTING_ASSET_OPTIONS_LIMIT,
+    sortBy: 'mapped',
+    membershipOrganizationId: organizationId,
+  }));
+  const supportingSources = extraSources.filter((source) => source.kind === 'supporting');
+  const supportingLinks = useQueries({
+    queries: supportingSources.map((source) => trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions({ supportingAssetId: source.id })),
+  });
 
   useEffect(() => {
     const area = areaRef.current;
@@ -102,24 +149,69 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
 
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const levels = new Map<string, SecurityNeedLevel | null>(chain.model.nodes.map((node) => [node.id, node.overallLevel]));
+  const centreName = givenCentreName ?? names.get(centreId) ?? '';
+  const chosen: Array<ChosenSource> = [
+    { id: centreId, name: centreName, kind: directPrimaryAssetIds === undefined ? 'primary' : 'supporting' },
+    ...extraSources,
+  ];
+  for (const source of chosen) {
+    names.set(source.id, source.name);
+  }
   const nameOf = (id: string): string => names.get(id) ?? '';
-  const centreName = givenCentreName ?? nameOf(centreId);
-  const allHits = blastWalk(chain.links, centreId, directPrimaryAssetIds);
-  const radius = blastRadius(chain.links, centreId, allHits, new Set(shown));
-  const layout = radialLayout(centreId, radius.hits, names, RING_GAP, MIN_ARC, MAX_RING_GAP, levels);
+
+  const roles = new Map<string, ReadonlyArray<SupportToPrimaryLinkRole>>(directRoles ?? []);
+  const directOf = new Map<string, ReadonlyArray<string>>();
+  if (directPrimaryAssetIds !== undefined) {
+    directOf.set(centreId, directPrimaryAssetIds);
+  }
+  supportingSources.forEach((source, index) => {
+    const linksOfSource = (supportingLinks[index]?.data ?? []).filter((link) => link.organizationId === organizationId);
+    directOf.set(source.id, linksOfSource.map((link) => link.primaryAssetId));
+    linksOfSource.forEach((link) => roles.set(link.primaryAssetId, link.roles));
+  });
+  const failing: Array<FailingAsset> = chosen.map((source) => ({ id: source.id, directIds: directOf.get(source.id) }));
+  const isMulti = chosen.length > 1;
+  const drawnSources: Array<DrawnSource> = chosen.map((source, index) => ({
+    id: source.id,
+    name: source.name,
+    color: readCanvasColor(SOURCE_COLOR_PROPERTIES[index % SOURCE_COLOR_PROPERTIES.length], '#e51e10'),
+  }));
+  const sourceColorOf = (id: string): string => {
+    const index = chosen.findIndex((source) => source.id === id);
+    return `var(${SOURCE_COLOR_PROPERTIES[Math.max(0, index) % SOURCE_COLOR_PROPERTIES.length]})`;
+  };
+
+  const allHits = failing.flatMap((source) => blastWalk(chain.links, source.id, source.directIds));
+  const radius = combinedBlastRadius(chain.links, failing, new Set(shown));
+  const rootId = isMulti ? SEVERAL_FAILING_ROOT : centreId;
+  const sourceSlots: Array<BlastRadiusHit> = isMulti
+    ? chosen.map((source) => ({
+      assetId: source.id, distance: 0, path: [rootId, source.id], weakest: null, loopPath: null,
+      parentId: rootId, linkStrength: null, isContext: false, reachedBy: [source.id],
+    }))
+    : [];
+  const layout = radialLayout(rootId, [...sourceSlots, ...radius.hits], names, RING_GAP, MIN_ARC, MAX_RING_GAP, levels);
   const falling = radius.hits.filter((hit) => !hit.isContext);
   const direct = falling.filter((hit) => hit.distance === 1).length;
   const directCount = falling.filter((hit) => hit.weakest === null).length;
   const loops = falling.filter((hit) => hit.loopPath !== null).length;
+  const whicheverCount = falling.filter((hit) => hit.reachedBy.length === chosen.length).length;
   const fallingIds = new Set(falling.map((hit) => hit.assetId));
-  const atStake = (directPrimaryAssetIds === undefined ? requirementsAtStake(chain.model, centreId) : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds))
-    .filter((entry) => entry.reach.kind === 'own' || fallingIds.has(entry.reach.assetId));
+  const atStakeById = new Map<string, RequirementAtStake>();
+  for (const source of failing) {
+    const entries = source.directIds === undefined ? requirementsAtStake(chain.model, source.id) : requirementsAtStakeThrough(chain.model, source.directIds);
+    for (const entry of entries) {
+      if ((entry.reach.kind === 'own' || fallingIds.has(entry.reach.assetId)) && !atStakeById.has(entry.node.id)) {
+        atStakeById.set(entry.node.id, entry);
+      }
+    }
+  }
+  const atStake = [...atStakeById.values()];
   const directLabel = (assetId: string): string => {
-    const roles = directRoles?.get(assetId) ?? [];
-    return roles.length === 0 ? t`Direct` : formatList(roles.map(getLinkRoleLabel));
+    const linkRoles = roles.get(assetId) ?? [];
+    return linkRoles.length === 0 ? t`Direct` : formatList(linkRoles.map(getLinkRoleLabel));
   };
   const brokenCount = atStake.filter((entry) => entry.node.broken).length;
-  const rings = [...new Set(falling.map((hit) => hit.distance))].sort((a, b) => a - b);
   const selected = radius.hits.find((hit) => hit.assetId === selectedId) ?? null;
   const selectedWeakest = selected?.weakest === null || selected === null ? null : getLinkStrengthLabel(selected.weakest);
   const linkStrength = (dependentId: string, providerId: string): string => {
@@ -134,8 +226,34 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       const strength = linkStrength(selected.loopPath?.[index] ?? '', id);
       return strength === '' ? name : `${name} (${strength})`;
     }).join(' → ');
+  const selectedSources = selected === null ? '' : formatList(selected.reachedBy.map(nameOf));
 
-  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
+  const groups: Array<FallenGroup> = (() => {
+    const order = compareFallen(names, levels);
+    if (!isMulti) {
+      return [...new Set(falling.map((hit) => hit.distance))].sort((a, b) => a - b).map((ring) => ({
+        key: `ring:${ring}`,
+        title: plural(ring, { one: '# link', other: '# links' }),
+        hits: falling.filter((hit) => hit.distance === ring).sort(order),
+      }));
+    }
+    const byKey = new Map<string, Array<BlastRadiusHit>>();
+    for (const hit of falling) {
+      const key = chosen.filter((source) => hit.reachedBy.includes(source.id)).map((source) => source.id).join('+');
+      byKey.set(key, [...(byKey.get(key) ?? []), hit]);
+    }
+    const allKey = chosen.map((source) => source.id).join('+');
+    return [...byKey].sort(([first], [second]) => (first === allKey ? -1 : second === allKey ? 1 : first.split('+').length - second.split('+').length))
+      .map(([key, hits]) => {
+        const who = formatList(key.split('+').map(nameOf));
+        const title = key === allKey
+          ? t`Falls whichever fails`
+          : key.includes('+') ? t`Falls if one of ${who} fails` : t`Falls only if ${who} fails`;
+        return { key, title, hits: hits.sort(order) };
+      });
+  })();
+
+  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setBlastThreshold(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
 
@@ -146,21 +264,82 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     });
   };
 
+  const chosenIds = new Set(chosen.map((source) => source.id));
+  const removeLabel = (name: string): string => t`Remove ${name} from the failing assets`;
+  const options: Array<ChosenSource> = [
+    ...chain.assets.map((asset): ChosenSource => ({ id: asset.id, name: asset.name, kind: 'primary' })),
+    ...(supportingAssets?.items ?? []).map((asset): ChosenSource => ({ id: asset.id, name: asset.name ?? asset.derivedName ?? '', kind: 'supporting' })),
+  ].filter((option) => !chosenIds.has(option.id) && option.name !== '').sort((first, second) => compareText(first.name, second.name));
+  const addSource = (source: ChosenSource): void => {
+    setExtraSources([...extraSources, source]);
+    setSelectedId(null);
+  };
+
   const fallingCount = falling.length;
   const requirementCount = atStake.length;
   const hiddenCount = radius.hiddenCount;
+  const chosenNames = formatList(chosen.map((source) => source.name));
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       <div className="flex flex-col gap-2 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="txt-sub-content text-default-secondary"><Trans>Failing</Trans></span>
+          {chosen.map((source, index) => (
+            <span key={source.id} className="flex items-center gap-1.5 rounded-full border border-elevation-subtle-soft py-0.5 pl-2.5 pr-1.5 txt-sub-content text-default-primary">
+              <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: sourceColorOf(source.id) }} />
+              <span className="max-w-[260px] truncate" title={source.name}>{source.name}</span>
+              {index > 0 && (
+                <button
+                  type="button"
+                  aria-label={removeLabel(source.name)}
+                  className="flex size-5 items-center justify-center rounded-full border-0 bg-transparent text-default-secondary hover:bg-hover"
+                  onClick={() => setExtraSources(extraSources.filter((extra) => extra.id !== source.id))}
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              )}
+            </span>
+          ))}
+          {chosen.length < SOURCE_COLOR_PROPERTIES.length && (
+            <div className="w-[280px]">
+              <Combobox
+                key={chosen.length}
+                options={options}
+                value={null}
+                onValueChange={(next) => {
+                  if (next !== null && !Array.isArray(next)) {
+                    addSource(next);
+                  }
+                }}
+                getOptionLabel={(option) => option.name}
+                filterOptions={filterOptionsByLabel((option) => option.name)}
+                isOptionEqualToValue={(a, b) => a.id === b.id}
+                openOnFocus
+              >
+                <ComboboxField>
+                  <ComboboxInput placeholder={t`Add a failing asset`} aria-label={t`Add a failing asset`} />
+                  <ComboboxControls>
+                    <ComboboxTrigger aria-label={t`Toggle the options`} />
+                  </ComboboxControls>
+                </ComboboxField>
+                <ComboboxPanel emptyMessage={t`No asset found`} listAriaLabel={t`Assets that can fail`} />
+              </Combobox>
+            </div>
+          )}
+        </div>
         <p className="text-default-primary">
-          {fallingCount === 0
-            ? <Trans>If {centreName} stops, no primary asset falls through the links shown.</Trans>
-            : (
-              <Trans>
-                If <strong>{centreName}</strong> stops: <Plural value={fallingCount} one="# primary asset falls" other="# primary assets fall" />, {direct} directly.
-              </Trans>
-            )}
+          {fallingCount === 0 && <Trans>If {chosenNames} stops, no primary asset falls through the links shown.</Trans>}
+          {fallingCount > 0 && !isMulti && (
+            <Trans>
+              If <strong>{centreName}</strong> stops: <Plural value={fallingCount} one="# primary asset falls" other="# primary assets fall" />, {direct} directly.
+            </Trans>
+          )}
+          {fallingCount > 0 && isMulti && (
+            <Trans>
+              If <strong>{chosenNames}</strong> stop: <Plural value={fallingCount} one="# primary asset falls" other="# primary assets fall" />, {whicheverCount} whichever of them fails.
+            </Trans>
+          )}
           {' '}
           {requirementCount > 0 && plural(requirementCount, { one: '# requirement at stake', other: '# requirements at stake' })}
           {requirementCount > 0 && brokenCount > 0 && ` (${plural(brokenCount, { one: '# broken', other: '# broken' })})`}
@@ -178,7 +357,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               <StrengthChip
                 key={strength}
                 strength={strength}
-                count={allHits.filter((hit) => hit.weakest === strength).length}
+                count={new Set(allHits.filter((hit) => hit.weakest === strength).map((hit) => hit.assetId)).size}
                 shown={shown.includes(strength)}
                 onToggle={() => toggle(strength)}
               />
@@ -192,7 +371,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           {loops > 0 && (
             <span className="flex items-center gap-1 txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
               <Repeat className="size-3.5" aria-hidden />
-              {plural(loops, { one: '# of them is also needed by this asset: a loop', other: '# of them are also needed by this asset: loops' })}
+              {plural(loops, { one: '# of them is also needed by a failing asset: a loop', other: '# of them are also needed by a failing asset: loops' })}
             </span>
           )}
         </div>
@@ -200,15 +379,15 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       <div className={`flex flex-wrap ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
         <div ref={areaRef} className="relative flex min-w-0 flex-[1_1_360px] flex-col">
           <BlastRadiusGraph
-            centreId={centreId}
-            centreName={centreName}
+            rootId={rootId}
+            sources={drawnSources}
             hits={radius.hits}
             layout={layout}
             names={names}
             levels={levels}
             selectedId={selectedId}
             pointedId={pointedId}
-            onSelect={setSelectedId}
+            onSelect={(id) => setSelectedId(id !== null && chosenIds.has(id) ? null : id)}
             fitSignal={fitSignal}
             isFullScreen={isFullScreen}
             onToggleFullScreen={() => {
@@ -234,14 +413,22 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               <span className="txt-sub-content text-default-secondary">
                 {selectedWeakest === null ? directLabel(selected.assetId) : t`Weakest link: ${selectedWeakest}`}
               </span>
+              {isMulti && selected.reachedBy.length > 0 && (
+                <span className="txt-sub-content text-default-secondary"><Trans>Falls if any of these fails: {selectedSources}</Trans></span>
+              )}
               {selectedLoop !== null && (
                 <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-                  <Trans>A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
+                  <Trans>A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
                 </span>
               )}
               <div className="mt-1 flex flex-wrap gap-2">
+                {chosen.length < SOURCE_COLOR_PROPERTIES.length && (
+                  <Button priority="secondary" onClick={() => addSource({ id: selected.assetId, name: nameOf(selected.assetId), kind: 'primary' })}>
+                    <Trans>Make it fail too</Trans>
+                  </Button>
+                )}
                 {onCentreChange !== undefined && (
-                  <Button priority="secondary" onClick={() => onCentreChange(selected.assetId)}>
+                  <Button priority="tertiary" onClick={() => onCentreChange(selected.assetId)}>
                     <Trans>Centre the blast radius here</Trans>
                   </Button>
                 )}
@@ -251,37 +438,34 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               </div>
             </div>
           )}
-          {rings.map((ring) => {
-            const onRing = falling.filter((hit) => hit.distance === ring).sort(compareFallen(names, levels));
-            const count = onRing.length;
-            return (
-              <section key={ring} className="flex flex-col">
-                <h3 className="sticky top-0 m-0 bg-[var(--fds-bg-elevation-default-layer-1)] px-4 py-2 txt-container-title text-default-secondary">
-                  {plural(ring, { one: '# link', other: '# links' })} · {count}
-                </h3>
-                <ul className="m-0 flex list-none flex-col p-0">
-                  {onRing.map((hit) => (
-                    <li key={hit.assetId}>
-                      <button
-                        type="button"
-                        aria-pressed={selectedId === hit.assetId}
-                        onPointerEnter={() => setPointedId(hit.assetId)}
-                        onClick={() => setSelectedId(selectedId === hit.assetId ? null : hit.assetId)}
-                        className={`flex w-full items-center gap-2 border-0 bg-transparent px-4 py-1.5 text-left hover:bg-hover ${selectedId === hit.assetId ? 'bg-primary/20' : ''}`}
-                      >
-                        <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: `var(${overallLevelColorProperty(levels.get(hit.assetId) ?? null)})` }} />
-                        <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
-                        {hit.loopPath !== null && <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-label={t`Reached round a loop`} />}
-                        <span className="shrink-0 txt-sub-content text-default-secondary">
-                          {hit.weakest === null ? directLabel(hit.assetId) : getLinkStrengthLabel(hit.weakest)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+          {groups.map((group) => (
+            <section key={group.key} className="flex flex-col">
+              <h3 className="sticky top-0 m-0 bg-[var(--fds-bg-elevation-default-layer-1)] px-4 py-2 txt-container-title text-default-secondary">
+                {group.title} · {group.hits.length}
+              </h3>
+              <ul className="m-0 flex list-none flex-col p-0">
+                {group.hits.map((hit) => (
+                  <li key={hit.assetId}>
+                    <button
+                      type="button"
+                      aria-pressed={selectedId === hit.assetId}
+                      onPointerEnter={() => setPointedId(hit.assetId)}
+                      onClick={() => setSelectedId(selectedId === hit.assetId ? null : hit.assetId)}
+                      className={`flex w-full items-center gap-2 border-0 bg-transparent px-4 py-1.5 text-left hover:bg-hover ${selectedId === hit.assetId ? 'bg-primary/20' : ''}`}
+                    >
+                      <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: `var(${overallLevelColorProperty(levels.get(hit.assetId) ?? null)})` }} />
+                      <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
+                      {hit.loopPath !== null && <Repeat className="size-3 shrink-0 text-[color:var(--fds-color-feedback-warning-primary)]" aria-label={t`Reached round a loop`} />}
+                      {isMulti && <span className="shrink-0 txt-sub-content text-default-secondary">{plural(hit.distance, { one: '# link', other: '# links' })}</span>}
+                      <span className="shrink-0 txt-sub-content text-default-secondary">
+                        {hit.weakest === null ? directLabel(hit.assetId) : getLinkStrengthLabel(hit.weakest)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           {atStake.length > 0 && (
             <section className="flex flex-col gap-1 px-4 py-3" style={{ borderTop: SUBTLE_BORDER }}>
               <h3 className="m-0 txt-container-title text-default-secondary"><Trans>Requirements at stake</Trans></h3>
@@ -299,6 +483,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         <span><Trans>Rings: links away from the failing asset</Trans></span>
         <span><Trans>Line: strength of the link the outage travels</Trans></span>
         <span><Trans>Square border: overall level</Trans></span>
+        {isMulti && <span><Trans>Dots: which failing assets reach it; a white outline: reached whichever fails</Trans></span>}
         <span className="flex items-center gap-1"><Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden /><Trans>also needed by the failing asset: a loop</Trans></span>
       </div>
     </Paper>

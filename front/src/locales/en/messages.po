@@ -149,6 +149,7 @@ msgstr "{0, plural, one {# line} other {# lines}}"
 msgid "{0, plural, one {# link away} other {# links away}}"
 msgstr "{0, plural, one {# link away} other {# links away}}"
 
+#. placeholder {0}: hit.distance
 #. placeholder {0}: row.distance
 #. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
@@ -454,9 +455,6 @@ msgstr "{categoryLabel} category"
 
 msgid "{centreLines, plural, one {# line} other {# lines}}"
 msgstr "{centreLines, plural, one {# line} other {# lines}}"
-
-msgid "{centreName} also needs it: a loop"
-msgstr "{centreName} also needs it: a loop"
 
 msgid "{change} on {previousName}"
 msgstr "{change} on {previousName}"
@@ -977,8 +975,8 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
 
-msgid "{loops, plural, one {# of them is also needed by this asset: a loop} other {# of them are also needed by this asset: loops}}"
-msgstr "{loops, plural, one {# of them is also needed by this asset: a loop} other {# of them are also needed by this asset: loops}}"
+msgid "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
+msgstr "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1962,6 +1960,9 @@ msgstr "A detected attack costs three quarters of an undetected one, the rate th
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 
+msgid "A failing asset also needs it: a loop"
+msgstr "A failing asset also needs it: a loop"
+
 msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 msgstr "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 
@@ -1992,8 +1993,8 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 
-msgid "A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
-msgstr "A loop: {centreName} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgid "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
+msgstr "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
 
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
@@ -2314,6 +2315,9 @@ msgstr "Add a budget line"
 
 msgid "Add a control"
 msgstr "Add a control"
+
+msgid "Add a failing asset"
+msgstr "Add a failing asset"
 
 msgid "Add a line"
 msgstr "Add a line"
@@ -3021,6 +3025,9 @@ msgstr "Assets removed"
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
+msgid "Assets that can fail"
+msgstr "Assets that can fail"
+
 msgid "Assets to sync"
 msgstr "Assets to sync"
 
@@ -3423,8 +3430,8 @@ msgstr "Bind a service account with Configure."
 msgid "Blast radius centred on <0>{centreName}</0>"
 msgstr "Blast radius centred on <0>{centreName}</0>"
 
-msgid "Blast radius of {centreName}"
-msgstr "Blast radius of {centreName}"
+msgid "Blast radius of {sourceNames}"
+msgstr "Blast radius of {sourceNames}"
 
 msgid "Blocked before the objective"
 msgstr "Blocked before the objective"
@@ -5205,6 +5212,9 @@ msgstr "DORA"
 msgid "Dormant"
 msgstr "Dormant"
 
+msgid "Dots: which failing assets reach it; a white outline: reached whichever fails"
+msgstr "Dots: which failing assets reach it; a white outline: reached whichever fails"
+
 msgid "doubtful (20)"
 msgstr "doubtful (20)"
 
@@ -5922,8 +5932,23 @@ msgstr "Failing"
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
 
+msgid "Falls if any of these fails: {selectedSources}"
+msgstr "Falls if any of these fails: {selectedSources}"
+
+msgid "Falls if any of these fails: {who}"
+msgstr "Falls if any of these fails: {who}"
+
+msgid "Falls if one of {who} fails"
+msgstr "Falls if one of {who} fails"
+
 msgid "Falls in the {bandLabel} band."
 msgstr "Falls in the {bandLabel} band."
+
+msgid "Falls only if {who} fails"
+msgstr "Falls only if {who} fails"
+
+msgid "Falls whichever fails"
+msgstr "Falls whichever fails"
 
 msgid "False positive"
 msgstr "False positive"
@@ -6776,11 +6801,14 @@ msgstr "Identity"
 msgid "Identity security posture management"
 msgstr "Identity security posture management"
 
-msgid "If {centreName} stops, no primary asset falls through the links shown."
-msgstr "If {centreName} stops, no primary asset falls through the links shown."
+msgid "If {chosenNames} stops, no primary asset falls through the links shown."
+msgstr "If {chosenNames} stops, no primary asset falls through the links shown."
 
 msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
 msgstr "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
+
+msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {whicheverCount} whichever of them fails."
+msgstr "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {whicheverCount} whichever of them fails."
 
 msgid "If it stops"
 msgstr "If it stops"
@@ -7683,6 +7711,9 @@ msgstr "Main navigation"
 msgid "Mainframe"
 msgstr "Mainframe"
 
+msgid "Make it fail too"
+msgstr "Make it fail too"
+
 msgid "Manage"
 msgstr "Manage"
 
@@ -8348,6 +8379,9 @@ msgstr "No assessment yet."
 
 msgid "No asset carries an applicable finding of this vulnerability in this scope."
 msgstr "No asset carries an applicable finding of this vulnerability in this scope."
+
+msgid "No asset found"
+msgstr "No asset found"
 
 msgid "No asset in this scope"
 msgstr "No asset in this scope"
@@ -10937,6 +10971,9 @@ msgstr "Remove"
 
 msgid "Remove {controlName}"
 msgstr "Remove {controlName}"
+
+msgid "Remove {name} from the failing assets"
+msgstr "Remove {name} from the failing assets"
 
 msgid "Remove from tenant"
 msgstr "Remove from tenant"

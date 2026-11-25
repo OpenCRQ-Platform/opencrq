@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { blastRadius, blastWalk, radialLayout } from './blast-radius-utils';
+import { blastRadius, blastWalk, combinedBlastRadius, radialLayout } from './blast-radius-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -46,6 +46,24 @@ describe('blastRadius', () => {
 
     expect(hits.find((hit) => hit.assetId === 'support')).toMatchObject({ distance: 1, weakest: null, linkStrength: null, isContext: false });
     expect(hits.find((hit) => hit.assetId === 'billing')).toBeUndefined();
+  });
+});
+
+describe('combinedBlastRadius', () => {
+  it('reaches each asset at its shortest distance from any failing asset and names every one reaching it', () => {
+    const links = [
+      link('a1', 'shared', 'a', 'critical'), link('b1', 'shared', 'b', 'critical'),
+      link('a2', 'onlyA', 'a', 'critical'), link('b2', 'far', 'shared', 'critical'),
+      link('b3', 'b', 'a', 'minor'),
+    ];
+    const { hits, hiddenCount } = combinedBlastRadius(links, [{ id: 'a' }, { id: 'b' }], new Set(['critical']));
+    const byId = Object.fromEntries(hits.map((hit) => [hit.assetId, hit]));
+
+    expect(byId.shared).toMatchObject({ distance: 1, reachedBy: ['a', 'b'] });
+    expect(byId.onlyA).toMatchObject({ distance: 1, reachedBy: ['a'] });
+    expect(byId.far).toMatchObject({ distance: 2, reachedBy: ['a', 'b'] });
+    expect(byId.b).toBeUndefined();
+    expect(hiddenCount).toBe(0);
   });
 });
 
