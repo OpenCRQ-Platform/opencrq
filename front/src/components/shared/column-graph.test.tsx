@@ -13,6 +13,7 @@ interface DrawnNode {
 
 const graph = vi.hoisted(() => ({
   drawn: { nodes: [] as Array<DrawnNode> },
+  paintLink: undefined as undefined | ((link: unknown, ctx: unknown, globalScale: number) => void),
   handle: {
     d3Force: () => undefined,
     zoomToFit: () => undefined,
@@ -29,8 +30,12 @@ vi.mock('react-force-graph-2d', async () => {
   interface Props {
     ref: (handle: unknown) => void,
     graphData: { nodes: Array<DrawnNode> },
+    linkCanvasObject: (link: unknown, ctx: unknown, globalScale: number) => void,
   }
-  const FakeForceGraph = ({ ref, graphData }: Props): null => {
+  const FakeForceGraph = ({ ref, graphData, linkCanvasObject }: Props): null => {
+    useEffect(() => {
+      graph.paintLink = linkCanvasObject;
+    }, [linkCanvasObject]);
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
@@ -74,6 +79,7 @@ interface RenderProps {
   tooltip?: boolean,
   isInteractiveNode?: (node: { id: string }) => boolean,
   minZoom?: number,
+  paintLink?: (link: unknown, curve: unknown, ctx: unknown, globalScale: number, hoveredNodeId: string | null) => void,
 }
 
 const renderGraph = (props: RenderProps = {}): void => {
@@ -85,7 +91,7 @@ const renderGraph = (props: RenderProps = {}): void => {
       columnGap={120}
       nodeReach={() => 22}
       paintNode={() => undefined}
-      paintLink={() => undefined}
+      paintLink={props.paintLink ?? (() => undefined)}
       isInteractiveNode={props.isInteractiveNode}
       minZoom={props.minZoom}
       onNodeClick={props.onNodeClick ?? (() => undefined)}
@@ -189,6 +195,22 @@ describe('ColumnGraph', () => {
 
     expect(zoom).toHaveBeenLastCalledWith(reached, expect.any(Number));
     zoom.mockRestore();
+  });
+
+  it('hands the hovered node to the link painter of a graph that shows no tooltip', () => {
+    const paintLink = vi.fn();
+    renderGraph({ paintLink });
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (container === null) {
+      throw new Error('the canvas container is missing');
+    }
+    container.appendChild(document.createElement('canvas'));
+    const [left, middle] = ['left', 'middle'].map((id) => graph.drawn.nodes.find((node) => node.id === id) ?? { id });
+
+    fireEvent.pointerMove(container, pointAt(middle));
+    graph.paintLink?.({ id: 'l1', source: left, target: middle, link: LINKS[0] }, {}, 1);
+
+    expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
   });
 
   it('carries the text equivalent the caller gives', () => {

@@ -600,9 +600,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
     canvas.style.cursor = hit === null ? '' : 'pointer';
-    if (nodeTooltip === undefined) {
-      return;
-    }
     const graph = graphRef.current;
     if (hit?.kind !== 'node' || graph === undefined) {
       setHover(null);
