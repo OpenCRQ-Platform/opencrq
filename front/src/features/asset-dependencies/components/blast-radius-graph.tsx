@@ -20,11 +20,11 @@ import {
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
-import { paintGlyph, PRIMARY_ASSET_GLYPH } from '../dependency-graph-painter';
+import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { levelRank } from '../blast-radius-utils';
-import { overallLevelColorProperty, overallLevelLabel } from './primary-asset-graph';
+import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
 const CENTRE_HALF_SIZE = 26;
@@ -69,6 +69,8 @@ export interface BlastRadiusNode {
   angle: number,
   /** `null` for the centre. */
   hit: BlastRadiusHit | null,
+  /** A requirement the outage puts at stake, drawn past the asset it covers. */
+  requirement?: { broken: boolean },
 }
 
 interface BlastRadiusLink {
@@ -77,6 +79,7 @@ interface BlastRadiusLink {
   source: string,
   target: string,
   strength: PrimaryToPrimaryLinkStrength | null,
+  toRequirement?: boolean,
 }
 
 /** A failing asset as drawn: its own ink, which the dots of the assets it reaches repeat. */
@@ -84,6 +87,16 @@ export interface DrawnSource {
   id: string,
   name: string,
   color: string,
+  /** A requirement read in reverse: what can break it sits around it. */
+  isRequirement?: boolean,
+}
+
+/** A requirement at stake, hung past the asset whose outage reaches it. */
+export interface RequirementEnd {
+  id: string,
+  name: string,
+  broken: boolean,
+  parentId: string,
 }
 
 interface BlastRadiusGraphProps {
@@ -102,6 +115,9 @@ interface BlastRadiusGraphProps {
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
+  requirementEnds?: ReadonlyArray<RequirementEnd>,
+  /** The outage travels towards the centre, as on a requirement read in reverse: arrows point inwards. */
+  inward?: boolean,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -140,6 +156,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   isFullScreen,
   onToggleFullScreen,
   height,
+  requirementEnds = [],
+  inward = false,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -152,6 +170,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     unknown: readCanvasColor(UNKNOWN_STRENGTH_COLOR_PROPERTY, '#7a7c85'),
     failing: readCanvasColor('--fds-color-feedback-error-primary', '#e51e10'),
     loop: readCanvasColor('--fds-color-feedback-warning-primary', '#e6700f'),
+    requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY[effectiveTheme], '#a47af0'),
   };
   const levelInk = (level: SecurityNeedLevel | null): string => readCanvasColor(overallLevelColorProperty(level), '#7a7c85');
 
@@ -186,8 +205,18 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       };
     }),
   ];
+  for (const end of requirementEnds) {
+    const placement = layout.placements.get(end.id);
+    nodes.push({
+      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, name: end.name, overallLevel: null,
+      angle: placement?.angle ?? 0, hit: null, requirement: { broken: end.broken },
+    });
+  }
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
-  const links: Array<BlastRadiusLink> = hits.map((hit) => ({ id: `${hit.parentId}>${hit.assetId}`, source: hit.parentId, target: hit.assetId, strength: hit.linkStrength }));
+  const links: Array<BlastRadiusLink> = [
+    ...hits.map((hit) => ({ id: `${hit.parentId}>${hit.assetId}`, source: hit.parentId, target: hit.assetId, strength: hit.linkStrength })),
+    ...requirementEnds.map((end) => ({ id: `${end.parentId}>${end.id}`, source: end.parentId, target: end.id, strength: null, toRequirement: true })),
+  ];
 
   const signature = [
     rootId,
@@ -254,21 +283,23 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     if (length <= reachOf(from) + reachOf(to) + ARROW_LENGTH) {
       return;
     }
-    const ux = dx / length;
-    const uy = dy / length;
-    const start = { x: from.pinnedX + ux * (reachOf(from) + 3), y: from.pinnedY + uy * (reachOf(from) + 3) };
-    const tip = { x: to.pinnedX - ux * (reachOf(to) + 3), y: to.pinnedY - uy * (reachOf(to) + 3) };
+    const [tail, head] = inward ? [to, from] : [from, to];
+    const ux = (inward ? -dx : dx) / length;
+    const uy = (inward ? -dy : dy) / length;
+    const start = { x: tail.pinnedX + ux * (reachOf(tail) + 3), y: tail.pinnedY + uy * (reachOf(tail) + 3) };
+    const tip = { x: head.pinnedX - ux * (reachOf(head) + 3), y: head.pinnedY - uy * (reachOf(head) + 3) };
     const style = LINK_STYLE[strengthKey(link.strength)];
     const focus = focusOf(hoveredNodeId);
     const target = nodesById.get(link.target)?.hit;
     const dimmed = focus !== null && !(focus.has(link.source) && focus.has(link.target));
     ctx.save();
     ctx.globalAlpha = style.alpha * (dimmed ? FADED_ALPHA : 1) * (target?.isContext === true ? CONTEXT_ALPHA : 1);
-    ctx.strokeStyle = link.strength === 'unknown' ? palette.unknown : link.strength === null ? palette.accent : palette.link;
+    ctx.strokeStyle = link.toRequirement === true ? palette.requirement
+      : link.strength === 'unknown' ? palette.unknown : link.strength === null ? palette.accent : palette.link;
     ctx.fillStyle = ctx.strokeStyle;
     const widthScale = Math.max(1, 0.7 / globalScale);
-    ctx.lineWidth = style.width * widthScale;
-    if (link.strength === 'unknown') {
+    ctx.lineWidth = (link.toRequirement === true ? 1.4 : style.width) * widthScale;
+    if (link.strength === 'unknown' || link.toRequirement === true) {
       ctx.setLineDash([6 * widthScale, 4 * widthScale]);
     }
     ctx.beginPath();
@@ -303,14 +334,52 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ctx.restore();
   };
 
+  const paintRequirement = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    const half = reachOf(node);
+    const sizeScale = half / HALF_SIZE;
+    const focus = focusOf(hoveredNodeId);
+    const diamond = (reach: number): void => {
+      ctx.beginPath();
+      ctx.moveTo(x, y - reach);
+      ctx.lineTo(x + reach, y);
+      ctx.lineTo(x, y + reach);
+      ctx.lineTo(x - reach, y);
+      ctx.closePath();
+    };
+    ctx.save();
+    ctx.globalAlpha = focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1;
+    diamond(half * 1.25);
+    ctx.fillStyle = palette.surface;
+    ctx.fill();
+    ctx.lineWidth = 2 * sizeScale;
+    ctx.strokeStyle = palette.requirement;
+    ctx.stroke();
+    if (node.requirement?.broken === true) {
+      diamond(half * 1.25 + 5 * sizeScale);
+      ctx.strokeStyle = palette.failing;
+      ctx.stroke();
+    }
+    paintGlyph(ctx, REQUIREMENT_GLYPH, x, y, (GLYPH_SIZE - 4) * sizeScale, palette.requirement);
+    ctx.restore();
+  };
+
   const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
+    if (node.requirement !== undefined) {
+      paintRequirement(node, ctx, hoveredNodeId);
+      return;
+    }
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const isCentre = sourceById.has(node.id);
     const half = reachOf(node);
     const sizeScale = half / (isCentre ? CENTRE_HALF_SIZE : HALF_SIZE);
     const focus = focusOf(hoveredNodeId);
-    const ink = isCentre ? (isMulti ? sourceById.get(node.id)?.color ?? palette.failing : palette.failing) : levelInk(node.overallLevel);
+    const centreSource = sourceById.get(node.id);
+    const ink = centreSource?.isRequirement === true
+      ? palette.requirement
+      : isCentre ? (isMulti ? centreSource?.color ?? palette.failing : palette.failing) : levelInk(node.overallLevel);
     const hit = node.hit;
     ctx.save();
     ctx.globalAlpha = (focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1)
@@ -336,7 +405,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     }
     ctx.stroke();
     ctx.setLineDash([]);
-    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, (isCentre ? GLYPH_SIZE + 6 : GLYPH_SIZE - 2) * sizeScale, ink);
+    paintGlyph(ctx, centreSource?.isRequirement === true ? REQUIREMENT_GLYPH : PRIMARY_ASSET_GLYPH, x, y, (isCentre ? GLYPH_SIZE + 6 : GLYPH_SIZE - 2) * sizeScale, ink);
     if (hit !== null && hit.loopPath !== null) {
       paintLoopMark(ctx, x, y, half, sizeScale);
     }
@@ -427,8 +496,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
 
   const tooltipOf = (node: PlacedNode<BlastRadiusNode>): string => {
     const { hit, name } = node;
+    if (node.requirement !== undefined) {
+      return node.requirement.broken ? [name, t`At stake, and broken by a scenario of the scope`].join('\n') : [name, t`At stake`].join('\n');
+    }
     if (hit === null) {
-      return t`${name} stops`;
+      return sourceById.get(node.id)?.isRequirement === true ? name : t`${name} stops`;
     }
     const level = overallLevelLabel(node.overallLevel);
     const distance = plural(hit.distance, { one: '# link away', other: '# links away' });
