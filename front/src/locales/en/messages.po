@@ -144,8 +144,14 @@ msgstr "{0, plural, one {# kind of asset unanswered} other {# kinds of asset una
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# line} other {# lines}}"
 
+#. placeholder {0}: hit.distance
+#. placeholder {0}: selected.distance
+msgid "{0, plural, one {# link away} other {# links away}}"
+msgstr "{0, plural, one {# link away} other {# links away}}"
+
 #. placeholder {0}: entry.distance
-#. placeholder {0}: row.distance
+#. placeholder {0}: hit.distance
+#. placeholder {0}: links.length
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# link} other {# links}}"
 
@@ -478,6 +484,9 @@ msgstr "{beyondDepth, plural, one {# more lies past the depth, which only one mo
 msgid "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
 msgstr "{broken, plural, one {{total}, # broken} other {{total}, # broken}}"
 
+msgid "{brokenCount, plural, one {# broken by a scenario} other {# broken by a scenario}}"
+msgstr "{brokenCount, plural, one {# broken by a scenario} other {# broken by a scenario}}"
+
 msgid "{brokenCount, plural, one {# broken} other {# broken}}"
 msgstr "{brokenCount, plural, one {# broken} other {# broken}}"
 
@@ -779,6 +788,9 @@ msgstr "{declared} of {total} kinds declared"
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 
+msgid "{dependent} depends on {provider}"
+msgstr "{dependent} depends on {provider}"
+
 msgid "{dependent} depends on {provider}, {strength}"
 msgstr "{dependent} depends on {provider}, {strength}"
 
@@ -1075,6 +1087,9 @@ msgstr "{loadedDailyLabourCost} USD / day"
 msgid "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
 msgstr "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
 
+msgid "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
+msgstr "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
+
 msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
 msgstr "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
 
@@ -1222,6 +1237,9 @@ msgstr "{name} provides to…"
 
 msgid "{name} reached"
 msgstr "{name} reached"
+
+msgid "{name} stops"
+msgstr "{name} stops"
 
 msgid "{name} stops, and {source}, which this asset supports, depends on it directly."
 msgstr "{name} stops, and {source}, which this asset supports, depends on it directly."
@@ -1399,6 +1417,12 @@ msgstr "{primaryAssetName} depends on nothing declared."
 
 msgid "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
 msgstr "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
+
+msgid "{primaryCount, plural, one {Of # primary asset} other {Of # primary assets}}"
+msgstr "{primaryCount, plural, one {Of # primary asset} other {Of # primary assets}}"
+
+msgid "{primaryPointCount} primary, {supportingPointCount} supporting"
+msgstr "{primaryPointCount} primary, {supportingPointCount} supporting"
 
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
@@ -2140,6 +2164,9 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
+
+msgid "A loop is a primary asset an outage stops while the stopped asset also relies on it. Each loop is closed by its weakest link, and a link counts the loops it closes over every primary asset's outage card."
+msgstr "A loop is a primary asset an outage stops while the stopped asset also relies on it. Each loop is closed by its weakest link, and a link counts the loops it closes over every primary asset's outage card."
 
 msgid "A loop: {partner} also needs it"
 msgstr "A loop: {partner} also needs it"
@@ -3305,6 +3332,9 @@ msgstr "At most ten years"
 
 msgid "At stake"
 msgstr "At stake"
+
+msgid "At stake is not broken: no breach is computed along the chain."
+msgstr "At stake is not broken: no breach is computed along the chain."
 
 msgid "At stake, and broken by a scenario of the scope"
 msgstr "At stake, and broken by a scenario of the scope"
@@ -7210,6 +7240,9 @@ msgstr "Identity"
 msgid "Identity security posture management"
 msgstr "Identity security posture management"
 
+msgid "If {asset} stops"
+msgstr "If {asset} stops"
+
 msgid "If {chosenNames} stops, no primary asset falls through the links shown."
 msgstr "If {chosenNames} stops, no primary asset falls through the links shown."
 
@@ -7994,6 +8027,9 @@ msgstr "Logs"
 
 msgid "Logs / monitors"
 msgstr "Logs / monitors"
+
+msgid "Loop"
+msgstr "Loop"
 
 msgid "Loop: a primary asset it supports depends on it"
 msgstr "Loop: a primary asset it supports depends on it"
