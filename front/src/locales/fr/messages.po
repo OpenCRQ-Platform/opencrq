@@ -1480,6 +1480,9 @@ msgstr "{supporting} supporte {supported}"
 msgid "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgstr "{supportingAssetName} ne fait pas partie du périmètre de risque {scopeName}."
 
+msgid "{supportingAssetName} supports no primary asset: its outage stops none."
+msgstr "{supportingAssetName} ne soutient aucun actif primaire : sa panne n'en arrête aucun."
+
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# autre, délié par une personne, n'est plus jamais lié.} other {# autres, déliés par une personne, ne sont plus jamais liés.}}"
 
@@ -3423,12 +3426,6 @@ msgstr "Rayon d'impact centré sur <0>{centreName}</0>"
 msgid "Blast radius of {centreName}"
 msgstr "Rayon d'impact de {centreName}"
 
-msgid "Blast radius: what falls if the selected asset stops"
-msgstr "Rayon d'impact : ce qui tombe si l'actif choisi s'arrête"
-
-msgid "Blast radius: what falls if this asset stops"
-msgstr "Rayon d'impact : ce qui tombe si cet actif s'arrête"
-
 msgid "Blocked before the objective"
 msgstr "Bloquées avant l'objectif"
 
@@ -3973,9 +3970,6 @@ msgstr "Collecteur injoignable"
 
 msgid "Columns"
 msgstr "Colonnes"
-
-msgid "Columns: what depends on what"
-msgstr "Colonnes : qui dépend de quoi"
 
 msgid "Coming soon"
 msgstr "Bientôt disponible"
@@ -15171,6 +15165,9 @@ msgstr "Ce qui a changé"
 msgid "What coverage measures"
 msgstr "Ce que mesure la couverture"
 
+msgid "What depends on what"
+msgstr "Qui dépend de quoi"
+
 msgid "What each factor contributed"
 msgstr "Ce que chaque facteur a apporté"
 
@@ -15185,6 +15182,9 @@ msgstr "Ce qu'exige chaque échelon de robustesse"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "Ce que chaque technique coûte en perte annuelle attendue, cumulé sur les scénarios de risque du périmètre."
+
+msgid "What falls (blast radius)"
+msgstr "Ce qui tombe (rayon d'impact)"
 
 msgid "What falls, ring by ring"
 msgstr "Ce qui tombe, anneau par anneau"

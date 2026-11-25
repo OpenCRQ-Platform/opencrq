@@ -4,16 +4,15 @@ import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Columns3, Radar } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { PrimaryGraphAsset } from '../primary-asset-graph-utils';
-import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
-import { IconButtonGroup } from '../../../components/ui/icon-button-group';
+import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
+import { dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTheme } from '../../../providers/theme-provider';
@@ -164,11 +163,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
-  const layoutItems: Array<IconButtonGroupItem<'columns' | 'blast'>> = [
-    { value: 'columns', icon: <Columns3 className="h-4 w-4" />, tooltip: t`Columns: what depends on what` },
-    { value: 'blast', icon: <Radar className="h-4 w-4" />, tooltip: t`Blast radius: what falls if the selected asset stops` },
-  ];
-  const layoutToggle = <IconButtonGroup items={layoutItems} value={layout} onChange={setLayout} />;
+  const layoutToggle = <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />;
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));

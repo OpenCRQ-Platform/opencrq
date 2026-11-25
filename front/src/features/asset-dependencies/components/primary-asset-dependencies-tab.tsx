@@ -3,13 +3,14 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
-import { Columns3, Radar } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
+import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
+import { dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
@@ -104,16 +105,12 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
-  const layoutItems: Array<IconButtonGroupItem<GraphLayout>> = [
-    { value: 'columns', icon: <Columns3 className="h-4 w-4" />, tooltip: t`Columns: what depends on what` },
-    { value: 'blast', icon: <Radar className="h-4 w-4" />, tooltip: t`Blast radius: what falls if this asset stops` },
-  ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <IconButtonGroup items={layoutItems} value={layout} onChange={setLayout} />}
+        {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
         {view === 'graph' && layout === 'columns' && (
           <>
             <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />

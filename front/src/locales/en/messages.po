@@ -1480,6 +1480,9 @@ msgstr "{supporting} supports {supported}"
 msgid "{supportingAssetName} is not part of the risk scope {scopeName}."
 msgstr "{supportingAssetName} is not part of the risk scope {scopeName}."
 
+msgid "{supportingAssetName} supports no primary asset: its outage stops none."
+msgstr "{supportingAssetName} supports no primary asset: its outage stops none."
+
 msgid "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 msgstr "{suppressed, plural, one {# more a person unlinked is never linked again.} other {# more a person unlinked are never linked again.}}"
 
@@ -3423,12 +3426,6 @@ msgstr "Blast radius centred on <0>{centreName}</0>"
 msgid "Blast radius of {centreName}"
 msgstr "Blast radius of {centreName}"
 
-msgid "Blast radius: what falls if the selected asset stops"
-msgstr "Blast radius: what falls if the selected asset stops"
-
-msgid "Blast radius: what falls if this asset stops"
-msgstr "Blast radius: what falls if this asset stops"
-
 msgid "Blocked before the objective"
 msgstr "Blocked before the objective"
 
@@ -3973,9 +3970,6 @@ msgstr "Collector unreachable"
 
 msgid "Columns"
 msgstr "Columns"
-
-msgid "Columns: what depends on what"
-msgstr "Columns: what depends on what"
 
 msgid "Coming soon"
 msgstr "Coming soon"
@@ -15171,6 +15165,9 @@ msgstr "What changed"
 msgid "What coverage measures"
 msgstr "What coverage measures"
 
+msgid "What depends on what"
+msgstr "What depends on what"
+
 msgid "What each factor contributed"
 msgstr "What each factor contributed"
 
@@ -15185,6 +15182,9 @@ msgstr "What each strength rung demands"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
+
+msgid "What falls (blast radius)"
+msgstr "What falls (blast radius)"
 
 msgid "What falls, ring by ring"
 msgstr "What falls, ring by ring"
