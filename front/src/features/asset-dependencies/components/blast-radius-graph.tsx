@@ -475,11 +475,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     if (end === undefined) {
       return;
     }
-    const [origin, target] = isRequirementCentre ? [end, focus] : [focus, end];
+    const [origin, destination] = isRequirementCentre ? [end, focus] : [focus, end];
     const from = { x: origin.x ?? 0, y: origin.y ?? 0 };
-    const to = { x: target.x ?? 0, y: target.y ?? 0 };
+    const to = { x: destination.x ?? 0, y: destination.y ?? 0 };
     const length = Math.hypot(to.x - from.x, to.y - from.y);
-    if (length <= reachOf(origin) + reachOf(target)) {
+    if (length <= reachOf(origin) + reachOf(destination)) {
       return;
     }
     const control = { x: (from.x + to.x) / 2 - ((to.y - from.y) / length) * length * 0.25, y: (from.y + to.y) / 2 + ((to.x - from.x) / length) * length * 0.25 };
@@ -489,7 +489,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     };
     const widthScale = Math.max(1, 0.7 / globalScale);
     const start = towards(from, control, reachOf(origin) + LINK_END_GAP * widthScale);
-    const tip = towards(to, control, reachOf(target) + LINK_END_GAP * widthScale);
+    const tip = towards(to, control, reachOf(destination) + LINK_END_GAP * widthScale);
     const tipLength = Math.max(1e-6, Math.hypot(tip.x - control.x, tip.y - control.y));
     const direction = { x: (tip.x - control.x) / tipLength, y: (tip.y - control.y) / tipLength };
     ctx.save();
