@@ -371,6 +371,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           <PrimaryAssetGraphNodePanel
             node={selectedNode}
             model={model}
+            allLinks={links ?? []}
+            assetNames={new Map((assets ?? []).map((asset) => [asset.id, asset.name]))}
             organizationId={organizationId}
             requirementsAtStake={requirementsLayer ? requirementsAtStake(model, selectedNode.id) : undefined}
             onSelectNode={selectNode}

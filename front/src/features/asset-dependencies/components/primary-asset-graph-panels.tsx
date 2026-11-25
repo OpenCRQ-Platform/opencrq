@@ -56,12 +56,21 @@ const linkFacts = (link: PrimaryGraphLink): string => {
   return t`${strength}, runs through ${resource}`;
 };
 
+interface NeighbourEntry {
+  link: PrimaryGraphLink,
+  otherId: string,
+  otherName: string,
+  /** Left off the canvas by the strength or resource type filter. */
+  hidden: boolean,
+}
+
 interface NeighbourListProps {
   title: string,
-  entries: Array<{ link: PrimaryGraphLink, other: PrimaryGraphNode }>,
+  entries: Array<NeighbourEntry>,
   onSelectNode: (id: string) => void,
 }
 
+/** Every link of the asset, the ones the filters leave off the canvas included, so a filter never reads as an absence. */
 const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, onSelectNode }) => (
   <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
     <span className="txt-category text-default-primary">{title}</span>
@@ -69,16 +78,25 @@ const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, 
       ? <span className="txt-sub-content text-default-secondary"><Trans>None</Trans></span>
       : (
         <ul aria-label={title} className="m-0 flex list-none flex-col gap-1.5 p-0">
-          {entries.map(({ link, other }) => (
+          {entries.map(({ link, otherId, otherName, hidden }) => (
             <li key={link.id}>
-              <button
-                type="button"
-                className="flex w-full flex-col items-start rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
-                onClick={() => onSelectNode(other.id)}
-              >
-                <span className="txt-sub-content font-medium text-default-primary">{other.asset.name}</span>
-                <span className="txt-sub-content text-default-secondary">{linkFacts(link)}</span>
-              </button>
+              {hidden
+                ? (
+                  <span className="flex w-full flex-col items-start px-2 py-1.5 opacity-60">
+                    <span className="txt-sub-content font-medium text-default-primary">{otherName}</span>
+                    <span className="txt-sub-content text-default-secondary">{`${linkFacts(link)} · ${t`Hidden by the filters`}`}</span>
+                  </span>
+                )
+                : (
+                  <button
+                    type="button"
+                    className="flex w-full flex-col items-start rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
+                    onClick={() => onSelectNode(otherId)}
+                  >
+                    <span className="txt-sub-content font-medium text-default-primary">{otherName}</span>
+                    <span className="txt-sub-content text-default-secondary">{linkFacts(link)}</span>
+                  </button>
+                )}
             </li>
           ))}
         </ul>
@@ -134,6 +152,9 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
 interface PrimaryAssetGraphNodePanelProps {
   node: PrimaryGraphNode,
   model: PrimaryGraphModel,
+  /** Every link between primary assets of the risk scope, before the filters. */
+  allLinks: ReadonlyArray<PrimaryGraphLink>,
+  assetNames: ReadonlyMap<string, string>,
   organizationId: string,
   /** Left out with the requirements layer off. */
   requirementsAtStake?: Array<RequirementAtStake>,
@@ -144,6 +165,8 @@ interface PrimaryAssetGraphNodePanelProps {
 export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNodePanelProps> = ({
   node,
   model,
+  allLinks,
+  assetNames,
   organizationId,
   requirementsAtStake,
   onSelectNode,
@@ -151,13 +174,11 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
 }) => {
   const { tenantId } = useTenant();
   const nodesById = new Map(model.nodes.map((candidate) => [candidate.id, candidate]));
-  const links = model.edges.flatMap((edge) => edge.links);
-  const neighbours = (own: 'dependentAssetId' | 'providerAssetId', other: 'dependentAssetId' | 'providerAssetId') => links
-    .filter((link) => link[own] === node.id)
-    .flatMap((link) => {
-      const otherNode = nodesById.get(link[other]);
-      return otherNode === undefined ? [] : [{ link, other: otherNode }];
-    });
+  const drawnIds = new Set(model.edges.flatMap((edge) => edge.links.map((link) => link.id)));
+  const neighbours = (own: 'dependentAssetId' | 'providerAssetId', other: 'dependentAssetId' | 'providerAssetId'): Array<NeighbourEntry> => allLinks
+    .filter((link) => link[own] === node.id && assetNames.has(link[other]))
+    .map((link) => ({ link, otherId: link[other], otherName: assetNames.get(link[other]) ?? '', hidden: !drawnIds.has(link.id) }))
+    .sort((first, second) => Number(first.hidden) - Number(second.hidden));
   const { asset } = node;
 
   return (

@@ -6449,6 +6449,9 @@ msgstr "Ici"
 msgid "HH:MM"
 msgstr "HH:MM"
 
+msgid "Hidden by the filters"
+msgstr "Masqué par les filtres"
+
 msgid "Hide"
 msgstr "Masquer"
 
