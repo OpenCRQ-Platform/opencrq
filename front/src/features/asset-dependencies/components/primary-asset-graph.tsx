@@ -416,6 +416,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
   };
 
+  const nameOf = (node: GraphNode): string => (isRequirementNode(node) ? node.requirement.name : node.asset.name);
+
   const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
 
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
@@ -606,6 +608,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       columnGap={columnGap}
       layout={layout ?? 'free'}
       nodeReach={nodeReach}
+      nodeName={nameOf}
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={(ctx, globalScale, view) => {
@@ -619,7 +622,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       nodeCard={(node) => nodeCard(live, node, allLinks, isRequirementNode(node) ? '' : takesDownOf(node))}
       nodeMenu={nodeActions === undefined
         ? undefined
-        : (node) => ({ name: isRequirementNode(node) ? node.requirement.name : node.asset.name, actions: nodeActions(node) })}
+        : (node) => ({ name: nameOf(node), actions: nodeActions(node) })}
       framedNodeIds={chainRings === null
         ? (matchedIds === null ? undefined : [...matchedIds])
         : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}

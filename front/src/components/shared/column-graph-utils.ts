@@ -1,5 +1,5 @@
-import type { Box, Point } from './column-graph-geometry';
-import { boxContains } from './column-graph-geometry';
+import type { Box, Curve, Point } from './column-graph-geometry';
+import { boxContains, boxesOverlap, curvePoint } from './column-graph-geometry';
 
 export interface PositionedNode {
   x?: number,
@@ -152,4 +152,32 @@ export const nodeHitAt = <T extends PositionedNode & { id: string }>(
     }
   }
   return undefined;
+};
+
+export interface LoopTag {
+  linkId: string,
+  box: Box,
+}
+
+/** Along the lane, from its middle outwards: the spots a pill moves to when the middle is taken. */
+const LANE_SPOTS = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9];
+
+/**
+ * The pill of each lane at its middle, or at the first other spot along it clear of the pills
+ * already placed by `gap`: the lanes of a drawing are a few graph units apart, so at a low zoom
+ * their pills, whose size is in screen pixels, would stack. A lane with no spot left keeps its middle.
+ */
+export const placeLoopTags = (
+  lanes: ReadonlyArray<{ linkId: string, lane: Curve }>,
+  half: { halfWidth: number, halfHeight: number },
+  gap: number,
+): Array<LoopTag> => {
+  const placed: Array<LoopTag> = [];
+  const inflated = { halfWidth: half.halfWidth + gap / 2, halfHeight: half.halfHeight + gap / 2 };
+  for (const { linkId, lane } of lanes) {
+    const boxAt = (t: number): Box => ({ ...curvePoint(lane, t), ...half });
+    const free = LANE_SPOTS.map(boxAt).find((box) => !placed.some((other) => boxesOverlap({ ...box, ...inflated }, { ...other.box, ...inflated })));
+    placed.push({ linkId, box: free ?? boxAt(0.5) });
+  }
+  return placed;
 };

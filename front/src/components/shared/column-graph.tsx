@@ -17,7 +17,7 @@ import type { GraphSelection, SelectedElement } from './column-graph-selection-u
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
-import { boxContains, curveMidpoint, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
+import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -50,8 +50,8 @@ import {
   writeHiddenIds,
 } from './column-graph-selection-utils';
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
-import type { CaptionBox } from './column-graph-utils';
-import { nodeHitAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import type { CaptionBox, LoopTag } from './column-graph-utils';
+import { nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { GapIcon } from '../ui/gap-icon';
 
@@ -230,10 +230,14 @@ interface OpenMenu {
 const LAYERED_MOVE_MS = 480;
 /** Enough frames for the engine, whose ticks are what repaints, to outlast the slide. */
 const LAYERED_COOLDOWN_TICKS = 60;
-/** Screen pixels of the tag naming a link that closes a loop. */
-const LOOP_TAG_TEXT_PX = 10;
-const LOOP_TAG_HEIGHT_PX = 16;
-const LOOP_TAG_PADDING_PX = 6;
+/** Screen pixels of the pill on the lane of a link that closes a loop. */
+const LOOP_TAG_TEXT_PX = 9;
+const LOOP_TAG_HEIGHT_PX = 14;
+const LOOP_TAG_PADDING_PX = 5;
+const LOOP_TAG_GAP_PX = 4;
+/** Screen pixels between a loop pill and the text that names its link. */
+const LOOP_HINT_OFFSET = 14;
+const LOOP_HINT_MAX_WIDTH = 280;
 /** Graph units a node is taken to reach under its centre, its name included, when its caller measures no box. */
 const CAPTION_REACH = 40;
 /** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
@@ -400,6 +404,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * clear of it without pushing a column apart by its width.
    */
   nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /** What a node is called, for the text that names the ends of a link; the name of its menu when left out. */
+  nodeName?: (node: PlacedNode<N>) => string,
   /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, labels: LabelDetail) => void,
   /** `curve` is the middle segment of `route` when the layered layout routes the link in several. */
@@ -692,6 +698,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   nodeReach,
   nodeFootprint,
   nodeBox,
+  nodeName,
   paintNode,
   paintLink,
   paintOverlay,
@@ -747,6 +754,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const sizeFrozenRef = useRef(false);
   const [card, setCard] = useState<OpenCard | null>(null);
+  /** The pill of a loop the pointer is on, where it stands in the canvas's own pixels. */
+  const [loopHint, setLoopHint] = useState<{ linkId: string, x: number, y: number } | null>(null);
   const hoverTimersRef = useRef<HoverTimers>({ open: undefined, close: undefined, pendingId: null });
   const pointerRef = useRef<Point>({ x: 0, y: 0 });
   /** Raised from a press on the canvas to its release, during which no card opens: a drag or a pan is under way. */
@@ -757,6 +766,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const closeCard = (): void => {
     stopHoverTimers(hoverTimersRef.current);
     setCard(null);
+    setLoopHint(null);
   };
   const keepCard = (): void => {
     clearTimeout(hoverTimersRef.current.close);
@@ -1503,6 +1513,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** Filled by the last frame painted, which is the only place a target's size in graph units is known. */
   const targetsRef = useRef<Array<ColumnGraphLinkTarget>>([]);
   const captionsRef = useRef<Array<CaptionBox>>([]);
+  const loopTagsRef = useRef<Array<LoopTag>>([]);
 
   const curveOf = (placed: PlacedLink<N, L>): Curve | null => {
     const { source, target } = placed;
@@ -1564,8 +1575,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
-  /** Names, on its way down to the lane, each link the layered layout sends back because it closes a loop. */
-  const paintLoopTags = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+  const paintLoopTags = (ctx: CanvasRenderingContext2D, globalScale: number): Array<LoopTag> => {
     const screenPx = 1 / globalScale;
     const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
     const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
@@ -1575,27 +1585,30 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.font = `600 ${LOOP_TAG_TEXT_PX * screenPx}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const tagHeight = LOOP_TAG_HEIGHT_PX * screenPx;
-    const tagWidth = ctx.measureText(label).width + LOOP_TAG_PADDING_PX * 2 * screenPx;
-    for (const placed of graphData.links) {
+    const half = {
+      halfWidth: (ctx.measureText(label).width + LOOP_TAG_PADDING_PX * 2 * screenPx) / 2,
+      halfHeight: (LOOP_TAG_HEIGHT_PX * screenPx) / 2,
+    };
+    const lanes = graphData.links.flatMap((placed) => {
       const route = routeOf(placed);
-      if (route === null || !route.closesLoop) {
-        continue;
-      }
-      const at = curveMidpoint(route.segments[0]);
-      ctx.beginPath();
-      ctx.roundRect(at.x - tagWidth / 2, at.y - tagHeight / 2, tagWidth, tagHeight, tagHeight / 2);
-      ctx.fillStyle = surface;
-      ctx.fill();
-      ctx.lineWidth = screenPx;
-      ctx.strokeStyle = ink;
-      ctx.setLineDash([3 * screenPx, 2 * screenPx]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = ink;
-      ctx.fillText(label, at.x, at.y);
+      return route !== null && route.closesLoop ? [{ linkId: placed.id, lane: route.segments[1] }] : [];
+    });
+    const tags = placeLoopTags(lanes, half, LOOP_TAG_GAP_PX * screenPx);
+    for (const { linkId, box } of tags) {
+      paintFadedIf(isFaded(linkId), ctx, () => {
+        ctx.beginPath();
+        ctx.roundRect(box.x - box.halfWidth, box.y - box.halfHeight, box.halfWidth * 2, box.halfHeight * 2, box.halfHeight);
+        ctx.fillStyle = surface;
+        ctx.fill();
+        ctx.lineWidth = screenPx;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        ctx.fillStyle = ink;
+        ctx.fillText(label, box.x, box.y);
+      });
     }
     ctx.restore();
+    return tags;
   };
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
@@ -1658,9 +1671,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
-    if (isLayered) {
-      paintLoopTags(ctx, globalScale);
-    }
+    loopTagsRef.current = isLayered ? paintLoopTags(ctx, globalScale) : [];
     if (paintOverlay !== undefined) {
       const captions: Array<CaptionBox> = [];
       captionsRef.current = captions;
@@ -1752,6 +1763,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
+  const loopTagAt = (point: Point): LoopTag | undefined =>
+    loopTagsRef.current.find((tag) => !isFaded(tag.linkId) && boxContains(tag.box, point));
+
   const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
     const graph = graphRef.current;
     const container = containerRef.current;
@@ -1768,6 +1782,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const targetLink = target === undefined || isFaded(target.linkId) ? undefined : currentLinks.get(target.linkId);
     if (targetLink !== undefined) {
       return { kind: 'link', link: targetLink };
+    }
+    const tag = loopTagAt(point);
+    const tagLink = tag === undefined ? undefined : currentLinks.get(tag.linkId);
+    if (tagLink !== undefined && isSelectableLink?.(tagLink) === true) {
+      return { kind: 'link', link: tagLink };
     }
     if (isSelectableLink === undefined) {
       return null;
@@ -1853,6 +1872,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const bounds = container.getBoundingClientRect();
     pointerRef.current = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const graph = graphRef.current;
+    const tag = graph === undefined ? undefined : loopTagAt(graph.screen2GraphCoords(pointerRef.current.x, pointerRef.current.y));
+    if (graph === undefined || tag === undefined) {
+      setLoopHint(null);
+    } else {
+      const spot = graph.graph2ScreenCoords(tag.box.x, tag.box.y);
+      setLoopHint((previous) => (previous?.linkId === tag.linkId ? previous : { linkId: tag.linkId, ...spot }));
+    }
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
     canvas.style.cursor = hit === null ? '' : (draggable && hit.kind === 'node' ? 'grab' : 'pointer');
@@ -2460,6 +2487,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const cardHasMenu = cardContent !== null && cardNode !== undefined && nodeMenu !== undefined && nodeMenu(cardNode) !== null;
   const cardPlacement = card === null ? null : placeCard(card, size, { width: CARD_WIDTH, height: cardHeight }, CARD_OFFSET);
 
+  const hintLink = loopHint === null ? undefined : graphData.links.find((placed) => placed.id === loopHint.linkId);
+  const endName = (end: string | PlacedNode<N>): string | null => (typeof end === 'string' ? null : (nodeName?.(end) ?? nodeMenu?.(end)?.name ?? null));
+  const hintSource = hintLink === undefined ? null : endName(hintLink.source);
+  const hintTarget = hintLink === undefined ? null : endName(hintLink.target);
+  const loopHintText = hintSource === null || hintTarget === null
+    ? t`This link closes a loop.`
+    : t`From ${hintSource} to ${hintTarget}: this link closes a loop.`;
+
   const menuTarget = openMenu?.target;
   const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
   const nodeMenuShown = menuNode === undefined || nodeMenu === undefined ? null : nodeMenu(menuNode);
@@ -2610,6 +2645,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         }}
         onPointerLeave={() => {
           pointerInsideRef.current = false;
+          setLoopHint(null);
           leaveCard();
         }}
         onKeyDownCapture={() => {
@@ -2756,6 +2792,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               {cardHasMenu && <Text variant="content-caption" as="div" className="text-default-secondary">{t`Right-click for its actions`}</Text>}
             </div>
           </Paper>
+        )}
+        {loopHint !== null && hintLink !== undefined && (
+          <div
+            role="tooltip"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow-md"
+            style={{
+              left: Math.min(Math.max(loopHint.x, LOOP_HINT_MAX_WIDTH / 2), Math.max(LOOP_HINT_MAX_WIDTH / 2, size.width - LOOP_HINT_MAX_WIDTH / 2)),
+              top: loopHint.y + LOOP_HINT_OFFSET,
+              width: 'max-content',
+              maxWidth: LOOP_HINT_MAX_WIDTH,
+            }}
+          >
+            <Text variant="content-caption" as="div">{loopHintText}</Text>
+          </div>
         )}
         <Menu
           open={menuActions !== null}

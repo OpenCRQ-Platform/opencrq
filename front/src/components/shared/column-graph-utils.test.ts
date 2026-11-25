@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLitBeside, nearestNodeAt, neighbourIndex, nodeHitAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
+import { isLitBeside, nearestNodeAt, neighbourIndex, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 
 describe('spreadPeersOnce', () => {
   it('pushes two nodes of one row apart, symmetrically', () => {
@@ -152,5 +152,35 @@ describe('nodeHitAt', () => {
 
     expect(nodeHitAt(nodes, [bigName], { x: 40, y: 45 }, reach, notBig)).toBeUndefined();
     expect(nodeHitAt(nodes, [], { x: 0, y: 0 }, reach, notBig)).toBeUndefined();
+  });
+});
+
+describe('placeLoopTags', () => {
+  const lane = (y: number) => ({ start: { x: 0, y }, c1: { x: 0, y }, c2: { x: 300, y }, end: { x: 300, y } });
+  const half = { halfWidth: 10, halfHeight: 5 };
+
+  it('puts the pill of a lane at its middle', () => {
+    const [tag] = placeLoopTags([{ linkId: 'a', lane: lane(50) }], half, 2);
+
+    expect(tag.box).toMatchObject({ x: 150, y: 50 });
+  });
+
+  it('moves along its lane a pill that would touch one placed before it', () => {
+    const [first, second] = placeLoopTags([{ linkId: 'a', lane: lane(50) }, { linkId: 'b', lane: lane(52) }], half, 2);
+
+    expect(second.box.y).toBe(52);
+    expect(Math.abs(second.box.x - first.box.x)).toBeGreaterThanOrEqual(2 * half.halfWidth + 2);
+  });
+
+  it('keeps two pills of lanes a pill apart where they are', () => {
+    const tags = placeLoopTags([{ linkId: 'a', lane: lane(50) }, { linkId: 'b', lane: lane(70) }], half, 2);
+
+    expect(tags.map((tag) => tag.box.x)).toEqual([150, 150]);
+  });
+
+  it('keeps the middle of a lane that has no free spot left', () => {
+    const lanes = Array.from({ length: 12 }, (_, index) => ({ linkId: `l${index}`, lane: lane(50) }));
+
+    expect(placeLoopTags(lanes, { halfWidth: 40, halfHeight: 5 }, 2).at(-1)?.box.x).toBe(150);
   });
 });

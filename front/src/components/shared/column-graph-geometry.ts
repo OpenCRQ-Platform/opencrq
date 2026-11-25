@@ -87,7 +87,7 @@ export const straightCurve = (from: CurveEnd, to: CurveEnd): Curve | null => {
   return { start, c1: start, c2: end, end };
 };
 
-const curvePoint = ({ start, c1, c2, end }: Curve, t: number): Point => {
+export const curvePoint = ({ start, c1, c2, end }: Curve, t: number): Point => {
   const u = 1 - t;
   const a = u * u * u;
   const b = 3 * u * u * t;

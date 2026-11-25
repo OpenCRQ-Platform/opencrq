@@ -6499,6 +6499,9 @@ msgstr "From"
 msgid "From {from} to {to}: the figures will have to be re-simulated."
 msgstr "From {from} to {to}: the figures will have to be re-simulated."
 
+msgid "From {hintSource} to {hintTarget}: this link closes a loop."
+msgstr "From {hintSource} to {hintTarget}: this link closes a loop."
+
 msgid "From {periodFrom} to {periodTo}, {scopeName} spent <0>{spent}</0>."
 msgstr "From {periodFrom} to {periodTo}, {scopeName} spent <0>{spent}</0>."
 
@@ -14494,6 +14497,9 @@ msgstr "This job has been deleted or is no longer accessible."
 
 msgid "This job has never run."
 msgstr "This job has never run."
+
+msgid "This link closes a loop."
+msgstr "This link closes a loop."
 
 msgid "This Live Stream no longer exists in OpenCTI"
 msgstr "This Live Stream no longer exists in OpenCTI"

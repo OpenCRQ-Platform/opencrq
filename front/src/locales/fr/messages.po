@@ -6499,6 +6499,9 @@ msgstr "Depuis"
 msgid "From {from} to {to}: the figures will have to be re-simulated."
 msgstr "Du {from} au {to} : les montants seront à resimuler."
 
+msgid "From {hintSource} to {hintTarget}: this link closes a loop."
+msgstr "De {hintSource} à {hintTarget} : ce lien ferme une boucle."
+
 msgid "From {periodFrom} to {periodTo}, {scopeName} spent <0>{spent}</0>."
 msgstr "Du {periodFrom} au {periodTo}, {scopeName} a dépensé <0>{spent}</0>."
 
@@ -14494,6 +14497,9 @@ msgstr "Cette tâche a été supprimée ou n'est plus accessible."
 
 msgid "This job has never run."
 msgstr "Cette tâche n'a jamais été exécutée."
+
+msgid "This link closes a loop."
+msgstr "Ce lien ferme une boucle."
 
 msgid "This Live Stream no longer exists in OpenCTI"
 msgstr "Ce flux en direct n'existe plus dans OpenCTI"

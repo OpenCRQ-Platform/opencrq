@@ -987,6 +987,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       layout={layout ?? 'free'}
       nodeReach={(node) => nodeReach(node, markedNodeId)}
       nodeBox={nodeBox}
+      nodeName={nodeName}
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={paintPills}

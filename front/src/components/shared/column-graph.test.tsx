@@ -17,6 +17,9 @@ const graph = vi.hoisted(() => ({
   drawn: { nodes: [] as Array<DrawnNode> },
   paintLink: undefined as undefined | ((link: unknown, ctx: unknown, globalScale: number) => void),
   dragEnd: undefined as undefined | ((node: DrawnNode) => void),
+  paintAbove: undefined as undefined | ((ctx: unknown, globalScale: number) => void),
+  /** Ends of a link become the nodes themselves, as the library does; off, a link keeps its ids. */
+  resolveLinks: false,
   handle: {
     d3Force: () => undefined,
     zoomToFit: () => undefined,
@@ -36,19 +39,30 @@ vi.mock('react-force-graph-2d', async () => {
   const { useEffect } = await import('react');
   interface Props {
     ref: (handle: unknown) => void,
-    graphData: { nodes: Array<DrawnNode> },
+    graphData: { nodes: Array<DrawnNode>, links: Array<{ source: unknown, target: unknown }> },
     linkCanvasObject: (link: unknown, ctx: unknown, globalScale: number) => void,
     onNodeDragEnd: (node: DrawnNode) => void,
+    onRenderFramePost: (ctx: unknown, globalScale: number) => void,
   }
-  const FakeForceGraph = ({ ref, graphData, linkCanvasObject, onNodeDragEnd }: Props): null => {
+  const FakeForceGraph = ({ ref, graphData, linkCanvasObject, onNodeDragEnd, onRenderFramePost }: Props): null => {
     useEffect(() => {
       graph.paintLink = linkCanvasObject;
       graph.dragEnd = onNodeDragEnd;
-    }, [linkCanvasObject, onNodeDragEnd]);
+      graph.paintAbove = onRenderFramePost;
+    }, [linkCanvasObject, onNodeDragEnd, onRenderFramePost]);
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
         Object.assign(node, { x: node.fx ?? node.x ?? 0, y: node.fy ?? node.y ?? 0, vx: 0, vy: 0 });
+      }
+      if (graph.resolveLinks) {
+        const byId = new Map(graphData.nodes.map((node) => [node.id, node]));
+        for (const link of graphData.links) {
+          Object.assign(link, {
+            source: typeof link.source === 'string' ? byId.get(link.source) : link.source,
+            target: typeof link.target === 'string' ? byId.get(link.target) : link.target,
+          });
+        }
       }
       ref(graph.handle);
     }, [ref, graphData]);
@@ -890,5 +904,69 @@ describe('toGraphData', () => {
       ['kept', 1, 2, 1, 2],
       ['held', 70, 80, 70, 80],
     ]);
+  });
+});
+
+describe('ColumnGraph loops', () => {
+  const pills: Array<[number, number, number, number]> = [];
+  const ctx = {
+    save: () => undefined,
+    restore: () => undefined,
+    beginPath: () => undefined,
+    fill: () => undefined,
+    stroke: () => undefined,
+    fillText: () => undefined,
+    setLineDash: () => undefined,
+    measureText: () => ({ width: 20 }),
+    roundRect: (x: number, y: number, width: number, height: number) => pills.push([x + width / 2, y + height / 2, width, height]),
+  };
+
+  afterEach(() => {
+    graph.resolveLinks = false;
+  });
+
+  const renderLoop = (): void => {
+    graph.resolveLinks = true;
+    reduceMotion(true);
+    pills.length = 0;
+    render(
+      <ColumnGraph
+        nodes={[{ id: 'left', level: 0 }, { id: 'middle', level: 1 }]}
+        links={[{ id: 'forth', source: 'left', target: 'middle' }, { id: 'back', source: 'middle', target: 'left' }]}
+        signature="s"
+        columnGap={120}
+        layout="layered"
+        nodeReach={() => 22}
+        nodeName={(node) => `Name of ${node.id}`}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        isSelectableLink={() => true}
+        onNodeClick={() => undefined}
+        onLinkClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+      />,
+    );
+  };
+
+  it('names the two ends of the link and says it closes a loop when the pointer rests on its pill', () => {
+    renderLoop();
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    container?.appendChild(document.createElement('canvas'));
+    act(() => graph.paintAbove?.(ctx, 1));
+    expect(pills).toHaveLength(1);
+    const [x, y] = pills[0];
+
+    fireEvent.pointerMove(container ?? document.body, { clientX: x, clientY: y });
+
+    expect(screen.getByRole('tooltip').textContent).toBe('From Name of middle to Name of left: this link closes a loop.');
+
+    fireEvent.pointerMove(container ?? document.body, { clientX: x + 500, clientY: y + 500 });
+
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });
