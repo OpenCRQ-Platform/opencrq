@@ -3113,6 +3113,12 @@ msgstr "At most {max} characters"
 msgid "At most ten years"
 msgstr "At most ten years"
 
+msgid "At stake"
+msgstr "At stake"
+
+msgid "At stake, and broken by a scenario of the scope"
+msgstr "At stake, and broken by a scenario of the scope"
+
 msgid "At the fiscal year end"
 msgstr "At the fiscal year end"
 

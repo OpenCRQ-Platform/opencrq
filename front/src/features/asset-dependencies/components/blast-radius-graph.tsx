@@ -156,9 +156,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   isFullScreen,
   onToggleFullScreen,
   height,
-  requirementEnds = [],
-  inward = false,
+  requirementEnds: givenRequirementEnds,
+  inward: givenInward,
 }) => {
+  const requirementEnds = givenRequirementEnds ?? [];
+  const inward = givenInward === true;
   const { effectiveTheme } = useTheme();
   const palette = {
     surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
