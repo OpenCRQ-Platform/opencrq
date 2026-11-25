@@ -129,6 +129,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   markedNodeId?: string,
   /** Screen pixels on the left the controls cover, which the framing then keeps the drawing clear of. */
   controlsInset?: number,
+  /**
+   * The furthest the view zooms out, the fit included, `MIN_ZOOM` by default: lower it only for a
+   * graph whose labels do not run into each other that far out.
+   */
+  minZoom?: number,
   centreOnMarkedLabel?: string,
   /**
    * What the canvas draws, said in words. A canvas has no nodes to focus and no relations to announce,
@@ -150,16 +155,16 @@ interface Hover {
 
 type CanvasHit<N extends ColumnGraphNode, L extends ColumnGraphLink> = { kind: 'node', node: PlacedNode<N> } | { kind: 'link', link: L };
 
-const clampZoom = (zoom: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+const clampZoom = (zoom: number, minZoom: number): number => Math.min(MAX_ZOOM, Math.max(minZoom, zoom));
 
 type Framed = Pick<ForceGraphMethods, 'getGraphBbox' | 'zoom' | 'centerAt'>;
 
 /** Fits the drawing into the canvas short of `inset` on its left, never past the reading scale. */
-const fitClearOf = (graph: Framed, width: number, height: number, inset: number, ms: number): void => {
+const fitClearOf = (graph: Framed, width: number, height: number, inset: number, minZoom: number, ms: number): void => {
   const box = graph.getGraphBbox();
   const spanX = Math.max(1, box.x[1] - box.x[0]);
   const spanY = Math.max(1, box.y[1] - box.y[0]);
-  const zoom = clampZoom(Math.min(MAX_FIT_ZOOM, (width - inset - FIT_PADDING * 2) / spanX, (height - FIT_PADDING * 2) / spanY));
+  const zoom = clampZoom(Math.min(MAX_FIT_ZOOM, (width - inset - FIT_PADDING * 2) / spanX, (height - FIT_PADDING * 2) / spanY), minZoom);
   graph.zoom(zoom, ms);
   graph.centerAt((box.x[0] + box.x[1]) / 2 - inset / (2 * zoom), (box.y[0] + box.y[1]) / 2, ms);
 };
@@ -216,10 +221,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   height,
   markedNodeId,
   controlsInset,
+  minZoom,
   centreOnMarkedLabel,
   accessibleLabel,
   accessibleItems,
 }: ColumnGraphProps<N, L>): ReactElement => {
+  const lowestZoom = minZoom ?? MIN_ZOOM;
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -306,11 +313,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       }
       zoomedByHandRef.current = true;
       setHover(null);
-      graph.zoom(clampZoom(graph.zoom() * (event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP)));
+      graph.zoom(clampZoom(graph.zoom() * (event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP), lowestZoom));
     };
     container.addEventListener('wheel', zoomOnWheel, { passive: false });
     return () => container.removeEventListener('wheel', zoomOnWheel);
-  }, []);
+  }, [lowestZoom]);
 
   /**
    * Each node's column is pinned and its height left to the forces, whose defaults spread a
@@ -358,7 +365,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const current = graphRef.current;
       if (!zoomedByHandRef.current) {
         if (current !== undefined && controlsInset !== undefined) {
-          fitClearOf(current, size.width, size.height, controlsInset, 0);
+          fitClearOf(current, size.width, size.height, controlsInset, lowestZoom, 0);
         } else {
           current?.zoomToFit(0, FIT_PADDING);
           if (current !== undefined && current.zoom() > MAX_FIT_ZOOM) {
@@ -376,7 +383,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return () => cancelAnimationFrame(frame);
     // The measured size is a dependency because the graph mounts only once measured: without it this
     // runs once, on the render before there is anything to tune.
-  }, [graphData, fitSignal, size, columnGap, controlsInset]);
+  }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom]);
 
   /**
    * A selection can come from outside the canvas and land on a node the reader panned out of view:
@@ -529,7 +536,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     zoomedByHandRef.current = true;
-    graph.zoom(clampZoom(graph.zoom() * factor), ZOOM_MS);
+    graph.zoom(clampZoom(graph.zoom() * factor, lowestZoom), ZOOM_MS);
   };
 
   const markedNode = graphData.nodes.find((node) => node.id === markedNodeId);
@@ -587,7 +594,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               linkCanvasObject={paintPlacedLink}
               onRenderFramePost={paintAbove}
               enableNodeDrag={false}
-              minZoom={MIN_ZOOM}
+              minZoom={lowestZoom}
               maxZoom={MAX_ZOOM}
               enableZoomInteraction={false}
               nodeLabel={NO_LABEL}
@@ -625,7 +632,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               zoomedByHandRef.current = false;
               const graph = graphRef.current;
               if (graph !== undefined && controlsInset !== undefined) {
-                fitClearOf(graph, size.width, size.height, controlsInset, ZOOM_MS);
+                fitClearOf(graph, size.width, size.height, controlsInset, lowestZoom, ZOOM_MS);
               } else {
                 graph?.zoomToFit(ZOOM_MS, FIT_PADDING);
               }

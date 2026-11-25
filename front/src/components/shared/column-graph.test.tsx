@@ -16,7 +16,7 @@ const graph = vi.hoisted(() => ({
   handle: {
     d3Force: () => undefined,
     zoomToFit: () => undefined,
-    zoom: () => 1,
+    zoom: (): number => 1,
     graph2ScreenCoords: (x: number, y: number) => ({ x, y }),
     screen2GraphCoords: (x: number, y: number) => ({ x, y }),
     centerAt: () => undefined,
@@ -73,6 +73,7 @@ interface RenderProps {
   onNodeClick?: (node: { id: string } | undefined) => void,
   tooltip?: boolean,
   isInteractiveNode?: (node: { id: string }) => boolean,
+  minZoom?: number,
 }
 
 const renderGraph = (props: RenderProps = {}): void => {
@@ -86,6 +87,7 @@ const renderGraph = (props: RenderProps = {}): void => {
       paintNode={() => undefined}
       paintLink={() => undefined}
       isInteractiveNode={props.isInteractiveNode}
+      minZoom={props.minZoom}
       onNodeClick={props.onNodeClick ?? (() => undefined)}
       nodeTooltip={props.tooltip === true ? (node) => `Open ${node.id}` : undefined}
       fitSignal={0}
@@ -174,6 +176,19 @@ describe('ColumnGraph', () => {
     fireEvent.pointerMove(container, pointAt(right));
     expect(canvas.style.cursor).toBe('pointer');
     expect(screen.getByRole('tooltip').textContent).toBe('Open right');
+  });
+
+  it.each([
+    { floor: 'the shared floor', minZoom: undefined, reached: 0.3 },
+    { floor: 'a lower floor the caller gives', minZoom: 0.1, reached: 0.3 / 1.35 },
+  ])('zooms out down to $floor', ({ minZoom, reached }) => {
+    const zoom = vi.spyOn(graph.handle, 'zoom').mockReturnValue(0.3);
+    renderGraph({ minZoom });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+
+    expect(zoom).toHaveBeenLastCalledWith(reached, expect.any(Number));
+    zoom.mockRestore();
   });
 
   it('carries the text equivalent the caller gives', () => {

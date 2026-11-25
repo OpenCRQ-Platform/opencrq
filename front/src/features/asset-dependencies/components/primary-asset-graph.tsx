@@ -53,6 +53,8 @@ const CRITERION_GAP = 3;
  * column: names are then left to the tooltip and the selection.
  */
 const NAME_MIN_SCALE = 0.5;
+/** Names are left out below `NAME_MIN_SCALE`, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
+const LOWEST_ZOOM = 0.1;
 /** A neighbour outside the list's filters stays legible as context. */
 const OUTSIDE_FILTERS_ALPHA = 0.4;
 /** Strength is told by ink alone, every line having the same width. */
@@ -459,6 +461,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       onLinkClick={activateEdge}
       nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
       followedNodeId={selectedNodeId}
+      minZoom={LOWEST_ZOOM}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
