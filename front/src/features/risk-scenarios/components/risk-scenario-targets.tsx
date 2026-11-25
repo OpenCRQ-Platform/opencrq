@@ -110,6 +110,9 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
       size: 120,
       cell: ({ row }): ReactElement => {
         const depth = row.original.depth;
+        if (row.original.throughDependency) {
+          return <Chip label={t`Through a dependency`} />;
+        }
         return (
           <Chip label={depth === 0 ? t`Direct` : t`Transitive (${depth})`} />
         );
@@ -153,6 +156,7 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
   const rows: Array<TargetRow> = (targets?.items ?? []).map((target) => ({ ...target, id: target.supportingAssetId }));
   const directCount = formatNumber(targets?.directCount ?? 0);
   const transitiveCount = formatNumber(targets?.transitiveCount ?? 0);
+  const throughDependencyCount = formatNumber(targets?.throughDependencyCount ?? 0);
 
   return (
     <>
@@ -161,6 +165,12 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
           <Trans>
             {directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains.
           </Trans>
+          {(targets?.throughDependencyCount ?? 0) > 0 && (
+            <>
+              {' '}
+              <Trans>{throughDependencyCount} more support the primary assets these depend on.</Trans>
+            </>
+          )}
         </Text>
       )}
       <DataPageLayout

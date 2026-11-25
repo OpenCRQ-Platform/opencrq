@@ -1478,6 +1478,9 @@ msgstr "{threatName} targets {name}."
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} targets the {name} sector."
 
+msgid "{throughDependencyCount} more support the primary assets these depend on."
+msgstr "{throughDependencyCount} more support the primary assets these depend on."
+
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 
@@ -14334,6 +14337,9 @@ msgstr "Through {asset}"
 
 msgid "Through {resources}"
 msgstr "Through {resources}"
+
+msgid "Through a dependency"
+msgstr "Through a dependency"
 
 msgid "Tick at least one criterion"
 msgstr "Tick at least one criterion"

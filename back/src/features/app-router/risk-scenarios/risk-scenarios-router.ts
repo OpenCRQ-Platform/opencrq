@@ -104,11 +104,12 @@ const ScenarioSupportingAssetsSchema = z.object({
   })),
 });
 
-const ScenarioSupportingAssetsPageSchema = pagedOutput(ScenarioSupportingAssetsSchema.shape.assets.element).extend({
+const ScenarioSupportingAssetsPageSchema = pagedOutput(ScenarioSupportingAssetsSchema.shape.assets.element.extend({ throughDependency: z.boolean() })).extend({
   attackOutcome: ScenarioSupportingAssetsSchema.shape.attackOutcome,
   primaryAssets: ScenarioSupportingAssetsSchema.shape.primaryAssets,
   directCount: z.number().int(),
   transitiveCount: z.number().int(),
+  throughDependencyCount: z.number().int(),
 });
 
 const ASSET_EXPOSURE_VALUES = ['internet_facing', 'internal', 'unknown'] as const satisfies ReadonlyArray<SupportingAssetExposure>;

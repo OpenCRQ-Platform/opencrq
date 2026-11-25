@@ -15,6 +15,7 @@ import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
 import { canonicalLinkRoles, inheritedCriteriaOfRoles } from '../asset-dependencies/link-roles';
 import { MAX_REACH_DEPTH } from '../asset-dependencies/reach';
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '../asset-dependencies/constants';
 import { assetDependenciesService } from '../asset-dependencies/service';
 import { attackOutcomesService, isActiveTechnique } from '../attack-outcomes';
 import { readAttackClaims } from '../technique-mapping/attack-claims';
@@ -168,11 +169,16 @@ export interface ScenarioSupportingAssets {
 }
 
 export interface ScenarioSupportingAssetsPage extends Omit<ScenarioSupportingAssets, 'assets'> {
-  items: Array<ScenarioSupportingAsset>,
+  /**
+   * `throughDependency` marks an asset reached only through a primary asset the scenario's ones depend
+   * on: its impact and contributions are read towards that primary asset, as if it were targeted.
+   */
+  items: Array<ScenarioSupportingAsset & { throughDependency: boolean }>,
   /** Every supporting asset the walk reaches, not the rows of the page. */
   total: number,
   directCount: number,
   transitiveCount: number,
+  throughDependencyCount: number,
 }
 
 interface RiskScenarioImpactGraph extends RiskScenarioDependencyGraph {
@@ -296,6 +302,24 @@ const loadScenarioImpacts = async (repo: Repo, riskScenarioId: string) => {
   const walk = await walkSupportingAssetGraph(repo, scenario.primaryAssets);
   const impacts = computeScenarioImpacts(walk, scenario.primaryAssets, criteriaReached);
   return { scenario, context, criteriaReached, walk, impacts, names: namesOfWalk(walk, scenario.primaryAssets) };
+};
+
+/**
+ * The supporting assets of the primary assets the scenario's ones depend on, up to `depth`, with
+ * their impact read towards those primary assets, as if they were targeted: an outage of one reaches
+ * the scenario's through the dependency.
+ */
+const loadUpstreamImpacts = async (
+  repo: Repo,
+  deps: { assetDependencies: { getPrimaryToPrimaryProvidersBelow: (ids: Array<string>, depth: number) => Promise<PrimaryToPrimaryLinkGraph> } },
+  primaryAssets: Array<{ id: string }>,
+  criteriaReached: CriteriaReached | null,
+  depth: number,
+) => {
+  const upstream = await deps.assetDependencies.getPrimaryToPrimaryProvidersBelow(primaryAssets.map((asset) => asset.id), depth);
+  const walk = await walkSupportingAssetGraph(repo, upstream.primaryAssets);
+  const impacts = criteriaReached ? computeScenarioImpacts(walk, upstream.primaryAssets, criteriaReached) : new Map<string, AssetImpact>();
+  return { upstream, walk, impacts, names: namesOfWalk(walk, upstream.primaryAssets) };
 };
 
 /** The page's rows with the names and way in each carries, read from the reach for those rows alone. */
@@ -527,7 +551,7 @@ export const riskScenariosService = defineService(
    * is the same on every page. The counts are the whole walk's.
    */
   listDerivedSupportingAssets: async (
-    { repo },
+    { repo, deps },
     riskScenarioId: string,
     query: ScenarioPageQuery<ScenarioSupportingAssetSortKey>,
   ): Promise<ScenarioSupportingAssetsPage | undefined> => {
@@ -537,8 +561,19 @@ export const riskScenariosService = defineService(
     }
     const { scenario, context, criteriaReached, walk, impacts, names } = loaded;
     const ranked = rankScenarioSupportingAssets(walk, scenario.primaryAssets, impacts, names);
+    const reached = new Set(ranked.map((row) => row.supportingAssetId));
+    // As deep as the graph opens, so the list counts the primary assets it draws.
+    const upstream = await loadUpstreamImpacts(repo, deps, scenario.primaryAssets, criteriaReached, DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+    const throughDependency = rankScenarioSupportingAssets(upstream.walk, upstream.upstream.primaryAssets, upstream.impacts, upstream.names)
+      .filter((row) => !reached.has(row.supportingAssetId));
+    const rows = [
+      ...ranked.map((row) => ({ ...row, throughDependency: false })),
+      ...throughDependency.map((row) => ({ ...row, throughDependency: true })),
+    ];
     const order = query.sortBy === undefined ? undefined : SUPPORTING_ASSET_ORDERS[query.sortBy];
-    const sorted = order === undefined ? ranked : ranked.toSorted((a, b) => (query.sortDesc ? order(b, a) : order(a, b)));
+    // The scenario's own supporting assets lead whatever the order: the others' impact is read towards another primary asset.
+    const sorted = rows.toSorted((a, b) => Number(a.throughDependency) - Number(b.throughDependency)
+      || (order === undefined ? 0 : (query.sortDesc ? order(b, a) : order(a, b))));
     const page = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
     const mappedAssetIds = context.estateMode === 'closed'
       ? new Set(await repo.findAssetIdsMappedToScope(context.organizationId, page.map((row) => row.supportingAssetId)))
@@ -547,10 +582,16 @@ export const riskScenariosService = defineService(
     return {
       attackOutcome: { id: context.attackOutcomeId, name: context.attackOutcomeName, criteriaReached },
       primaryAssets: scenario.primaryAssets,
-      items: page.map((row) => withContributions(row, impacts, names, mappedAssetIds)),
-      total: ranked.length,
+      items: page.map((row) => ({
+        ...(row.throughDependency
+          ? withContributions(row, upstream.impacts, upstream.names, mappedAssetIds)
+          : withContributions(row, impacts, names, mappedAssetIds)),
+        throughDependency: row.throughDependency,
+      })),
+      total: rows.length,
       directCount,
       transitiveCount: ranked.length - directCount,
+      throughDependencyCount: throughDependency.length,
     };
   },
 
@@ -684,24 +725,20 @@ export const riskScenariosService = defineService(
     const criteriaReached = context ? criteriaReachedOf(context) : null;
     const impacts = criteriaReached ? computeScenarioImpacts(walk, primaryAssets, criteriaReached) : new Map<string, AssetImpact>();
     const names = namesOfWalk(walk, primaryAssets);
-    const primaryAssetIds = primaryAssets.map((asset) => asset.id);
-    const [graph, primaryLinkGraph] = await Promise.all([
-      deps.assetDependencies.getDependencyGraphBelow(
-        primaryAssetIds,
-        depth,
-        new Map([...impacts].map(([assetId, assetImpact]) => [assetId, assetImpact.impact])),
-      ),
-      deps.assetDependencies.getPrimaryToPrimaryProvidersBelow(primaryAssetIds, depth),
-    ]);
+    const upstream = await loadUpstreamImpacts(repo, deps, primaryAssets, criteriaReached, depth);
+    const primaryLinkGraph = upstream.upstream;
+    const graph = await deps.assetDependencies.getDependencyGraphBelow(
+      [...primaryAssets, ...primaryLinkGraph.primaryAssets].map((asset) => asset.id),
+      depth,
+      new Map([...upstream.impacts, ...impacts].map(([assetId, assetImpact]) => [assetId, assetImpact.impact])),
+    );
     return {
       primaryAssets,
       attackOutcome: context && criteriaReached ? { name: context.attackOutcomeName, criteriaReached } : null,
       ...graph,
-      assets: graph.assets.map((asset) => ({
-        ...asset,
-        impact: impacts.get(asset.id)?.impact ?? 0,
-        contributions: contributionsOf(asset.id, impacts, names),
-      })),
+      assets: graph.assets.map((asset) => (impacts.has(asset.id) || !upstream.impacts.has(asset.id)
+        ? { ...asset, impact: impacts.get(asset.id)?.impact ?? 0, contributions: contributionsOf(asset.id, impacts, names) }
+        : { ...asset, impact: upstream.impacts.get(asset.id)?.impact ?? 0, contributions: contributionsOf(asset.id, upstream.impacts, upstream.names) })),
       links: graph.links.map((link) => ({
         ...link,
         attackShare: link.roles && criteriaReached

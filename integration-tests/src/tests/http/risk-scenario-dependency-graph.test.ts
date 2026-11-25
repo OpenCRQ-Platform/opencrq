@@ -99,4 +99,24 @@ describe('Risk scenario dependency graph (HTTP/tRPC)', () => {
       truncated: [],
     });
   });
+
+  it('should list and draw the supporting assets of a primary asset the targeted one depends on', async () => {
+    const scoped = services.withOrigin(origin);
+    const ledgerId = uuidv7();
+    await scoped.primaryAssets.createPrimaryAsset({ id: ledgerId, organizationId, name: 'General ledger', description: null, ownerId: null, businessValueCategoryIds: [] });
+    const cloudId = uuidv7();
+    await scoped.supportingAssets.createSupportingAsset({ id: cloudId, name: 'cloud-hosting', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host' });
+    await scoped.assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId: cloudId, primaryAssetId: ledgerId, roles: ['processes'] }]);
+    await scoped.assetDependencies.createPrimaryToPrimaryLinks([{ id: uuidv7(), dependentAssetId: primaryAssetId, providerAssetId: ledgerId, strength: 'critical' }]);
+
+    const list = await client.query('riskScenarios.listDerivedSupportingAssets', { riskScenarioId, page: 1, limit: 50 }, { tenantId });
+    const graph = await client.query('riskScenarios.getDependencyGraph', { riskScenarioId, depth: 3 }, { tenantId });
+
+    expect(list.status).toBe(200);
+    const page = list.json.result.data;
+    expect([page.directCount, page.transitiveCount, page.throughDependencyCount, page.total]).toEqual([1, 1, 1, 3]);
+    expect(page.items.find((row: { supportingAssetId: string }) => row.supportingAssetId === cloudId))
+      .toEqual(expect.objectContaining({ throughDependency: true, via: [{ id: ledgerId, name: 'General ledger', derivedName: null }] }));
+    expect(graph.json.result.data.assets.map((asset: { id: string }) => asset.id)).toContain(cloudId);
+  });
 });
