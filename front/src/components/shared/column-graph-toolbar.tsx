@@ -10,7 +10,7 @@ import type { ToolbarGroupId } from './column-graph-toolbar-utils';
 import { ColumnGraphFiltersMenu } from './column-graph-filters';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
-import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, TOOLBAR_GROUPS } from './column-graph-toolbar-utils';
+import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 import { TooltipHintProvider } from './tooltip-hint';
 import { useRovingToolbar } from './use-roving-toolbar';
 
@@ -79,8 +79,6 @@ export interface ColumnGraphToolbarSlots<V extends string = string> {
   actions?: ReadonlyArray<ToolbarAction>,
   /** A Filters button with its menu, after the icon groups. */
   filters?: ColumnGraphFilters,
-  /** A search field, on the right. */
-  search?: ReactNode,
   /** The legend laid over the canvas's bottom left corner, which a toggle of the View group shows or hides. */
   legend?: ColumnGraphLegendContent,
 }
@@ -97,6 +95,8 @@ const groupLabels = (): Record<ToolbarGroupId, string> => ({
 /** Room between two controls of the row, and its padding on each side. */
 const GAP_PX = 4;
 const PADDING_PX = 12;
+/** An icon button and the gap after it. */
+const ICON_WIDTH_PX = 40;
 
 const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
   <>
@@ -216,8 +216,8 @@ interface ColumnGraphToolbarProps {
   counters?: ReadonlyArray<ToolbarCounter>,
   /** After the groups, behind a Filters button. */
   filters?: ColumnGraphFilters,
-  /** On the right, where a search field goes. */
-  searchSlot?: ReactNode,
+  /** On the right: given whether the toolbar has no room for the field, which then stands as an icon. */
+  searchSlot?: (collapsed: boolean) => ReactNode,
   rootRef: RefObject<HTMLDivElement | null>,
   onPointerEnter: () => void,
   onPointerLeave: () => void,
@@ -258,8 +258,10 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
     return () => observer.disconnect();
   }, []);
 
-  const room = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
-  const plan = planToolbarOverflow(actions, room);
+  const roomBeforeSearch = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
+  const searchMode = searchSlot === undefined ? null : planToolbarSearch(actions, roomBeforeSearch);
+  const searchWidth = searchMode === 'field' ? TOOLBAR_SEARCH_FIELD_WIDTH : (searchMode === 'icon' ? ICON_WIDTH_PX : 0);
+  const plan = planToolbarOverflow(actions, roomBeforeSearch - searchWidth);
   const overflowed = actions.filter((action) => !plan.shown.has(action.id));
   const labels = groupLabels();
   const shownGroups = TOOLBAR_GROUPS.filter((group) => actions.some((action) => action.group === group && plan.shown.has(action.id)));
@@ -280,7 +282,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
         role="toolbar"
         aria-label={t`Graph toolbar`}
         aria-orientation="horizontal"
-        className="flex size-full flex-nowrap items-center gap-1 overflow-hidden px-3"
+        className="flex size-full flex-nowrap items-center gap-1 px-3 [overflow:clip_visible]"
         onFocus={roving.onFocus}
         onKeyDown={roving.onKeyDown}
       >
@@ -315,9 +317,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
             </div>
           )}
           <span className="min-w-0 flex-1" />
-          {searchSlot !== undefined && (
-            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{searchSlot}</div>
-          )}
+          {searchSlot !== undefined && searchSlot(searchMode === 'icon')}
           {overflowed.length > 0 && <MoreActions actions={overflowed} />}
         </TooltipHintProvider>
       </div>

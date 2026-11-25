@@ -155,6 +155,14 @@ msgstr "{0, plural, one {# actif primaire lié} other {# actifs primaires liés}
 msgid "{0, plural, one {# mapped asset} other {# mapped assets}}"
 msgstr "{0, plural, one {# actif mappé} other {# actifs mappés}}"
 
+#. placeholder {0}: found.fadedCount
+msgid "{0, plural, one {# match is filtered out} other {# matches are filtered out}}"
+msgstr "{0, plural, one {# correspondance est filtrée} other {# correspondances sont filtrées}}"
+
+#. placeholder {0}: found.hiddenCount
+msgid "{0, plural, one {# match is hidden} other {# matches are hidden}}"
+msgstr "{0, plural, one {# correspondance est masquée} other {# correspondances sont masquées}}"
+
 #. placeholder {0}: technique.sourceCount
 msgid "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
 msgstr "{0, plural, one {# des {weighingCount} menaces qui pèsent sur le scénario la joue} other {# des {weighingCount} menaces qui pèsent sur le scénario la jouent}}"
@@ -772,6 +780,9 @@ msgstr "{directCount, plural, one {# soutenu directement, toujours affiché} oth
 
 msgid "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 msgstr "{directCount} actifs supports directs et {transitiveCount} transitifs dérivés des chaînes de dépendances."
+
+msgid "{drawn, plural, one {# match} other {# matches}}"
+msgstr "{drawn, plural, one {# correspondance} other {# correspondances}}"
 
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# modifié} other {# modifiés}}"
@@ -8205,6 +8216,9 @@ msgstr "Maîtrise"
 msgid "Match"
 msgstr "Correspondance"
 
+msgid "Match {position} of {drawn}"
+msgstr "Correspondance {position} sur {drawn}"
+
 msgid "Matched:"
 msgstr "Correspondance :"
 
@@ -9142,6 +9156,9 @@ msgstr "Aucune nouvelle notification"
 
 msgid "No node is pinned"
 msgstr "Aucun nœud n'est épinglé"
+
+msgid "No node matches"
+msgstr "Aucun nœud ne correspond"
 
 msgid "No one found"
 msgstr "Aucune personne trouvée"

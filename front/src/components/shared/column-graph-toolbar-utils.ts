@@ -35,6 +35,9 @@ const TOOLBAR_METRICS: ToolbarMetrics = {
   more: TOOLBAR_ACTION_WIDTH,
 };
 
+/** The search field (220 px) and the toolbar gap after it. */
+export const TOOLBAR_SEARCH_FIELD_WIDTH = 224;
+
 interface ToolbarPlan {
   shown: ReadonlySet<string>,
   /** In the order the candidates were given: what "More actions" lists. */
@@ -85,4 +88,21 @@ export const planToolbarOverflow = (
   const everything = fitWithin(candidates, room, metrics);
   const plan = split(everything);
   return plan.overflowed.length === 0 ? plan : split(fitWithin(candidates, room - metrics.more, metrics));
+};
+
+/**
+ * Whether the search is a field or an icon button that opens it. The field is kept as long as it
+ * costs no action its room: where the icon alone would keep more of them in the toolbar, it gives way.
+ */
+export const planToolbarSearch = (
+  candidates: ReadonlyArray<ToolbarCandidate>,
+  room: number,
+  metrics: ToolbarMetrics = TOOLBAR_METRICS,
+): 'field' | 'icon' => {
+  if (!Number.isFinite(room)) {
+    return 'field';
+  }
+  const keptWithIcon = planToolbarOverflow(candidates, room - metrics.action, metrics).shown.size;
+  const keptWithField = planToolbarOverflow(candidates, room - TOOLBAR_SEARCH_FIELD_WIDTH, metrics).shown.size;
+  return keptWithField >= keptWithIcon ? 'field' : 'icon';
 };

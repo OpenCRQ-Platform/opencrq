@@ -710,6 +710,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       paintOverlay={paintNames}
       onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
       nodeCard={nodeCard}
+      nodeName={(node) => node.name}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
       followedNodeId={selectedId}
       selection={{

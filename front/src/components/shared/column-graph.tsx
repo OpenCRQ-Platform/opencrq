@@ -11,6 +11,8 @@ import type { Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
+import type { ColumnGraphSearchHandle } from './column-graph-search';
+import type { SearchCandidate } from './column-graph-search-utils';
 import type { ScreenDisc } from './column-graph-link-draw';
 import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
@@ -32,6 +34,7 @@ import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN
 import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
+import { ColumnGraphSearch } from './column-graph-search';
 import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
 import { ColumnGraphToolbar } from './column-graph-toolbar';
@@ -982,7 +985,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** The element of the accessible list the keyboard is on, which the canvas marks while the list has the focus. */
   const [cursor, setCursor] = useState<SelectedElement | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [searchReachable, setSearchReachable] = useState(false);
+  const searchRef = useRef<ColumnGraphSearchHandle>(null);
+  /** The selection the toolbar's search made, which clearing the search takes back only while it is still the one in force. */
+  const searchPickRef = useRef<GraphSelection | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   /** The list item that holds the list's one tab stop. */
   const listStopRef = useRef<HTMLElement | null>(null);
@@ -2608,20 +2613,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
-  /** The page's own search, which a graph's list shares; none in full screen, which covers it. */
-  const searchField = (): HTMLInputElement | null => {
-    if (isFullScreen) {
-      return null;
-    }
-    const scope = containerRef.current?.closest('main') ?? document;
-    return scope.querySelector<HTMLInputElement>('input[type="search"]');
-  };
-
-  const locate = (): boolean => {
+  const centreOn = (target: PlacedNode<N> | undefined): boolean => {
     const graph = graphRef.current;
-    const target = graphData.nodes.find((node) => node.id === cursorNodeId)
-      ?? graphData.nodes.find((node) => drawnPicked.nodeIds.has(node.id))
-      ?? graphData.nodes.find((node) => isElement(callerSelection, 'node', node.id));
     if (graph === undefined || target === undefined) {
       return false;
     }
@@ -2633,6 +2626,50 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graph.centerAt(centre.x, centre.y, zoomMs);
     graph.zoom(zoom, zoomMs);
     return true;
+  };
+
+  const locate = (): boolean => centreOn(
+    graphData.nodes.find((node) => node.id === cursorNodeId)
+      ?? graphData.nodes.find((node) => drawnPicked.nodeIds.has(node.id))
+      ?? graphData.nodes.find((node) => isElement(callerSelection, 'node', node.id)),
+  );
+
+  const nameOfNode = (node: PlacedNode<N>): string => nodeName?.(node) ?? nodeMenu?.(node)?.name ?? '';
+
+  /** Every node the search reads, the hidden ones and those a filter fades included, so it can say where a match is. */
+  const searchCandidates = (): Array<SearchCandidate> => givenNodes.map((node) => ({
+    id: node.id,
+    name: nameOfNode(node),
+    typeLabel: typeOf(node)?.label ?? '',
+    state: hiddenIds.has(node.id) ? 'hidden' : (isFaded(node.id) ? 'faded' : 'drawn'),
+  }));
+
+  const searchSelect = (ids: ReadonlyArray<string>): void => {
+    const matched = new Set(ids);
+    const drawn = graphData.nodes.filter((node) => matched.has(node.id));
+    const selectable = drawn.filter((node) => isPickable(node)).map((node) => node.id);
+    if (selection !== undefined && selectable.length > 0) {
+      const next = withNodes(EMPTY_SELECTION, selectable, false);
+      pick(next);
+      setFadingSelection(next);
+      searchPickRef.current = next;
+    } else {
+      searchPickRef.current = null;
+    }
+    frameNodes(drawn);
+  };
+
+  const searchLocate = (id: string): void => {
+    centreOn(graphData.nodes.find((node) => node.id === id));
+  };
+
+  const searchHoldsSelection = (): boolean => searchPickRef.current === null || searchPickRef.current === picked;
+
+  const searchClear = (): void => {
+    if (searchPickRef.current !== null && searchPickRef.current === picked) {
+      pick(EMPTY_SELECTION);
+    }
+    searchPickRef.current = null;
   };
 
   /**
@@ -2684,7 +2721,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const openShortcuts = (): void => {
     shortcutsOpenerRef.current = document.activeElement;
     sizeFrozenRef.current = true;
-    setSearchReachable(searchField() !== null);
     setShortcutsOpen(true);
   };
 
@@ -2727,11 +2763,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return true;
       case 'locate':
         return locate();
-      case 'search': {
-        const field = searchField();
-        field?.focus();
-        return field !== null;
-      }
+      case 'search':
+        searchRef.current?.focus();
+        return true;
       case 'selectNeighbours':
         if (selection !== undefined && hasPicked) {
           selectNeighbours();
@@ -2830,10 +2864,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     'zoomOut',
     'fullScreen',
     'help',
+    'search',
     ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
     ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden', 'escape'] as const),
-    ...(searchReachable ? ['search' as const] : []),
   ]);
 
   /**
@@ -3505,7 +3539,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         leading={toolbarLeading}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
-        searchSlot={toolbar?.search}
+        searchSlot={(collapsed) => (
+          <ColumnGraphSearch
+            ref={searchRef}
+            collapsed={collapsed}
+            candidates={searchCandidates}
+            onSelect={searchSelect}
+            onLocate={searchLocate}
+            onClear={searchClear}
+            holdsSelection={searchHoldsSelection}
+          />
+        )}
         onPointerEnter={() => {
           pointerInsideRef.current = true;
           leaveCard();

@@ -366,6 +366,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       paintLink={paintLink}
       onNodeClick={activate}
       nodeCard={(node) => nodeCard(model, node)}
+      nodeName={nodeName}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
       selection={{

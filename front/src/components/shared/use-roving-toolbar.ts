@@ -1,6 +1,6 @@
 import type { FocusEvent, KeyboardEvent, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { toolbarIndexAfter, toolbarTabStop } from './column-graph-keyboard';
+import { isTypingTarget, toolbarIndexAfter, toolbarTabStop } from './column-graph-keyboard';
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector, not copy
 const CONTROLS = 'button, input, [role="switch"]';
@@ -62,7 +62,8 @@ export const useRovingToolbar = (ref: RefObject<HTMLElement | null>, orientation
     // The other axis is left to the control, a menu trigger opening its menu on the arrow down.
     // eslint-disable-next-line lingui/no-unlocalized-strings -- key names, not copy
     const across = orientation === 'horizontal' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
-    if (root === null || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || across.includes(event.key) || !(event.target instanceof HTMLElement)) {
+    // A field keeps the arrows, Home and End for its caret: Tab leaves it.
+    if (root === null || event.defaultPrevented || isTypingTarget(event.target) || event.altKey || event.ctrlKey || event.metaKey || across.includes(event.key) || !(event.target instanceof HTMLElement)) {
       return;
     }
     const controls = controlsOf(root);
