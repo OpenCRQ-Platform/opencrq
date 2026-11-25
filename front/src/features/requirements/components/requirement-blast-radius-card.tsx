@@ -142,7 +142,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   ]);
 
   return (
-    <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
+    <Paper className={`@container flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       <div className="flex flex-col gap-2 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
         <p className="text-default-primary">
           {atStakeCount === 0 && <Trans>This requirement covers no primary asset: no outage puts it at stake.</Trans>}
@@ -181,8 +181,8 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
           )}
         </div>
       </div>
-      <div className={`flex flex-wrap ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
-        <div ref={areaRef} className="relative flex min-w-0 flex-[1_1_360px] flex-col">
+      <div className={`grid grid-cols-[minmax(0,1fr)] @[880px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
+        <div ref={areaRef} className="relative flex min-w-0 flex-col">
           <BlastRadiusGraph
             rootId={requirementId}
             sources={[centre]}
@@ -204,10 +204,11 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             nodeActions={nodeActions}
           />
         </div>
+        {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside
           aria-label={t`What can put the requirement at stake, ring by ring`}
-          className="flex min-w-0 flex-[1_1_260px] flex-col overflow-y-auto lg:max-w-[340px]"
-          style={{ borderLeft: SUBTLE_BORDER, maxHeight: isFullScreen ? '100%' : graphHeight }}
+          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[880px]:[border-top:0] @[880px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
+          style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >
           {selected !== null && (
