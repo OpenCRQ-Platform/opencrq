@@ -9052,6 +9052,9 @@ msgstr "No framework found"
 msgid "No frequency: the scenario declares no threat event frequency."
 msgstr "No frequency: the scenario declares no threat event frequency."
 
+msgid "No group is expanded"
+msgstr "No group is expanded"
+
 msgid "No groups found"
 msgstr "No groups found"
 

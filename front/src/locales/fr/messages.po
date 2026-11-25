@@ -9052,6 +9052,9 @@ msgstr "Aucun référentiel trouvé"
 msgid "No frequency: the scenario declares no threat event frequency."
 msgstr "Pas de fréquence : le scénario ne déclare aucune fréquence d'événement de menace."
 
+msgid "No group is expanded"
+msgstr "Aucun groupe n'est déplié"
+
 msgid "No groups found"
 msgstr "Aucun groupe trouvé"
 
