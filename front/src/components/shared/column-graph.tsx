@@ -55,7 +55,7 @@ import {
   writeHiddenIds,
 } from './column-graph-selection-utils';
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
-import { nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
+import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
@@ -423,6 +423,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   /** How far a node's ink reaches from its centre, which is where a line touching it stops and a click on it lands. */
   nodeReach: (node: PlacedNode<N>) => number,
   /**
+   * Screen pixels from its centre a node can be hit at, at any zoom, when it is drawn smaller: the hit
+   * area only, never the drawing. None by default, so a node is hit within `nodeReach`.
+   */
+  minNodeHitPx?: (node: PlacedNode<N>) => number,
+  /**
    * In a free layout, how far a node keeps the next one, in graph units at every zoom: `nodeReach`
    * by default, which must then not grow as the view zooms out, or the collision would push the
    * drawing apart and the fit zoom out again.
@@ -745,6 +750,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   columnGap,
   layout: givenLayout,
   nodeReach,
+  minNodeHitPx,
   nodeFootprint,
   nodeBox,
   nodeName,
@@ -1959,8 +1965,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const loopTagAt = (point: Point): LoopTag | undefined =>
     loopTagsRef.current.find((tag) => !isFaded(tag.linkId) && boxContains(tag.box, point));
 
-  const nodeUnder = (point: Point): PlacedNode<N> | undefined =>
-    nodeHitAt(graphData.nodes, captionsRef.current, point, nodeReach, (candidate) => !isFaded(candidate.id));
+  const nodeUnder = (point: Point): PlacedNode<N> | undefined => {
+    const zoom = graphRef.current?.zoom() ?? 1;
+    return nodeHitAt(
+      graphData.nodes,
+      captionsRef.current,
+      point,
+      (node) => hitReach(nodeReach(node), minNodeHitPx?.(node) ?? 0, zoom),
+      (candidate) => !isFaded(candidate.id),
+    );
+  };
 
   /** In pixels of the container, which the canvas fills from its corner. */
   const drawableNodeAt = (point: Point, fromId: string | null): string | null => {
@@ -2938,9 +2952,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               onRenderFramePre={paintBelow}
               onRenderFramePost={paintAbove}
               enableNodeDrag={draggable && !drawsLinksByHand}
-              nodePointerAreaPaint={(node, color, ctx) => {
+              nodePointerAreaPaint={(node, color, ctx, globalScale) => {
                 ctx.beginPath();
-                ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node), 0, Math.PI * 2);
+                ctx.arc(node.x ?? 0, node.y ?? 0, hitReach(nodeReach(node), minNodeHitPx?.(node) ?? 0, globalScale), 0, Math.PI * 2);
                 ctx.fillStyle = color;
                 ctx.fill();
               }}

@@ -120,6 +120,7 @@ interface RenderProps {
   minZoom?: number,
   paintLink?: (link: unknown, curve: unknown, ctx: unknown, globalScale: number, hoveredNodeId: string | null) => void,
   layout?: 'columns' | 'free',
+  minNodeHitPx?: (node: { id: string }) => number,
   nodeMenu?: (node: { id: string }) => { name: string, actions: Array<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }> } | null,
   accessibleItems?: ReactNode,
 }
@@ -133,6 +134,7 @@ const renderGraph = (props: RenderProps = {}): void => {
       columnGap={120}
       layout={props.layout}
       nodeReach={() => 22}
+      minNodeHitPx={props.minNodeHitPx}
       paintNode={() => undefined}
       paintLink={props.paintLink ?? (() => undefined)}
       nodeMenu={props.nodeMenu}
@@ -174,6 +176,22 @@ describe('ColumnGraph', () => {
 
     fireEvent.click(container, pointAt(right));
     fireEvent.click(container, { clientX: 500, clientY: -400 });
+
+    expect(onNodeClick.mock.calls.map(([node]) => node?.id)).toEqual(['right', undefined]);
+  });
+
+  it('hits a node out to the screen pixels its caller asks for, past its ink, and only that node', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    renderGraph({ onNodeClick, minNodeHitPx: (node) => (node.id === 'right' ? 40 : 0) });
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (container === null) {
+      throw new Error('the canvas container is missing');
+    }
+    const right = graph.drawn.nodes.find((node) => node.id === 'right') ?? { id: 'missing' };
+    const middle = graph.drawn.nodes.find((node) => node.id === 'middle') ?? { id: 'missing' };
+
+    fireEvent.click(container, { clientX: (right.x ?? 0) + 35, clientY: right.y ?? 0 });
+    fireEvent.click(container, { clientX: (middle.x ?? 0) + 35, clientY: middle.y ?? 0 });
 
     expect(onNodeClick.mock.calls.map(([node]) => node?.id)).toEqual(['right', undefined]);
   });

@@ -107,6 +107,12 @@ export const placeCard = (
 });
 
 /**
+ * How far from a node's centre a hit lands, in graph units at `zoom`: its ink, or `minHitPx` screen
+ * pixels where the node is drawn smaller than a pointer can aim at.
+ */
+export const hitReach = (reach: number, minHitPx: number, zoom: number): number => Math.max(reach, minHitPx / zoom);
+
+/**
  * The node under `point`, the nearest when several are: within the square of its reach, so a click
  * on a node's corner lands on the node rather than on a pill or a link painted over it.
  */

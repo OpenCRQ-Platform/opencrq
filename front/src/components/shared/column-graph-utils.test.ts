@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLitBeside, nearestNodeAt, neighbourIndex, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
+import { hitReach, isLitBeside, nearestNodeAt, neighbourIndex, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 
 describe('spreadPeersOnce', () => {
   it('pushes two nodes of one row apart, symmetrically', () => {
@@ -118,6 +118,24 @@ describe('nearestNodeAt', () => {
 
     expect(nearestNodeAt(nodes, { x: 10, y: 0 }, reach)?.id).toBe('near');
     expect(nearestNodeAt(nodes, { x: 0, y: 13 }, reach)).toBeUndefined();
+  });
+});
+
+describe('hitReach', () => {
+  it('keeps the ink of a node drawn larger than the minimum', () => {
+    expect(hitReach(22, 12, 1)).toBe(22);
+    expect(hitReach(22, 0, 0.5)).toBe(22);
+  });
+
+  it('grows a node drawn smaller than the minimum to it, in graph units that grow as the view zooms out', () => {
+    expect(hitReach(22, 12, 0.3)).toBeCloseTo(40);
+    expect(hitReach(22, 12, 0.1)).toBeCloseTo(120);
+  });
+
+  it('is a fixed number of screen pixels whatever the zoom, once past the ink', () => {
+    for (const zoom of [0.1, 0.25, 0.4]) {
+      expect(hitReach(22, 12, zoom) * zoom).toBeCloseTo(12);
+    }
   });
 });
 

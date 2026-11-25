@@ -111,6 +111,8 @@ const FINDING_PILL_INSET_X = 12;
 const FINDING_PILL_TOP = 24;
 /** The marked asset's halo is always drawn, so its links and labels stop short of it. */
 const MARKED_REACH = NODE_RADIUS + HALO_GAP + HALO_WIDTH / 2;
+/** Screen pixels from its centre a node that expands on a click is hit at, whatever the zoom: a 24 px target. */
+const EXPANDING_NODE_HIT_PX = 12;
 const FOCUSED_LINK_WIDTH = 2.2;
 const SELECTED_LINK_WIDTH = 2.8;
 const PRIMARY_LINK_WIDTH_FACTOR = 1.5;
@@ -346,6 +348,9 @@ const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): 
     ...(node.asset.ownerName === null ? [] : [{ label: t`Owner`, value: node.asset.ownerName }]),
   ];
 };
+
+/** A group or a fold, drawn small and expanded by a click on it or on its name. */
+const isExpandingNode = (node: DependencyGraphNode): boolean => node.kind === 'group' || node.kind === 'aggregate';
 
 /** How far a node's ink reaches from its centre, which is where a line touching it must stop. */
 const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined): number => {
@@ -889,6 +894,13 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       const caption = nodeCaptionBox(ctx, x, y + reach + LABEL_OFFSET, unit, { name: nodeName(node), weight, type: nodeTypeLabel(node) });
       return [{ x, y, halfWidth: reach, halfHeight: reach }, caption];
     });
+    for (const node of view.nodes) {
+      const selected = selectedId === node.id || node.id === markedNodeId;
+      if (isExpandingNode(node) && hasCaption(node, view.hoveredNodeId) && (view.labels.names || selected || node.id === view.hoveredNodeId)) {
+        const type = view.labels.types || node.id === view.hoveredNodeId ? nodeTypeLabel(node) : '';
+        view.reportCaption(node.id, nodeCaptionBox(ctx, node.x ?? 0, (node.y ?? 0) + nodeReach(node, markedNodeId) + LABEL_OFFSET, unit, { name: nodeName(node), weight: selected ? '600' : '500', type }));
+      }
+    }
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
     ctx.font = `500 ${PILL_TEXT_PX * screenPx}px sans-serif`;
     const isHovered = (edge: DrawnEdge): boolean => view.hoveredNodeId !== null && (edge.source === view.hoveredNodeId || edge.target === view.hoveredNodeId);
@@ -1041,6 +1053,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       columnGap={columnGap}
       layout={layout ?? 'free'}
       nodeReach={(node) => nodeReach(node, markedNodeId)}
+      minNodeHitPx={(node) => (isExpandingNode(node) ? EXPANDING_NODE_HIT_PX : 0)}
       nodeBox={nodeBox}
       nodeName={nodeName}
       paintNode={paintNode}
