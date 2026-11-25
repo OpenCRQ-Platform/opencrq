@@ -32,7 +32,7 @@ const HALF_SIZE = 17;
 const CENTRE_HALF_SIZE = 26;
 const CORNER = 7;
 const LABEL_GAP = 7;
-/** Screen pixels: a name longer is cut, its whole shown on hover and in the list. */
+/** Screen pixels: a name longer is cut, its whole shown on hover and in the list, except a failing asset's. */
 const LABEL_MAX_PX = 200;
 const LOWEST_ZOOM = 0.04;
 /** What the zoom controls cover on the left of the canvas, which the fit keeps the drawing clear of. */
@@ -52,7 +52,7 @@ const RING_LABEL_CLEARANCE = 60;
 
 /** What a failing asset's node and its name under it cover at the zoom the graph opens at, for the layout to keep sources apart. */
 export const sourceBox = (name: string): SourceBox => ({
-  halfWidth: Math.max(CENTRE_HALF_SIZE, Math.min(LABEL_MAX_PX, name.length * AVERAGE_GLYPH_PX) / 2),
+  halfWidth: Math.max(CENTRE_HALF_SIZE, (name.length * AVERAGE_GLYPH_PX) / 2),
   above: CENTRE_HALF_SIZE,
   below: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT,
 });
@@ -509,24 +509,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   /**
-   * The width a failing asset's name has under it: the box the layout kept it apart from the others
-   * by, or alone, what stays inside the first ring once its nodes are cleared.
-   */
-  const sourceNameRoom = (node: PlacedNode<BlastRadiusNode>, textHeight: number): number => {
-    if (isMulti) {
-      return sourceBox(node.name).halfWidth * 2;
-    }
-    const firstRing = layout.radii[1];
-    if (firstRing === undefined) {
-      return Number.POSITIVE_INFINITY;
-    }
-    const clear = firstRing - Math.max(HALF_SIZE, MIN_HALF_PX / scaleRef.current) - LABEL_GAP;
-    const bottom = reachOf(node) + LABEL_GAP + textHeight;
-    return 2 * Math.sqrt(Math.max(0, clear * clear - bottom * bottom));
-  };
-
-  /**
-   * Names beside their node, on the side facing away from the centre, a failing asset's under it, claimed in order and each left
+   * Names beside their node, on the side facing away from the centre, a failing asset's under it and written in full, claimed in order and each left
    * out where it would cover a name already painted or a node: the focus first, then ring by ring,
    * the strongest first. A name left out comes back on hover, on zoom, and stands in the list.
    */
@@ -558,7 +541,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
       ctx.font = `${emphasised ? 600 : 500} ${LABEL_TEXT * unit}px sans-serif`;
       const textHeight = LABEL_TEXT * unit;
-      const name = isCentre ? fitLabel(ctx, node.name, sourceNameRoom(node, textHeight)) : emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
+      const name = emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
       const width = ctx.measureText(name).width;
       const rightward = (node.x ?? 0) >= 0;
       const box: Box = isCentre
