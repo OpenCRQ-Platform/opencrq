@@ -4,10 +4,11 @@ import { Plural, Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useNavigate } from '@tanstack/react-router';
-import { Repeat } from 'lucide-react';
+import { ArrowUpRight, Radar, Repeat } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { DrawnSource } from '../../asset-dependencies/components/blast-radius-graph';
+import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { BlastRadiusNode, DrawnSource } from '../../asset-dependencies/components/blast-radius-graph';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
@@ -17,6 +18,7 @@ import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radi
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
 import { StrengthChip } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { getLinkStrengthLabel } from '../../asset-dependencies/link-strength-labels';
+import { useAssetPages } from '../../asset-dependencies/hooks/use-asset-pages';
 import { usePrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { requirementBlastRadius, requirementBlastWalk } from '../requirement-blast-radius-utils';
 
@@ -41,6 +43,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const chain = usePrimaryAssetChain(organizationId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
+  const pages = useAssetPages();
   const { effectiveTheme } = useTheme();
   const shown = useBlastThreshold();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -128,6 +131,16 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
     });
   };
 
+  const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => (node.id === requirementId ? [] : [
+    {
+      id: 'blast-radius',
+      label: t`Centre the blast radius here`,
+      icon: <Radar className="size-4" />,
+      onSelect: () => pages.showBlastRadius('primary', node.id),
+    },
+    { id: 'open', label: t`Open the asset`, icon: <ArrowUpRight className="size-4" />, onSelect: () => openAsset(node.id) },
+  ]);
+
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       <div className="flex flex-col gap-2 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
@@ -188,6 +201,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             }}
             height={isFullScreen ? undefined : graphHeight}
             inward
+            nodeActions={nodeActions}
           />
         </div>
         <aside

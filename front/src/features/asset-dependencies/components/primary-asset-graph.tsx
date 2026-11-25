@@ -2,7 +2,7 @@ import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/modul
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type {
   PrimaryGraphEdge,
   PrimaryGraphLink,
@@ -13,7 +13,7 @@ import type {
 } from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { ColumnGraph, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { boxesClearOfEachOther, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -104,6 +104,8 @@ interface PrimaryAssetGraphProps {
   viewKey: string,
   /** The canvas's width over its height, which the grid takes the shape of. */
   aspect: number,
+  /** What a node's context menu offers past copying its name and pinning it. */
+  nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode) => Array<ColumnGraphNodeAction>,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -191,6 +193,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   height,
   viewKey,
   aspect,
+  nodeActions,
 }) => {
   const { effectiveTheme } = useTheme();
   const columnGap = model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP;
@@ -523,6 +526,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       onNodeClick={activate}
       onLinkClick={activateEdge}
       nodeTooltip={(node) => (isRequirementNode(node) ? node.requirement.name : node.asset.name)}
+      nodeMenu={nodeActions === undefined
+        ? undefined
+        : (node) => ({ name: isRequirementNode(node) ? node.requirement.name : node.asset.name, actions: nodeActions(node) })}
       framedNodeIds={chainRings === null
         ? (matchedIds === null ? undefined : [...matchedIds])
         : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
@@ -539,14 +545,14 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         <>
           {model.requirements.map((node) => (
             <li key={node.id}>
-              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)}>
+              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
                 {requirementSentence(model, node)}
               </button>
             </li>
           ))}
           {model.nodes.map((node) => (
             <li key={node.id}>
-              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)}>
+              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
                 {nodeSentence(model, node)}
               </button>
             </li>

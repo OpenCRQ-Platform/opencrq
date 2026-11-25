@@ -6,12 +6,13 @@ import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Repeat, X } from 'lucide-react';
+import { ArrowUpRight, Radar, Repeat, Unplug, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
 import type { RequirementAtStake } from '../primary-asset-graph-utils';
-import type { DrawnSource, RequirementEnd } from './blast-radius-graph';
+import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { BlastRadiusNode, DrawnSource, RequirementEnd } from './blast-radius-graph';
 import { ComboboxPanel } from '../../../components/shared';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTRPC } from '../../../lib';
@@ -25,6 +26,7 @@ import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
+import { useAssetPages } from '../hooks/use-asset-pages';
 import { BlastRadiusGraph } from './blast-radius-graph';
 import { overallLevelColorProperty } from './primary-asset-graph';
 import { StrengthChip } from './primary-asset-graph-card';
@@ -91,6 +93,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const chain = usePrimaryAssetChain(organizationId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
+  const pages = useAssetPages();
   const shown = useBlastThreshold();
   const [extraSources, setExtraSources] = useState<Array<ChosenSource>>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -290,6 +293,61 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     setSelectedId(null);
   };
 
+  const requirementOfSlot = new Map(atStake.map((entry) => [requirementSlotId(entry.node.id), entry.node.id]));
+  const canAddSource = chosen.length < SOURCE_COLOR_PROPERTIES.length;
+  const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => {
+    const requirementId = requirementOfSlot.get(node.id);
+    if (requirementId !== undefined) {
+      return [{
+        id: 'open',
+        label: t`Open the requirement`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
+        },
+      }];
+    }
+    const sourceIndex = chosen.findIndex((source) => source.id === node.id);
+    const source = chosen[sourceIndex];
+    const centreHere: ColumnGraphNodeAction = {
+      id: 'blast-radius',
+      label: t`Centre the blast radius here`,
+      icon: <Radar className="size-4" />,
+      onSelect: () => (onCentreChange === undefined ? pages.showBlastRadius('primary', node.id) : onCentreChange(node.id)),
+    };
+    if (source === undefined) {
+      return [
+        centreHere,
+        {
+          id: 'fail-too',
+          label: t`Make it fail too`,
+          icon: <Unplug className="size-4" />,
+          onSelect: () => addSource({ id: node.id, name: node.name, kind: 'primary' }),
+          disabledReason: canAddSource ? undefined : t`No more failing assets can be added`,
+        },
+        { id: 'open', label: t`Open the asset`, icon: <ArrowUpRight className="size-4" />, onSelect: () => openAsset(node.id) },
+      ];
+    }
+    const { kind, name } = source;
+    const centreOnSource = kind === 'supporting' ? { ...centreHere, onSelect: () => pages.showBlastRadius('supporting', node.id) } : centreHere;
+    return [
+      sourceIndex === 0 ? { ...centreHere, disabledReason: t`The blast radius is centred here` } : centreOnSource,
+      {
+        id: 'open',
+        label: t`Open the asset`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => pages.openAsset(kind, node.id),
+      },
+      {
+        id: 'remove',
+        label: removeLabel(name),
+        icon: <X className="size-4" />,
+        onSelect: () => setExtraSources(extraSources.filter((extra) => extra.id !== node.id)),
+        disabledReason: sourceIndex === 0 ? t`The blast radius is centred on it` : undefined,
+      },
+    ];
+  };
+
   const fallingCount = falling.length;
   const requirementCount = atStake.length;
   const hiddenCount = radius.hiddenCount;
@@ -411,6 +469,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             }}
             height={isFullScreen ? undefined : graphHeight}
             requirementEnds={requirementEnds}
+            nodeActions={nodeActions}
           />
         </div>
         <aside

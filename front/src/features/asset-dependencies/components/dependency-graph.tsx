@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type {
   CategoryGlyph,
   DependencyFocus,
@@ -16,7 +16,7 @@ import type {
 import type { AssetRelationDirection } from '../../supporting-assets/asset-relations-utils';
 import { postureSeverityBand } from '@app/module/client';
 import { useTheme } from '../../../providers/theme-provider';
-import { ColumnGraph } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { boxesClearOf, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -143,6 +143,8 @@ interface DependencyGraphProps {
   /** The supporting asset the page is about, haloed and reachable from the controls, since the walk can put it in any column. */
   markedNodeId?: string,
   grammar?: GraphGrammar,
+  /** What a node's context menu offers past copying its name and pinning it. */
+  nodeActions?: (node: DependencyGraphNode) => Array<ColumnGraphNodeAction>,
 }
 
 /**
@@ -356,6 +358,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   height,
   markedNodeId,
   grammar,
+  nodeActions,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -840,6 +843,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       isSelectableLink={isSelectableEdge}
       onNodeClick={activate}
       onLinkClick={activateEdge}
+      nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
@@ -856,6 +860,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
                 type="button"
                 aria-pressed={selectedId === node.id}
                 onClick={() => activate(node)}
+                {...columnGraphNodeItem(node.id)}
               >
                 {nodeSentence(node, model, grammar ?? 'dependencies')}
               </button>

@@ -4,17 +4,21 @@ import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { ArrowUpRight, Radar } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
-import type { PrimaryGraphAsset } from '../primary-asset-graph-utils';
+import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
 import { dependencyGraphViewOptions } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
@@ -25,6 +29,7 @@ import { buildPrimaryAssetGraph, criterionCounts, linksOfKeptAssets, requirement
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
 import { setBlastThreshold } from '../blast-radius-threshold';
+import { useAssetPages } from '../hooks/use-asset-pages';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
@@ -246,6 +251,45 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
 
+  const navigate = useNavigate();
+  const { tenantId } = useTenant();
+  const pages = useAssetPages();
+  const nodeActions = (node: PrimaryGraphNode | RequirementGraphNode): Array<ColumnGraphNodeAction> => {
+    if ('requirement' in node) {
+      return [{
+        id: 'open',
+        label: t`Open the requirement`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId: node.id } });
+        },
+      }];
+    }
+    return [
+      {
+        id: 'blast-radius',
+        label: t`Centre the blast radius here`,
+        icon: <Radar className="size-4" />,
+        onSelect: () => {
+          if (viewSwitcher === undefined) {
+            setLayout('blast');
+            selectNode(node.id);
+          } else {
+            pages.showBlastRadius('primary', node.id);
+          }
+        },
+      },
+      {
+        id: 'open',
+        label: t`Open the asset`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId, primaryAssetId: node.id } });
+        },
+      },
+    ];
+  };
+
   const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
     const nextHidden = hidden.has(strength)
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
@@ -409,6 +453,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           height={isFullScreen ? undefined : graphHeight}
           viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
+          nodeActions={nodeActions}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

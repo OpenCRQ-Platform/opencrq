@@ -6567,6 +6567,9 @@ msgstr "Group name"
 msgid "Group the assets again"
 msgstr "Group the assets again"
 
+msgid "Group these assets again"
+msgstr "Group these assets again"
+
 msgid "Group updated successfully."
 msgstr "Group updated successfully."
 
@@ -7792,6 +7795,9 @@ msgstr "Manage dependencies of supporting asset {name}"
 msgid "Manage in XTM One"
 msgstr "Manage in XTM One"
 
+msgid "Manage its dependencies"
+msgstr "Manage its dependencies"
+
 msgid "Manage Security"
 msgstr "Manage Security"
 
@@ -8806,6 +8812,9 @@ msgstr "No matching business function"
 
 msgid "No month found"
 msgstr "No month found"
+
+msgid "No more failing assets can be added"
+msgstr "No more failing assets can be added"
 
 msgid "No new notifications"
 msgstr "No new notifications"
@@ -12377,8 +12386,14 @@ msgstr "Show fewer techniques"
 msgid "Show highlighted only"
 msgstr "Show highlighted only"
 
+msgid "Show its assets"
+msgstr "Show its assets"
+
 msgid "Show older events"
 msgstr "Show older events"
+
+msgid "Show one level deeper"
+msgstr "Show one level deeper"
 
 msgid "Show the dependencies of each strength"
 msgstr "Show the dependencies of each strength"
@@ -13331,6 +13346,12 @@ msgstr "The attacker groups that target your sector and your country, and their 
 msgid "The bands"
 msgstr "The bands"
 
+msgid "The blast radius is centred here"
+msgstr "The blast radius is centred here"
+
+msgid "The blast radius is centred on it"
+msgstr "The blast radius is centred on it"
+
 msgid "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 msgstr "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 
@@ -13523,6 +13544,9 @@ msgstr "The frequencies could not be loaded."
 
 msgid "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
 msgstr "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
+
+msgid "The graph already shows every level"
+msgstr "The graph already shows every level"
 
 msgid "The half-life must be a whole number of days."
 msgstr "The half-life must be a whole number of days."
@@ -14263,6 +14287,9 @@ msgstr "This outcome and the business resources of these assets have no combinat
 msgid "This outcome and this scenario's business resources have no combination in the loss model. The whole catalog is shown instead."
 msgstr "This outcome and this scenario's business resources have no combination in the loss model. The whole catalog is shown instead."
 
+msgid "This page is the asset's own"
+msgstr "This page is the asset's own"
+
 msgid "This part states no amount: the amounts live on the risk scenarios and come out of another engine."
 msgstr "This part states no amount: the amounts live on the risk scenarios and come out of another engine."
 
@@ -14693,6 +14720,9 @@ msgstr "Tolerance"
 
 msgid "Too many to draw"
 msgstr "Too many to draw"
+
+msgid "Too many to draw at any depth"
+msgstr "Too many to draw at any depth"
 
 msgid "Top Controls to Improve"
 msgstr "Top Controls to Improve"

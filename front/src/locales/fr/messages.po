@@ -6567,6 +6567,9 @@ msgstr "Nom du groupe"
 msgid "Group the assets again"
 msgstr "Regrouper les actifs"
 
+msgid "Group these assets again"
+msgstr "Regrouper ces actifs"
+
 msgid "Group updated successfully."
 msgstr "Groupe mis à jour avec succès."
 
@@ -7792,6 +7795,9 @@ msgstr "Gérer les dépendances de l'actif support {name}"
 msgid "Manage in XTM One"
 msgstr "Gérer dans XTM One"
 
+msgid "Manage its dependencies"
+msgstr "Gérer ses dépendances"
+
 msgid "Manage Security"
 msgstr "Gérer la sécurité"
 
@@ -8806,6 +8812,9 @@ msgstr "Aucune fonction métier correspondante"
 
 msgid "No month found"
 msgstr "Aucun mois trouvé"
+
+msgid "No more failing assets can be added"
+msgstr "Aucun autre actif en panne ne peut être ajouté"
 
 msgid "No new notifications"
 msgstr "Aucune nouvelle notification"
@@ -12377,8 +12386,14 @@ msgstr "Afficher moins de techniques"
 msgid "Show highlighted only"
 msgstr "Afficher uniquement les techniques surlignées"
 
+msgid "Show its assets"
+msgstr "Afficher ses actifs"
+
 msgid "Show older events"
 msgstr "Afficher les événements plus anciens"
+
+msgid "Show one level deeper"
+msgstr "Afficher un niveau de plus"
 
 msgid "Show the dependencies of each strength"
 msgstr "Afficher les dépendances de chaque niveau"
@@ -13331,6 +13346,12 @@ msgstr "Les groupes d'attaquants qui visent votre secteur et votre pays, et leur
 msgid "The bands"
 msgstr "Les tranches"
 
+msgid "The blast radius is centred here"
+msgstr "Le rayon d'impact est centré ici"
+
+msgid "The blast radius is centred on it"
+msgstr "Le rayon d'impact est centré sur lui"
+
 msgid "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 msgstr "La largeur ne dépasse jamais ln du nombre d'actifs : {assetCount} actifs au même score ajouteraient au plus {ceiling} points. Le score est tronqué comme tout score de finding, donc {shownBeforeTruncation} s'affiche {score}."
 
@@ -13523,6 +13544,9 @@ msgstr "Les fréquences n'ont pas pu être chargées."
 
 msgid "The gap is the loss exceeded with the maximum tolerated probability minus the threshold amount, read on the loss exceedance curve of each scenario's latest simulation. Its ratio is that loss divided by the threshold amount. The group shows the {TOLERANCE_GAP_ROW_LIMIT} largest gaps."
 msgstr "L'écart est la perte dépassée avec la probabilité maximale tolérée, moins le montant du seuil, lue sur la courbe de dépassement des pertes de la dernière simulation de chaque scénario. Son ratio est cette perte divisée par le montant du seuil. Le groupe montre les {TOLERANCE_GAP_ROW_LIMIT} plus grands écarts."
+
+msgid "The graph already shows every level"
+msgstr "Le graphe montre déjà tous les niveaux"
 
 msgid "The half-life must be a whole number of days."
 msgstr "La demi-vie doit être un nombre entier de jours."
@@ -14263,6 +14287,9 @@ msgstr "Cette issue d'attaque et les ressources métier de ces actifs n'ont aucu
 msgid "This outcome and this scenario's business resources have no combination in the loss model. The whole catalog is shown instead."
 msgstr "Cette issue d'attaque et les ressources métier de ce scénario n'ont aucune combinaison dans le modèle de pertes. Le catalogue complet est affiché à la place."
 
+msgid "This page is the asset's own"
+msgstr "Cette page est celle de l'actif"
+
 msgid "This part states no amount: the amounts live on the risk scenarios and come out of another engine."
 msgstr "Cette partie n'énonce aucun montant : les montants vivent sur les scénarios de risque et sortent d'un autre moteur."
 
@@ -14693,6 +14720,9 @@ msgstr "Tolérance"
 
 msgid "Too many to draw"
 msgstr "Trop nombreux pour être dessinés"
+
+msgid "Too many to draw at any depth"
+msgstr "Trop nombreux pour être dessinés, à toute profondeur"
 
 msgid "Top Controls to Improve"
 msgstr "Principaux contrôles à améliorer"

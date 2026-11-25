@@ -2,11 +2,15 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { ArrowUpRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { GraphRequirement } from '../requirements-graph-utils';
+import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import { useTRPC } from '../../../lib';
+import { useTenant } from '../../../providers/tenant-provider';
 import { cn } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
@@ -68,6 +72,34 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const navigate = useNavigate();
+  const { tenantId } = useTenant();
+
+  const nodeActions = (node: RequirementsGraphNode): Array<ColumnGraphNodeAction> => {
+    if (node.kind === 'requirement') {
+      const requirementId = node.requirement.id;
+      return [{
+        id: 'open',
+        label: t`Open the requirement`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
+        },
+      }];
+    }
+    if (node.kind === 'asset') {
+      const primaryAssetId = node.asset.id;
+      return [{
+        id: 'open',
+        label: t`Open the asset`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId, primaryAssetId } });
+        },
+      }];
+    }
+    return [];
+  };
 
   const { data: assets } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
   const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
@@ -203,6 +235,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             setFitSignal((signal) => signal + 1);
           }}
           height={isFullScreen ? undefined : graphHeight}
+          nodeActions={nodeActions}
         />
         {selected?.kind === 'requirement' && (
           <RequirementPanel

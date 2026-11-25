@@ -3,9 +3,9 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit, RadialLayout } from '../blast-radius-utils';
-import { ColumnGraph } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -118,6 +118,8 @@ interface BlastRadiusGraphProps {
   requirementEnds?: ReadonlyArray<RequirementEnd>,
   /** The outage travels towards the centre, as on a requirement read in reverse: arrows point inwards. */
   inward?: boolean,
+  /** What a node's context menu offers past copying its name and pinning it. */
+  nodeActions?: (node: BlastRadiusNode) => Array<ColumnGraphNodeAction>,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -158,6 +160,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   height,
   requirementEnds: givenRequirementEnds,
   inward: givenInward,
+  nodeActions,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -532,6 +535,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       paintOverlay={paintNames}
       onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
       nodeTooltip={(node) => <span className="whitespace-pre-line">{tooltipOf(node)}</span>}
+      nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
       followedNodeId={selectedId}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
@@ -544,7 +548,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       accessibleLabel={t`Blast radius of ${sourceNames}`}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>
-          <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)}>
+          <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)} {...columnGraphNodeItem(hit.assetId)}>
             {tooltipOf({ ...(nodesById.get(hit.assetId) ?? nodes[0]) })}
           </button>
         </li>

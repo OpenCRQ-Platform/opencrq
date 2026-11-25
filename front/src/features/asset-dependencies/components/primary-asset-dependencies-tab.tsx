@@ -19,6 +19,7 @@ import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
 import { setBlastThreshold } from '../blast-radius-threshold';
+import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { LinkRoleFilter } from './link-role-filter';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
@@ -43,7 +44,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
-  const { view: layout, setView: setLayout } = usePersistedView<GraphLayout>('primary-asset-dependency-layout', 'columns', ['columns', 'blast']);
+  const { view: layout, setView: setLayout } = usePersistedView<GraphLayout>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', ['columns', 'blast']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const [direction, setDirection] = useState<GraphDirection>('both');
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);

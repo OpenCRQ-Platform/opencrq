@@ -14,6 +14,7 @@ import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
+import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
@@ -35,7 +36,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('supporting-asset-dependencies', 'graph', ['graph', 'list']);
-  const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('supporting-asset-dependency-layout', 'columns', ['columns', 'blast']);
+  const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', ['columns', 'blast']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
     { supportingAssetId },

@@ -3,10 +3,10 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import type { PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
-import { ColumnGraph } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -131,6 +131,8 @@ interface RequirementsGraphProps {
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
+  /** What a node's context menu offers past copying its name and pinning it. */
+  nodeActions?: (node: RequirementsGraphNode) => Array<ColumnGraphNodeAction>,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -141,6 +143,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   isFullScreen,
   onToggleFullScreen,
   height,
+  nodeActions,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -314,6 +317,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       paintLink={paintLink}
       onNodeClick={activate}
       nodeTooltip={nodeName}
+      nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
@@ -322,7 +326,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (
         <li key={node.id}>
-          <button type="button" aria-pressed={selectedId === node.id} onClick={() => activate(node)}>
+          <button type="button" aria-pressed={selectedId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
             {nodeSentence(model, node)}
           </button>
         </li>

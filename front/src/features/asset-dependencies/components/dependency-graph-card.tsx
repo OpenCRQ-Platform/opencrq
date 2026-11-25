@@ -11,10 +11,13 @@ import {
   SEVERITY_BANDS,
   UNKNOWN_LINK_ROLE,
 } from '@app/module/client';
+import { ArrowUpRight, FoldVertical, Link2, Radar, UnfoldHorizontal, UnfoldVertical } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
+import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
+import type { AssetPageKind } from '../hooks/use-asset-pages';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
@@ -39,11 +42,13 @@ import {
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { LINK_INK, MARKED_HALO_INK, TINT_ALPHA } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
+import { useAssetPages } from '../hooks/use-asset-pages';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { DependencyGraphCounters } from './dependency-graph-counters';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
 import { DependencyGraphPanel } from './dependency-graph-panel';
+import { ManagePrimaryAssetDependenciesDrawer, ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { SupportToPrimaryLinkEditSheet } from './support-to-primary-link-edit-sheet';
 
 /** The least the graph is given: the card grows to end with the first screen. */
@@ -378,6 +383,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [editedLink, setEditedLink] = useState<EditedSupportToPrimaryLink | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DependencyGraphEdge | null>(null);
+  const [managed, setManaged] = useState<{ kind: AssetPageKind, id: string, name: string } | null>(null);
+  const pages = useAssetPages();
 
   const deleteSupportToPrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -484,6 +491,71 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const foldsByWidth = model?.nodes.some((node) => node.kind === 'aggregate' && node.foldedBy === 'width') ?? false;
   const isEmpty = model !== null && (drawsUnlinkedNodes === true ? model.nodes.length === 0 : model.links.length === 0);
 
+  /** The group an expanded asset was folded in, which folds it back. */
+  const expandedGroupOf = (nodeId: string): string | undefined => {
+    if (model === null || grouping === undefined || grouping.expanded.size === 0) {
+      return undefined;
+    }
+    return groupTallColumns(model, grouping.anchorId, grouping.byRole, new Set()).nodes
+      .find((node) => grouping.expanded.has(node.id) && node.groupMemberIds?.includes(nodeId) === true)?.id;
+  };
+
+  const nodeActions = (node: DependencyGraphNode): Array<ColumnGraphNodeAction> => {
+    if (node.kind === 'group') {
+      return grouping === undefined ? [] : [{
+        id: 'expand-group',
+        label: t`Show its assets`,
+        icon: <UnfoldVertical className="size-4" />,
+        onSelect: () => grouping.onExpandedChange(new Set([...grouping.expanded, node.id])),
+      }];
+    }
+    if (node.kind === 'aggregate') {
+      const deeper = {
+        id: 'deeper',
+        label: t`Show one level deeper`,
+        icon: <UnfoldHorizontal className="size-4" />,
+        onSelect: () => onDepthChange(Math.min(depth + 1, DEPENDENCY_GRAPH_MAX_DEPTH)),
+      };
+      if (node.foldedBy === 'width') {
+        return [{ ...deeper, disabledReason: t`Too many to draw at any depth` }];
+      }
+      return [canExpand ? deeper : { ...deeper, disabledReason: t`The graph already shows every level` }];
+    }
+    if (node.kind === 'internet') {
+      return [];
+    }
+    const kind: AssetPageKind = node.kind === 'primary' ? 'primary' : 'supporting';
+    const regroupId = expandedGroupOf(node.id);
+    const isCurrent = node.id === currentAssetId;
+    return [
+      {
+        id: 'blast-radius',
+        label: t`Centre the blast radius here`,
+        icon: <Radar className="size-4" />,
+        onSelect: () => pages.showBlastRadius(kind, node.id),
+      },
+      {
+        id: 'open',
+        label: t`Open the asset`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => pages.openAsset(kind, node.id),
+        disabledReason: isCurrent ? t`This page is the asset's own` : undefined,
+      },
+      {
+        id: 'manage',
+        label: t`Manage its dependencies`,
+        icon: <Link2 className="size-4" />,
+        onSelect: () => setManaged({ kind, id: node.id, name: node.label }),
+      },
+      ...(regroupId === undefined || grouping === undefined ? [] : [{
+        id: 'regroup',
+        label: t`Group these assets again`,
+        icon: <FoldVertical className="size-4" />,
+        onSelect: () => grouping.onExpandedChange(new Set([...grouping.expanded].filter((id) => id !== regroupId))),
+      }]),
+    ];
+  };
+
   const relationKinds = model === null || grammar !== 'access_relations'
     ? null
     : [...new Set(model.links.flatMap((link) => (isStoredLinkKind(link.kind) && link.kind !== 'depends_on' ? [link.kind] : [])))];
@@ -516,6 +588,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           height={isFullScreen ? undefined : graphHeight}
           markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
           grammar={grammar}
+          nodeActions={nodeActions}
         />
         {selectedNode !== null && (
           <DependencyGraphPanel
@@ -577,6 +650,22 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         </div>
       ) : graphCard}
       <SupportToPrimaryLinkEditSheet link={editedLink} onClose={() => setEditedLink(null)} />
+      {managed?.kind === 'supporting' && (
+        <ManageSupportingAssetDependenciesDrawer
+          open
+          onClose={() => setManaged(null)}
+          supportingAssetId={managed.id}
+          supportingAssetName={managed.name}
+        />
+      )}
+      {managed?.kind === 'primary' && (
+        <ManagePrimaryAssetDependenciesDrawer
+          open
+          onClose={() => setManaged(null)}
+          primaryAssetId={managed.id}
+          primaryAssetName={managed.name}
+        />
+      )}
       <DeleteConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
