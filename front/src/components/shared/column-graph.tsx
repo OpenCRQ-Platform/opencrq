@@ -58,6 +58,8 @@ export interface ColumnGraphNode {
   level: number,
   /** Pins the node at this height, in graph units, instead of leaving it to the forces. */
   pinnedY?: number,
+  /** Pins the node at this abscissa in place of its column's, for a layout that is not read in columns. */
+  pinnedX?: number,
 }
 
 export interface ColumnGraphLink {
@@ -112,6 +114,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   nodeReach: (node: PlacedNode<N>) => number,
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
+  /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
+  paintUnderlay?: (ctx: CanvasRenderingContext2D, globalScale: number) => void,
   /** Painted after the nodes; returns the boxes a click on selects their link. */
   paintOverlay?: (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<N, L>) => Array<ColumnGraphLinkTarget>,
   /** Whether a click near the link's curve selects it. */
@@ -213,7 +217,7 @@ const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink>(
   return {
     nodes: nodes.map((node): PlacedNode<N> => {
       const previous = placed.get(node.id);
-      const fx = (node.level - lastColumn / 2) * LEVEL_DISTANCE;
+      const fx = node.pinnedX ?? (node.level - lastColumn / 2) * LEVEL_DISTANCE;
       const pinned = node.pinnedY === undefined ? { fx } : { fx, fy: node.pinnedY };
       return previous === undefined ? { ...node, ...pinned } : { ...node, ...pinned, x: previous.x, y: previous.y };
     }),
@@ -236,6 +240,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   paintNode,
   paintLink,
   paintOverlay,
+  paintUnderlay,
   isSelectableLink,
   isInteractiveNode,
   onNodeClick,
@@ -683,6 +688,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               nodeRelSize={NODE_RADIUS}
               nodeCanvasObject={paintPlacedNode}
               linkCanvasObject={paintPlacedLink}
+              onRenderFramePre={paintUnderlay}
               onRenderFramePost={paintAbove}
               enableNodeDrag={false}
               minZoom={lowestZoom}
