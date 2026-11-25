@@ -2062,8 +2062,8 @@ msgstr "Un actif support est ce sur quoi un scénario est mesuré : son expositi
 msgid "A supporting asset matches when it meets every condition set here."
 msgstr "Un actif support correspond lorsqu'il remplit toutes les conditions définies ici."
 
-msgid "A supporting asset's link has a role, not a strength: it counts as unknown"
-msgstr "Le lien d'un actif support porte un rôle, pas une robustesse : il compte comme inconnu"
+msgid "A supporting asset's link has a role, not a strength"
+msgstr "Le lien d'un actif support porte un rôle, pas une robustesse"
 
 msgid "A tag “{targetName}” already exists. Merge “{name}” into “{targetName}”?"
 msgstr "Un tag « {targetName} » existe déjà. Fusionner « {name} » dans « {targetName} » ?"

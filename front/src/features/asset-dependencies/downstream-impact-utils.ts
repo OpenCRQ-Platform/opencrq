@@ -117,6 +117,14 @@ export const flagLoops = (
   return hits.map((hit) => ({ ...hit, loopPath: direct.has(hit.assetId) ? null : upPaths.get(hit.assetId) ?? null }));
 };
 
+export const NOT_QUALIFIED = 'not_qualified';
+
+/** What the strength filter reads of a hit: a supporting asset's own link has a role and no strength. */
+export type ChainStrength = PrimaryToPrimaryLinkStrength | typeof NOT_QUALIFIED;
+
+/** A primary asset a supporting asset supports directly is not qualified; a chain past it reads its links between primary assets alone. */
+export const chainStrength = (hit: DownstreamHit): ChainStrength => hit.weakest ?? NOT_QUALIFIED;
+
 /** Nearest first, then along the strongest chain. */
 export const compareHits = (first: DownstreamHit, second: DownstreamHit): number =>
   first.distance - second.distance || rankOf(second.weakest) - rankOf(first.weakest);

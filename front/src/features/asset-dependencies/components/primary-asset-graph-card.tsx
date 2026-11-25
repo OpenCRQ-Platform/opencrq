@@ -56,7 +56,7 @@ interface PrimaryAssetGraphCardProps {
   focusRequirementId?: string,
 }
 
-const chipClassName = (shown: boolean): string => cn(
+export const chipClassName = (shown: boolean): string => cn(
   'flex h-7 items-center gap-2 rounded-full border px-3 txt-sub-content',
   shown ? 'border-primary bg-primary/20 text-default-primary' : 'border-elevation-subtle-soft text-default-secondary hover:bg-hover',
 );

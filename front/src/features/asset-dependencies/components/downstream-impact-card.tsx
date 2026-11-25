@@ -6,26 +6,26 @@ import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table';
-import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
+import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
-import type { FlaggedHit } from '../downstream-impact-utils';
+import type { ChainStrength, FlaggedHit } from '../downstream-impact-utils';
 import { SectionCard } from '../../../components';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
-import { compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
+import { chainStrength, compareHits, downstreamImpact, flagLoops, NOT_QUALIFIED, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { formatList } from '../../../utils/format-list';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
-import { StrengthChip } from './primary-asset-graph-card';
+import { chipClassName, StrengthChip } from './primary-asset-graph-card';
 import { DependencyLoops, isLoop } from './dependency-loops';
 import { RequirementsAtStakeList } from './requirements-at-stake-list';
 
-const STRENGTH_ORDER = { critical: 0, important: 1, minor: 2, unknown: 3 } as const;
+const STRENGTH_ORDER: Record<ChainStrength, number> = { critical: 0, important: 1, minor: 2, unknown: 3, [NOT_QUALIFIED]: 4 };
 
 interface DownstreamImpactCardProps {
   /** The asset the page is about, primary or supporting. */
@@ -40,19 +40,21 @@ interface DownstreamImpactCardProps {
   requirementsTitle?: string,
 }
 
-/** `strength` is what the filter reads: a supporting asset's chains all start on a link counted as unknown. */
-type HitRow = FlaggedHit & { id: string, name: string, trail: string, strength: PrimaryToPrimaryLinkStrength };
+type HitRow = FlaggedHit & { id: string, name: string, trail: string, strength: ChainStrength };
 
-/** Most of what a minor or unknown link carries is noise for "what stops", so the card opens on the two others. */
-const SHOWN_BY_DEFAULT: Array<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
+/**
+ * Most of what a minor or unknown link carries is noise for "what stops", so the card opens on the two
+ * others, and on what a supporting asset supports directly.
+ */
+const SHOWN_BY_DEFAULT: Array<ChainStrength> = ['critical', 'important', NOT_QUALIFIED];
+const CHIP_ORDER: Array<ChainStrength> = [...PRIMARY_TO_PRIMARY_LINK_STRENGTHS, NOT_QUALIFIED];
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
 export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle, requirementsTitle: givenRequirementsTitle }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
-  // From a supporting asset every chain starts on an unknown link, which the default would hide whole.
-  const [shown, setShown] = useState<ReadonlyArray<PrimaryToPrimaryLinkStrength>>(directPrimaryAssetIds === undefined ? SHOWN_BY_DEFAULT : PRIMARY_TO_PRIMARY_LINK_STRENGTHS);
+  const [shown, setShown] = useState<ReadonlyArray<ChainStrength>>(SHOWN_BY_DEFAULT);
   const title = givenTitle ?? t`If this asset stops`;
   const requirementsTitle = givenRequirementsTitle ?? t`Requirements at stake`;
 
@@ -74,15 +76,15 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       id: hit.assetId,
       name: nameOf(hit.assetId),
       trail: pathLabel(hit, nameOf),
-      strength: directPrimaryAssetIds === undefined ? hit.weakest ?? 'unknown' : 'unknown',
+      strength: chainStrength(hit),
     }))
     .sort((first, second) => compareHits(first, second) || compareText(first.name, second.name));
   const rows = allRows.filter((row) => shown.includes(row.strength));
-  const directIds = new Set(directPrimaryAssetIds ?? []);
   const hiddenCount = allRows.length - rows.length;
-  const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
+  const toggle = (strength: ChainStrength): void => setShown(shown.includes(strength)
     ? shown.filter((candidate) => candidate !== strength)
-    : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
+    : CHIP_ORDER.filter((candidate) => candidate === strength || shown.includes(candidate)));
+  const notQualifiedCount = allRows.filter((row) => row.strength === NOT_QUALIFIED).length;
   const atStake = directPrimaryAssetIds === undefined
     ? requirementsAtStake(chain.model, assetId)
     : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds);
@@ -138,12 +140,13 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       accessorFn: (row) => STRENGTH_ORDER[row.strength],
       size: 110,
       cell: ({ row }): ReactElement => {
-        if (!directIds.has(row.original.assetId)) {
-          return <span>{getLinkStrengthLabel(row.original.strength)}</span>;
+        const { strength } = row.original;
+        if (strength !== NOT_QUALIFIED) {
+          return <span>{getLinkStrengthLabel(strength)}</span>;
         }
         const roles = directRoles?.get(row.original.assetId) ?? [];
         return (
-          <span className="flex flex-col" title={t`A supporting asset's link has a role, not a strength: it counts as unknown`}>
+          <span className="flex flex-col" title={t`A supporting asset's link has a role, not a strength`}>
             <span>{t`Not qualified`}</span>
             {roles.length > 0 && <span className="txt-sub-content text-default-secondary">{formatList(roles.map(getLinkRoleLabel))}</span>}
           </span>
@@ -176,6 +179,12 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
                     onToggle={() => toggle(strength)}
                   />
                 ))}
+                {notQualifiedCount > 0 && (
+                  <button type="button" aria-pressed={shown.includes(NOT_QUALIFIED)} onClick={() => toggle(NOT_QUALIFIED)} className={chipClassName(shown.includes(NOT_QUALIFIED))}>
+                    <span className={shown.includes(NOT_QUALIFIED) ? undefined : 'line-through'}><Trans>Not qualified</Trans></span>
+                    <span className="tabular-nums text-default-secondary">{notQualifiedCount}</span>
+                  </button>
+                )}
               </div>
               {hiddenCount > 0 && (
                 <span className="txt-sub-content text-default-secondary">

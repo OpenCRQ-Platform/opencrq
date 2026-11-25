@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from './primary-asset-graph-utils';
-import { compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
+import { chainStrength, compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -80,6 +80,21 @@ describe('downstreamImpact from a supporting asset', () => {
       support: [1, 'jira>support', null],
       onboarding: [2, 'jira>support>onboarding', 'critical'],
       billing: [3, 'jira>support>onboarding>billing', 'minor'],
+    });
+  });
+});
+
+describe('chainStrength', () => {
+  it('reads the direct row of a supporting asset as not qualified, and a chain past it by its links between primary assets alone', () => {
+    const hits = downstreamImpact([
+      link('l1', 'onboarding', 'support', 'critical'),
+      link('l2', 'billing', 'onboarding', 'important'),
+    ], 'ovh', ['support']);
+
+    expect(Object.fromEntries(hits.map((hit) => [hit.assetId, chainStrength(hit)]))).toEqual({
+      support: 'not_qualified',
+      onboarding: 'critical',
+      billing: 'important',
     });
   });
 });
