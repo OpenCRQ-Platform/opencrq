@@ -150,8 +150,8 @@ msgid "{0, plural, one {# link away} other {# links away}}"
 msgstr "{0, plural, one {à # lien} other {à # liens}}"
 
 #. placeholder {0}: hit.distance
+#. placeholder {0}: links.length
 #. placeholder {0}: row.distance
-#. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# lien} other {# liens}}"
 
@@ -199,10 +199,15 @@ msgstr "{0, plural, one {# actif primaire · les liés en premier} other {# acti
 msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 msgstr "{0, plural, one {# actif primaire dépend de celui-ci, directement ou par d'autres.} other {# actifs primaires dépendent de celui-ci, directement ou par d'autres.}}"
 
+#. placeholder {0}: input.fallingCount
+msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
+msgstr "{0, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}"
+
 #. placeholder {0}: atStake.length
 msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 msgstr "{0, plural, one {# actif primaire la met en jeu en s'arrêtant : une cible, ou un actif primaire dont une cible dépend.} other {# actifs primaires la mettent en jeu en s'arrêtant : ses cibles, et les actifs primaires dont elles dépendent.}}"
 
+#. placeholder {0}: model.nodes.length
 #. placeholder {0}: node.asset.supportedPrimaryAssetCount
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -211,6 +216,10 @@ msgstr "{0, plural, one {# actif primaire} other {# actifs primaires}}"
 #. placeholder {0}: totalCount - answeredCount
 msgid "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgstr "{0, plural, one {# question sans réponse} other {# questions sans réponse}}"
+
+#. placeholder {0}: model.requirements.length
+msgid "{0, plural, one {# requirement} other {# requirements}}"
+msgstr "{0, plural, one {# exigence} other {# exigences}}"
 
 #. placeholder {0}: scenarios.length
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -432,6 +441,9 @@ msgstr "{assetsWalked, plural, one {Parc entier (# actif)} other {Parc entier (#
 
 msgid "{assignedCount} of {totalCount} assigned"
 msgstr "{assignedCount} sur {totalCount} assignées"
+
+msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
+msgstr "{atStakeCount, plural, one {# actif primaire peut mettre cette exigence en jeu} other {# actifs primaires peuvent mettre cette exigence en jeu}}"
 
 msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
 msgstr "{atStakeCount, plural, one {# actif primaire peut mettre cette exigence en jeu} other {# actifs primaires peuvent mettre cette exigence en jeu}}, {directCount, plural, one {# directement, comme actif qu'elle couvre} other {# directement, comme actifs qu'elle couvre}}."
@@ -755,6 +767,9 @@ msgstr "{derivedName} aujourd'hui"
 
 msgid "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 msgstr "{directAssetName} {roles}, part de l'attaque transmise {share} %, 1 actif primaire sur {n}"
+
+msgid "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
+msgstr "{directCount, plural, one {# directement, comme actif qu'elle couvre} other {# directement, comme actifs qu'elle couvre}}"
 
 msgid "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
 msgstr "{directCount, plural, one {# soutenu directement, toujours affiché} other {# soutenus directement, toujours affichés}}"
@@ -1340,6 +1355,9 @@ msgstr "{pricedScenarioCount, plural, one {Présente dans {scenarioCount} de vos
 
 msgid "{primaryAssetName} depends on nothing declared."
 msgstr "{primaryAssetName} ne dépend de rien de déclaré."
+
+msgid "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
+msgstr "{primaryCount, plural, one {# actif primaire} other {# actifs primaires}}"
 
 msgid "{probability} at closing"
 msgstr "{probability} à la clôture"
@@ -2310,6 +2328,9 @@ msgstr "Graphe des relations d'accès"
 
 msgid "Access relations"
 msgstr "Relations d'accès"
+
+msgid "Access relations of {name}"
+msgstr "Relations d'accès de {name}"
 
 msgid "Access to the platform administration section."
 msgstr "Accès à la section d'administration de la plateforme."
@@ -5148,6 +5169,12 @@ msgstr "Dont dépendent {named}"
 msgid "Dependencies"
 msgstr "Dépendances"
 
+msgid "Dependencies between primary assets"
+msgstr "Dépendances entre actifs primaires"
+
+msgid "Dependencies of {name}"
+msgstr "Dépendances de {name}"
+
 msgid "Dependency between primary assets"
 msgstr "Dépendance entre actifs primaires"
 
@@ -6069,6 +6096,8 @@ msgstr "Échec de l'export"
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposée"
+msgid "Export as image"
+msgstr "Exporter en image"
 
 msgid "Exposed assets"
 msgstr "Actifs exposés"
@@ -6141,6 +6170,9 @@ msgstr "En échec"
 
 msgid "Failing asset"
 msgstr "Actif en panne"
+
+msgid "Failing assets"
+msgstr "Actifs en panne"
 
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Retard de {perWeekLabel} / semaine"
@@ -7039,6 +7071,15 @@ msgstr "Gestion de la posture de sécurité des identités"
 
 msgid "If {chosenNames} stops, no primary asset falls through the links shown."
 msgstr "Si {chosenNames} s'arrête, aucun actif primaire ne tombe par les liens affichés."
+
+msgid "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
+msgstr "Si {names} s'arrêtent : {falling}, dont {whicheverCount} quelle que soit la panne."
+
+msgid "If {names} stops, no primary asset falls through the links shown."
+msgstr "Si {names} s'arrête, aucun actif primaire ne tombe par les liens affichés."
+
+msgid "If {names} stops: {falling}, {directCount} directly."
+msgstr "Si {names} s'arrête : {falling}, dont {directCount} directement."
 
 msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
 msgstr "Si <0>{centreName}</0> s'arrête : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}, dont {direct} directement."
@@ -15625,6 +15666,9 @@ msgstr "Ce qu'est une tentative"
 
 msgid "what breaks if it works"
 msgstr "ce qui casse si ça marche"
+
+msgid "What can put {sourceNames} at stake"
+msgstr "Ce qui peut mettre {sourceNames} en jeu"
 
 msgid "What can put it at stake (blast radius)"
 msgstr "Ce qui peut la mettre en jeu (rayon d'impact)"

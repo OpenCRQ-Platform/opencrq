@@ -26,6 +26,7 @@ import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useAssetPages } from '../hooks/use-asset-pages';
+import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-image-caption';
 import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
 import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
@@ -507,6 +508,15 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             requirementEnds={requirementEnds}
             nodeActions={nodeActions}
             selectionActions={failSelection}
+            imageCaption={() => blastRadiusImageCaption({
+              sources: drawnSources,
+              hits: radius.hits,
+              levels,
+              summary: blastRadiusSummary({ isMulti, names: isMulti ? chosenNames : centreName, fallingCount, directCount: direct, whicheverCount }),
+              requirementCount,
+              brokenCount,
+              hiddenCount,
+            })}
           />
         </div>
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}

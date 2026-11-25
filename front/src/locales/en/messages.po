@@ -150,8 +150,8 @@ msgid "{0, plural, one {# link away} other {# links away}}"
 msgstr "{0, plural, one {# link away} other {# links away}}"
 
 #. placeholder {0}: hit.distance
+#. placeholder {0}: links.length
 #. placeholder {0}: row.distance
-#. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# link} other {# links}}"
 
@@ -199,10 +199,15 @@ msgstr "{0, plural, one {# primary asset · sorted with the linked first} other 
 msgid "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 msgstr "{0, plural, one {# primary asset depends on this one, directly or through others.} other {# primary assets depend on this one, directly or through others.}}"
 
+#. placeholder {0}: input.fallingCount
+msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
+msgstr "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
+
 #. placeholder {0}: atStake.length
 msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 msgstr "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 
+#. placeholder {0}: model.nodes.length
 #. placeholder {0}: node.asset.supportedPrimaryAssetCount
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
@@ -211,6 +216,10 @@ msgstr "{0, plural, one {# primary asset} other {# primary assets}}"
 #. placeholder {0}: totalCount - answeredCount
 msgid "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
+
+#. placeholder {0}: model.requirements.length
+msgid "{0, plural, one {# requirement} other {# requirements}}"
+msgstr "{0, plural, one {# requirement} other {# requirements}}"
 
 #. placeholder {0}: scenarios.length
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -432,6 +441,9 @@ msgstr "{assetsWalked, plural, one {Whole estate (# asset)} other {Whole estate 
 
 msgid "{assignedCount} of {totalCount} assigned"
 msgstr "{assignedCount} of {totalCount} assigned"
+
+msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
+msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
 
 msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
 msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
@@ -755,6 +767,9 @@ msgstr "{derivedName} today"
 
 msgid "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 msgstr "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
+
+msgid "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
+msgstr "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
 
 msgid "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
 msgstr "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
@@ -1340,6 +1355,9 @@ msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your ri
 
 msgid "{primaryAssetName} depends on nothing declared."
 msgstr "{primaryAssetName} depends on nothing declared."
+
+msgid "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
+msgstr "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
 
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
@@ -2310,6 +2328,9 @@ msgstr "Access relation graph"
 
 msgid "Access relations"
 msgstr "Access relations"
+
+msgid "Access relations of {name}"
+msgstr "Access relations of {name}"
 
 msgid "Access to the platform administration section."
 msgstr "Access to the platform administration section."
@@ -5148,6 +5169,12 @@ msgstr "Depended on by {named}"
 msgid "Dependencies"
 msgstr "Dependencies"
 
+msgid "Dependencies between primary assets"
+msgstr "Dependencies between primary assets"
+
+msgid "Dependencies of {name}"
+msgstr "Dependencies of {name}"
+
 msgid "Dependency between primary assets"
 msgstr "Dependency between primary assets"
 
@@ -6069,6 +6096,8 @@ msgstr "Export failed"
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposed"
+msgid "Export as image"
+msgstr "Export as image"
 
 msgid "Exposed assets"
 msgstr "Exposed assets"
@@ -6141,6 +6170,9 @@ msgstr "Failing"
 
 msgid "Failing asset"
 msgstr "Failing asset"
+
+msgid "Failing assets"
+msgstr "Failing assets"
 
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
@@ -7039,6 +7071,15 @@ msgstr "Identity security posture management"
 
 msgid "If {chosenNames} stops, no primary asset falls through the links shown."
 msgstr "If {chosenNames} stops, no primary asset falls through the links shown."
+
+msgid "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
+msgstr "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
+
+msgid "If {names} stops, no primary asset falls through the links shown."
+msgstr "If {names} stops, no primary asset falls through the links shown."
+
+msgid "If {names} stops: {falling}, {directCount} directly."
+msgstr "If {names} stops: {falling}, {directCount} directly."
 
 msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
 msgstr "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
@@ -15625,6 +15666,9 @@ msgstr "What an attempt is"
 
 msgid "what breaks if it works"
 msgstr "what breaks if it works"
+
+msgid "What can put {sourceNames} at stake"
+msgstr "What can put {sourceNames} at stake"
 
 msgid "What can put it at stake (blast radius)"
 msgstr "What can put it at stake (blast radius)"

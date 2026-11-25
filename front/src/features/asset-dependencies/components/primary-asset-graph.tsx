@@ -4,6 +4,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
+import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
   PrimaryGraphEdge,
   PrimaryGraphLink,
@@ -126,6 +127,7 @@ interface PrimaryAssetGraphProps {
   threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
   /** Free by default; layered draws the same picture for the same graph. */
   layout?: 'free' | 'layered',
+  imageCaption?: () => GraphImageCaption,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -254,6 +256,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   fallCounts,
   threshold,
   layout,
+  imageCaption,
 }) => {
   const { effectiveTheme } = useTheme();
   const largestCount = Math.max(0, ...model.nodes.map((node) => fallCounts.get(node.id) ?? 0));
@@ -648,6 +651,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       accessibleLabel={t`Graph of the dependencies between primary assets`}
+      imageCaption={imageCaption}
       accessibleItems={(
         <>
           {live.requirements.map((node) => (

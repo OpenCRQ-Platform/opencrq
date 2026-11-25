@@ -6,6 +6,7 @@ import type { Box, Curve } from '../../../components/shared/column-graph-geometr
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
+import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
   CategoryGlyph,
   DependencyFocus,
@@ -175,6 +176,7 @@ interface DependencyGraphProps {
   onDrawDependency?: (fromId: string, toId: string) => void,
   /** Bumped once a dependency is declared, so its link appears without moving the drawing. */
   holdPlacesSignal?: number,
+  imageCaption?: () => GraphImageCaption,
 }
 
 /**
@@ -435,6 +437,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   layout,
   onDrawDependency,
   holdPlacesSignal,
+  imageCaption,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -1061,6 +1064,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       linkDrawing={linkDrawing}
       holdPlacesSignal={holdPlacesSignal}
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
+      imageCaption={imageCaption}
       accessibleItems={(
         <>
           {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {

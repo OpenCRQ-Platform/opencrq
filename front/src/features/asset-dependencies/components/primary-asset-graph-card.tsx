@@ -35,6 +35,7 @@ import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
+import { primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
 import { FailingAssetPicker } from './failing-asset-picker';
@@ -531,6 +532,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
+          imageCaption={() => primaryAssetGraphImageCaption(model)}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

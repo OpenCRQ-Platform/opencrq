@@ -2,7 +2,7 @@ import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparat
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Copy, Eye, EyeOff, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Copy, Eye, EyeOff, ImageDown, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -15,9 +15,11 @@ import type { ScreenDisc } from './column-graph-link-draw';
 import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
 import type { CaptionBox, LoopTag } from './column-graph-utils';
+import type { GraphImageCaption } from './graph-image-export';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
+import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
@@ -55,7 +57,7 @@ import {
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
 import { nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
-import { GapIcon } from '../ui/gap-icon';
+import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
 /** Along the chain, so it has to clear a label of its own width rather than a node's diameter. */
 export const LEVEL_DISTANCE = 260;
@@ -242,6 +244,8 @@ const LOOP_HINT_OFFSET = 14;
 const LOOP_HINT_MAX_WIDTH = 280;
 /** Graph units a node is taken to reach under its centre, its name included, when its caller measures no box. */
 const CAPTION_REACH = 40;
+/** Graph units an exported image keeps beside a node whose caller measures no box, for a name a painter writes beside it. */
+const EXPORT_SIDE_NAME_WIDTH = 220;
 /** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
 const BORN_NEAR_RADIUS = 24;
 const BORN_NEAR_STEP = 6;
@@ -507,6 +511,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * next change of a free layout holds every node that stays where it is until its animation ends.
    */
   holdPlacesSignal?: number,
+  /**
+   * Offers to export the whole drawing as a PNG, every node and link as painted, with the title,
+   * the totals and the legend this returns, read only when the reader asks.
+   */
+  imageCaption?: () => GraphImageCaption,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -751,6 +760,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   centreOnMarkedLabel,
   accessibleLabel,
   accessibleItems,
+  imageCaption,
   selection,
   linkDrawing,
   holdPlacesSignal,
@@ -1728,6 +1738,61 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       });
     }
     paintCursor(ctx, globalScale);
+  };
+
+  /**
+   * Every name drawn whatever the crowding, with nothing hovered: the pointer is where the reader
+   * happened to leave it, not what they prepared. What a filter fades is left out, as hidden nodes are.
+   */
+  const exportImage = (): void => {
+    if (imageCaption === undefined) {
+      return;
+    }
+    const placed = graphData.nodes.filter((node) => node.x !== undefined && node.y !== undefined && !isFaded(node.id));
+    const drawnLinks = graphData.links.filter((link) => !isFaded(link.id));
+    const boxes = placed.flatMap((node): Array<Box> => {
+      const reach = nodeReach(node);
+      const box = nodeBox?.(node) ?? { halfWidth: reach + EXPORT_SIDE_NAME_WIDTH, halfHeight: reach + CAPTION_REACH };
+      const ring = node.ringRadius === undefined ? [] : [{ x: 0, y: 0, halfWidth: node.ringRadius, halfHeight: node.ringRadius }];
+      return [{ x: node.x ?? 0, y: node.y ?? 0, ...box }, ...ring];
+    });
+    const routeBoxes = drawnLinks.flatMap((link) => routeOf(link)?.segments ?? []).flatMap((segment): Array<Box> => [segment.start, segment.c1, segment.c2, segment.end]
+      .map((point) => ({ ...point, halfWidth: 0, halfHeight: 0 })));
+    const fullDetail: LabelDetail = { names: true, types: true };
+    const caption = imageCaption();
+    const now = new Date();
+    const canvas = renderGraphImage({
+      boxes: [...boxes, ...routeBoxes],
+      paint: (ctx, globalScale, toGraph) => {
+        paintUnderlay?.(ctx, globalScale);
+        for (const link of drawnLinks) {
+          const curve = curveOf(link);
+          const route = routeOf(link);
+          if (curve !== null) {
+            if (route === null) {
+              paintLink(linkOf(link), curve, ctx, globalScale, null);
+            } else {
+              paintLink(linkOf(link), curve, ctx, globalScale, null, route);
+            }
+          }
+        }
+        for (const node of placed) {
+          paintNode(node, ctx, globalScale, null, fullDetail);
+        }
+        paintOverlay?.(ctx, globalScale, {
+          nodes: placed,
+          links: drawnLinks.map((link) => ({ link: linkOf(link), curve: curveOf(link), route: routeOf(link) ?? undefined })),
+          screenToGraph: toGraph,
+          hoveredNodeId: null,
+          isFaded: () => false,
+          labels: fullDetail,
+          reportCaption: () => undefined,
+        });
+      },
+    }, caption, formatDate(now), readImagePalette());
+    if (canvas !== null) {
+      downloadCanvasAsPng(canvas, graphImageFileName(caption.title, isoDay(now)));
+    }
   };
 
   /**
@@ -3066,6 +3131,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               </ToolHint>
             )}
             <span aria-hidden className="mx-1 my-0.5 border-t border-elevation-subtle-soft" />
+            {imageCaption !== undefined && (
+              <ToolHint label={t`Export as image`}>
+                <IconButton
+                  priority="tertiary"
+                  aria-label={t`Export as image`}
+                  icon={<ImageDown className="size-4" aria-hidden />}
+                  onClick={exportImage}
+                />
+              </ToolHint>
+            )}
             <ToolHint label={isFullScreen ? t`Leave full screen` : t`Show the graph full screen`} shortcut="fullScreen">
               <IconButton
                 priority="tertiary"

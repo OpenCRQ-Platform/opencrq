@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit, RadialLayout, SourceBox } from '../blast-radius-utils';
+import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
@@ -59,7 +60,7 @@ export const sourceBox = (name: string): SourceBox => ({
 });
 
 /** Ink and width by the strength of the link a hit is reached by; a direct support link has none. */
-const LINK_STYLE: Record<PrimaryToPrimaryLinkStrength | 'direct', { width: number, alpha: number }> = {
+export const LINK_STYLE: Record<PrimaryToPrimaryLinkStrength | 'direct', { width: number, alpha: number }> = {
   critical: { width: 3.2, alpha: 1 },
   important: { width: 2, alpha: 0.75 },
   minor: { width: 1.2, alpha: 0.4 },
@@ -142,6 +143,7 @@ interface BlastRadiusGraphProps {
   nodeActions?: (node: BlastRadiusNode) => Array<ColumnGraphNodeAction>,
   /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
   selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  imageCaption?: () => GraphImageCaption,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -185,6 +187,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   inward: givenInward,
   nodeActions,
   selectionActions,
+  imageCaption,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -729,6 +732,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       minZoom={LOWEST_ZOOM}
       controlsInset={CONTROLS_INSET}
       accessibleLabel={t`Blast radius of ${sourceNames}`}
+      imageCaption={imageCaption}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>
           <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)} {...columnGraphNodeItem(hit.assetId)}>

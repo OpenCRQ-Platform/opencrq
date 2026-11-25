@@ -54,6 +54,7 @@ import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { DependencyGraphCounters } from './dependency-graph-counters';
+import { assetDomainLabel, dependencyGraphImageCaption } from './dependency-graph-image-caption';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
 import { DependencyGraphPanel } from './dependency-graph-panel';
 import { ManagePrimaryAssetDependenciesDrawer, ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
@@ -197,19 +198,6 @@ const StrengthSample: FunctionComponent<{ strength: PrimaryToPrimaryLinkStrength
     />
   </svg>
 );
-
-const assetDomainLabel = (domain: AssetDomain): string => {
-  switch (domain) {
-    case 'endpoint': return t`Endpoint`;
-    case 'cloud': return t`Cloud`;
-    case 'web_application': return t`Web application`;
-    case 'network': return t`Network`;
-    case 'identity': return t`Identity`;
-    case 'artificial_intelligence': return t`Artificial intelligence`;
-    case 'security_platform': return t`Security platform`;
-    case 'to_classify': return t`To classify`;
-  }
-};
 
 const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
   domains,
@@ -660,6 +648,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           fadedIds={fadedIds}
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
+          imageCaption={() => dependencyGraphImageCaption(drawn ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (
           <div className="absolute right-3 top-3">

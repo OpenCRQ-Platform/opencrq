@@ -16,6 +16,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { setBlastThreshold, useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
 import { compareFallen, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
+import { blastRadiusImageCaption } from '../../asset-dependencies/components/blast-radius-image-caption';
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
 import { StrengthChip } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { getLinkStrengthLabel } from '../../asset-dependencies/link-strength-labels';
@@ -218,6 +219,21 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             height={isFullScreen ? undefined : graphHeight}
             inward
             nodeActions={nodeActions}
+            imageCaption={() => blastRadiusImageCaption({
+              sources: [centre],
+              hits: radius.hits,
+              levels,
+              summary: atStakeCount === 0
+                ? t`This requirement covers no primary asset: no outage puts it at stake.`
+                : [
+                  plural(atStakeCount, { one: '# primary asset can put this requirement at stake', other: '# primary assets can put this requirement at stake' }),
+                  plural(directCount, { one: '# directly, as an asset it covers', other: '# directly, as assets it covers' }),
+                ].join(', '),
+              requirementCount: 0,
+              brokenCount: 0,
+              hiddenCount,
+              isRequirementCentre: true,
+            })}
           />
         </div>
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
