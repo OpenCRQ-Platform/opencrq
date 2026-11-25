@@ -1,5 +1,5 @@
 import { Paper, Spinner } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { GraphViewOption } from '../../../components/shared/graph-view-switcher';
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
@@ -56,6 +56,7 @@ export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = 
           hiddenCriteria={[]}
           onHiddenCriteriaChange={() => undefined}
           focusRequirementId={requirementId}
+          appliedFilters={[plural(filters.depth, { one: 'Depth of # level', other: 'Depth of # levels' })]}
         />
       )}
     </div>

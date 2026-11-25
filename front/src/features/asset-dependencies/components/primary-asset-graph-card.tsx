@@ -35,7 +35,7 @@ import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
-import { primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
+import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
 import { FailingAssetPicker } from './failing-asset-picker';
@@ -76,6 +76,8 @@ interface PrimaryAssetGraphCardProps {
   /** The blast radius view's failing assets, its centre first; any naming one opens that view. */
   failingIds?: ReadonlyArray<string>,
   onFailingIdsChange?: (failingIds: Array<string>) => void,
+  /** What else narrows the graph that the card does not hold, each said in words, for the image it exports. */
+  appliedFilters?: ReadonlyArray<string>,
 }
 
 const chipClassName = (shown: boolean): string => cn(
@@ -176,6 +178,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   viewSwitcher,
   failingIds: givenFailingIds,
   onFailingIdsChange,
+  appliedFilters,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -532,7 +535,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          imageCaption={() => primaryAssetGraphImageCaption(model)}
+          imageCaption={() => primaryAssetGraphImageCaption(model, {
+            requirementName: focusRequirementId === undefined ? undefined : requirements?.[0]?.name,
+            filters: [
+              ...(appliedFilters ?? []),
+              ...primaryAssetGraphFilterLines({
+                hiddenStrengths,
+                resourceTypeName: resourceType === ANY_RESOURCE_TYPE ? null : (pickedName ?? noType),
+                hiddenCriteria: requirementsLayer && focusRequirementId === undefined ? hiddenCriteria : [],
+              }),
+            ],
+          })}
         />
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel

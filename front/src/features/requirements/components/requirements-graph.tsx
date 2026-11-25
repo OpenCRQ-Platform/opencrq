@@ -4,6 +4,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphArrangement, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
+import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
@@ -154,6 +155,7 @@ interface RequirementsGraphProps {
   height?: number,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: RequirementsGraphNode) => Array<ColumnGraphNodeAction>,
+  imageCaption?: () => GraphImageCaption,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -166,6 +168,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   onToggleFullScreen,
   height,
   nodeActions,
+  imageCaption,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -362,6 +365,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
+      imageCaption={imageCaption}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (
         <li key={node.id}>

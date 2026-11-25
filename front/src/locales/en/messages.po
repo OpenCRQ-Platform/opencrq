@@ -218,6 +218,7 @@ msgid "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 
 #. placeholder {0}: model.requirements.length
+#. placeholder {0}: requirements.length
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# requirement} other {# requirements}}"
 
@@ -268,6 +269,10 @@ msgstr "{0, plural, one {# without any link, not drawn} other {# without any lin
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
+
+#. placeholder {0}: filters.depth
+msgid "{0, plural, one {Depth of # level} other {Depth of # levels}}"
+msgstr "{0, plural, one {Depth of # level} other {Depth of # levels}}"
 
 #. placeholder {0}: picked.length
 msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
@@ -5186,6 +5191,9 @@ msgstr "Depended on by {named}"
 msgid "Dependencies"
 msgstr "Dependencies"
 
+msgid "Dependencies behind {requirementName}"
+msgstr "Dependencies behind {requirementName}"
+
 msgid "Dependencies between primary assets"
 msgstr "Dependencies between primary assets"
 
@@ -9462,6 +9470,8 @@ msgstr "No year found"
 
 msgid "Nobody has access to OpenCRQ yet"
 msgstr "Nobody has access to OpenCRQ yet"
+msgid "Nodes"
+msgstr "Nodes"
 
 msgid "Non-human identity"
 msgstr "Non-human identity"
@@ -11478,11 +11488,17 @@ msgstr "Requirement updated successfully."
 msgid "Requirements"
 msgstr "Requirements"
 
+msgid "Requirements and the primary assets they target"
+msgstr "Requirements and the primary assets they target"
+
 msgid "Requirements at stake"
 msgstr "Requirements at stake"
 
 msgid "Requirements at stake, in {name}"
 msgstr "Requirements at stake, in {name}"
+
+msgid "Requirements protecting: {criteria}"
+msgstr "Requirements protecting: {criteria}"
 
 msgid "Reset"
 msgstr "Reset"
@@ -11902,6 +11918,9 @@ msgstr "Runs"
 msgid "Runs through"
 msgstr "Runs through"
 
+msgid "Runs through {resourceTypeName}"
+msgstr "Runs through {resourceTypeName}"
+
 msgid "SaaS application"
 msgstr "SaaS application"
 
@@ -12171,6 +12190,9 @@ msgstr "Search users..."
 
 msgid "Search weaknesses..."
 msgstr "Search weaknesses..."
+
+msgid "Search: {term}"
+msgstr "Search: {term}"
 
 msgid "Searching XTM One…"
 msgstr "Searching XTM One…"
@@ -13209,6 +13231,9 @@ msgstr "Strength re-attached to its sources."
 
 msgid "Strength returned to the tenant value."
 msgstr "Strength returned to the tenant value."
+
+msgid "Strengths hidden: {strengths}"
+msgstr "Strengths hidden: {strengths}"
 
 msgid "strong"
 msgstr "strong"

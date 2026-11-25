@@ -218,6 +218,7 @@ msgid "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgstr "{0, plural, one {# question sans réponse} other {# questions sans réponse}}"
 
 #. placeholder {0}: model.requirements.length
+#. placeholder {0}: requirements.length
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# exigence} other {# exigences}}"
 
@@ -268,6 +269,10 @@ msgstr "{0, plural, one {# sans lien, non dessiné} other {# sans lien, non dess
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
+
+#. placeholder {0}: filters.depth
+msgid "{0, plural, one {Depth of # level} other {Depth of # levels}}"
+msgstr "{0, plural, one {Profondeur de # niveau} other {Profondeur de # niveaux}}"
 
 #. placeholder {0}: picked.length
 msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
@@ -5186,6 +5191,9 @@ msgstr "Dont dépendent {named}"
 msgid "Dependencies"
 msgstr "Dépendances"
 
+msgid "Dependencies behind {requirementName}"
+msgstr "Dépendances derrière {requirementName}"
+
 msgid "Dependencies between primary assets"
 msgstr "Dépendances entre actifs primaires"
 
@@ -9462,6 +9470,8 @@ msgstr "Aucune année trouvée"
 
 msgid "Nobody has access to OpenCRQ yet"
 msgstr "Personne n'a encore accès à OpenCRQ"
+msgid "Nodes"
+msgstr "Nœuds"
 
 msgid "Non-human identity"
 msgstr "Identité non humaine"
@@ -11478,11 +11488,17 @@ msgstr "Exigence mise à jour avec succès."
 msgid "Requirements"
 msgstr "Exigences"
 
+msgid "Requirements and the primary assets they target"
+msgstr "Exigences et actifs primaires qu'elles visent"
+
 msgid "Requirements at stake"
 msgstr "Exigences en jeu"
 
 msgid "Requirements at stake, in {name}"
 msgstr "Exigences en jeu, dans {name}"
+
+msgid "Requirements protecting: {criteria}"
+msgstr "Exigences protégeant : {criteria}"
 
 msgid "Reset"
 msgstr "Réinitialiser"
@@ -11902,6 +11918,9 @@ msgstr "Exécutions"
 msgid "Runs through"
 msgstr "Passe par"
 
+msgid "Runs through {resourceTypeName}"
+msgstr "Passe par {resourceTypeName}"
+
 msgid "SaaS application"
 msgstr "Application SaaS"
 
@@ -12171,6 +12190,9 @@ msgstr "Rechercher des utilisateurs..."
 
 msgid "Search weaknesses..."
 msgstr "Rechercher des CWE..."
+
+msgid "Search: {term}"
+msgstr "Recherche : {term}"
 
 msgid "Searching XTM One…"
 msgstr "Recherche dans XTM One…"
@@ -13209,6 +13231,9 @@ msgstr "Robustesse rattachée à ses sources."
 
 msgid "Strength returned to the tenant value."
 msgstr "Robustesse revenue à la valeur du tenant."
+
+msgid "Strengths hidden: {strengths}"
+msgstr "Niveaux de dépendance masqués : {strengths}"
 
 msgid "strong"
 msgstr "forte"

@@ -17,6 +17,7 @@ import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionC
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { RequirementPanel } from './requirement-panel';
+import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
 import { BROKEN_INK_PROPERTY, criterionInitial, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
 
 /** The least the graph is given: the card grows to end with the first screen. */
@@ -61,6 +62,8 @@ interface RequirementsGraphCardProps {
   requirements: ReadonlyArray<GraphRequirement> | undefined,
   hiddenCriteria: ReadonlyArray<RequirementCriterion>,
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
+  /** The search that kept `requirements`, said again on the image the graph exports. */
+  search: string,
 }
 
 export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps> = ({
@@ -68,6 +71,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   requirements,
   hiddenCriteria,
   onHiddenCriteriaChange,
+  search,
 }) => {
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
@@ -239,6 +243,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           }}
           height={isFullScreen ? undefined : graphHeight}
           nodeActions={nodeActions}
+          imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />
         {selected?.kind === 'requirement' && (
           <RequirementPanel
