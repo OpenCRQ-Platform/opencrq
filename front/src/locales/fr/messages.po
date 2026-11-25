@@ -6712,6 +6712,9 @@ msgstr "Identité"
 msgid "Identity security posture management"
 msgstr "Gestion de la posture de sécurité des identités"
 
+msgid "If it stops"
+msgstr "S'il s'arrête"
+
 msgid "If this asset stops"
 msgstr "Si cet actif s'arrête"
 
@@ -8675,6 +8678,9 @@ msgstr "Pas de prix : le scénario ne déclare pas de fréquence ou pas d'estima
 msgid "No primary asset"
 msgstr "Aucun actif primaire"
 
+msgid "No primary asset depends on this one."
+msgstr "Aucun actif primaire ne dépend de celui-ci."
+
 msgid "No primary asset matches."
 msgstr "Aucun actif primaire ne correspond."
 
@@ -10288,6 +10294,9 @@ msgstr "Actifs primaires"
 #. js-lingui-explicit-id
 msgid "Primary assets · {count}"
 msgstr "Actifs primaires · {count}"
+
+msgid "Primary assets hit"
+msgstr "Actifs primaires touchés"
 
 msgid "Primary assets shown on the graph"
 msgstr "Actifs primaires affichés sur le graphe"
@@ -14381,6 +14390,9 @@ msgstr "Via {resources}"
 
 msgid "Through a dependency"
 msgstr "Par une dépendance"
+
+msgid "Through Critical or Important links"
+msgstr "Par des liens critiques ou importants"
 
 msgid "Tick at least one criterion"
 msgstr "Cochez au moins un critère"

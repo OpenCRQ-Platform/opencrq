@@ -14,11 +14,16 @@ import type {
   RequirementGraphLink,
 } from '../primary-asset-graph-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
+import { downstreamImpact, splitLoops } from '../downstream-impact-utils';
+import { requirementsAtStake as requirementsAtStakeOf } from '../primary-asset-graph-utils';
+import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useTenant } from '../../../providers/tenant-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { SecurityNeedChip } from '../../primary-assets/components/security-need-chip';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
+import { BrokenBy } from './broken-by';
+import { DependencyLoops } from './dependency-loops';
 import { resourceTypeLabel } from './primary-asset-graph';
 
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
@@ -113,11 +118,14 @@ export const BrokenTag: FunctionComponent = () => (
 interface RequirementsAtStakeListProps {
   entries: Array<RequirementAtStake>,
   nameOf: (id: string) => string,
-  onSelectNode: (id: string) => void,
+  /** Left out when the requirements are not drawn: a row then names the scenarios breaking it, which the requirement's own panel does otherwise. */
+  onSelectNode?: (id: string) => void,
+  brokenBy: ReadonlyMap<string, ReadonlyArray<{ id: string, name: string }>>,
+  organizationId: string,
 }
 
 /** What an outage of the asset puts at stake, not what it breaks: the criteria let the reader judge. */
-const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> = ({ entries, nameOf, onSelectNode }) => {
+const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> = ({ entries, nameOf, onSelectNode, brokenBy, organizationId }) => {
   const title = t`Requirements at stake`;
   return (
     <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
@@ -126,13 +134,9 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
         ? <span className="txt-sub-content text-default-secondary"><Trans>None</Trans></span>
         : (
           <ul aria-label={title} className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {entries.map(({ node, reach }) => (
-              <li key={node.id}>
-                <button
-                  type="button"
-                  className="flex w-full flex-col items-start gap-0.5 rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
-                  onClick={() => onSelectNode(node.id)}
-                >
+            {entries.map(({ node, reach }) => {
+              const content = (
+                <>
                   <span className="flex w-full items-center gap-2">
                     <span className="min-w-0 flex-1 break-words txt-sub-content font-medium text-default-primary">{node.requirement.name}</span>
                     {node.broken && <BrokenTag />}
@@ -140,11 +144,55 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
                   <span className="txt-sub-content text-default-secondary">
                     {`${reachText(reach, nameOf)} · ${criteriaText(node.criteria)}`}
                   </span>
-                </button>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={node.id}>
+                  {onSelectNode === undefined
+                    ? (
+                      <div className="flex flex-col items-start gap-0.5 px-2 py-1.5">
+                        {content}
+                        {node.broken && <BrokenBy scenarios={brokenBy.get(node.id) ?? []} organizationId={organizationId} />}
+                      </div>
+                    )
+                    : (
+                      <button
+                        type="button"
+                        className="flex w-full flex-col items-start gap-0.5 rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
+                        onClick={() => onSelectNode(node.id)}
+                      >
+                        {content}
+                      </button>
+                    )}
+                </li>
+              );
+            })}
           </ul>
         )}
+    </div>
+  );
+};
+
+/**
+ * What an outage of the asset stops across the risk scope, whatever the filters draw, by the walk
+ * the asset's own "If this asset stops" card makes: a primary asset it relies on is a loop, not a hit.
+ */
+const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<PrimaryGraphLink>, nameOf: (id: string) => string }> = ({ assetId, links, nameOf }) => {
+  const { victims, loops } = splitLoops(links, downstreamImpact(links, assetId), assetId);
+  const strong = victims.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length;
+  return (
+    <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+      <span className="txt-category text-default-primary"><Trans>If it stops</Trans></span>
+      <dl className="m-0 flex flex-col">
+        <PropertyRow label={t`Primary assets hit`}>{victims.length}</PropertyRow>
+        <PropertyRow label={t`Through Critical or Important links`}>{strong}</PropertyRow>
+      </dl>
+      {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
+      {victims.length === 0 && loops.length === 0 && (
+        <span className="txt-sub-content text-default-secondary">
+          <Trans>No primary asset depends on this one.</Trans>
+        </span>
+      )}
     </div>
   );
 };
@@ -173,7 +221,8 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
   onClose,
 }) => {
   const { tenantId } = useTenant();
-  const nodesById = new Map(model.nodes.map((candidate) => [candidate.id, candidate]));
+  const chain = usePrimaryAssetChain(organizationId);
+  const nameOf = (id: string): string => assetNames.get(id) ?? '';
   const drawnIds = new Set(model.edges.flatMap((edge) => edge.links.map((link) => link.id)));
   const neighbours = (own: 'dependentAssetId' | 'providerAssetId', other: 'dependentAssetId' | 'providerAssetId'): Array<NeighbourEntry> => allLinks
     .filter((link) => link[own] === node.id && assetNames.has(link[other]))
@@ -211,11 +260,14 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
       </div>
       <NeighbourList title={t`Depends on`} entries={neighbours('dependentAssetId', 'providerAssetId')} onSelectNode={onSelectNode} />
       <NeighbourList title={t`Supports`} entries={neighbours('providerAssetId', 'dependentAssetId')} onSelectNode={onSelectNode} />
-      {requirementsAtStake !== undefined && (
+      <OutageReach assetId={node.id} links={allLinks} nameOf={nameOf} />
+      {chain !== null && (
         <RequirementsAtStakeList
-          entries={requirementsAtStake}
-          nameOf={(id) => nodesById.get(id)?.asset.name ?? ''}
-          onSelectNode={onSelectNode}
+          entries={requirementsAtStake ?? requirementsAtStakeOf(chain.model, node.id)}
+          nameOf={nameOf}
+          onSelectNode={requirementsAtStake === undefined ? undefined : onSelectNode}
+          brokenBy={chain.brokenBy}
+          organizationId={organizationId}
         />
       )}
       <div className="px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
