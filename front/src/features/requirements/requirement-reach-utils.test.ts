@@ -69,10 +69,10 @@ describe('assetsPuttingAtStake', () => {
     ]);
   });
 
-  it('leaves out an asset whose outage only comes back to the target through a loop it relies on', () => {
+  it('keeps an asset the target also relies on, through a loop: its outage still reaches the target', () => {
     const looped = [...CHAIN, link('hosting', 'support', 'critical')];
     const rows = assetsPuttingAtStake(modelOf(looped, requirement(['support'])), looped, ids, 'sla');
 
-    expect(rows.map((row) => row.assetId)).toEqual(['support']);
+    expect(rows.map((row) => row.assetId)).toEqual(['support', 'saas', 'hosting']);
   });
 });

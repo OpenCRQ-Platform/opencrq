@@ -14,7 +14,7 @@ import type {
   RequirementGraphLink,
 } from '../primary-asset-graph-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { downstreamImpact, splitLoops } from '../downstream-impact-utils';
+import { downstreamImpact, flagLoops } from '../downstream-impact-utils';
 import { requirementsAtStake as requirementsAtStakeOf } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useTenant } from '../../../providers/tenant-provider';
@@ -24,7 +24,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { BrokenBy } from './broken-by';
 import { RequirementLink, RequirementOpenLink } from './requirement-link';
-import { DependencyLoops } from './dependency-loops';
+import { DependencyLoops, isLoop } from './dependency-loops';
 import { resourceTypeLabel } from './primary-asset-graph';
 
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
@@ -182,20 +182,21 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
 
 /**
  * What an outage of the asset stops across the risk scope, whatever the filters draw, by the walk
- * the asset's own "If this asset stops" card makes: a primary asset it relies on is a loop, not a hit.
+ * the asset's own "If this asset stops" card makes, loops flagged.
  */
 const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<PrimaryGraphLink>, nameOf: (id: string) => string }> = ({ assetId, links, nameOf }) => {
-  const { victims, loops } = splitLoops(links, downstreamImpact(links, assetId), assetId);
-  const strong = victims.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length;
+  const hits = flagLoops(links, downstreamImpact(links, assetId), assetId);
+  const loops = hits.filter(isLoop);
+  const strong = hits.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length;
   return (
     <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
       <span className="txt-category text-default-primary"><Trans>If it stops</Trans></span>
       <dl className="m-0 flex flex-col">
-        <PropertyRow label={t`Primary assets hit`}>{victims.length}</PropertyRow>
+        <PropertyRow label={t`Primary assets hit`}>{hits.length}</PropertyRow>
         <PropertyRow label={t`Through Critical or Important links`}>{strong}</PropertyRow>
       </dl>
       {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
-      {victims.length === 0 && loops.length === 0 && (
+      {hits.length === 0 && (
         <span className="txt-sub-content text-default-secondary">
           <Trans>No primary asset depends on this one.</Trans>
         </span>

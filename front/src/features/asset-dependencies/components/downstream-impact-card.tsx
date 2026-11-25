@@ -10,19 +10,19 @@ import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@ap
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
-import type { DownstreamHit } from '../downstream-impact-utils';
+import type { FlaggedHit } from '../downstream-impact-utils';
 import { SectionCard } from '../../../components';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
-import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough, splitLoops } from '../downstream-impact-utils';
+import { compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { formatList } from '../../../utils/format-list';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { StrengthChip } from './primary-asset-graph-card';
-import { DependencyLoops } from './dependency-loops';
+import { DependencyLoops, isLoop } from './dependency-loops';
 import { RequirementsAtStakeList } from './requirements-at-stake-list';
 
 const STRENGTH_ORDER = { critical: 0, important: 1, minor: 2, unknown: 3 } as const;
@@ -40,7 +40,8 @@ interface DownstreamImpactCardProps {
   requirementsTitle?: string,
 }
 
-type HitRow = DownstreamHit & { id: string, name: string, trail: string };
+/** `strength` is what the filter reads: a supporting asset's chains all start on a link counted as unknown. */
+type HitRow = FlaggedHit & { id: string, name: string, trail: string, strength: PrimaryToPrimaryLinkStrength };
 
 /** Most of what a minor or unknown link carries is noise for "what stops", so the card opens on the two others. */
 const SHOWN_BY_DEFAULT: Array<PrimaryToPrimaryLinkStrength> = ['critical', 'important'];
@@ -65,12 +66,18 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
 
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const nameOf = (id: string): string => names.get(id) ?? '';
-  const hits = downstreamImpact(chain.links, assetId, directPrimaryAssetIds);
-  const { victims, loops } = directPrimaryAssetIds === undefined ? splitLoops(chain.links, hits, assetId) : { victims: hits, loops: [] };
-  const allRows: Array<HitRow> = victims
-    .map((hit) => ({ ...hit, id: hit.assetId, name: nameOf(hit.assetId), trail: pathLabel(hit, nameOf) }))
+  const hits = flagLoops(chain.links, downstreamImpact(chain.links, assetId, directPrimaryAssetIds), assetId, directPrimaryAssetIds);
+  const loops = hits.filter(isLoop);
+  const allRows: Array<HitRow> = hits
+    .map((hit) => ({
+      ...hit,
+      id: hit.assetId,
+      name: nameOf(hit.assetId),
+      trail: pathLabel(hit, nameOf),
+      strength: directPrimaryAssetIds === undefined ? hit.weakest ?? 'unknown' : 'unknown',
+    }))
     .sort((first, second) => compareHits(first, second) || compareText(first.name, second.name));
-  const rows = allRows.filter((row) => shown.includes(row.weakest));
+  const rows = allRows.filter((row) => shown.includes(row.strength));
   const directIds = new Set(directPrimaryAssetIds ?? []);
   const hiddenCount = allRows.length - rows.length;
   const toggle = (strength: PrimaryToPrimaryLinkStrength): void => setShown(shown.includes(strength)
@@ -87,7 +94,21 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       header: t`Primary asset`,
       accessorFn: (row) => row.name,
       size: 190,
-      cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
+      cell: ({ row }): ReactElement => {
+        const { loopPath } = row.original;
+        if (loopPath === null) {
+          return <span className="font-medium">{row.original.name}</span>;
+        }
+        const through = loopPath.slice(1, -1).map(nameOf).join(' → ');
+        return (
+          <span className="flex flex-col items-start gap-0.5">
+            <span className="font-medium">{row.original.name}</span>
+            <span className="txt-sub-content text-default-secondary" title={through === '' ? undefined : through}>
+              <Trans>Loop: also upstream of this asset</Trans>
+            </span>
+          </span>
+        );
+      },
     },
     {
       id: 'distance',
@@ -114,11 +135,11 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     {
       id: 'weakest',
       header: t`Weakest link`,
-      accessorFn: (row) => STRENGTH_ORDER[row.weakest],
+      accessorFn: (row) => STRENGTH_ORDER[row.strength],
       size: 110,
       cell: ({ row }): ReactElement => {
         if (!directIds.has(row.original.assetId)) {
-          return <span>{getLinkStrengthLabel(row.original.weakest)}</span>;
+          return <span>{getLinkStrengthLabel(row.original.strength)}</span>;
         }
         const roles = directRoles?.get(row.original.assetId) ?? [];
         return (
@@ -150,7 +171,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
                   <StrengthChip
                     key={strength}
                     strength={strength}
-                    count={allRows.filter((row) => row.weakest === strength).length}
+                    count={allRows.filter((row) => row.strength === strength).length}
                     shown={shown.includes(strength)}
                     onToggle={() => toggle(strength)}
                   />

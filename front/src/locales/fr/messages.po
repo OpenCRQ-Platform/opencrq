@@ -119,10 +119,6 @@ msgstr "{0, plural, one {# citation} other {# citations}}"
 msgid "{0, plural, one {# critical} other {# critical}}"
 msgstr "{0, plural, one {# critique} other {# critiques}}"
 
-#. placeholder {0}: loops.length
-msgid "{0, plural, one {# dependency loop: this asset also relies on the primary asset it comes back to, which is not counted as stopped.} other {# dependency loops: this asset also relies on the primary assets they come back to, which are not counted as stopped.}}"
-msgstr "{0, plural, one {# boucle de dépendance : cet actif dépend aussi de l'actif primaire auquel elle revient, qui n'est pas compté comme arrêté.} other {# boucles de dépendance : cet actif dépend aussi des actifs primaires auxquels elles reviennent, qui ne sont pas comptés comme arrêtés.}}"
-
 #. placeholder {0}: events.length
 msgid "{0, plural, one {# event} other {# events}}"
 msgstr "{0, plural, one {# événement} other {# événements}}"
@@ -164,6 +160,10 @@ msgstr "{0, plural, one {# actif mappé} other {# actifs mappés}}"
 #. placeholder {0}: technique.sourceCount
 msgid "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
 msgstr "{0, plural, one {# des {weighingCount} menaces qui pèsent sur le scénario la joue} other {# des {weighingCount} menaces qui pèsent sur le scénario la jouent}}"
+
+#. placeholder {0}: loops.length
+msgid "{0, plural, one {# of them is also upstream of this asset: a dependency loop. It still stops.} other {# of them are also upstream of this asset: dependency loops. They still stop.}}"
+msgstr "{0, plural, one {# d'entre eux est aussi en amont de cet actif : une boucle de dépendance. Il s'arrête quand même.} other {# d'entre eux sont aussi en amont de cet actif : des boucles de dépendance. Ils s'arrêtent quand même.}}"
 
 #. placeholder {0}: data.targetedCvesOnEstate
 msgid "{0, plural, one {# of them on your estate} other {# of them on your estate}}"
@@ -7459,6 +7459,9 @@ msgstr "Journaux"
 
 msgid "Logs / monitors"
 msgstr "Journalise / supervise"
+
+msgid "Loop: also upstream of this asset"
+msgstr "Boucle : aussi en amont de cet actif"
 
 msgid "Loss avoided"
 msgstr "Perte évitée"

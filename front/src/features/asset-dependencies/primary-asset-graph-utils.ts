@@ -2,11 +2,10 @@ import type { PrimaryToPrimaryLinkStrength, SecurityNeedCriterion, SecurityNeedL
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
-import type { DependencyFocus } from './dependency-graph-utils';
 import type { ResourceTypedLink } from './primary-to-primary-links-utils';
 import { overallSecurityNeed } from '../primary-assets/primary-asset-fields-utils';
 import { protectedCriteria } from '../requirements/requirements-utils';
-import { focusOnNode, layoutColumns } from './dependency-graph-utils';
+import { layoutColumns } from './dependency-graph-utils';
 import { filterLinksByResourceType } from './primary-to-primary-links-utils';
 
 export interface GraphBusinessResource {
@@ -287,13 +286,31 @@ export interface RequirementAtStake {
   reach: RequirementReach,
 }
 
+/** How many links away each node depending on `assetId` is, at any distance, a requirement depending on what it covers. */
+const dependentRings = (model: PrimaryGraphModel, assetId: string): Map<string, number> => {
+  const dependentsOf = new Map<string, Array<string>>();
+  for (const link of graphFocusLinks(model)) {
+    dependentsOf.set(link.target, [...(dependentsOf.get(link.target) ?? []), link.source]);
+  }
+  const rings = new Map<string, number>([[assetId, 0]]);
+  let frontier = [assetId];
+  for (let ring = 1; frontier.length > 0; ring += 1) {
+    frontier = frontier.flatMap((id) => dependentsOf.get(id) ?? []).filter((id) => !rings.has(id));
+    for (const id of frontier) {
+      rings.set(id, ring);
+    }
+  }
+  return rings;
+};
+
 /**
  * The requirements an outage of the asset puts at stake: those covering it, then those covering its
- * dependents, transitively, each reached through the nearest dependent it covers. At stake, not
- * broken: no breach is computed along the chain.
+ * dependents, transitively, each reached through the nearest dependent it covers. A dependent the
+ * asset also relies on falls too, through a loop. At stake, not broken: no breach is computed along
+ * the chain.
  */
-export const requirementsAtStake = (model: PrimaryGraphModel, assetId: string, focus?: DependencyFocus): Array<RequirementAtStake> => {
-  const { nodeRings: rings, nodeDirections } = focus ?? focusOnNode({ links: graphFocusLinks(model) }, assetId);
+export const requirementsAtStake = (model: PrimaryGraphModel, assetId: string): Array<RequirementAtStake> => {
+  const rings = dependentRings(model, assetId);
   const ringOf = (id: string): number => rings.get(id) ?? Number.POSITIVE_INFINITY;
   const entries: Array<RequirementAtStake & { ring: number }> = [];
   for (const node of model.requirements) {
@@ -307,7 +324,7 @@ export const requirementsAtStake = (model: PrimaryGraphModel, assetId: string, f
       continue;
     }
     const nearest = covered
-      .filter((link) => nodeDirections.get(link.target) === 'dependent')
+      .filter((link) => rings.has(link.target))
       .sort((first, second) => ringOf(first.target) - ringOf(second.target))
       .at(0);
     if (nearest !== undefined) {

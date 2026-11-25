@@ -241,10 +241,10 @@ describe('requirementsAtStake', () => {
     expect(requirementsAtStake(model, 'payroll').map(({ node }) => node.id)).toEqual(['salaries', 'accounts']);
   });
 
-  it('should leave out the requirements on a dependent the asset also depends on, through a loop', () => {
+  it('should keep the requirements on a dependent the asset also depends on, through a loop', () => {
     const looped = buildPrimaryAssetGraph(layerAssets, [...links, link('l5', 'recruiting', 'closing')], everything(), layer());
 
-    expect(requirementsAtStake(looped, 'hr').map(({ node }) => node.id)).toEqual(['gdpr']);
+    expect(requirementsAtStake(looped, 'hr').map(({ node }) => node.id)).toEqual(['gdpr', 'salaries', 'accounts']);
   });
 });
 

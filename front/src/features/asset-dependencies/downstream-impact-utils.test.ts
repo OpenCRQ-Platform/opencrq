@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from './primary-asset-graph-utils';
-import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough, splitLoops } from './downstream-impact-utils';
+import { compareHits, downstreamImpact, flagLoops, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -70,22 +70,22 @@ describe('compareHits', () => {
 });
 
 describe('downstreamImpact from a supporting asset', () => {
-  it('starts from the primary assets it supports, one unknown link away, and walks on to their dependents', () => {
+  it('starts from the primary assets it supports, one link with no strength away, and walks on to their dependents', () => {
     const hits = downstreamImpact([
       link('l1', 'onboarding', 'support', 'critical'),
       link('l2', 'billing', 'onboarding', 'minor'),
     ], 'jira', ['support']);
 
     expect(byAsset(hits)).toEqual({
-      support: [1, 'jira>support', 'unknown'],
-      onboarding: [2, 'jira>support>onboarding', 'unknown'],
-      billing: [3, 'jira>support>onboarding>billing', 'unknown'],
+      support: [1, 'jira>support', null],
+      onboarding: [2, 'jira>support>onboarding', 'critical'],
+      billing: [3, 'jira>support>onboarding>billing', 'minor'],
     });
   });
 });
 
-describe('splitLoops', () => {
-  /** `stop` depends on `hosting`, which depends on `billing`, which depends on `stop`: a loop. */
+describe('flagLoops', () => {
+  /** `stop` depends on `hosting`, which depends on `billing`, which depends on `onboarding`, which depends on `stop`: a loop. */
   const loopLinks = [
     link('l1', 'onboarding', 'stop', 'critical'),
     link('l2', 'billing', 'onboarding', 'minor'),
@@ -93,22 +93,33 @@ describe('splitLoops', () => {
     link('l4', 'stop', 'hosting', 'critical'),
     link('l5', 'treasury', 'billing', 'important'),
   ];
+  const flagged = (hits: ReturnType<typeof flagLoops>) => hits
+    .map((hit) => [hit.assetId, hit.path.join('>'), hit.loopPath?.join('>') ?? null])
+    .sort((first, second) => String(first[0]).localeCompare(String(second[0])));
 
-  it('never counts an asset the stopped one depends on as one it takes down, and gives both halves of the loop', () => {
-    const { victims, loops } = splitLoops(loopLinks, downstreamImpact(loopLinks, 'stop'), 'stop');
-
-    expect(victims.map((hit) => hit.assetId).sort()).toEqual(['treasury']);
-    expect(loops.map((loop) => [loop.hit.assetId, loop.hit.path.join('>'), loop.upPath.join('>')]).sort()).toEqual([
+  it('keeps every asset the outage reaches, flagging those the stopped one relies on with the other half of the loop', () => {
+    expect(flagged(flagLoops(loopLinks, downstreamImpact(loopLinks, 'stop'), 'stop'))).toEqual([
       ['billing', 'stop>onboarding>billing', 'stop>hosting>billing'],
       ['hosting', 'stop>onboarding>billing>hosting', 'stop>hosting'],
       ['onboarding', 'stop>onboarding', 'stop>hosting>billing>onboarding'],
+      ['treasury', 'stop>onboarding>billing>treasury', null],
     ]);
   });
 
-  it('leaves every dependent hit when no loop runs through it', () => {
+  it('flags on a supporting asset what a primary asset it supports relies on, never that primary asset itself', () => {
+    expect(flagged(flagLoops(loopLinks, downstreamImpact(loopLinks, 'jira', ['stop']), 'jira', ['stop']))).toEqual([
+      ['billing', 'jira>stop>onboarding>billing', 'jira>stop>hosting>billing'],
+      ['hosting', 'jira>stop>onboarding>billing>hosting', 'jira>stop>hosting'],
+      ['onboarding', 'jira>stop>onboarding', 'jira>stop>hosting>billing>onboarding'],
+      ['stop', 'jira>stop', null],
+      ['treasury', 'jira>stop>onboarding>billing>treasury', null],
+    ]);
+  });
+
+  it('flags nothing when no loop runs through the dependents', () => {
     const chain = [link('l1', 'b', 'a', 'critical'), link('l2', 'c', 'b', 'critical')];
 
-    expect(splitLoops(chain, downstreamImpact(chain, 'a'), 'a').loops).toEqual([]);
+    expect(flagLoops(chain, downstreamImpact(chain, 'a'), 'a').every((hit) => hit.loopPath === null)).toBe(true);
   });
 });
 
