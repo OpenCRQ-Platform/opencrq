@@ -11,6 +11,12 @@ export const LABEL_OFFSET = 7;
 export const MIN_TEXT_SCALE = 0.8;
 export const LABEL_TEXT = 12;
 export const SUBLABEL_TEXT = 10;
+/**
+ * Past this many nodes, a caption line is drawn only from the zoom where it reads at `CROWDED_TEXT_PX`
+ * screen pixels, or the overview of a large graph is a wall of text.
+ */
+export const CROWDED_NODE_COUNT = 500;
+const CROWDED_TEXT_PX = 9;
 const SUBLABEL_GAP = 3;
 /** How much further down a highlighted name pushes the type line, clearing the pill under the name. */
 const HIGHLIGHT_SHIFT = 3;
@@ -228,6 +234,16 @@ export const paintNodeCaption = (ctx: CanvasRenderingContext2D, x: number, top: 
   ctx.fillText(fitLabel(ctx, caption.type, MAX_LABEL_WIDTH * unit), x, typeTop);
   return typeTop;
 };
+
+/** Which lines of a node's caption are worth drawing at `globalScale`. */
+export interface LabelDetail {
+  names: boolean,
+  types: boolean,
+}
+
+export const labelDetail = (globalScale: number, nodeCount: number): LabelDetail => (nodeCount <= CROWDED_NODE_COUNT
+  ? { names: true, types: true }
+  : { names: LABEL_TEXT * globalScale >= CROWDED_TEXT_PX, types: SUBLABEL_TEXT * globalScale >= CROWDED_TEXT_PX });
 
 /** The box `paintNodeCaption` fills from `top`, measured the way it paints, for a caller keeping captions apart. */
 export const nodeCaptionBox = (ctx: CanvasRenderingContext2D, x: number, top: number, unit: number, caption: Pick<NodeCaption, 'name' | 'weight' | 'type'>): Box => {

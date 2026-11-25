@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
+import type { LabelDetail } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type {
   CategoryGlyph,
@@ -492,8 +493,11 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     };
   };
 
-  const paintLabels = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number): void => {
+  const paintLabels = (node: DependencyGraphNode, ctx: CanvasRenderingContext2D, x: number, y: number, globalScale: number, labels: LabelDetail): void => {
     const selected = selectedId === node.id;
+    if (!labels.names && !selected && node.id !== markedNodeId) {
+      return;
+    }
     const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
     const top = y + nodeReach(node, markedNodeId) + LABEL_OFFSET;
     const typeTop = paintNodeCaption(ctx, x, top, unit, {
@@ -501,7 +505,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       weight: selected || node.id === markedNodeId ? '600' : '500',
       nameInk: selected ? palette.surface : palette.label,
       highlight: selected ? palette.accent : null,
-      type: nodeTypeLabel(node),
+      type: labels.types ? nodeTypeLabel(node) : '',
       typeInk: node.kind === 'group' || (node.kind === 'aggregate' && expandsOnClick(node)) ? palette.accent : palette.glyph,
     });
     if (typeTop !== null && drawsCriticality && node.asset !== null) {
@@ -600,7 +604,13 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
   };
 
-  const paintNode = (node: PlacedNode<DependencyGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
+  const paintNode = (
+    node: PlacedNode<DependencyGraphNode>,
+    ctx: CanvasRenderingContext2D,
+    globalScale: number,
+    hoveredNodeId: string | null,
+    labels: LabelDetail,
+  ): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedId === node.id;
@@ -673,7 +683,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       paintFindingPills(node, ctx, x, y, globalScale);
     }
 
-    paintLabels(node, ctx, x, y, globalScale);
+    paintLabels(node, ctx, x, y, globalScale, node.id === hoveredNodeId ? { names: true, types: true } : labels);
     ctx.restore();
   };
 

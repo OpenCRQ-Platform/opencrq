@@ -13,7 +13,8 @@ import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import type { LabelDetail } from './column-graph-paint';
+import { labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { GapIcon } from '../ui/gap-icon';
 import { setGraphLeftToRight, useGraphLeftToRight } from './graph-left-to-right';
@@ -33,6 +34,8 @@ const COOLDOWN_TICKS = 40;
  * tick count. A later change is not warmed up: the reader follows each node to its new place.
  */
 const FREE_WARMUP_TICKS = 300;
+/** A cap: the cooling factor stops the engine sooner, but a drag's reheat would otherwise run it for good. */
+const FREE_COOLDOWN_TICKS = 400;
 const FREE_ALPHA_MIN = 0.002;
 /** force-graph's own default, passed so that `settle` cools at the engine's pace. */
 const ALPHA_DECAY = 0.0228;
@@ -214,6 +217,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   hoveredNodeId: string | null,
   /** Whether the node or link of this id is among `fadedIds`. */
   isFaded: (id: string) => boolean,
+  /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
+  labels: LabelDetail,
 }
 
 /** A box painted over the drawing that selects a link when clicked. */
@@ -250,7 +255,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * clear of it without pushing a column apart by its width.
    */
   nodeBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
-  paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
+  /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
+  paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, labels: LabelDetail) => void,
   paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null) => void,
   /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
   paintUnderlay?: (ctx: CanvasRenderingContext2D, globalScale: number) => void,
@@ -356,6 +362,14 @@ interface KeptView {
 const keptViews = new Map<string, KeptView>();
 
 const clampZoom = (zoom: number, minZoom: number): number => Math.min(MAX_ZOOM, Math.max(minZoom, zoom));
+
+/**
+ * The engine paints only while something moves: a change it cannot see, an overlay or a pin mark,
+ * asks for a frame by setting the zoom it already has, the one call of its API that does.
+ */
+const repaint = (graph: Pick<ForceGraphMethods, 'zoom'>): void => {
+  graph.zoom(graph.zoom());
+};
 
 const applyFrame = (graph: Pick<ForceGraphMethods, 'zoom' | 'centerAt'>, frame: Frame, ms: number): void => {
   graph.zoom(frame.zoom, ms);
@@ -818,6 +832,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const fitted = zoomedByHandRef.current || framingStoppedRef.current ? null : frameRef.current();
       if (current !== undefined && fitted !== null) {
         applyFrame(current, fitted, 0);
+      } else if (current !== undefined && !isFree) {
+        repaint(current);
       }
       if (isFirstFrame) {
         revealedRef.current = true;
@@ -918,6 +934,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     new Map(placed.map((node) => [node.id, { x: node.x ?? 0, y: node.y ?? 0 }]));
 
   useEffect(() => () => cancelAnimationFrame(glideRef.current.frame), []);
+
+  useEffect(() => {
+    const graph = graphRef.current;
+    if (graph !== undefined) {
+      repaint(graph);
+    }
+  });
 
   /** The first drawing is settled before it is shown; every later one glides from the drawing before it. */
   const glidedDataRef = useRef(graphData);
@@ -1081,7 +1104,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
-    paintFadedIf(isFaded(node.id), ctx, () => paintNode(node, ctx, globalScale, hoveredNodeId));
+    paintFadedIf(isFaded(node.id), ctx, () => paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, graphData.nodes.length)));
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
 
@@ -1123,6 +1146,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       screenToGraph,
       hoveredNodeId,
       isFaded,
+      labels: labelDetail(globalScale, graphData.nodes.length),
     });
   };
 
@@ -1529,7 +1553,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               height={size.height}
               backgroundColor="transparent"
               warmupTicks={isFree ? (isRevealed ? 0 : FREE_WARMUP_TICKS) : WARMUP_TICKS}
-              cooldownTicks={isFree ? Number.POSITIVE_INFINITY : COOLDOWN_TICKS}
+              cooldownTicks={isFree ? FREE_COOLDOWN_TICKS : COOLDOWN_TICKS}
               d3AlphaMin={isFree ? FREE_ALPHA_MIN : 0}
               d3AlphaDecay={ALPHA_DECAY}
               d3VelocityDecay={VELOCITY_DECAY}

@@ -414,6 +414,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
       const rank = captionRank(node, view.hoveredNodeId);
       const onChain = rank < 100;
+      if (!onChain && !view.labels.names) {
+        continue;
+      }
       if (rank > 0 && ((!onChain && squares.some((square) => boxesOverlap(square, box))) || placed.some((other) => boxesOverlap(other, box)))) {
         continue;
       }
