@@ -9,7 +9,8 @@ import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-grap
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { Footprint, Home } from './column-graph-forces';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
-import { collideForce, homeForce, letGo } from './column-graph-forces';
+import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
+import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { GapIcon } from '../ui/gap-icon';
@@ -31,6 +32,11 @@ const COOLDOWN_TICKS = 40;
  */
 const FREE_WARMUP_TICKS = 300;
 const FREE_ALPHA_MIN = 0.002;
+/** force-graph's own default, passed so that `settle` cools at the engine's pace. */
+const ALPHA_DECAY = 0.0228;
+const VELOCITY_DECAY = 0.35;
+/** Every force the engine ticks, force-graph's and ours, which `settle` has to tick too. */
+const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide'];
 const FREE_CHARGE_STRENGTH = -420;
 const FREE_LINK_DISTANCE = 140;
 /** Pulls a node towards its column while the graph is read left to right, loose enough for a node to leave it when dragged. */
@@ -769,7 +775,101 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // runs once, on the render before there is anything to tune.
   }, [graphData, fitSignal, size, columnGap, controlsInset, lowestZoom, viewKey, isFree, hasRings, leftToRight]);
 
-  /** A change of reading moves every node, which the reader watches settle and the view follows. */
+  /** The nodes a glide holds on its way, which it hands back to the forces once over. */
+  const glideRef = useRef<{ frame: number, nodes: ReadonlyArray<PlacedNode<N>>, pinned: ReadonlySet<string> }>({ frame: 0, nodes: [], pinned: new Set() });
+  const [isGliding, setIsGliding] = useState(false);
+
+  const stopGlide = (): void => {
+    const { frame, nodes: glided, pinned } = glideRef.current;
+    cancelAnimationFrame(frame);
+    letGo(glided, pinned);
+    glideRef.current = { frame: 0, nodes: [], pinned: new Set() };
+    setIsGliding(false);
+  };
+
+  /**
+   * Moves every node the reader did not drop from `from` to where the forces bring it to rest, which
+   * `settle` works out first. Each node is held on its way, or the engine, which a new shape restarts,
+   * would pull it off. A new shape reaches the engine after the commit, so the forces are ticked only
+   * once every node carries the velocity the engine gives the nodes it takes in.
+   */
+  const glide = (glided: ReadonlyArray<PlacedNode<N>>, from: ReadonlyMap<string, Point>): void => {
+    stopGlide();
+    const pinned = new Set(glided.filter((node) => node.fx === undefined && node.fy === undefined).map((node) => node.id));
+    const holdAt = (node: PlacedNode<N>, point: Point | undefined): void => {
+      node.x = point?.x ?? node.x;
+      node.y = point?.y ?? node.y;
+      node.fx = node.x;
+      node.fy = node.y;
+      node.vx = 0;
+      node.vy = 0;
+    };
+    for (const node of glided) {
+      if (pinned.has(node.id)) {
+        holdAt(node, from.get(node.id));
+      }
+    }
+    glideRef.current = { frame: 0, nodes: glided, pinned };
+    setIsGliding(true);
+    const begin = (): void => {
+      const graph = graphRef.current;
+      if (graph === undefined || glided.some((node) => node.vx === undefined)) {
+        glideRef.current.frame = requestAnimationFrame(begin);
+        return;
+      }
+      letGo(glided, pinned);
+      const forces = FORCE_NAMES.flatMap((name) => {
+        const force = graph.d3Force(name);
+        return force === undefined || force === null ? [] : [force];
+      });
+      settle(glided, forces, { alphaMin: FREE_ALPHA_MIN, alphaDecay: ALPHA_DECAY, velocityDecay: VELOCITY_DECAY, maxTicks: FREE_WARMUP_TICKS });
+      const targets = new Map(glided.map((node) => [node.id, { x: node.x ?? 0, y: node.y ?? 0 }]));
+      for (const node of glided) {
+        if (pinned.has(node.id)) {
+          holdAt(node, from.get(node.id));
+        }
+      }
+      const duration = prefersReducedMotion() ? 0 : GLIDE_MS;
+      const startedAt = performance.now();
+      const step = (): void => {
+        const progress = duration === 0 ? 1 : Math.min(1, (performance.now() - startedAt) / duration);
+        const eased = easeInOutCubic(progress);
+        for (const node of glided) {
+          const target = targets.get(node.id);
+          if (pinned.has(node.id) && target !== undefined) {
+            const start = from.get(node.id) ?? target;
+            holdAt(node, { x: mix(start.x, target.x, eased), y: mix(start.y, target.y, eased) });
+          }
+        }
+        if (progress < 1) {
+          glideRef.current.frame = requestAnimationFrame(step);
+        } else {
+          stopGlide();
+        }
+      };
+      step();
+    };
+    begin();
+  };
+
+  const drawnPositions = (placed: ReadonlyArray<PlacedNode<N>>): Map<string, Point> =>
+    new Map(placed.map((node) => [node.id, { x: node.x ?? 0, y: node.y ?? 0 }]));
+
+  useEffect(() => () => cancelAnimationFrame(glideRef.current.frame), []);
+
+  /** The first drawing is settled before it is shown; every later one glides from the drawing before it. */
+  const glidedDataRef = useRef(graphData);
+  useEffect(() => {
+    if (glidedDataRef.current === graphData) {
+      return;
+    }
+    glidedDataRef.current = graphData;
+    if (isFree && isRevealed) {
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
+    }
+  });
+
+  /** A change of reading moves every node, which the view follows. */
   const readingRef = useRef(leftToRight);
   useEffect(() => {
     if (readingRef.current === leftToRight) {
@@ -779,8 +879,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
-    graphRef.current?.d3ReheatSimulation();
-  }, [leftToRight]);
+    glide(graphData.nodes, drawnPositions(graphData.nodes));
+  });
 
   const framedKey = framedNodeIds === undefined ? '' : [framedNodeIds[0], ...[...framedNodeIds.slice(1)].sort()].join();
   useEffect(() => {
@@ -1015,7 +1115,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
     setHeldCount(0);
-    graphRef.current?.d3ReheatSimulation();
+    glide(graphData.nodes, drawnPositions(graphData.nodes));
   };
 
   const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
@@ -1208,7 +1308,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (pinned) {
       letGo([node], new Set([nodeId]));
       heldIdsRef.current = new Set([...heldIdsRef.current].filter((id) => id !== nodeId));
-      graphRef.current?.d3ReheatSimulation();
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
     } else {
       node.fx = node.x;
       node.fy = node.y;
@@ -1366,7 +1466,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               warmupTicks={isFree ? (isRevealed ? 0 : FREE_WARMUP_TICKS) : WARMUP_TICKS}
               cooldownTicks={isFree ? Number.POSITIVE_INFINITY : COOLDOWN_TICKS}
               d3AlphaMin={isFree ? FREE_ALPHA_MIN : 0}
-              d3VelocityDecay={0.35}
+              d3AlphaDecay={ALPHA_DECAY}
+              d3VelocityDecay={VELOCITY_DECAY}
+              autoPauseRedraw={!isGliding}
               nodeRelSize={NODE_RADIUS}
               nodeCanvasObject={paintPlacedNode}
               linkCanvasObject={paintPlacedLink}
@@ -1380,6 +1482,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 ctx.fill();
               }}
               onNodeDrag={() => {
+                if (glideRef.current.pinned.size > 0) {
+                  stopGlide();
+                }
                 draggedRef.current = true;
                 closeCard();
               }}

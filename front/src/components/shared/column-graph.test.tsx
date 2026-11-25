@@ -44,7 +44,7 @@ vi.mock('react-force-graph-2d', async () => {
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
-        Object.assign(node, { x: node.fx ?? node.x ?? 0, y: node.fy ?? node.y ?? 0 });
+        Object.assign(node, { x: node.fx ?? node.x ?? 0, y: node.fy ?? node.y ?? 0, vx: 0, vy: 0 });
       }
       ref(graph.handle);
     }, [ref, graphData]);
@@ -69,9 +69,23 @@ beforeAll(() => {
   i18n.activate('en');
 });
 
+const matchMediaBefore = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+
 afterEach(() => {
   cleanup();
+  if (matchMediaBefore === undefined) {
+    Reflect.deleteProperty(window, 'matchMedia');
+  } else {
+    Object.defineProperty(window, 'matchMedia', matchMediaBefore);
+  }
 });
+
+const reduceMotion = (reduced: boolean): void => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({ matches: reduced && query.includes('reduce') }),
+  });
+};
 
 const NODES = [
   { id: 'left', level: 0 },
@@ -403,6 +417,7 @@ describe('ColumnGraph', () => {
     });
 
     it('pins a node of a free layout, unpins it, and releases every pinned node from the graph menu', () => {
+      reduceMotion(true);
       renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
       const canvas = canvasOf();
 
@@ -419,6 +434,21 @@ describe('ColumnGraph', () => {
       rightClick(canvas, { clientX: 500, clientY: -400 });
       fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
       expect(drawnNode('left').fx).toBeUndefined();
+    });
+
+    it('holds a released node where it is drawn while it glides to its place', () => {
+      reduceMotion(false);
+      renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
+      const canvas = canvasOf();
+      rightClick(canvas, pointAt(drawnNode('left')));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      const { x, y } = drawnNode('left');
+
+      rightClick(canvas, { clientX: 500, clientY: -400 });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
+
+      expect([drawnNode('left').fx, drawnNode('left').fy]).toEqual([x, y]);
+      expect(drawnNode('right').fx).toBe(drawnNode('right').x);
     });
 
     it('opens from Shift+F10 on the accessible item of the node, and gives the focus back to it on Escape', async () => {

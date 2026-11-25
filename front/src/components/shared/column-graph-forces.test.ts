@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MovingNode } from './column-graph-forces';
-import { collideForce, homeForce, letGo } from './column-graph-forces';
+import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 
 type TestNode = MovingNode & { id: string };
 
@@ -155,5 +155,28 @@ describe('letGo', () => {
     expect(named.fx).toBeUndefined();
     expect(named.fy).toBeUndefined();
     expect(other.fx).toBe(3);
+  });
+});
+
+describe('settle', () => {
+  const OPTIONS = { alphaMin: 0.002, alphaDecay: 0.0228, velocityDecay: 0.35, maxTicks: 1000 };
+
+  it('runs the forces to rest without moving a node held in place', () => {
+    const nodes: Array<MovingNode & { id: string }> = [{ id: 'free', x: 300, y: -200 }, { id: 'held', x: 50, y: 50, fx: 50, fy: 50 }];
+    const pull = homeForce<MovingNode>(() => ({ x: 0, y: 0 }), 1);
+    pull.initialize(nodes);
+
+    settle(nodes, [pull], OPTIONS);
+
+    expect(Math.abs(nodes[0].x ?? 0)).toBeLessThan(1);
+    expect(Math.abs(nodes[0].y ?? 0)).toBeLessThan(1);
+    expect([nodes[1].x, nodes[1].y]).toEqual([50, 50]);
+  });
+
+  it('stops once the cooling factor falls under its floor', () => {
+    let ticks = 0;
+    settle([{ x: 0, y: 0 }], [() => { ticks += 1; }], OPTIONS);
+
+    expect(ticks).toBe(Math.ceil(Math.log(OPTIONS.alphaMin) / Math.log(1 - OPTIONS.alphaDecay)));
   });
 });

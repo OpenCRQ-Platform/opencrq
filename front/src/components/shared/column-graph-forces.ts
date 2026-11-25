@@ -175,3 +175,43 @@ export const collideForce = <N extends MovingNode>(footprintOf: (node: N) => Foo
   };
   return force;
 };
+
+export interface SettleOptions {
+  alphaMin: number,
+  alphaDecay: number,
+  /** The share of its velocity a node loses each tick, as d3 takes it. */
+  velocityDecay: number,
+  maxTicks: number,
+}
+
+/**
+ * Ticks `forces` until the cooling factor falls under `alphaMin`, the way d3's own simulation does,
+ * without painting: where the layout comes to rest, which a glide can then run to. The forces must
+ * already be initialised with these very nodes, whose positions and velocities are moved in place. A
+ * node with `fx` and `fy` stays where they say.
+ */
+export const settle = (nodes: ReadonlyArray<MovingNode>, forces: ReadonlyArray<(alpha: number) => void>, options: SettleOptions): void => {
+  let alpha = 1;
+  for (let tick = 0; tick < options.maxTicks && alpha >= options.alphaMin; tick += 1) {
+    alpha -= alpha * options.alphaDecay;
+    for (const force of forces) {
+      force(alpha);
+    }
+    for (const node of nodes) {
+      if (node.fx === undefined) {
+        node.vx = (node.vx ?? 0) * (1 - options.velocityDecay);
+        node.x = (node.x ?? 0) + node.vx;
+      } else {
+        node.x = node.fx;
+        node.vx = 0;
+      }
+      if (node.fy === undefined) {
+        node.vy = (node.vy ?? 0) * (1 - options.velocityDecay);
+        node.y = (node.y ?? 0) + node.vy;
+      } else {
+        node.y = node.fy;
+        node.vy = 0;
+      }
+    }
+  }
+};
