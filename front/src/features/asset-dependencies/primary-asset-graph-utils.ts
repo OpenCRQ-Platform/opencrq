@@ -285,6 +285,48 @@ export const fadedIdsOfPrimary = (drawn: PrimaryGraphModel, kept: PrimaryGraphMo
   return faded;
 };
 
+/** What the legend counts and fades the nodes by: an overall level, a requirement, a broken requirement. */
+export type PrimaryNodeCategory = `level:${SecurityNeedLevel | 'none'}` | 'requirement' | 'broken';
+
+export const levelCategory = (level: SecurityNeedLevel | null): PrimaryNodeCategory => `level:${level ?? 'none'}`;
+
+/** A broken requirement belongs to both of its categories. */
+const categoriesOf = (node: PrimaryGraphNode | RequirementGraphNode): Array<PrimaryNodeCategory> => {
+  if ('requirement' in node) {
+    return node.broken ? ['requirement', 'broken'] : ['requirement'];
+  }
+  return [levelCategory(node.overallLevel)];
+};
+
+/** How many of the drawn nodes each category holds, a category with none being absent. */
+export const categoryCounts = (model: PrimaryGraphModel): Map<PrimaryNodeCategory, number> => {
+  const counts = new Map<PrimaryNodeCategory, number>();
+  for (const node of [...model.nodes, ...model.requirements]) {
+    for (const category of categoriesOf(node)) {
+      counts.set(category, (counts.get(category) ?? 0) + 1);
+    }
+  }
+  return counts;
+};
+
+/** The nodes of the categories the legend faded, and every link touching one of them. */
+export const categoryFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<PrimaryNodeCategory>): Set<string> => {
+  const ids = new Set([...model.nodes, ...model.requirements]
+    .filter((node) => categoriesOf(node).some((category) => faded.has(category)))
+    .map((node) => node.id));
+  for (const edge of model.edges) {
+    if (ids.has(edge.source) || ids.has(edge.target)) {
+      ids.add(edge.id);
+    }
+  }
+  for (const link of model.requirementLinks) {
+    if (ids.has(link.source) || ids.has(link.target)) {
+      ids.add(link.id);
+    }
+  }
+  return ids;
+};
+
 /** `model` without the nodes, edges and requirement links `fadedIds` holds. */
 export const withoutFaded = (model: PrimaryGraphModel, fadedIds: ReadonlySet<string>): PrimaryGraphModel => ({
   ...model,

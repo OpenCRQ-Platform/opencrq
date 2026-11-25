@@ -1,0 +1,88 @@
+/** Left to right, each group set apart from the next by a divider. */
+export const TOOLBAR_GROUPS = ['view', 'layout', 'selection', 'edit', 'export', 'help'] as const;
+export type ToolbarGroupId = typeof TOOLBAR_GROUPS[number];
+
+/** The panels a card lays over the canvas write this height in their own classes, so they stand clear of the toolbar. */
+export const GRAPH_TOOLBAR_HEIGHT = 48;
+
+export interface ToolbarCandidate {
+  id: string,
+  /** Actions of a group sit together, after a divider. */
+  group: string,
+  /** Higher stays in the toolbar longer. Zero or less always goes to "More actions". */
+  priority: number,
+  /** Never goes to "More actions", whatever the room: it is paid for before anything else. */
+  pinned?: boolean,
+}
+
+export interface ToolbarMetrics {
+  /** Room taken by one icon button and the gap after it. */
+  action: number,
+  /** Room taken by the divider opening a group. */
+  divider: number,
+  /** Room taken by the "More actions" button, which exists once an action does not fit. */
+  more: number,
+}
+
+/** A medium icon button (36 px) and the toolbar gap after it. */
+const TOOLBAR_ACTION_WIDTH = 40;
+/** A vertical divider with its margins and the toolbar gap after it. */
+const TOOLBAR_DIVIDER_WIDTH = 17;
+
+const TOOLBAR_METRICS: ToolbarMetrics = {
+  action: TOOLBAR_ACTION_WIDTH,
+  divider: TOOLBAR_DIVIDER_WIDTH,
+  more: TOOLBAR_ACTION_WIDTH,
+};
+
+interface ToolbarPlan {
+  shown: ReadonlySet<string>,
+  /** In the order the candidates were given: what "More actions" lists. */
+  overflowed: ReadonlyArray<string>,
+}
+
+const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, metrics: ToolbarMetrics): Set<string> => {
+  const shown = new Set<string>();
+  const openGroups = new Set<string>();
+  let used = 0;
+  candidates
+    .map((candidate, index) => ({ candidate, index }))
+    .filter(({ candidate }) => candidate.priority > 0 || candidate.pinned === true)
+    .sort((a, b) => Number(b.candidate.pinned === true) - Number(a.candidate.pinned === true)
+      || b.candidate.priority - a.candidate.priority
+      || a.index - b.index)
+    .forEach(({ candidate }) => {
+      const cost = metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
+      if (candidate.pinned !== true && used + cost > room) {
+        return;
+      }
+      used += cost;
+      shown.add(candidate.id);
+      openGroups.add(candidate.group);
+    });
+  return shown;
+};
+
+/**
+ * Which actions stay in the toolbar within `room`, the pinned ones first then the most important,
+ * each costing a button and, for the first of its group, a divider. What an action is doing, a toggle
+ * being on say, never changes the plan: the same width and the same actions give the same toolbar.
+ * Whatever is left out, and every action of priority zero, goes to "More actions", whose own button
+ * is paid for as soon as it exists. An unmeasured toolbar (`room` not finite) keeps every action that is not rare.
+ */
+export const planToolbarOverflow = (
+  candidates: ReadonlyArray<ToolbarCandidate>,
+  room: number,
+  metrics: ToolbarMetrics = TOOLBAR_METRICS,
+): ToolbarPlan => {
+  const split = (shown: ReadonlySet<string>): ToolbarPlan => ({
+    shown,
+    overflowed: candidates.filter((candidate) => !shown.has(candidate.id)).map((candidate) => candidate.id),
+  });
+  if (!Number.isFinite(room)) {
+    return split(new Set(candidates.filter((candidate) => candidate.priority > 0 || candidate.pinned === true).map((candidate) => candidate.id)));
+  }
+  const everything = fitWithin(candidates, room, metrics);
+  const plan = split(everything);
+  return plan.overflowed.length === 0 ? plan : split(fitWithin(candidates, room - metrics.more, metrics));
+};

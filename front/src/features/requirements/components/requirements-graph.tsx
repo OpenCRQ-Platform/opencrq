@@ -1,3 +1,5 @@
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -13,8 +15,10 @@ import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
+  CAPTION_HEIGHT,
   GLYPH_SIZE,
   HALO_ALPHA,
+  LABEL_OFFSET,
   LINK_INK_ALPHA,
   LINK_WIDTH,
   MIN_TEXT_SCALE,
@@ -155,7 +159,9 @@ interface RequirementsGraphProps {
   height?: number,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: RequirementsGraphNode) => Array<ColumnGraphNodeAction>,
+  fadedIds?: ReadonlySet<string>,
   imageCaption?: () => GraphImageCaption,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -168,7 +174,9 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   onToggleFullScreen,
   height,
   nodeActions,
+  fadedIds,
   imageCaption,
+  toolbar,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -332,6 +340,15 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     return isBroken(node) ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE;
   };
 
+  /** Under a requirement's ink: its name, party and criteria, and the broken line when it is. */
+  const captionDepth = (node: RequirementsGraphNode): number => {
+    if (node.kind !== 'requirement') {
+      return LABEL_OFFSET + CAPTION_HEIGHT;
+    }
+    const criteria = CAPTION_LINE_GAP + CRITERION_BOX;
+    return LABEL_OFFSET + CAPTION_HEIGHT + criteria + (isBroken(node) ? CAPTION_LINE_GAP + SUBLABEL_TEXT : 0);
+  };
+
   const activate = (node: RequirementsGraphNode | undefined): void => {
     onSelect(node === undefined || selectedId === node.id ? null : node.id);
   };
@@ -344,6 +361,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       columnGap={COLUMN_GAP}
       layout="free"
       nodeReach={nodeReach}
+      captionDepth={captionDepth}
       paintNode={paintNode}
       paintLink={paintLink}
       onNodeClick={activate}
@@ -365,7 +383,9 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
+      fadedIds={fadedIds}
       imageCaption={imageCaption}
+      toolbar={toolbar}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (
         <li key={node.id}>

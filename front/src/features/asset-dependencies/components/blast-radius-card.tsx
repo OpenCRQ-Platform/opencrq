@@ -1,23 +1,27 @@
 import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, Radar, Repeat, Unplug, X } from 'lucide-react';
+import { ArrowUpRight, Circle, Radar, Repeat, Unplug, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
 import type { RequirementAtStake } from '../primary-asset-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { BlastRadiusNode, DrawnSource, RequirementEnd } from './blast-radius-graph';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
+import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
 import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -30,7 +34,7 @@ import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-imag
 import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
 import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
-import { StrengthChip } from './primary-asset-graph-card';
+import { strengthFilter } from './graph-filter-sections';
 import { BrokenTag } from './primary-asset-graph-panels';
 
 const GRAPH_HEIGHT = 460;
@@ -75,6 +79,7 @@ interface BlastRadiusCardProps {
   onExtraSourceIdsChange: (ids: Array<string>) => void,
   /** Where the centre can change too: given the selected primary assets, the first becomes the centre. Left out, the centre stays and the selection fails with it. */
   onFailingIdsChange?: (ids: Array<string>) => void,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 interface FallenGroup {
@@ -104,6 +109,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   extraSourceIds,
   onExtraSourceIdsChange,
   onFailingIdsChange,
+  toolbar,
 }) => {
   const trpc = useTRPC();
   const chain = usePrimaryAssetChain(organizationId);
@@ -393,10 +399,53 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     }];
   };
 
+  const filters = {
+    sections: [strengthFilter({ id: 'weakest-link', title: t`Weakest link`, countOf: (strength) => tally[strength], shown, defaults: DEFAULT_BLAST_THRESHOLD, onToggle: toggle })],
+    onClear: () => setShown(DEFAULT_BLAST_THRESHOLD),
+  };
   const fallingCount = falling.length;
   const requirementCount = atStake.length;
   const hiddenCount = radius.hiddenCount;
   const chosenNames = formatList(chosen.map((source) => source.name));
+  const legend: ColumnGraphLegendContent = {
+    sections: [
+      {
+        id: 'nodes',
+        title: t`Nodes`,
+        rows: [
+          { id: 'rings', label: t`Rings: links away from the failing asset`, swatch: <Circle className="size-3 text-default-secondary" aria-hidden /> },
+          {
+            id: 'border',
+            label: t`Square border: overall level`,
+            swatch: <span aria-hidden className="size-2.5 rounded-[3px] border-2 border-[color:var(--fds-text-default-secondary)]" />,
+          },
+          ...(isMulti
+            ? [{
+              id: 'dots',
+              label: t`Dots: which failing assets reach it; a white outline: reached whichever fails`,
+              swatch: <span aria-hidden className="size-2 rounded-full bg-[color:var(--fds-text-default-secondary)]" />,
+            }]
+            : []),
+        ],
+      },
+      {
+        id: 'links',
+        title: t`Links`,
+        rows: [
+          {
+            id: 'line',
+            label: t`Line: strength of the link the outage travels`,
+            swatch: <span aria-hidden className="h-0 w-5 border-t-2 border-[color:var(--fds-text-default-secondary)]" />,
+          },
+          {
+            id: 'loop',
+            label: t`a loop: a failing asset, or an asset on its path, also needs it`,
+            swatch: <Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden />,
+          },
+        ],
+      },
+    ],
+  };
 
   return (
     <Paper className={`@container flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
@@ -454,18 +503,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               {plural(directCount, { one: '# supported directly, always shown', other: '# supported directly, always shown' })}
             </span>
           )}
-          <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
-          <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
-            {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
-              <StrengthChip
-                key={strength}
-                strength={strength}
-                count={tally[strength]}
-                shown={shown.includes(strength)}
-                onToggle={() => toggle(strength)}
-              />
-            ))}
-          </div>
           {hiddenCount > 0 && (
             <span className="txt-sub-content text-default-secondary">
               {plural(hiddenCount, { one: '# hidden by the threshold', other: '# hidden by the threshold' })}
@@ -508,6 +545,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             requirementEnds={requirementEnds}
             nodeActions={nodeActions}
             selectionActions={failSelection}
+            toolbar={{ ...toolbar, legend, filters }}
             imageCaption={() => blastRadiusImageCaption({
               sources: drawnSources,
               hits: radius.hits,
@@ -606,13 +644,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             </section>
           )}
         </aside>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 txt-sub-content text-default-secondary" style={{ borderTop: SUBTLE_BORDER }}>
-        <span><Trans>Rings: links away from the failing asset</Trans></span>
-        <span><Trans>Line: strength of the link the outage travels</Trans></span>
-        <span><Trans>Square border: overall level</Trans></span>
-        {isMulti && <span><Trans>Dots: which failing assets reach it; a white outline: reached whichever fails</Trans></span>}
-        <span className="flex items-center gap-1"><Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden /><Trans>a loop: a failing asset, or an asset on its path, also needs it</Trans></span>
       </div>
     </Paper>
   );

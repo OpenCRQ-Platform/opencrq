@@ -285,7 +285,6 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
           depth={graphDepth}
           onDepthChange={setGraphDepth}
           emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
-          hidesCounters
           impactExplanations={impactExplanations}
         />
       );

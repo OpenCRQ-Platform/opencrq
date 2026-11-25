@@ -1,3 +1,5 @@
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -22,8 +24,10 @@ import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOf, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
+  CAPTION_HEIGHT,
   GLYPH_SIZE,
   HALO_ALPHA,
+  LABEL_OFFSET,
   LINK_COLOR_PROPERTY,
   LINK_WIDTH,
   MIN_TEXT_SCALE,
@@ -63,7 +67,6 @@ const LOWEST_ZOOM = 0.1;
 /** What the side panel covers on the right of the canvas: its width and its offset from the edge. */
 const PANEL_INSET = 336;
 /** What the zoom controls cover on the left of the canvas, which the first column's names would run under. */
-const CONTROLS_INSET = 56;
 /** The order names claim their room in, after the selection, the hovered node and the selected chain. */
 const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
   very_high: 0, high: 1, medium: 2, low: 3, not_applicable: 4, none: 4,
@@ -128,6 +131,7 @@ interface PrimaryAssetGraphProps {
   /** Free by default; layered draws the same picture for the same graph. */
   layout?: 'free' | 'layered',
   imageCaption?: () => GraphImageCaption,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -257,6 +261,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   threshold,
   layout,
   imageCaption,
+  toolbar,
 }) => {
   const { effectiveTheme } = useTheme();
   const largestCount = Math.max(0, ...model.nodes.map((node) => fallCounts.get(node.id) ?? 0));
@@ -422,6 +427,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const nameOf = (node: GraphNode): string => (isRequirementNode(node) ? node.requirement.name : node.asset.name);
 
   const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
+
+  /** Under a node's ink: its name and type line, and a requirement's criteria. */
+  const captionDepth = (node: GraphNode): number => LABEL_OFFSET + CAPTION_HEIGHT + (isRequirementNode(node) ? 4 + CRITERION_BOX : 0);
 
   /** The selected chain, or the two ends of the selected link, with how far each sits from the selection. */
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
@@ -611,6 +619,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       columnGap={columnGap}
       layout={layout ?? 'free'}
       nodeReach={nodeReach}
+      captionDepth={captionDepth}
       nodeName={nameOf}
       paintNode={paintNode}
       paintLink={paintLink}
@@ -630,7 +639,6 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         ? (matchedIds === null ? undefined : [...matchedIds])
         : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
       rightInset={selection === null ? 0 : PANEL_INSET}
-      controlsInset={CONTROLS_INSET}
       viewKey={viewKey}
       selection={{
         current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },
@@ -652,6 +660,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       height={height}
       accessibleLabel={t`Graph of the dependencies between primary assets`}
       imageCaption={imageCaption}
+      toolbar={toolbar}
       accessibleItems={(
         <>
           {live.requirements.map((node) => (

@@ -7,11 +7,21 @@ import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { buildDependencyGraph } from '../dependency-graph-utils';
 import { DependencyGraphCard } from './dependency-graph-card';
 
-vi.mock('./dependency-graph', () => ({
-  DependencyGraph: ({ isFullScreen, onToggleFullScreen }: { isFullScreen: boolean, onToggleFullScreen: () => void }) => (
-    <button type="button" onClick={onToggleFullScreen}>{isFullScreen ? 'Exit full screen' : 'Full screen'}</button>
-  ),
-}));
+vi.mock('./dependency-graph', async () => {
+  const { ColumnGraphLegend } = await import('../../../components/shared/column-graph-legend');
+  return {
+    DependencyGraph: ({ isFullScreen, onToggleFullScreen, toolbar }: {
+      isFullScreen: boolean,
+      onToggleFullScreen: () => void,
+      toolbar?: { legend?: Parameters<typeof ColumnGraphLegend>[0]['content'] },
+    }) => (
+      <>
+        <button type="button" onClick={onToggleFullScreen}>{isFullScreen ? 'Exit full screen' : 'Full screen'}</button>
+        {toolbar?.legend !== undefined && <ColumnGraphLegend content={toolbar.legend} folded={[]} onToggleSection={() => undefined} />}
+      </>
+    ),
+  };
+});
 
 vi.mock('./support-to-primary-link-edit-sheet', () => ({
   SupportToPrimaryLinkEditSheet: () => null,
@@ -70,12 +80,12 @@ const pressEscape = (handledByADialog: boolean): void => {
   });
 };
 
-const renderCard = (props: { hidesCounters?: boolean } = {}) => renderWithTrpc(
-  <DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} {...props} />,
+const renderCard = () => renderWithTrpc(
+  <DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} />,
 );
 
 describe('DependencyGraphCard', () => {
-  it('reads the domains present, the posture bands, internet exposure and the findings in its legend, and no criticality', () => {
+  it('hands its graph a legend of the domains present, the posture bands, internet exposure and the findings, and no criticality', () => {
     renderCard();
 
     for (const label of ['Domains', 'Endpoint', 'OpenCRQ Posture', 'Strong', 'Moderate', 'Weak', 'Internet-facing', 'Findings', 'High']) {
@@ -85,13 +95,10 @@ describe('DependencyGraphCard', () => {
     expect(screen.queryByText('Criticality')).toBeNull();
   });
 
-  it('keeps the counter row above the graph unless asked to hide it', () => {
+  it('draws nothing above the canvas but the graph: its counters live in the toolbar', () => {
     renderCard();
-    expect(screen.getByText('1 supporting asset')).toBeTruthy();
-
-    cleanup();
-    renderCard({ hidesCounters: true });
     expect(screen.queryByText('1 supporting asset')).toBeNull();
+    expect(screen.queryByText(/critical$/)).toBeNull();
   });
 
   it('offers the whole chain when the depth cut assets, and only says so when there were too many to draw', () => {

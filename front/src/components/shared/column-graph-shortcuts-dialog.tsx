@@ -2,7 +2,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle } fro
 import { t } from '@lingui/core/macro';
 import type { ReactElement, ReactNode } from 'react';
 import type { GraphShortcut } from './column-graph-keyboard';
-import { shortcutKeys } from './column-graph-keyboard';
+import { shortcutKeys, wheelZoomKeys } from './column-graph-keyboard';
 import { TooltipHint } from './tooltip-hint';
 
 /** What each shortcut does, in the order the dialog lists them. */
@@ -18,6 +18,7 @@ export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string
   { shortcut: 'hide', label: t`Hide the selection` },
   { shortcut: 'showHidden', label: t`Show the hidden nodes` },
   { shortcut: 'menu', label: t`Open the menu of the element the keyboard is on` },
+  { shortcut: 'legend', label: t`Show the legend, or hide it` },
   { shortcut: 'fullScreen', label: t`Show the graph full screen, or leave it` },
   { shortcut: 'escape', label: t`Clear the selection, then leave full screen` },
   { shortcut: 'help', label: t`List these shortcuts` },
@@ -38,11 +39,21 @@ interface ShortcutsDialogProps {
   onOpenChange: (open: boolean) => void,
   /** The shortcuts this graph answers; the others are left out of the list. */
   available: ReadonlySet<GraphShortcut>,
+  /** Whether the wheel zooms without a modifier. */
+  isFullScreen: boolean,
+  /** Called as the dialog closes, in place of the focus going where the library would put it. */
+  onReturnFocus: () => void,
 }
 
-export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDialogProps): ReactElement => (
+export const ShortcutsDialog = ({ open, onOpenChange, available, isFullScreen, onReturnFocus }: ShortcutsDialogProps): ReactElement => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent size="sm">
+    <DialogContent
+      size="sm"
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        onReturnFocus();
+      }}
+    >
       <DialogTitle>{t`Keyboard shortcuts`}</DialogTitle>
       <DialogDescription>
         {t`They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection.`}
@@ -55,6 +66,10 @@ export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDial
               <dd className="text-content-compact text-default-primary">{label}</dd>
             </div>
           ))}
+          <div className="contents">
+            <dt><KeyCaps keys={wheelZoomKeys(isFullScreen)} /></dt>
+            <dd className="text-content-compact text-default-primary">{t`Zoom the graph`}</dd>
+          </div>
         </dl>
       </DialogBody>
     </DialogContent>
@@ -64,13 +79,15 @@ export const ShortcutsDialog = ({ open, onOpenChange, available }: ShortcutsDial
 interface ToolHintProps {
   label: string,
   shortcut?: GraphShortcut,
+  /** What the label leaves out, on a line of its own. */
+  note?: string,
   /** Why the tool does nothing now; the control then keeps its tab stop and its hint, `aria-disabled` rather than disabled. */
   reason?: string,
   children: ReactNode,
 }
 
 /** A tool's name, its key and, when it is off, why: inside a `TooltipHintProvider`. */
-export const ToolHint = ({ label, shortcut, reason, children }: ToolHintProps): ReactElement => (
+export const ToolHint = ({ label, shortcut, note, reason, children }: ToolHintProps): ReactElement => (
   <TooltipHint
     keepOpenOnPress={reason !== undefined}
     hint={(
@@ -79,6 +96,7 @@ export const ToolHint = ({ label, shortcut, reason, children }: ToolHintProps): 
           {label}
           {shortcut !== undefined && <KeyCaps keys={shortcutKeys(shortcut)} />}
         </span>
+        {note !== undefined && <span className="text-default-secondary">{note}</span>}
         {reason !== undefined && <span className="text-default-secondary">{reason}</span>}
       </span>
     )}

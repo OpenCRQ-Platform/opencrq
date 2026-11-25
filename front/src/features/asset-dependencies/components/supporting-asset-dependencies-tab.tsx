@@ -2,15 +2,15 @@ import { Button, Chip, Icon, Paper, Spinner, Text } from '@filigran/design-syste
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory } from '@app/module/client';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
+import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
-import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
@@ -19,7 +19,8 @@ import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { BlastRadiusCard } from './blast-radius-card';
-import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
+import { DependencyGraphCard } from './dependency-graph-card';
+import { depthFilter } from './graph-filter-sections';
 import { ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
 import { SupportToSupportLinksCard } from './support-to-support-links-card';
@@ -72,6 +73,12 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     [data, unnamedAsset, internet],
   );
 
+  const toolbar = { views: dependencyGraphViews(layout, setLayout) };
+  const filters = {
+    sections: [depthFilter(depth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setDepth)],
+    onClear: () => setDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
+  };
+
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
@@ -81,8 +88,6 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
-        {view === 'graph' && drawsChain && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
         <span className="flex-1" />
         <Button priority="secondary" onClick={() => setManageOpen(true)}>
           <Trans>Manage</Trans>
@@ -122,6 +127,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           directRoles={directRoles}
           extraSourceIds={extraFailingIds}
           onExtraSourceIdsChange={setExtraFailingIds}
+          toolbar={toolbar}
         />
       )}
       {view === 'graph' && drawsChain && isError && (
@@ -147,6 +153,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           arrangement={arrangement}
           marksCurrentAsset
           declaresDependencies
+          toolbar={toolbar}
+          filters={filters}
           emptyState={(
             <>
               <p className="text-default-secondary">

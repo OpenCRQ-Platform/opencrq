@@ -37,6 +37,7 @@ export interface FrameOptions {
 const NO_INSETS: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 const PANEL_GAP = 8;
 const SEARCH_STEPS = 30;
+const ZOOM_TIE = 1e-6;
 
 /** A panel is cleared by keeping the drawing beside it, or above or below it. */
 const clearancesOf = (panel: ScreenRect, size: { width: number, height: number }): Array<Partial<Insets>> => {
@@ -101,12 +102,27 @@ const frameWithin = (boxes: ReadonlyArray<Box>, size: { width: number, height: n
   };
 };
 
+/** Each way of clearing every panel that shows, a panel no way clears being left out. */
+const clearancesCombinations = (size: { width: number, height: number }, panels: ReadonlyArray<ScreenRect>, padding: number): Array<Insets> => {
+  const leavesRoom = (insets: Insets): boolean =>
+    size.width - insets.left - insets.right - padding * 2 > 0 && size.height - insets.top - insets.bottom - padding * 2 > 0;
+  const shown = panels.filter((panel) => panel.right > panel.left && panel.bottom > panel.top
+    && panel.right > 0 && panel.bottom > 0 && panel.left < size.width && panel.top < size.height);
+  return shown.reduce<Array<Insets>>((all, panel) => {
+    const cleared = all.flatMap((insets) => clearancesOf(panel, size).map((clearance) => merge(insets, clearance))).filter(leavesRoom);
+    return cleared.length > 0 ? cleared : all;
+  }, [NO_INSETS]);
+};
+
+const areaLeftBy = (size: { width: number, height: number }, insets: Insets): number =>
+  (size.width - insets.left - insets.right) * (size.height - insets.top - insets.bottom);
+
 /**
  * The largest zoom, and its centre, that shows every box whole clear of the panels laid over the
  * canvas. Each panel is cleared either beside it or above or below it, and the combination giving the
- * largest zoom wins, so a wide drawing passes above a low toolbar and a tall one beside it. A
- * combination leaving no room is never chosen, and a panel no combination clears is left out. `null`
- * with no box.
+ * largest zoom wins, the one leaving the most room on a tie, so a wide drawing passes above a low
+ * toolbar and a tall one beside it. A combination leaving no room is never chosen, and a panel no
+ * combination clears is left out. `null` with no box.
  */
 export const frameBoxes = (
   boxes: ReadonlyArray<Box>,
@@ -117,17 +133,33 @@ export const frameBoxes = (
   if (boxes.length === 0) {
     return null;
   }
-  const leavesRoom = (insets: Insets): boolean =>
-    size.width - insets.left - insets.right - options.padding * 2 > 0 && size.height - insets.top - insets.bottom - options.padding * 2 > 0;
-  const shown = panels.filter((panel) => panel.right > panel.left && panel.bottom > panel.top
-    && panel.right > 0 && panel.bottom > 0 && panel.left < size.width && panel.top < size.height);
-  const combinations = shown.reduce<Array<Insets>>((all, panel) => {
-    const cleared = all.flatMap((insets) => clearancesOf(panel, size).map((clearance) => merge(insets, clearance))).filter(leavesRoom);
-    return cleared.length > 0 ? cleared : all;
-  }, [NO_INSETS]);
-  return combinations
-    .map((insets) => frameWithin(boxes, size, insets, options))
-    .reduce((best, frame) => (frame.zoom > best.zoom ? frame : best));
+  return clearancesCombinations(size, panels, options.padding)
+    .map((insets) => ({ frame: frameWithin(boxes, size, insets, options), area: areaLeftBy(size, insets) }))
+    .reduce((best, candidate) => {
+      const better = candidate.frame.zoom > best.frame.zoom + ZOOM_TIE || (candidate.frame.zoom >= best.frame.zoom - ZOOM_TIE && candidate.area > best.area);
+      return better ? candidate : best;
+    }).frame;
+};
+
+/**
+ * Whether the boxes, seen at `view`, all stand in the room one way of clearing the panels leaves,
+ * `options.padding` from its edges.
+ */
+export const boxesClearAt = (
+  boxes: ReadonlyArray<Box>,
+  view: Frame,
+  size: { width: number, height: number },
+  panels: ReadonlyArray<ScreenRect>,
+  options: Pick<FrameOptions, 'padding' | 'boxScale'>,
+): boolean => {
+  const extent = extentAt(boxes, view.zoom, options.boxScale(view.zoom));
+  const shiftX = size.width / 2 - view.x * view.zoom;
+  const shiftY = size.height / 2 - view.y * view.zoom;
+  return clearancesCombinations(size, panels, options.padding).some((insets) =>
+    extent.left + shiftX >= insets.left + options.padding
+    && extent.right + shiftX <= size.width - insets.right - options.padding
+    && extent.top + shiftY >= insets.top + options.padding
+    && extent.bottom + shiftY <= size.height - insets.bottom - options.padding);
 };
 
 /**

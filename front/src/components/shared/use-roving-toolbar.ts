@@ -1,6 +1,6 @@
 import type { FocusEvent, KeyboardEvent, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { toolbarIndexAfter } from './column-graph-keyboard';
+import { toolbarIndexAfter, toolbarTabStop } from './column-graph-keyboard';
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector, not copy
 const CONTROLS = 'button, input, [role="switch"]';
@@ -22,9 +22,12 @@ export const useRovingToolbar = (ref: RefObject<HTMLElement | null>, orientation
 
   const applyTabStops = (root: HTMLElement): void => {
     const controls = controlsOf(root);
-    if (activeRef.current === null || !controls.includes(activeRef.current)) {
-      activeRef.current = controls.at(0) ?? null;
+    const index = toolbarTabStop(activeRef.current === null ? -1 : controls.indexOf(activeRef.current), controls.length);
+    // A modal hides the whole toolbar from the tree while it is open: no control is reachable, and the stops wait for it to close.
+    if (index === null) {
+      return;
     }
+    activeRef.current = controls[index];
     for (const control of root.querySelectorAll<HTMLElement>(CONTROLS)) {
       const stop = control === activeRef.current ? '0' : '-1';
       if (control.getAttribute('tabindex') !== stop) {
@@ -34,9 +37,16 @@ export const useRovingToolbar = (ref: RefObject<HTMLElement | null>, orientation
   };
 
   useEffect(() => {
-    if (ref.current !== null) {
-      applyTabStops(ref.current);
+    const root = ref.current;
+    if (root === null) {
+      return;
     }
+    applyTabStops(root);
+    // Neither a modal closing nor a control a child draws on its own goes through this component's render.
+    const observer = new MutationObserver(() => applyTabStops(root));
+    observer.observe(root, { childList: true, subtree: true });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['aria-hidden'], subtree: true });
+    return () => observer.disconnect();
   });
 
   const onFocus = (event: FocusEvent<HTMLElement>): void => {

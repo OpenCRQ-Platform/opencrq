@@ -310,7 +310,7 @@ export interface DependencyHighlight {
   criticality: AssetCriticality,
 }
 
-/** The three readings the counters above the canvas open on, each over the drawn assets alone. */
+/** The three readings the graph's Select menu offers, each over the drawn assets alone. */
 export interface DependencyHighlights {
   critical: Array<DependencyHighlight>,
   exposed: Array<DependencyHighlight>,

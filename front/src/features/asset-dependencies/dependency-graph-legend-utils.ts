@@ -217,29 +217,3 @@ export const keepSharedAssets = (model: DependencyGraphModel): DependencyGraphMo
     hiddenAssetCount: 0,
   };
 };
-
-/** A canvas narrower than this, in pixels, opens with the legend folded, since an open one would hide a share of the drawing. */
-export const NARROW_CANVAS_PX = 1000;
-
-const LEGEND_EDGE_OFFSET_PX = 12;
-
-/** Pixels from the canvas's right edge to the left of the link and node panels, which are 300 wide, 16 in and left a gap of 12. */
-export const LEGEND_PANEL_CLEARANCE_PX = 328;
-
-/** What the browser stored, or `undefined` when it held nothing usable. */
-export const parseStoredLegendCollapsed = (raw: string | null): boolean | undefined => {
-  if (raw === 'true') {
-    return true;
-  }
-  return raw === 'false' ? false : undefined;
-};
-
-/**
- * The reader's choice where there is one, else folded on a narrow canvas. A canvas not measured yet
- * leaves the legend open.
- */
-export const isLegendCollapsed = (stored: boolean | undefined, canvasWidth: number | undefined): boolean =>
-  stored ?? (canvasWidth !== undefined && canvasWidth < NARROW_CANVAS_PX);
-
-/** The legend's distance from the canvas's right edge, which a panel opened over that edge pushes it past. */
-export const legendRightOffset = (panelOpen: boolean): number => (panelOpen ? LEGEND_PANEL_CLEARANCE_PX : LEGEND_EDGE_OFFSET_PX);

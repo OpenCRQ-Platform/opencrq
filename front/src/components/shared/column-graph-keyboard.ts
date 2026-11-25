@@ -14,6 +14,7 @@ export type GraphShortcut =
   | 'showHidden'
   | 'selectAll'
   | 'fullScreen'
+  | 'legend'
   | 'escape'
   | 'menu'
   | 'help';
@@ -43,6 +44,8 @@ export const shortcutOf = (event: KeyEvent): GraphShortcut | null => {
       return 'zoomOut';
     case 'l':
       return event.shiftKey ? null : 'locate';
+    case 'g':
+      return event.shiftKey ? null : 'legend';
     case '/':
       return 'search';
     case 'n':
@@ -75,11 +78,18 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
     showHidden: [shiftKey, 'H'],
     selectAll: [isMac ? '⌘' : t`Ctrl`, 'A'],
     fullScreen: [shiftKey, 'M'],
+    legend: ['G'],
     escape: [t`Esc`],
     menu: [shiftKey, 'F10'],
     help: ['?'],
   };
   return keys[shortcut];
+};
+
+/** What zooms the graph by the wheel: the wheel alone in full screen, else with the modifier that keeps the page's own scrolling. */
+export const wheelZoomKeys = (inFullScreen: boolean, isMac = IS_MAC): Array<string> => {
+  const wheel = t`Wheel`;
+  return inFullScreen ? [wheel] : [isMac ? '⌘' : t`Ctrl`, wheel];
 };
 
 /** Whether the key belongs to what the reader is typing into, or to a control that answers it itself. */
@@ -126,4 +136,15 @@ export const toolbarIndexAfter = (key: string, index: number, count: number): nu
     default:
       return null;
   }
+};
+
+/**
+ * The control holding the one tab stop of a toolbar of `count` controls: the one last used, else the
+ * first. `null` when none is reachable, which leaves the stops as they are rather than clearing them.
+ */
+export const toolbarTabStop = (activeIndex: number, count: number): number | null => {
+  if (count === 0) {
+    return null;
+  }
+  return activeIndex >= 0 && activeIndex < count ? activeIndex : 0;
 };

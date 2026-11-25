@@ -1,5 +1,5 @@
 import { Paper, Spinner } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -7,54 +7,22 @@ import { ArrowUpRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
-import { cn } from '../../../utils';
-import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
+import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
+import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
-import { BROKEN_INK_PROPERTY, criterionInitial, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
+import { BROKEN_INK_PROPERTY, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
-/* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
-
-interface CriterionChipProps {
-  criterion: RequirementCriterion,
-  count: number,
-  shown: boolean,
-  onToggle: () => void,
-}
-
-/** Legend and filter at once: each chip writes its criterion's initial as a node does and counts its requirements. */
-const CriterionChip: FunctionComponent<CriterionChipProps> = ({ criterion, count, shown, onToggle }) => (
-  <button
-    type="button"
-    aria-pressed={shown}
-    onClick={onToggle}
-    className={cn(
-      'flex h-7 items-center gap-2 rounded-full border px-3 txt-sub-content',
-      shown ? 'border-primary bg-primary/20 text-default-primary' : 'border-elevation-subtle-soft text-default-secondary hover:bg-hover',
-    )}
-  >
-    <span
-      aria-hidden
-      className="flex size-4 items-center justify-center rounded-[3px] text-[10px] font-semibold text-default-primary"
-      style={{ backgroundColor: `color-mix(in srgb, var(${REQUIREMENT_INK_PROPERTY}) 40%, transparent)` }}
-    >
-      {criterionInitial(criterion)}
-    </span>
-    <span className={shown ? undefined : 'line-through'}>{securityCriterionLabel(criterion)}</span>
-    <span className="tabular-nums text-default-secondary">{count}</span>
-  </button>
-);
 
 interface RequirementsGraphCardProps {
   organizationId: string,
@@ -76,6 +44,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [brokenFaded, setBrokenFaded] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const navigate = useNavigate();
@@ -127,7 +96,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const isLoaded = requirements !== undefined && assets !== undefined && broken !== undefined;
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
-  // Measured rather than summed, since the filter row wraps. The resize this causes measures again,
+  // Measured rather than summed. The resize this causes measures again,
   // to the same value, so it settles.
   useEffect(() => {
     const area = graphAreaRef.current;
@@ -156,58 +125,42 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const hidden = new Set(hiddenCriteria);
   const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []));
   const selected = model.nodes.find((node) => node.id === selectedId);
-
-  const requirementCount = model.nodes.filter((node) => node.kind === 'requirement').length;
   const brokenCount = model.nodes.filter(isBroken).length;
-  const assetCount = model.nodes.filter((node) => node.kind === 'asset').length;
-  const counterParts = [
-    plural(requirementCount, { one: '# requirement', other: '# requirements' }),
-    plural(brokenCount, { one: '# broken', other: '# broken' }),
-    plural(assetCount, { one: '# primary asset targeted', other: '# primary assets targeted' }),
-  ];
+  const fadedIds = brokenFaded ? brokenFadedIds(model) : undefined;
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hidden.has(criterion)
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
     : REQUIREMENT_CRITERIA.filter((candidate) => candidate === criterion || hidden.has(candidate)));
 
-  const filterRow = (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
-      <span className="txt-sub-content text-default-secondary"><Trans>Protects</Trans></span>
-      <div role="group" aria-label={t`Show the requirements protecting each criterion`} className="flex flex-wrap items-center gap-2">
-        {REQUIREMENT_CRITERIA.map((criterion) => (
-          <CriterionChip
-            key={criterion}
-            criterion={criterion}
-            count={counts[criterion]}
-            shown={!hidden.has(criterion)}
-            onToggle={() => toggleCriterion(criterion)}
-          />
-        ))}
-      </div>
-      <span className="flex-1" />
-      {isLoaded && (
-        <span className="flex flex-wrap gap-x-2 txt-sub-content text-default-secondary">
-          {counterParts.map((part, index) => (
-            <span key={part} className="flex gap-x-2">
-              {index > 0 && <span aria-hidden>·</span>}
-              {part}
-            </span>
-          ))}
-        </span>
-      )}
-    </div>
-  );
+  const filters = {
+    sections: [criteriaFilter({ counts, hidden: hiddenCriteria, onToggle: toggleCriterion, tintProperty: REQUIREMENT_INK_PROPERTY })],
+    onClear: () => onHiddenCriteriaChange([]),
+  };
 
-  const legend = (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2.5 text-content-caption text-default-secondary" style={{ borderTop: SUBTLE_BORDER }}>
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-[3px]" style={{ border: `2px solid var(${BROKEN_INK_PROPERTY})` }} />
-        <Trans>Broken by at least one scenario of the risk scope</Trans>
-      </span>
-      <span><Trans>The arrow points at the requirement, the way an outage travels.</Trans></span>
-      <span><Trans>Primary assets targeted by no requirement are not drawn.</Trans></span>
-    </div>
-  );
+  const legend: ColumnGraphLegendContent = {
+    sections: [
+      {
+        id: 'nodes',
+        title: t`Nodes`,
+        rows: [
+          {
+            id: 'broken',
+            label: t`Broken by at least one scenario of the risk scope`,
+            swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ border: `2px solid var(${BROKEN_INK_PROPERTY})` }} />,
+            count: brokenCount,
+            faded: brokenFaded,
+            onToggleFaded: () => setBrokenFaded(!brokenFaded),
+          },
+          { id: 'untargeted', label: t`Primary assets targeted by no requirement are not drawn.` },
+        ],
+      },
+      {
+        id: 'links',
+        title: t`Links`,
+        rows: [{ id: 'arrow', label: t`The arrow points at the requirement, the way an outage travels.` }],
+      },
+    ],
+  };
 
   const body = (() => {
     if (!isLoaded) {
@@ -243,6 +196,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           }}
           height={isFullScreen ? undefined : graphHeight}
           nodeActions={nodeActions}
+          fadedIds={fadedIds}
+          toolbar={{ legend, filters }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />
         {selected?.kind === 'requirement' && (
@@ -262,9 +217,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      {filterRow}
       {body}
-      {isLoaded && model.nodes.length > 0 && legend}
     </Paper>
   );
 };

@@ -115,17 +115,9 @@ msgstr "{0, plural, one {# campaign} other {# campaigns}}"
 msgid "{0, plural, one {# citation} other {# citations}}"
 msgstr "{0, plural, one {# citation} other {# citations}}"
 
-#. placeholder {0}: highlights.critical.length
-msgid "{0, plural, one {# critical} other {# critical}}"
-msgstr "{0, plural, one {# critical} other {# critical}}"
-
 #. placeholder {0}: events.length
 msgid "{0, plural, one {# event} other {# events}}"
 msgstr "{0, plural, one {# event} other {# events}}"
-
-#. placeholder {0}: highlights.exposed.length
-msgid "{0, plural, one {# exposed} other {# exposed}}"
-msgstr "{0, plural, one {# exposed} other {# exposed}}"
 
 #. placeholder {0}: manualFields.length
 msgid "{0, plural, one {# field edited by hand — {fieldsList} — goes back to what the sources report, and the next sync is free to update it again. This cannot be undone.} other {# fields edited by hand — {fieldsList} — go back to what the sources report, and the next sync is free to update it again. This cannot be undone.}}"
@@ -270,10 +262,6 @@ msgstr "{0, plural, one {# technique} other {# techniques}}"
 msgid "{0, plural, one {# threat actor} other {# threat actors}}"
 msgstr "{0, plural, one {# threat actor} other {# threat actors}}"
 
-#. placeholder {0}: highlights.unowned.length
-msgid "{0, plural, one {# unowned} other {# unowned}}"
-msgstr "{0, plural, one {# unowned} other {# unowned}}"
-
 #. placeholder {0}: model.unlinkedCount
 msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 msgstr "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
@@ -352,6 +340,9 @@ msgstr "{0, plural, one {The other one counts for less than one asset.} other {T
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
+
+msgid "{active, plural, one {Filters, # active} other {Filters, # active}}"
+msgstr "{active, plural, one {Filters, # active} other {Filters, # active}}"
 
 msgid "{activeCount, plural, =0 {none active} one {# active} other {# active}}"
 msgstr "{activeCount, plural, =0 {none active} one {# active} other {# active}}"
@@ -1025,9 +1016,6 @@ msgstr "{joinedDimensions} {verb} this threat."
 msgid "{kept, plural, one {# threat was not deleted: it is no longer an import, or it was already removed.} other {# threats were not deleted: they are no longer imports, or were already removed.}}"
 msgstr "{kept, plural, one {# threat was not deleted: it is no longer an import, or it was already removed.} other {# threats were not deleted: they are no longer imports, or were already removed.}}"
 
-msgid "{keptCount, plural, one {# primary asset linked} other {# primary assets linked}}"
-msgstr "{keptCount, plural, one {# primary asset linked} other {# primary assets linked}}"
-
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} known exploited"
 
@@ -1080,6 +1068,9 @@ msgstr "{linkCount, plural, one {# link} other {# links}}"
 
 msgid "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
+
+msgid "{linksText} selected"
+msgstr "{linksText} selected"
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
@@ -1307,11 +1298,14 @@ msgstr "{named} and {remaining} more"
 msgid "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
 msgstr "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
 
-msgid "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
-msgstr "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
+msgid "{nodeCount, plural, one {# asset} other {# assets}}"
+msgstr "{nodeCount, plural, one {# asset} other {# assets}}"
 
-msgid "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
-msgstr "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
+msgid "{nodeCount, plural, one {# element} other {# elements}}"
+msgstr "{nodeCount, plural, one {# element} other {# elements}}"
+
+msgid "{nodesText} and {linksText} selected"
+msgstr "{nodesText} and {linksText} selected"
 
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
@@ -4137,6 +4131,9 @@ msgstr "Clear the declaration"
 msgid "Clear the filter"
 msgstr "Clear the filter"
 
+msgid "Clear the filters"
+msgstr "Clear the filters"
+
 msgid "Clear the search"
 msgstr "Clear the search"
 
@@ -5514,6 +5511,9 @@ msgstr "Direct"
 msgid "Direct support"
 msgstr "Direct support"
 
+msgid "Direction"
+msgstr "Direction"
+
 msgid "Directly"
 msgstr "Directly"
 
@@ -6179,9 +6179,6 @@ msgstr "Expand all"
 msgid "Expand section"
 msgstr "Expand section"
 
-msgid "Expand the legend"
-msgstr "Expand the legend"
-
 msgid "Expectation"
 msgstr "Expectation"
 
@@ -6263,6 +6260,9 @@ msgstr "Export failed"
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposed"
+msgid "Export"
+msgstr "Export"
+
 msgid "Export as image"
 msgstr "Export as image"
 
@@ -6920,9 +6920,6 @@ msgstr "Graph actions"
 msgid "Graph depth"
 msgstr "Graph depth"
 
-msgid "Graph direction"
-msgstr "Graph direction"
-
 msgid "Graph legend"
 msgstr "Graph legend"
 
@@ -6931,6 +6928,9 @@ msgstr "Graph of the dependencies between primary assets"
 
 msgid "Graph of the requirements and the primary assets they target"
 msgstr "Graph of the requirements and the primary assets they target"
+
+msgid "Graph toolbar"
+msgstr "Graph toolbar"
 
 msgid "Graph view"
 msgstr "Graph view"
@@ -7010,6 +7010,9 @@ msgstr "Held on every asset"
 
 msgid "Held through an equal split"
 msgstr "Held through an equal split"
+
+msgid "Help"
+msgstr "Help"
 
 msgid "Help me draft a new risk scenario"
 msgstr "Help me draft a new risk scenario"
@@ -7908,9 +7911,6 @@ msgstr "Likelihood over time"
 
 msgid "Likely (events/year)"
 msgstr "Likely (events/year)"
-
-msgid "Line styles"
-msgstr "Line styles"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Line: strength of the link the outage travels"
@@ -9130,6 +9130,9 @@ msgstr "No export was attempted for longer than the export interval: no process 
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 
+msgid "No filter is active"
+msgstr "No filter is active"
+
 msgid "No filter. Everything the token can see."
 msgstr "No filter. Everything the token can see."
 
@@ -9966,6 +9969,9 @@ msgstr "Nothing read yet"
 
 msgid "Nothing stands on these"
 msgstr "Nothing stands on these"
+
+msgid "Nothing to select"
+msgstr "Nothing to select"
 
 msgid "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
 msgstr "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
@@ -11678,6 +11684,9 @@ msgstr "Requirements at stake"
 msgid "Requirements at stake, in {name}"
 msgstr "Requirements at stake, in {name}"
 
+msgid "Requirements layer"
+msgstr "Requirements layer"
+
 msgid "Requirements protecting: {criteria}"
 msgstr "Requirements protecting: {criteria}"
 
@@ -11701,6 +11710,9 @@ msgstr "Reset state"
 
 msgid "Reset table"
 msgstr "Reset table"
+
+msgid "Reset the arrangement"
+msgstr "Reset the arrangement"
 
 msgid "Reset the arrangement for everyone?"
 msgstr "Reset the arrangement for everyone?"
@@ -12635,6 +12647,9 @@ msgstr "Select all"
 msgid "Select all notifications"
 msgstr "Select all notifications"
 
+msgid "Select all the links"
+msgstr "Select all the links"
+
 msgid "Select an Attack Outcome"
 msgstr "Select an Attack Outcome"
 
@@ -12662,14 +12677,8 @@ msgstr "Select groups"
 msgid "Select in a box"
 msgstr "Select in a box"
 
-msgid "Select in a box: drag over the nodes, Shift to add them"
-msgstr "Select in a box: drag over the nodes, Shift to add them"
-
 msgid "Select in a free outline"
 msgstr "Select in a free outline"
-
-msgid "Select in a free outline: draw around the nodes, Shift to add them"
-msgstr "Select in a free outline: draw around the nodes, Shift to add them"
 
 msgid "Select loss drivers"
 msgstr "Select loss drivers"
@@ -12971,9 +12980,6 @@ msgstr "Show older events"
 msgid "Show one level deeper"
 msgstr "Show one level deeper"
 
-msgid "Show the dependencies of each strength"
-msgstr "Show the dependencies of each strength"
-
 msgid "Show the details of the link"
 msgstr "Show the details of the link"
 
@@ -12986,6 +12992,9 @@ msgstr "Show the graph full screen, or leave it"
 msgid "Show the hidden nodes"
 msgstr "Show the hidden nodes"
 
+msgid "Show the legend, or hide it"
+msgstr "Show the legend, or hide it"
+
 msgid "Show the link with {name} in the graph"
 msgstr "Show the link with {name} in the graph"
 
@@ -12994,12 +13003,6 @@ msgstr "Show the loss exceedance curve of {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
-
-msgid "Show the primary assets reaching the requirement through each weakest link"
-msgstr "Show the primary assets reaching the requirement through each weakest link"
-
-msgid "Show the requirements protecting each criterion"
-msgstr "Show the requirements protecting each criterion"
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Shown on Home to every user who has not chosen their own"
@@ -14686,6 +14689,9 @@ msgstr "The vector that destroys everything"
 msgid "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 msgstr "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 
+msgid "The wheel zooms the graph"
+msgstr "The wheel zooms the graph"
+
 msgid "the whole estate"
 msgstr "the whole estate"
 
@@ -15642,6 +15648,9 @@ msgstr "Unnamed component"
 msgid "Unnamed scenario"
 msgstr "Unnamed scenario"
 
+msgid "Unowned assets"
+msgstr "Unowned assets"
+
 msgid "Unpin"
 msgstr "Unpin"
 
@@ -16195,6 +16204,9 @@ msgstr "What you protect"
 msgid "What your research and development, and any proprietary or strategic information, is worth to a competitor."
 msgstr "What your research and development, and any proprietary or strategic information, is worth to a competitor."
 
+msgid "Wheel"
+msgstr "Wheel"
+
 msgid "When several controls defend the same technique, their protection is combined with diminishing returns: the strongest control counts fully, each additional one is discounted by this factor (γ). This prevents stacking many controls from mechanically driving resistance to 100%."
 msgstr "When several controls defend the same technique, their protection is combined with diminishing returns: the strongest control counts fully, each additional one is discounted by this factor (γ). This prevents stacking many controls from mechanically driving resistance to 100%."
 
@@ -16576,3 +16588,6 @@ msgstr "Zoom in"
 
 msgid "Zoom out"
 msgstr "Zoom out"
+
+msgid "Zoom the graph"
+msgstr "Zoom the graph"

@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import type { ToolbarCandidate, ToolbarMetrics } from './column-graph-toolbar-utils';
+import { planToolbarOverflow } from './column-graph-toolbar-utils';
+
+const METRICS: ToolbarMetrics = { action: 40, divider: 20, more: 40 };
+
+const candidate = (id: string, group: string, priority: number, pinned?: boolean): ToolbarCandidate => ({ id, group, priority, pinned });
+
+const CANDIDATES = [
+  candidate('zoom-in', 'view', 90),
+  candidate('zoom-out', 'view', 80),
+  candidate('box', 'selection', 70),
+  candidate('export', 'export', 20),
+];
+
+describe('planToolbarOverflow', () => {
+  it('keeps every action when the room holds them with their dividers', () => {
+    // 4 buttons and 3 dividers
+    const plan = planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20, METRICS);
+    expect([...plan.shown]).toEqual(expect.arrayContaining(['zoom-in', 'zoom-out', 'box', 'export']));
+    expect(plan.overflowed).toEqual([]);
+  });
+
+  it('charges a divider once per group, not per action', () => {
+    const plan = planToolbarOverflow(CANDIDATES.slice(0, 2), 2 * 40 + 20, METRICS);
+    expect(plan.overflowed).toEqual([]);
+  });
+
+  it('moves the least important actions to More actions, which pays for its own button', () => {
+    // One unit short of everything: the button of "More actions" takes room from the last action.
+    const plan = planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20 - 1, METRICS);
+    expect([...plan.shown].sort()).toEqual(['box', 'zoom-in', 'zoom-out']);
+    expect(plan.overflowed).toEqual(['export']);
+  });
+
+  it.each([0, 41, 77, 100, 139, 180, 219, 220, 400])('never spends more than the %i it is given, "More actions" included', (room) => {
+    const plan = planToolbarOverflow(CANDIDATES, room, METRICS);
+    const groups = new Set(CANDIDATES.filter((entry) => plan.shown.has(entry.id)).map((entry) => entry.group));
+    const spent = plan.shown.size * 40 + groups.size * 20 + (plan.overflowed.length > 0 ? 40 : 0);
+    expect(spent).toBeLessThanOrEqual(Math.max(room, 40));
+  });
+
+  it('keeps the same actions whichever toggles are on', () => {
+    const toggles = (on: boolean): Array<ToolbarCandidate & { pressed: boolean }> => [
+      { ...candidate('zoom-in', 'view', 90), pressed: false },
+      { ...candidate('lasso', 'selection', 10), pressed: on },
+      { ...candidate('columns', 'layout', 60), pressed: on },
+    ];
+    const room = 2 * 40 + 2 * 20 + 40;
+    expect(planToolbarOverflow(toggles(true), room, METRICS)).toEqual(planToolbarOverflow(toggles(false), room, METRICS));
+  });
+
+  it('keeps a pinned action before more important ones, and even with no room', () => {
+    const candidates = [candidate('zoom-in', 'view', 90), candidate('mode', 'layout', 95, true)];
+    expect([...planToolbarOverflow(candidates, 40 + 20 + 40, METRICS).shown]).toEqual(['mode']);
+    expect([...planToolbarOverflow(candidates, 10, METRICS).shown]).toEqual(['mode']);
+  });
+
+  it('keeps a pinned action of priority zero', () => {
+    const plan = planToolbarOverflow([candidate('mode', 'layout', 0, true)], 100, METRICS);
+    expect([...plan.shown]).toEqual(['mode']);
+  });
+
+  it('sends an action of priority zero to More actions however much room there is', () => {
+    const plan = planToolbarOverflow([candidate('zoom-in', 'view', 90), candidate('rare', 'view', 0)], 10_000, METRICS);
+    expect([...plan.shown]).toEqual(['zoom-in']);
+    expect(plan.overflowed).toEqual(['rare']);
+  });
+
+  it('keeps the order of the candidates in what overflows', () => {
+    const plan = planToolbarOverflow([
+      candidate('a', 'view', 10),
+      candidate('b', 'view', 50),
+      candidate('c', 'view', 30),
+    ], 40 + 20 + 40, METRICS);
+    expect([...plan.shown]).toEqual(['b']);
+    expect(plan.overflowed).toEqual(['a', 'c']);
+  });
+
+  it('breaks a tie of priority in favour of the first action given', () => {
+    const plan = planToolbarOverflow([candidate('first', 'view', 50), candidate('second', 'view', 50), candidate('third', 'view', 50)], 3 * 40 + 20 - 1, METRICS);
+    expect([...plan.shown]).toEqual(['first']);
+  });
+
+  it('puts everything in More actions when not even one button fits', () => {
+    const plan = planToolbarOverflow(CANDIDATES, 30, METRICS);
+    expect(plan.shown.size).toBe(0);
+    expect(plan.overflowed).toEqual(['zoom-in', 'zoom-out', 'box', 'export']);
+  });
+
+  it('can fit a cheaper action of a group already open after one that did not fit', () => {
+    const plan = planToolbarOverflow([
+      candidate('a', 'view', 90),
+      candidate('b', 'selection', 80),
+      candidate('c', 'view', 70),
+    ], 2 * 40 + 20 + 40, METRICS);
+    expect([...plan.shown].sort()).toEqual(['a', 'c']);
+    expect(plan.overflowed).toEqual(['b']);
+  });
+
+  it('keeps every action that is not rare while the toolbar is not measured', () => {
+    const plan = planToolbarOverflow([...CANDIDATES, candidate('rare', 'help', 0)], Number.POSITIVE_INFINITY, METRICS);
+    expect(plan.shown.size).toBe(4);
+    expect(plan.overflowed).toEqual(['rare']);
+  });
+});
