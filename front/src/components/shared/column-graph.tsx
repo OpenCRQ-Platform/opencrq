@@ -13,6 +13,7 @@ import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
+import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
@@ -50,7 +51,6 @@ import {
   writeHiddenIds,
 } from './column-graph-selection-utils';
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
-import type { CaptionBox, LoopTag } from './column-graph-utils';
 import { nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { GapIcon } from '../ui/gap-icon';
@@ -260,7 +260,7 @@ const PICKED_LINK_WIDTH = 8;
 const PICKED_LINK_ALPHA = 0.3;
 
 export interface ColumnGraphSelectionLabels {
-  /** The totals of what is drawn, nodes and links, in one phrase. */
+  /** The totals of what is drawn and not faded out, nodes and links, in one phrase. */
   counts: (nodeCount: number, linkCount: number) => string,
   selected: (selectedCount: number, total: number) => string,
   showHidden: (hiddenCount: number) => string,
@@ -2495,6 +2495,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ? t`This link closes a loop.`
     : t`From ${hintSource} to ${hintTarget}: this link closes a loop.`;
 
+  const shownNodeCount = nodes.filter((node) => !isFaded(node.id)).length;
+  const shownLinkCount = links.filter((link) => !isFaded(link.id)).length;
+
   const menuTarget = openMenu?.target;
   const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
   const nodeMenuShown = menuNode === undefined || nodeMenu === undefined ? null : nodeMenu(menuNode);
@@ -2749,10 +2752,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             onPointerEnter={closeCard}
           >
             <SelectionBar
-              countsLabel={selection.labels.counts(nodes.length, links.length)}
+              countsLabel={selection.labels.counts(shownNodeCount, shownLinkCount)}
               selectedLabel={drawnPicked.nodeIds.size === 0 && drawnPicked.linkIds.size === 0
                 ? null
-                : selection.labels.selected(drawnPicked.nodeIds.size, nodes.length)}
+                : selection.labels.selected(drawnPicked.nodeIds.size, shownNodeCount)}
               onFrameSelection={frameSelection}
               tool={tool}
               onToolChange={setTool}

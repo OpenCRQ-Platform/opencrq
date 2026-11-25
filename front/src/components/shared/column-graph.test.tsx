@@ -524,6 +524,7 @@ describe('ColumnGraph selection', () => {
     onNodeClick: (node: { id: string } | undefined) => void,
     current: string | null = null,
     actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }>,
+    fadedIds?: ReadonlySet<string>,
   ) => (
     <ColumnGraph
       nodes={NODES}
@@ -540,6 +541,7 @@ describe('ColumnGraph selection', () => {
       onToggleFullScreen={() => undefined}
       height={460}
       viewKey="selection-test"
+      fadedIds={fadedIds}
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
       selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS, actions }}
@@ -575,6 +577,16 @@ describe('ColumnGraph selection', () => {
 
     expect(onNodeClick).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+
+  it('leaves the nodes and links a filter fades out of what it counts', () => {
+    render(graphWith(() => undefined, null, undefined, new Set(['right', 'l1'])));
+
+    expect(screen.getByText('2 nodes, 0 links')).toBeTruthy();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+
+    expect(screen.getByRole('button', { name: '1 of 2 selected' })).toBeTruthy();
   });
 
   it('asks the caller to let go of its node once the selection grows past it', () => {
