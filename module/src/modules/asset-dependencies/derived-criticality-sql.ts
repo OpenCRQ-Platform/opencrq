@@ -1,0 +1,54 @@
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
+import type { RepositoryContext } from '../../registry';
+import { inUuids } from '../../db/uuid-array';
+import { ASSET_CRITICALITY_SEVERITY } from '../supporting-assets/constants';
+
+/** A derived level read as an `ASSET_CRITICALITY_SEVERITY` rank by name, not applicable and empty giving -1. */
+const derivedLevelRank = (column: PgColumn): SQL => sql`case ${column}
+  when 'low' then ${ASSET_CRITICALITY_SEVERITY.low}
+  when 'medium' then ${ASSET_CRITICALITY_SEVERITY.medium}
+  when 'high' then ${ASSET_CRITICALITY_SEVERITY.high}
+  when 'very_high' then ${ASSET_CRITICALITY_SEVERITY.very_high}
+  else -1 end`;
+
+/**
+ * The rank of the highest level the direct links of the asset in `supportingAssetId` pass, null when
+ * none passes one, correlated on that column of the caller's query.
+ */
+export const derivedCriticalityRank = (views: RepositoryContext['views'], supportingAssetId: PgColumn): SQL<number | null> => {
+  const reach = views.primaryAssetReach;
+  return sql<number | null>`(
+    select nullif(max(greatest(${derivedLevelRank(reach.derivedAvailability)}, ${derivedLevelRank(reach.derivedIntegrity)}, ${derivedLevelRank(reach.derivedConfidentiality)}, ${derivedLevelRank(reach.derivedTraceability)})), -1)
+    from ${reach}
+    where ${reach.supportingAssetId} = ${supportingAssetId}
+      and ${reach.depth} = 0
+  )`;
+};
+
+/** Every direct link of these assets to a primary asset that passes a level, with the levels the reach job derived. */
+export const selectDerivedLevels = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, supportingAssetIds: ReadonlyArray<string>) => {
+  const reach = views.primaryAssetReach;
+  return db.select({
+    supportingAssetId: reach.supportingAssetId,
+    primaryAssetId: reach.primaryAssetId,
+    primaryAssetName: views.primaryAssets.name,
+    roles: views.supportToPrimaryLinks.roles,
+    availability: reach.derivedAvailability,
+    integrity: reach.derivedIntegrity,
+    confidentiality: reach.derivedConfidentiality,
+    traceability: reach.derivedTraceability,
+  })
+    .from(reach)
+    .innerJoin(views.primaryAssets, eq(views.primaryAssets.id, reach.primaryAssetId))
+    .innerJoin(views.supportToPrimaryLinks, and(
+      eq(views.supportToPrimaryLinks.primaryAssetId, reach.primaryAssetId),
+      eq(views.supportToPrimaryLinks.supportingAssetId, reach.supportingAssetId),
+    ))
+    .where(and(
+      inUuids(reach.supportingAssetId, supportingAssetIds),
+      eq(reach.depth, 0),
+      or(isNotNull(reach.derivedAvailability), isNotNull(reach.derivedIntegrity), isNotNull(reach.derivedConfidentiality), isNotNull(reach.derivedTraceability)),
+    ));
+};

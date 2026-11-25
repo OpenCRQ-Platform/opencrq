@@ -1,3 +1,4 @@
+import type { SecurityNeedLevel } from '../primary-assets/constants';
 import { diffRows } from '../../db/row-diff';
 
 /** Provider levels below a primary asset's direct links that its reach counts. */
@@ -28,11 +29,22 @@ export interface ReachRow {
   primaryAssetId: string,
   supportingAssetId: string,
   depth: number,
+  derivedAvailability: SecurityNeedLevel | null,
+  derivedIntegrity: SecurityNeedLevel | null,
+  derivedConfidentiality: SecurityNeedLevel | null,
+  derivedTraceability: SecurityNeedLevel | null,
 }
+
+const sameRow = (a: ReachRow, b: ReachRow): boolean => a.depth === b.depth
+  && a.organizationId === b.organizationId
+  && a.derivedAvailability === b.derivedAvailability
+  && a.derivedIntegrity === b.derivedIntegrity
+  && a.derivedConfidentiality === b.derivedConfidentiality
+  && a.derivedTraceability === b.derivedTraceability;
 
 const pairKey = (row: Pick<ReachRow, 'primaryAssetId' | 'supportingAssetId'>) => `${row.primaryAssetId}\u0000${row.supportingAssetId}`;
 
-/** Rows to write (missing, or held with another depth or organization) and keys to delete. */
+/** Rows to write (missing, or held with another depth, organization or derived level) and keys to delete. */
 export const diffReach = (
   held: ReadonlyArray<ReachRow>,
   wanted: ReadonlyArray<ReachRow>,
@@ -41,7 +53,7 @@ export const diffReach = (
   const heldByPair = new Map(held.map((row) => [pairKey(row), row]));
   const changed = wanted.filter((row) => {
     const heldRow = heldByPair.get(pairKey(row));
-    return heldRow !== undefined && (heldRow.depth !== row.depth || heldRow.organizationId !== row.organizationId);
+    return heldRow !== undefined && !sameRow(heldRow, row);
   });
   return {
     upserts: [...missing, ...changed],

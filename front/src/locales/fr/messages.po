@@ -499,6 +499,9 @@ msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur ne comp
 msgid "{control} does not cover this technique, so the engine reads no declaration of it here."
 msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur n'en lit ici aucune déclaration."
 
+msgid "{count, plural, one {{named} and # other} other {{named} and # others}}"
+msgstr "{count, plural, one {{named} et # autre} other {{named} et # autres}}"
+
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# filtre actif} other {# filtres actifs}}"
 
@@ -647,6 +650,9 @@ msgstr "{count, plural, one {contrôle non évalué} other {contrôles non éval
 
 msgid "{count, plural, one {Controls that moved · # selected} other {Controls that moved · # selected}}"
 msgstr "{count, plural, one {Contrôles qui ont progressé · # retenu} other {Contrôles qui ont progressé · # retenus}}"
+
+msgid "{count, plural, one {Derived: {criterion} of {origin} and # other primary asset.} other {Derived: {criterion} of {origin} and # other primary assets.}}"
+msgstr "{count, plural, one {Dérivée : {criterion} de {origin} et # autre actif primaire.} other {Dérivée : {criterion} de {origin} et # autres actifs primaires.}}"
 
 msgid "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgstr "{count, plural, one {Alimente # contrôle} other {Alimente # contrôles}}"
@@ -1279,6 +1285,9 @@ msgstr "{pricedCount} sur {totalCount} chiffré(s)."
 
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Présente dans {scenarioCount} de vos scénarios de risque. Le seul qui a une perte annuelle attendue en porte {exposure}.} other {Présente dans {scenarioCount} de vos scénarios de risque. Les # qui ont une perte annuelle attendue totalisent {exposure}.}}"
+
+msgid "{primaryAsset} ({roles})"
+msgstr "{primaryAsset} ({roles})"
 
 msgid "{primaryAssetName} depends on nothing declared."
 msgstr "{primaryAssetName} ne dépend de rien de déclaré."
@@ -2041,6 +2050,9 @@ msgstr "Un périmètre de risque est l'unité sur laquelle un risque est mesuré
 
 msgid "A risk scope with no simulated scenario is left out."
 msgstr "Un périmètre de risque sans scénario simulé est écarté."
+
+msgid "A role passing a criterion in full gives the primary asset's level, a role passing it lower gives one level less. Several links give the highest. A link from another supporting asset passes nothing."
+msgstr "Un rôle qui transmet un critère en entier donne le niveau de l'actif primaire, un rôle qui le transmet atténué donne un niveau de moins. Plusieurs liens donnent le plus élevé. Un lien depuis un autre actif support ne transmet rien."
 
 msgid "A row groups every applicable finding of one CVE, or of one technique in prevention or in detection, over the scope's assets. Its score is that of its worst finding, which the row opens."
 msgstr "Une ligne regroupe tous les findings applicables d'une même CVE, ou d'une même technique en prévention ou en détection, sur les actifs du périmètre. Son score est celui de son pire finding, que la ligne ouvre."
@@ -5015,8 +5027,15 @@ msgstr "dérivée"
 msgid "Derived"
 msgstr "Dérivée"
 
+msgctxt "a criticality derived from primary assets"
+msgid "Derived"
+msgstr "Dérivée"
+
 msgid "Derived {when}"
 msgstr "Dérivée {when}"
+
+msgid "Derived criticality"
+msgstr "Criticité dérivée"
 
 msgid "Derived from {connectorName} {when}"
 msgstr "Dérivée de {connectorName} {when}"
@@ -5029,6 +5048,9 @@ msgstr "Déduite du chiffre d'affaires annuel que vous pourrez préciser à l'é
 
 msgid "Derived from the weakness"
 msgstr "Dérivée de la faiblesse"
+
+msgid "Derived: {criterion} of {origin}."
+msgstr "Dérivée : {criterion} de {origin}."
 
 msgid "Desc"
 msgstr "Décroissant"
@@ -8509,6 +8531,9 @@ msgstr "Aucune description n'a été ingérée pour cette CVE."
 
 msgid "No description in the catalogue."
 msgstr "Aucune description dans le catalogue."
+
+msgid "No direct link to a primary asset with security needs."
+msgstr "Aucun lien direct vers un actif primaire doté de besoins de sécurité."
 
 msgid "No Drata control of your account is mapped to this control."
 msgstr "Aucun contrôle Drata de votre compte n'est rattaché à ce contrôle."
@@ -13728,6 +13753,9 @@ msgstr "Les critères de sécurité de l'actif primaire que l'actif support repr
 
 msgid "The security criteria of the targeted primary asset this outcome's loss depends on: confidentiality, integrity, availability and traceability."
 msgstr "Les critères de sécurité de l'actif primaire visé dont dépend la perte de cette issue : disponibilité, intégrité, confidentialité et traçabilité."
+
+msgid "The security needs of the primary assets this asset is directly linked to, passed through the roles of each link."
+msgstr "Les besoins de sécurité des actifs primaires auxquels cet actif est directement lié, transmis par les rôles de chaque lien."
 
 msgid "The server has internal issues."
 msgstr "Le serveur rencontre des problèmes internes."

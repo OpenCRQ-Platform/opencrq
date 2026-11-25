@@ -2,11 +2,13 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { IntegrationSource } from '../integration-settings/constants';
 import type { AssetCategory, AssetSubcategory } from '../supporting-assets/constants';
+import type { SecurityNeedLevel } from '../primary-assets/constants';
 import type { DependencyRuleNamePatternKind } from './rule-matching';
 import type { SupportToPrimaryLinkRole } from './link-roles';
 import type { PrimaryToPrimaryLinkStrength } from './link-strengths';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { organizations } from '../organizations/schema';
+import { SECURITY_NEED_LEVELS } from '../primary-assets/constants';
 import { primaryAssets } from '../primary-assets/schema';
 import { supportingAssets, tags } from '../supporting-assets/schema';
 import { tenants } from '../tenants';
@@ -20,6 +22,7 @@ const PRIMARY_TO_PRIMARY_PAIR_UNIQUE = 'primary_to_primary_links_pair_uq';
 export const DEPENDENCY_RESOURCE_TYPE_NAME_UNIQUE = 'dependency_resource_types_tenant_name_uq';
 
 const LINK_ROLE_LITERALS = sql.raw(SUPPORT_TO_PRIMARY_LINK_ROLES.map((role) => `'${role}'`).join(', '));
+const NEED_LEVEL_LITERALS = sql.raw(SECURITY_NEED_LEVELS.map((level) => `'${level}'`).join(', '));
 const LINK_STRENGTH_LITERALS = sql.raw(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => `'${strength}'`).join(', '));
 
 /**
@@ -205,6 +208,9 @@ defineSecurityPolicies(primaryToPrimaryLinks, tenantIsolationPolicy);
  * Every supporting asset a primary asset reaches, at the shortest depth, written by the reach job
  * alone. The organization is copied onto each row so a dashboard scopes on this table's own column
  * instead of joining `primary_assets`, a join the planner misestimates on a wide reach.
+ *
+ * The `derived_*` levels are what the direct link passes from the primary asset's needs through
+ * `LINK_ROLE_INHERITANCE`, so they are empty on every row past depth 0.
  */
 export const primaryAssetReach = pgTable('primary_asset_reach', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
@@ -212,6 +218,10 @@ export const primaryAssetReach = pgTable('primary_asset_reach', {
   primaryAssetId: uuid('primary_asset_id').notNull(),
   supportingAssetId: uuid('supporting_asset_id').notNull(),
   depth: smallint('depth').notNull(),
+  derivedAvailability: text('derived_availability').$type<SecurityNeedLevel>(),
+  derivedIntegrity: text('derived_integrity').$type<SecurityNeedLevel>(),
+  derivedConfidentiality: text('derived_confidentiality').$type<SecurityNeedLevel>(),
+  derivedTraceability: text('derived_traceability').$type<SecurityNeedLevel>(),
 }, (table) => [
   // `tenantId` leads, so the job's upsert can name the key as a certified `onConflictDoOverwrite` target.
   primaryKey({ name: 'primary_asset_reach_pk', columns: [table.tenantId, table.primaryAssetId, table.supportingAssetId] }),
@@ -233,6 +243,10 @@ export const primaryAssetReach = pgTable('primary_asset_reach', {
   index('primary_asset_reach_organization_idx').on(table.tenantId, table.organizationId, table.supportingAssetId),
   index('primary_asset_reach_supporting_asset_idx').on(table.supportingAssetId, table.tenantId),
   check('primary_asset_reach_depth_ck', sql`${table.depth} BETWEEN 0 AND ${sql.raw(String(MAX_REACH_DEPTH))}`),
+  check('primary_asset_reach_derived_availability_ck', sql`${table.derivedAvailability} IN (${NEED_LEVEL_LITERALS})`),
+  check('primary_asset_reach_derived_integrity_ck', sql`${table.derivedIntegrity} IN (${NEED_LEVEL_LITERALS})`),
+  check('primary_asset_reach_derived_confidentiality_ck', sql`${table.derivedConfidentiality} IN (${NEED_LEVEL_LITERALS})`),
+  check('primary_asset_reach_derived_traceability_ck', sql`${table.derivedTraceability} IN (${NEED_LEVEL_LITERALS})`),
 ]);
 
 defineSecurityPolicies(primaryAssetReach, tenantIsolationPolicy);

@@ -26,6 +26,7 @@ import {
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
+import { DERIVED_CRITICALITY_SCHEMA } from '../derived-criticality';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pagedOutput } from '../pagination';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
 
@@ -43,6 +44,7 @@ const DEPENDENCY_CANDIDATE_ROW_SCHEMA = z.object({
   categoryId: z.enum(ASSET_CATEGORY_VALUES),
   exposure: z.enum(['internet_facing', 'internal', 'unknown']),
   criticality: z.enum(ASSET_CRITICALITY_VALUES),
+  derivedCriticality: DERIVED_CRITICALITY_SCHEMA,
   /** The reporting connectors' slugs, empty for an asset only a person set. */
   sources: z.array(z.string()),
 });
@@ -183,6 +185,7 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
           categoryId: asset.categoryId,
           exposure: asset.exposure,
           criticality: asset.criticality,
+          derivedCriticality: asset.derivedCriticality,
           sources: [...new Set(asset.sources.flatMap((source) => (source.source === null ? [] : [source.source])))],
         })),
       };
