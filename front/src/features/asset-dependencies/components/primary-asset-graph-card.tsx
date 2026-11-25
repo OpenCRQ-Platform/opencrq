@@ -1,16 +1,20 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Paper, Spinner } from '@filigran/design-system';
+import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { Columns3, Radar } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { PrimaryGraphAsset } from '../primary-asset-graph-utils';
+import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
+import { IconButtonGroup } from '../../../components/ui/icon-button-group';
+import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
@@ -23,6 +27,7 @@ import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } fro
 import { criterionInitial } from '../requirement-layer-labels';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY, STRENGTH_INK_ALPHA } from './primary-asset-graph';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
+import { BlastRadiusCard } from './blast-radius-card';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -157,6 +162,12 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('primary-asset-graph-layout', 'columns', ['columns', 'blast']);
+  const layoutItems: Array<IconButtonGroupItem<'columns' | 'blast'>> = [
+    { value: 'columns', icon: <Columns3 className="h-4 w-4" />, tooltip: t`Columns: what depends on what` },
+    { value: 'blast', icon: <Radar className="h-4 w-4" />, tooltip: t`Blast radius: what falls if the selected asset stops` },
+  ];
+  const layoutToggle = <IconButtonGroup items={layoutItems} value={layout} onChange={setLayout} />;
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
@@ -260,6 +271,12 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const filterRow = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
+      {layoutToggle}
+      {layout === 'blast' && (
+        <span className="basis-full txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
+          <Trans>Select an asset to see its blast radius: what falls if it stops.</Trans>
+        </span>
+      )}
       <span className="txt-sub-content text-default-secondary">{t({ message: 'Strength', context: 'of a dependency' })}</span>
       <div role="group" aria-label={t`Show the dependencies of each strength`} className="flex flex-wrap items-center gap-2">
         {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
@@ -431,6 +448,25 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       </div>
     );
   })();
+
+  const centre = layout === 'blast' && selectedNode !== undefined ? selectedNode : undefined;
+  if (centre !== undefined) {
+    const centreName = centre.asset.name;
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {layoutToggle}
+          <span className="txt-sub-content text-default-secondary">
+            <Trans>Blast radius centred on <strong className="text-default-primary">{centreName}</strong></Trans>
+          </span>
+          <Button priority="tertiary" onClick={() => setSelection(null)}>
+            <Trans>Choose another asset</Trans>
+          </Button>
+        </div>
+        <BlastRadiusCard key={centre.id} centreId={centre.id} organizationId={organizationId} onCentreChange={selectNode} />
+      </div>
+    );
+  }
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>

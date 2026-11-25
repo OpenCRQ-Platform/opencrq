@@ -1,0 +1,171 @@
+import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
+import { compareText } from '@app/utils/text-fold';
+import type { DownstreamHit } from './downstream-impact-utils';
+import type { PrimaryGraphLink } from './primary-asset-graph-utils';
+
+const STRENGTH_RANK: Record<PrimaryToPrimaryLinkStrength, number> = { critical: 3, important: 2, minor: 1, unknown: 0 };
+
+/** `null` is a direct link that carries no strength, a supporting asset's: it hides nothing. */
+const strengthRank = (strength: PrimaryToPrimaryLinkStrength | null): number => (strength === null ? 4 : STRENGTH_RANK[strength]);
+
+export interface BlastRadiusHit extends DownstreamHit {
+  /** The asset before this one on its path: the centre for the first ring. */
+  parentId: string,
+  /** The link from `parentId` to this asset, the strongest when several join them; `null` for a direct link without strength. */
+  linkStrength: PrimaryToPrimaryLinkStrength | null,
+  /** Under the threshold, drawn only because an asset kept hangs from it. */
+  isContext: boolean,
+  /** Also upstream of the centre: an outage reaches it only round a loop. */
+  isLoop: boolean,
+}
+
+export interface BlastRadius {
+  hits: Array<BlastRadiusHit>,
+  /** Reached, but only through a link weaker than the threshold keeps. */
+  hiddenCount: number,
+}
+
+/** Every asset the centre depends on, at any distance, which a hit downstream then reaches round a loop. */
+const upstreamOf = (links: ReadonlyArray<PrimaryGraphLink>, centreId: string): Set<string> => {
+  const providersOf = new Map<string, Array<string>>();
+  for (const link of links) {
+    providersOf.set(link.dependentAssetId, [...(providersOf.get(link.dependentAssetId) ?? []), link.providerAssetId]);
+  }
+  const reached = new Set<string>();
+  let frontier = [centreId];
+  while (frontier.length > 0) {
+    frontier = frontier.flatMap((id) => providersOf.get(id) ?? []).filter((id) => {
+      if (id === centreId || reached.has(id)) {
+        return false;
+      }
+      reached.add(id);
+      return true;
+    });
+  }
+  return reached;
+};
+
+/**
+ * The hits a threshold keeps: each whose weakest link it shows, and the assets on their paths, kept
+ * as context when under it themselves so that nothing kept floats free of the centre.
+ */
+export const blastRadius = (
+  links: ReadonlyArray<PrimaryGraphLink>,
+  centreId: string,
+  hits: ReadonlyArray<DownstreamHit>,
+  shown: ReadonlySet<PrimaryToPrimaryLinkStrength>,
+): BlastRadius => {
+  const strongest = new Map<string, PrimaryToPrimaryLinkStrength>();
+  for (const link of links) {
+    const key = `${link.providerAssetId}\u0000${link.dependentAssetId}`;
+    const current = strongest.get(key);
+    if (current === undefined || STRENGTH_RANK[link.strength] > STRENGTH_RANK[current]) {
+      strongest.set(key, link.strength);
+    }
+  }
+  const passes = (hit: DownstreamHit): boolean => hit.weakest === null || shown.has(hit.weakest);
+  const keptIds = new Set(hits.filter(passes).map((hit) => hit.assetId));
+  const contextIds = new Set<string>();
+  for (const hit of hits) {
+    if (keptIds.has(hit.assetId)) {
+      for (const id of hit.path.slice(1, -1)) {
+        if (!keptIds.has(id)) {
+          contextIds.add(id);
+        }
+      }
+    }
+  }
+  const upstream = upstreamOf(links, centreId);
+  const drawn = hits.filter((hit) => keptIds.has(hit.assetId) || contextIds.has(hit.assetId)).map((hit): BlastRadiusHit => {
+    const parentId = hit.path[hit.path.length - 2] ?? centreId;
+    return {
+      ...hit,
+      parentId,
+      linkStrength: strongest.get(`${parentId}\u0000${hit.assetId}`) ?? null,
+      isContext: !keptIds.has(hit.assetId),
+      isLoop: upstream.has(hit.assetId),
+    };
+  });
+  return { hits: drawn, hiddenCount: hits.length - keptIds.size };
+};
+
+export interface RadialPlacement {
+  x: number,
+  y: number,
+  /** Radians, clockwise from the right, which is where the node's name runs. */
+  angle: number,
+  ring: number,
+}
+
+export interface RadialLayout {
+  placements: Map<string, RadialPlacement>,
+  /** The radius of each ring, the centre's 0 first. */
+  radii: Array<number>,
+}
+
+/** Strongest link first, then by name, so the critical branches sit together from the top. */
+const siblingOrder = (names: ReadonlyMap<string, string>) => (first: BlastRadiusHit, second: BlastRadiusHit): number =>
+  strengthRank(second.linkStrength) - strengthRank(first.linkStrength)
+  || compareText(names.get(first.assetId) ?? '', names.get(second.assetId) ?? '');
+
+/**
+ * Each hit on the ring of its distance, in a sector of its parent's proportional to the assets
+ * hanging from it and to the room each needs on its ring, so that no branch crosses another. The rings are evenly spaced, a distance being
+ * read as a radius, as far apart as the most crowded ring needs for its neighbours to sit `minArc`
+ * apart along it, and never closer than `ringGap`.
+ */
+export const radialLayout = (
+  centreId: string,
+  hits: ReadonlyArray<BlastRadiusHit>,
+  names: ReadonlyMap<string, string>,
+  ringGap: number,
+  minArc: number,
+): RadialLayout => {
+  const childrenOf = new Map<string, Array<BlastRadiusHit>>();
+  for (const hit of hits) {
+    childrenOf.set(hit.parentId, [...(childrenOf.get(hit.parentId) ?? []), hit]);
+  }
+  const order = siblingOrder(names);
+  for (const children of childrenOf.values()) {
+    children.sort(order);
+  }
+  // A ring's circumference grows with its distance, so a node further out needs a smaller angle.
+  const weight = new Map<string, number>();
+  const weigh = (id: string, ring: number): number => {
+    const total = (childrenOf.get(id) ?? []).reduce((sum, child) => sum + weigh(child.assetId, ring + 1), 0);
+    const own = Math.max(1 / Math.max(1, ring), total);
+    weight.set(id, own);
+    return own;
+  };
+  weigh(centreId, 0);
+
+  const angles = new Map<string, { angle: number, ring: number }>();
+  const assign = (id: string, start: number, span: number): void => {
+    const children = childrenOf.get(id) ?? [];
+    const total = children.reduce((sum, child) => sum + (weight.get(child.assetId) ?? 1), 0);
+    let cursor = start;
+    for (const child of children) {
+      const share = (span * (weight.get(child.assetId) ?? 1)) / Math.max(1, total);
+      angles.set(child.assetId, { angle: cursor + share / 2, ring: child.distance });
+      assign(child.assetId, cursor, share);
+      cursor += share;
+    }
+  };
+  assign(centreId, -Math.PI / 2, Math.PI * 2);
+
+  const rings = Math.max(0, ...[...angles.values()].map((entry) => entry.ring));
+  let spacing = ringGap;
+  for (let ring = 1; ring <= rings; ring += 1) {
+    const onRing = [...angles.values()].filter((entry) => entry.ring === ring).map((entry) => entry.angle).sort((a, b) => a - b);
+    if (onRing.length > 1) {
+      const gaps = onRing.map((angle, index) => (index === 0 ? angle + Math.PI * 2 - onRing[onRing.length - 1] : angle - onRing[index - 1]));
+      spacing = Math.max(spacing, minArc / Math.max(Math.min(...gaps), 1e-3) / ring);
+    }
+  }
+  const radii = Array.from({ length: rings + 1 }, (_, ring) => ring * spacing);
+  const placements = new Map<string, RadialPlacement>([[centreId, { x: 0, y: 0, angle: 0, ring: 0 }]]);
+  for (const [id, { angle, ring }] of angles) {
+    placements.set(id, { x: Math.cos(angle) * radii[ring], y: Math.sin(angle) * radii[ring], angle, ring });
+  }
+  return { placements, radii };
+};

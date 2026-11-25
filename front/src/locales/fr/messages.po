@@ -144,6 +144,11 @@ msgstr "{0, plural, one {# type d'actif sans réponse} other {# types d'actif sa
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# ligne} other {# lignes}}"
 
+#. placeholder {0}: hit.distance
+#. placeholder {0}: selected.distance
+msgid "{0, plural, one {# link away} other {# links away}}"
+msgstr "{0, plural, one {à # lien} other {à # liens}}"
+
 #. placeholder {0}: row.distance
 #. placeholder {0}: row.original.distance
 msgid "{0, plural, one {# link} other {# links}}"
@@ -256,6 +261,10 @@ msgstr "{0, plural, one {concerne} other {concernent}}"
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
 msgstr "{0, plural, one {dernier bilan de # périmètre} other {derniers bilans de # périmètres}}"
+
+#. placeholder {0}: loopHits.length
+msgid "{0, plural, one {Loops back, not stopped · #} other {Loop back, not stopped · #}}"
+msgstr "{0, plural, one {Revient en boucle, non arrêté · #} other {Reviennent en boucle, non arrêtés · #}}"
 
 #. placeholder {0}: kpis.activeCount
 msgid "{0, plural, one {out of # active plan} other {out of # active plans}}"
@@ -449,6 +458,12 @@ msgstr "Catégorie {categoryLabel}"
 
 msgid "{centreLines, plural, one {# line} other {# lines}}"
 msgstr "{centreLines, plural, one {# ligne} other {# lignes}}"
+
+msgid "{centreName} relies on it: it loops back and is not stopped"
+msgstr "{centreName} en dépend : il revient en boucle et n'est pas arrêté"
+
+msgid "{centreName} relies on it: it loops back and is not stopped."
+msgstr "{centreName} en dépend : il revient en boucle et n'est pas arrêté."
 
 msgid "{change} on {previousName}"
 msgstr "{change} sur {previousName}"
@@ -871,6 +886,9 @@ msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 
+msgid "{hiddenCount, plural, one {# hidden by the threshold} other {# hidden by the threshold}}"
+msgstr "{hiddenCount, plural, one {# masqué par le seuil} other {# masqués par le seuil}}"
+
 msgid "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
 msgstr "{hiddenCount, plural, one {# masqué par ce filtre} other {# masqués par ce filtre}}"
 
@@ -962,6 +980,9 @@ msgstr "{linkedCount, plural, one {Afficher les liés · #} other {Afficher les 
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / jour"
+
+msgid "{loops, plural, one {# loops back: relied on by this asset, not stopped} other {# loop back: relied on by this asset, not stopped}}"
+msgstr "{loops, plural, one {# revient en boucle : cet actif en dépend, il n'est pas arrêté} other {# reviennent en boucle : cet actif en dépend, ils ne sont pas arrêtés}}"
 
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
@@ -1104,6 +1125,9 @@ msgstr "{name} fournit à…"
 
 msgid "{name} reached"
 msgstr "{name} atteinte"
+
+msgid "{name} stops"
+msgstr "{name} s'arrête"
 
 msgid "{name} supports these primary assets…"
 msgstr "{name} soutient ces actifs primaires…"
@@ -1322,6 +1346,9 @@ msgstr "{requirement} couvre {asset} : {targeting}."
 msgid "{requirement}, owed to {party}"
 msgstr "{requirement}, envers {party}"
 
+msgid "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
+msgstr "{requirementCount, plural, one {# exigence en jeu} other {# exigences en jeu}}"
+
 msgid "{requirementCount, plural, one {# requirement} other {# requirements}}"
 msgstr "{requirementCount, plural, one {# exigence} other {# exigences}}"
 
@@ -1333,6 +1360,9 @@ msgstr "{rest, plural, one {et # autre} other {et # autres}}"
 
 msgid "{result} · {hosts}"
 msgstr "{result} · {hosts}"
+
+msgid "{ring, plural, one {# link} other {# links}}"
+msgstr "{ring, plural, one {# lien} other {# liens}}"
 
 msgid "{rounded, plural, one {# day} other {# days}}"
 msgstr "{rounded, plural, one {# jour} other {# jours}}"
@@ -3385,6 +3415,18 @@ msgstr "Au-delà de la profondeur"
 msgid "Bind a service account with Configure."
 msgstr "Associez un compte de service via Configurer."
 
+msgid "Blast radius centred on <0>{centreName}</0>"
+msgstr "Rayon d'impact centré sur <0>{centreName}</0>"
+
+msgid "Blast radius of {centreName}"
+msgstr "Rayon d'impact de {centreName}"
+
+msgid "Blast radius: what falls if the selected asset stops"
+msgstr "Rayon d'impact : ce qui tombe si l'actif choisi s'arrête"
+
+msgid "Blast radius: what falls if this asset stops"
+msgstr "Rayon d'impact : ce qui tombe si cet actif s'arrête"
+
 msgid "Blocked before the objective"
 msgstr "Bloquées avant l'objectif"
 
@@ -3668,11 +3710,17 @@ msgstr "TTP de la catégorie"
 msgid "Category: except {categoryLabel}"
 msgstr "Catégorie : sauf {categoryLabel}"
 
+msgid "Centre on the failing asset"
+msgstr "Centrer sur l'actif en panne"
+
 msgid "Centre on this asset"
 msgstr "Centrer sur cet actif"
 
 msgid "Centre on this threat"
 msgstr "Centrer sur cette menace"
+
+msgid "Centre the blast radius here"
+msgstr "Centrer le rayon d'impact ici"
 
 msgid "certificate services"
 msgstr "services de certificats"
@@ -3727,6 +3775,9 @@ msgstr "Choisissez un plan, ou créez-en un nouveau."
 
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
+
+msgid "Choose another asset"
+msgstr "Choisir un autre actif"
 
 msgid "Choose at least one loss driver"
 msgstr "Choisissez au moins un inducteur de pertes"
@@ -3920,6 +3971,9 @@ msgstr "Collecteur injoignable"
 
 msgid "Columns"
 msgstr "Colonnes"
+
+msgid "Columns: what depends on what"
+msgstr "Colonnes : qui dépend de quoi"
 
 msgid "Coming soon"
 msgstr "Bientôt disponible"
@@ -5082,6 +5136,9 @@ msgstr "Facteur de rendements décroissants (γ)"
 
 msgid "Direct"
 msgstr "Direct"
+
+msgid "Direct support"
+msgstr "Soutien direct"
 
 msgid "Directly"
 msgstr "Directement"
@@ -6723,6 +6780,12 @@ msgstr "Identité"
 msgid "Identity security posture management"
 msgstr "Gestion de la posture de sécurité des identités"
 
+msgid "If {centreName} stops, no primary asset falls through the links shown."
+msgstr "Si {centreName} s'arrête, aucun actif primaire ne tombe par les liens affichés."
+
+msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
+msgstr "Si <0>{centreName}</0> s'arrête : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}, dont {direct} directement."
+
 msgid "If it stops"
 msgstr "S'il s'arrête"
 
@@ -7339,6 +7402,9 @@ msgstr "Vraisemblance dans le temps"
 msgid "Likely (events/year)"
 msgstr "Probable (événements/an)"
 
+msgid "Line: strength of the link the outage travels"
+msgstr "Trait : force du lien que suit la panne"
+
 msgid "Lines view"
 msgstr "Vue lignes"
 
@@ -7462,6 +7528,9 @@ msgstr "Journalise / supervise"
 
 msgid "Loop: also upstream of this asset"
 msgstr "Boucle : aussi en amont de cet actif"
+
+msgid "loops back: relied on, not stopped"
+msgstr "revient en boucle : en amont, non arrêté"
 
 msgid "Loss avoided"
 msgstr "Perte évitée"
@@ -10593,6 +10662,9 @@ msgstr "Atteint depuis"
 msgid "Reached from: {named}"
 msgstr "Atteint depuis : {named}"
 
+msgid "Reached round a loop"
+msgstr "Atteint par une boucle"
+
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."
 msgstr "Lu comme {low} à {high}. Au-delà, précisez le nombre."
@@ -11157,6 +11229,9 @@ msgstr "Révoquer le jeton"
 
 msgid "Revoked"
 msgstr "Révoqué"
+
+msgid "Rings: links away from the failing asset"
+msgstr "Anneaux : nombre de liens depuis l'actif en panne"
 
 msgid "Risk (Sankey)"
 msgstr "Risque (Sankey)"
@@ -11902,6 +11977,9 @@ msgstr "Choisir une année"
 msgid "Select all notifications"
 msgstr "Sélectionner toutes les notifications"
 
+msgid "Select an asset to see its blast radius: what falls if it stops."
+msgstr "Choisissez un actif pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
+
 msgid "Select an Attack Outcome"
 msgstr "Sélectionner une issue d'attaque"
 
@@ -12418,6 +12496,9 @@ msgstr "L'étendue n'est pas la sévérité. Une CVE de faible sévérité large
 
 msgid "Spreads traffic across several servers"
 msgstr "Répartit le trafic entre plusieurs serveurs"
+
+msgid "Square border: overall level"
+msgstr "Bord du carré : niveau global"
 
 msgid "Stage anchor for {strengthRung}"
 msgstr "Ancrage à l'étape, niveau {strengthRung}"
@@ -14658,6 +14739,9 @@ msgstr "Acteur non classé"
 msgid "Uncovered"
 msgstr "Non couvertes"
 
+msgid "Under the threshold, drawn for what hangs from it"
+msgstr "Sous le seuil, dessiné pour ce qui en dépend"
+
 msgid "Undo a merge into “{name}”"
 msgstr "Annuler une fusion dans « {name} »"
 
@@ -15022,6 +15106,12 @@ msgstr "Faible"
 msgid "Weakest link"
 msgstr "Lien le plus faible"
 
+msgid "Weakest link: {selectedWeakest}"
+msgstr "Lien le plus faible : {selectedWeakest}"
+
+msgid "Weakest link: {strength}"
+msgstr "Lien le plus faible : {strength}"
+
 msgid "weakest path"
 msgstr "chemin le plus faible"
 
@@ -15096,6 +15186,9 @@ msgstr "Ce qu'exige chaque échelon de robustesse"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "Ce que chaque technique coûte en perte annuelle attendue, cumulé sur les scénarios de risque du périmètre."
+
+msgid "What falls, ring by ring"
+msgstr "Ce qui tombe, anneau par anneau"
 
 msgid "What gets through on average over the techniques, detailed on the controls tile."
 msgstr "Ce qui passe en moyenne sur les techniques, détaillé sur la tuile des contrôles."

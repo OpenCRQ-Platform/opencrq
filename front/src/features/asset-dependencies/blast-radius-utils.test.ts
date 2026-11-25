@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import type { PrimaryGraphLink } from './primary-asset-graph-utils';
+import { blastRadius, radialLayout } from './blast-radius-utils';
+import { downstreamImpact } from './downstream-impact-utils';
+
+const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
+  id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
+});
+
+const LINKS = [
+  link('l1', 'support', 'saas', 'critical'),
+  link('l2', 'onboarding', 'support', 'minor'),
+  link('l3', 'billing', 'onboarding', 'critical'),
+  link('l4', 'portal', 'saas', 'important'),
+  link('l5', 'saas', 'hosting', 'critical'),
+  link('l6', 'hosting', 'billing', 'minor'),
+];
+
+const radiusOf = (shown: Array<PrimaryGraphLink['strength']>) => blastRadius(LINKS, 'saas', downstreamImpact(LINKS, 'saas'), new Set(shown));
+
+describe('blastRadius', () => {
+  it('keeps what the threshold shows and counts the rest as hidden', () => {
+    const { hits, hiddenCount } = radiusOf(['critical', 'important']);
+
+    expect(hits.map((hit) => hit.assetId).sort()).toEqual(['portal', 'support']);
+    expect(hiddenCount).toBe(3);
+  });
+
+  it('draws an asset under the threshold as context when one kept hangs from it', () => {
+    const { hits } = radiusOf(['critical']);
+
+    expect(hits.find((hit) => hit.assetId === 'support')).toMatchObject({ isContext: false, parentId: 'saas', linkStrength: 'critical' });
+    expect(hits.some((hit) => hit.assetId === 'portal')).toBe(false);
+  });
+
+  it('marks an asset also upstream of the centre, which an outage reaches only round a loop', () => {
+    const { hits } = radiusOf(['critical', 'important', 'minor', 'unknown']);
+
+    expect(hits.find((hit) => hit.assetId === 'hosting')).toMatchObject({ isLoop: true, distance: 4 });
+    expect(hits.find((hit) => hit.assetId === 'billing')).toMatchObject({ isLoop: true, parentId: 'onboarding' });
+    expect(hits.find((hit) => hit.assetId === 'portal')?.isLoop).toBe(false);
+  });
+});
+
+describe('radialLayout', () => {
+  it('puts each asset on the ring of its distance, the rings evenly spaced', () => {
+    const { hits } = radiusOf(['critical', 'important', 'minor', 'unknown']);
+    const { placements, radii } = radialLayout('saas', hits, new Map(), 100, 50);
+
+    expect(placements.get('saas')).toMatchObject({ x: 0, y: 0, ring: 0 });
+    for (const hit of hits) {
+      const placement = placements.get(hit.assetId);
+      expect(placement?.ring).toBe(hit.distance);
+      expect(Math.hypot(placement?.x ?? 0, placement?.y ?? 0)).toBeCloseTo(radii[hit.distance]);
+    }
+    expect(radii[2] - radii[1]).toBeCloseTo(radii[1]);
+  });
+
+  it('keeps a child inside its parent\'s sector, so branches never cross', () => {
+    const links = [
+      link('a', 'a', 'c', 'critical'), link('b', 'b', 'c', 'critical'),
+      link('a1', 'a1', 'a', 'critical'), link('a2', 'a2', 'a', 'critical'),
+      link('b1', 'b1', 'b', 'critical'), link('b2', 'b2', 'b', 'critical'),
+    ];
+    const { hits } = blastRadius(links, 'c', downstreamImpact(links, 'c'), new Set(['critical']));
+    const { placements } = radialLayout('c', hits, new Map(), 100, 50);
+    const angle = (id: string): number => placements.get(id)?.angle ?? 0;
+
+    const aSide = [angle('a1'), angle('a2')];
+    const bSide = [angle('b1'), angle('b2')];
+    expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});

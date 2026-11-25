@@ -1,0 +1,430 @@
+import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
+import { plural, t } from '@lingui/core/macro';
+import type { FunctionComponent } from 'react';
+import { useRef } from 'react';
+import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
+import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { BlastRadiusHit, RadialLayout } from '../blast-radius-utils';
+import { ColumnGraph } from '../../../components/shared/column-graph';
+import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
+import {
+  ARROW_LENGTH,
+  fitLabel,
+  GLYPH_SIZE,
+  HALO_ALPHA,
+  LABEL_TEXT,
+  MIN_TEXT_SCALE,
+  paintArrowHead,
+  paintHalo,
+  readCanvasColor,
+  TINT_ALPHA,
+} from '../../../components/shared/column-graph-paint';
+import { useTheme } from '../../../providers/theme-provider';
+import { paintGlyph, PRIMARY_ASSET_GLYPH } from '../dependency-graph-painter';
+import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
+import { getLinkStrengthLabel } from '../link-strength-labels';
+import { overallLevelColorProperty, overallLevelLabel } from './primary-asset-graph';
+
+const HALF_SIZE = 17;
+const CENTRE_HALF_SIZE = 26;
+const CORNER = 7;
+const LABEL_GAP = 7;
+/** Screen pixels: a name longer is cut, its whole shown on hover and in the list. */
+const LABEL_MAX_PX = 200;
+const LOWEST_ZOOM = 0.1;
+/** Screen pixels a node's half never shrinks under, so a large blast radius fitted whole keeps its nodes visible. */
+const MIN_HALF_PX = 9;
+const MIN_CENTRE_HALF_PX = 14;
+const FADED_ALPHA = 0.18;
+const CONTEXT_ALPHA = 0.4;
+
+/** Ink and width by the strength of the link a hit is reached by; a direct support link has none. */
+const LINK_STYLE: Record<PrimaryToPrimaryLinkStrength | 'direct', { width: number, alpha: number }> = {
+  critical: { width: 3.2, alpha: 1 },
+  important: { width: 2, alpha: 0.75 },
+  minor: { width: 1.2, alpha: 0.4 },
+  unknown: { width: 1.4, alpha: 0.7 },
+  direct: { width: 2, alpha: 0.85 },
+};
+
+/** A node reached through a weaker chain is drawn paler, so the eye lands on what certainly falls. */
+const WEAKEST_ALPHA: Record<PrimaryToPrimaryLinkStrength | 'direct', number> = {
+  critical: 1,
+  important: 0.9,
+  minor: 0.55,
+  unknown: 0.6,
+  direct: 1,
+};
+
+export interface BlastRadiusNode {
+  id: string,
+  level: number,
+  pinnedX: number,
+  pinnedY: number,
+  name: string,
+  overallLevel: SecurityNeedLevel | null,
+  angle: number,
+  /** `null` for the centre. */
+  hit: BlastRadiusHit | null,
+}
+
+interface BlastRadiusLink {
+  id: string,
+  /** The parent, where the outage comes from. */
+  source: string,
+  target: string,
+  strength: PrimaryToPrimaryLinkStrength | null,
+}
+
+interface BlastRadiusGraphProps {
+  centreId: string,
+  centreName: string,
+  hits: ReadonlyArray<BlastRadiusHit>,
+  layout: RadialLayout,
+  names: ReadonlyMap<string, string>,
+  levels: ReadonlyMap<string, SecurityNeedLevel | null>,
+  selectedId: string | null,
+  /** Lit as if hovered, from the list beside the canvas. */
+  pointedId: string | null,
+  onSelect: (id: string | null) => void,
+  fitSignal: number,
+  isFullScreen: boolean,
+  onToggleFullScreen: () => void,
+  height?: number,
+}
+
+const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
+
+/** The ids on the path from the centre to `id` and every id hanging below it, which a focus keeps lit. */
+const focusedIds = (hits: ReadonlyArray<BlastRadiusHit>, id: string | null): Set<string> | null => {
+  if (id === null) {
+    return null;
+  }
+  const hit = hits.find((candidate) => candidate.assetId === id);
+  const lit = new Set<string>(hit === undefined ? [id] : hit.path);
+  let grown = true;
+  while (grown) {
+    grown = false;
+    for (const candidate of hits) {
+      if (!lit.has(candidate.assetId) && lit.has(candidate.parentId) && candidate.path.includes(id)) {
+        lit.add(candidate.assetId);
+        grown = true;
+      }
+    }
+  }
+  return lit;
+};
+
+export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
+  centreId,
+  centreName,
+  hits,
+  layout,
+  names,
+  levels,
+  selectedId,
+  pointedId,
+  onSelect,
+  fitSignal,
+  isFullScreen,
+  onToggleFullScreen,
+  height,
+}) => {
+  const { effectiveTheme } = useTheme();
+  const palette = {
+    surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
+    label: readCanvasColor('--fds-text-default-primary', '#0b0b0b'),
+    muted: readCanvasColor('--fds-text-default-secondary', '#52514e'),
+    ring: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
+    accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
+    link: readCanvasColor(PRIMARY_LINK_COLOR_PROPERTY, '#1fa9a9'),
+    unknown: readCanvasColor(UNKNOWN_STRENGTH_COLOR_PROPERTY, '#7a7c85'),
+    failing: readCanvasColor('--fds-color-feedback-error-primary', '#e51e10'),
+    loop: readCanvasColor('--fds-color-feedback-warning-primary', '#e6700f'),
+  };
+  const levelInk = (level: SecurityNeedLevel | null): string => readCanvasColor(overallLevelColorProperty(level), '#7a7c85');
+
+  const nodes: Array<BlastRadiusNode> = [
+    { id: centreId, level: 0, pinnedX: 0, pinnedY: 0, name: centreName, overallLevel: levels.get(centreId) ?? null, angle: 0, hit: null },
+    ...hits.map((hit): BlastRadiusNode => {
+      const placement = layout.placements.get(hit.assetId);
+      return {
+        id: hit.assetId,
+        level: 0,
+        pinnedX: placement?.x ?? 0,
+        pinnedY: placement?.y ?? 0,
+        name: names.get(hit.assetId) ?? '',
+        overallLevel: levels.get(hit.assetId) ?? null,
+        angle: placement?.angle ?? 0,
+        hit,
+      };
+    }),
+  ];
+  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  const links: Array<BlastRadiusLink> = hits.map((hit) => ({ id: `${hit.parentId}>${hit.assetId}`, source: hit.parentId, target: hit.assetId, strength: hit.linkStrength }));
+
+  const signature = [
+    centreId,
+    ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.isLoop === true}`),
+  ].join('|');
+  const ringLabels = layout.radii.map((_, ring) => plural(ring, { one: '# link', other: '# links' }));
+
+  /** The zoom the last frame was painted at, which the hit test reads for nodes drawn larger than their graph size. */
+  const scaleRef = useRef(1);
+  const reachOf = (node: Pick<BlastRadiusNode, 'id'>): number => (node.id === centreId
+    ? Math.max(CENTRE_HALF_SIZE, MIN_CENTRE_HALF_PX / scaleRef.current)
+    : Math.max(HALF_SIZE, MIN_HALF_PX / scaleRef.current));
+
+  const paintUnderlay = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    scaleRef.current = globalScale;
+    ctx.save();
+    ctx.strokeStyle = palette.ring;
+    ctx.lineWidth = 1 / globalScale;
+    ctx.setLineDash([6 / globalScale, 6 / globalScale]);
+    layout.radii.forEach((radius, ring) => {
+      if (ring === 0) {
+        return;
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `500 ${11 / globalScale}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    layout.radii.forEach((radius, ring) => {
+      if (ring === 0) {
+        return;
+      }
+      const text = ringLabels[ring];
+      const width = ctx.measureText(text).width + 10 / globalScale;
+      const pillHeight = 16 / globalScale;
+      ctx.beginPath();
+      ctx.roundRect(-width / 2, -radius - pillHeight / 2, width, pillHeight, pillHeight / 2);
+      ctx.fillStyle = palette.surface;
+      ctx.fill();
+      ctx.strokeStyle = palette.ring;
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(text, 0, -radius);
+    });
+    ctx.restore();
+  };
+
+  const focusOf = (hoveredNodeId: string | null): Set<string> | null =>
+    focusedIds(hits, selectedId ?? pointedId ?? hoveredNodeId);
+
+  const paintLink = (link: BlastRadiusLink, _curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
+    const from = nodesById.get(link.source);
+    const to = nodesById.get(link.target);
+    if (from === undefined || to === undefined) {
+      return;
+    }
+    const dx = to.pinnedX - from.pinnedX;
+    const dy = to.pinnedY - from.pinnedY;
+    const length = Math.hypot(dx, dy);
+    if (length <= reachOf(from) + reachOf(to) + ARROW_LENGTH) {
+      return;
+    }
+    const ux = dx / length;
+    const uy = dy / length;
+    const start = { x: from.pinnedX + ux * (reachOf(from) + 3), y: from.pinnedY + uy * (reachOf(from) + 3) };
+    const tip = { x: to.pinnedX - ux * (reachOf(to) + 3), y: to.pinnedY - uy * (reachOf(to) + 3) };
+    const style = LINK_STYLE[strengthKey(link.strength)];
+    const focus = focusOf(hoveredNodeId);
+    const target = nodesById.get(link.target)?.hit;
+    const dimmed = focus !== null && !(focus.has(link.source) && focus.has(link.target));
+    ctx.save();
+    ctx.globalAlpha = style.alpha * (dimmed ? FADED_ALPHA : 1) * (target?.isContext === true || target?.isLoop === true ? CONTEXT_ALPHA : 1);
+    ctx.strokeStyle = link.strength === 'unknown' ? palette.unknown : link.strength === null ? palette.accent : palette.link;
+    ctx.fillStyle = ctx.strokeStyle;
+    const widthScale = Math.max(1, 0.7 / globalScale);
+    ctx.lineWidth = style.width * widthScale;
+    if (link.strength === 'unknown') {
+      ctx.setLineDash([6 * widthScale, 4 * widthScale]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(tip.x - ux * ARROW_LENGTH * widthScale, tip.y - uy * ARROW_LENGTH * widthScale);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(tip.x, tip.y);
+    ctx.scale(widthScale, widthScale);
+    paintArrowHead(ctx, { x: 0, y: 0 }, { x: ux, y: uy });
+    ctx.restore();
+  };
+
+  const paintLoopMark = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, sizeScale: number): void => {
+    const radius = 6 * sizeScale;
+    const cx = x + half;
+    const cy = y - half;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 3 * sizeScale, 0, Math.PI * 2);
+    ctx.fillStyle = palette.surface;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, Math.PI * 0.2, Math.PI * 1.75);
+    ctx.lineWidth = 2 * sizeScale;
+    ctx.strokeStyle = palette.loop;
+    ctx.stroke();
+    paintArrowHead(ctx, { x: cx + radius * Math.cos(Math.PI * 1.75) + 2, y: cy + radius * Math.sin(Math.PI * 1.75) + 1 }, { x: 0.6, y: 0.8 });
+  };
+
+  const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    const isCentre = node.id === centreId;
+    const half = reachOf(node);
+    const sizeScale = half / (isCentre ? CENTRE_HALF_SIZE : HALF_SIZE);
+    const focus = focusOf(hoveredNodeId);
+    const ink = isCentre ? palette.failing : levelInk(node.overallLevel);
+    const hit = node.hit;
+    ctx.save();
+    ctx.globalAlpha = (focus !== null && !focus.has(node.id) ? FADED_ALPHA : 1)
+      * (hit === null ? 1 : WEAKEST_ALPHA[strengthKey(hit.weakest)] * (hit.isContext || hit.isLoop ? CONTEXT_ALPHA : 1));
+    if (isCentre) {
+      paintHalo(ctx, x, y, half, CORNER + 3, { color: palette.failing, alpha: HALO_ALPHA[effectiveTheme] });
+    } else if (node.id === selectedId) {
+      paintHalo(ctx, x, y, half, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+    }
+    ctx.beginPath();
+    ctx.roundRect(x - half, y - half, half * 2, half * 2, isCentre ? CORNER + 3 : CORNER);
+    ctx.fillStyle = palette.surface;
+    ctx.fill();
+    const opacity = ctx.globalAlpha;
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
+    ctx.fill();
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = (isCentre ? 3 : 2) * sizeScale;
+    ctx.strokeStyle = ink;
+    if (hit?.isContext === true || hit?.isLoop === true) {
+      ctx.setLineDash([4 * sizeScale, 3 * sizeScale]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, (isCentre ? GLYPH_SIZE + 6 : GLYPH_SIZE - 2) * sizeScale, ink);
+    if (hit?.isLoop === true) {
+      paintLoopMark(ctx, x, y, half, sizeScale);
+    }
+    ctx.restore();
+  };
+
+  /**
+   * Names beside their node, on the side facing away from the centre, claimed in order and each left
+   * out where it would cover a name already painted or a node: the focus first, then ring by ring,
+   * the strongest first. A name left out comes back on hover, on zoom, and stands in the list.
+   */
+  const paintNames = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<BlastRadiusNode, BlastRadiusLink>): Array<ColumnGraphLinkTarget> => {
+    const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+    const focus = focusOf(view.hoveredNodeId);
+    const strongFirst = (node: BlastRadiusNode): number => (node.hit === null ? 5 : node.hit.weakest === null ? 4 : { critical: 3, important: 2, minor: 1, unknown: 0 }[node.hit.weakest]);
+    const priority = (node: BlastRadiusNode): number => {
+      if (node.id === centreId) {
+        return -3;
+      }
+      if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId) {
+        return -2;
+      }
+      if (focus?.has(node.id) === true) {
+        return -1 + (node.hit?.distance ?? 0) / 100;
+      }
+      return (node.hit?.distance ?? 0) * 10 - strongFirst(node);
+    };
+    const ordered = [...view.nodes].sort((first, second) => priority(first) - priority(second));
+    const obstacles: Array<Box> = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: reachOf(node), halfHeight: reachOf(node) }));
+    const painted: Array<Box> = [];
+    for (const node of ordered) {
+      const x = node.x ?? 0;
+      const y = node.y ?? 0;
+      const isCentre = node.id === centreId;
+      const emphasised = isCentre || node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+      ctx.font = `${emphasised ? 600 : 500} ${LABEL_TEXT * unit}px sans-serif`;
+      const name = emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
+      const width = ctx.measureText(name).width;
+      const textHeight = LABEL_TEXT * unit;
+      const rightward = Math.cos(node.angle) >= 0;
+      const box: Box = isCentre
+        ? { x, y: y + reachOf(node) + LABEL_GAP + textHeight / 2, halfWidth: width / 2, halfHeight: textHeight / 2 }
+        : {
+          x: rightward ? x + reachOf(node) + LABEL_GAP + width / 2 : x - reachOf(node) - LABEL_GAP - width / 2,
+          y,
+          halfWidth: width / 2,
+          halfHeight: textHeight / 2,
+        };
+      const clear = emphasised || (!painted.some((other) => boxesOverlap(other, box)) && !obstacles.some((other) => boxesOverlap(other, box)));
+      if (!clear) {
+        continue;
+      }
+      painted.push(box);
+      ctx.save();
+      ctx.globalAlpha = focus !== null && !focus.has(node.id) ? FADED_ALPHA : (node.hit?.isContext === true || node.hit?.isLoop === true ? CONTEXT_ALPHA : 1);
+      if (emphasised) {
+        ctx.beginPath();
+        ctx.roundRect(box.x - box.halfWidth - 4 * unit, box.y - box.halfHeight - 2 * unit, (box.halfWidth + 4 * unit) * 2, (box.halfHeight + 2 * unit) * 2, 4 * unit);
+        ctx.fillStyle = palette.surface;
+        ctx.fill();
+      }
+      ctx.fillStyle = isCentre ? palette.failing : palette.label;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name, box.x, box.y);
+      ctx.restore();
+    }
+    return [];
+  };
+
+  const tooltipOf = (node: PlacedNode<BlastRadiusNode>): string => {
+    const { hit, name } = node;
+    if (hit === null) {
+      return t`${name} stops`;
+    }
+    const level = overallLevelLabel(node.overallLevel);
+    const distance = plural(hit.distance, { one: '# link away', other: '# links away' });
+    const strength = hit.weakest === null ? null : getLinkStrengthLabel(hit.weakest);
+    const weakest = strength === null ? t`Direct support` : t`Weakest link: ${strength}`;
+    const lines = [name, [distance, weakest, level].join(' · ')];
+    if (hit.isLoop) {
+      lines.push(t`${centreName} relies on it: it loops back and is not stopped`);
+    }
+    if (hit.isContext) {
+      lines.push(t`Under the threshold, drawn for what hangs from it`);
+    }
+    return lines.join('\n');
+  };
+
+  return (
+    <ColumnGraph
+      nodes={nodes}
+      links={links}
+      signature={signature}
+      columnGap={1}
+      nodeReach={reachOf}
+      paintNode={paintNode}
+      paintLink={paintLink}
+      paintUnderlay={paintUnderlay}
+      paintOverlay={paintNames}
+      onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
+      nodeTooltip={(node) => <span className="whitespace-pre-line">{tooltipOf(node)}</span>}
+      followedNodeId={selectedId}
+      fitSignal={fitSignal}
+      isFullScreen={isFullScreen}
+      onToggleFullScreen={onToggleFullScreen}
+      height={height}
+      markedNodeId={centreId}
+      centreOnMarkedLabel={t`Centre on the failing asset`}
+      minZoom={LOWEST_ZOOM}
+      accessibleLabel={t`Blast radius of ${centreName}`}
+      accessibleItems={hits.map((hit) => (
+        <li key={hit.assetId}>
+          <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)}>
+            {tooltipOf({ ...(nodesById.get(hit.assetId) ?? nodes[0]) })}
+          </button>
+        </li>
+      ))}
+    />
+  );
+};
