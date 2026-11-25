@@ -428,6 +428,9 @@ msgstr "{assetsWalked, plural, one {Parc entier (# actif)} other {Parc entier (#
 msgid "{assignedCount} of {totalCount} assigned"
 msgstr "{assignedCount} sur {totalCount} assignées"
 
+msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
+msgstr "{atStakeCount, plural, one {# actif primaire peut mettre cette exigence en jeu} other {# actifs primaires peuvent mettre cette exigence en jeu}}, {directCount, plural, one {# directement, comme actif qu'elle couvre} other {# directement, comme actifs qu'elle couvre}}."
+
 msgid "{band} ({rule})"
 msgstr "{band} ({rule})"
 
@@ -977,6 +980,9 @@ msgstr "{linkedCount, plural, one {Afficher les liés · #} other {Afficher les 
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / jour"
+
+msgid "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
+msgstr "{loopCount, plural, one {# d'entre eux dépend aussi d'un actif que sa panne fait tomber : une boucle} other {# d'entre eux dépendent aussi d'un actif que leur panne fait tomber : des boucles}}"
 
 msgid "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
 msgstr "{loops, plural, one {# d'entre eux est aussi nécessaire à un actif en panne : une boucle} other {# d'entre eux sont aussi nécessaires à un actif en panne : des boucles}}"
@@ -1999,6 +2005,9 @@ msgstr "Un lien entre deux actifs supports ne porte pas de rôle : {assetName} r
 msgid "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
 msgstr "Une boucle : un actif en panne en dépend aussi, par {selectedLoop}. Il tombe quand même, car il perd ce dont il dépend."
 
+msgid "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
+msgstr "Une boucle : il dépend aussi de {selectedLoop}, que sa panne fait tomber. Il met quand même l'exigence en jeu."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "Une borne basse, en connaissance de cause : le taux de découverte est ajusté sur des brèches finalement découvertes, et les brèches jamais découvertes sont absentes de ces données par construction. La vraie part inaperçue est au moins ce chiffre."
 
@@ -2593,6 +2602,9 @@ msgstr "Aussi citée comme {revokedIds}, {revokedCount, plural, one {un identifi
 
 msgid "also needed by the failing asset: a loop"
 msgstr "l'actif en panne en dépend aussi : une boucle"
+
+msgid "also needs an asset its outage takes down: a loop"
+msgstr "dépend aussi d'un actif que sa panne fait tomber : une boucle"
 
 msgid "amortized {percent}"
 msgstr "amorti {percent}"
@@ -3728,6 +3740,9 @@ msgstr "Catégorie : sauf {categoryLabel}"
 msgid "Centre on the failing asset"
 msgstr "Centrer sur l'actif en panne"
 
+msgid "Centre on the requirement"
+msgstr "Centrer sur l'exigence"
+
 msgid "Centre on this asset"
 msgstr "Centrer sur cet actif"
 
@@ -4448,6 +4463,10 @@ msgstr "La couverture indique sur quelle part du périmètre concerné le contr�
 msgid "Covered"
 msgstr "Couverte"
 
+msgctxt "a primary asset the requirement covers"
+msgid "Covered"
+msgstr "Couvert"
+
 msgid "Covered · confirmed by the tests"
 msgstr "Couverte · confirmée par les tests"
 
@@ -4456,6 +4475,9 @@ msgstr "Couverte · abaissée par les tests"
 
 msgid "Covered by controls"
 msgstr "Couverts par des contrôles"
+
+msgid "Covered by the requirement"
+msgstr "Couvert par l'exigence"
 
 msgid "covers"
 msgstr "couvre"
@@ -6904,6 +6926,9 @@ msgstr "improbable (0)"
 msgid "In “{heldName}”"
 msgstr "Dans « {heldName} »"
 
+msgid "In a loop"
+msgstr "Dans une boucle"
+
 msgid "In brief"
 msgstr "En bref"
 
@@ -7125,6 +7150,9 @@ msgstr "ISO Alpha-3"
 
 msgid "ISPM"
 msgstr "ISPM"
+
+msgid "It also needs an asset its outage takes down: a loop"
+msgstr "Il dépend aussi d'un actif que sa panne fait tomber : une boucle"
 
 msgid "It appears here once {name} holds a machine with the same hostname."
 msgstr "Il apparaît ici dès que {name} contient une machine avec le même nom d'hôte."
@@ -11278,6 +11306,9 @@ msgstr "Révoqué"
 msgid "Rings: links away from the failing asset"
 msgstr "Anneaux : nombre de liens depuis l'actif en panne"
 
+msgid "Rings: links away from the requirement"
+msgstr "Anneaux : nombre de liens depuis l'exigence"
+
 msgid "Risk (Sankey)"
 msgstr "Risque (Sankey)"
 
@@ -12336,6 +12367,9 @@ msgstr "Afficher la courbe de dépassement des pertes de {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Afficher les actifs primaires atteints par chaque lien le plus faible"
+
+msgid "Show the primary assets reaching the requirement through each weakest link"
+msgstr "Afficher les actifs primaires qui atteignent l'exigence par chaque lien le plus faible"
 
 msgid "Show the requirements protecting each criterion"
 msgstr "Afficher les exigences protégeant chaque critère"
@@ -14223,6 +14257,9 @@ msgstr "Ce délai de restauration cible dépasse quatre fois la durée maximale 
 msgid "This regular expression cannot be read"
 msgstr "Cette expression régulière est illisible"
 
+msgid "This requirement covers no primary asset: no outage puts it at stake."
+msgstr "Cette exigence ne couvre aucun actif primaire : aucune panne ne la met en jeu."
+
 msgid "This requirement feeds no OpenCRQ control."
 msgstr "Cette exigence n'alimente aucun contrôle OpenCRQ."
 
@@ -15210,6 +15247,9 @@ msgstr "Ce qu'est une tentative"
 
 msgid "what breaks if it works"
 msgstr "ce qui casse si ça marche"
+
+msgid "What can put the requirement at stake, ring by ring"
+msgstr "Ce qui peut mettre l'exigence en jeu, anneau par anneau"
 
 msgid "What changed"
 msgstr "Ce qui a changé"

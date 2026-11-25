@@ -428,6 +428,9 @@ msgstr "{assetsWalked, plural, one {Whole estate (# asset)} other {Whole estate 
 msgid "{assignedCount} of {totalCount} assigned"
 msgstr "{assignedCount} of {totalCount} assigned"
 
+msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
+msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
+
 msgid "{band} ({rule})"
 msgstr "{band} ({rule})"
 
@@ -977,6 +980,9 @@ msgstr "{linkedCount, plural, one {Show linked · #} other {Show linked · #}}"
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
+
+msgid "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
+msgstr "{loopCount, plural, one {# of them also needs an asset its outage takes down: a loop} other {# of them also need an asset their outage takes down: loops}}"
 
 msgid "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
 msgstr "{loops, plural, one {# of them is also needed by a failing asset: a loop} other {# of them are also needed by a failing asset: loops}}"
@@ -1999,6 +2005,9 @@ msgstr "A link between two supporting assets carries no role: {assetName} takes 
 msgid "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
 msgstr "A loop: a failing asset also needs it, through {selectedLoop}. It falls all the same, losing what it depends on."
 
+msgid "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
+msgstr "A loop: it also needs {selectedLoop}, which its outage takes down. It puts the requirement at stake all the same."
+
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 
@@ -2593,6 +2602,9 @@ msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK
 
 msgid "also needed by the failing asset: a loop"
 msgstr "also needed by the failing asset: a loop"
+
+msgid "also needs an asset its outage takes down: a loop"
+msgstr "also needs an asset its outage takes down: a loop"
 
 msgid "amortized {percent}"
 msgstr "amortized {percent}"
@@ -3728,6 +3740,9 @@ msgstr "Category: except {categoryLabel}"
 msgid "Centre on the failing asset"
 msgstr "Centre on the failing asset"
 
+msgid "Centre on the requirement"
+msgstr "Centre on the requirement"
+
 msgid "Centre on this asset"
 msgstr "Centre on this asset"
 
@@ -4448,6 +4463,10 @@ msgstr "Coverage says how much of the concerned perimeter the control is deploye
 msgid "Covered"
 msgstr "Covered"
 
+msgctxt "a primary asset the requirement covers"
+msgid "Covered"
+msgstr "Covered"
+
 msgid "Covered · confirmed by the tests"
 msgstr "Covered · confirmed by the tests"
 
@@ -4456,6 +4475,9 @@ msgstr "Covered · lowered by the tests"
 
 msgid "Covered by controls"
 msgstr "Covered by controls"
+
+msgid "Covered by the requirement"
+msgstr "Covered by the requirement"
 
 msgid "covers"
 msgstr "covers"
@@ -6904,6 +6926,9 @@ msgstr "improbable (0)"
 msgid "In “{heldName}”"
 msgstr "In “{heldName}”"
 
+msgid "In a loop"
+msgstr "In a loop"
+
 msgid "In brief"
 msgstr "In brief"
 
@@ -7125,6 +7150,9 @@ msgstr "ISO Alpha-3"
 
 msgid "ISPM"
 msgstr "ISPM"
+
+msgid "It also needs an asset its outage takes down: a loop"
+msgstr "It also needs an asset its outage takes down: a loop"
 
 msgid "It appears here once {name} holds a machine with the same hostname."
 msgstr "It appears here once {name} holds a machine with the same hostname."
@@ -11278,6 +11306,9 @@ msgstr "Revoked"
 msgid "Rings: links away from the failing asset"
 msgstr "Rings: links away from the failing asset"
 
+msgid "Rings: links away from the requirement"
+msgstr "Rings: links away from the requirement"
+
 msgid "Risk (Sankey)"
 msgstr "Risk (Sankey)"
 
@@ -12336,6 +12367,9 @@ msgstr "Show the loss exceedance curve of {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
+
+msgid "Show the primary assets reaching the requirement through each weakest link"
+msgstr "Show the primary assets reaching the requirement through each weakest link"
 
 msgid "Show the requirements protecting each criterion"
 msgstr "Show the requirements protecting each criterion"
@@ -14223,6 +14257,9 @@ msgstr "This recovery time objective is more than four times the stated maximum 
 msgid "This regular expression cannot be read"
 msgstr "This regular expression cannot be read"
 
+msgid "This requirement covers no primary asset: no outage puts it at stake."
+msgstr "This requirement covers no primary asset: no outage puts it at stake."
+
 msgid "This requirement feeds no OpenCRQ control."
 msgstr "This requirement feeds no OpenCRQ control."
 
@@ -15210,6 +15247,9 @@ msgstr "What an attempt is"
 
 msgid "what breaks if it works"
 msgstr "what breaks if it works"
+
+msgid "What can put the requirement at stake, ring by ring"
+msgstr "What can put the requirement at stake, ring by ring"
 
 msgid "What changed"
 msgstr "What changed"

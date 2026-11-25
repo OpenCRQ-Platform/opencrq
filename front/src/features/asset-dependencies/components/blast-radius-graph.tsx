@@ -179,6 +179,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   const sourceById = new Map(sources.map((source) => [source.id, source]));
   const sourceNames = sources.map((source) => source.name).join(', ');
   const isMulti = sources.length > 1;
+  const isRequirementCentre = sources[0]?.isRequirement === true;
   const nodes: Array<BlastRadiusNode> = [
     ...sources.map((source): BlastRadiusNode => {
       const placement = layout.placements.get(source.id);
@@ -500,10 +501,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const level = overallLevelLabel(node.overallLevel);
     const distance = plural(hit.distance, { one: '# link away', other: '# links away' });
     const strength = hit.weakest === null ? null : getLinkStrengthLabel(hit.weakest);
-    const weakest = strength === null ? t`Direct support` : t`Weakest link: ${strength}`;
+    const direct = isRequirementCentre ? t`Covered by the requirement` : t`Direct support`;
+    const weakest = strength === null ? direct : t`Weakest link: ${strength}`;
     const lines = [name, [distance, weakest, level].join(' · ')];
     if (hit.loopPath !== null) {
-      lines.push(t`A failing asset also needs it: a loop`);
+      lines.push(isRequirementCentre ? t`It also needs an asset its outage takes down: a loop` : t`A failing asset also needs it: a loop`);
     }
     if (isMulti && hit.reachedBy.length > 0) {
       const who = hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ');
@@ -536,7 +538,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       markedNodeId={sources[0]?.id}
-      centreOnMarkedLabel={t`Centre on the failing asset`}
+      centreOnMarkedLabel={isRequirementCentre ? t`Centre on the requirement` : t`Centre on the failing asset`}
       minZoom={LOWEST_ZOOM}
       controlsInset={CONTROLS_INSET}
       accessibleLabel={t`Blast radius of ${sourceNames}`}
