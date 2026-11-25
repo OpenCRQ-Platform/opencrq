@@ -34,8 +34,9 @@ const COLUMN_PULL = 1;
 /** Pulls a node onto its ring: the ring is what the layout means, so it holds harder than a column. */
 const RING_PULL = 1;
 /**
- * Holds a node of a ring layout near the angle its layout gave it, so the sectors that keep branches
- * from crossing survive the forces; a drag still moves it anywhere.
+ * Holds a node near the place its caller gave it, the angle of a ring layout or the height of a
+ * column, so the sectors that keep branches from crossing or a grid survive the forces; a drag still
+ * moves it anywhere.
  */
 const ANCHOR_PULL = 0.2;
 /** Barely more than the collision: the ring, not the repulsion, says how far a node stands. */
@@ -727,9 +728,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // Registered here, before force-graph's deferred digest runs the warm-up, which an effect may miss.
     const settings = (): typeof forceSettingsRef.current => forceSettingsRef.current;
     instance.d3Force('ring', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius !== undefined ? { radius: node.ringRadius } : null), RING_PULL));
-    instance.d3Force('anchor', homeForce<PlacedNode<N>>((node) => (settings().isFree && node.ringRadius !== undefined
-      ? { x: node.pinnedX, y: node.pinnedY }
-      : null), ANCHOR_PULL));
+    // A node its caller gave a height keeps near it while the graph reads left to right, so a grid
+    // laid out to fill the card survives the forces.
+    instance.d3Force('anchor', homeForce<PlacedNode<N>>((node): Home | null => {
+      if (!settings().isFree) {
+        return null;
+      }
+      if (node.ringRadius !== undefined) {
+        return { x: node.pinnedX, y: node.pinnedY };
+      }
+      return settings().leftToRight && node.pinnedY !== undefined ? { y: node.pinnedY } : null;
+    }, ANCHOR_PULL));
     instance.d3Force('column', homeForce<PlacedNode<N>>((node): Home | null => (settings().isFree && settings().leftToRight && node.ringRadius === undefined
       ? { x: columnX(node.level, settings().lastColumn) }
       : null), COLUMN_PULL));
