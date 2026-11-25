@@ -98,6 +98,44 @@ const PADDING_PX = 12;
 /** An icon button and the gap after it. */
 const ICON_WIDTH_PX = 40;
 
+/**
+ * A pointer that lands on the submenu in one move, rather than gliding to it, leaves the trigger
+ * outside the area Radix grants for the crossing and hands the parent menu the focus, which closes
+ * the submenu under the pointer. The point the pointer left the trigger at tells it landed there.
+ */
+const SubMenuEntry = ({ entry, entries }: { entry: ToolbarMenuEntry, entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const exitRef = useRef<{ x: number, y: number } | null>(null);
+  return (
+    <MenuSub>
+      <MenuSubTrigger
+        startIcon={entry.icon}
+        disabled={entries.length === 0}
+        onPointerEnter={() => {
+          exitRef.current = null;
+        }}
+        onPointerLeave={(event) => {
+          exitRef.current = { x: event.clientX, y: event.clientY };
+        }}
+      >
+        {entry.label}
+      </MenuSubTrigger>
+      <MenuSubContent
+        ref={contentRef}
+        onFocusOutside={(event) => {
+          const rect = contentRef.current?.getBoundingClientRect();
+          const exit = exitRef.current;
+          if (rect !== undefined && exit !== null && exit.x >= rect.left && exit.x <= rect.right && exit.y >= rect.top && exit.y <= rect.bottom) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <MenuEntries entries={entries} />
+      </MenuSubContent>
+    </MenuSub>
+  );
+};
+
 const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
   <>
     {entries.map((entry) => (
@@ -119,14 +157,7 @@ const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }):
               )}
             </MenuItem>
           )
-          : (
-            <MenuSub>
-              <MenuSubTrigger startIcon={entry.icon} disabled={entry.entries.length === 0}>{entry.label}</MenuSubTrigger>
-              <MenuSubContent>
-                <MenuEntries entries={entry.entries} />
-              </MenuSubContent>
-            </MenuSub>
-          )}
+          : <SubMenuEntry entry={entry} entries={entry.entries} />}
       </Fragment>
     ))}
   </>
