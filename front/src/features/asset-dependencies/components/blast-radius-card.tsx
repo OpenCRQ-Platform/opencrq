@@ -18,7 +18,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
-import { blastWalk, combinedBlastRadius, compareFallen, radialLayout, requirementSlotId, requirementSlots } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
@@ -198,7 +198,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     return `var(${SOURCE_COLOR_PROPERTIES[Math.max(0, index) % SOURCE_COLOR_PROPERTIES.length]})`;
   };
 
-  const allHits = failing.flatMap((source) => blastWalk(chain.links, source.id, source.directIds));
+  const walks = new Map(failing.map((source) => [source.id, blastWalk(chain.links, source.id, source.directIds)]));
+  const tally = strengthTally([...walks.values()], new Set(chosen.map((source) => source.id)));
+  const reachedFailingCount = isMulti ? failingReachedByAnother(walks).length : 0;
   const radius = combinedBlastRadius(chain.links, failing, new Set(shown));
   const rootId = isMulti ? SEVERAL_FAILING_ROOT : centreId;
   const sourceSlots: Array<BlastRadiusHit> = isMulti
@@ -402,9 +404,17 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           )}
           {fallingCount > 0 && isMulti && (
             <Trans>
-              If <strong>{chosenNames}</strong> stop: <Plural value={fallingCount} one="# primary asset falls" other="# primary assets fall" />, {whicheverCount} whichever of them fails.
+              If <strong>{chosenNames}</strong> stop: <Plural value={fallingCount} one="# primary asset falls" other="# primary assets fall" />.
             </Trans>
           )}
+          {fallingCount > 0 && isMulti && whicheverCount > 0 && ` ${plural(whicheverCount, {
+            one: '# of them would fall even if only one of the failing assets stopped.',
+            other: '# of them would fall even if only one of the failing assets stopped.',
+          })}`}
+          {reachedFailingCount > 0 && ` ${plural(reachedFailingCount, {
+            one: '# failing asset is also reached by another one: it counts as failing, not as fallen.',
+            other: '# failing assets are also reached by another one: they count as failing, not as fallen.',
+          })}`}
           {' '}
           {requirementCount > 0 && plural(requirementCount, { one: '# requirement at stake', other: '# requirements at stake' })}
           {requirementCount > 0 && brokenCount > 0 && ` (${plural(brokenCount, { one: '# broken', other: '# broken' })})`}
@@ -422,7 +432,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               <StrengthChip
                 key={strength}
                 strength={strength}
-                count={new Set(allHits.filter((hit) => hit.weakest === strength).map((hit) => hit.assetId)).size}
+                count={tally[strength]}
                 shown={shown.includes(strength)}
                 onToggle={() => toggle(strength)}
               />

@@ -115,6 +115,32 @@ export const combinedBlastRadius = (
   return { hits, hiddenCount: walked.size - hits.filter((hit) => !hit.isContext).length };
 };
 
+export type StrengthTally = Record<PrimaryToPrimaryLinkStrength | 'direct', number>;
+
+/**
+ * The assets the outages reach, each counted once, under the strongest weakest link any of them
+ * reaches it by, so that with every strength shown the counts add up to what falls. A failing asset
+ * is left out, being down already.
+ */
+export const strengthTally = (walks: ReadonlyArray<ReadonlyArray<Pick<FlaggedHit, 'assetId' | 'weakest'>>>, failingIds: ReadonlySet<string>): StrengthTally => {
+  const strongest = new Map<string, PrimaryToPrimaryLinkStrength | null>();
+  for (const hit of walks.flat()) {
+    const current = strongest.get(hit.assetId);
+    if (!failingIds.has(hit.assetId) && (current === undefined || strengthRank(hit.weakest) > strengthRank(current))) {
+      strongest.set(hit.assetId, hit.weakest);
+    }
+  }
+  const tally: StrengthTally = { critical: 0, important: 0, minor: 0, unknown: 0, direct: 0 };
+  for (const strength of strongest.values()) {
+    tally[strength ?? 'direct'] += 1;
+  }
+  return tally;
+};
+
+/** The failing assets the outage of another one reaches: down already, so counted as failing rather than fallen. */
+export const failingReachedByAnother = (walks: ReadonlyMap<string, ReadonlyArray<Pick<FlaggedHit, 'assetId'>>>): Array<string> =>
+  [...walks.keys()].filter((id) => [...walks].some(([otherId, walk]) => otherId !== id && walk.some((hit) => hit.assetId === id)));
+
 /** A requirement at stake and the asset whose outage reaches it: a failing asset itself, or a hit. */
 export interface RequirementAnchor {
   requirementId: string,

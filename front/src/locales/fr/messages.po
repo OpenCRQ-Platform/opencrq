@@ -1336,6 +1336,9 @@ msgstr "{reach} · {distance}, maillon le plus faible {weakest}"
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Son seul actif primaire} other {Somme de ses # actifs primaires}}"
 
+msgid "{reachedFailingCount, plural, one {# failing asset is also reached by another one: it counts as failing, not as fallen.} other {# failing assets are also reached by another one: they count as failing, not as fallen.}}"
+msgstr "{reachedFailingCount, plural, one {# actif en panne est aussi atteint par un autre : il compte parmi les actifs en panne, pas parmi ceux qui tombent.} other {# actifs en panne sont aussi atteints par un autre : ils comptent parmi les actifs en panne, pas parmi ceux qui tombent.}}"
+
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Preuves Drata · # prêt sur {supportCount}} other {Preuves Drata · # prêts sur {supportCount}}}"
 
@@ -1651,6 +1654,9 @@ msgstr "{value}, qui correspond au pays de votre périmètre de risque"
 
 msgid "{value}, which matches your risk scope's sector"
 msgstr "{value}, qui correspond au secteur de votre périmètre de risque"
+
+msgid "{whicheverCount, plural, one {# of them would fall even if only one of the failing assets stopped.} other {# of them would fall even if only one of the failing assets stopped.}}"
+msgstr "{whicheverCount, plural, one {# d'entre eux tomberait même si un seul des actifs en panne s'arrêtait.} other {# d'entre eux tomberaient même si un seul des actifs en panne s'arrêtait.}}"
 
 #. js-lingui-explicit-id
 msgid "{withinCount} within tolerance"
@@ -6892,8 +6898,8 @@ msgstr "Si {chosenNames} s'arrête, aucun actif primaire ne tombe par les liens 
 msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
 msgstr "Si <0>{centreName}</0> s'arrête : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}, dont {direct} directement."
 
-msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {whicheverCount} whichever of them fails."
-msgstr "Si <0>{chosenNames}</0> s'arrêtent : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}, dont {whicheverCount} quelle que soit la panne."
+msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
+msgstr "Si <0>{chosenNames}</0> s'arrêtent : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}."
 
 msgid "If it stops"
 msgstr "S'il s'arrête"

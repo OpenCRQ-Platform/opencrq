@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { blastRadius, blastWalk, combinedBlastRadius, freestAngle, outageChain, radialLayout, requirementSlotId, requirementSlots, sourceRingRadius } from './blast-radius-utils';
+import {
+  blastRadius,
+  blastWalk,
+  combinedBlastRadius,
+  failingReachedByAnother,
+  freestAngle,
+  outageChain,
+  radialLayout,
+  requirementSlotId,
+  requirementSlots,
+  sourceRingRadius,
+  strengthTally,
+} from './blast-radius-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -94,6 +106,28 @@ describe('radialLayout', () => {
     const aSide = [angle('a1'), angle('a2')];
     const bSide = [angle('b1'), angle('b2')];
     expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});
+
+describe('strengthTally', () => {
+  it('counts each asset once, under its strongest reach, and leaves the failing assets out', () => {
+    const tally = strengthTally(
+      [
+        [{ assetId: 'x', weakest: 'minor' }, { assetId: 'b', weakest: 'critical' }],
+        [{ assetId: 'x', weakest: 'critical' }, { assetId: 'y', weakest: null }],
+      ],
+      new Set(['a', 'b']),
+    );
+
+    expect(tally).toEqual({ critical: 1, important: 0, minor: 0, unknown: 0, direct: 1 });
+  });
+});
+
+describe('failingReachedByAnother', () => {
+  it('names a failing asset another one\'s outage reaches', () => {
+    const walks = new Map([['a', [{ assetId: 'b' }, { assetId: 'x' }]], ['b', [{ assetId: 'x' }]], ['c', []]]);
+
+    expect(failingReachedByAnother(walks)).toEqual(['b']);
   });
 });
 

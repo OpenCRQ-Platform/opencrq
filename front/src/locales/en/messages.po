@@ -1336,6 +1336,9 @@ msgstr "{reach} · {distance}, weakest {weakest}"
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 
+msgid "{reachedFailingCount, plural, one {# failing asset is also reached by another one: it counts as failing, not as fallen.} other {# failing assets are also reached by another one: they count as failing, not as fallen.}}"
+msgstr "{reachedFailingCount, plural, one {# failing asset is also reached by another one: it counts as failing, not as fallen.} other {# failing assets are also reached by another one: they count as failing, not as fallen.}}"
+
 msgid "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 msgstr "{readyCount, plural, one {Drata evidence · # ready of {supportCount}} other {Drata evidence · # ready of {supportCount}}}"
 
@@ -1651,6 +1654,9 @@ msgstr "{value}, which matches your risk scope's country"
 
 msgid "{value}, which matches your risk scope's sector"
 msgstr "{value}, which matches your risk scope's sector"
+
+msgid "{whicheverCount, plural, one {# of them would fall even if only one of the failing assets stopped.} other {# of them would fall even if only one of the failing assets stopped.}}"
+msgstr "{whicheverCount, plural, one {# of them would fall even if only one of the failing assets stopped.} other {# of them would fall even if only one of the failing assets stopped.}}"
 
 #. js-lingui-explicit-id
 msgid "{withinCount} within tolerance"
@@ -6892,8 +6898,8 @@ msgstr "If {chosenNames} stops, no primary asset falls through the links shown."
 msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
 msgstr "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
 
-msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {whicheverCount} whichever of them fails."
-msgstr "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {whicheverCount} whichever of them fails."
+msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
+msgstr "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
 
 msgid "If it stops"
 msgstr "If it stops"
