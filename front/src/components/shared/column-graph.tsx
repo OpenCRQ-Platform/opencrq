@@ -22,7 +22,7 @@ import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
-import { anyPointOutOfSight, frameBoxes } from './column-graph-framing';
+import { anyPointOutOfSight, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -128,6 +128,11 @@ const FIRST_FRAME_SPACING_PASSES = 200;
 const FIT_FRAMES = 90;
 /** Screen pixels between the outermost name and the room the fit leaves the drawing. */
 const FIT_MARGIN = 16;
+/** Graph units a node may move in one frame and still count as at rest, held for `SETTLED_QUIET_FRAMES` frames in a row. */
+const SETTLED_MOVE = 0.4;
+const SETTLED_QUIET_FRAMES = 8;
+/** Enough frames for the engine's cooldown to run out, so a drawing that never rests is still framed. */
+const SETTLE_FRAMES = 420;
 /** A short chain would otherwise be fitted to fill the card, blowing every glyph up. */
 const MAX_FIT_ZOOM = 1.2;
 const ZOOM_STEP = 1.35;
@@ -557,24 +562,26 @@ type CanvasHit<N extends ColumnGraphNode, L extends ColumnGraphLink> = { kind: '
 interface KeptView {
   zoom: number,
   centre: Point,
+  /** The digest of the nodes drawn when the view was made, which only that drawing is shown it again for. */
+  nodes: string,
 }
 
 const KEPT_VIEW_PREFIX = 'graph-view:';
 
 /** In the browser's storage, so the reader finds the view they made on their return to the graph. */
-const readKeptView = (key: string): KeptView | undefined => {
+const readKeptView = (key: string, nodesDigest: string): KeptView | undefined => {
   try {
     const stored = localStorage.getItem(KEPT_VIEW_PREFIX + key);
     const parsed: unknown = stored === null ? null : JSON.parse(stored);
-    if (typeof parsed !== 'object' || parsed === null || !('zoom' in parsed) || !('centre' in parsed)) {
+    if (typeof parsed !== 'object' || parsed === null || !('zoom' in parsed) || !('centre' in parsed) || !('nodes' in parsed)) {
       return undefined;
     }
-    const { zoom, centre } = parsed;
-    if (typeof zoom !== 'number' || typeof centre !== 'object' || centre === null || !('x' in centre) || !('y' in centre)) {
+    const { zoom, centre, nodes } = parsed;
+    if (typeof zoom !== 'number' || typeof nodes !== 'string' || typeof centre !== 'object' || centre === null || !('x' in centre) || !('y' in centre)) {
       return undefined;
     }
     const { x, y } = centre;
-    return typeof x === 'number' && typeof y === 'number' ? { zoom, centre: { x, y } } : undefined;
+    return typeof x === 'number' && typeof y === 'number' && keptViewApplies(nodes, nodesDigest) ? { zoom, centre: { x, y }, nodes } : undefined;
   } catch {
     return undefined;
   }
@@ -1119,10 +1126,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * Raised by a zoom or a pan of the reader's own and lowered by a fit, unlike `zoomedByHandRef`,
    * which a click and the framing of a node raise too.
    */
-  const viewByHandRef = useRef(viewKey !== undefined && readKeptView(viewKey) !== undefined);
+  const nodesDigest = nodeSetDigest(nodes.map((node) => node.id));
+  const viewByHandRef = useRef(viewKey !== undefined && readKeptView(viewKey, nodesDigest) !== undefined);
   /** Where a press that may become a pan started; `null` for a press on a node a free layout drags instead. */
   const pressRef = useRef<Point | null>(null);
-  const restoredViewRef = useRef(viewKey === undefined ? undefined : readKeptView(viewKey));
+  const restoredViewRef = useRef(viewKey === undefined ? undefined : readKeptView(viewKey, nodesDigest));
   const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
   /**
    * Raised by any press, wheel or key of the reader's on the canvas, and lowered by each framing that
@@ -1155,12 +1163,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const panels = panelsOver(container);
       const boxes = graphData.nodes.map((node): Box => {
         const { x, y } = at?.get(node.id) ?? { x: node.x ?? 0, y: node.y ?? 0 };
-        const box = nodeBox?.(node);
-        const reach = nodeReach(node);
         // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-        return box === undefined
-          ? { x, y: y + CAPTION_ALLOWANCE / 2, halfWidth: Math.max(reach, MAX_LABEL_WIDTH / 2), halfHeight: reach + CAPTION_ALLOWANCE / 2 }
-          : { x, y, ...box };
+        return fitBoxOf({ x, y }, nodeReach(node), nodeBox?.(node), MAX_LABEL_WIDTH, CAPTION_ALLOWANCE);
       });
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
@@ -1370,7 +1374,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }
         }
         if (framed !== null && !framingStoppedRef.current) {
-          applyFrame(graph, { zoom: mix(view.zoom, framed.zoom, eased), x: mix(view.x, framed.x, eased), y: mix(view.y, framed.y, eased) }, 0);
+          // The canvas may have been resized since the frame was worked out: the last step frames the drawing at rest.
+          const landing = progress < 1 ? framed : frameRef.current() ?? framed;
+          applyFrame(graph, { zoom: mix(view.zoom, landing.zoom, eased), x: mix(view.x, landing.x, eased), y: mix(view.y, landing.y, eased) }, 0);
         } else {
           repaint(graph);
         }
@@ -1512,8 +1518,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graph.centerAt(centre.x + (rightInset ?? 0) / (2 * zoom), centre.y, zoomMs);
   }, [framedKey, graphData, rightInset, lowestZoom, zoomMs]);
 
-  const fitWhole = (graph: GraphHandle<N, L>, ms: number): void => {
-    closeCard();
+  const frameWhole = (graph: GraphHandle<N, L>, ms: number): void => {
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
@@ -1523,40 +1528,62 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
+  const fitWhole = (graph: GraphHandle<N, L>, ms: number): void => {
+    closeCard();
+    frameWhole(graph, ms);
+  };
+
   /**
-   * A saved arrangement can pin a node where this window cannot show it: beyond the canvas, or under
-   * the controls or a panel. The view then frames the whole drawing once, as Recentre does, unless the
-   * reader has moved it already. The saved places are left as they are.
+   * Once the drawing stands still, the view frames the whole of it, as Recentre does, if a node is
+   * cropped or under a control or a panel, unless the reader has moved the view already. The first
+   * frame comes before a late arrangement or a resize has settled the nodes, and a saved arrangement
+   * can pin a node where this window cannot show it. The saved places are left as they are.
    */
   const arrangementKey = arrangement?.key;
-  const checkedArrangementRef = useRef<string | undefined>(undefined);
-  const frameUnseenPinnedRef = useRef<() => void>(() => undefined);
+  const drawingKey = arrangementKey ?? viewKey ?? '';
+  const checkedDrawingRef = useRef<string | undefined>(undefined);
+  const frameUnseenRef = useRef<() => void>(() => undefined);
   useEffect(() => {
-    frameUnseenPinnedRef.current = () => {
+    frameUnseenRef.current = () => {
       const graph = graphRef.current;
       const container = containerRef.current;
       if (graph === undefined || container === null) {
         return;
       }
-      checkedArrangementRef.current = arrangementKey;
-      if (zoomedByHandRef.current) {
+      checkedDrawingRef.current = drawingKey;
+      if (zoomedByHandRef.current || framingStoppedRef.current) {
         return;
       }
-      const pinned = graphData.nodes
-        .filter((node) => heldIdsRef.current.has(node.id))
-        .map((node) => graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0));
-      if (anyPointOutOfSight(pinned, size, panelsOver(container), FOLLOW_MARGIN)) {
-        fitWhole(graph, zoomMs);
+      const onCanvas = (node: PlacedNode<N>): Point => graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
+      const panels = panelsOver(container);
+      const pinned = graphData.nodes.filter((node) => heldIdsRef.current.has(node.id)).map(onCanvas);
+      if (anyPointOutOfSight(pinned, size, panels, FOLLOW_MARGIN) || anyPointOutOfSight(graphData.nodes.map(onCanvas), size, panels, FIT_MARGIN)) {
+        frameWhole(graph, zoomMs);
       }
     };
   });
   useEffect(() => {
-    if (!isRevealed || !isArranged || arrangementKey === undefined || checkedArrangementRef.current === arrangementKey) {
+    if (!isRevealed || awaitingArrangement || checkedDrawingRef.current === drawingKey) {
       return undefined;
     }
-    const frame = requestAnimationFrame(() => frameUnseenPinnedRef.current());
+    let frame = 0;
+    let quietFrames = 0;
+    let framesLeft = SETTLE_FRAMES;
+    let before = graphData.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0 }));
+    const watch = (): void => {
+      const after = graphData.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0 }));
+      quietFrames = largestMove(before, after) < SETTLED_MOVE ? quietFrames + 1 : 0;
+      before = after;
+      framesLeft -= 1;
+      if (quietFrames >= SETTLED_QUIET_FRAMES || framesLeft === 0) {
+        frameUnseenRef.current();
+        return;
+      }
+      frame = requestAnimationFrame(watch);
+    };
+    frame = requestAnimationFrame(watch);
     return () => cancelAnimationFrame(frame);
-  }, [isRevealed, isArranged, arrangementKey, size]);
+  }, [isRevealed, awaitingArrangement, drawingKey, graphData, size]);
 
   /** An inset gone hands back the canvas its framing packed the drawing short of, unless the reader made a view of their own since. */
   const insetRef = useRef(rightInset ?? 0);
@@ -1578,7 +1605,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (viewKey === undefined) {
       return;
     }
-    writeKeptView(viewKey, zoomedByHandRef.current ? { zoom: view.k, centre: { x: view.x, y: view.y } } : undefined);
+    writeKeptView(viewKey, zoomedByHandRef.current
+      ? { zoom: view.k, centre: { x: view.x, y: view.y }, nodes: nodeSetDigest(graphData.nodes.map((node) => node.id)) }
+      : undefined);
   };
 
   /**
