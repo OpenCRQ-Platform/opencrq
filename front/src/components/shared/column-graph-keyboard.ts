@@ -127,3 +127,14 @@ export const toolbarIndexAfter = (key: string, index: number, count: number): nu
       return null;
   }
 };
+
+/**
+ * The control holding the one tab stop of a toolbar of `count` controls: the one last used, else the
+ * first. `null` when none is reachable, which leaves the stops as they are rather than clearing them.
+ */
+export const toolbarTabStop = (activeIndex: number, count: number): number | null => {
+  if (count === 0) {
+    return null;
+  }
+  return activeIndex >= 0 && activeIndex < count ? activeIndex : 0;
+};

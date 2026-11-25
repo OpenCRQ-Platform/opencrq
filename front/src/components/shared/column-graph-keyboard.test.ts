@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { listIndexAfter, shortcutKeys, shortcutOf, toolbarIndexAfter } from './column-graph-keyboard';
+import { listIndexAfter, shortcutKeys, shortcutOf, toolbarIndexAfter, toolbarTabStop } from './column-graph-keyboard';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -74,5 +74,21 @@ describe('toolbarIndexAfter', () => {
     expect(toolbarIndexAfter('ArrowLeft', 0, 3)).toBe(2);
     expect(toolbarIndexAfter('End', 0, 3)).toBe(2);
     expect(toolbarIndexAfter('a', 0, 3)).toBeNull();
+  });
+});
+
+describe('toolbarTabStop', () => {
+  it('keeps the control last used', () => {
+    expect(toolbarTabStop(2, 4)).toBe(2);
+  });
+
+  it('falls back to the first when the control last used is gone or never was', () => {
+    expect(toolbarTabStop(-1, 4)).toBe(0);
+    expect(toolbarTabStop(4, 4)).toBe(0);
+  });
+
+  it('leaves the stops alone when no control is reachable', () => {
+    expect(toolbarTabStop(0, 0)).toBeNull();
+    expect(toolbarTabStop(-1, 0)).toBeNull();
   });
 });

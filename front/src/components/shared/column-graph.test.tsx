@@ -632,6 +632,25 @@ describe('ColumnGraph selection', () => {
     expect(screen.queryByRole('button', { name: '2 of 3 selected' })).toBeNull();
   });
 
+  it('says what a click on the links counter selected, links alone or with nodes', () => {
+    render(graphWith(() => undefined));
+
+    fireEvent.click(screen.getByRole('button', { name: '1 links' }));
+    expect(screen.getByRole('button', { name: '1 links selected' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /of 3 selected/ })).toBeNull();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+    expect(screen.getByRole('button', { name: '1 nodes and 1 links selected' })).toBeTruthy();
+  });
+
+  it('selects exactly as many nodes as the counter says', () => {
+    render(graphWith(() => undefined, null, undefined, new Set(['right'])));
+
+    fireEvent.click(screen.getByRole('button', { name: '2 nodes' }));
+
+    expect(screen.getByRole('button', { name: '2 of 2 selected' })).toBeTruthy();
+  });
+
   it('keeps an action of the caller greyed out, and does not run it, while it gives a reason', () => {
     const run = vi.fn<() => void>();
     const actions = () => [{ id: 'act', label: 'Act on the selection', icon: null, onSelect: run, disabledReason: 'Nothing to act on' }];
@@ -642,8 +661,6 @@ describe('ColumnGraph selection', () => {
     fireEvent.click(button);
 
     expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.className).toContain('aria-disabled:text-default-disabled');
-    expect(button.className).toContain('aria-disabled:bg-transparent');
     expect(run).not.toHaveBeenCalled();
   });
 

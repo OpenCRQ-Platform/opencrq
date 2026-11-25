@@ -11,8 +11,8 @@ export interface ToolbarCandidate {
   group: string,
   /** Higher stays in the toolbar longer. Zero or less always goes to "More actions". */
   priority: number,
-  /** A toggle in effect keeps its place before the others: it is turned off where it was turned on. */
-  pressed?: boolean,
+  /** Never goes to "More actions", whatever the room: it is paid for before anything else. */
+  pinned?: boolean,
 }
 
 export interface ToolbarMetrics {
@@ -47,13 +47,13 @@ const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, me
   let used = 0;
   candidates
     .map((candidate, index) => ({ candidate, index }))
-    .filter(({ candidate }) => candidate.priority > 0)
-    .sort((a, b) => Number(b.candidate.pressed === true) - Number(a.candidate.pressed === true)
+    .filter(({ candidate }) => candidate.priority > 0 || candidate.pinned === true)
+    .sort((a, b) => Number(b.candidate.pinned === true) - Number(a.candidate.pinned === true)
       || b.candidate.priority - a.candidate.priority
       || a.index - b.index)
     .forEach(({ candidate }) => {
       const cost = metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
-      if (used + cost > room) {
+      if (candidate.pinned !== true && used + cost > room) {
         return;
       }
       used += cost;
@@ -64,10 +64,11 @@ const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, me
 };
 
 /**
- * Which actions stay in the toolbar within `room`, the toggles in effect first then the most
- * important, each costing a button and, for the first of its group, a divider. Whatever is left out,
- * and every action of priority zero, goes to "More actions", whose own button is paid for as soon
- * as it exists. An unmeasured toolbar (`room` not finite) keeps every action that is not rare.
+ * Which actions stay in the toolbar within `room`, the pinned ones first then the most important,
+ * each costing a button and, for the first of its group, a divider. What an action is doing, a toggle
+ * being on say, never changes the plan: the same width and the same actions give the same toolbar.
+ * Whatever is left out, and every action of priority zero, goes to "More actions", whose own button
+ * is paid for as soon as it exists. An unmeasured toolbar (`room` not finite) keeps every action that is not rare.
  */
 export const planToolbarOverflow = (
   candidates: ReadonlyArray<ToolbarCandidate>,
@@ -79,7 +80,7 @@ export const planToolbarOverflow = (
     overflowed: candidates.filter((candidate) => !shown.has(candidate.id)).map((candidate) => candidate.id),
   });
   if (!Number.isFinite(room)) {
-    return split(new Set(candidates.filter((candidate) => candidate.priority > 0).map((candidate) => candidate.id)));
+    return split(new Set(candidates.filter((candidate) => candidate.priority > 0 || candidate.pinned === true).map((candidate) => candidate.id)));
   }
   const everything = fitWithin(candidates, room, metrics);
   const plan = split(everything);

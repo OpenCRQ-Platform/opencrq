@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
 import { Paper, Spinner } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
@@ -14,7 +14,7 @@ import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
-import type { ColumnGraphViews } from '../../../components/shared/column-graph-toolbar';
+import type { ColumnGraphToolbarSlots, ColumnGraphViews } from '../../../components/shared/column-graph-toolbar';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
@@ -204,7 +204,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       setFailingIds([]);
     }
   };
-  const toolbar = { views: views ?? dependencyGraphViews(layout, setLayout) };
+  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = { views: views ?? dependencyGraphViews(layout, setLayout) };
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
@@ -275,6 +275,16 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const criteria = criterionCounts(requirements ?? []);
 
   const neighbourCount = model.nodes.filter((node) => node.outsideFilters).length;
+  const requirementCount = model.requirements.length;
+  const brokenCount = model.requirements.filter((node) => node.broken).length;
+  const counters = !isLoaded
+    ? []
+    : [
+      { id: 'neighbours', count: neighbourCount, label: plural(neighbourCount, { one: '# neighbour outside the filters', other: '# neighbours outside the filters' }) },
+      { id: 'requirements', count: requirementsLayer ? requirementCount : 0, label: plural(requirementCount, { one: '# requirement', other: '# requirements' }) },
+      { id: 'broken', count: requirementsLayer ? brokenCount : 0, label: plural(brokenCount, { one: '# broken', other: '# broken' }) },
+      { id: 'unlinked', count: model.unlinkedCount, label: plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' }) },
+    ].filter((counter) => counter.count > 0);
 
   const selectedNode = selection?.kind === 'node' ? model.nodes.find((node) => node.id === selection.id) : undefined;
   const selectedEdge = selection?.kind === 'edge' ? model.edges.find((edge) => edge.id === selection.id) : undefined;
@@ -510,7 +520,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          toolbar={toolbar}
+          toolbar={{ ...toolbar, counters }}
           imageCaption={() => primaryAssetGraphImageCaption(model, {
             requirementName: focusRequirementId === undefined ? undefined : requirements?.[0]?.name,
             filters: [

@@ -23,7 +23,7 @@ import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
-import { anyPointOutOfSight, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { anyPointOutOfSight, clearAreaOf, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -1167,6 +1167,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
+  /** The graph point to centre the view on so that `point` reads in the middle of what the panels leave clear. */
+  const centreClearOf = (point: Point, zoom: number): Point => {
+    const container = containerRef.current;
+    const area = clearAreaOf(size, container === null ? [] : panelsOver(container));
+    return {
+      x: point.x - ((area.left + area.right) / 2 - size.width / 2) / zoom,
+      y: point.y - ((area.top + area.bottom) / 2 - size.height / 2) / zoom,
+    };
+  };
+  /** Read by the framing effect, which must not run again for every panel measure the render closes over. */
+  const clearRef = useRef({ panels: panelsOver, centre: centreClearOf });
+  useEffect(() => {
+    clearRef.current = { panels: panelsOver, centre: centreClearOf };
+  });
   useEffect(() => {
     frameRef.current = (at) => {
       const container = containerRef.current;
@@ -1511,12 +1525,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const right = Math.max(...framed.map((node) => node.x ?? 0)) + reach;
     const top = Math.min(...framed.map((node) => node.y ?? 0)) - reach;
     const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + reach + CAPTION_ALLOWANCE;
-    const areaWidth = container.clientWidth - (rightInset ?? 0) - FOLLOW_MARGIN * 2;
-    const areaHeight = container.clientHeight - FOLLOW_MARGIN * 2;
+    const clear = clearAreaOf({ width: container.clientWidth, height: container.clientHeight }, clearRef.current.panels(container));
+    const areaWidth = clear.right - clear.left - FOLLOW_MARGIN * 2;
+    const areaHeight = clear.bottom - clear.top - FOLLOW_MARGIN * 2;
     const topLeft = graph.graph2ScreenCoords(left, top);
     const bottomRight = graph.graph2ScreenCoords(right, bottom);
-    const inView = topLeft.x >= FOLLOW_MARGIN && bottomRight.x <= FOLLOW_MARGIN + areaWidth
-      && topLeft.y >= FOLLOW_MARGIN && bottomRight.y <= FOLLOW_MARGIN + areaHeight;
+    const inView = topLeft.x >= clear.left + FOLLOW_MARGIN && bottomRight.x <= clear.left + FOLLOW_MARGIN + areaWidth
+      && topLeft.y >= clear.top + FOLLOW_MARGIN && bottomRight.y <= clear.top + FOLLOW_MARGIN + areaHeight;
     if (inView || areaWidth <= 0 || areaHeight <= 0) {
       return;
     }
@@ -1527,8 +1542,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const centre = fits ? { x: (left + right) / 2, y: (top + bottom) / 2 } : { x: first.x ?? 0, y: first.y ?? 0 };
     zoomedByHandRef.current = true;
     restoredViewRef.current = undefined;
+    const target = clearRef.current.centre(centre, zoom);
     graph.zoom(zoom, zoomMs);
-    graph.centerAt(centre.x + (rightInset ?? 0) / (2 * zoom), centre.y, zoomMs);
+    graph.centerAt(target.x, target.y, zoomMs);
   }, [framedKey, graphData, rightInset, lowestZoom, zoomMs]);
 
   const frameWhole = (graph: GraphHandle<N, L>, ms: number): void => {
@@ -2304,11 +2320,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    graph.centerAt(markedNode.x ?? 0, markedNode.y ?? 0, zoomMs);
-    graph.zoom(clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom), zoomMs);
+    const zoom = clampZoom(Math.max(graph.zoom(), LOCATE_ZOOM), lowestZoom);
+    const centre = centreClearOf({ x: markedNode.x ?? 0, y: markedNode.y ?? 0 }, zoom);
+    graph.centerAt(centre.x, centre.y, zoomMs);
+    graph.zoom(zoom, zoomMs);
   };
 
-  const pickableIds = (): Array<string> => graphData.nodes.filter((node) => isPickable(node)).map((node) => node.id);
+  /** What "select all", its counter and the inverse agree on: faded nodes are out of the pointer's reach, so out of every selection. */
+  const pickableIds = (): Array<string> => graphData.nodes.filter((node) => isPickable(node) && !isFaded(node.id)).map((node) => node.id);
+  const selectableLinkIds = (): Array<string> => graphData.links.filter((placed) => !isFaded(placed.id)).map((placed) => placed.id);
 
   const endIdOf = (end: string | PlacedNode<N>): string => (typeof end === 'string' ? end : end.id);
 
@@ -2330,7 +2350,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const types = ((): Array<SelectionType> => {
     const counted = new Map<string, SelectionType>();
     for (const node of graphData.nodes) {
-      const type = isPickable(node) ? typeOf(node) : null;
+      const type = isPickable(node) && !isFaded(node.id) ? typeOf(node) : null;
       if (type !== null) {
         counted.set(type.id, { ...type, count: (counted.get(type.id)?.count ?? 0) + 1 });
       }
@@ -2339,13 +2359,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   })();
 
   const selectType = (typeId: string): void =>
-    pick(withNodes(EMPTY_SELECTION, graphData.nodes.filter((node) => isPickable(node) && typeOf(node)?.id === typeId).map((node) => node.id), false));
+    pick(withNodes(EMPTY_SELECTION, graphData.nodes.filter((node) => isPickable(node) && !isFaded(node.id) && typeOf(node)?.id === typeId).map((node) => node.id), false));
 
   const selectAll = (): void => pick(withNodes(EMPTY_SELECTION, pickableIds(), false));
 
   const selectAllLinks = (): void => pick({
     nodeIds: new Set(),
-    linkIds: new Set(graphData.links.filter((placed) => !isFaded(placed.id)).map((placed) => placed.id)),
+    linkIds: new Set(selectableLinkIds()),
   });
 
   const invertSelection = (): void => pick(withNodes(EMPTY_SELECTION, invertedNodes(pickableIds(), drawnPicked.nodeIds), false));
@@ -2401,16 +2421,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const right = Math.max(...framed.map((node) => node.x ?? 0)) + FRAME_REACH;
     const top = Math.min(...framed.map((node) => node.y ?? 0)) - FRAME_REACH;
     const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + FRAME_REACH + CAPTION_ALLOWANCE;
+    const container = containerRef.current;
+    const clear = clearAreaOf(size, container === null ? [] : panelsOver(container));
     const zoom = clampZoom(Math.min(
       MAX_SELECTION_ZOOM,
-      (size.width - (rightInset ?? 0) - FIT_MARGIN * 2) / Math.max(1, right - left),
-      (size.height - FIT_MARGIN * 2) / Math.max(1, bottom - top),
+      (clear.right - clear.left - FIT_MARGIN * 2) / Math.max(1, right - left),
+      (clear.bottom - clear.top - FIT_MARGIN * 2) / Math.max(1, bottom - top),
     ), lowestZoom);
+    const target = centreClearOf({ x: (left + right) / 2, y: (top + bottom) / 2 }, zoom);
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
     graph.zoom(zoom, zoomMs);
-    graph.centerAt((left + right) / 2 + (rightInset ?? 0) / (2 * zoom), (top + bottom) / 2, zoomMs);
+    graph.centerAt(target.x, target.y, zoomMs);
   };
 
   const paintPicked = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
@@ -2545,7 +2568,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     zoomedByHandRef.current = true;
     viewByHandRef.current = true;
     restoredViewRef.current = undefined;
-    graph.centerAt((target.x ?? 0) + (rightInset ?? 0) / (2 * zoom), target.y ?? 0, zoomMs);
+    const centre = centreClearOf({ x: target.x ?? 0, y: target.y ?? 0 }, zoom);
+    graph.centerAt(centre.x, centre.y, zoomMs);
     graph.zoom(zoom, zoomMs);
     return true;
   };
@@ -2788,8 +2812,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ? t`This link closes a loop.`
     : t`From ${hintSource} to ${hintTarget}: this link closes a loop.`;
 
-  const shownNodeCount = nodes.filter((node) => !isFaded(node.id)).length;
-  const shownLinkCount = links.filter((link) => !isFaded(link.id)).length;
+  const shownNodeCount = pickableIds().length;
+  const shownLinkCount = selectableLinkIds().length;
 
   const menuTarget = openMenu?.target;
   const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
@@ -2998,6 +3022,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       id: `view:${choice.value}`,
       group: 'layout',
       priority: 95,
+      pinned: true,
       label: choice.label,
       icon: choice.icon,
       pressed: choice.value === toolbar?.views?.value,
@@ -3028,6 +3053,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(selection === undefined
       ? []
       : [
+        ...(hasPicked
+          ? selectionActions.map((action): ToolbarAction => ({
+            id: `selection:${action.id}`,
+            group: 'selection',
+            priority: 110,
+            label: action.label,
+            icon: action.icon,
+            disabledReason: action.disabledReason,
+            onSelect: () => runSelectionAction(action.id),
+          }))
+          : []),
         {
           id: 'box',
           group: 'selection' as const,
@@ -3086,6 +3122,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     { id: 'list', group: 'help', priority: 20, label: t`Move through the elements with the arrows`, icon: <ArrowDownUp className="size-4" aria-hidden />, onSelect: () => enterList(false) },
     { id: 'shortcuts', group: 'help', priority: 30, label: t`Keyboard shortcuts`, shortcut: 'help', icon: <Keyboard className="size-4" aria-hidden />, onSelect: openShortcuts },
   ];
+  const pickedLinkCount = drawnPicked.linkIds.size;
+  const selectedText = ((): string => {
+    if (selection === undefined) {
+      return '';
+    }
+    if (pickedLinkCount === 0) {
+      return selection.labels.selected(pickedCount, shownNodeCount);
+    }
+    const linksText = selection.labels.links(pickedLinkCount);
+    if (pickedCount === 0) {
+      return t`${linksText} selected`;
+    }
+    const nodesText = selection.labels.nodes(pickedCount);
+    return t`${nodesText} and ${linksText} selected`;
+  })();
   const toolbarLeading = selection === undefined && !drawsLinksByHand
     ? null
     : (
@@ -3100,28 +3151,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               <Button priority="tertiary" size="sm" onClick={selectAllLinks}>{selection.labels.links(shownLinkCount)}</Button>
             </ToolHint>
             {hasPicked && (
-              <>
-                <ToolHint label={t`Frame the selection`} shortcut="fitSelection">
-                  <Button priority="tertiary" size="sm" onClick={frameSelection}>
-                    {selection.labels.selected(drawnPicked.nodeIds.size, shownNodeCount)}
-                  </Button>
-                </ToolHint>
-                {selectionActions.map((action) => (
-                  <ToolHint key={action.id} label={action.label} reason={action.disabledReason}>
-                    <Button
-                      priority="tertiary"
-                      size="sm"
-                      startIcon={action.icon}
-                      /* Button paints only native `disabled`, which would drop the tab stop and the hint: these are its tertiary disabled classes under aria-disabled. */
-                      className="shrink-0 aria-disabled:bg-transparent aria-disabled:text-default-disabled"
-                      aria-disabled={action.disabledReason !== undefined}
-                      onClick={() => runSelectionAction(action.id)}
-                    >
-                      {action.label}
-                    </Button>
-                  </ToolHint>
-                ))}
-              </>
+              <ToolHint label={t`Frame the selection`} shortcut="fitSelection">
+                <Button priority="tertiary" size="sm" onClick={frameSelection}>{selectedText}</Button>
+              </ToolHint>
             )}
           </>
         )}
@@ -3359,6 +3391,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         rootRef={toolbarRef}
         actions={toolbarActions}
         leading={toolbarLeading}
+        counters={toolbar?.counters}
         filtersSlot={toolbar?.filters}
         searchSlot={toolbar?.search}
         onPointerEnter={() => {

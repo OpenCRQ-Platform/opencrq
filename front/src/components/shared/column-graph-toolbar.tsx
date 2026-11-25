@@ -31,6 +31,8 @@ export interface ToolbarAction {
   group: ToolbarGroupId,
   /** Higher stays in the toolbar longer when it is short of room. Zero lives in "More actions" only. */
   priority: number,
+  /** Stays in the toolbar whatever the room. */
+  pinned?: boolean,
   label: string,
   icon: ReactNode,
   shortcut?: GraphShortcut,
@@ -57,9 +59,17 @@ export interface ColumnGraphViews<V extends string> {
   onChange: (value: V) => void,
 }
 
+/** A figure of the drawing the card says in words, after the graph's own counters. */
+export interface ToolbarCounter {
+  id: string,
+  label: string,
+}
+
 /** What a card puts in its graph's toolbar. */
 export interface ColumnGraphToolbarSlots<V extends string = string> {
   views?: ColumnGraphViews<V>,
+  /** Dropped one by one, the last first, when the toolbar has no room: they take what the actions leave. */
+  counters?: ReadonlyArray<ToolbarCounter>,
   /** A Filters button, after the icon groups. */
   filters?: ReactNode,
   /** A search field, on the right. */
@@ -193,6 +203,8 @@ interface ColumnGraphToolbarProps {
   actions: ReadonlyArray<ToolbarAction>,
   /** The counters and what acts on the selection: pinned on the left, they give way to the icon groups last. */
   leading: ReactNode,
+  /** Secondary counters, in the room left once the groups are placed. */
+  counters?: ReadonlyArray<ToolbarCounter>,
   /** After the groups, where a Filters button goes. */
   filtersSlot?: ReactNode,
   /** On the right, where a search field goes. */
@@ -207,7 +219,8 @@ interface ColumnGraphToolbarProps {
  * then the actions by group, the slots and a "More actions" menu for what does not fit. One tab
  * stop, the arrows moving between its controls.
  */
-export const ColumnGraphToolbar = ({ actions, leading, filtersSlot, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, filtersSlot, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+  const counters = givenCounters ?? [];
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const [pinnedWidth, setPinnedWidth] = useState(0);
@@ -242,6 +255,7 @@ export const ColumnGraphToolbar = ({ actions, leading, filtersSlot, searchSlot, 
   const labels = groupLabels();
   const shownGroups = TOOLBAR_GROUPS.filter((group) => actions.some((action) => action.group === group && plan.shown.has(action.id)));
   const hasLeading = leading !== null;
+  const hasCounters = counters.length > 0;
 
   return (
     <div
@@ -263,11 +277,21 @@ export const ColumnGraphToolbar = ({ actions, leading, filtersSlot, searchSlot, 
       >
         <TooltipHintProvider>
           {hasLeading && (
-            <div data-toolbar-pinned="" className="flex min-w-0 shrink items-center gap-1 overflow-hidden">{leading}</div>
+            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{leading}</div>
+          )}
+          {hasCounters && (
+            <div className="flex h-6 min-w-0 shrink flex-wrap items-center gap-x-2 overflow-hidden text-content-caption leading-content-caption text-default-secondary">
+              {counters.map((counter) => (
+                <span key={counter.id} className="inline-flex h-6 items-center gap-x-2 whitespace-nowrap">
+                  <span aria-hidden>·</span>
+                  {counter.label}
+                </span>
+              ))}
+            </div>
           )}
           {shownGroups.map((group, index) => (
             <Fragment key={group}>
-              {(index > 0 || hasLeading) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
+              {(index > 0 || hasLeading || hasCounters) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
               <div role="group" aria-label={labels[group]} className="flex shrink-0 items-center gap-1">
                 {actions.filter((action) => action.group === group && plan.shown.has(action.id)).map((action) => (
                   <ToolbarButton key={action.id} action={action} />

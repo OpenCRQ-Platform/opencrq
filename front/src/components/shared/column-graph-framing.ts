@@ -101,6 +101,31 @@ const frameWithin = (boxes: ReadonlyArray<Box>, size: { width: number, height: n
   };
 };
 
+/** Each way of clearing every panel that shows, a panel no way clears being left out. */
+const clearancesCombinations = (size: { width: number, height: number }, panels: ReadonlyArray<ScreenRect>, padding: number): Array<Insets> => {
+  const leavesRoom = (insets: Insets): boolean =>
+    size.width - insets.left - insets.right - padding * 2 > 0 && size.height - insets.top - insets.bottom - padding * 2 > 0;
+  const shown = panels.filter((panel) => panel.right > panel.left && panel.bottom > panel.top
+    && panel.right > 0 && panel.bottom > 0 && panel.left < size.width && panel.top < size.height);
+  return shown.reduce<Array<Insets>>((all, panel) => {
+    const cleared = all.flatMap((insets) => clearancesOf(panel, size).map((clearance) => merge(insets, clearance))).filter(leavesRoom);
+    return cleared.length > 0 ? cleared : all;
+  }, [NO_INSETS]);
+};
+
+/**
+ * The part of the canvas left clear of the panels laid over it, as the way of clearing them that
+ * leaves the most room: where a view meant to be seen is centred.
+ */
+export const clearAreaOf = (size: { width: number, height: number }, panels: ReadonlyArray<ScreenRect>): ScreenRect => {
+  const best = clearancesCombinations(size, panels, 0)
+    .reduce((current, insets) => {
+      const area = (size.width - insets.left - insets.right) * (size.height - insets.top - insets.bottom);
+      return area > current.area ? { insets, area } : current;
+    }, { insets: NO_INSETS, area: Number.NEGATIVE_INFINITY }).insets;
+  return { left: best.left, top: best.top, right: size.width - best.right, bottom: size.height - best.bottom };
+};
+
 /**
  * The largest zoom, and its centre, that shows every box whole clear of the panels laid over the
  * canvas. Each panel is cleared either beside it or above or below it, and the combination giving the
@@ -117,14 +142,7 @@ export const frameBoxes = (
   if (boxes.length === 0) {
     return null;
   }
-  const leavesRoom = (insets: Insets): boolean =>
-    size.width - insets.left - insets.right - options.padding * 2 > 0 && size.height - insets.top - insets.bottom - options.padding * 2 > 0;
-  const shown = panels.filter((panel) => panel.right > panel.left && panel.bottom > panel.top
-    && panel.right > 0 && panel.bottom > 0 && panel.left < size.width && panel.top < size.height);
-  const combinations = shown.reduce<Array<Insets>>((all, panel) => {
-    const cleared = all.flatMap((insets) => clearancesOf(panel, size).map((clearance) => merge(insets, clearance))).filter(leavesRoom);
-    return cleared.length > 0 ? cleared : all;
-  }, [NO_INSETS]);
+  const combinations = clearancesCombinations(size, panels, options.padding);
   return combinations
     .map((insets) => frameWithin(boxes, size, insets, options))
     .reduce((best, frame) => (frame.zoom > best.zoom ? frame : best));

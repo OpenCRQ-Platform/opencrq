@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Frame } from './column-graph-framing';
-import { anyPointOutOfSight, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { anyPointOutOfSight, clearAreaOf, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 
 const SIZE = { width: 800, height: 400 };
 const OPTIONS = { padding: 10, minZoom: 0.1, maxZoom: 2, boxScale: (zoom: number) => zoom };
@@ -142,5 +142,25 @@ describe('largestMove', () => {
   it('is zero for points that did not move, or none', () => {
     expect(largestMove([{ x: 1, y: 1 }], [{ x: 1, y: 1 }])).toBe(0);
     expect(largestMove([], [])).toBe(0);
+  });
+});
+
+describe('clearAreaOf', () => {
+  it('is the whole canvas with nothing over it', () => {
+    expect(clearAreaOf(SIZE, [])).toEqual({ left: 0, top: 0, right: 800, bottom: 400 });
+  });
+
+  it('keeps the side of a tall panel that leaves the most room', () => {
+    const panel = { left: 560, top: 0, right: 800, bottom: 400 };
+    const area = clearAreaOf(SIZE, [panel]);
+    expect(area.left).toBe(0);
+    expect(area.right).toBeLessThanOrEqual(552);
+  });
+
+  it('clears a low panel from above', () => {
+    const area = clearAreaOf(SIZE, [{ left: 0, top: 300, right: 800, bottom: 400 }]);
+    expect(area.bottom).toBeLessThanOrEqual(292);
+    expect(area.left).toBe(0);
+    expect(area.right).toBe(800);
   });
 });

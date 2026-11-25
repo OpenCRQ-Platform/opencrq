@@ -4,7 +4,7 @@ import { planToolbarOverflow } from './column-graph-toolbar-utils';
 
 const METRICS: ToolbarMetrics = { action: 40, divider: 20, more: 40 };
 
-const candidate = (id: string, group: string, priority: number, pressed?: boolean): ToolbarCandidate => ({ id, group, priority, pressed });
+const candidate = (id: string, group: string, priority: number, pinned?: boolean): ToolbarCandidate => ({ id, group, priority, pinned });
 
 const CANDIDATES = [
   candidate('zoom-in', 'view', 90),
@@ -40,13 +40,25 @@ describe('planToolbarOverflow', () => {
     expect(spent).toBeLessThanOrEqual(Math.max(room, 40));
   });
 
-  it('keeps a toggle that is on before more important actions', () => {
-    const plan = planToolbarOverflow([
-      candidate('zoom-in', 'view', 90),
-      candidate('lasso', 'selection', 10, true),
-    ], 1 * 40 + 20 + 40, METRICS);
-    expect([...plan.shown]).toEqual(['lasso']);
-    expect(plan.overflowed).toEqual(['zoom-in']);
+  it('keeps the same actions whichever toggles are on', () => {
+    const toggles = (on: boolean): Array<ToolbarCandidate & { pressed: boolean }> => [
+      { ...candidate('zoom-in', 'view', 90), pressed: false },
+      { ...candidate('lasso', 'selection', 10), pressed: on },
+      { ...candidate('columns', 'layout', 60), pressed: on },
+    ];
+    const room = 2 * 40 + 2 * 20 + 40;
+    expect(planToolbarOverflow(toggles(true), room, METRICS)).toEqual(planToolbarOverflow(toggles(false), room, METRICS));
+  });
+
+  it('keeps a pinned action before more important ones, and even with no room', () => {
+    const candidates = [candidate('zoom-in', 'view', 90), candidate('mode', 'layout', 95, true)];
+    expect([...planToolbarOverflow(candidates, 40 + 20 + 40, METRICS).shown]).toEqual(['mode']);
+    expect([...planToolbarOverflow(candidates, 10, METRICS).shown]).toEqual(['mode']);
+  });
+
+  it('keeps a pinned action of priority zero', () => {
+    const plan = planToolbarOverflow([candidate('mode', 'layout', 0, true)], 100, METRICS);
+    expect([...plan.shown]).toEqual(['mode']);
   });
 
   it('sends an action of priority zero to More actions however much room there is', () => {
