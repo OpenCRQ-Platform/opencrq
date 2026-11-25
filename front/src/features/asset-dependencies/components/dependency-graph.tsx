@@ -160,6 +160,8 @@ interface DependencyGraphProps {
   grammar?: GraphGrammar,
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: DependencyGraphNode) => Array<ColumnGraphNodeAction>,
+  /** What a link's context menu offers past showing its details. */
+  linkActions?: (edge: DrawnEdge) => Array<ColumnGraphNodeAction>,
   /** The nodes the group nodes of `model` stand for, which a group's card names. */
   groupedNodes?: ReadonlyArray<DependencyGraphNode>,
   /** The nodes and drawn edges a filter leaves out, drawn faded where they are rather than removed. */
@@ -440,6 +442,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   markedNodeId,
   grammar,
   nodeActions,
+  linkActions,
   groupedNodes,
   fadedIds,
   hiddenCounts,
@@ -1054,6 +1057,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       onLinkClick={activateEdge}
       nodeCard={nodeCard}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
+      linkMenu={linkActions}
       followedNodeId={selectedId}
       selection={{
         current: selectedEdge === undefined ? (selectedId === null ? null : { kind: 'node', id: selectedId }) : { kind: 'link', id: selectedEdge.id },

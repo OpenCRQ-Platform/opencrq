@@ -240,7 +240,8 @@ export type DependencyWrite =
   | { kind: 'updatePrimary', ids: Array<string>, links: Array<{ id: string, roles: Array<SupportToPrimaryLinkRole> }> }
   | { kind: 'deletePrimary', ids: Array<string>, linkIds: Array<string> }
   | { kind: 'createSupport', ids: Array<string>, links: Array<SupportLinkCreate> }
-  | { kind: 'deleteSupport', ids: Array<string>, linkIds: Array<string> };
+  | { kind: 'deleteSupport', ids: Array<string>, linkIds: Array<string> }
+  | { kind: 'deletePrimaryToPrimary', ids: Array<string>, linkIds: Array<string> };
 
 /** Splits the changes of one kind into requests of as many links as one call takes. */
 const inWrites = <Payload, Write>(
@@ -316,11 +317,25 @@ export const supportLinkWrites = (
 };
 
 /**
+ * The requests that save a list of primary-to-primary links, keyed by link id. They are declared by
+ * drawing them on the graph, so the list only removes.
+ */
+export const primaryToPrimaryLinkWrites = (delta: LinkDelta<unknown>): Array<DependencyWrite> => {
+  const deletes: Array<[string, string]> = [];
+  for (const [key, change] of Object.entries(delta)) {
+    if (change.kind === 'remove') {
+      deletes.push([key, change.linkId]);
+    }
+  }
+  return inWrites(deletes, (ids, linkIds): DependencyWrite => ({ kind: 'deletePrimaryToPrimary', ids, linkIds }));
+};
+
+/**
  * The delta keys of a write's links the server reports, from their link ids: a create names the id
  * it was given for the new link, an update the id of the stored one.
  */
 export const keysOfLinks = (write: DependencyWrite, linkIds: ReadonlyArray<string>): Array<string> => {
-  if (linkIds.length === 0 || write.kind === 'deletePrimary' || write.kind === 'deleteSupport') {
+  if (linkIds.length === 0 || write.kind === 'deletePrimary' || write.kind === 'deleteSupport' || write.kind === 'deletePrimaryToPrimary') {
     return [];
   }
   const reported = new Set(linkIds);

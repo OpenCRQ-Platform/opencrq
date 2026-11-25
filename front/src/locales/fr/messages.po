@@ -1168,6 +1168,9 @@ msgstr "{name} dépend de cet actif par {down}, et cet actif dépend directement
 msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 msgstr "{name} dépend de cet actif par {down}, et cet actif dépend de lui par {up}."
 
+msgid "{name} depends on, and supports, these primary assets…"
+msgstr "{name} dépend de ces actifs primaires et les soutient…"
+
 msgid "{name} depends on…"
 msgstr "{name} dépend de…"
 
@@ -5155,6 +5158,9 @@ msgstr "Supprimer la règle « {pendingName} »"
 msgid "Delete the tag “{name}”"
 msgstr "Supprimer le tag « {name} »"
 
+msgid "Delete this link"
+msgstr "Supprimer ce lien"
+
 msgid "Delete threat"
 msgstr "Supprimer la menace"
 
@@ -8903,6 +8909,9 @@ msgstr "Aucun contrôle déclaré ne prévient cette technique, donc la prévent
 
 msgid "No dependency between primary assets matches the filters."
 msgstr "Aucune dépendance entre actifs primaires ne correspond aux filtres."
+
+msgid "No dependency between primary assets."
+msgstr "Aucune dépendance entre actifs primaires."
 
 msgid "No dependency is declared between the primary assets of this risk scope."
 msgstr "Aucune dépendance n'est déclarée entre les actifs primaires de ce périmètre de risque."
@@ -13343,6 +13352,10 @@ msgstr "Bien support mis à jour avec succès."
 msgid "Supporting assets"
 msgstr "Actifs support"
 
+#. js-lingui-explicit-id
+msgid "Supporting assets · {count}"
+msgstr "Actifs support · {count}"
+
 msgid "supports"
 msgstr "supporte"
 
@@ -15420,6 +15433,9 @@ msgstr "Non scorée"
 
 msgid "Unscored: {unscored}"
 msgstr "Non scorées : {unscored}"
+
+msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
+msgstr "Décochez une dépendance pour la retirer. Une nouvelle se déclare en la dessinant sur le graphe."
 
 msgid "Update"
 msgstr "Modifier"

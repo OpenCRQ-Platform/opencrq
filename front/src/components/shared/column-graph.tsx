@@ -466,6 +466,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * in a free layout, pinning the node; `null` leaves the node without a menu.
    */
   nodeMenu?: (node: PlacedNode<N>) => ColumnGraphNodeMenu | null,
+  /** The caller's actions on a link, which the menu of a right click on it lists after showing its details. */
+  linkMenu?: (link: L) => ReadonlyArray<ColumnGraphNodeAction>,
   /** A node selected from outside the canvas, which the view follows when it is out of sight. */
   followedNodeId?: string | null,
   /**
@@ -751,6 +753,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onLinkClick,
   nodeCard,
   nodeMenu,
+  linkMenu,
   followedNodeId,
   framedNodeIds,
   rightInset,
@@ -2711,7 +2714,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (menuTarget?.kind === 'link') {
       return menuLink === undefined || onLinkClick === undefined
         ? null
-        : [{ id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Spline className="size-4" /> }];
+        : [
+          { id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Spline className="size-4" /> },
+          ...(linkMenu?.(menuLink) ?? []).map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
+        ];
     }
     if (menuTarget?.kind === 'canvas') {
       return [
@@ -2772,7 +2778,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
   const menuName = nodeMenuShown?.name ?? '';
   const menuLabel = menuTarget?.kind === 'node' ? t`Actions on ${menuName}` : menuTarget?.kind === 'link' ? t`Actions on the link` : t`Graph actions`;
-  const callerActionCount = menuTarget?.kind === 'node' ? (nodeMenuShown?.actions.length ?? 0) : 0;
+  const callerActionCount = menuTarget?.kind === 'node' ? (nodeMenuShown?.actions.length ?? 0) : menuTarget?.kind === 'link' ? 1 : 0;
 
   return (
     <>

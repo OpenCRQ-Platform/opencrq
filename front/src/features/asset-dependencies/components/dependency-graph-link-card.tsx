@@ -29,6 +29,8 @@ interface DependencyGraphLinkCardProps {
   onClose: () => void,
   onEdit: (link: DependencyGraphEdge) => void,
   onDelete: (link: DependencyGraphEdge) => void,
+  /** Offers to delete a link between two primary assets, where the reader can write dependencies. */
+  deletesPrimaryLinks?: boolean,
   shareExplanation?: (link: DependencyGraphEdge) => ReactNode,
 }
 
@@ -141,13 +143,20 @@ const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, 
   );
 };
 
-/** The primary asset's list is where such a link is edited, so the card only reads it. */
-const PrimaryLinkSection: FunctionComponent<RelationSectionProps> = ({ link, byId, closeButton }) => {
+interface PrimaryLinkSectionProps extends RelationSectionProps {
+  /** Named after its two ends, since a mutual dependency puts two of these in one card. */
+  namesItsDelete: boolean,
+  onDelete?: (link: DependencyGraphEdge) => void,
+}
+
+const PrimaryLinkSection: FunctionComponent<PrimaryLinkSectionProps> = ({ link, byId, closeButton, namesItsDelete, onDelete }) => {
   const dependent = byId.get(link.source);
   const provider = byId.get(link.target);
   if (dependent === undefined || provider === undefined || link.strength === undefined) {
     return null;
   }
+  const from = provider.label;
+  const to = dependent.label;
   return (
     <>
       <div className="flex items-start gap-2.5 p-3.5">
@@ -161,6 +170,18 @@ const PrimaryLinkSection: FunctionComponent<RelationSectionProps> = ({ link, byI
       <dl className="m-0 flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
         <PropertyRow label={t({ message: 'Strength', context: 'of a dependency' })}>{getLinkStrengthLabel(link.strength)}</PropertyRow>
       </dl>
+      {onDelete !== undefined && (
+        <div className="flex gap-2 px-3.5 pb-3.5">
+          <Button
+            priority="secondary"
+            className="flex-1"
+            aria-label={namesItsDelete ? t`Delete the link: ${from} supports ${to}` : undefined}
+            onClick={() => onDelete(link)}
+          >
+            {t`Delete`}
+          </Button>
+        </div>
+      )}
     </>
   );
 };
@@ -251,6 +272,7 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
   onClose,
   onEdit,
   onDelete,
+  deletesPrimaryLinks,
   shareExplanation,
 }) => {
   const byId = new Map(model.nodes.map((node) => [node.id, node]));
@@ -272,7 +294,13 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
       {edge.links.map((link, index) => (
         <div key={link.id} className="flex flex-col" style={index > 0 ? { borderTop: SECTION_RULE } : undefined}>
           {link.kind === 'primary_dependency' ? (
-            <PrimaryLinkSection link={link} byId={byId} closeButton={index === 0 ? closeButton : null} />
+            <PrimaryLinkSection
+              link={link}
+              byId={byId}
+              namesItsDelete={mutual}
+              onDelete={deletesPrimaryLinks === true ? onDelete : undefined}
+              closeButton={index === 0 ? closeButton : null}
+            />
           ) : link.relation === undefined ? (
             <LinkSection
               link={link}

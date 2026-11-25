@@ -12,12 +12,12 @@ import {
   SEVERITY_BANDS,
   UNKNOWN_LINK_ROLE,
 } from '@app/module/client';
-import { ArrowUpRight, FoldVertical, Link2, Radar, Undo2, UnfoldHorizontal, UnfoldVertical } from 'lucide-react';
+import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ColumnGraphArrangement, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
-import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
+import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphDirection, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
 import type { NodeTypeKey } from '../dependency-graph-legend-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
@@ -39,6 +39,7 @@ import {
   drawnEdges,
   fadedIdsOf,
   groupTallColumns,
+  isDeletableLink,
   isMutualEdge,
   isStoredLinkKind,
   presentDomains,
@@ -420,6 +421,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const deleteSupportToSupportLinks = useMutation(trpc.assetDependencies.deleteSupportToSupportLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
   }));
+  const deletePrimaryToPrimaryLinks = useMutation(trpc.assetDependencies.deletePrimaryToPrimaryLinks.mutationOptions({
+    meta: { successMessage: msg`Dependency deleted successfully.` },
+  }));
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   // A dialog opened over it takes the key first and marks it handled, which leaves full screen alone.
@@ -522,6 +526,18 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
   };
 
+  /** One entry per link, named after its two ends when a mutual dependency holds two. */
+  const linkActions = (edge: DrawnEdge): Array<ColumnGraphNodeAction> => edge.links.filter(isDeletableLink).map((link) => {
+    const from = labelOf(link.target);
+    const to = labelOf(link.source);
+    return {
+      id: `delete-${link.id}`,
+      label: edge.links.length > 1 ? t`Delete the link: ${from} supports ${to}` : t`Delete this link`,
+      icon: <Trash2 className="size-4" />,
+      onSelect: () => setPendingDelete(link),
+    };
+  });
+
   const declareDrawn = (fromId: string, toId: string): void => {
     const shown = drawn ?? model;
     const plan = shown === null ? null : planDrawnDependency(shown, fromId, toId);
@@ -558,7 +574,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     if (link === null) {
       return;
     }
-    if (link.roles === null) {
+    if (link.kind === 'primary_dependency') {
+      deletePrimaryToPrimaryLinks.mutate([link.id]);
+    } else if (link.roles === null) {
       deleteSupportToSupportLinks.mutate([link.id]);
     } else {
       deleteSupportToPrimaryLinks.mutate([link.id]);
@@ -687,6 +705,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
           grammar={grammar}
           nodeActions={nodeActions}
+          linkActions={declaresDependencies === true ? linkActions : undefined}
           groupedNodes={model.nodes}
           fadedIds={fadedIds}
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
@@ -750,6 +769,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             onClose={() => setSelection(null)}
             onEdit={editLink}
             onDelete={setPendingDelete}
+            deletesPrimaryLinks={declaresDependencies === true}
             shareExplanation={impactExplanations?.link}
           />
         )}

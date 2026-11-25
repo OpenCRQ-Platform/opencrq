@@ -1168,6 +1168,9 @@ msgstr "{name} depends on this asset through {down}, and this asset relies on it
 msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 msgstr "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 
+msgid "{name} depends on, and supports, these primary assets…"
+msgstr "{name} depends on, and supports, these primary assets…"
+
 msgid "{name} depends on…"
 msgstr "{name} depends on…"
 
@@ -5155,6 +5158,9 @@ msgstr "Delete the rule “{pendingName}”"
 msgid "Delete the tag “{name}”"
 msgstr "Delete the tag “{name}”"
 
+msgid "Delete this link"
+msgstr "Delete this link"
+
 msgid "Delete threat"
 msgstr "Delete threat"
 
@@ -8903,6 +8909,9 @@ msgstr "No declared control prevents this technique, so prevention holds nothing
 
 msgid "No dependency between primary assets matches the filters."
 msgstr "No dependency between primary assets matches the filters."
+
+msgid "No dependency between primary assets."
+msgstr "No dependency between primary assets."
 
 msgid "No dependency is declared between the primary assets of this risk scope."
 msgstr "No dependency is declared between the primary assets of this risk scope."
@@ -13343,6 +13352,10 @@ msgstr "Supporting asset updated successfully."
 msgid "Supporting assets"
 msgstr "Supporting assets"
 
+#. js-lingui-explicit-id
+msgid "Supporting assets · {count}"
+msgstr "Supporting assets · {count}"
+
 msgid "supports"
 msgstr "supports"
 
@@ -15420,6 +15433,9 @@ msgstr "Unscored"
 
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
+
+msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
+msgstr "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
 
 msgid "Update"
 msgstr "Update"

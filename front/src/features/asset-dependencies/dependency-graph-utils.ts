@@ -871,6 +871,10 @@ export const isMutualEdge = (edge: DrawnEdge): boolean => edge.links.length > 1;
 export const isSelectableEdge = (edge: DrawnEdge): boolean =>
   (isStoredLinkKind(edge.kind) || edge.kind === 'primary_dependency') && !edge.links.some((link) => link.grouped === true);
 
+/** Not an access relation: its connector reconciles it. */
+export const isDeletableLink = (link: DependencyGraphEdge): boolean =>
+  link.grouped !== true && link.relation === undefined && (link.kind === 'primary_dependency' || isStoredLinkKind(link.kind));
+
 /** A mutual edge between primary assets takes the ink of its stronger link. */
 export const primaryEdgeAlpha = (edge: DrawnEdge): number =>
   Math.max(...edge.links.map((link) => (link.strength === undefined ? 1 : PRIMARY_LINK_STRENGTH_ALPHA[link.strength])));

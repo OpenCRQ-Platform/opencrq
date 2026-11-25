@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_CRITICALITY_VALUES } from '@app/module/client';
-import type { AccessRelationGraphPayload, DependencyGraphNode, DependencyGraphPayload, DependencyGraphPayloadAsset, PrimaryToPrimaryLinkGraphPayload } from './dependency-graph-utils';
+import type { AccessRelationGraphPayload, DependencyGraphNode, DependencyGraphPayload, DependencyGraphPayloadAsset, PrimaryToPrimaryLinkGraphPayload, RelationFacts } from './dependency-graph-utils';
 import {
   aggregateNodeId,
   anchorColumns,
@@ -19,6 +19,7 @@ import {
   focusOnNode,
   groupTallColumns,
   INTERNET_NODE_ID,
+  isDeletableLink,
   isDirectedEdge,
   isMutualEdge,
   isSelectableEdge,
@@ -1126,5 +1127,22 @@ describe('mostCriticalMembers', () => {
 
     expect(shown.map((node) => node.id)).toEqual(['b', 'c', 'a']);
     expect(more).toBe(2);
+  });
+});
+
+describe('isDeletableLink', () => {
+  const link = { id: 'l', source: 'a', target: 'b', roles: null };
+
+  it('should offer to delete a dependency, whichever its ends', () => {
+    expect(isDeletableLink({ ...link, kind: 'primary_dependency', strength: 'critical' })).toBe(true);
+    expect(isDeletableLink({ ...link, kind: 'depends_on', roles: ['stores'] })).toBe(true);
+    expect(isDeletableLink({ ...link, kind: 'depends_on' })).toBe(true);
+  });
+
+  it('should leave an access relation to its connector, and a merged link to the links it stands for', () => {
+    const relation: RelationFacts = { sources: ['intune_primary_user'], firstSeenAt: '2026-09-02T08:00:00.000Z', lastReportedAt: '2026-10-06T08:00:00.000Z' };
+    expect(isDeletableLink({ ...link, kind: 'primary_user_of', relation })).toBe(false);
+    expect(isDeletableLink({ ...link, kind: 'depends_on', grouped: true })).toBe(false);
+    expect(isDeletableLink({ ...link, kind: 'internet_exposure' })).toBe(false);
   });
 });
