@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { blastRadius, blastWalk, combinedBlastRadius, radialLayout } from './blast-radius-utils';
+import { blastRadius, blastWalk, combinedBlastRadius, radialLayout, requirementSlotId, requirementSlots } from './blast-radius-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -94,5 +94,32 @@ describe('radialLayout', () => {
     const aSide = [angle('a1'), angle('a2')];
     const bSide = [angle('b1'), angle('b2')];
     expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});
+
+describe('requirementSlots', () => {
+  it('hangs each requirement one ring past its parent, a failing asset on ring 0', () => {
+    const { hits } = radiusOf(['critical', 'important']);
+    const slots = requirementSlots([
+      { requirementId: 'own', parentId: 'saas' },
+      { requirementId: 'through', parentId: 'support' },
+    ], hits);
+
+    expect(slots).toEqual([
+      expect.objectContaining({ assetId: requirementSlotId('own'), parentId: 'saas', distance: 1, isContext: false, reachedBy: [] }),
+      expect.objectContaining({ assetId: requirementSlotId('through'), parentId: 'support', distance: 2 }),
+    ]);
+    expect(requirementSlotId('support')).not.toBe('support');
+  });
+
+  it('places the requirements on the layout past their parents, without moving the assets off their rings', () => {
+    const { hits } = radiusOf(['critical', 'important']);
+    const slots = requirementSlots([{ requirementId: 'through', parentId: 'support' }], hits);
+    const { placements } = radialLayout('saas', [...hits, ...slots], new Map(), 100, 50);
+
+    expect(placements.get(requirementSlotId('through'))?.ring).toBe(2);
+    for (const hit of hits) {
+      expect(placements.get(hit.assetId)?.ring).toBe(hit.distance);
+    }
   });
 });

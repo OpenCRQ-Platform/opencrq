@@ -115,6 +115,34 @@ export const combinedBlastRadius = (
   return { hits, hiddenCount: walked.size - hits.filter((hit) => !hit.isContext).length };
 };
 
+/** A requirement at stake and the asset whose outage reaches it: a failing asset itself, or a hit. */
+export interface RequirementAnchor {
+  requirementId: string,
+  parentId: string,
+}
+
+/** A requirement's id in a layout, which never collides with an asset's. */
+export const requirementSlotId = (requirementId: string): string => `req:${requirementId}`;
+
+/**
+ * Hits for `radialLayout` hanging each requirement one ring past its parent. A parent absent from
+ * `hits` is a failing asset, on ring 0.
+ */
+export const requirementSlots = (anchors: ReadonlyArray<RequirementAnchor>, hits: ReadonlyArray<BlastRadiusHit>): Array<BlastRadiusHit> => {
+  const distances = new Map(hits.map((hit) => [hit.assetId, hit.distance]));
+  return anchors.map((anchor) => ({
+    assetId: requirementSlotId(anchor.requirementId),
+    distance: (distances.get(anchor.parentId) ?? 0) + 1,
+    path: [],
+    weakest: null,
+    loopPath: null,
+    parentId: anchor.parentId,
+    linkStrength: null,
+    isContext: false,
+    reachedBy: [],
+  }));
+};
+
 export interface RadialPlacement {
   x: number,
   y: number,

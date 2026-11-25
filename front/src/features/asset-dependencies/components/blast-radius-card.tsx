@@ -11,7 +11,7 @@ import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
 import type { RequirementAtStake } from '../primary-asset-graph-utils';
-import type { DrawnSource } from './blast-radius-graph';
+import type { DrawnSource, RequirementEnd } from './blast-radius-graph';
 import { ComboboxPanel } from '../../../components/shared';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { useTRPC } from '../../../lib';
@@ -19,7 +19,7 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { filterOptionsByLabel } from '../../../utils';
 import { formatList } from '../../../utils/format-list';
 import { setBlastThreshold, useBlastThreshold } from '../blast-radius-threshold';
-import { blastWalk, combinedBlastRadius, compareFallen, radialLayout } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, radialLayout, requirementSlotId, requirementSlots } from '../blast-radius-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
@@ -190,23 +190,38 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       parentId: rootId, linkStrength: null, isContext: false, reachedBy: [source.id],
     }))
     : [];
-  const layout = radialLayout(rootId, [...sourceSlots, ...radius.hits], names, RING_GAP, MIN_ARC, MAX_RING_GAP, levels);
   const falling = radius.hits.filter((hit) => !hit.isContext);
   const direct = falling.filter((hit) => hit.distance === 1).length;
   const directCount = falling.filter((hit) => hit.weakest === null).length;
   const loops = falling.filter((hit) => hit.loopPath !== null).length;
   const whicheverCount = falling.filter((hit) => hit.reachedBy.length === chosen.length).length;
   const fallingIds = new Set(falling.map((hit) => hit.assetId));
-  const atStakeById = new Map<string, RequirementAtStake>();
+  const atStakeById = new Map<string, RequirementAtStake & { parentId: string }>();
   for (const source of failing) {
     const entries = source.directIds === undefined ? requirementsAtStake(chain.model, source.id) : requirementsAtStakeThrough(chain.model, source.directIds);
     for (const entry of entries) {
       if ((entry.reach.kind === 'own' || fallingIds.has(entry.reach.assetId)) && !atStakeById.has(entry.node.id)) {
-        atStakeById.set(entry.node.id, entry);
+        atStakeById.set(entry.node.id, { ...entry, parentId: entry.reach.kind === 'own' ? source.id : entry.reach.assetId });
       }
     }
   }
   const atStake = [...atStakeById.values()];
+  const assetSlots = [...sourceSlots, ...radius.hits];
+  const layout = radialLayout(
+    rootId,
+    [...assetSlots, ...requirementSlots(atStake.map((entry) => ({ requirementId: entry.node.id, parentId: entry.parentId })), assetSlots)],
+    names,
+    RING_GAP,
+    MIN_ARC,
+    MAX_RING_GAP,
+    levels,
+  );
+  const requirementEnds: Array<RequirementEnd> = atStake.map((entry) => ({
+    id: requirementSlotId(entry.node.id),
+    name: entry.node.requirement.name,
+    broken: entry.node.broken,
+    parentId: entry.parentId,
+  }));
   const directLabel = (assetId: string): string => {
     const linkRoles = roles.get(assetId) ?? [];
     return linkRoles.length === 0 ? t`Direct` : formatList(linkRoles.map(getLinkRoleLabel));
@@ -395,6 +410,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               setFitSignal((signal) => signal + 1);
             }}
             height={isFullScreen ? undefined : graphHeight}
+            requirementEnds={requirementEnds}
           />
         </div>
         <aside
