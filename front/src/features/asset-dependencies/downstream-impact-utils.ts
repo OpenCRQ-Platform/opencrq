@@ -1,6 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import type { PrimaryGraphLink, PrimaryGraphModel, RequirementAtStake } from './primary-asset-graph-utils';
-import { requirementsAtStake } from './primary-asset-graph-utils';
+import { focusOnNode } from './dependency-graph-utils';
+import { graphFocusLinks, requirementsAtStake } from './primary-asset-graph-utils';
 
 export interface DownstreamHit {
   assetId: string,
@@ -66,6 +67,60 @@ export const downstreamImpact = (
   return [...hits.values()];
 };
 
+export interface DependencyLoop {
+  /** How the outage reaches the asset, as a hit. */
+  hit: DownstreamHit,
+  /** How the stopped asset depends on it in turn: the loop's other half. */
+  upPath: Array<string>,
+}
+
+/** Every asset `assetId` depends on, at any distance, each with the path leading to it. */
+const upstreamPaths = (links: ReadonlyArray<PrimaryGraphLink>, assetId: string): Map<string, Array<string>> => {
+  const providersOf = new Map<string, Array<string>>();
+  for (const link of links) {
+    providersOf.set(link.dependentAssetId, [...(providersOf.get(link.dependentAssetId) ?? []), link.providerAssetId]);
+  }
+  const paths = new Map<string, Array<string>>([[assetId, [assetId]]]);
+  let frontier = [assetId];
+  while (frontier.length > 0) {
+    const next: Array<string> = [];
+    for (const id of frontier) {
+      for (const provider of providersOf.get(id) ?? []) {
+        if (!paths.has(provider)) {
+          paths.set(provider, [...(paths.get(id) ?? []), provider]);
+          next.push(provider);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return paths;
+};
+
+/**
+ * Splits the hits of a primary asset's outage into the assets it stops and the loops: an asset the
+ * stopped one depends on, directly or through others, is never one it takes down, even when a chain
+ * of dependents comes back to it. A supporting asset relies on no primary asset, so it has no loop.
+ */
+export const splitLoops = (
+  links: ReadonlyArray<PrimaryGraphLink>,
+  hits: ReadonlyArray<DownstreamHit>,
+  assetId: string,
+): { victims: Array<DownstreamHit>, loops: Array<DependencyLoop> } => {
+  const upPaths = upstreamPaths(links, assetId);
+  const victims: Array<DownstreamHit> = [];
+  const loops: Array<DependencyLoop> = [];
+  for (const hit of hits) {
+    const upPath = upPaths.get(hit.assetId);
+    if (upPath === undefined) {
+      victims.push(hit);
+    } else {
+      loops.push({ hit, upPath });
+    }
+  }
+  return { victims, loops };
+};
+
 /** Nearest first, then along the strongest chain. */
 export const compareHits = (first: DownstreamHit, second: DownstreamHit): number =>
   first.distance - second.distance || rankOf(second.weakest) - rankOf(first.weakest);
@@ -77,12 +132,18 @@ export const pathLabel = (hit: DownstreamHit, nameOf: (assetId: string) => strin
 /**
  * The requirements an outage of a supporting asset puts at stake, through the primary assets it
  * supports: a requirement covering one of them is reached through it, and each is kept once, through
- * the first of `directIds` that reaches it.
+ * the first of `directIds` that reaches it. Every asset depending on one of them is hit, even one
+ * another of them relies on: the supporting asset relies on none of them.
  */
 export const requirementsAtStakeThrough = (model: PrimaryGraphModel, directIds: ReadonlyArray<string>): Array<RequirementAtStake> => {
+  const links = model.edges.flatMap((edge) => edge.links);
   const entries = new Map<string, RequirementAtStake>();
   for (const directId of directIds) {
-    for (const entry of requirementsAtStake(model, directId)) {
+    const focus = focusOnNode({ links: graphFocusLinks(model) }, directId);
+    for (const hit of downstreamImpact(links, directId)) {
+      focus.nodeDirections.set(hit.assetId, 'dependent');
+    }
+    for (const entry of requirementsAtStake(model, directId, focus)) {
       if (!entries.has(entry.node.id)) {
         entries.set(entry.node.id, entry.reach.kind === 'own' ? { node: entry.node, reach: { kind: 'dependent', assetId: directId } } : entry);
       }

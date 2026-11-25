@@ -783,9 +783,10 @@ export interface DependencyFocus {
 }
 
 /**
- * How far every node and link sits from the selected one, and on which side of it. Both sides are
- * expanded one ring at a time rather than one after the other, so an asset a cycle puts on both
- * sides keeps its shortest distance; `provider` wins a tie, being the reading the tab is built on.
+ * How far every node and link sits from the selected one, and on which side of it. An asset the
+ * selection depends on, directly or through others, is a provider even when a cycle also brings it
+ * back as a dependent: an outage of the selection never takes down what it relies on. The dependent
+ * side still walks through such an asset to the ones beyond it.
  */
 export const focusOnNode = (model: { links: ReadonlyArray<ColumnLink & { id: string }> }, selectedId: string): DependencyFocus => {
   const outgoing = new Map<string, Array<ColumnLink & { id: string }>>();
@@ -800,28 +801,32 @@ export const focusOnNode = (model: { links: ReadonlyArray<ColumnLink & { id: str
   const linkRings = new Map<string, number>();
   const linkDirections = new Map<string, DependencyDirection>();
 
-  const directions: Array<DependencyDirection> = ['provider', 'dependent'];
-  let frontiers = new Map<DependencyDirection, Array<string>>(directions.map((direction) => [direction, [selectedId]]));
-  for (let ring = 1; directions.some((direction) => (frontiers.get(direction) ?? []).length > 0); ring += 1) {
-    const next = new Map<DependencyDirection, Array<string>>(directions.map((direction) => [direction, []]));
-    for (const direction of directions) {
-      const edgesOf = direction === 'provider' ? outgoing : incoming;
-      for (const nodeId of frontiers.get(direction) ?? []) {
+  for (const direction of ['provider', 'dependent'] as const) {
+    const edgesOf = direction === 'provider' ? outgoing : incoming;
+    const seen = new Set([selectedId]);
+    let frontier = [selectedId];
+    for (let ring = 1; frontier.length > 0; ring += 1) {
+      const next: Array<string> = [];
+      for (const nodeId of frontier) {
         for (const link of edgesOf.get(nodeId) ?? []) {
           if (!linkRings.has(link.id)) {
             linkRings.set(link.id, ring);
             linkDirections.set(link.id, direction);
           }
           const reached = direction === 'provider' ? link.target : link.source;
+          if (seen.has(reached)) {
+            continue;
+          }
+          seen.add(reached);
+          next.push(reached);
           if (!nodeRings.has(reached)) {
             nodeRings.set(reached, ring);
             nodeDirections.set(reached, direction);
-            next.get(direction)?.push(reached);
           }
         }
       }
+      frontier = next;
     }
-    frontiers = next;
   }
 
   return { nodeRings, nodeDirections, linkRings, linkDirections };

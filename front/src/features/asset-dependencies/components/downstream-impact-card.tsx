@@ -16,13 +16,14 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTenant } from '../../../providers/tenant-provider';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
-import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
+import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough, splitLoops } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { formatList } from '../../../utils/format-list';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { StrengthChip } from './primary-asset-graph-card';
+import { DependencyLoops } from './dependency-loops';
 import { RequirementsAtStakeList } from './requirements-at-stake-list';
 
 const STRENGTH_ORDER = { critical: 0, important: 1, minor: 2, unknown: 3 } as const;
@@ -62,7 +63,9 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
 
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const nameOf = (id: string): string => names.get(id) ?? '';
-  const allRows: Array<HitRow> = downstreamImpact(chain.links, assetId, directPrimaryAssetIds)
+  const hits = downstreamImpact(chain.links, assetId, directPrimaryAssetIds);
+  const { victims, loops } = directPrimaryAssetIds === undefined ? splitLoops(chain.links, hits, assetId) : { victims: hits, loops: [] };
+  const allRows: Array<HitRow> = victims
     .map((hit) => ({ ...hit, id: hit.assetId, name: nameOf(hit.assetId), trail: pathLabel(hit, nameOf) }))
     .sort((first, second) => compareHits(first, second) || compareText(first.name, second.name));
   const rows = allRows.filter((row) => row.weakest === null || shown.includes(row.weakest));
@@ -129,6 +132,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
             other: '# primary assets depend on this one, directly or through others.',
           })}
         </p>
+        {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} />}
         {allRows.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>

@@ -115,6 +115,10 @@ msgstr "{0, plural, one {# citation} other {# citations}}"
 msgid "{0, plural, one {# critical} other {# critical}}"
 msgstr "{0, plural, one {# critical} other {# critical}}"
 
+#. placeholder {0}: loops.length
+msgid "{0, plural, one {# dependency loop: this asset also relies on the primary asset it comes back to, which is not counted as stopped.} other {# dependency loops: this asset also relies on the primary assets they come back to, which are not counted as stopped.}}"
+msgstr "{0, plural, one {# dependency loop: this asset also relies on the primary asset it comes back to, which is not counted as stopped.} other {# dependency loops: this asset also relies on the primary assets they come back to, which are not counted as stopped.}}"
+
 #. placeholder {0}: events.length
 msgid "{0, plural, one {# event} other {# events}}"
 msgstr "{0, plural, one {# event} other {# events}}"
@@ -1049,6 +1053,18 @@ msgstr "{name} (this concerns you)"
 
 msgid "{name} could not be reached. Try again later."
 msgstr "{name} could not be reached. Try again later."
+
+msgid "{name} depends on this asset directly, and this asset relies on it directly."
+msgstr "{name} depends on this asset directly, and this asset relies on it directly."
+
+msgid "{name} depends on this asset directly, and this asset relies on it through {up}."
+msgstr "{name} depends on this asset directly, and this asset relies on it through {up}."
+
+msgid "{name} depends on this asset through {down}, and this asset relies on it directly."
+msgstr "{name} depends on this asset through {down}, and this asset relies on it directly."
+
+msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
+msgstr "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 
 msgid "{name} depends on…"
 msgstr "{name} depends on…"

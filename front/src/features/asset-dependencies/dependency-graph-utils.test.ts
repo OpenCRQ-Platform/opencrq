@@ -613,23 +613,24 @@ describe('focusOnNode', () => {
     expect(focus.nodeDirections.get('second')).toBe('dependent');
   });
 
-  it('keeps the shorter distance for an asset a cycle puts on both sides', () => {
+  it('keeps an asset a cycle puts on both sides on the provider side, and walks the dependents through it', () => {
     const model = buildDependencyGraph([PRIMARY], payload({
-      assets: [asset('a'), asset('b'), asset('c')],
+      assets: [asset('a'), asset('b'), asset('c'), asset('d')],
       links: [
         { id: 'l1', dependentId: 'primary', providerId: 'a', kind: 'depends_on' },
         { id: 'l2', dependentId: 'a', providerId: 'b', kind: 'depends_on' },
         { id: 'l3', dependentId: 'b', providerId: 'c', kind: 'depends_on' },
         { id: 'l4', dependentId: 'c', providerId: 'a', kind: 'depends_on' },
+        { id: 'l5', dependentId: 'd', providerId: 'c', kind: 'depends_on' },
       ],
     }), LABELS);
 
     const focus = focusOnNode(model, 'a');
 
-    expect(focus.nodeRings.get('c')).toBe(1);
-    expect(focus.nodeDirections.get('c')).toBe('dependent');
-    expect(focus.nodeRings.get('b')).toBe(1);
-    expect(focus.nodeDirections.get('b')).toBe('provider');
+    expect([focus.nodeDirections.get('b'), focus.nodeRings.get('b')]).toEqual(['provider', 1]);
+    expect([focus.nodeDirections.get('c'), focus.nodeRings.get('c')]).toEqual(['provider', 2]);
+    expect([focus.nodeDirections.get('primary'), focus.nodeRings.get('primary')]).toEqual(['dependent', 1]);
+    expect([focus.nodeDirections.get('d'), focus.nodeRings.get('d')]).toEqual(['dependent', 2]);
   });
 });
 

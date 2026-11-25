@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PrimaryGraphLink } from './primary-asset-graph-utils';
-import { compareHits, downstreamImpact, pathLabel } from './downstream-impact-utils';
+import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from './primary-asset-graph-utils';
+import { compareHits, downstreamImpact, pathLabel, requirementsAtStakeThrough, splitLoops } from './downstream-impact-utils';
+import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
+import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -79,5 +81,63 @@ describe('downstreamImpact from a supporting asset', () => {
       onboarding: [2, 'jira>support>onboarding', 'critical'],
       billing: [3, 'jira>support>onboarding>billing', 'minor'],
     });
+  });
+});
+
+describe('splitLoops', () => {
+  /** `stop` depends on `hosting`, which depends on `billing`, which depends on `stop`: a loop. */
+  const loopLinks = [
+    link('l1', 'onboarding', 'stop', 'critical'),
+    link('l2', 'billing', 'onboarding', 'minor'),
+    link('l3', 'hosting', 'billing', 'minor'),
+    link('l4', 'stop', 'hosting', 'critical'),
+    link('l5', 'treasury', 'billing', 'important'),
+  ];
+
+  it('never counts an asset the stopped one depends on as one it takes down, and gives both halves of the loop', () => {
+    const { victims, loops } = splitLoops(loopLinks, downstreamImpact(loopLinks, 'stop'), 'stop');
+
+    expect(victims.map((hit) => hit.assetId).sort()).toEqual(['treasury']);
+    expect(loops.map((loop) => [loop.hit.assetId, loop.hit.path.join('>'), loop.upPath.join('>')]).sort()).toEqual([
+      ['billing', 'stop>onboarding>billing', 'stop>hosting>billing'],
+      ['hosting', 'stop>onboarding>billing>hosting', 'stop>hosting'],
+      ['onboarding', 'stop>onboarding', 'stop>hosting>billing>onboarding'],
+    ]);
+  });
+
+  it('leaves every dependent hit when no loop runs through it', () => {
+    const chain = [link('l1', 'b', 'a', 'critical'), link('l2', 'c', 'b', 'critical')];
+
+    expect(splitLoops(chain, downstreamImpact(chain, 'a'), 'a').loops).toEqual([]);
+  });
+});
+
+describe('requirementsAtStakeThrough', () => {
+  const graphAsset = (id: string): PrimaryGraphAsset => ({
+    id, name: id, businessFunction: 'IT', availability: null, integrity: null, confidentiality: null, traceability: null, businessValueCategories: [],
+  });
+  const requirementOn = (id: string, assetId: string): GraphRequirement => ({
+    id,
+    name: id,
+    interestedParty: 'party',
+    protectsConfidentiality: false,
+    protectsIntegrity: false,
+    protectsAvailability: true,
+    primaryAssets: [{ id: assetId }],
+    businessValueCategories: [],
+  });
+
+  it('reaches the requirements on a dependent of a supported primary asset, even one that primary asset relies on in turn', () => {
+    const assets = ['hosting', 'billing'].map(graphAsset);
+    const model = buildPrimaryAssetGraph(
+      assets,
+      [link('l1', 'billing', 'hosting', 'critical'), link('l2', 'hosting', 'billing', 'minor')],
+      { keptIds: new Set(['hosting', 'billing']), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
+      { requirements: [requirementOn('invoicing', 'billing')], brokenIds: new Set(), hiddenCriteria: new Set() },
+    );
+
+    expect(requirementsAtStakeThrough(model, ['hosting']).map(({ node, reach }) => [node.id, reach])).toEqual([
+      ['invoicing', { kind: 'dependent', assetId: 'billing' }],
+    ]);
   });
 });
