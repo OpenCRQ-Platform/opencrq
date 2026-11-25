@@ -24,11 +24,10 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
-import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
-import { getLinkRoleLabel } from '../link-role-labels';
 import { ANY_LINK_ROLE, linkRoleSortKey, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips } from './link-role-display';
+import { LinkRoleFilter } from './link-role-filter';
 import { SupportToPrimaryLinkEditSheet } from './support-to-primary-link-edit-sheet';
 
 interface LinkRow {
@@ -221,16 +220,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
           toolbar={(
             <div className="flex items-center justify-between gap-2">
               {primaryAssetId === undefined ? <span /> : (
-                <FilterPill label={t`Role`} valueLabel={role === ANY_LINK_ROLE ? undefined : getLinkRoleLabel(role)}>
-                  <FilterPillItem selected={role === ANY_LINK_ROLE} onSelect={() => setFilters({ role: ANY_LINK_ROLE })}>
-                    <Trans>All roles</Trans>
-                  </FilterPillItem>
-                  {(roleOptions ?? []).map((option) => (
-                    <FilterPillItem key={option} selected={role === option} onSelect={() => setFilters({ role: option })}>
-                      {getLinkRoleLabel(option)}
-                    </FilterPillItem>
-                  ))}
-                </FilterPill>
+                <LinkRoleFilter roles={roleOptions ?? []} role={role} onChange={(next) => setFilters({ role: next })} />
               )}
               <DataTableHeadBarOptions />
             </div>

@@ -552,6 +552,24 @@ export const keepDirection = (model: DependencyGraphModel, anchorId: string, dir
 };
 
 /**
+ * The anchor's own links to its supporting assets narrowed to those carrying `role`, and what the
+ * dropped ones alone held on the canvas: a node is kept while a link still ties it to the anchor.
+ */
+export const keepRole = (model: DependencyGraphModel, anchorId: string, role: SupportToPrimaryLinkRole): DependencyGraphModel => {
+  const links = model.links.filter((link) => link.source !== anchorId || link.roles === null || link.roles.includes(role));
+  const kept = new Set([anchorId, ...reachedFrom(links, anchorId, true).keys(), ...reachedFrom(links, anchorId, false).keys()]);
+  return {
+    ...model,
+    nodes: model.nodes.filter((node) => kept.has(node.id)),
+    links: links.filter((link) => kept.has(link.source) && kept.has(link.target)),
+  };
+};
+
+/** The roles the anchor's own links to its supporting assets carry, which the role filter offers. */
+export const anchorLinkRoles = (model: DependencyGraphModel, anchorId: string): Array<{ roles: Array<SupportToPrimaryLinkRole> }> =>
+  model.links.flatMap((link) => (link.source === anchorId && link.roles !== null ? [{ roles: link.roles }] : []));
+
+/**
  * Dependents in the columns left of the anchor and providers right of it, each side laid out from the
  * anchor alone: a deeper walk on one side moves nothing of the other, and never the anchor across.
  * With one side kept, every node is drawn on that side.

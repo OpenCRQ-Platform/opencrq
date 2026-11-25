@@ -8,10 +8,14 @@ import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
-import { usePersistedView } from '../../../hooks';
+import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { anchorColumns, buildDependencyGraph, keepDirection } from '../dependency-graph-utils';
+import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
+import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
+import { resolveOptionFilter } from '../../../utils';
+import { LinkRoleFilter } from './link-role-filter';
 import { DependencyGraphCard, DependencyGraphDepthSelect, DependencyGraphDirectionSelect } from './dependency-graph-card';
 import { DownstreamImpactCard } from './downstream-impact-card';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
@@ -33,6 +37,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
   const [direction, setDirection] = useState<GraphDirection>('both');
+  const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
   const [manageOpen, setManageOpen] = useState(false);
 
   // The list below runs its own query, and these cost a walk per level.
@@ -49,16 +54,20 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const internet = t`Internet`;
   /** Kept stable because the graph hands it to a simulation that owns the node objects it holds. */
   // eslint-disable-next-line no-restricted-syntax -- see above: the model's identity is the simulation's state.
-  const model = useMemo(
+  const built = useMemo(
     () => (data && primaryLinkGraph
-      ? anchorColumns(keepDirection(
-        buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies', primaryLinkGraph),
-        primaryAssetId,
-        direction,
-        depth,
-      ), primaryAssetId, direction)
+      ? buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies', primaryLinkGraph)
       : null),
-    [data, primaryLinkGraph, primaryAssetId, primaryAssetName, unnamedAsset, internet, direction, depth],
+    [data, primaryLinkGraph, primaryAssetId, primaryAssetName, unnamedAsset, internet],
+  );
+  const roleOptions = built === null ? undefined : linkRolesPresent(anchorLinkRoles(built, primaryAssetId));
+  const role = resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
+  // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
+  const model = useMemo(
+    () => (built === null
+      ? null
+      : anchorColumns(keepDirection(role === ANY_LINK_ROLE ? built : keepRole(built, primaryAssetId, role), primaryAssetId, direction, depth), primaryAssetId, direction)),
+    [built, primaryAssetId, role, direction, depth],
   );
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
@@ -74,6 +83,9 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         {view === 'graph' && (
           <>
             <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />
+            {(roleOptions?.length ?? 0) > 0 && (
+              <LinkRoleFilter roles={roleOptions ?? []} role={role} onChange={(next) => setFilters({ role: next })} />
+            )}
             <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />
           </>
         )}

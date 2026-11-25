@@ -22,6 +22,7 @@ import {
   isSelectableEdge,
   isUnknownStrengthEdge,
   keepDirection,
+  keepRole,
   nodeNeighbours,
   nodePins,
   presentDomains,
@@ -964,6 +965,25 @@ describe('a graph drawn around one primary asset', () => {
     const kept = keepDirection(model, 'primary', 'dependents', 1).nodes.map((node) => node.id).sort();
 
     expect(kept).toEqual(['dependent', 'primary']);
+  });
+
+  it('keeps the supporting assets linked with a role, and what only the others held', () => {
+    const model = buildDependencyGraph([PRIMARY], payload({
+      assets: [asset('app'), asset('db'), asset('host')],
+      links: [
+        { id: 'l1', dependentId: 'primary', providerId: 'app', kind: 'depends_on', roles: ['processes'] },
+        { id: 'l2', dependentId: 'primary', providerId: 'db', kind: 'depends_on', roles: ['stores'] },
+        { id: 'l3', dependentId: 'db', providerId: 'host', kind: 'depends_on' },
+      ],
+    }), LABELS, 'dependencies', primaryLinks({
+      primaryAssets: [{ id: 'dependent', name: 'Card payments' }],
+      links: [{ id: 'p1', dependentId: 'dependent', providerId: 'primary', strength: 'critical' }],
+    }));
+
+    const kept = keepRole(model, 'primary', 'processes');
+
+    expect(kept.nodes.map((node) => node.id).sort()).toEqual(['app', 'dependent', 'primary']);
+    expect(kept.links.map((link) => link.id).sort()).toEqual(['l1', 'p1']);
   });
 
   it('keeps the asset in the first column when nothing depends on it', () => {
