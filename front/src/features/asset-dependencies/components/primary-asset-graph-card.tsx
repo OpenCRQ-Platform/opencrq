@@ -463,7 +463,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             <Trans>Choose another asset</Trans>
           </Button>
         </div>
-        <BlastRadiusCard key={centre.id} centreId={centre.id} organizationId={organizationId} onCentreChange={selectNode} />
+        <BlastRadiusCard
+          key={centre.id}
+          centreId={centre.id}
+          organizationId={organizationId}
+          onCentreChange={selectNode}
+          shown={PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hidden.has(strength))}
+          onShownChange={(shown) => onHiddenStrengthsChange(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !shown.includes(strength)))}
+        />
       </div>
     );
   }

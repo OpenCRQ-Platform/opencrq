@@ -139,7 +139,12 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         </>
       )}
       {view === 'graph' && layout === 'blast' && (
-        <BlastRadiusCard centreId={primaryAssetId} organizationId={organizationId} />
+        <BlastRadiusCard
+          centreId={primaryAssetId}
+          organizationId={organizationId}
+          shown={PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hiddenStrengths.includes(strength))}
+          onShownChange={(shown) => setFilters({ hiddenStrengths: PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !shown.includes(strength)) })}
+        />
       )}
       {view === 'graph' && layout === 'columns' && (isError || isPrimaryLinkGraphError) && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">

@@ -1,8 +1,9 @@
-import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Spinner, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory } from '@app/module/client';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
+import { Columns3, Radar } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
 import { ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -32,13 +34,26 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('supporting-asset-dependencies', 'graph', ['graph', 'list']);
+  const { view: layout, setView: setLayout } = usePersistedView<'columns' | 'blast'>('supporting-asset-dependency-layout', 'columns', ['columns', 'blast']);
   const [depth, setDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
+    { supportingAssetId },
+    { enabled: view === 'graph' && layout === 'blast' },
+  ));
+  const directByScope = new Map<string, Array<string>>();
+  for (const link of directLinks ?? []) {
+    if (link.organizationId !== null) {
+      directByScope.set(link.organizationId, [...new Set([...(directByScope.get(link.organizationId) ?? []), link.primaryAssetId])]);
+    }
+  }
+  const [blastScope] = [...directByScope].sort((first, second) => second[1].length - first[1].length);
+  const directRoles = new Map((directLinks ?? []).map((link) => [link.primaryAssetId, link.roles]));
   const [manageOpen, setManageOpen] = useState(false);
 
   const { data, isError } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
     { supportingAssetId, depth },
     // The two tables run their own queries, and this one costs a walk per level on each side.
-    { enabled: view === 'graph' },
+    { enabled: view === 'graph' && layout === 'columns' },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
@@ -54,12 +69,17 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
+  const layoutItems: Array<IconButtonGroupItem<'columns' | 'blast'>> = [
+    { value: 'columns', icon: <Columns3 className="h-4 w-4" />, tooltip: t`Columns: what depends on what` },
+    { value: 'blast', icon: <Radar className="h-4 w-4" />, tooltip: t`Blast radius: what falls if this asset stops` },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
+        {view === 'graph' && <IconButtonGroup items={layoutItems} value={layout} onChange={setLayout} />}
+        {view === 'graph' && layout === 'columns' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
         <span className="flex-1" />
         <Button priority="secondary" onClick={() => setManageOpen(true)}>
           <Trans>Manage</Trans>
@@ -81,7 +101,25 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           <SupportingAssetImpactCards supportingAssetId={supportingAssetId} />
         </div>
       )}
-      {view === 'graph' && isError && (
+      {view === 'graph' && layout === 'blast' && directLinks === undefined && (
+        <Paper className="flex justify-center p-10"><Spinner size="xl" /></Paper>
+      )}
+      {view === 'graph' && layout === 'blast' && directLinks !== undefined && blastScope === undefined && (
+        <Paper className="p-10 text-center">
+          <p className="text-default-secondary"><Trans>{supportingAssetName} supports no primary asset: its outage stops none.</Trans></p>
+        </Paper>
+      )}
+      {view === 'graph' && layout === 'blast' && blastScope !== undefined && (
+        <BlastRadiusCard
+          key={blastScope[0]}
+          centreId={supportingAssetId}
+          centreName={supportingAssetName}
+          organizationId={blastScope[0]}
+          directPrimaryAssetIds={blastScope[1]}
+          directRoles={directRoles}
+        />
+      )}
+      {view === 'graph' && layout === 'columns' && isError && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
@@ -94,7 +132,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           </div>
         </Paper>
       )}
-      {view === 'graph' && !isError && (
+      {view === 'graph' && layout === 'columns' && !isError && (
         <DependencyGraphCard
           model={model}
           depth={depth}
