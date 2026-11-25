@@ -4172,6 +4172,8 @@ msgstr "Collapse section"
 
 msgid "Collector unreachable"
 msgstr "Collector unreachable"
+msgid "Collapse the legend"
+msgstr "Collapse the legend"
 
 msgid "Columns"
 msgstr "Columns"
@@ -6045,6 +6047,9 @@ msgstr "Expand all"
 
 msgid "Expand section"
 msgstr "Expand section"
+
+msgid "Expand the legend"
+msgstr "Expand the legend"
 
 msgid "Expectation"
 msgstr "Expectation"
@@ -8371,9 +8376,6 @@ msgstr "Min must be ≤ Max"
 
 msgid "Min must be ≤ Most Likely"
 msgstr "Min must be ≤ Most Likely"
-
-msgid "Minimise the legend"
-msgstr "Minimise the legend"
 
 msgid "Minimum"
 msgstr "Minimum"

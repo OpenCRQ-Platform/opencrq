@@ -4172,6 +4172,8 @@ msgstr "Replier la section"
 
 msgid "Collector unreachable"
 msgstr "Collecteur injoignable"
+msgid "Collapse the legend"
+msgstr "Replier la légende"
 
 msgid "Columns"
 msgstr "Colonnes"
@@ -6045,6 +6047,9 @@ msgstr "Tout déplier"
 
 msgid "Expand section"
 msgstr "Déplier la section"
+
+msgid "Expand the legend"
+msgstr "Déplier la légende"
 
 msgid "Expectation"
 msgstr "Attente"
@@ -8371,9 +8376,6 @@ msgstr "Min doit être ≤ Max"
 
 msgid "Min must be ≤ Most Likely"
 msgstr "Min doit être ≤ Plus Probable"
-
-msgid "Minimise the legend"
-msgstr "Réduire la légende"
 
 msgid "Minimum"
 msgstr "Minimum"

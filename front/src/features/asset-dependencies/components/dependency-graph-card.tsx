@@ -27,7 +27,6 @@ import type { DrawnDependency } from '../drawn-dependency-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useTRPC } from '../../../lib';
-import { usePersistedView } from '../../../hooks';
 import { severityBandFillColor, severityBandLabel } from '../../finding-score';
 import { postureBandLabel } from '../../supporting-assets/components/posture-band-word';
 import { assetRelationLegendLabel } from '../../supporting-assets/asset-relation-labels';
@@ -413,7 +412,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [fadedTypes, setFadedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
   const [groupedCategories, setGroupedCategories] = useState<ReadonlySet<AssetCategory>>(new Set());
   const [sharedOnly, setSharedOnly] = useState(false);
-  const { view: legendView, setView: setLegendView } = usePersistedView<'open' | 'closed'>('dependency-graph-legend', 'open', ['open', 'closed']);
 
   const deleteSupportToPrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -732,8 +730,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           </div>
         )}
         <DependencyGraphLegendPanel
-          isOpen={legendView === 'open'}
-          onOpenChange={(isOpen) => setLegendView(isOpen ? 'open' : 'closed')}
+          isPanelOpen={selectedNode !== null || selectedEdge !== undefined}
           types={legendTypes(drawn ?? model)}
           fadedTypes={fadedTypes}
           onToggleFaded={(key) => {
