@@ -4,15 +4,10 @@ import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, De
 import {
   fadedTypeIds,
   groupTypes,
-  isLegendCollapsed,
   isTypeGroupId,
   keepSharedAssets,
-  LEGEND_PANEL_CLEARANCE_PX,
-  legendRightOffset,
   legendTypes,
   linkKindCounts,
-  NARROW_CANVAS_PX,
-  parseStoredLegendCollapsed,
   sharedAssetCount,
   typeGroupId,
 } from './dependency-graph-legend-utils';
@@ -144,45 +139,5 @@ describe('keepSharedAssets', () => {
     expect(sharedAssetCount(MODEL)).toBe(1);
     expect(shared.nodes.map((node) => node.id).sort()).toEqual(['billing', 'payments', 'shared-host']);
     expect(shared.links.map((link) => link.id).sort()).toEqual(['billing>shared-host', 'p2p', 'payments>shared-host']);
-  });
-});
-
-describe('parseStoredLegendCollapsed', () => {
-  it('should read a stored choice', () => {
-    expect(parseStoredLegendCollapsed('true')).toBe(true);
-    expect(parseStoredLegendCollapsed('false')).toBe(false);
-  });
-
-  it.each([null, '', 'null', '1', 'collapsed'])('should read %s as nothing stored', (raw) => {
-    expect(parseStoredLegendCollapsed(raw)).toBeUndefined();
-  });
-});
-
-describe('isLegendCollapsed', () => {
-  it('should follow the reader whatever the width of the canvas', () => {
-    expect(isLegendCollapsed(true, 2000)).toBe(true);
-    expect(isLegendCollapsed(false, 400)).toBe(false);
-  });
-
-  it('should start folded on a canvas narrower than the threshold when nothing is stored', () => {
-    expect(isLegendCollapsed(undefined, NARROW_CANVAS_PX - 1)).toBe(true);
-  });
-
-  it('should start open on a canvas as wide as the threshold when nothing is stored', () => {
-    expect(isLegendCollapsed(undefined, NARROW_CANVAS_PX)).toBe(false);
-  });
-
-  it('should start open while the canvas is not measured and nothing is stored', () => {
-    expect(isLegendCollapsed(undefined, undefined)).toBe(false);
-  });
-});
-
-describe('legendRightOffset', () => {
-  it('should stand clear of a panel open over the right edge', () => {
-    expect(legendRightOffset(true)).toBe(LEGEND_PANEL_CLEARANCE_PX);
-  });
-
-  it('should sit nearer the edge than the panel would let it with none open', () => {
-    expect(legendRightOffset(false)).toBeLessThan(LEGEND_PANEL_CLEARANCE_PX);
   });
 });

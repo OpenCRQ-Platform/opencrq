@@ -6051,9 +6051,6 @@ msgstr "Expand all"
 msgid "Expand section"
 msgstr "Expand section"
 
-msgid "Expand the legend"
-msgstr "Expand the legend"
-
 msgid "Expectation"
 msgstr "Expectation"
 
@@ -7783,9 +7780,6 @@ msgstr "Likelihood over time"
 
 msgid "Likely (events/year)"
 msgstr "Likely (events/year)"
-
-msgid "Line styles"
-msgstr "Line styles"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Line: strength of the link the outage travels"
@@ -12820,6 +12814,9 @@ msgstr "Show the graph full screen, or leave it"
 msgid "Show the hidden nodes"
 msgstr "Show the hidden nodes"
 
+msgid "Show the legend, or hide it"
+msgstr "Show the legend, or hide it"
+
 msgid "Show the link with {name} in the graph"
 msgstr "Show the link with {name} in the graph"
 
@@ -14475,6 +14472,9 @@ msgstr "The vector that destroys everything"
 
 msgid "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 msgstr "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
+
+msgid "The wheel zooms the graph"
+msgstr "The wheel zooms the graph"
 
 msgid "the whole estate"
 msgstr "the whole estate"

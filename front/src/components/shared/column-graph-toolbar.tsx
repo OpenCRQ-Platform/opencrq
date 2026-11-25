@@ -4,6 +4,7 @@ import { Ellipsis } from 'lucide-react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GraphShortcut } from './column-graph-keyboard';
+import type { ColumnGraphLegendContent } from './column-graph-legend';
 import type { ToolbarGroupId } from './column-graph-toolbar-utils';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
@@ -74,6 +75,8 @@ export interface ColumnGraphToolbarSlots<V extends string = string> {
   filters?: ReactNode,
   /** A search field, on the right. */
   search?: ReactNode,
+  /** The legend laid over the canvas's bottom left corner, which a toggle of the View group shows or hides. */
+  legend?: ColumnGraphLegendContent,
 }
 
 const groupLabels = (): Record<ToolbarGroupId, string> => ({

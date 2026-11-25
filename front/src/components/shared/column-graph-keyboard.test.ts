@@ -31,6 +31,7 @@ describe('shortcutOf', () => {
     [press('a', { ctrlKey: true }), 'selectAll'],
     [press('a', { metaKey: true }), 'selectAll'],
     [press('M', { shiftKey: true }), 'fullScreen'],
+    [press('g'), 'legend'],
     [press('Escape'), 'escape'],
     [press('ContextMenu'), 'menu'],
     [press('F10', { shiftKey: true }), 'menu'],
@@ -43,6 +44,7 @@ describe('shortcutOf', () => {
     expect(shortcutOf(press('f', { ctrlKey: true }))).toBeNull();
     expect(shortcutOf(press('h', { altKey: true }))).toBeNull();
     expect(shortcutOf(press('m'))).toBeNull();
+    expect(shortcutOf(press('G', { shiftKey: true }))).toBeNull();
     expect(shortcutOf(press('F10'))).toBeNull();
     expect(shortcutOf(press('x'))).toBeNull();
   });

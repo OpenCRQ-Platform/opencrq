@@ -2,7 +2,7 @@ import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrig
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, ImageDown, Keyboard, Lasso, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -25,9 +25,12 @@ import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSigna
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { anyPointOutOfSight, clearAreaOf, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
+import { useStoredLegendVisible } from './use-stored-legend-visible';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import { ColumnGraphLegend } from './column-graph-legend';
+import { isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
 import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
@@ -810,6 +813,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const { stored: storedLegendVisible, setStored: storeLegendVisible } = useStoredLegendVisible();
+  const legendContent = toolbar?.legend;
+  const hasLegend = legendContent !== undefined && legendContent.sections.some((section) => section.rows.length > 0);
+  const legendVisible = hasLegend && isLegendVisible(storedLegendVisible, size.width);
   /**
    * Raised while the shortcuts dialog is open and just after: its scroll lock takes the page's
    * scrollbar away and gives it back, a resize the framing would answer by moving the view.
@@ -1622,6 +1629,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     insetRef.current = rightInset ?? 0;
     const graph = graphRef.current;
     if (graph === undefined || previous === 0 || insetRef.current > 0 || viewByHandRef.current) {
+      return;
+    }
+    fitWhole(graph, zoomMs);
+  });
+
+  /** The legend appearing or going leaves the drawing under it or short of room, which a fit corrects unless the reader made a view of their own. */
+  const legendShownRef = useRef(legendVisible);
+  useEffect(() => {
+    const previous = legendShownRef.current;
+    legendShownRef.current = legendVisible;
+    const graph = graphRef.current;
+    if (graph === undefined || previous === legendVisible || viewByHandRef.current) {
       return;
     }
     fitWhole(graph, zoomMs);
@@ -2677,6 +2696,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       case 'fullScreen':
         onToggleFullScreen();
         return true;
+      case 'legend':
+        if (hasLegend) {
+          storeLegendVisible(!legendVisible);
+        }
+        return hasLegend;
       case 'escape':
         if (tool !== null) {
           setTool(null);
@@ -2751,6 +2775,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     'zoomOut',
     'fullScreen',
     'help',
+    ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
     ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden', 'escape'] as const),
     ...(searchReachable ? ['search' as const] : []),
@@ -3018,6 +3043,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       icon: isFullScreen ? <Minimize className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />,
       onSelect: onToggleFullScreen,
     },
+    ...(hasLegend
+      ? [{
+        id: 'legend',
+        group: 'view' as const,
+        priority: 65,
+        label: t`Legend`,
+        shortcut: 'legend' as const,
+        icon: <List className="size-4" aria-hidden />,
+        pressed: legendVisible,
+        onSelect: () => storeLegendVisible(!legendVisible),
+      }]
+      : []),
     ...(toolbar?.views?.choices ?? []).map((choice): ToolbarAction => ({
       id: `view:${choice.value}`,
       group: 'layout',
@@ -3196,7 +3233,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         // Captured, because d3-zoom stops the propagation of the press that starts a pan: the
         // framing loop would otherwise pull the view back under the reader's hand every frame.
         onPointerDownCapture={(event) => {
-          if (event.target instanceof Element && event.target.closest('[data-column-graph-card]') !== null) {
+          if (event.target instanceof Element && event.target.closest('[data-column-graph-card], [data-column-graph-legend]') !== null) {
             return;
           }
           framingStoppedRef.current = true;
@@ -3321,6 +3358,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               {cardHasMenu && <Text variant="content-caption" as="div" className="text-default-secondary">{t`Right-click for its actions`}</Text>}
             </div>
           </Paper>
+        )}
+        {legendVisible && legendContent !== undefined && (
+          <ColumnGraphLegend
+            content={legendContent}
+            hint={isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`}
+          />
         )}
         {loopHint !== null && hintLink !== undefined && (
           <div

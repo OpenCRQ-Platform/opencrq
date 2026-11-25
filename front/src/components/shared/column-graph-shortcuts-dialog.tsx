@@ -18,6 +18,7 @@ export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string
   { shortcut: 'hide', label: t`Hide the selection` },
   { shortcut: 'showHidden', label: t`Show the hidden nodes` },
   { shortcut: 'menu', label: t`Open the menu of the element the keyboard is on` },
+  { shortcut: 'legend', label: t`Show the legend, or hide it` },
   { shortcut: 'fullScreen', label: t`Show the graph full screen, or leave it` },
   { shortcut: 'escape', label: t`Clear the selection, then leave full screen` },
   { shortcut: 'help', label: t`List these shortcuts` },

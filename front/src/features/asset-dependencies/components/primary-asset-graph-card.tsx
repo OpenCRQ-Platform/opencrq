@@ -14,6 +14,7 @@ import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
+import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { ColumnGraphToolbarSlots, ColumnGraphViews } from '../../../components/shared/column-graph-toolbar';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
@@ -434,43 +435,60 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     </div>
   );
 
-  const legend = (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2.5 text-content-caption text-default-secondary" style={{ borderTop: SUBTLE_BORDER }}>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-default-primary"><Trans>Overall level</Trans></span>
-        {LEGEND_LEVELS.map((level) => (
-          <span key={level ?? 'none'} className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-[3px]" style={{ backgroundColor: `var(${overallLevelColorProperty(level)})` }} />
-            {overallLevelLabel(level)}
-          </span>
-        ))}
-      </span>
-      {model.requirements.length > 0 && (
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-[3px] border" style={{ borderColor: requirementInk }} />
-            <Trans>Requirement</Trans>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-[3px] border outline outline-1 outline-offset-1" style={{ borderColor: BROKEN_INK, outlineColor: BROKEN_INK }} />
-            <Trans>Broken by a scenario of the scope</Trans>
-          </span>
-        </span>
-      )}
-      {threshold.length > 0 && (
-        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span aria-hidden className="flex items-end gap-0.5">
-            {SIZE_SAMPLES.map((size) => (
-              <span key={size} className="rounded-[2px] border border-[color:var(--fds-text-default-secondary)]" style={{ width: size, height: size }} />
-            ))}
-          </span>
-          {sizeLegend(threshold)}
-        </span>
-      )}
-      <span><Trans>The arrow points at the dependent, the way an outage travels.</Trans></span>
-      {neighbourCount > 0 && <span><Trans>Faded: directly linked, outside the filters.</Trans></span>}
-    </div>
-  );
+  const legend: ColumnGraphLegendContent = {
+    sections: [
+      {
+        id: 'levels',
+        title: t`Overall level`,
+        rows: [
+          ...LEGEND_LEVELS.map((level) => ({
+            id: level ?? 'none',
+            label: overallLevelLabel(level),
+            swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ backgroundColor: `var(${overallLevelColorProperty(level)})` }} />,
+          })),
+          ...(threshold.length === 0
+            ? []
+            : [{
+              id: 'size',
+              label: sizeLegend(threshold),
+              swatch: (
+                <span aria-hidden className="flex items-end gap-0.5">
+                  {SIZE_SAMPLES.map((size) => (
+                    <span key={size} className="rounded-[2px] border border-[color:var(--fds-text-default-secondary)]" style={{ width: size, height: size }} />
+                  ))}
+                </span>
+              ),
+            }]),
+        ],
+      },
+      ...(model.requirements.length === 0
+        ? []
+        : [{
+          id: 'requirements',
+          title: t`Requirements`,
+          rows: [
+            {
+              id: 'requirement',
+              label: t`Requirement`,
+              swatch: <span aria-hidden className="size-2.5 rounded-[3px] border" style={{ borderColor: requirementInk }} />,
+            },
+            {
+              id: 'broken',
+              label: t`Broken by a scenario of the scope`,
+              swatch: <span aria-hidden className="size-2.5 rounded-[3px] border outline outline-1 outline-offset-1" style={{ borderColor: BROKEN_INK, outlineColor: BROKEN_INK }} />,
+            },
+          ],
+        }]),
+      {
+        id: 'links',
+        title: t`Links`,
+        rows: [
+          { id: 'arrow', label: t`The arrow points at the dependent, the way an outage travels.` },
+          ...(neighbourCount > 0 ? [{ id: 'faded', label: t`Faded: directly linked, outside the filters.` }] : []),
+        ],
+      },
+    ],
+  };
 
   const body = (() => {
     if (!isLoaded) {
@@ -520,7 +538,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          toolbar={{ ...toolbar, counters }}
+          toolbar={{ ...toolbar, counters, legend }}
           imageCaption={() => primaryAssetGraphImageCaption(model, {
             requirementName: focusRequirementId === undefined ? undefined : requirements?.[0]?.name,
             filters: [
@@ -606,7 +624,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       {filterRow}
       {body}
-      {isLoaded && model.nodes.length > 0 && legend}
     </Paper>
   );
 };

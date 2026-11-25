@@ -7,11 +7,21 @@ import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { buildDependencyGraph } from '../dependency-graph-utils';
 import { DependencyGraphCard } from './dependency-graph-card';
 
-vi.mock('./dependency-graph', () => ({
-  DependencyGraph: ({ isFullScreen, onToggleFullScreen }: { isFullScreen: boolean, onToggleFullScreen: () => void }) => (
-    <button type="button" onClick={onToggleFullScreen}>{isFullScreen ? 'Exit full screen' : 'Full screen'}</button>
-  ),
-}));
+vi.mock('./dependency-graph', async () => {
+  const { ColumnGraphLegend } = await import('../../../components/shared/column-graph-legend');
+  return {
+    DependencyGraph: ({ isFullScreen, onToggleFullScreen, toolbar }: {
+      isFullScreen: boolean,
+      onToggleFullScreen: () => void,
+      toolbar?: { legend?: Parameters<typeof ColumnGraphLegend>[0]['content'] },
+    }) => (
+      <>
+        <button type="button" onClick={onToggleFullScreen}>{isFullScreen ? 'Exit full screen' : 'Full screen'}</button>
+        {toolbar?.legend !== undefined && <ColumnGraphLegend content={toolbar.legend} />}
+      </>
+    ),
+  };
+});
 
 vi.mock('./support-to-primary-link-edit-sheet', () => ({
   SupportToPrimaryLinkEditSheet: () => null,
@@ -75,7 +85,7 @@ const renderCard = (props: { hidesCounters?: boolean } = {}) => renderWithTrpc(
 );
 
 describe('DependencyGraphCard', () => {
-  it('reads the domains present, the posture bands, internet exposure and the findings in its legend, and no criticality', () => {
+  it('hands its graph a legend of the domains present, the posture bands, internet exposure and the findings, and no criticality', () => {
     renderCard();
 
     for (const label of ['Domains', 'Endpoint', 'OpenCRQ Posture', 'Strong', 'Moderate', 'Weak', 'Internet-facing', 'Findings', 'High']) {

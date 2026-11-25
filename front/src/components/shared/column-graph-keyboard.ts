@@ -14,6 +14,7 @@ export type GraphShortcut =
   | 'showHidden'
   | 'selectAll'
   | 'fullScreen'
+  | 'legend'
   | 'escape'
   | 'menu'
   | 'help';
@@ -43,6 +44,8 @@ export const shortcutOf = (event: KeyEvent): GraphShortcut | null => {
       return 'zoomOut';
     case 'l':
       return event.shiftKey ? null : 'locate';
+    case 'g':
+      return event.shiftKey ? null : 'legend';
     case '/':
       return 'search';
     case 'n':
@@ -75,6 +78,7 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
     showHidden: [shiftKey, 'H'],
     selectAll: [isMac ? '⌘' : t`Ctrl`, 'A'],
     fullScreen: [shiftKey, 'M'],
+    legend: ['G'],
     escape: [t`Esc`],
     menu: [shiftKey, 'F10'],
     help: ['?'],

@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import { useTRPC } from '../../../lib';
@@ -178,16 +179,27 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     </div>
   );
 
-  const legend = (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2.5 text-content-caption text-default-secondary" style={{ borderTop: SUBTLE_BORDER }}>
-      <span className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-[3px]" style={{ border: `2px solid var(${BROKEN_INK_PROPERTY})` }} />
-        <Trans>Broken by at least one scenario of the risk scope</Trans>
-      </span>
-      <span><Trans>The arrow points at the requirement, the way an outage travels.</Trans></span>
-      <span><Trans>Primary assets targeted by no requirement are not drawn.</Trans></span>
-    </div>
-  );
+  const legend: ColumnGraphLegendContent = {
+    sections: [
+      {
+        id: 'nodes',
+        title: t`Nodes`,
+        rows: [
+          {
+            id: 'broken',
+            label: t`Broken by at least one scenario of the risk scope`,
+            swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ border: `2px solid var(${BROKEN_INK_PROPERTY})` }} />,
+          },
+          { id: 'untargeted', label: t`Primary assets targeted by no requirement are not drawn.` },
+        ],
+      },
+      {
+        id: 'links',
+        title: t`Links`,
+        rows: [{ id: 'arrow', label: t`The arrow points at the requirement, the way an outage travels.` }],
+      },
+    ],
+  };
 
   const body = (() => {
     if (!isLoaded) {
@@ -223,6 +235,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           }}
           height={isFullScreen ? undefined : graphHeight}
           nodeActions={nodeActions}
+          toolbar={{ legend }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />
         {selected?.kind === 'requirement' && (
@@ -244,7 +257,6 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       {filterRow}
       {body}
-      {isLoaded && model.nodes.length > 0 && legend}
     </Paper>
   );
 };

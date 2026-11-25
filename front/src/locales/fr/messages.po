@@ -6051,9 +6051,6 @@ msgstr "Tout déplier"
 msgid "Expand section"
 msgstr "Déplier la section"
 
-msgid "Expand the legend"
-msgstr "Déplier la légende"
-
 msgid "Expectation"
 msgstr "Attente"
 
@@ -7783,9 +7780,6 @@ msgstr "Vraisemblance dans le temps"
 
 msgid "Likely (events/year)"
 msgstr "Probable (événements/an)"
-
-msgid "Line styles"
-msgstr "Styles de ligne"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Trait : force du lien que suit la panne"
@@ -12820,6 +12814,9 @@ msgstr "Afficher le graphe en plein écran, ou en sortir"
 msgid "Show the hidden nodes"
 msgstr "Afficher les nœuds masqués"
 
+msgid "Show the legend, or hide it"
+msgstr "Afficher la légende, ou la masquer"
+
 msgid "Show the link with {name} in the graph"
 msgstr "Voir le lien avec {name} dans le graphe"
 
@@ -14475,6 +14472,9 @@ msgstr "Le vecteur qui détruit tout"
 
 msgid "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 msgstr "La faiblesse <0>{weakness}</0> est elle-même la voie d'entrée : elle livre un compte valide."
+
+msgid "The wheel zooms the graph"
+msgstr "La molette zoome sur le graphe"
 
 msgid "the whole estate"
 msgstr "tout le parc"

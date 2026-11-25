@@ -1156,3 +1156,106 @@ describe('ColumnGraph toolbar', () => {
     }
   });
 });
+
+describe('ColumnGraph legend', () => {
+  const onFade = vi.fn<() => void>();
+  const onGroup = vi.fn<() => void>();
+  const onSelectGraph = vi.fn<(node: { id: string } | undefined) => void>();
+  const LEGEND = {
+    sections: [
+      {
+        id: 'types',
+        title: 'Types',
+        rows: [{
+          id: 'host',
+          label: 'Host',
+          count: 4,
+          onToggleFaded: onFade,
+          action: { label: 'Group every Host into one node', icon: null, onSelect: onGroup },
+        }],
+      },
+      { id: 'links', title: 'Links', rows: [{ id: 'ink', label: 'Ink is the strength' }] },
+    ],
+  };
+
+  const renderLegend = (withLegend = true) => render(
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={onSelectGraph}
+      fitSignal={0}
+      isFullScreen={false}
+      onToggleFullScreen={() => undefined}
+      height={460}
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      toolbar={withLegend ? { legend: LEGEND } : undefined}
+    />,
+  );
+  const legendOf = (): HTMLElement | null => screen.queryByRole('region', { name: 'Graph legend' });
+  const setCanvasWidth = (width: number): void => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width });
+  };
+
+  afterEach(() => {
+    setCanvasWidth(800);
+    vi.clearAllMocks();
+  });
+
+  it('is hidden by default on a canvas narrower than 1100 pixels, with its toggle off', () => {
+    renderLegend();
+
+    expect(legendOf()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('is shown by default on a wide canvas, as a panel the framing keeps clear of', () => {
+    setCanvasWidth(1200);
+    renderLegend();
+
+    const legend = legendOf();
+    expect(legend?.hasAttribute('data-column-graph-panel')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Ink is the strength')).toBeTruthy();
+    expect(screen.getByText('Ctrl or Cmd and the wheel zoom the graph')).toBeTruthy();
+  });
+
+  it('is shown or hidden by the toolbar toggle and by G, and the choice is remembered', () => {
+    renderLegend();
+    fireEvent.pointerEnter(screen.getByRole('list', { name: 'Graph' }).nextElementSibling ?? document.body);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
+    expect(legendOf()).not.toBeNull();
+    expect(localStorage.getItem('graph-legend-visible')).toBe('true');
+
+    fireEvent.keyDown(document.body, { key: 'g' });
+    expect(legendOf()).toBeNull();
+    expect(localStorage.getItem('graph-legend-visible')).toBe('false');
+  });
+
+  it('fades a type from its row and offers the group action on it, without selecting on the canvas', () => {
+    renderLegend();
+    if (legendOf() === null) {
+      fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fade Host' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Group every Host into one node' }));
+
+    expect(onFade).toHaveBeenCalledOnce();
+    expect(onGroup).toHaveBeenCalledOnce();
+    expect(onSelectGraph).not.toHaveBeenCalled();
+  });
+
+  it('offers no toggle without a legend', () => {
+    renderLegend(false);
+
+    expect(screen.queryByRole('button', { name: 'Legend' })).toBeNull();
+  });
+});
