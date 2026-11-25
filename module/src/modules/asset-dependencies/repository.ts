@@ -419,6 +419,16 @@ export const assetDependenciesRepository = defineRepository({
       ))
       .groupBy(views.assetEvidence.supportingAssetId);
   },
+  countPrimaryAssetsReaching: async ({ db, views }, supportingAssetIds: Array<string>) => {
+    if (supportingAssetIds.length === 0) {
+      return [];
+    }
+    return db.select({ supportingAssetId: views.primaryAssetReach.supportingAssetId, primaryAssetCount: count() })
+      .from(views.primaryAssetReach)
+      .innerJoin(views.primaryAssets, eq(views.primaryAssetReach.primaryAssetId, views.primaryAssets.id))
+      .where(inUuids(views.primaryAssetReach.supportingAssetId, supportingAssetIds))
+      .groupBy(views.primaryAssetReach.supportingAssetId);
+  },
   /** `drawnProviderIds` are the assets the walk already returned: a provider among them is on screen. */
   countProvidersOf: async ({ db, views }, assetIds: Array<string>, drawnProviderIds: Array<string>) => {
     if (assetIds.length === 0) {

@@ -318,6 +318,7 @@ const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): 
   return [
     { label: t`Type`, value: getAssetCategoryLabel(node.asset.categoryId) },
     { label: t`Criticality`, value: getAssetCriticalityLabel(node.asset.criticality) },
+    { label: t`Supports`, value: plural(node.asset.supportedPrimaryAssetCount, { one: '# primary asset', other: '# primary assets' }) },
     ...(node.asset.ownerName === null ? [] : [{ label: t`Owner`, value: node.asset.ownerName }]),
   ];
 };

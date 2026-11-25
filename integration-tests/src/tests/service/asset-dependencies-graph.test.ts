@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -16,6 +17,7 @@ describe('Asset Dependencies Service', () => {
   let primaryAssetId: string;
   let supportingAssetId: string;
   let supportingAssetId2: string;
+  let organizationId: string;
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -24,7 +26,7 @@ describe('Asset Dependencies Service', () => {
     adminUserId = setup.userId;
     adminTenantId = setup.tenantId;
 
-    const organizationId = uuidv7();
+    organizationId = uuidv7();
     await services.withOrigin(adminOrigin).organizations.createOrganizations([{
       id: organizationId, name: 'Test Org',
     }]);
@@ -350,6 +352,26 @@ describe('Asset Dependencies Service', () => {
         const result = await graph(2);
 
         expect(result.assets[0]).toEqual(expect.objectContaining({ id: app, criticalFindingCount: 0 }));
+      });
+
+      it('should count the primary assets each asset supports, directly or through the assets depending on it', async () => {
+        const otherPrimaryId = uuidv7();
+        await services.withOrigin(adminOrigin).primaryAssets.createPrimaryAsset({
+          id: otherPrimaryId, organizationId, name: 'Invoicing', description: null, ownerId: null, businessValueCategoryIds: [],
+        });
+        const app = await asset('srv-fact-app-01');
+        const cluster = await asset('esx-cluster-02');
+        await supports(app);
+        await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([{
+          id: uuidv7(), supportingAssetId: app, primaryAssetId: otherPrimaryId,
+        }]);
+        await dependsOn(app, cluster);
+        await recomputePrimaryAssetReach(services, adminTenantId);
+
+        const result = await graph(2);
+
+        expect(result.assets).toContainEqual(expect.objectContaining({ id: app, supportedPrimaryAssetCount: 2 }));
+        expect(result.assets).toContainEqual(expect.objectContaining({ id: cluster, supportedPrimaryAssetCount: 2 }));
       });
     });
 

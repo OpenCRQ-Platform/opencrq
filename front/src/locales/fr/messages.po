@@ -203,6 +203,7 @@ msgstr "{0, plural, one {# actif primaire dépend de celui-ci, directement ou pa
 msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 msgstr "{0, plural, one {# actif primaire la met en jeu en s'arrêtant : une cible, ou un actif primaire dont une cible dépend.} other {# actifs primaires la mettent en jeu en s'arrêtant : ses cibles, et les actifs primaires dont elles dépendent.}}"
 
+#. placeholder {0}: node.asset.supportedPrimaryAssetCount
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
 msgstr "{0, plural, one {# actif primaire} other {# actifs primaires}}"

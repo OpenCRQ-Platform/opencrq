@@ -433,11 +433,12 @@ const finishDraft = async (
   const unexpanded = [...unexpandedChain];
 
   const drawn = [...draft.assets.keys()];
-  const [hidden, hiddenOfUnexpanded, postures, findingCounts] = await Promise.all([
+  const [hidden, hiddenOfUnexpanded, postures, findingCounts, supportedCounts] = await Promise.all([
     repo.countProvidersOf(providerFrontier, drawn),
     repo.countProvidersOf(unexpanded, drawn),
     repo.findPosturesOf(drawn),
     repo.countCriticalAndHighFindingsOf(drawn),
+    repo.countPrimaryAssetsReaching(drawn),
   ]);
 
   const reached = new Set([...drawn, ...folded]);
@@ -464,6 +465,7 @@ const finishDraft = async (
 
   const postureOf = new Map(postures.map((row) => [row.supportingAssetId, row.score]));
   const countsOf = new Map(findingCounts.map((row) => [row.supportingAssetId, row]));
+  const supportedOf = new Map(supportedCounts.map((row) => [row.supportingAssetId, row.primaryAssetCount]));
 
   return {
     assets: [...draft.assets.values()].map((asset) => ({
@@ -471,6 +473,7 @@ const finishDraft = async (
       postureScore: postureOf.get(asset.id) ?? null,
       criticalFindingCount: countsOf.get(asset.id)?.critical ?? 0,
       highFindingCount: countsOf.get(asset.id)?.high ?? 0,
+      supportedPrimaryAssetCount: supportedOf.get(asset.id) ?? 0,
     })),
     links: [...draft.links.values()],
     truncated: [
@@ -593,13 +596,15 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
   }
 
   const drawn = [...assets.keys()];
-  const [postures, findingCounts, liftReads] = await Promise.all([
+  const [postures, findingCounts, liftReads, supportedCounts] = await Promise.all([
     repo.findPosturesOf(drawn),
     repo.countCriticalAndHighFindingsOf(drawn),
     repo.findCriticalityLiftsOf(drawn),
+    repo.countPrimaryAssetsReaching(drawn),
   ]);
   const postureOf = new Map(postures.map((row) => [row.supportingAssetId, row.score]));
   const countsOf = new Map(findingCounts.map((row) => [row.supportingAssetId, row]));
+  const supportedOf = new Map(supportedCounts.map((row) => [row.supportingAssetId, row.primaryAssetCount]));
   const setByHand = new Set(liftReads.setByHand.map((row) => row.supportingAssetId));
   const readingsOf = new Map<string, Array<AssetCriticality>>();
   for (const row of liftReads.connectorReadings) {
@@ -624,6 +629,7 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
       postureScore: postureOf.get(drawnAsset.id) ?? null,
       criticalFindingCount: countsOf.get(drawnAsset.id)?.critical ?? 0,
       highFindingCount: countsOf.get(drawnAsset.id)?.high ?? 0,
+      supportedPrimaryAssetCount: supportedOf.get(drawnAsset.id) ?? 0,
       criticalityLift: liftOf.get(drawnAsset.id) ?? null,
     })),
     links: [...links.values()],

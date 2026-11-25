@@ -135,6 +135,7 @@ const RiskScenarioDependencyGraphSchema = z.object({
     postureScore: z.number().int().nullable(),
     criticalFindingCount: z.number().int(),
     highFindingCount: z.number().int(),
+    supportedPrimaryAssetCount: z.number().int(),
     impact: z.number().nullable(),
     contributions: ScenarioSupportingAssetsSchema.shape.assets.element.shape.contributions,
   })),

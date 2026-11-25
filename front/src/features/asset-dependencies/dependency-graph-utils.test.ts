@@ -57,6 +57,7 @@ const asset = (id: string, over: Partial<DependencyGraphPayloadAsset> = {}): Dep
   postureScore: null,
   criticalFindingCount: 0,
   highFindingCount: 0,
+  supportedPrimaryAssetCount: 0,
   ...over,
 });
 
