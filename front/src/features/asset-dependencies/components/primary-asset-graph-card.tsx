@@ -1,23 +1,23 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
 import { Paper, Spinner } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowUpRight, Radar, Unplug } from 'lucide-react';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { PrimaryGraphAsset, PrimaryGraphNode, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
+import type { ColumnGraphViews } from '../../../components/shared/column-graph-toolbar';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
-import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
@@ -71,8 +71,8 @@ interface PrimaryAssetGraphCardProps {
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
   /** Draws this requirement alone, its layer always on, for a page about it. */
   focusRequirementId?: string,
-  /** Stands for the card's own view switcher on a page offering views of its own, the card then drawing its columns only. */
-  viewSwitcher?: ReactElement,
+  /** Stands for the card's own views on a page offering views of its own, the card then drawing its columns only. */
+  views?: ColumnGraphViews<DependencyGraphView>,
   /** The blast radius view's failing assets, its centre first; any naming one opens that view. */
   failingIds?: ReadonlyArray<string>,
   onFailingIdsChange?: (failingIds: Array<string>) => void,
@@ -175,7 +175,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   hiddenCriteria,
   onHiddenCriteriaChange,
   focusRequirementId,
-  viewSwitcher,
+  views,
   failingIds: givenFailingIds,
   onFailingIdsChange,
   appliedFilters,
@@ -197,14 +197,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const failingIds = givenFailingIds ?? [];
   const setFailingIds = (next: Array<string>): void => onFailingIdsChange?.(next);
-  const layout = viewSwitcher !== undefined ? 'columns' : failingIds.length > 0 ? 'blast' : persistedLayout;
+  const layout = views !== undefined ? 'columns' : failingIds.length > 0 ? 'blast' : persistedLayout;
   const setLayout = (next: DependencyGraphView): void => {
     persistLayout(next);
     if (next !== 'blast' && failingIds.length > 0) {
       setFailingIds([]);
     }
   };
-  const layoutToggle = viewSwitcher ?? <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />;
+  const toolbar = { views: views ?? dependencyGraphViews(layout, setLayout) };
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
@@ -274,9 +274,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
 
-  const keptCount = model.nodes.filter((node) => !node.outsideFilters).length;
-  const neighbourCount = model.nodes.length - keptCount;
-  const linkCount = model.edges.reduce((total, edge) => total + edge.links.length, 0);
+  const neighbourCount = model.nodes.filter((node) => node.outsideFilters).length;
 
   const selectedNode = selection?.kind === 'node' ? model.nodes.find((node) => node.id === selection.id) : undefined;
   const selectedEdge = selection?.kind === 'edge' ? model.edges.find((edge) => edge.id === selection.id) : undefined;
@@ -306,7 +304,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         label: t`Centre the blast radius here`,
         icon: <Radar className="size-4" />,
         onSelect: () => {
-          if (viewSwitcher === undefined) {
+          if (views === undefined) {
             persistLayout('blast');
             setFailingIds([node.id]);
           } else {
@@ -351,17 +349,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
     : REQUIREMENT_CRITERIA.filter((candidate) => candidate === criterion || hiddenCriterionSet.has(candidate)));
 
-  const requirementCount = model.requirements.length;
-  const brokenCount = model.requirements.filter((node) => node.broken).length;
-  const counterParts = [
-    plural(keptCount, { one: '# primary asset linked', other: '# primary assets linked' }),
-    ...(neighbourCount > 0 ? [plural(neighbourCount, { one: '# neighbour outside the filters', other: '# neighbours outside the filters' })] : []),
-    plural(linkCount, { one: '# link', other: '# links' }),
-    ...(requirementsLayer ? [plural(requirementCount, { one: '# requirement', other: '# requirements' })] : []),
-    ...(requirementsLayer && brokenCount > 0 ? [plural(brokenCount, { one: '# broken', other: '# broken' })] : []),
-    ...(model.unlinkedCount > 0 ? [plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' })] : []),
-  ];
-
   const pickableAssets = (assets ?? [])
     .map((asset) => ({ id: asset.id, name: asset.name }))
     .filter((asset) => asset.id !== failingIds[0])
@@ -374,7 +361,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const filterRow = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
-      {layoutToggle}
       {layout === 'blast' && (
         <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2">
           {failingPicker}
@@ -434,17 +420,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             ))}
           </div>
         </>
-      )}
-      <span className="flex-1" />
-      {isLoaded && (
-        <span className="flex flex-wrap gap-x-2 txt-sub-content text-default-secondary">
-          {counterParts.map((part, index) => (
-            <span key={part} className="flex gap-x-2">
-              {index > 0 && <span aria-hidden>·</span>}
-              {part}
-            </span>
-          ))}
-        </span>
       )}
     </div>
   );
@@ -530,11 +505,12 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
           nodeActions={nodeActions}
-          selectionActions={viewSwitcher === undefined ? failSelection : undefined}
+          selectionActions={views === undefined ? failSelection : undefined}
           allLinks={links ?? []}
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
+          toolbar={toolbar}
           imageCaption={() => primaryAssetGraphImageCaption(model, {
             requirementName: focusRequirementId === undefined ? undefined : requirements?.[0]?.name,
             filters: [
@@ -597,7 +573,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          {layoutToggle}
           <span className="txt-sub-content text-default-secondary">
             <Trans>Blast radius centred on <strong className="text-default-primary">{centreName}</strong></Trans>
           </span>
@@ -611,6 +586,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           extraSourceIds={extraFailingIds}
           onExtraSourceIdsChange={(ids) => setFailingIds([centre.id, ...ids])}
           onFailingIdsChange={setFailingIds}
+          toolbar={toolbar}
         />
       </div>
     );

@@ -10,8 +10,7 @@ import type { IconButtonGroupItem } from '../../../components/ui/icon-button-gro
 import type { GraphDirection } from '../dependency-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
-import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
@@ -113,6 +112,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   );
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
+  const toolbar = { views: dependencyGraphViews(layout, setLayout) };
+
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
@@ -122,7 +123,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
         {view === 'graph' && drawsChain && (
           <>
             <DependencyGraphDirectionSelect direction={direction} onDirectionChange={setDirection} />
@@ -156,6 +156,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           organizationId={organizationId}
           extraSourceIds={filters.failing}
           onExtraSourceIdsChange={(failing) => setFilters({ failing })}
+          toolbar={toolbar}
         />
       )}
       {view === 'graph' && drawsChain && (isError || isPrimaryLinkGraphError) && (
@@ -199,6 +200,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           arrangement={arrangement}
           marksCurrentAsset={linksOtherPrimaryAssets}
           declaresDependencies
+          toolbar={toolbar}
           emptyState={(
             <>
               <p className="text-default-secondary">

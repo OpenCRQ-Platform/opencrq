@@ -262,10 +262,6 @@ msgstr "{0, plural, one {# threat actor} other {# threat actors}}"
 msgid "{0, plural, one {# unowned} other {# unowned}}"
 msgstr "{0, plural, one {# unowned} other {# unowned}}"
 
-#. placeholder {0}: model.unlinkedCount
-msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
-msgstr "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
-
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
@@ -988,9 +984,6 @@ msgstr "{joinedDimensions} {verb} this threat."
 msgid "{kept, plural, one {# threat was not deleted: it is no longer an import, or it was already removed.} other {# threats were not deleted: they are no longer imports, or were already removed.}}"
 msgstr "{kept, plural, one {# threat was not deleted: it is no longer an import, or it was already removed.} other {# threats were not deleted: they are no longer imports, or were already removed.}}"
 
-msgid "{keptCount, plural, one {# primary asset linked} other {# primary assets linked}}"
-msgstr "{keptCount, plural, one {# primary asset linked} other {# primary assets linked}}"
-
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} known exploited"
 
@@ -1258,14 +1251,11 @@ msgstr "{named} ({merged})"
 msgid "{named} and {remaining} more"
 msgstr "{named} and {remaining} more"
 
-msgid "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
-msgstr "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
+msgid "{nodeCount, plural, one {# asset} other {# assets}}"
+msgstr "{nodeCount, plural, one {# asset} other {# assets}}"
 
-msgid "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
-msgstr "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
-
-msgid "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
-msgstr "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
+msgid "{nodeCount, plural, one {# element} other {# elements}}"
+msgstr "{nodeCount, plural, one {# element} other {# elements}}"
 
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
@@ -1450,9 +1440,6 @@ msgstr "{requirement}, owed to {party}"
 
 msgid "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
 msgstr "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
-
-msgid "{requirementCount, plural, one {# requirement} other {# requirements}}"
-msgstr "{requirementCount, plural, one {# requirement} other {# requirements}}"
 
 msgid "{resolvedName} resolved. Worst finding: {name}, exploitability {exploitability}."
 msgstr "{resolvedName} resolved. Worst finding: {name}, exploitability {exploitability}."
@@ -6132,6 +6119,9 @@ msgstr "Export failed"
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposed"
+msgid "Export"
+msgstr "Export"
+
 msgid "Export as image"
 msgstr "Export as image"
 
@@ -6798,6 +6788,9 @@ msgstr "Graph of the dependencies between primary assets"
 msgid "Graph of the requirements and the primary assets they target"
 msgstr "Graph of the requirements and the primary assets they target"
 
+msgid "Graph toolbar"
+msgstr "Graph toolbar"
+
 msgid "Graph view"
 msgstr "Graph view"
 
@@ -6876,6 +6869,9 @@ msgstr "Held on every asset"
 
 msgid "Held through an equal split"
 msgstr "Held through an equal split"
+
+msgid "Help"
+msgstr "Help"
 
 msgid "Help me draft a new risk scenario"
 msgstr "Help me draft a new risk scenario"
@@ -11535,6 +11531,9 @@ msgstr "Reset state"
 msgid "Reset table"
 msgstr "Reset table"
 
+msgid "Reset the arrangement"
+msgstr "Reset the arrangement"
+
 msgid "Reset the arrangement for everyone?"
 msgstr "Reset the arrangement for everyone?"
 
@@ -12457,6 +12456,9 @@ msgstr "Select all"
 msgid "Select all notifications"
 msgstr "Select all notifications"
 
+msgid "Select all the links"
+msgstr "Select all the links"
+
 msgid "Select an Attack Outcome"
 msgstr "Select an Attack Outcome"
 
@@ -12484,14 +12486,8 @@ msgstr "Select groups"
 msgid "Select in a box"
 msgstr "Select in a box"
 
-msgid "Select in a box: drag over the nodes, Shift to add them"
-msgstr "Select in a box: drag over the nodes, Shift to add them"
-
 msgid "Select in a free outline"
 msgstr "Select in a free outline"
-
-msgid "Select in a free outline: draw around the nodes, Shift to add them"
-msgstr "Select in a free outline: draw around the nodes, Shift to add them"
 
 msgid "Select loss drivers"
 msgstr "Select loss drivers"

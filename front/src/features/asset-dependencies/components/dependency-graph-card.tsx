@@ -2,6 +2,8 @@ import { Button, Paper, Spinner, Text, Icon, Skeleton, SkeletonGroup } from '@fi
 import { Skeleton, toast } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../graph-view-options';
 import type { AssetCategory, AssetRelationKind, PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import {
   ASSET_CRITICALITY_VALUES,
@@ -122,6 +124,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   arrangement?: ColumnGraphArrangement,
   /** Where the reader can write dependencies: a link drawn from an asset to another declares one. */
   declaresDependencies?: boolean,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 interface DependencyGraphLegendProps {
@@ -396,6 +399,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   layout,
   arrangement,
   declaresDependencies,
+  toolbar,
 }) => {
   const trpc = useTRPC();
   const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
@@ -708,6 +712,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           fadedIds={fadedIds}
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
+          toolbar={toolbar}
           imageCaption={() => dependencyGraphImageCaption(drawn ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (

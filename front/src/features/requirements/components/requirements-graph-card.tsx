@@ -1,5 +1,5 @@
 import { Paper, Spinner } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -13,7 +13,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { cn } from '../../../utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
+import { assetNodeId, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { RequirementPanel } from './requirement-panel';
@@ -157,15 +157,6 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []));
   const selected = model.nodes.find((node) => node.id === selectedId);
 
-  const requirementCount = model.nodes.filter((node) => node.kind === 'requirement').length;
-  const brokenCount = model.nodes.filter(isBroken).length;
-  const assetCount = model.nodes.filter((node) => node.kind === 'asset').length;
-  const counterParts = [
-    plural(requirementCount, { one: '# requirement', other: '# requirements' }),
-    plural(brokenCount, { one: '# broken', other: '# broken' }),
-    plural(assetCount, { one: '# primary asset targeted', other: '# primary assets targeted' }),
-  ];
-
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hidden.has(criterion)
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
     : REQUIREMENT_CRITERIA.filter((candidate) => candidate === criterion || hidden.has(candidate)));
@@ -184,17 +175,6 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           />
         ))}
       </div>
-      <span className="flex-1" />
-      {isLoaded && (
-        <span className="flex flex-wrap gap-x-2 txt-sub-content text-default-secondary">
-          {counterParts.map((part, index) => (
-            <span key={part} className="flex gap-x-2">
-              {index > 0 && <span aria-hidden>·</span>}
-              {part}
-            </span>
-          ))}
-        </span>
-      )}
     </div>
   );
 

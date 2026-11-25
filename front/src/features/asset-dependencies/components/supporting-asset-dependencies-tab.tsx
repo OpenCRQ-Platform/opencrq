@@ -9,8 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { DependencyGraphView } from '../graph-view-options';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
-import { GraphViewSwitcher } from '../../../components/shared/graph-view-switcher';
-import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViewOptions } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
@@ -72,6 +71,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     [data, unnamedAsset, internet],
   );
 
+  const toolbar = { views: dependencyGraphViews(layout, setLayout) };
+
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
@@ -81,7 +82,6 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <GraphViewSwitcher options={dependencyGraphViewOptions()} value={layout} onChange={setLayout} ariaLabel={t`Graph view`} />}
         {view === 'graph' && drawsChain && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
         <span className="flex-1" />
         <Button priority="secondary" onClick={() => setManageOpen(true)}>
@@ -122,6 +122,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           directRoles={directRoles}
           extraSourceIds={extraFailingIds}
           onExtraSourceIdsChange={setExtraFailingIds}
+          toolbar={toolbar}
         />
       )}
       {view === 'graph' && drawsChain && isError && (
@@ -147,6 +148,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           arrangement={arrangement}
           marksCurrentAsset
           declaresDependencies
+          toolbar={toolbar}
           emptyState={(
             <>
               <p className="text-default-secondary">

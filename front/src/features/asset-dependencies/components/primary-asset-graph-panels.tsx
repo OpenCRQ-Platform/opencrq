@@ -33,7 +33,7 @@ export const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
 export const Panel: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
   <aside
     aria-label={label}
-    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[320px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
   >
     {children}
   </aside>

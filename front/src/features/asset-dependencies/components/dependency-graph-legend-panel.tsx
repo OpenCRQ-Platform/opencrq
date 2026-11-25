@@ -140,7 +140,7 @@ export const DependencyGraphLegendPanel: FunctionComponent<DependencyGraphLegend
       role="region"
       aria-label={t`Graph legend`}
       style={{ right: legendRightOffset(isPanelOpen) }}
-      className={`absolute bottom-3 z-10 flex max-h-[calc(100%-5rem)] flex-col gap-2 overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-2 shadow-sm ${isCollapsed ? '' : 'w-[248px]'}`}
+      className={`absolute bottom-[60px] z-10 flex max-h-[calc(100%-5rem-48px)] flex-col gap-2 overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-2 shadow-sm ${isCollapsed ? '' : 'w-[248px]'}`}
     >
       <div className="flex items-center justify-between gap-2 pl-1">
         <Text as="h2" variant="content-caption" className="font-medium text-default-primary">

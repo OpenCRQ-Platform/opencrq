@@ -1,6 +1,8 @@
 import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useNavigate } from '@tanstack/react-router';
@@ -36,6 +38,7 @@ const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 interface RequirementBlastRadiusCardProps {
   requirementId: string,
   organizationId: string,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
@@ -49,7 +52,7 @@ const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
  * The blast radius read in reverse: centred on the requirement, the primary assets whose outage would
  * put it at stake, ring by ring, with the forward reading's walk, threshold and loops.
  */
-export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId }) => {
+export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId, toolbar }) => {
   const chain = usePrimaryAssetChain(organizationId);
   const arrangement = useGraphArrangement('requirement-blast-radius', requirementId);
   const navigate = useNavigate();
@@ -219,6 +222,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
             height={isFullScreen ? undefined : graphHeight}
             inward
             nodeActions={nodeActions}
+            toolbar={toolbar}
             imageCaption={() => blastRadiusImageCaption({
               sources: [centre],
               hits: radius.hits,

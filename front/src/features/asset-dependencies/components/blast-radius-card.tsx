@@ -1,6 +1,8 @@
 import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
+import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
@@ -75,6 +77,7 @@ interface BlastRadiusCardProps {
   onExtraSourceIdsChange: (ids: Array<string>) => void,
   /** Where the centre can change too: given the selected primary assets, the first becomes the centre. Left out, the centre stays and the selection fails with it. */
   onFailingIdsChange?: (ids: Array<string>) => void,
+  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
 }
 
 interface FallenGroup {
@@ -104,6 +107,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   extraSourceIds,
   onExtraSourceIdsChange,
   onFailingIdsChange,
+  toolbar,
 }) => {
   const trpc = useTRPC();
   const chain = usePrimaryAssetChain(organizationId);
@@ -508,6 +512,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             requirementEnds={requirementEnds}
             nodeActions={nodeActions}
             selectionActions={failSelection}
+            toolbar={toolbar}
             imageCaption={() => blastRadiusImageCaption({
               sources: drawnSources,
               hits: radius.hits,

@@ -391,7 +391,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
   return (
     <aside
       aria-label={t`Selected asset`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
     >
       <div className="flex items-start gap-2.5 p-3.5">
         <DependencyGraphNodeBadge node={node} size="md" />

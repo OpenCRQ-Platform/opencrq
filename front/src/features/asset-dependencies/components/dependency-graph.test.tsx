@@ -160,14 +160,14 @@ describe('DependencyGraph', () => {
     expect(screen.getByRole('button', { name: 'Centre on this asset' })).toBeTruthy();
   });
 
-  it('centres on the marked asset and zooms in to the reading scale from a view further out', () => {
+  it('centres on the marked asset and zooms in to at least the locate scale from a view further out', () => {
     graph.state.zoom = 0.5;
     renderGraph('database');
 
     fireEvent.click(screen.getByRole('button', { name: 'Centre on this asset' }));
 
     expect(graph.handle.centerAt).toHaveBeenCalledWith(graph.databaseAt.x, graph.databaseAt.y, expect.any(Number));
-    expect(graph.handle.zoom).toHaveBeenLastCalledWith(1.2, expect.any(Number));
+    expect(graph.handle.zoom).toHaveBeenLastCalledWith(2.5, expect.any(Number));
   });
 
   it('never zooms out when centring from a closer view', () => {
