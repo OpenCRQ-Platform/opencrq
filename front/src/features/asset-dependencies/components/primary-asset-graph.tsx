@@ -37,7 +37,7 @@ import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-lab
 import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
-import { coveringRequirements, edgeStrength, graphFocusLinks, packColumns } from '../primary-asset-graph-utils';
+import { coveringRequirements, edgeStrength, graphFocusLinks, packColumns, withoutFaded } from '../primary-asset-graph-utils';
 import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
@@ -95,7 +95,10 @@ const isRequirementNode = (node: GraphNode): node is RequirementGraphNode => 're
 const isRequirementLink = (link: GraphLink): link is RequirementGraphLink => 'requirementId' in link;
 
 interface PrimaryAssetGraphProps {
+  /** Everything drawn, the part `fadedIds` holds included: what a filter leaves out stays in place. */
   model: PrimaryGraphModel,
+  /** The nodes and links of `model` a filter leaves out, painted faded, without a caption and out of reach of the pointer. */
+  fadedIds?: ReadonlySet<string>,
   selection: DependencyGraphSelection | null,
   onSelect: (selection: DependencyGraphSelection | null) => void,
   fitSignal: number,
@@ -208,6 +211,7 @@ const nodeCard = (model: PrimaryGraphModel, node: GraphNode): ReactNode => {
 
 export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   model,
+  fadedIds,
   selection,
   onSelect,
   fitSignal,
@@ -224,6 +228,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes];
   const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks];
   const nodeIds = new Set(nodes.map((node) => node.id));
+  /** What the filters keep, which the focus, the hover cards and the accessible list read. */
+  const live = fadedIds === undefined ? model : withoutFaded(model, fadedIds);
 
   const palette = {
     surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
@@ -246,11 +252,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
-  const selectedEdge = selection?.kind === 'edge' ? links.find((edge) => edge.id === selection.id) : undefined;
-  const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(model) }, selectedNodeId) : null;
+  const selectedEdge = selection?.kind === 'edge' ? [...live.edges, ...live.requirementLinks].find((edge) => edge.id === selection.id) : undefined;
+  const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(live) }, selectedNodeId) : null;
   /** The assets a search or a filter kept, when it kept few enough of them for each to be pointed out. */
-  const keptAssetIds = model.nodes.filter((node) => !node.outsideFilters).map((node) => node.id);
-  const matchedIds = keptAssetIds.length > 0 && keptAssetIds.length < model.nodes.length && keptAssetIds.length <= MAX_POINTED_MATCHES
+  const keptAssetIds = live.nodes.filter((node) => !node.outsideFilters).map((node) => node.id);
+  const matchedIds = keptAssetIds.length > 0 && keptAssetIds.length < live.nodes.length && keptAssetIds.length <= MAX_POINTED_MATCHES
     ? new Set(keptAssetIds)
     : null;
 
@@ -328,7 +334,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const y = node.y ?? 0;
     const selected = selectedNodeId === node.id;
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected) {
       paintHalo(ctx, x, y, HALF_SIZE + (node.broken ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0), CORNER, {
         color: palette.accent,
@@ -354,7 +360,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const selected = selectedNodeId === node.id;
     const ink = levelInk(node.overallLevel);
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected || matchedIds?.has(node.id) === true) {
       paintHalo(ctx, x, y, HALF_SIZE, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
@@ -414,7 +420,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
       const rank = captionRank(node, view.hoveredNodeId);
       const onChain = rank < 100;
-      if (!onChain && !view.labels.names) {
+      if ((!onChain && !view.labels.names) || (rank > 0 && fadedIds?.has(node.id) === true)) {
         continue;
       }
       if (rank > 0 && ((!onChain && squares.some((square) => boxesOverlap(square, box))) || placed.some((other) => boxesOverlap(other, box)))) {
@@ -441,7 +447,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const line = lineOf(curve, edge);
     const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
+    ctx.globalAlpha *= edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
     if (strength === null) {
       ctx.strokeStyle = palette.requirement;
     } else {
@@ -494,7 +500,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         ? edge.source === selectedNodeId || edge.target === selectedNodeId
         : selectedEdge.id === edge.id;
       const text = pillText(edge);
-      if (curve === null || !touches || text === null) {
+      if (curve === null || !touches || text === null || fadedIds?.has(edge.id) === true) {
         continue;
       }
       const box: Box = {
@@ -559,9 +565,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         return paintPills(ctx, globalScale, view);
       }}
       isSelectableLink={() => true}
+      fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeCard={(node) => nodeCard(model, node)}
+      nodeCard={(node) => nodeCard(live, node)}
       nodeMenu={nodeActions === undefined
         ? undefined
         : (node) => ({ name: isRequirementNode(node) ? node.requirement.name : node.asset.name, actions: nodeActions(node) })}
@@ -579,31 +586,31 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       accessibleLabel={t`Graph of the dependencies between primary assets`}
       accessibleItems={(
         <>
-          {model.requirements.map((node) => (
+          {live.requirements.map((node) => (
             <li key={node.id}>
               <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
-                {requirementSentence(model, node)}
+                {requirementSentence(live, node)}
               </button>
             </li>
           ))}
-          {model.nodes.map((node) => (
+          {live.nodes.map((node) => (
             <li key={node.id}>
               <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
-                {nodeSentence(model, node)}
+                {nodeSentence(live, node)}
               </button>
             </li>
           ))}
-          {model.edges.map((edge) => (
+          {live.edges.map((edge) => (
             <li key={edge.id}>
               <button type="button" aria-pressed={selectedEdge?.id === edge.id} onClick={() => activateEdge(edge)}>
-                {edgeSentence(model, edge)}
+                {edgeSentence(live, edge)}
               </button>
             </li>
           ))}
-          {model.requirementLinks.map((link) => (
+          {live.requirementLinks.map((link) => (
             <li key={link.id}>
               <button type="button" aria-pressed={selectedEdge?.id === link.id} onClick={() => activateEdge(link)}>
-                {requirementLinkSentence(model, link)}
+                {requirementLinkSentence(live, link)}
               </button>
             </li>
           ))}

@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, coveringRequirements, criterionCounts, edgeStrength, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -223,6 +223,46 @@ describe('buildPrimaryAssetGraph with the requirements layer', () => {
     expect(model.requirements).toEqual([]);
     expect(model.requirementLinks).toEqual([]);
     expect(model.nodes.find((node) => node.id === 'closing')?.level).toBe(0);
+  });
+});
+
+describe('fadedIdsOfPrimary', () => {
+  it('should hold what a hidden strength leaves out of the drawing, nodes and links alike', () => {
+    const drawn = buildPrimaryAssetGraph(assets, links, everything());
+    const kept = buildPrimaryAssetGraph(assets, links, everything({ hiddenStrengths: new Set(['minor']) }));
+
+    expect([...fadedIdsOfPrimary(drawn, kept)].sort()).toEqual(['l4', 'recruiting']);
+  });
+
+  it('should hold a link whose strength is hidden though both of its ends stay drawn', () => {
+    const drawn = buildPrimaryAssetGraph(assets, links, everything());
+    const kept = buildPrimaryAssetGraph(assets, links, everything({ hiddenStrengths: new Set(['important']) }));
+
+    expect([...fadedIdsOfPrimary(drawn, kept)]).toEqual(['l1']);
+  });
+
+  it('should hold the requirements and their links a hidden strength leaves out', () => {
+    const drawn = buildPrimaryAssetGraph(layerAssets, links, everything({ keptIds: new Set(['recruiting']) }), layer());
+    const kept = buildPrimaryAssetGraph(layerAssets, links, everything({ keptIds: new Set(['recruiting']), hiddenStrengths: new Set(['minor']) }), layer());
+
+    expect([...fadedIdsOfPrimary(drawn, kept)].sort()).toEqual(['gdpr', 'gdpr>hr', 'hr', 'l4', 'recruiting']);
+  });
+
+  it('should be empty when nothing is hidden', () => {
+    const drawn = buildPrimaryAssetGraph(assets, links, everything());
+
+    expect(fadedIdsOfPrimary(drawn, drawn).size).toBe(0);
+  });
+});
+
+describe('withoutFaded', () => {
+  it('should leave the nodes and links the filter keeps', () => {
+    const drawn = buildPrimaryAssetGraph(assets, links, everything());
+    const kept = buildPrimaryAssetGraph(assets, links, everything({ hiddenStrengths: new Set(['minor']) }));
+    const left = withoutFaded(drawn, fadedIdsOfPrimary(drawn, kept));
+
+    expect(left.nodes.map((node) => node.id)).toEqual(kept.nodes.map((node) => node.id));
+    expect(left.edges.map((edge) => edge.id)).toEqual(kept.edges.map((edge) => edge.id));
   });
 });
 

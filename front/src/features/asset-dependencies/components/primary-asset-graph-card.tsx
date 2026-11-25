@@ -26,7 +26,7 @@ import { securityCriterionLabel } from '../../primary-assets/primary-asset-field
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { buildPrimaryAssetGraph, criterionCounts, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, criterionCounts, fadedIdsOfPrimary, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
 import { setBlastThreshold } from '../blast-radius-threshold';
@@ -246,12 +246,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const hidden = new Set(hiddenStrengths);
   const hiddenCriterionSet = new Set(hiddenCriteria);
   const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
-  const model = buildPrimaryAssetGraph(
-    assets ?? [],
-    links ?? [],
-    { keptIds, hiddenStrengths: hidden, resourceType },
-    requirementsLayer ? { requirements: requirements ?? [], brokenIds: new Set(brokenBy.keys()), hiddenCriteria: hiddenCriterionSet } : undefined,
-  );
+  const layer = requirementsLayer ? { requirements: requirements ?? [], brokenIds: new Set(brokenBy.keys()), hiddenCriteria: hiddenCriterionSet } : undefined;
+  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: hidden, resourceType }, layer);
+  // Laid out with every strength so that a chip fades its links where they are rather than moving the drawing.
+  const drawnModel = hidden.size === 0
+    ? model
+    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
+  const fadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
   const criteria = criterionCounts(requirements ?? []);
 
   const keptCount = model.nodes.filter((node) => !node.outsideFilters).length;
@@ -465,7 +466,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     return (
       <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
         <PrimaryAssetGraph
-          model={model}
+          model={drawnModel}
+          fadedIds={fadedIds}
           selection={selection}
           onSelect={(next) => {
             if (layout === 'blast' && next?.kind === 'node' && model.nodes.some((node) => node.id === next.id)) {

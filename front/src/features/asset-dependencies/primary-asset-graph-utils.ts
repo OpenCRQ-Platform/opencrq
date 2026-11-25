@@ -264,6 +264,37 @@ export const buildPrimaryAssetGraph = (
 };
 
 /**
+ * The ids of the nodes, drawn edges and requirement links of `drawn` that `kept` leaves out, for a
+ * graph that fades what a filter drops rather than removing it. An edge fades when none of the links
+ * it merges is kept, a link whose end fades with it.
+ */
+export const fadedIdsOfPrimary = (drawn: PrimaryGraphModel, kept: PrimaryGraphModel): Set<string> => {
+  const keptNodeIds = new Set([...kept.nodes, ...kept.requirements].map((node) => node.id));
+  const keptLinkIds = new Set([...kept.edges.flatMap((edge) => edge.links), ...kept.requirementLinks].map((link) => link.id));
+  const faded = new Set([...drawn.nodes, ...drawn.requirements].filter((node) => !keptNodeIds.has(node.id)).map((node) => node.id));
+  for (const edge of drawn.edges) {
+    if (faded.has(edge.source) || faded.has(edge.target) || edge.links.every((link) => !keptLinkIds.has(link.id))) {
+      faded.add(edge.id);
+    }
+  }
+  for (const link of drawn.requirementLinks) {
+    if (faded.has(link.source) || faded.has(link.target) || !keptLinkIds.has(link.id)) {
+      faded.add(link.id);
+    }
+  }
+  return faded;
+};
+
+/** `model` without the nodes, edges and requirement links `fadedIds` holds. */
+export const withoutFaded = (model: PrimaryGraphModel, fadedIds: ReadonlySet<string>): PrimaryGraphModel => ({
+  ...model,
+  nodes: model.nodes.filter((node) => !fadedIds.has(node.id)),
+  edges: model.edges.filter((edge) => !fadedIds.has(edge.id)),
+  requirements: model.requirements.filter((node) => !fadedIds.has(node.id)),
+  requirementLinks: model.requirementLinks.filter((link) => !fadedIds.has(link.id)),
+});
+
+/**
  * One entry per stored link, so a mutual dependency is walked both ways. A requirement link runs
  * from the requirement as a dependency runs from the dependent: walking an asset's dependents
  * reaches the requirements on them, and walking its providers never comes back down to theirs.
