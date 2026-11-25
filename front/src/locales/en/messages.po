@@ -3978,6 +3978,9 @@ msgstr "Clear the search"
 msgid "Clear the selection"
 msgstr "Clear the selection"
 
+msgid "Clear the selection, then leave full screen"
+msgstr "Clear the selection, then leave full screen"
+
 msgid "Clear the technique filter"
 msgstr "Clear the technique filter"
 
@@ -4742,6 +4745,9 @@ msgstr "CRQ Indicators"
 
 msgid "CTEM Command Center"
 msgstr "CTEM Command Center"
+
+msgid "Ctrl"
+msgstr "Ctrl"
 
 msgid "Ctrl or Cmd and the wheel zoom the graph"
 msgstr "Ctrl or Cmd and the wheel zoom the graph"
@@ -5734,6 +5740,9 @@ msgstr "Errors"
 msgid "Errors of {runName}"
 msgstr "Errors of {runName}"
 
+msgid "Esc"
+msgstr "Esc"
+
 msgid "Espionage"
 msgstr "Espionage"
 
@@ -6366,6 +6375,9 @@ msgstr "Fiscal year {label}"
 
 msgid "Fiscal year start"
 msgstr "Fiscal year start"
+
+msgid "Fit the whole graph"
+msgstr "Fit the whole graph"
 
 msgid "Fix gain"
 msgstr "Fix gain"
@@ -7365,6 +7377,9 @@ msgstr "KEV catalogue"
 msgid "KEV: {kev}"
 msgstr "KEV: {kev}"
 
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
+
 msgid "Kind"
 msgstr "Kind"
 
@@ -7505,6 +7520,9 @@ msgstr "Later run"
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
 
+msgid "Layout"
+msgstr "Layout"
+
 msgid "Leads to"
 msgstr "Leads to"
 
@@ -7608,6 +7626,9 @@ msgstr "Links"
 msgid "Linux"
 msgstr "Linux"
 
+msgid "List these shortcuts"
+msgstr "List these shortcuts"
+
 msgid "List view"
 msgstr "List view"
 
@@ -7685,6 +7706,9 @@ msgstr "Loading..."
 
 msgid "local"
 msgstr "local"
+
+msgid "Locate the selection"
+msgstr "Locate the selection"
 
 msgid "Locations"
 msgstr "Locations"
@@ -9804,6 +9828,9 @@ msgstr "Open the control"
 
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
+
+msgid "Open the menu of the element the keyboard is on"
+msgstr "Open the menu of the element the keyboard is on"
 
 msgid "Open the OpenAEV scenario of {threatName}"
 msgstr "Open the OpenAEV scenario of {threatName}"
@@ -11936,6 +11963,9 @@ msgstr "Search techniques..."
 msgid "Search tenants..."
 msgstr "Search tenants..."
 
+msgid "Search the graph"
+msgstr "Search the graph"
+
 msgid "Search the platform"
 msgstr "Search the platform"
 
@@ -12158,6 +12188,9 @@ msgstr "Select a Live Stream"
 msgid "Select a month"
 msgstr "Select a month"
 
+msgid "Select a node first"
+msgstr "Select a node first"
+
 msgid "Select a primary asset"
 msgstr "Select a primary asset"
 
@@ -12221,8 +12254,14 @@ msgstr "Select groups"
 msgid "Select in a box"
 msgstr "Select in a box"
 
+msgid "Select in a box: drag over the nodes, Shift to add them"
+msgstr "Select in a box: drag over the nodes, Shift to add them"
+
 msgid "Select in a free outline"
 msgstr "Select in a free outline"
+
+msgid "Select in a free outline: draw around the nodes, Shift to add them"
+msgstr "Select in a free outline: draw around the nodes, Shift to add them"
 
 msgid "Select loss drivers"
 msgstr "Select loss drivers"
@@ -12253,6 +12292,9 @@ msgstr "Select Target Assets"
 
 msgid "Select the neighbours"
 msgstr "Select the neighbours"
+
+msgid "Select the neighbours, one link further at each press"
+msgstr "Select the neighbours, one link further at each press"
 
 msgid "Select the primary assets impacted by this risk scenario."
 msgstr "Select the primary assets impacted by this risk scenario."
@@ -12485,6 +12527,9 @@ msgstr "Shared mailbox"
 msgid "Shared TTP"
 msgstr "Shared TTP"
 
+msgid "Shift"
+msgstr "Shift"
+
 msgid "Show"
 msgstr "Show"
 
@@ -12523,6 +12568,9 @@ msgstr "Show the details of the link"
 
 msgid "Show the graph full screen"
 msgstr "Show the graph full screen"
+
+msgid "Show the graph full screen, or leave it"
+msgstr "Show the graph full screen, or leave it"
 
 msgid "Show the hidden nodes"
 msgstr "Show the hidden nodes"
@@ -14236,6 +14284,9 @@ msgstr "These tests add up those run on {techniqueExternalId} and on each of its
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 
+msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through the elements of the graph once it has the focus: Enter selects, Shift + Enter adds to the selection."
+msgstr "They work while the pointer is over the graph or the focus is in it. The arrows move through the elements of the graph once it has the focus: Enter selects, Shift + Enter adds to the selection."
+
 msgid "Thin client"
 msgstr "Thin client"
 
@@ -15310,6 +15361,9 @@ msgstr "via <0>{name}</0>"
 
 msgid "via <0>Super administrator (XTM One)</0>"
 msgstr "via <0>Super administrator (XTM One)</0>"
+
+msgid "View"
+msgstr "View"
 
 msgid "View all"
 msgstr "View all"

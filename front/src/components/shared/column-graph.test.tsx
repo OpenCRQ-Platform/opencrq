@@ -572,6 +572,74 @@ describe('ColumnGraph selection', () => {
     expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
   });
 
+  it('hides the selection on H while the pointer is over the graph, and spends Escape on clearing it before the page sees it', () => {
+    render(graphWith(() => undefined));
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(escape);
+    });
+    expect(escape.defaultPrevented).toBe(true);
+    expect(screen.queryByRole('button', { name: '2 of 3 selected' })).toBeNull();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+    fireEvent.keyDown(document.body, { key: 'h' });
+
+    expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
+  });
+
+  it('answers no key once the pointer has left and the focus is elsewhere', () => {
+    render(graphWith(() => undefined));
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.pointerLeave(canvasOf());
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(escape);
+
+    expect(escape.defaultPrevented).toBe(false);
+  });
+
+  it('moves through the accessible list with the arrows, from one tab stop, and adds an item with Shift + Enter', () => {
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="selection-test"
+        accessibleLabel="Graph"
+        accessibleItems={NODES.map((node) => (
+          <li key={node.id}><button type="button" {...columnGraphNodeItem(node.id)}>{node.id}</button></li>
+        ))}
+        selection={{ current: null, labels: LABELS }}
+      />,
+    );
+    const [left, middle, right] = ['left', 'middle', 'right'].map((name) => screen.getByRole('button', { name }));
+    expect([left, middle, right].map((item) => item.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+
+    left.focus();
+    fireEvent.keyDown(left, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(middle);
+
+    fireEvent.keyDown(middle, { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(middle, { key: 'End' });
+    fireEvent.keyDown(right, { key: 'Enter', shiftKey: true });
+
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+
   it('selects the nodes inside a box drawn with the box tool', () => {
     render(graphWith(() => undefined));
     fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));

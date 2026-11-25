@@ -15,6 +15,9 @@ import { ChevronDown, Eye, EyeOff, Lasso, ListChecks, Network, Repeat, SquareDas
 import type { PointerEvent, ReactElement } from 'react';
 import { useRef, useState } from 'react';
 import type { Point } from './column-graph-geometry';
+import { shortcutKeys } from './column-graph-keyboard';
+import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
+import { TooltipHintProvider } from './tooltip-hint';
 
 export type SelectionTool = 'box' | 'lasso';
 
@@ -171,32 +174,38 @@ export const SelectionBar = ({
   showHiddenLabel,
   onShowHidden,
 }: SelectionBarProps): ReactElement => (
-  <>
+  <TooltipHintProvider>
     <span className="whitespace-nowrap px-1 text-content-caption text-default-secondary">{countsLabel}</span>
     {selectedLabel !== null && (
-      <Button priority="tertiary" size="sm" onClick={onFrameSelection} title={t`Frame the selection`}>
-        {selectedLabel}
-      </Button>
+      <ToolHint label={t`Frame the selection`} shortcut="fitSelection">
+        <Button priority="tertiary" size="sm" onClick={onFrameSelection}>
+          {selectedLabel}
+        </Button>
+      </ToolHint>
     )}
     <span aria-hidden className="mx-0.5 h-4 border-l border-elevation-subtle-soft" />
-    <IconButton
-      priority="tertiary"
-      size="sm"
-      active={tool === 'box'}
-      aria-pressed={tool === 'box'}
-      aria-label={t`Select in a box`}
-      icon={<SquareDashed className="size-4" aria-hidden />}
-      onClick={() => onToolChange(tool === 'box' ? null : 'box')}
-    />
-    <IconButton
-      priority="tertiary"
-      size="sm"
-      active={tool === 'lasso'}
-      aria-pressed={tool === 'lasso'}
-      aria-label={t`Select in a free outline`}
-      icon={<Lasso className="size-4" aria-hidden />}
-      onClick={() => onToolChange(tool === 'lasso' ? null : 'lasso')}
-    />
+    <ToolHint label={t`Select in a box: drag over the nodes, Shift to add them`}>
+      <IconButton
+        priority="tertiary"
+        size="sm"
+        active={tool === 'box'}
+        aria-pressed={tool === 'box'}
+        aria-label={t`Select in a box`}
+        icon={<SquareDashed className="size-4" aria-hidden />}
+        onClick={() => onToolChange(tool === 'box' ? null : 'box')}
+      />
+    </ToolHint>
+    <ToolHint label={t`Select in a free outline: draw around the nodes, Shift to add them`}>
+      <IconButton
+        priority="tertiary"
+        size="sm"
+        active={tool === 'lasso'}
+        aria-pressed={tool === 'lasso'}
+        aria-label={t`Select in a free outline`}
+        icon={<Lasso className="size-4" aria-hidden />}
+        onClick={() => onToolChange(tool === 'lasso' ? null : 'lasso')}
+      />
+    </ToolHint>
     <Menu modal={false}>
       <MenuTrigger asChild>
         <Button priority="tertiary" size="sm" endIcon={<ChevronDown className="size-3" aria-hidden />}>
@@ -204,7 +213,7 @@ export const SelectionBar = ({
         </Button>
       </MenuTrigger>
       <MenuContent align="start">
-        <MenuItem startIcon={<Network className="size-4" />} disabled={!hasSelection} onSelect={onSelectNeighbours}>
+        <MenuItem startIcon={<Network className="size-4" />} disabled={!hasSelection} onSelect={onSelectNeighbours} endIcon={<KeyCaps keys={shortcutKeys('selectNeighbours')} />}>
           {t`Select the neighbours`}
         </MenuItem>
         <MenuSub>
@@ -218,23 +227,33 @@ export const SelectionBar = ({
           </MenuSubContent>
         </MenuSub>
         <MenuItem startIcon={<Repeat className="size-4" />} onSelect={onInvert}>{t`Invert the selection`}</MenuItem>
-        <MenuItem startIcon={<ListChecks className="size-4" />} onSelect={onSelectAll}>{t`Select all`}</MenuItem>
+        <MenuItem startIcon={<ListChecks className="size-4" />} onSelect={onSelectAll} endIcon={<KeyCaps keys={shortcutKeys('selectAll')} />}>{t`Select all`}</MenuItem>
         <MenuSeparator />
-        <MenuItem startIcon={<X className="size-4" />} disabled={!hasSelection} onSelect={onClear}>{t`Clear the selection`}</MenuItem>
+        <MenuItem startIcon={<X className="size-4" />} disabled={!hasSelection} onSelect={onClear} endIcon={<KeyCaps keys={shortcutKeys('escape')} />}>
+          {t`Clear the selection`}
+        </MenuItem>
       </MenuContent>
     </Menu>
-    <IconButton
-      priority="tertiary"
-      size="sm"
-      disabled={!hasNodeSelection}
-      aria-label={t`Hide the selection`}
-      icon={<EyeOff className="size-4" aria-hidden />}
-      onClick={onHide}
-    />
+    <ToolHint label={t`Hide the selection`} shortcut="hide" reason={hasNodeSelection ? undefined : t`Select a node first`}>
+      <IconButton
+        priority="tertiary"
+        size="sm"
+        aria-disabled={!hasNodeSelection}
+        aria-label={t`Hide the selection`}
+        icon={<EyeOff className="size-4" aria-hidden />}
+        onClick={() => {
+          if (hasNodeSelection) {
+            onHide();
+          }
+        }}
+      />
+    </ToolHint>
     {showHiddenLabel !== null && (
-      <Button priority="tertiary" size="sm" startIcon={<Eye className="size-3" aria-hidden />} onClick={onShowHidden}>
-        {showHiddenLabel}
-      </Button>
+      <ToolHint label={showHiddenLabel} shortcut="showHidden">
+        <Button priority="tertiary" size="sm" startIcon={<Eye className="size-3" aria-hidden />} onClick={onShowHidden}>
+          {showHiddenLabel}
+        </Button>
+      </ToolHint>
     )}
-  </>
+  </TooltipHintProvider>
 );

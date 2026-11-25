@@ -13,7 +13,7 @@ import type {
 } from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOf, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
@@ -642,14 +642,14 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
           ))}
           {live.edges.map((edge) => (
             <li key={edge.id}>
-              <button type="button" aria-pressed={selectedEdge?.id === edge.id} onClick={() => activateEdge(edge)}>
+              <button type="button" aria-pressed={selectedEdge?.id === edge.id} onClick={() => activateEdge(edge)} {...columnGraphLinkItem(edge.id)}>
                 {edgeSentence(live, edge)}
               </button>
             </li>
           ))}
           {live.requirementLinks.map((link) => (
             <li key={link.id}>
-              <button type="button" aria-pressed={selectedEdge?.id === link.id} onClick={() => activateEdge(link)}>
+              <button type="button" aria-pressed={selectedEdge?.id === link.id} onClick={() => activateEdge(link)} {...columnGraphLinkItem(link.id)}>
                 {requirementLinkSentence(live, link)}
               </button>
             </li>

@@ -17,7 +17,7 @@ import type {
 import type { AssetRelationDirection } from '../../supporting-assets/asset-relations-utils';
 import { postureSeverityBand } from '@app/module/client';
 import { useTheme } from '../../../providers/theme-provider';
-import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { assetGraphSelectionLabels } from '../graph-selection-labels';
@@ -966,6 +966,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
                 type="button"
                 aria-pressed={selectedEdge?.id === edge.id}
                 onClick={() => activateEdge(edge)}
+                {...columnGraphLinkItem(edge.id)}
               >
                 {edgeSentence(edge, model)}
               </button>
