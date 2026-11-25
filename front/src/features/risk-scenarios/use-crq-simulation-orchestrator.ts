@@ -46,25 +46,34 @@ export const useCrqSimulationOrchestrator = (
 
   // Only this instance's own run, never the shared read: a control reports the failure of the run
   // it started and of no other, so one failure raises one toast however many controls are mounted,
-  // and a stale read handing an old id back cannot re-arm a report already made.
-  const [watchedJobId, setWatchedJobId] = useState<string | null>(null);
+  // and a stale read handing an old id back cannot re-arm a report already made. The first run the
+  // page starts by itself is watched too, for the spinner, but its failure asks the reader nothing:
+  // they never asked for it, and the page already says the scenario is not priced.
+  const [watched, setWatched] = useState<{ jobId: string | null, requested: boolean }>({ jobId: null, requested: false });
 
+  // The active read only catches up a doorbell round trip after these resolve; the id covers the gap.
   const { mutate: enqueueSimulation, isPending: isEnqueuePending } = useMutation(trpc.crqIndicators.enqueueSimulation.mutationOptions({
     meta: { skipSuccessToast: true },
-    // The active read only catches up a doorbell round trip after this resolves; this id covers
-    // the gap.
     onSuccess: ({ jobId }) => {
-      setWatchedJobId(jobId);
+      setWatched({ jobId, requested: true });
     },
     onError: () => {
       toast({ description: t`Simulation failed. Please try again.`, variant: 'destructive' });
     },
   }));
+  const { mutate: enqueueFirstRun, isPending: isFirstRunPending } = useMutation(trpc.crqIndicators.enqueueSimulation.mutationOptions({
+    meta: { skipSuccessToast: true, skipErrorToast: true },
+    onSuccess: ({ jobId }) => {
+      setWatched({ jobId, requested: false });
+    },
+  }));
 
   const { isActive: isWatchedRunning } = useJobStatus({
-    jobId: watchedJobId,
+    jobId: watched.jobId,
     onFailed: () => {
-      toast({ description: t`Simulation failed. Please try again.`, variant: 'destructive' });
+      if (watched.requested) {
+        toast({ description: t`Simulation failed. Please try again.`, variant: 'destructive' });
+      }
     },
   });
 
@@ -75,12 +84,12 @@ export const useCrqSimulationOrchestrator = (
       hasEverEnqueuedRef.current = true;
       // `onlyIfNoRun`: this decision is made on a cached read, and a scenario creation books a run
       // of its own through the recompute it sets off. The server re-checks and answers no job.
-      enqueueSimulation({ riskScenarioId, onlyIfNoRun: true });
+      enqueueFirstRun({ riskScenarioId, onlyIfNoRun: true });
     }
-  }, [autoEnqueue, isFetchingRun, isUnknown, latestRun, activeJobId, isEnqueuePending, enqueueSimulation, riskScenarioId]);
+  }, [autoEnqueue, isFetchingRun, isUnknown, latestRun, activeJobId, isEnqueuePending, enqueueFirstRun, riskScenarioId]);
 
   return {
-    isRunning: activeJobId !== null || isWatchedRunning || isEnqueuePending,
+    isRunning: activeJobId !== null || isWatchedRunning || isEnqueuePending || isFirstRunPending,
     isDisabled: isUnknown,
     onRun: () => {
       hasEverEnqueuedRef.current = true;
