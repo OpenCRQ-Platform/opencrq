@@ -905,6 +905,12 @@ msgstr "{hiddenCount, plural, one {# masqué par ce filtre} other {# masqués pa
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# autre secteur} other {# autres secteurs}}"
 
+msgid "{hiddenCount, plural, one {Show the hidden asset (#)} other {Show the hidden assets (#)}}"
+msgstr "{hiddenCount, plural, one {Afficher l'actif masqué (#)} other {Afficher les actifs masqués (#)}}"
+
+msgid "{hiddenCount, plural, one {Show the hidden element (#)} other {Show the hidden elements (#)}}"
+msgstr "{hiddenCount, plural, one {Afficher l'élément masqué (#)} other {Afficher les éléments masqués (#)}}"
+
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, attribué à {other}, qui lui donne {band}."
 
@@ -1201,6 +1207,12 @@ msgstr "{named} et {remaining} autres"
 
 msgid "{neighbourCount, plural, one {# neighbour outside the filters} other {# neighbours outside the filters}}"
 msgstr "{neighbourCount, plural, one {# voisin hors filtre} other {# voisins hors filtre}}"
+
+msgid "{nodeCount, plural, one {# asset} other {# assets}}, {linkCount, plural, one {# link} other {# links}}"
+msgstr "{nodeCount, plural, one {# actif} other {# actifs}}, {linkCount, plural, one {# lien} other {# liens}}"
+
+msgid "{nodeCount, plural, one {# element} other {# elements}}, {linkCount, plural, one {# link} other {# links}}"
+msgstr "{nodeCount, plural, one {# élément} other {# éléments}}, {linkCount, plural, one {# lien} other {# liens}}"
 
 msgid "{notApplicable, plural, one {# not applicable} other {# not applicable}}"
 msgstr "{notApplicable, plural, one {# non applicable} other {# non applicables}}"
@@ -1566,6 +1578,12 @@ msgstr "{threatName} cible le secteur {name}."
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} sur # capacité évaluée} other {{assessed} sur # capacités évaluées}}"
+
+msgid "{total, plural, one {{selectedCount} of # asset selected} other {{selectedCount} of # assets selected}}"
+msgstr "{total, plural, one {{selectedCount} sur # actif sélectionné} other {{selectedCount} sur # actifs sélectionnés}}"
+
+msgid "{total, plural, one {{selectedCount} of # element selected} other {{selectedCount} of # elements selected}}"
+msgstr "{total, plural, one {{selectedCount} sur # élément sélectionné} other {{selectedCount} sur # éléments sélectionnés}}"
 
 msgid "{total, plural, one {# applicable} other {# applicable}}"
 msgstr "{total, plural, one {# applicable} other {# applicables}}"
@@ -2406,6 +2424,9 @@ msgstr "Ajouter à un plan de traitement"
 
 msgid "Add to plan"
 msgstr "Ajouter au plan"
+
+msgid "Add to the selection"
+msgstr "Ajouter à la sélection"
 
 msgid "Add your comments here..."
 msgstr "Ajoutez vos commentaires ici..."
@@ -6384,6 +6405,8 @@ msgstr "Quatre colonnes, chacune une répartition du même total : la largeur de
 
 msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 msgstr "Quatre lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
+msgid "Frame the selection"
+msgstr "Cadrer la sélection"
 
 msgid "Framework"
 msgstr "Référentiel"
@@ -6694,6 +6717,12 @@ msgstr "Masqué par les filtres"
 
 msgid "Hide"
 msgstr "Masquer"
+
+msgid "Hide the selection"
+msgstr "Masquer la sélection"
+
+msgid "Hide the selection ({pickedCount})"
+msgstr "Masquer la sélection ({pickedCount})"
 
 msgid "high"
 msgstr "élevé"
@@ -7169,6 +7198,9 @@ msgstr "Inventaire"
 
 msgid "Inventory requested. The next run reads every asset again."
 msgstr "Inventaire demandé. La prochaine exécution relit tous les actifs."
+
+msgid "Invert the selection"
+msgstr "Inverser la sélection"
 
 msgid "Invitation link"
 msgstr "Lien d'invitation"
@@ -8553,6 +8585,9 @@ msgstr "Aucune ligne budgétaire n'est encore saisie pour cet exercice."
 msgid "No budget line yet: add one for each project or standing cost this period's budget paid for."
 msgstr "Aucune ligne budgétaire : ajoutez-en une par projet ou coût récurrent que le budget de l'exercice a financé."
 
+msgid "No business function"
+msgstr "Sans fonction métier"
+
 msgid "No business resources found"
 msgstr "Aucune ressource métier trouvée"
 
@@ -9517,11 +9552,17 @@ msgstr "Rien dans le périmètre"
 msgid "Nothing in this threat's profile matches this scenario."
 msgstr "Rien dans le profil de cette menace ne correspond à ce scénario."
 
+msgid "Nothing is hidden"
+msgstr "Rien n'est masqué"
+
 msgid "Nothing is measured over it until an asset of the estate is mapped to it."
 msgstr "Rien n'y est mesuré tant qu'aucun actif du parc n'y est rattaché."
 
 msgid "Nothing is running."
 msgstr "Rien n'est en cours."
+
+msgid "Nothing is selected"
+msgstr "Rien n'est sélectionné"
 
 msgid "Nothing matches this search"
 msgstr "Aucun résultat pour cette recherche"
@@ -11118,6 +11159,9 @@ msgstr "Retirer du tenant"
 msgid "Remove from the bar"
 msgstr "Retirer de la barre"
 
+msgid "Remove from the selection"
+msgstr "Retirer de la sélection"
+
 msgid "Remove the country filter"
 msgstr "Retirer le filtre sur le pays"
 
@@ -12147,6 +12191,9 @@ msgstr "Sélectionner un plan de traitement"
 msgid "Select a year"
 msgstr "Choisir une année"
 
+msgid "Select all"
+msgstr "Tout sélectionner"
+
 msgid "Select all notifications"
 msgstr "Sélectionner toutes les notifications"
 
@@ -12155,6 +12202,9 @@ msgstr "Sélectionner une issue d'attaque"
 
 msgid "Select business resources"
 msgstr "Sélectionner des ressources métier"
+
+msgid "Select by type"
+msgstr "Sélectionner par type"
 
 msgid "Select category"
 msgstr "Sélectionner une catégorie"
@@ -12167,6 +12217,12 @@ msgstr "Sélectionner l'exposition"
 
 msgid "Select groups"
 msgstr "Sélectionner des groupes"
+
+msgid "Select in a box"
+msgstr "Sélectionner dans un rectangle"
+
+msgid "Select in a free outline"
+msgstr "Sélectionner dans un tracé libre"
 
 msgid "Select loss drivers"
 msgstr "Sélectionner des inducteurs de pertes"
@@ -12194,6 +12250,9 @@ msgstr "Sélectionner des comptes de service"
 
 msgid "Select Target Assets"
 msgstr "Sélectionner les actifs cibles"
+
+msgid "Select the neighbours"
+msgstr "Sélectionner les voisins"
 
 msgid "Select the primary assets impacted by this risk scenario."
 msgstr "Sélectionnez les actifs primaires impactés par ce scénario de risque."
@@ -12227,6 +12286,9 @@ msgstr "Exigence sélectionnée"
 
 msgid "Selected requirement link"
 msgstr "Lien d'exigence sélectionné"
+
+msgid "Selection"
+msgstr "Sélection"
 
 #. js-lingui-explicit-id
 msgid "Selects by {keys}, and names no type."
@@ -12461,6 +12523,9 @@ msgstr "Afficher le détail du lien"
 
 msgid "Show the graph full screen"
 msgstr "Afficher le graphe en plein écran"
+
+msgid "Show the hidden nodes"
+msgstr "Afficher les nœuds masqués"
 
 msgid "Show the link with {name} in the graph"
 msgstr "Voir le lien avec {name} dans le graphe"

@@ -25,6 +25,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
+import { assetGraphSelectionLabels } from '../graph-selection-labels';
 import { freestAngle, levelRank, loopNeeded, loopReturn, outageChain } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
@@ -699,6 +700,18 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       nodeCard={nodeCard}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
       followedNodeId={selectedId}
+      selection={{
+        current: selectedId === null ? null : { kind: 'node', id: selectedId },
+        labels: assetGraphSelectionLabels(),
+        nodeType: ({ hit, requirement }) => {
+          if (requirement !== undefined) {
+            return { id: 'requirement', label: t`At stake` };
+          }
+          return hit === null
+            ? { id: 'source', label: isRequirementCentre ? t`Requirement` : t`Failing asset` }
+            : { id: `ring:${hit.distance}`, label: plural(hit.distance, { one: '# link away', other: '# links away' }) };
+        },
+      }}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}

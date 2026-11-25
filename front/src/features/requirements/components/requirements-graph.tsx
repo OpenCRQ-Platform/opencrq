@@ -31,6 +31,7 @@ import { overallLevelColorProperty, overallLevelLabel } from '../../asset-depend
 import { GLYPHS, paintGlyph, PRIMARY_ASSET_GLYPH } from '../../asset-dependencies/dependency-graph-painter';
 import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
 import { requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
+import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
@@ -343,6 +344,16 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       nodeCard={(node) => nodeCard(model, node)}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
+      selection={{
+        current: selectedId === null ? null : { kind: 'node', id: selectedId },
+        labels: elementGraphSelectionLabels(),
+        nodeType: (node) => {
+          if (node.kind === 'requirement') {
+            return { id: 'requirement', label: t`Requirement` };
+          }
+          return node.kind === 'resource' ? { id: 'resource', label: t`Business resource` } : { id: 'asset', label: t`Primary asset` };
+        },
+      }}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}

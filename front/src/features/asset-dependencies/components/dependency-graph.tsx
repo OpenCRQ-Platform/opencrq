@@ -20,6 +20,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
+import { assetGraphSelectionLabels } from '../graph-selection-labels';
 import { boxesClearOf, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -929,6 +930,15 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       nodeCard={nodeCard}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
+      selection={{
+        current: selectedEdge === undefined ? (selectedId === null ? null : { kind: 'node', id: selectedId }) : { kind: 'link', id: selectedEdge.id },
+        labels: assetGraphSelectionLabels(),
+        isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
+        nodeType: (node) => {
+          const label = nodeTypeLabel(node);
+          return label === '' ? null : { id: node.kind === 'asset' && node.asset !== null ? node.asset.categoryId : node.kind, label };
+        },
+      }}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}

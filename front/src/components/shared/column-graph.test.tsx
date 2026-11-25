@@ -476,6 +476,117 @@ describe('ColumnGraph', () => {
   });
 });
 
+describe('ColumnGraph selection', () => {
+  const LABELS = {
+    counts: (nodeCount: number, linkCount: number) => `${nodeCount} nodes, ${linkCount} links`,
+    selected: (selectedCount: number, total: number) => `${selectedCount} of ${total} selected`,
+    showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
+  };
+
+  const graphWith = (onNodeClick: (node: { id: string } | undefined) => void, current: string | null = null) => (
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={onNodeClick}
+      fitSignal={0}
+      isFullScreen={false}
+      onToggleFullScreen={() => undefined}
+      height={460}
+      viewKey="selection-test"
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS }}
+    />
+  );
+
+  const canvasOf = (): Element => {
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (container === null) {
+      throw new Error('the canvas container is missing');
+    }
+    return container;
+  };
+
+  const drawnAt = (id: string): { clientX: number, clientY: number } => pointAt(graph.drawn.nodes.find((node) => node.id === id) ?? { id });
+
+  beforeAll(() => {
+    // jsdom implements no pointer capture.
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('counts what is drawn, and adds a node to the selection on a Shift click without handing it to the caller', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(graphWith(onNodeClick));
+    expect(screen.getByText('3 nodes, 1 links')).toBeTruthy();
+
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+
+    expect(onNodeClick).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+
+  it('asks the caller to let go of its node once the selection grows past it', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(graphWith(onNodeClick, 'left'));
+
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+
+    expect(onNodeClick).toHaveBeenCalledWith(undefined);
+  });
+
+  it('takes the hidden nodes and their links out of the drawing, and brings them back', () => {
+    const { rerender } = render(graphWith(() => undefined));
+    fireEvent.click(canvasOf(), { ...drawnAt('middle'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    rerender(graphWith(() => undefined));
+
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'right']);
+    expect(screen.getByText('2 nodes, 0 links')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show hidden (1)' }));
+    rerender(graphWith(() => undefined));
+
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
+  });
+
+  it('keeps the hidden nodes for the session of the tab', () => {
+    render(graphWith(() => undefined));
+    fireEvent.click(canvasOf(), { ...drawnAt('right'), shiftKey: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    cleanup();
+
+    render(graphWith(() => undefined));
+
+    expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
+  });
+
+  it('selects the nodes inside a box drawn with the box tool', () => {
+    render(graphWith(() => undefined));
+    fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));
+    const layer = screen.getByTestId('column-graph-selection-gesture');
+    const middle = drawnAt('middle');
+    const right = drawnAt('right');
+
+    fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: middle.clientX - 10, clientY: middle.clientY - 10 });
+    fireEvent.pointerMove(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
+    fireEvent.pointerUp(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
+
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+});
+
 describe('toGraphData', () => {
   const settled = [
     { id: 'kept', level: 0, pinnedY: 0, x: 40, y: 50 },

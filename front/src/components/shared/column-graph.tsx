@@ -1,7 +1,7 @@
 import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Switch, Text, Icon } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { Copy, Pin, PinOff, Scan, Spline } from 'lucide-react';
+import { Copy, Eye, EyeOff, ListChecks, Network, Pin, PinOff, Repeat, Scan, Spline, X } from 'lucide-react';
 import type { KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -10,11 +10,35 @@ import type { Frame, ScreenRect } from './column-graph-framing';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
+import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
+import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import { SelectionBar, SelectionGesture } from './column-graph-selection';
+import {
+  EMPTY_SELECTION,
+  invertedNodes,
+  isAdditiveGesture,
+  isElement,
+  isOnly,
+  keptIn,
+  moveAlong,
+  pinWhereTheyStand,
+  pointInPolygon,
+  pointInRectangle,
+  readHiddenIds,
+  rectangleOf,
+  sameElement,
+  selectionOf,
+  selectionSize,
+  toggleInSelection,
+  withNeighbours,
+  withNodes,
+  writeHiddenIds,
+} from './column-graph-selection-utils';
 import { nearestNodeAt, pinUnlinkedBelow, placeCard, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { GapIcon } from '../ui/gap-icon';
@@ -145,7 +169,8 @@ export const columnGraphNodeItem = (nodeId: string): { 'data-column-graph-node':
 const nodeItemIdOf = (target: EventTarget): string | null =>
   (target instanceof Element ? target.closest<HTMLElement>('[data-column-graph-node]')?.dataset.columnGraphNode ?? null : null);
 
-type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre';
+type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre'
+  | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden';
 
 /**
  * The entries every node, link or graph has touch the graph's refs, which the React Compiler allows only
@@ -162,6 +187,34 @@ interface OpenMenu {
   y: number,
   /** The accessible item the keyboard opened it from, which takes the focus back when it closes. */
   returnFocus: HTMLElement | null,
+}
+
+/** The closest a framed selection comes, so a single node framed does not fill the canvas. */
+const MAX_SELECTION_ZOOM = 2;
+const PICKED_HALO_ALPHA = 0.55;
+/** Graph units across the band painted under a selected link. */
+const PICKED_LINK_WIDTH = 8;
+const PICKED_LINK_ALPHA = 0.3;
+
+export interface ColumnGraphSelectionLabels {
+  /** The totals of what is drawn, nodes and links, in one phrase. */
+  counts: (nodeCount: number, linkCount: number) => string,
+  selected: (selectedCount: number, total: number) => string,
+  showHidden: (hiddenCount: number) => string,
+}
+
+/**
+ * Selecting several elements at once, by an additive click, a box or a free outline, and hiding
+ * nodes. The caller keeps showing the details of one element, `current`, which a plain click selects
+ * through `onNodeClick` and `onLinkClick`: a wider selection asks it to let go of that one.
+ */
+export interface ColumnGraphSelection<N extends ColumnGraphNode> {
+  current: SelectedElement | null,
+  labels: ColumnGraphSelectionLabels,
+  /** Every node by default; one that is not stays out of a box, a type, all and the inverse. */
+  isSelectable?: (node: N) => boolean,
+  /** What a node is, for selecting by type: `null` leaves it out of every type. */
+  nodeType?: (node: N) => { id: string, label: string } | null,
 }
 
 export interface ColumnGraphNode {
@@ -323,6 +376,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    */
   accessibleLabel: string,
   accessibleItems: ReactNode,
+  /**
+   * Left out, the graph selects one element at a time through its caller. Hidden nodes are kept for
+   * the session of the tab under `viewKey`, else under the page and `accessibleLabel`.
+   */
+  selection?: ColumnGraphSelection<N>,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -451,10 +509,10 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
  * resolves clicks and hovers, and carries the zoom controls and the text equivalent.
  */
 export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink>({
-  nodes,
-  links,
-  signature,
-  shapeSignature,
+  nodes: givenNodes,
+  links: givenLinks,
+  signature: givenSignature,
+  shapeSignature: givenShapeSignature,
   columnGap,
   layout: givenLayout,
   nodeReach,
@@ -485,7 +543,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   centreOnMarkedLabel,
   accessibleLabel,
   accessibleItems,
+  selection,
 }: ColumnGraphProps<N, L>): ReactElement => {
+  const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
+  const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
+  const hiddenIds = hidden.key === hiddenKey ? hidden.ids : readHiddenIds(hiddenKey);
+  if (hidden.key !== hiddenKey) {
+    setHidden({ key: hiddenKey, ids: hiddenIds });
+  }
+  const nodes = hiddenIds.size === 0 ? givenNodes : givenNodes.filter((node) => !hiddenIds.has(node.id));
+  const links = hiddenIds.size === 0 ? givenLinks : givenLinks.filter((link) => !hiddenIds.has(link.source) && !hiddenIds.has(link.target));
+  const hiddenCount = hiddenIds.size === 0 ? 0 : givenNodes.length - nodes.length;
+  const hiddenSuffix = hiddenCount === 0 ? '' : `|hidden:${[...hiddenIds].sort().join()}`;
+  const signature = givenSignature + hiddenSuffix;
+  const shapeSignature = givenShapeSignature === undefined ? undefined : givenShapeSignature + hiddenSuffix;
   const lowestZoom = minZoom ?? MIN_ZOOM;
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
@@ -590,6 +661,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
   const rightPressRef = useRef<{ x: number, y: number, dragged: boolean } | null>(null);
   const openMenuAtPointRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
+
+  const callerSelection = selection?.current ?? null;
+  const [picked, setPicked] = useState<GraphSelection>(() => selectionOf(callerSelection));
+  const [tool, setTool] = useState<SelectionTool | null>(null);
+  /**
+   * The caller's own selection, as last mirrored: it becomes the whole selection when it changes, and
+   * letting go of it empties the selection only when nothing else was picked with it.
+   */
+  const [mirrored, setMirrored] = useState<SelectedElement | null>(callerSelection);
+  if (!sameElement(mirrored, callerSelection)) {
+    setMirrored(callerSelection);
+    if (callerSelection !== null) {
+      setPicked(selectionOf(callerSelection));
+    } else if (mirrored !== null && isOnly(picked, mirrored)) {
+      setPicked(EMPTY_SELECTION);
+    }
+  }
+  const drawnPicked = keptIn(picked, new Set(nodes.map((node) => node.id)), new Set(links.map((link) => link.id)));
+  const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -1236,7 +1326,38 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const hitAt = (event: MouseEvent<HTMLDivElement> | PointerEvent<HTMLDivElement>): CanvasHit<N, L> | null => hitAtPoint(event.clientX, event.clientY);
 
+  /** A selection the caller's own does not cover any more asks it to let go of its one. */
+  const pick = (next: GraphSelection): void => {
+    setPicked(next);
+    if (callerSelection !== null && !isOnly(next, callerSelection)) {
+      onNodeClick(undefined);
+    }
+  };
+
+  const selectAtPoint = (clientX: number, clientY: number, modifiers: Modifiers): void => {
+    const hit = hitAtPoint(clientX, clientY);
+    if (selection !== undefined && isAdditiveGesture(modifiers)) {
+      if (hit?.kind === 'link') {
+        pick(toggleInSelection(drawnPicked, { kind: 'link', id: hit.link.id }));
+      } else if (hit?.kind === 'node' && isPickable(hit.node)) {
+        pick(toggleInSelection(drawnPicked, { kind: 'node', id: hit.node.id }));
+      }
+      return;
+    }
+    // Back to the caller's own selection, whose answer to the click then mirrors in.
+    setPicked(selectionOf(callerSelection));
+    if (hit?.kind === 'link') {
+      onLinkClick?.(hit.link);
+    } else {
+      onNodeClick(hit?.node);
+    }
+  };
+
   const selectAt = (event: MouseEvent<HTMLDivElement>): void => {
+    // A click in a menu or a dialog portalled out of the graph still bubbles here through React.
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) {
+      return;
+    }
     if (draggedRef.current) {
       draggedRef.current = false;
       return;
@@ -1244,12 +1365,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (IS_MAC && event.ctrlKey) {
       return;
     }
-    const hit = hitAt(event);
-    if (hit?.kind === 'link') {
-      onLinkClick?.(hit.link);
-    } else {
-      onNodeClick(hit?.node);
-    }
+    selectAtPoint(event.clientX, event.clientY, event);
   };
 
   /** On the canvas itself, whose own cursor rule an ancestor's would not override. */
@@ -1433,6 +1549,143 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graph.zoom(Math.max(graph.zoom(), MAX_FIT_ZOOM), ZOOM_MS);
   };
 
+  const pickableIds = (): Array<string> => graphData.nodes.filter((node) => isPickable(node)).map((node) => node.id);
+
+  const endIdOf = (end: string | PlacedNode<N>): string => (typeof end === 'string' ? end : end.id);
+
+  /** One link further at each call, from `from` or the selection; a selection of links alone grows from their ends. */
+  const selectNeighbours = (from?: ReadonlySet<string>): void => {
+    const drawnLinks = graphData.links.map((placed) => ({ source: endIdOf(placed.source), target: endIdOf(placed.target) }));
+    const seeds = new Set(from ?? drawnPicked.nodeIds);
+    for (const placed of graphData.links) {
+      if (drawnPicked.linkIds.has(placed.id)) {
+        seeds.add(endIdOf(placed.source));
+        seeds.add(endIdOf(placed.target));
+      }
+    }
+    const pickable = new Set(pickableIds());
+    pick(withNodes(EMPTY_SELECTION, [...withNeighbours(seeds, drawnLinks)].filter((id) => pickable.has(id)), false));
+  };
+
+  const typeOf = (node: N): { id: string, label: string } | null => selection?.nodeType?.(node) ?? null;
+  const types = ((): Array<SelectionType> => {
+    const counted = new Map<string, SelectionType>();
+    for (const node of graphData.nodes) {
+      const type = isPickable(node) ? typeOf(node) : null;
+      if (type !== null) {
+        counted.set(type.id, { ...type, count: (counted.get(type.id)?.count ?? 0) + 1 });
+      }
+    }
+    return [...counted.values()].sort((first, second) => second.count - first.count || first.label.localeCompare(second.label));
+  })();
+
+  const selectType = (typeId: string): void =>
+    pick(withNodes(EMPTY_SELECTION, graphData.nodes.filter((node) => isPickable(node) && typeOf(node)?.id === typeId).map((node) => node.id), false));
+
+  const selectAll = (): void => pick(withNodes(EMPTY_SELECTION, pickableIds(), false));
+
+  const invertSelection = (): void => pick(withNodes(EMPTY_SELECTION, invertedNodes(pickableIds(), drawnPicked.nodeIds), false));
+
+  const clearSelection = (): void => pick(EMPTY_SELECTION);
+
+  const writeHidden = (ids: ReadonlySet<string>): void => {
+    setHidden({ key: hiddenKey, ids: new Set(ids) });
+    writeHiddenIds(hiddenKey, ids);
+  };
+
+  const hideNodes = (ids: ReadonlySet<string>): void => {
+    if (ids.size === 0) {
+      return;
+    }
+    writeHidden(new Set([...hiddenIds, ...ids]));
+    pick(EMPTY_SELECTION);
+  };
+
+  const hideSelection = (): void => hideNodes(drawnPicked.nodeIds);
+
+  const showHidden = (): void => writeHidden(new Set());
+
+  /** Shapes are drawn on the screen, so each node is tested where it is painted. */
+  const selectInShape = (drawn: SelectionShape, modifiers: Modifiers): void => {
+    const graph = graphRef.current;
+    if (graph === undefined) {
+      return;
+    }
+    const rectangle = drawn.kind === 'box' ? rectangleOf(drawn.from, drawn.to) : null;
+    const inside = graphData.nodes.filter((node) => {
+      if (!isPickable(node)) {
+        return false;
+      }
+      const onScreen = graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
+      return rectangle === null ? drawn.kind === 'lasso' && pointInPolygon(drawn.points, onScreen) : pointInRectangle(rectangle, onScreen);
+    });
+    pick(withNodes(drawnPicked, inside.map((node) => node.id), isAdditiveGesture(modifiers)));
+  };
+
+  const frameSelection = (): void => {
+    const graph = graphRef.current;
+    const framed = graphData.nodes.filter((node) => drawnPicked.nodeIds.has(node.id));
+    for (const placed of graphData.links) {
+      if (drawnPicked.linkIds.has(placed.id) && typeof placed.source !== 'string' && typeof placed.target !== 'string') {
+        framed.push(placed.source, placed.target);
+      }
+    }
+    if (graph === undefined || framed.length === 0) {
+      return;
+    }
+    const inset = controlsInset ?? 0;
+    const left = Math.min(...framed.map((node) => node.x ?? 0)) - FRAME_REACH;
+    const right = Math.max(...framed.map((node) => node.x ?? 0)) + FRAME_REACH;
+    const top = Math.min(...framed.map((node) => node.y ?? 0)) - FRAME_REACH;
+    const bottom = Math.max(...framed.map((node) => node.y ?? 0)) + FRAME_REACH + CAPTION_ALLOWANCE;
+    const zoom = clampZoom(Math.min(
+      MAX_SELECTION_ZOOM,
+      (size.width - inset - (rightInset ?? 0) - FIT_MARGIN * 2) / Math.max(1, right - left),
+      (size.height - FIT_MARGIN * 2) / Math.max(1, bottom - top),
+    ), lowestZoom);
+    zoomedByHandRef.current = true;
+    viewByHandRef.current = true;
+    restoredViewRef.current = undefined;
+    graph.zoom(zoom, ZOOM_MS);
+    graph.centerAt((left + right) / 2 - (inset - (rightInset ?? 0)) / (2 * zoom), (top + bottom) / 2, ZOOM_MS);
+  };
+
+  const paintPicked = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    if (selectionSize(drawnPicked) === 0) {
+      return;
+    }
+    const accent = readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8');
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = PICKED_LINK_ALPHA;
+    ctx.lineWidth = Math.max(PICKED_LINK_WIDTH, PICKED_LINK_WIDTH / globalScale);
+    for (const placed of graphData.links) {
+      const curve = drawnPicked.linkIds.has(placed.id) && !isElement(callerSelection, 'link', placed.id) ? curveOf(placed) : null;
+      if (curve !== null) {
+        ctx.beginPath();
+        ctx.moveTo(curve.start.x, curve.start.y);
+        ctx.bezierCurveTo(curve.c1.x, curve.c1.y, curve.c2.x, curve.c2.y, curve.end.x, curve.end.y);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = PICKED_HALO_ALPHA;
+    ctx.lineWidth = HALO_WIDTH;
+    for (const node of graphData.nodes) {
+      if (drawnPicked.nodeIds.has(node.id) && !isElement(callerSelection, 'node', node.id)) {
+        ctx.beginPath();
+        ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node) + HALO_GAP, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  };
+
+  const paintBelow = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    paintUnderlay?.(ctx, globalScale);
+    paintPicked(ctx, globalScale);
+  };
+
   const cardNode = card === null ? undefined : graphData.nodes.find((node) => node.id === card.id);
   const cardContent = cardNode === undefined || nodeCard === undefined ? null : nodeCard(cardNode);
   const cardHasMenu = cardContent !== null && cardNode !== undefined && nodeMenu !== undefined && nodeMenu(cardNode) !== null;
@@ -1442,6 +1695,42 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
   const nodeMenuShown = menuNode === undefined || nodeMenu === undefined ? null : nodeMenu(menuNode);
   const menuLink = menuTarget?.kind === 'link' ? currentLinks.get(menuTarget.linkId) : undefined;
+  /** A node inside a wider selection acts for the whole of it. */
+  const menuNodeInPicked = menuNode !== undefined && drawnPicked.nodeIds.has(menuNode.id) && drawnPicked.nodeIds.size > 1;
+  const pickedCount = drawnPicked.nodeIds.size;
+  const nodeSelectionEntries: Array<MenuEntry> = selection === undefined || menuNode === undefined || !isPickable(menuNode) ? [] : [
+    {
+      id: 'toggle-picked',
+      run: 'toggle-picked',
+      label: drawnPicked.nodeIds.has(menuNode.id) ? t`Remove from the selection` : t`Add to the selection`,
+      icon: <ListChecks className="size-4" />,
+    },
+    { id: 'select-neighbours', run: 'select-neighbours', label: t`Select the neighbours`, icon: <Network className="size-4" /> },
+    {
+      id: 'hide',
+      run: 'hide',
+      label: menuNodeInPicked ? t`Hide the selection (${pickedCount})` : t`Hide`,
+      icon: <EyeOff className="size-4" />,
+    },
+  ];
+  const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
+    { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <ListChecks className="size-4" /> },
+    { id: 'invert', run: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" /> },
+    {
+      id: 'clear-selection',
+      run: 'clear-selection',
+      label: t`Clear the selection`,
+      icon: <X className="size-4" />,
+      disabledReason: selectionSize(drawnPicked) === 0 ? t`Nothing is selected` : undefined,
+    },
+    {
+      id: 'show-hidden',
+      run: 'show-hidden',
+      label: hiddenCount === 0 ? t`Show the hidden nodes` : selection.labels.showHidden(hiddenCount),
+      icon: <Eye className="size-4" />,
+      disabledReason: hiddenCount === 0 ? t`Nothing is hidden` : undefined,
+    },
+  ];
   const menuActions = ((): Array<MenuEntry> | null => {
     if (menuTarget?.kind === 'node') {
       if (nodeMenuShown === null) {
@@ -1453,6 +1742,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         ...(isFree
           ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
           : []),
+        ...nodeSelectionEntries,
         { id: 'copy-name', run: 'copy-name' as const, label: t`Copy the name`, icon: <Copy className="size-4" /> },
       ];
     }
@@ -1473,6 +1763,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }]
           : []),
         { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" /> },
+        ...canvasSelectionEntries,
       ];
     }
     return null;
@@ -1486,6 +1777,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       onLinkClick?.(menuLink);
     } else if (action === 'release') {
       releaseHeld();
+    } else if (action === 'toggle-picked' && menuNode !== undefined) {
+      pick(toggleInSelection(drawnPicked, { kind: 'node', id: menuNode.id }));
+    } else if (action === 'select-neighbours' && menuNode !== undefined) {
+      selectNeighbours(menuNodeInPicked ? undefined : new Set([menuNode.id]));
+    } else if (action === 'hide' && menuNode !== undefined) {
+      hideNodes(menuNodeInPicked ? drawnPicked.nodeIds : new Set([menuNode.id]));
+    } else if (action === 'select-all') {
+      selectAll();
+    } else if (action === 'invert') {
+      invertSelection();
+    } else if (action === 'clear-selection') {
+      clearSelection();
+    } else if (action === 'show-hidden') {
+      showHidden();
     } else if (action === 'recentre') {
       const graph = graphRef.current;
       if (graph !== undefined) {
@@ -1558,7 +1863,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               nodeRelSize={NODE_RADIUS}
               nodeCanvasObject={paintPlacedNode}
               linkCanvasObject={paintPlacedLink}
-              onRenderFramePre={paintUnderlay}
+              onRenderFramePre={paintBelow}
               onRenderFramePost={paintAbove}
               enableNodeDrag={isFree}
               nodePointerAreaPaint={(node, color, ctx) => {
@@ -1567,18 +1872,23 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 ctx.fillStyle = color;
                 ctx.fill();
               }}
-              onNodeDrag={() => {
+              onNodeDrag={(node, step) => {
                 if (glideRef.current.pinned.size > 0) {
                   stopGlide();
                 }
                 draggedRef.current = true;
                 closeCard();
+                if (drawnPicked.nodeIds.has(node.id)) {
+                  moveAlong(graphData.nodes, drawnPicked.nodeIds, node.id, step);
+                }
               }}
               onNodeDragEnd={(node) => {
                 // force-graph lets go of a dragged node; the reader put it there, so it stays.
                 node.fx = node.x;
                 node.fy = node.y;
-                heldIdsRef.current = new Set([...heldIdsRef.current, node.id]);
+                const moved = drawnPicked.nodeIds.has(node.id) ? drawnPicked.nodeIds : new Set<string>();
+                pinWhereTheyStand(graphData.nodes, moved);
+                heldIdsRef.current = new Set([...heldIdsRef.current, node.id, ...moved]);
                 setHeldCount(heldIdsRef.current.size);
               }}
               minZoom={lowestZoom}
@@ -1586,6 +1896,40 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               maxZoom={MAX_ZOOM}
               enableZoomInteraction={false}
               nodeLabel={NO_LABEL}
+            />
+          </div>
+        )}
+        {selection !== undefined && tool !== null && (
+          <SelectionGesture tool={tool} clickTolerance={PAN_THRESHOLD_PX} onShape={selectInShape} onClick={selectAtPoint} />
+        )}
+        {selection !== undefined && (
+          <div
+            role="toolbar"
+            aria-label={t`Selection`}
+            className="absolute left-3 top-3 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-0.5 shadow-sm"
+            onClick={(event) => event.stopPropagation()}
+            onPointerMove={(event) => event.stopPropagation()}
+            onPointerEnter={closeCard}
+          >
+            <SelectionBar
+              countsLabel={selection.labels.counts(nodes.length, links.length)}
+              selectedLabel={drawnPicked.nodeIds.size === 0 && drawnPicked.linkIds.size === 0
+                ? null
+                : selection.labels.selected(drawnPicked.nodeIds.size, nodes.length)}
+              onFrameSelection={frameSelection}
+              tool={tool}
+              onToolChange={setTool}
+              types={types}
+              hasSelection={selectionSize(drawnPicked) > 0}
+              hasNodeSelection={drawnPicked.nodeIds.size > 0}
+              onSelectNeighbours={() => selectNeighbours()}
+              onSelectType={selectType}
+              onInvert={invertSelection}
+              onSelectAll={selectAll}
+              onClear={clearSelection}
+              onHide={hideSelection}
+              showHiddenLabel={hiddenCount === 0 ? null : selection.labels.showHidden(hiddenCount)}
+              onShowHidden={showHidden}
             />
           </div>
         )}

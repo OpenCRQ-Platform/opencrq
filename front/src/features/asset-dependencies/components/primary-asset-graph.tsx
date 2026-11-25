@@ -37,6 +37,7 @@ import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-lab
 import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
 import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
+import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
 import { concentrationStep, coveringRequirements, edgeStrength, graphFocusLinks, packColumns, withoutFaded } from '../primary-asset-graph-utils';
 import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
 
@@ -606,6 +607,17 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       rightInset={selection === null ? 0 : PANEL_INSET}
       controlsInset={CONTROLS_INSET}
       viewKey={viewKey}
+      selection={{
+        current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },
+        labels: model.requirements.length > 0 ? elementGraphSelectionLabels() : assetGraphSelectionLabels(),
+        nodeType: (node) => {
+          if (isRequirementNode(node)) {
+            return { id: 'requirement', label: t`Requirement` };
+          }
+          const { businessFunction } = node.asset;
+          return businessFunction === null ? { id: '', label: t`No business function` } : { id: `function:${businessFunction}`, label: businessFunction };
+        },
+      }}
       minZoom={LOWEST_ZOOM}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
