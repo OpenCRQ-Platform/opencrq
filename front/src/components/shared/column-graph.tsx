@@ -2,7 +2,7 @@ import { Button, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparat
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Copy, Eye, EyeOff, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Copy, Eye, EyeOff, Keyboard, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -11,16 +11,19 @@ import type { Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
+import type { ScreenDisc } from './column-graph-link-draw';
 import type { Footprint, Home } from './column-graph-forces';
 import type { LabelDetail } from './column-graph-paint';
 import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
+import type { CaptionBox } from './column-graph-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { frameBoxes } from './column-graph-framing';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
+import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
@@ -286,6 +289,9 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
   actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
 }
 
+/** Screen pixels between the node a drawn link would end on and the ring announcing it. */
+const DRAFT_RING_GAP_PX = 4;
+
 export interface ColumnGraphNode {
   id: string,
   /** The column, left to right from 0. */
@@ -323,6 +329,16 @@ export interface ColumnGraphLink {
 }
 
 export type PlacedNode<N extends ColumnGraphNode> = N & { x?: number, y?: number, vx?: number, vy?: number, fx?: number, fy?: number };
+
+/** How the reader draws a link from a node to another: a right-button drag, or a left one in edit mode. */
+export interface ColumnGraphLinkDrawing<N extends ColumnGraphNode> {
+  canStartAt: (node: PlacedNode<N>) => boolean,
+  canEndAt: (from: PlacedNode<N>, to: PlacedNode<N>) => boolean,
+  onDraw: (fromId: string, toId: string) => void,
+  /** The edit mode toggle's name, and what the canvas says while it is on. */
+  editLabel: string,
+  editHint: string,
+}
 
 interface PlacedLink<N extends ColumnGraphNode, L extends ColumnGraphLink> {
   id: string,
@@ -485,6 +501,13 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * the session of the tab under `viewKey`, else under the page and `accessibleLabel`.
    */
   selection?: ColumnGraphSelection<N>,
+  /** Left out where the reader cannot write links, which leaves the gesture and the edit mode off. */
+  linkDrawing?: ColumnGraphLinkDrawing<N>,
+  /**
+   * Bumped by the caller before a change it wants drawn without moving a node already placed: the
+   * next change of a free layout holds every node that stays where it is until its animation ends.
+   */
+  holdPlacesSignal?: number,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -622,7 +645,7 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
   links: ReadonlyArray<L>,
   settled: ReadonlyArray<PlacedNode<N>>,
   layout: ColumnGraphLayout,
-  options: { columnGap: number, heldIds: ReadonlySet<string>, targets?: ReadonlyMap<string, Point> },
+  options: { columnGap: number, heldIds: ReadonlySet<string>, targets?: ReadonlyMap<string, Point>, stillIds?: ReadonlySet<string> },
 ) => {
   const placed = new Map(settled.map((node) => [node.id, node]));
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
@@ -658,8 +681,11 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return { ...node, ...fixed };
       }
       if (previous !== undefined) {
-        return options.heldIds.has(node.id) || layout === 'layered'
-          ? { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy }
+        if (options.heldIds.has(node.id) || layout === 'layered') {
+          return { ...node, x: previous.x, y: previous.y, fx: previous.fx, fy: previous.fy };
+        }
+        return options.stillIds?.has(node.id) === true
+          ? { ...node, x: previous.x, y: previous.y, fx: previous.x, fy: previous.y }
           : { ...node, x: previous.x, y: previous.y };
       }
       const born = bornPoint(node);
@@ -727,6 +753,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   accessibleLabel,
   accessibleItems,
   selection,
+  linkDrawing,
+  holdPlacesSignal,
 }: ColumnGraphProps<N, L>): ReactElement => {
   const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
@@ -900,6 +928,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const listStopRef = useRef<HTMLElement | null>(null);
   const pointerInsideRef = useRef(false);
   const menuKeyAtRef = useRef(Number.NEGATIVE_INFINITY);
+  const [editMode, setEditMode] = useState(false);
+  const drawsLinksByHand = linkDrawing !== undefined && editMode;
+  /** The nodes a change asked to hold still, let go once its animation ends. */
+  const stillIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const consumedHoldRef = useRef(holdPlacesSignal);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -971,8 +1004,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     setHeldCount(heldIds.size);
     const relaid = laidOutAgain && layout === 'columns';
     const targets = layout === 'layered' ? layOutInLayers(nodes, links, halfHeightBy(measuresRef.current), columnGap).positions : undefined;
+    const holdsStill = isFree && consumedHoldRef.current !== holdPlacesSignal;
+    consumedHoldRef.current = holdPlacesSignal;
+    const stillIds = holdsStill ? present : new Set<string>();
+    stillIdsRef.current = stillIds;
     setGraphData((previous) => {
-      const next = toGraphData(nodes, links, relaid ? [] : previous.nodes, layout, { columnGap, heldIds, targets });
+      const next = toGraphData(nodes, links, relaid ? [] : previous.nodes, layout, { columnGap, heldIds, targets, stillIds });
       pinSaved(next.nodes, savedRef.current, arrivals);
       return next;
     });
@@ -980,7 +1017,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       revealedRef.current = false;
       setIsRevealed(false);
     }
-  }, [nodes, links, signature, shape, draggable, layout, columnGap, graphData]);
+  }, [nodes, links, signature, shape, draggable, layout, columnGap, graphData, isFree, holdPlacesSignal]);
 
   const onSaveRef = useRef(arrangement?.onSave);
   const flushSave = (): void => {
@@ -1234,6 +1271,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         setIsRevealed(true);
       }
       framesLeft -= 1;
+      if (framesLeft === 0 && stillIdsRef.current.size > 0) {
+        letGo(graphData.nodes, new Set([...stillIdsRef.current].filter((id) => !heldIdsRef.current.has(id))));
+        stillIdsRef.current = new Set();
+      }
       frame = framesLeft > 0 ? requestAnimationFrame(follow) : 0;
     };
     frame = requestAnimationFrame(follow);
@@ -1766,6 +1807,45 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const loopTagAt = (point: Point): LoopTag | undefined =>
     loopTagsRef.current.find((tag) => !isFaded(tag.linkId) && boxContains(tag.box, point));
 
+  const nodeUnder = (point: Point): PlacedNode<N> | undefined =>
+    nodeHitAt(graphData.nodes, captionsRef.current, point, nodeReach, (candidate) => !isFaded(candidate.id));
+
+  /** In pixels of the container, which the canvas fills from its corner. */
+  const drawableNodeAt = (point: Point, fromId: string | null): string | null => {
+    const graph = graphRef.current;
+    const node = graph === undefined ? undefined : nodeUnder(graph.screen2GraphCoords(point.x, point.y));
+    if (node === undefined || linkDrawing === undefined) {
+      return null;
+    }
+    if (fromId === null) {
+      return linkDrawing.canStartAt(node) ? node.id : null;
+    }
+    const from = graphData.nodes.find((candidate) => candidate.id === fromId);
+    return from !== undefined && node.id !== fromId && linkDrawing.canEndAt(from, node) ? node.id : null;
+  };
+
+  const screenDiscOf = (id: string): ScreenDisc | null => {
+    const graph = graphRef.current;
+    const node = graphData.nodes.find((candidate) => candidate.id === id);
+    if (graph === undefined || node === undefined) {
+      return null;
+    }
+    const { x, y } = graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
+    return { x, y, radius: nodeReach(node) * graph.zoom() };
+  };
+
+  const linkDraft = useLinkDrawGesture({
+    containerRef,
+    enabled: linkDrawing !== undefined,
+    editMode: drawsLinksByHand,
+    nodeAt: drawableNodeAt,
+    discOf: screenDiscOf,
+    onDraw: (fromId, toId) => linkDrawing?.onDraw(fromId, toId),
+    onLeftGestureEnd: () => {
+      draggedRef.current = true;
+    },
+  });
+
   const hitAtPoint = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
     const graph = graphRef.current;
     const container = containerRef.current;
@@ -1774,7 +1854,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const bounds = container.getBoundingClientRect();
     const point = graph.screen2GraphCoords(clientX - bounds.left, clientY - bounds.top);
-    const node = nodeHitAt(graphData.nodes, captionsRef.current, point, nodeReach, (candidate) => !isFaded(candidate.id));
+    const node = nodeUnder(point);
     if (node !== undefined) {
       return { kind: 'node', node };
     }
@@ -1882,7 +1962,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
-    canvas.style.cursor = hit === null ? '' : (draggable && hit.kind === 'node' ? 'grab' : 'pointer');
+    const startsLink = drawsLinksByHand && hit?.kind === 'node' && linkDrawing.canStartAt(hit.node);
+    canvas.style.cursor = linkDraft !== null || startsLink ? 'crosshair' : (hit === null ? '' : (draggable && hit.kind === 'node' ? 'grab' : 'pointer'));
     if (pressingRef.current || event.buttons !== 0 || openMenu !== null) {
       return;
     }
@@ -2701,7 +2782,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               linkCanvasObject={paintPlacedLink}
               onRenderFramePre={paintBelow}
               onRenderFramePost={paintAbove}
-              enableNodeDrag={draggable}
+              enableNodeDrag={draggable && !drawsLinksByHand}
               nodePointerAreaPaint={(node, color, ctx) => {
                 ctx.beginPath();
                 ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node), 0, Math.PI * 2);
@@ -2735,6 +2816,29 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               nodeLabel={NO_LABEL}
             />
           </div>
+        )}
+        {linkDraft !== null && (
+          <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
+            <line
+              x1={linkDraft.from.x}
+              y1={linkDraft.from.y}
+              x2={(linkDraft.target ?? linkDraft.pointer).x}
+              y2={(linkDraft.target ?? linkDraft.pointer).y}
+              className="stroke-[var(--fds-color-filigran-brand-primary)]"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              strokeLinecap="round"
+            />
+            {linkDraft.target !== null && (
+              <circle
+                cx={linkDraft.target.x}
+                cy={linkDraft.target.y}
+                r={linkDraft.target.radius + DRAFT_RING_GAP_PX}
+                className="fill-none stroke-[var(--fds-color-filigran-brand-primary)]"
+                strokeWidth={2}
+              />
+            )}
+          </svg>
         )}
         {selection !== undefined && tool !== null && (
           <SelectionGesture tool={tool} clickTolerance={PAN_THRESHOLD_PX} onShape={selectInShape} onClick={selectAtPoint} />
@@ -2875,6 +2979,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             {isFree && !hasRings && (
               <Switch label={t`Arrange in columns`} checked={storedInColumns} onCheckedChange={setGraphInColumns} />
             )}
+            {drawsLinksByHand && <span className="text-content-caption text-default-secondary">{linkDrawing.editHint}</span>}
             {heldCount > 0
               ? (
                 <Button priority="tertiary" size="sm" startIcon={<PinOff className="size-3" />} onClick={requestRelease}>
@@ -2883,7 +2988,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                     : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' })}
                 </Button>
               )
-              : (
+              : !drawsLinksByHand && (
                 <span className="text-content-caption text-default-secondary">
                   {arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`}
                 </span>
@@ -2950,6 +3055,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 onClick={() => stepZoom(1 / ZOOM_STEP)}
               />
             </ToolHint>
+            {linkDrawing !== undefined && (
+              <ToolHint label={linkDrawing.editLabel}>
+                <IconButton
+                  priority={editMode ? 'primary' : 'tertiary'}
+                  aria-label={linkDrawing.editLabel}
+                  aria-pressed={editMode}
+                  icon={<PencilLine className="size-4" aria-hidden />}
+                  onClick={() => setEditMode((on) => !on)}
+                />
+              </ToolHint>
+            )}
             <span aria-hidden className="mx-1 my-0.5 border-t border-elevation-subtle-soft" />
             <ToolHint label={isFullScreen ? t`Leave full screen` : t`Show the graph full screen`} shortcut="fullScreen">
               <IconButton

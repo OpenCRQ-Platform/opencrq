@@ -1,4 +1,5 @@
-import { Button, Icon, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
+import { Button, Paper, Spinner, Text, Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, toast } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetRelationKind, PrimaryToPrimaryLinkStrength } from '@app/module/client';
@@ -20,6 +21,8 @@ import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, Dependency
 import type { AssetPageKind } from '../hooks/use-asset-pages';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { FoldGrouping } from './use-fold-expansion';
+import type { DeclaredDependency } from './declare-dependency-drawer';
+import type { DrawnDependency } from '../drawn-dependency-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useTRPC } from '../../../lib';
@@ -46,6 +49,8 @@ import { LINK_INK, MARKED_HALO_INK, TINT_ALPHA } from '../../../components/share
 import { useTheme } from '../../../providers/theme-provider';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useAssetPages } from '../hooks/use-asset-pages';
+import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
+import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { DependencyGraphCounters } from './dependency-graph-counters';
@@ -58,6 +63,8 @@ import { ExpandFoldedDialog } from './expand-folded-dialog';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
+/** Past the doorbell's delivery and a refetch of the graph, a declared link it still lacks is off its chain. */
+const OFF_CHAIN_NOTICE_MS = 6000;
 const PAGE_BOTTOM_GAP = 24;
 /** Every depth, since an aggregate node raises it one level at a time and the select has to show it. */
 const DEPTH_OPTIONS = Array.from({ length: DEPENDENCY_GRAPH_MAX_DEPTH }, (_, index) => index + 1);
@@ -100,6 +107,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   grouping?: FoldGrouping,
   layout?: 'free' | 'layered',
   arrangement?: ColumnGraphArrangement,
+  /** Where the reader can write dependencies: a link drawn from an asset to another declares one. */
+  declaresDependencies?: boolean,
 }
 
 interface DependencyGraphLegendProps {
@@ -386,6 +395,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   grouping,
   layout,
   arrangement,
+  declaresDependencies,
 }) => {
   const trpc = useTRPC();
   const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
@@ -395,6 +405,10 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [pendingDelete, setPendingDelete] = useState<DependencyGraphEdge | null>(null);
   const [managed, setManaged] = useState<{ kind: AssetPageKind, id: string, name: string } | null>(null);
   const pages = useAssetPages();
+  const [declared, setDeclared] = useState<DeclaredDependency | null>(null);
+  const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
+  /** A dependency just declared, until the graph draws it or is found not to. */
+  const [awaited, setAwaited] = useState<DrawnDependency | null>(null);
 
   const deleteSupportToPrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -476,6 +490,36 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       });
     }
   };
+
+  const declareDrawn = (fromId: string, toId: string): void => {
+    const shown = drawn ?? model;
+    const plan = shown === null ? null : planDrawnDependency(shown, fromId, toId);
+    if (plan !== null && 'dependency' in plan) {
+      setDeclared({ dependency: plan.dependency, names: new Map([[fromId, labelOf(fromId)], [toId, labelOf(toId)]]) });
+    } else if (plan !== null && plan.refusal === 'already_declared') {
+      toast({ description: t`This dependency was already declared.`, variant: 'info' });
+    }
+  };
+
+  /**
+   * The graph draws the chain of the page's asset, not every link between the assets it shows, so a
+   * dependency declared off that chain is saved and never drawn here. An unchanged refresh keeps the
+   * model as it was, so only a wait tells it from a refresh still on its way.
+   */
+  const shownModel = drawn ?? model;
+  if (awaited !== null && shownModel !== null && isDependencyDrawn(shownModel, awaited)) {
+    setAwaited(null);
+  }
+  useEffect(() => {
+    if (awaited === null) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      toast({ description: t`The dependency is declared, but this graph does not draw it: it is not on this asset's chain.`, variant: 'info' });
+      setAwaited(null);
+    }, OFF_CHAIN_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [awaited]);
 
   const confirmDelete = (): void => {
     const link = pendingDelete;
@@ -614,6 +658,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           nodeActions={nodeActions}
           groupedNodes={model.nodes}
           fadedIds={fadedIds}
+          onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
+          holdPlacesSignal={holdPlacesSignal}
         />
         {hasFolds && (
           <div className="absolute right-3 top-3">
@@ -716,6 +762,14 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           primaryAssetName={managed.name}
         />
       )}
+      <DeclareDependencyDrawer
+        declared={declared}
+        onClose={() => setDeclared(null)}
+        onDeclared={(dependency) => {
+          setHoldPlacesSignal((signal) => signal + 1);
+          setAwaited(dependency);
+        }}
+      />
       <DeleteConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {

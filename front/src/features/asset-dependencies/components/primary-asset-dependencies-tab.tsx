@@ -197,6 +197,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           currentAssetId={primaryAssetId}
           arrangement={arrangement}
           marksCurrentAsset={linksOtherPrimaryAssets}
+          declaresDependencies
           emptyState={(
             <>
               <p className="text-default-secondary">

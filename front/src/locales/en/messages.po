@@ -743,6 +743,9 @@ msgstr "{declared} of {total} kinds declared"
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 
+msgid "{dependent} depends on {provider}"
+msgstr "{dependent} depends on {provider}"
+
 msgid "{dependent} depends on {provider}: {strength}, runs through {resource}."
 msgstr "{dependent} depends on {provider}: {strength}, runs through {resource}."
 
@@ -1353,6 +1356,9 @@ msgstr "{probability} today"
 
 msgid "{probability} without the build work"
 msgstr "{probability} without the build work"
+
+msgid "{provider} supports {dependent}"
+msgstr "{provider} supports {dependent}"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -3916,6 +3922,9 @@ msgstr "Choose a plan, or create a new one."
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choose a primary asset to see the assets this rule links."
 
+msgid "Choose a strength"
+msgstr "Choose a strength"
+
 msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 msgstr "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 
@@ -3924,6 +3933,9 @@ msgstr "Choose at least one loss driver"
 
 msgid "Choose at least one primary asset or business resource"
 msgstr "Choose at least one primary asset or business resource"
+
+msgid "Choose at least one role"
+msgstr "Choose at least one role"
 
 msgid "Choose the controls"
 msgstr "Choose the controls"
@@ -4939,6 +4951,9 @@ msgstr "Declare"
 msgid "Declare a control on the {categoryLabel} family"
 msgstr "Declare a control on the {categoryLabel} family"
 
+msgid "Declare a dependency"
+msgstr "Declare a dependency"
+
 msgid "Declare on {control}"
 msgstr "Declare on {control}"
 
@@ -5135,6 +5150,9 @@ msgstr "Dependencies"
 
 msgid "Dependency between primary assets"
 msgstr "Dependency between primary assets"
+
+msgid "Dependency declared successfully."
+msgstr "Dependency declared successfully."
 
 msgid "Dependency deleted successfully."
 msgstr "Dependency deleted successfully."
@@ -5398,6 +5416,9 @@ msgstr "Drag a node to pin it"
 msgid "Drag a node to pin it for everyone"
 msgstr "Drag a node to pin it for everyone"
 
+msgid "Drag from an asset to what it depends on"
+msgstr "Drag from an asset to what it depends on"
+
 msgid "Drata"
 msgstr "Drata"
 
@@ -5412,6 +5433,8 @@ msgstr "Drata maps no control to this requirement."
 
 msgid "Draw one more level"
 msgstr "Draw one more level"
+msgid "Draw dependencies"
+msgstr "Draw dependencies"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
@@ -9099,6 +9122,9 @@ msgstr "No requirement matches these filters."
 msgid "No requirement protects the criteria shown."
 msgstr "No requirement protects the criteria shown."
 
+msgid "No resource type yet"
+msgstr "No resource type yet"
+
 msgid "No results"
 msgstr "No results"
 
@@ -12330,6 +12356,9 @@ msgstr "Select category"
 msgid "Select criticality"
 msgstr "Select criticality"
 
+msgid "Select exactly two assets"
+msgstr "Select exactly two assets"
+
 msgid "Select exposure"
 msgstr "Select exposure"
 
@@ -13222,6 +13251,9 @@ msgstr "Supports availability"
 msgid "Susceptibility"
 msgstr "Susceptibility"
 
+msgid "Swap the direction"
+msgstr "Swap the direction"
+
 msgid "Switch"
 msgstr "Switch"
 
@@ -13719,6 +13751,12 @@ msgstr "The dependencies of this asset could not be loaded."
 
 msgid "The dependency graph could not be loaded."
 msgstr "The dependency graph could not be loaded."
+
+msgid "The dependency is declared, but this graph does not draw it: it is not on this asset's chain."
+msgstr "The dependency is declared, but this graph does not draw it: it is not on this asset's chain."
+
+msgid "The dependency was not declared, as one of its assets was deleted in the meantime."
+msgstr "The dependency was not declared, as one of its assets was deleted in the meantime."
 
 msgid "The desire to improve one's own financial status, e.g. through financial fraud, hacking for hire or intellectual property theft."
 msgstr "The desire to improve one's own financial status, e.g. through financial fraud, hacking for hire or intellectual property theft."
@@ -14443,6 +14481,8 @@ msgstr "This CVE is already attached to this asset"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "This dashboard has been deleted or is no longer accessible."
+msgid "This dependency was already declared."
+msgstr "This dependency was already declared."
 
 msgid "This dependency was removed in the meantime."
 msgstr "This dependency was removed in the meantime."

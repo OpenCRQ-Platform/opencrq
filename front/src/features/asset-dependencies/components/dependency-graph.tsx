@@ -1,9 +1,10 @@
 import { plural, t } from '@lingui/core/macro';
+import { PencilLine } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type {
   CategoryGlyph,
@@ -82,6 +83,7 @@ import {
   strengthCountsOf,
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
+import { canDrawDependencyAt } from '../drawn-dependency-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
@@ -169,6 +171,10 @@ interface DependencyGraphProps {
   nodeHint?: (node: DependencyGraphNode) => ReactNode,
   /** Free by default; layered draws the same picture for the same graph. */
   layout?: Extract<ColumnGraphLayout, 'free' | 'layered'>,
+  /** Left out where the reader cannot write dependencies: a drag from an asset to another declares one. */
+  onDrawDependency?: (fromId: string, toId: string) => void,
+  /** Bumped once a dependency is declared, so its link appears without moving the drawing. */
+  holdPlacesSignal?: number,
 }
 
 /**
@@ -427,6 +433,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   onExpandNode,
   nodeHint,
   layout,
+  onDrawDependency,
+  holdPlacesSignal,
 }) => {
   const drawsCriticality = grammar === 'access_relations';
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
@@ -976,6 +984,36 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const subtitle = node.kind === 'asset' ? t`Supporting asset` : nodeTypeLabel(node);
     return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} facts={nodeCardFacts(node, model)}>{folded}</GraphNodeCard>;
   };
+  const linkDrawing: ColumnGraphLinkDrawing<DependencyGraphNode> | undefined = onDrawDependency === undefined || drawsCriticality
+    ? undefined
+    : {
+      canStartAt: canDrawDependencyAt,
+      canEndAt: (_from, to) => canDrawDependencyAt(to),
+      onDraw: onDrawDependency,
+      editLabel: t`Draw dependencies`,
+      editHint: t`Drag from an asset to what it depends on`,
+    };
+
+  /** The two assets picked, the first depending on the second, which the form can swap. */
+  const selectionActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    if (linkDrawing === undefined) {
+      return [];
+    }
+    const ends = nodeIds.map((id) => nodesById.get(id));
+    const [from, to] = ends;
+    const declares = ends.length === 2 && from !== undefined && to !== undefined && canDrawDependencyAt(from) && canDrawDependencyAt(to);
+    return [{
+      id: 'declare-dependency',
+      label: t`Declare a dependency`,
+      icon: <PencilLine className="size-4" />,
+      onSelect: () => {
+        if (declares) {
+          linkDrawing.onDraw(from.id, to.id);
+        }
+      },
+      ...(declares ? {} : { disabledReason: t`Select exactly two assets` }),
+    }];
+  };
 
   return (
     <ColumnGraph
@@ -1007,6 +1045,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
         current: selectedEdge === undefined ? (selectedId === null ? null : { kind: 'node', id: selectedId }) : { kind: 'link', id: selectedEdge.id },
         labels: assetGraphSelectionLabels(),
         isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
+        actions: selectionActions,
         nodeType: (node) => {
           const label = nodeTypeLabel(node);
           return label === '' ? null : { id: node.kind === 'asset' && node.asset !== null ? node.asset.categoryId : node.kind, label };
@@ -1019,6 +1058,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       height={height}
       markedNodeId={markedNodeId}
       centreOnMarkedLabel={t`Centre on this asset`}
+      linkDrawing={linkDrawing}
+      holdPlacesSignal={holdPlacesSignal}
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
       accessibleItems={(
         <>

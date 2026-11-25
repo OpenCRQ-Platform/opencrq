@@ -743,6 +743,9 @@ msgstr "{declared} sur {total} types d'actif déclarés"
 msgid "{deletedSince, plural, one {# asset deleted since is no longer listed.} other {# assets deleted since are no longer listed.}}"
 msgstr "{deletedSince, plural, one {# actif supprimé depuis n'est plus listé.} other {# actifs supprimés depuis ne sont plus listés.}}"
 
+msgid "{dependent} depends on {provider}"
+msgstr "{dependent} dépend de {provider}"
+
 msgid "{dependent} depends on {provider}: {strength}, runs through {resource}."
 msgstr "{dependent} dépend de {provider} : {strength}, passe par {resource}."
 
@@ -1353,6 +1356,9 @@ msgstr "{probability} aujourd'hui"
 
 msgid "{probability} without the build work"
 msgstr "{probability} sans les travaux"
+
+msgid "{provider} supports {dependent}"
+msgstr "{provider} supporte {dependent}"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -3916,6 +3922,9 @@ msgstr "Choisissez un plan, ou créez-en un nouveau."
 msgid "Choose a primary asset to see the assets this rule links."
 msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
 
+msgid "Choose a strength"
+msgstr "Choisir un niveau de dépendance"
+
 msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 msgstr "Choisissez un actif, ou sélectionnez-en un dans le graphe, pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
 
@@ -3924,6 +3933,9 @@ msgstr "Choisissez au moins un inducteur de pertes"
 
 msgid "Choose at least one primary asset or business resource"
 msgstr "Choisissez au moins un actif primaire ou une ressource métier"
+
+msgid "Choose at least one role"
+msgstr "Choisir au moins un rôle"
 
 msgid "Choose the controls"
 msgstr "Choisir les contrôles"
@@ -4939,6 +4951,9 @@ msgstr "Déclarer"
 msgid "Declare a control on the {categoryLabel} family"
 msgstr "Déclarer un contrôle sur la famille {categoryLabel}"
 
+msgid "Declare a dependency"
+msgstr "Déclarer une dépendance"
+
 msgid "Declare on {control}"
 msgstr "Déclarer sur {control}"
 
@@ -5135,6 +5150,9 @@ msgstr "Dépendances"
 
 msgid "Dependency between primary assets"
 msgstr "Dépendance entre actifs primaires"
+
+msgid "Dependency declared successfully."
+msgstr "Dépendance déclarée avec succès."
 
 msgid "Dependency deleted successfully."
 msgstr "Dépendance supprimée avec succès."
@@ -5398,6 +5416,9 @@ msgstr "Faites glisser un nœud pour l'épingler"
 msgid "Drag a node to pin it for everyone"
 msgstr "Faites glisser un nœud pour l'épingler pour tous"
 
+msgid "Drag from an asset to what it depends on"
+msgstr "Glisser d'un actif vers ce dont il dépend"
+
 msgid "Drata"
 msgstr "Drata"
 
@@ -5412,6 +5433,8 @@ msgstr "Drata n'associe aucun contrôle à cette exigence."
 
 msgid "Draw one more level"
 msgstr "Dessiner un niveau de plus"
+msgid "Draw dependencies"
+msgstr "Tracer des dépendances"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Détermine chaque inducteur de perte indexé sur le chiffre d'affaires. La tranche de chiffre d'affaires du périmètre de risque est dérivée de ce montant."
@@ -9099,6 +9122,9 @@ msgstr "Aucune exigence ne correspond à ces filtres."
 msgid "No requirement protects the criteria shown."
 msgstr "Aucune exigence ne protège les critères affichés."
 
+msgid "No resource type yet"
+msgstr "Aucun type de ressource pour l'instant"
+
 msgid "No results"
 msgstr "Aucun résultat"
 
@@ -12330,6 +12356,9 @@ msgstr "Sélectionner une catégorie"
 msgid "Select criticality"
 msgstr "Sélectionner la criticité"
 
+msgid "Select exactly two assets"
+msgstr "Sélectionner exactement deux actifs"
+
 msgid "Select exposure"
 msgstr "Sélectionner l'exposition"
 
@@ -13222,6 +13251,9 @@ msgstr "Supporte la disponibilité"
 msgid "Susceptibility"
 msgstr "Susceptibilité"
 
+msgid "Swap the direction"
+msgstr "Inverser le sens"
+
 msgid "Switch"
 msgstr "Commutateur"
 
@@ -13719,6 +13751,12 @@ msgstr "Les dépendances de cet actif n'ont pas pu être chargées."
 
 msgid "The dependency graph could not be loaded."
 msgstr "Le graphe des dépendances n'a pas pu être chargé."
+
+msgid "The dependency is declared, but this graph does not draw it: it is not on this asset's chain."
+msgstr "La dépendance est déclarée, mais ce graphe ne la trace pas : elle n'est pas sur la chaîne de cet actif."
+
+msgid "The dependency was not declared, as one of its assets was deleted in the meantime."
+msgstr "La dépendance n'a pas été déclarée, car l'un de ses actifs a été supprimé entre-temps."
 
 msgid "The desire to improve one's own financial status, e.g. through financial fraud, hacking for hire or intellectual property theft."
 msgstr "Le désir d'améliorer sa propre situation financière, par exemple par la fraude financière, le piratage à la demande ou le vol de propriété intellectuelle."
@@ -14443,6 +14481,8 @@ msgstr "Cette CVE est déjà associée à cet actif"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "Ce tableau de bord a été supprimé ou n'est plus accessible."
+msgid "This dependency was already declared."
+msgstr "Cette dépendance était déjà déclarée."
 
 msgid "This dependency was removed in the meantime."
 msgstr "Cette dépendance a été supprimée entre-temps."

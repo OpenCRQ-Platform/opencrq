@@ -146,6 +146,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           currentAssetId={supportingAssetId}
           arrangement={arrangement}
           marksCurrentAsset
+          declaresDependencies
           emptyState={(
             <>
               <p className="text-default-secondary">
