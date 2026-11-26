@@ -80,7 +80,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
 
   const { filters, setFilters } = useUrlListFilters(primaryAssetsListSearchSchema);
   const { resetShown: resetBlastThreshold } = useBlastThreshold();
-  const { view, setView } = usePersistedView<'list' | 'graph'>('primaryAssets', 'list', ['list', 'graph']);
+  const { view: persistedView, setView: persistView } = usePersistedView<'list' | 'graph'>('primaryAssets', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
@@ -279,6 +279,15 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
     { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
     { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
   ];
+  const { focus } = filters;
+  // An address centred on an asset is a link to the graph, whichever view the reader last left.
+  const view = focus === undefined ? persistedView : 'graph';
+  const setView = (next: 'list' | 'graph'): void => {
+    persistView(next);
+    if (focus !== undefined) {
+      setFilters({ focus: undefined });
+    }
+  };
   const viewToggle = <IconButtonGroup items={viewItems} value={view} onChange={setView} />;
 
   return (
@@ -302,6 +311,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             onFailingIdsChange={(failing, reach) => setFilters(reach === undefined ? { failing } : { failing, reach })}
             reach={filters.reach}
             focusHops={{ value: filters.hops, onChange: (hops) => setFilters({ hops }) }}
+            focusOn={focus === undefined ? undefined : [focus]}
             extraFilters={[
               businessFunctionFilter(functionOptions ?? [], businessFunction, (next) => setFilters({ businessFunction: next })),
               overallLevelFilter(filters.level, (level) => setFilters({ level })),

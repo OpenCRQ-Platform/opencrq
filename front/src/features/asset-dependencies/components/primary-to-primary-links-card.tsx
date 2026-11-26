@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { SectionCard } from '../../../components';
 import { DebouncedSearchField, TooltipHintProvider } from '../../../components/shared';
 import { CutText } from '../../../components/ui/cut-text';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -19,6 +18,7 @@ import { resolveOptionFilter } from '../../../utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
+import { LinksFrame } from './links-frame';
 
 interface PrimaryToPrimaryLinkRow {
   id: string,
@@ -32,7 +32,13 @@ interface PrimaryToPrimaryLinkRow {
 
 const STRENGTH_ORDER: Record<PrimaryToPrimaryLinkStrength, number> = { critical: 0, important: 1, minor: 2, unknown: 3 };
 
-export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: string }> = ({ primaryAssetId }) => {
+interface PrimaryToPrimaryLinksCardProps {
+  primaryAssetId: string,
+  /** Drops the card's own title, for a page section that titles it. */
+  bare?: boolean,
+}
+
+export const PrimaryToPrimaryLinksCard: FunctionComponent<PrimaryToPrimaryLinksCardProps> = ({ primaryAssetId, bare }) => {
   const trpc = useTRPC();
   const { tenantId } = useTenant();
   const navigate = useNavigate();
@@ -93,7 +99,7 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
   ];
 
   return (
-    <SectionCard title={t`Primary-to-Primary Dependencies`}>
+    <LinksFrame bare={bare === true} title={t`Primary-to-Primary Dependencies`}>
       <TooltipHintProvider>
         <DataPageLayout
           data={rows}
@@ -102,7 +108,7 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
           fixedColumnWidths
           onClickRow={({ original }) => {
             void navigate({
-              to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+              to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
               params: { tenantId, organizationId, primaryAssetId: original.relatedAssetId },
             });
           }}
@@ -142,6 +148,6 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
           }}
         />
       </TooltipHintProvider>
-    </SectionCard>
+    </LinksFrame>
   );
 };

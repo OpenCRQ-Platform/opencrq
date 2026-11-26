@@ -27,6 +27,15 @@ export class RequirementWithoutInterestedPartyError extends StructuredError {
   }
 }
 
+/** A requirement that targets nothing could never be broken: it keeps at least one target. */
+export class RequirementWithoutTargetError extends StructuredError {
+  override readonly name: string = 'RequirementWithoutTargetError';
+
+  constructor() {
+    super('A requirement keeps at least one target', { data: {} });
+  }
+}
+
 type RequirementsRepo = InferRepository<typeof requirementsRepository>;
 
 const withRelations = async <T extends { id: string }>(repo: RequirementsRepo, rows: Array<T>) => {
@@ -139,6 +148,42 @@ export const requirementsService = defineService(
           await repo.insertLossDriverActivations(toAdd.map((lossDriverId) => ({ tenantId, requirementId: id, lossDriverId })));
         }
       }
+    });
+  },
+
+  /** A requirement already naming the asset is left as it is. */
+  linkPrimaryAsset: async ({ atomic, eventOrigin }, primaryAssetId: string, requirementIds: Array<string>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    await atomic(async ({ repo }) => {
+      const targets = await repo.findTargets(requirementIds);
+      const added = [];
+      for (const requirementId of new Set(requirementIds)) {
+        const current = await repo.findRequirementById(requirementId);
+        if (!current) {
+          throw newError('Access Denied');
+        }
+        await repo.validatePrimaryAssetIds(current.organizationId, [primaryAssetId]);
+        if (!targets.some((target) => target.requirementId === requirementId && target.primaryAsset?.id === primaryAssetId)) {
+          added.push({ id: uuidv7(), tenantId, requirementId, primaryAssetId });
+        }
+      }
+      if (added.length > 0) {
+        await repo.insertTargets(added);
+      }
+    });
+  },
+
+  unlinkPrimaryAsset: async ({ atomic }, primaryAssetId: string, requirementId: string) => {
+    await atomic(async ({ repo }) => {
+      const targets = await repo.findTargets([requirementId]);
+      const target = targets.find((candidate) => candidate.primaryAsset?.id === primaryAssetId);
+      if (target === undefined) {
+        return;
+      }
+      if (targets.length === 1) {
+        throw new RequirementWithoutTargetError();
+      }
+      await repo.deleteTargets([target.id]);
     });
   },
 

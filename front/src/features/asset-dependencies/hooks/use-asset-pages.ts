@@ -3,14 +3,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { useTRPC } from '../../../lib';
 import { useOptionalTenant } from '../../../providers/tenant-provider';
 
-export const PRIMARY_ASSET_DEPENDENCY_LAYOUT = 'primary-asset-dependency-layout';
 export const SUPPORTING_ASSET_DEPENDENCY_LAYOUT = 'supporting-asset-dependency-layout';
 
 export type AssetPageKind = 'primary' | 'supporting';
 
 interface AssetPages {
   openAsset: (kind: AssetPageKind, id: string) => void,
-  /** The asset's Dependencies tab, its address naming the asset as failing. */
+  /** The asset's blast radius: its page, or its Dependencies tab, the address naming it as failing. */
   showBlastRadius: (kind: AssetPageKind, id: string) => void,
 }
 
@@ -37,7 +36,7 @@ export const useAssetPages = (): AssetPages => {
     }
     const params = { tenantId, organizationId: asset.organizationId, primaryAssetId: id };
     await navigate(dependencies
-      ? { to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies', params, search: { failing: [id] } }
+      ? { to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params, search: { failing: [id] } }
       : { to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params });
   };
 

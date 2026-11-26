@@ -270,6 +270,7 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
     }))
     .query(({ input, ctx: { services, origin } }) => withNotFoundOn(PrimaryAssetNotFoundError, () => services.withOrigin(origin)
       .assetDependencies.getPrimaryAssetDependencyGraph(input.primaryAssetId, input.depth))),
+  // eslint-disable-next-line app/no-unused-router-endpoint -- its output type is the primary links payload buildDependencyGraph still takes
   getPrimaryToPrimaryLinkGraph: procedure
     .input(z.object({
       primaryAssetId: z.uuid(),

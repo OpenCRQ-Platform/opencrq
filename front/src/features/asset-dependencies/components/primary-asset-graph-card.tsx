@@ -13,7 +13,7 @@ import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
-import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode, ScenarioGraphNode } from '../primary-asset-graph-utils';
+import type { PrimaryGraphAsset, PrimaryGraphLink, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode, ScenarioGraphNode } from '../primary-asset-graph-utils';
 import type { FailingOption } from '../blast-scenario-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
@@ -69,6 +69,8 @@ interface PrimaryAssetGraphCardProps {
   /** Every primary asset of the risk scope, `undefined` while they load. */
   assets: ReadonlyArray<PrimaryGraphAsset> | undefined,
   keptIds: ReadonlySet<string>,
+  /** Draws exactly the links it accepts, for a graph scoped to one concern of a page. */
+  keepsLink?: (link: PrimaryGraphLink) => boolean,
   hiddenStrengths: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
   onHiddenStrengthsChange: (hiddenStrengths: Array<PrimaryToPrimaryLinkStrength>) => void,
   resourceType: string,
@@ -130,6 +132,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   organizationId,
   assets,
   keptIds,
+  keepsLink,
   hiddenStrengths,
   onHiddenStrengthsChange,
   resourceType: resourceTypeFilter,
@@ -263,7 +266,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     };
   }, [isFramed, isFullScreen, showsBlastRadius]);
 
-  const keptLinks = linksOfKeptAssets(links ?? [], keptIds);
+  const keptLinks = linksOfKeptAssets(links ?? [], keptIds, keepsLink);
   const options = links === undefined ? undefined : resourceTypeOptions(keptLinks);
   const resourceType = resolveOptionFilter(resourceTypeFilter, options?.map((option) => option.value), ANY_RESOURCE_TYPE);
   const counts = strengthCounts(filterLinksByResourceType(keptLinks, resourceType));
@@ -274,11 +277,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const scenarioLayer = scenariosShown
     ? { scenarios: scopeScenarios ?? [], onlyBreaking: focusRequirementId === undefined ? undefined : new Set([focusRequirementId]) }
     : undefined;
-  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: hidden, resourceType }, layer, scenarioLayer);
+  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, keepsLink, hiddenStrengths: hidden, resourceType }, layer, scenarioLayer);
   // Laid out with every strength so that a chip fades its links where they are rather than moving the drawing.
   const drawnModel = hidden.size === 0
     ? model
-    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer, scenarioLayer);
+    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, keepsLink, hiddenStrengths: new Set(), resourceType }, layer, scenarioLayer);
   const strengthFadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
   const centres = new Set(focusScope?.centreIds ?? []);
   const categoryFaded = fadedCategories.size === 0 ? undefined : categoryFadedIds(drawnModel, fadedCategories, centres);

@@ -23,13 +23,13 @@ const useRequirementOptions = (organizationId: string) => {
   };
 };
 
-const RequirementCreateForm: FunctionComponent<{ organizationId: string }> = ({ organizationId }) => {
+const RequirementCreateForm: FunctionComponent<{ organizationId: string, primaryAssetIds: Array<string> }> = ({ organizationId, primaryAssetIds }) => {
   const trpc = useTRPC();
   const { closeDrawer } = useFormDrawerContext();
   const options = useRequirementOptions(organizationId);
   const form = useForm<RequirementFormValues>({
     resolver: zodResolver(requirementFormSchema),
-    defaultValues: emptyRequirementFormValues(),
+    defaultValues: { ...emptyRequirementFormValues(), primaryAssetIds },
   });
 
   const createRequirement = useMutation(trpc.requirements.createRequirement.mutationOptions({
@@ -96,15 +96,19 @@ const RequirementUpdateForm: FunctionComponent<{ requirementId: string, organiza
   );
 };
 
+const NO_PRIMARY_ASSETS: Array<string> = [];
+
 interface RequirementDrawerProps {
   organizationId: string,
   /** Absent to create one. */
   requirement?: { id: string, name: string },
+  /** The targets a new requirement starts with. */
+  primaryAssetIds?: Array<string>,
   open: boolean,
   onClose: () => void,
 }
 
-export const RequirementDrawer: FunctionComponent<RequirementDrawerProps> = ({ organizationId, requirement, open, onClose }) => (
+export const RequirementDrawer: FunctionComponent<RequirementDrawerProps> = ({ organizationId, requirement, primaryAssetIds, open, onClose }) => (
   <FormDrawer
     open={open}
     onClose={onClose}
@@ -113,7 +117,7 @@ export const RequirementDrawer: FunctionComponent<RequirementDrawerProps> = ({ o
       : i18n._({ id: 'Edit {name}', message: 'Edit {name}', values: { name: requirement.name } })}
   >
     {requirement === undefined
-      ? <RequirementCreateForm organizationId={organizationId} />
+      ? <RequirementCreateForm organizationId={organizationId} primaryAssetIds={primaryAssetIds ?? NO_PRIMARY_ASSETS} />
       : <RequirementUpdateForm requirementId={requirement.id} organizationId={organizationId} />}
   </FormDrawer>
 );

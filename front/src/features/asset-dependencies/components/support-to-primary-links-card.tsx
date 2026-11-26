@@ -19,7 +19,6 @@ import { AssetName } from '../../../components/shared/asset-name';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { getAssetCategoryLabel, resolveOptionFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -29,6 +28,7 @@ import { ANY_LINK_ROLE, linkRoleSortKey, linkRolesPresent } from '../link-roles-
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips } from './link-role-display';
 import { LinkRoleFilter } from './link-role-filter';
+import { LinksFrame } from './links-frame';
 import { SupportToPrimaryLinkEditSheet } from './support-to-primary-link-edit-sheet';
 
 interface LinkRow {
@@ -50,12 +50,15 @@ interface SupportToPrimaryLinksCardProps {
   primaryAssetId?: string,
   supportingAssetId?: string,
   assetName: string,
+  /** Drops the card's own title, for a page section that titles it. */
+  bare?: boolean,
 }
 
 export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksCardProps> = ({
   primaryAssetId,
   supportingAssetId,
   assetName,
+  bare,
 }) => {
   const trpc = useTRPC();
   const { tenantId } = useTenant();
@@ -220,7 +223,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
 
   return (
     <>
-      <SectionCard title={t`Support-to-Primary Dependencies`}>
+      <LinksFrame bare={bare === true} title={t`Support-to-Primary Dependencies`}>
         <DataPageLayout
           data={rows}
           columns={columns}
@@ -248,7 +251,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
             onClearAll: () => (primaryAssetId === undefined ? setLocalSearch('') : setFilters({ supportLinksSearch: '', role: ANY_LINK_ROLE })),
           }}
         />
-      </SectionCard>
+      </LinksFrame>
       <SupportToPrimaryLinkEditSheet link={editedLink} onClose={() => setEditedLink(null)} />
 
       <DeleteConfirmDialog

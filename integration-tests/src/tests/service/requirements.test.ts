@@ -167,6 +167,63 @@ describe('Requirements', () => {
     });
   });
 
+  describe('linking a primary asset', () => {
+    const targetNames = async (id: string) =>
+      (await services.withOrigin(adminOrigin).requirements.getRequirement(id))!.primaryAssets.map((asset) => asset.name).toSorted();
+
+    it('should add the asset to several requirements at once, leaving one already naming it as it is', async () => {
+      const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+      const otherId = await createAsset('Billing', [BusinessValueCategory_OperationsAndServices]);
+      const first = await createRequirement({ primaryAssetIds: [otherId] });
+      const second = await createRequirement({ primaryAssetIds: [assetId] });
+
+      await services.withOrigin(adminOrigin).requirements.linkPrimaryAsset(assetId, [first, second]);
+
+      expect(await targetNames(first)).toEqual(['Billing', 'Hosting platform']);
+      expect(await targetNames(second)).toEqual(['Hosting platform']);
+    });
+
+    it('should refuse a primary asset of another risk scope', async () => {
+      const otherScopeId = uuidv7();
+      await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: otherScopeId, name: 'Other scope' }]);
+      const foreignAssetId = await createAsset('Elsewhere', [BusinessValueCategory_OperationsAndServices], otherScopeId);
+      const id = await createRequirement({ businessValueCategoryIds: [seeded(BusinessValueCategory_ServicesUnderCommitments)] });
+
+      await expect(services.withOrigin(adminOrigin).requirements.linkPrimaryAsset(foreignAssetId, [id])).rejects.toThrow('Access Denied');
+    });
+
+    it('should unlink the asset and keep the requirement\'s other targets', async () => {
+      const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+      const otherId = await createAsset('Billing', [BusinessValueCategory_OperationsAndServices]);
+      const id = await createRequirement({ primaryAssetIds: [assetId, otherId] });
+
+      await services.withOrigin(adminOrigin).requirements.unlinkPrimaryAsset(assetId, id);
+
+      expect(await targetNames(id)).toEqual(['Billing']);
+    });
+
+    it('should refuse to unlink a requirement\'s last target', async () => {
+      const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+      const id = await createRequirement({ primaryAssetIds: [assetId] });
+
+      await expect(services.withOrigin(adminOrigin).requirements.unlinkPrimaryAsset(assetId, id))
+        .rejects.toMatchObject({ name: 'RequirementWithoutTargetError' });
+      expect(await targetNames(id)).toEqual(['Hosting platform']);
+    });
+
+    it('should leave a requirement of another tenant untouched', async () => {
+      const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+      const id = await createRequirement({ primaryAssetIds: [assetId] });
+      const otherTenantId = await createTenant(services, adminUserId);
+      const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
+
+      await expect(services.withOrigin(otherOrigin).requirements.linkPrimaryAsset(assetId, [id])).rejects.toThrow('Access Denied');
+      await services.withOrigin(otherOrigin).requirements.unlinkPrimaryAsset(assetId, id);
+
+      expect(await targetNames(id)).toEqual(['Hosting platform']);
+    });
+  });
+
   describe('target check', () => {
     it('should refuse a target row naming both a primary asset and a category, or neither', async () => {
       const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);

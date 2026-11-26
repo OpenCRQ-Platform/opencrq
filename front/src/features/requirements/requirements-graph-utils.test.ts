@@ -4,9 +4,11 @@ import type { GraphRequirement, GraphRequirementAsset } from './requirements-gra
 import {
   assetNodeId,
   brokenFadedIds,
+  buildInterestedPartiesGraph,
   buildRequirementsGraph,
   criterionCounts,
   filterByCriteria,
+  partyNodeId,
   requirementNodeId,
   requirementsGraphFocus,
   resourceNodeId,
@@ -176,5 +178,44 @@ describe('buildRequirementsGraph with the risk scenarios layer', () => {
 
   it('should draw no scenario without the layer', () => {
     expect(model.nodes.some((node) => node.kind === 'scenario')).toBe(false);
+  });
+});
+
+describe('buildInterestedPartiesGraph', () => {
+  const owedTo = (partyId: string) => ({ interestedParties: [{ id: partyId, name: partyId }] });
+  const chainAssets = [asset('stop', []), asset('middle', []), asset('far', []), asset('elsewhere', [])];
+  const paths = new Map([['middle', ['stop', 'middle']], ['far', ['stop', 'middle', 'far']]]);
+  const partiesModel = buildInterestedPartiesGraph(
+    'stop',
+    [{ requirementId: 'own', coveredAssetId: 'stop' }, { requirementId: 'remote', coveredAssetId: 'far' }],
+    [requirement('own', owedTo('regulator')), requirement('remote', { interestedParties: [{ id: 'regulator', name: 'regulator' }, { id: 'customer', name: 'customer' }] })],
+    chainAssets,
+    paths,
+    new Map(),
+  );
+  const levelOf = (id: string) => partiesModel.nodes.find((node) => node.id === id)?.level;
+
+  it('should put the parties first, then the requirements, then the assets with the stopped one last', () => {
+    expect([levelOf(partyNodeId('regulator')), levelOf(requirementNodeId('own')), levelOf(assetNodeId('far')), levelOf(assetNodeId('middle')), levelOf(assetNodeId('stop'))])
+      .toEqual([0, 1, 2, 3, 4]);
+    expect(levelOf(assetNodeId('elsewhere'))).toBeUndefined();
+  });
+
+  it('should draw each party once, owed every requirement at stake that names it', () => {
+    expect(partiesModel.nodes.filter((node) => node.kind === 'party').map((node) => node.id)).toEqual([partyNodeId('regulator'), partyNodeId('customer')]);
+    expect(partiesModel.edges.filter((edge) => edge.chain === 'owed-to').map((edge) => edge.id).toSorted()).toEqual(['customer>remote', 'regulator>own', 'regulator>remote']);
+  });
+
+  it('should link each dependent to the asset it depends on along the path, and each requirement to the asset it covers', () => {
+    expect(partiesModel.edges.filter((edge) => edge.chain === 'depends-on').map((edge) => [edge.source, edge.target])).toEqual([
+      [assetNodeId('middle'), assetNodeId('stop')],
+      [assetNodeId('far'), assetNodeId('middle')],
+    ]);
+    expect(partiesModel.edges.filter((edge) => edge.chain === undefined).map((edge) => edge.id)).toEqual(['own>stop', 'remote>far']);
+  });
+
+  it('should keep a party sharp with its requirements when it is selected', () => {
+    const focus = requirementsGraphFocus(partiesModel, partyNodeId('customer'));
+    expect([...focus.nodeIds].toSorted()).toEqual([assetNodeId('far'), partyNodeId('customer'), requirementNodeId('remote')].toSorted());
   });
 });

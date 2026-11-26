@@ -36,7 +36,8 @@ export type RequirementsGraphNode =
   | { kind: 'requirement', id: string, level: number, requirement: GraphRequirement, breakingScenarios: Array<BreakingScenario> }
   | { kind: 'resource', id: string, level: number, category: GraphCategory, assetIds: Array<string> }
   | { kind: 'asset', id: string, level: number, asset: GraphRequirementAsset, overallLevel: SecurityNeedLevel | null }
-  | { kind: 'scenario', id: string, level: number, scenario: GraphRiskScenario };
+  | { kind: 'scenario', id: string, level: number, scenario: GraphRiskScenario }
+  | { kind: 'party', id: string, level: number, party: { id: string, name: string } };
 
 /** `source` is the end on the left, which the arrow points at: an outage travels from the asset to what rests on it. */
 export interface RequirementsGraphEdge {
@@ -45,6 +46,8 @@ export interface RequirementsGraphEdge {
   target: string,
   /** On a link of the risk scenarios layer: the scenario hits `source` (an asset) or breaks it (a requirement), `target` being the scenario. */
   scenarioKind?: 'hits' | 'breaks',
+  /** On the interested parties graph: the requirement is owed to `source`, or `source` depends on the primary asset `target`. */
+  chain?: 'owed-to' | 'depends-on',
 }
 
 export interface RequirementsGraphModel {
@@ -53,11 +56,12 @@ export interface RequirementsGraphModel {
 }
 
 /** Node ids carry their kind, since a requirement, a category and an asset come from three tables. */
-const NODE_ID_PREFIXES = { requirement: 'requirement:', resource: 'resource:', asset: 'asset:', scenario: 'scenario:' } as const;
+const NODE_ID_PREFIXES = { requirement: 'requirement:', resource: 'resource:', asset: 'asset:', scenario: 'scenario:', party: 'party:' } as const;
 export const requirementNodeId = (id: string): string => `${NODE_ID_PREFIXES.requirement}${id}`;
 export const resourceNodeId = (id: string): string => `${NODE_ID_PREFIXES.resource}${id}`;
 export const assetNodeId = (id: string): string => `${NODE_ID_PREFIXES.asset}${id}`;
 export const scenarioNodeId = (id: string): string => `${NODE_ID_PREFIXES.scenario}${id}`;
+export const partyNodeId = (id: string): string => `${NODE_ID_PREFIXES.party}${id}`;
 export const isRequirementNodeId = (nodeId: string): boolean => nodeId.startsWith(NODE_ID_PREFIXES.requirement);
 /** The kinds a focus does not count as a link: a group stands between a requirement and its assets. */
 const PASS_THROUGH_KINDS: ReadonlyArray<keyof typeof NODE_ID_PREFIXES> = ['resource'];
@@ -220,9 +224,83 @@ export const requirementsGraphFocus = (model: RequirementsGraphModel, nodeId: st
     outOf(nodeId).filter((edge) => edge.scenarioKind !== undefined).forEach(keep);
   } else if (kind === 'scenario') {
     into(nodeId).forEach(keep);
+  } else if (kind === 'party') {
+    for (const edge of outOf(nodeId)) {
+      keep(edge);
+      outOf(edge.target).forEach(keep);
+    }
+  }
+  if (kind === 'requirement') {
+    into(nodeId).filter((edge) => edge.chain === 'owed-to').forEach(keep);
   }
   return { nodeIds, edgeIds };
 };
 
 export const brokenRequirementsById = (rows: ReadonlyArray<{ requirementId: string, riskScenarios: Array<BreakingScenario> }>): Map<string, Array<BreakingScenario>> =>
   new Map(rows.map((row) => [row.requirementId, row.riskScenarios]));
+
+export interface PartyChainRow {
+  requirementId: string,
+  /** The primary asset the requirement covers: the page's own, or a dependent it is reached through. */
+  coveredAssetId: string,
+}
+
+/**
+ * The interested parties on the left, the requirements owed to them, then the primary assets those
+ * cover, the asset the graph is about on the right and its dependents between, each linked to the
+ * asset it depends on along `paths` (from the asset, both ends included).
+ */
+export const buildInterestedPartiesGraph = (
+  assetId: string,
+  rows: ReadonlyArray<PartyChainRow>,
+  requirements: ReadonlyArray<GraphRequirement>,
+  assets: ReadonlyArray<GraphRequirementAsset>,
+  paths: ReadonlyMap<string, ReadonlyArray<string>>,
+  broken: ReadonlyMap<string, Array<BreakingScenario>>,
+): RequirementsGraphModel => {
+  const requirementsById = new Map(requirements.map((requirement) => [requirement.id, requirement]));
+  const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
+  const pathOf = (id: string): ReadonlyArray<string> => (id === assetId ? [assetId] : paths.get(id) ?? [assetId, id]);
+  const drawnRows = rows.filter((row) => requirementsById.has(row.requirementId) && assetsById.has(row.coveredAssetId));
+  const deepest = Math.max(0, ...drawnRows.map((row) => pathOf(row.coveredAssetId).length - 1));
+
+  const edges = new Map<string, RequirementsGraphEdge>();
+  const assetDistances = new Map<string, number>([[assetId, 0]]);
+  const parties = new Map<string, { id: string, name: string }>();
+  for (const row of drawnRows) {
+    const requirement = requirementsById.get(row.requirementId)!;
+    const path = pathOf(row.coveredAssetId);
+    path.forEach((id, index) => assetDistances.set(id, Math.min(assetDistances.get(id) ?? index, index)));
+    for (let index = 1; index < path.length; index += 1) {
+      const id = `${path[index]}>${path[index - 1]}`;
+      edges.set(id, { id, source: assetNodeId(path[index]), target: assetNodeId(path[index - 1]), chain: 'depends-on' });
+    }
+    const covering = `${row.requirementId}>${row.coveredAssetId}`;
+    edges.set(covering, { id: covering, source: requirementNodeId(row.requirementId), target: assetNodeId(row.coveredAssetId) });
+    for (const party of requirement.interestedParties) {
+      parties.set(party.id, party);
+      const owed = `${party.id}>${row.requirementId}`;
+      edges.set(owed, { id: owed, source: partyNodeId(party.id), target: requirementNodeId(row.requirementId), chain: 'owed-to' });
+    }
+  }
+  const drawnRequirementIds = [...new Set(drawnRows.map((row) => row.requirementId))];
+  return {
+    nodes: [
+      ...[...parties.values()].map((party): RequirementsGraphNode => ({ kind: 'party', id: partyNodeId(party.id), level: 0, party })),
+      ...drawnRequirementIds.map((id): RequirementsGraphNode => ({
+        kind: 'requirement',
+        id: requirementNodeId(id),
+        level: 1,
+        requirement: requirementsById.get(id)!,
+        breakingScenarios: broken.get(id) ?? [],
+      })),
+      ...[...assetDistances].flatMap(([id, distance]): Array<RequirementsGraphNode> => {
+        const asset = assetsById.get(id);
+        return asset === undefined
+          ? []
+          : [{ kind: 'asset', id: assetNodeId(id), level: 2 + deepest - distance, asset, overallLevel: overallSecurityNeed(asset) }];
+      }),
+    ],
+    edges: [...edges.values()],
+  };
+};

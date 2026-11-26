@@ -132,6 +132,8 @@ export interface PrimaryGraphFilters {
   keptIds: ReadonlySet<string>,
   hiddenStrengths: ReadonlySet<PrimaryToPrimaryLinkStrength>,
   resourceType: string,
+  /** Draws exactly the links it accepts, in place of every link touching a kept asset. */
+  keepsLink?: (link: PrimaryGraphLink) => boolean,
 }
 
 export interface RequirementLayer {
@@ -146,8 +148,8 @@ export interface ScenarioLayer {
   onlyBreaking?: ReadonlySet<string>,
 }
 
-export const linksOfKeptAssets = <Link extends PrimaryGraphLink>(links: ReadonlyArray<Link>, keptIds: ReadonlySet<string>): Array<Link> =>
-  links.filter((link) => keptIds.has(link.dependentAssetId) || keptIds.has(link.providerAssetId));
+export const linksOfKeptAssets = <Link extends PrimaryGraphLink>(links: ReadonlyArray<Link>, keptIds: ReadonlySet<string>, keepsLink?: (link: PrimaryGraphLink) => boolean): Array<Link> =>
+  links.filter(keepsLink ?? ((link) => keptIds.has(link.dependentAssetId) || keptIds.has(link.providerAssetId)));
 
 /** Taken before the strength filter, so a chip that hides its links still says how many it hides. */
 export const strengthCounts = (links: ReadonlyArray<PrimaryGraphLink>): Record<PrimaryToPrimaryLinkStrength, number> => {
@@ -274,7 +276,7 @@ export const buildPrimaryAssetGraph = (
   const linkedIds = new Set(links.flatMap((link) => [link.dependentAssetId, link.providerAssetId]));
 
   // The two lists come from two queries, which a refresh can briefly leave out of step.
-  const drawn = filterLinksByResourceType(linksOfKeptAssets(links, filters.keptIds), filters.resourceType)
+  const drawn = filterLinksByResourceType(linksOfKeptAssets(links, filters.keptIds, filters.keepsLink), filters.resourceType)
     .filter((link) => !filters.hiddenStrengths.has(link.strength)
       && assetIds.has(link.dependentAssetId) && assetIds.has(link.providerAssetId));
   const dependencyDrawnIds = new Set(drawn.flatMap((link) => [link.dependentAssetId, link.providerAssetId]));

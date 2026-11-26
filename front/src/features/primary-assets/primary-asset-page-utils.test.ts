@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { ChainedRequirement } from '../asset-dependencies/downstream-impact-utils';
+import type { GraphRequirement, PrimaryGraphLink } from '../asset-dependencies/primary-asset-graph-utils';
+import { alongRequirementPaths, directRequirementIds, interestedPartyRows, linkedPrimaryAssetIds, pageRequirementRows, touchesAsset } from './primary-asset-page-utils';
+
+const requirement = (id: string, partyIds: Array<string>, targetCount: number): GraphRequirement => ({
+  id,
+  name: id,
+  interestedParties: partyIds.map((partyId) => ({ id: partyId, name: partyId })),
+  protectsConfidentiality: false,
+  protectsIntegrity: false,
+  protectsAvailability: true,
+  primaryAssets: Array.from({ length: targetCount }, (_, index) => ({ id: `target-${index}` })),
+  businessValueCategories: [],
+});
+
+const entry = (graphRequirement: GraphRequirement, reach: ChainedRequirement['reach'], distance: number): ChainedRequirement => ({
+  node: { id: graphRequirement.id, level: 0, requirement: graphRequirement, criteria: ['availability'], broken: false },
+  reach,
+  distance,
+  weakest: null,
+});
+
+const link = (dependentAssetId: string, providerAssetId: string): PrimaryGraphLink => ({
+  id: `${dependentAssetId}>${providerAssetId}`, dependentAssetId, providerAssetId, strength: 'critical', dependencyResourceTypeId: null, dependencyResourceTypeName: null,
+});
+
+const rows = pageRequirementRows([
+  entry(requirement('named', ['regulator'], 1), { kind: 'own', direct: true, resources: [] }, 0),
+  entry(requirement('carried', ['customer'], 2), { kind: 'own', direct: false, resources: [{ id: 'r', code: 'r', name: 'r' }] }, 0),
+  entry(requirement('remote', ['regulator', 'partner'], 2), { kind: 'dependent', assetId: 'far' }, 2),
+]);
+
+describe('pageRequirementRows', () => {
+  it('should tell a requirement naming the asset from one through a resource and one through links', () => {
+    expect(rows.map((row) => [row.id, row.link, row.hops, row.throughAssetId])).toEqual([
+      ['named', 'direct', 0, null],
+      ['carried', 'resource', 0, null],
+      ['remote', 'through', 2, 'far'],
+    ]);
+    expect(directRequirementIds(rows)).toEqual(new Set(['named']));
+  });
+
+  it('should flag a requirement whose only target is the asset', () => {
+    expect(rows.map((row) => row.isLastTarget)).toEqual([true, false, false]);
+  });
+});
+
+describe('interestedPartyRows', () => {
+  it('should list each party once, at the fewest hops a requirement owed to it is reached', () => {
+    expect(interestedPartyRows(rows).map((row) => [row.name, row.hops, row.requirementNames])).toEqual([
+      ['customer', 0, ['carried']],
+      ['regulator', 0, ['named', 'remote']],
+      ['partner', 2, ['remote']],
+    ]);
+  });
+});
+
+describe('graph scopes', () => {
+  const links = [link('middle', 'stop'), link('far', 'middle'), link('stop', 'provider'), link('other', 'middle')];
+
+  it('should keep the asset and its direct neighbours, and only the links touching it', () => {
+    expect(linkedPrimaryAssetIds(links, 'stop')).toEqual(new Set(['stop', 'middle', 'provider']));
+    expect(links.filter(touchesAsset('stop')).map((candidate) => candidate.id)).toEqual(['middle>stop', 'stop>provider']);
+  });
+
+  it('should keep only the links along the path to the dependents requirements are reached through', () => {
+    const keeps = alongRequirementPaths(rows, new Map([['far', ['stop', 'middle', 'far']]]));
+    expect(links.filter(keeps).map((candidate) => candidate.id)).toEqual(['middle>stop', 'far>middle']);
+  });
+});

@@ -22,6 +22,7 @@ import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { chipClassName, StrengthChip } from './primary-asset-graph-card';
 import { DependencyLoops, isLoop } from './dependency-loops';
+import { LinksFrame } from './links-frame';
 import { RequirementsAtStakeList } from './requirements-at-stake-list';
 
 const STRENGTH_ORDER: Record<ChainStrength, number> = { critical: 0, important: 1, minor: 2, unknown: 3, [NOT_QUALIFIED]: 4 };
@@ -37,6 +38,11 @@ interface DownstreamImpactCardProps {
   /** Set when a supporting asset reaches several risk scopes, one card each. */
   title?: string,
   requirementsTitle?: string,
+  /**
+   * The hits alone, for a page section that titles them: no loop, which is a modelling concern, and
+   * no requirements, which the page lists on their own.
+   */
+  bare?: boolean,
 }
 
 type HitRow = FlaggedHit & { id: string, name: string, trail: string, strength: ChainStrength };
@@ -49,7 +55,7 @@ const SHOWN_BY_DEFAULT: Array<ChainStrength> = ['critical', 'important', NOT_QUA
 const CHIP_ORDER: Array<ChainStrength> = [...PRIMARY_TO_PRIMARY_LINK_STRENGTHS, NOT_QUALIFIED];
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
-export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle, requirementsTitle: givenRequirementsTitle }) => {
+export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle, requirementsTitle: givenRequirementsTitle, bare }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
@@ -59,9 +65,9 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
 
   if (chain === null) {
     return (
-      <SectionCard title={title}>
+      <LinksFrame bare={bare === true} title={title}>
         <div className="flex justify-center p-6"><Spinner /></div>
-      </SectionCard>
+      </LinksFrame>
     );
   }
 
@@ -69,7 +75,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
   const nameOf = (id: string): string => names.get(id) ?? '';
   const walk = downstreamImpact(chain.links, assetId, directPrimaryAssetIds);
   const hits = flagLoops(chain.links, walk, assetId, directPrimaryAssetIds);
-  const loops = hits.filter(isLoop);
+  const loops = bare === true ? [] : hits.filter(isLoop);
   const allRows: Array<HitRow> = hits
     .map((hit) => ({
       ...hit,
@@ -98,12 +104,12 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       size: 280,
       cell: ({ row }): ReactElement => <CutText value={row.original.name} className="font-medium" />,
     },
-    {
+    ...(bare === true ? [] : [{
       id: 'loop',
       header: t`Loop`,
-      accessorFn: (row) => (row.loopPath === null ? 1 : 0),
+      accessorFn: (row: HitRow) => (row.loopPath === null ? 1 : 0),
       size: 90,
-      cell: ({ row }): ReactElement => {
+      cell: ({ row }: { row: { original: HitRow } }): ReactElement => {
         const { loopPath } = row.original;
         if (loopPath === null) {
           return <EmptyValue />;
@@ -118,7 +124,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
           </TooltipHint>
         );
       },
-    },
+    }]),
     {
       id: 'distance',
       header: t`Distance`,
@@ -175,7 +181,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
 
   return (
     <>
-      <SectionCard title={title}>
+      <LinksFrame bare={bare === true} title={title}>
         <div className="flex flex-col gap-4">
           <p className="txt-sub-content text-default-secondary">
             {plural(allRows.length, {
@@ -222,7 +228,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
                 fixedColumnWidths
                 onClickRow={({ original }) => {
                   void navigate({
-                    to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+                    to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
                     params: { tenantId, organizationId, primaryAssetId: original.assetId },
                   });
                 }}
@@ -231,10 +237,12 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
             </TooltipHintProvider>
           )}
         </div>
-      </SectionCard>
-      <SectionCard title={requirementsTitle}>
-        <RequirementsAtStakeList entries={atStake} nameOf={nameOf} brokenBy={chain.brokenBy} organizationId={organizationId} hits={walk} />
-      </SectionCard>
+      </LinksFrame>
+      {bare !== true && (
+        <SectionCard title={requirementsTitle}>
+          <RequirementsAtStakeList entries={atStake} nameOf={nameOf} brokenBy={chain.brokenBy} organizationId={organizationId} hits={walk} />
+        </SectionCard>
+      )}
     </>
   );
 };

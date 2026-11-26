@@ -1491,8 +1491,8 @@ msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your ri
 msgid "{primaryAsset} ({roles})"
 msgstr "{primaryAsset} ({roles})"
 
-msgid "{primaryAssetName} depends on nothing declared."
-msgstr "{primaryAssetName} depends on nothing declared."
+msgid "{primaryAssetName} rests on no supporting asset yet."
+msgstr "{primaryAssetName} rests on no supporting asset yet."
 
 msgid "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
 msgstr "{primaryCount, plural, one {# primary asset} other {# primary assets}}"
@@ -3338,8 +3338,8 @@ msgstr "Assessments belong to the tenant, not to a risk scope: this card shows o
 msgid "Asset"
 msgstr "Asset"
 
-msgid "Asset detail"
-msgstr "Asset detail"
+msgid "Asset details"
+msgstr "Asset details"
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Asset resynced with its connectors successfully."
@@ -3835,10 +3835,6 @@ msgstr "Blocked before the objective"
 
 msgid "Blocked by sibling"
 msgstr "Blocked by sibling"
-
-msgctxt "graph direction"
-msgid "Both"
-msgstr "Both"
 
 msgid "Both distributions come from the latest simulation that priced the review, with shared random draws. On an open review, a scenario that changed since then reads Older than the ALE until it is simulated again. The tolerance is the scenario's own, else the scope's, read now for an open review and as it stood at closing for a closed one."
 msgstr "Both distributions come from the latest simulation that priced the review, with shared random draws. On an open review, a scenario that changed since then reads Older than the ALE until it is simulated again. The tolerance is the scenario's own, else the scope's, read now for an open review and as it stood at closing for a closed one."
@@ -5525,6 +5521,12 @@ msgstr "Dependencies between primary assets"
 msgid "Dependencies of {name}"
 msgstr "Dependencies of {name}"
 
+msgid "Dependencies with other primary assets"
+msgstr "Dependencies with other primary assets"
+
+msgid "Dependencies with supporting assets"
+msgstr "Dependencies with supporting assets"
+
 msgid "Dependency between primary assets"
 msgstr "Dependency between primary assets"
 
@@ -5552,17 +5554,9 @@ msgstr "Dependency Rules"
 msgid "Dependency updated successfully."
 msgstr "Dependency updated successfully."
 
-msgctxt "graph direction"
-msgid "Dependents"
-msgstr "Dependents"
-
 msgid "depends on"
 msgstr "depends on"
 
-msgid "Depends on"
-msgstr "Depends on"
-
-msgctxt "graph direction"
 msgid "Depends on"
 msgstr "Depends on"
 
@@ -5716,11 +5710,12 @@ msgstr "Diminishing returns factor (γ)"
 msgid "Direct"
 msgstr "Direct"
 
+msgctxt "a requirement naming the asset"
+msgid "Direct"
+msgstr "Direct"
+
 msgid "Direct support"
 msgstr "Direct support"
-
-msgid "Direction"
-msgstr "Direction"
 
 msgid "Directly"
 msgstr "Directly"
@@ -7328,6 +7323,9 @@ msgstr "Home dashboard updated."
 msgid "Hop to {targetName}"
 msgstr "Hop to {targetName}"
 
+msgid "Hops"
+msgstr "Hops"
+
 msgid "Host"
 msgstr "Host"
 
@@ -7726,6 +7724,9 @@ msgstr "Interested Parties"
 
 msgid "Interested party"
 msgstr "Interested party"
+
+msgid "Interested party {name}, owed {owed}."
+msgstr "Interested party {name}, owed {owed}."
 
 msgid "Interested party {party}"
 msgstr "Interested party {party}"
@@ -8189,6 +8190,10 @@ msgstr "Lines view"
 msgid "Link"
 msgstr "Link"
 
+msgctxt "how a requirement reaches the asset"
+msgid "Link"
+msgstr "Link"
+
 #. js-lingui-explicit-id
 msgid "Link {name}"
 msgstr "Link {name}"
@@ -8202,6 +8207,13 @@ msgstr "Link assets"
 msgid "Link every asset on this page"
 msgstr "Link every asset on this page"
 
+msgid "Link requirements"
+msgstr "Link requirements"
+
+#. js-lingui-explicit-id
+msgid "Link requirements to {name}"
+msgstr "Link requirements to {name}"
+
 msgid "Linked"
 msgstr "Linked"
 
@@ -8210,6 +8222,9 @@ msgstr "Linked assets only"
 
 msgid "Linked by"
 msgstr "Linked by"
+
+msgid "Linking..."
+msgstr "Linking..."
 
 msgid "Links"
 msgstr "Links"
@@ -9086,6 +9101,9 @@ msgstr "New interested party"
 msgid "New plan"
 msgstr "New plan"
 
+msgid "New requirement"
+msgstr "New requirement"
+
 msgid "New worst"
 msgstr "New worst"
 
@@ -9671,11 +9689,17 @@ msgstr "No relevant threats found"
 msgid "No relevant threats identified yet."
 msgstr "No relevant threats identified yet."
 
+msgid "No requirement at stake is owed to an interested party."
+msgstr "No requirement at stake is owed to an interested party."
+
 msgid "No requirement covers this asset or the assets depending on it."
 msgstr "No requirement covers this asset or the assets depending on it."
 
 msgid "No requirement is broken by a scenario or at stake through a very high primary asset."
 msgstr "No requirement is broken by a scenario or at stake through a very high primary asset."
+
+msgid "No requirement left to link"
+msgstr "No requirement left to link"
 
 msgid "No requirement matches the search."
 msgstr "No requirement matches the search."
@@ -10239,9 +10263,6 @@ msgstr "Not the sum of the build lines: controls that cover the same techniques 
 msgid "Not the sum of the run lines: removing controls together costs more than removing them one by one."
 msgstr "Not the sum of the run lines: removing controls together costs more than removing them one by one."
 
-msgid "Nothing declared depends on {primaryAssetName}."
-msgstr "Nothing declared depends on {primaryAssetName}."
-
 msgid "Nothing falls"
 msgstr "Nothing falls"
 
@@ -10500,6 +10521,9 @@ msgstr "Open in OpenAEV"
 
 msgid "Open in OpenCTI"
 msgstr "Open in OpenCTI"
+
+msgid "Open in the primary assets graph"
+msgstr "Open in the primary assets graph"
 
 msgid "Open its page"
 msgstr "Open its page"
@@ -10874,6 +10898,9 @@ msgctxt "remediation pace dashboard group"
 msgid "Overview"
 msgstr "Overview"
 
+msgid "owed to"
+msgstr "owed to"
+
 msgid "Own funds and payment authority"
 msgstr "Own funds and payment authority"
 
@@ -11108,6 +11135,9 @@ msgstr "Pick a technique this weakness makes possible."
 
 msgid "Pick a type"
 msgstr "Pick a type"
+
+msgid "Pick at least one requirement"
+msgstr "Pick at least one requirement"
 
 msgid "Pick the day the campaign was measured."
 msgstr "Pick the day the campaign was measured."
@@ -11611,6 +11641,9 @@ msgstr "Reached from"
 msgid "Reached from: {named}"
 msgstr "Reached from: {named}"
 
+msgid "Reached through"
+msgstr "Reached through"
+
 msgid "Reaches"
 msgstr "Reaches"
 
@@ -12016,6 +12049,9 @@ msgstr "Requirement deleted successfully."
 msgid "Requirement on a primary asset"
 msgstr "Requirement on a primary asset"
 
+msgid "Requirement unlinked successfully."
+msgstr "Requirement unlinked successfully."
+
 msgid "Requirement updated successfully."
 msgstr "Requirement updated successfully."
 
@@ -12036,6 +12072,9 @@ msgstr "Requirements it breaks"
 
 msgid "Requirements layer"
 msgstr "Requirements layer"
+
+msgid "Requirements linked successfully."
+msgstr "Requirements linked successfully."
 
 msgid "Requirements protecting: {criteria}"
 msgstr "Requirements protecting: {criteria}"
@@ -12703,6 +12742,9 @@ msgstr "Search primary assets..."
 
 msgid "Search relations..."
 msgstr "Search relations..."
+
+msgid "Search requirements"
+msgstr "Search requirements"
 
 msgid "Search requirements..."
 msgstr "Search requirements..."
@@ -13401,6 +13443,9 @@ msgstr "Show the loss exceedance curve of {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
+
+msgid "Show the requirements owed to it"
+msgstr "Show the requirements owed to it"
 
 msgid "Show what falls if it fails (blast radius)"
 msgstr "Show what falls if it fails (blast radius)"
@@ -14343,6 +14388,9 @@ msgstr "The arrow points at the dependent, the way an outage travels."
 msgid "The arrow points at the requirement, the way an outage travels."
 msgstr "The arrow points at the requirement, the way an outage travels."
 
+msgid "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."
+msgstr "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."
+
 msgid "The asset's display name."
 msgstr "The asset's display name."
 
@@ -15216,6 +15264,8 @@ msgstr "this asset"
 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
+msgid "This asset is the requirement's only target: edit the requirement to give it another one first"
+msgstr "This asset is the requirement's only target: edit the requirement to give it another one first"
 
 msgid "This asset was created by hand."
 msgstr "This asset was created by hand."
@@ -15743,6 +15793,9 @@ msgstr "Through {asset}"
 msgid "Through {resources}"
 msgstr "Through {resources}"
 
+msgid "Through a business resource"
+msgstr "Through a business resource"
+
 msgid "Through a dependency"
 msgstr "Through a dependency"
 
@@ -15751,6 +15804,12 @@ msgstr "Through a dependency of those primary assets"
 
 msgid "Through Critical or Important links"
 msgstr "Through Critical or Important links"
+
+msgid "Through links"
+msgstr "Through links"
+
+msgid "Through the requirements"
+msgstr "Through the requirements"
 
 msgid "Tick at least one criterion"
 msgstr "Tick at least one criterion"
@@ -16073,6 +16132,9 @@ msgstr "Unlink"
 
 msgid "Unlink every asset on this page"
 msgstr "Unlink every asset on this page"
+
+msgid "Unlink from this asset"
+msgstr "Unlink from this asset"
 
 msgid "Unlinked"
 msgstr "Unlinked"

@@ -4,8 +4,6 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { ColumnGraphMultiFilter, ColumnGraphSingleFilter } from '../../../components/shared/column-graph-filters-utils';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
-import type { GraphDirection } from '../dependency-graph-utils';
-import { GRAPH_DIRECTIONS } from '../dependency-graph-utils';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
@@ -101,24 +99,6 @@ export const resourceTypeFilter = (
   value,
   neutral: ANY_RESOURCE_TYPE,
   onChange,
-});
-
-const graphDirectionLabel = (direction: GraphDirection): string => {
-  switch (direction) {
-    case 'both': return t({ message: 'Both', context: 'graph direction' });
-    case 'providers': return t({ message: 'Depends on', context: 'graph direction' });
-    case 'dependents': return t({ message: 'Dependents', context: 'graph direction' });
-  }
-};
-
-export const directionFilter = (direction: GraphDirection, onChange: (direction: GraphDirection) => void): ColumnGraphSingleFilter => ({
-  kind: 'single',
-  id: 'direction',
-  title: t`Direction`,
-  options: GRAPH_DIRECTIONS.map((option) => ({ id: option, label: graphDirectionLabel(option) })),
-  value: direction,
-  neutral: 'both',
-  onChange: (optionId) => onChange(GRAPH_DIRECTIONS.find((candidate) => candidate === optionId) ?? 'both'),
 });
 
 export const depthFilter = (
