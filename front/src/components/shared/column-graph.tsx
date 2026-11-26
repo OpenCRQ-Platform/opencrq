@@ -36,7 +36,7 @@ import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeS
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
-import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
+import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -1137,8 +1137,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const inColumns = isFree && !hasRings && storedInColumns;
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
-  /** The nodes a re-layout let go of in this view alone: their place in the shared arrangement is still saved. */
-  const relaidIdsRef = useRef(new Set<string>());
   const [heldCount, setHeldCount] = useState(0);
   /** Bumped to lay the layered drawing out again, which pins and unpins nodes by what the reader holds. */
   const [relayoutSignal, setRelayoutSignal] = useState(0);
@@ -1347,7 +1345,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     arrangedKeyRef.current = arrangement?.key;
-    relaidIdsRef.current = new Set();
     flushSave();
     savedRef.current = [];
     savedSignatureRef.current = null;
@@ -1369,7 +1366,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const savedIds = new Set(incoming.map((position) => position.nodeId));
     letGo(graphData.nodes, new Set([...heldIdsRef.current].filter((id) => !savedIds.has(id))));
     const pinned = pinSaved(graphData.nodes, incoming);
-    relaidIdsRef.current = new Set();
     heldIdsRef.current = pinned;
     setHeldCount(pinned.size);
     if (isFirst) {
@@ -1385,7 +1381,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (!draggable || arrangement === undefined) {
       return;
     }
-    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current, relaidIdsRef.current);
+    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current);
     savedRef.current = positions;
     savedSignatureRef.current = positionsSignature(positions);
     pendingSaveRef.current = positions;
@@ -1666,7 +1662,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const glide = (glided: ReadonlyArray<PlacedNode<N>>, from: ReadonlyMap<string, Point>): void => {
     stopGlide();
-    const pinned = new Set(glided.filter((node) => node.fx === undefined && node.fy === undefined).map((node) => node.id));
+    const pinned = freeIds(glided);
     const holdAt = (node: PlacedNode<N>, point: Point | undefined): void => {
       node.x = point?.x ?? node.x;
       node.y = point?.y ?? node.y;
@@ -2631,7 +2627,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const releaseHeld = (): void => {
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
-    relaidIdsRef.current = new Set();
     setHeldCount(0);
     if (isLayered) {
       setRelayoutSignal((signal) => signal + 1);
@@ -2657,14 +2652,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /**
-   * Lets go of every pin of this drawing and lays the nodes out again by the forces, then fits the view
-   * once they rest. Local to this view: the shared arrangement is neither read nor cleared.
+   * Lays the free nodes out again by the forces and fits the view once they rest. Every pinned node,
+   * the reader's or the shared arrangement's, stays where it is, so nothing is saved.
    */
   const relayout = (): void => {
-    letGo(graphData.nodes, heldIdsRef.current);
-    relaidIdsRef.current = new Set([...relaidIdsRef.current, ...heldIdsRef.current]);
-    heldIdsRef.current = new Set();
-    setHeldCount(0);
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
@@ -2990,7 +2981,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (node === undefined) {
       return;
     }
-    relaidIdsRef.current.delete(nodeId);
     if (pinned) {
       letGo([node], new Set([nodeId]));
       heldIdsRef.current = new Set([...heldIdsRef.current].filter((id) => id !== nodeId));
@@ -3945,7 +3935,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
       : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' }))
     : (arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement`);
-  const relayoutNote = arrangement === undefined ? t`The pinned nodes are released` : t`The shared arrangement is kept`;
+  const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
@@ -4339,7 +4329,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                   return;
                 }
                 heldIdsRef.current = new Set([...heldIdsRef.current, node.id, ...moved]);
-                relaidIdsRef.current = new Set([...relaidIdsRef.current].filter((id) => !heldIdsRef.current.has(id)));
                 setHeldCount(heldIdsRef.current.size);
                 saveArrangement();
               }}

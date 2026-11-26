@@ -20,14 +20,12 @@ export const positionsSignature = (positions: ReadonlyArray<SavedNodePosition>):
 /**
  * What the graph saves after a drop: each held node of the drawing where it stands, and the saved
  * place of every node the drawing leaves out at this depth or filter, which a save from a narrower
- * view would otherwise erase for everyone. A node in `releasedIds` was let go of in this view alone,
- * so its saved place is kept too, unless the reader has held it again.
+ * view would otherwise erase for everyone.
  */
 export const arrangementToSave = (
   nodes: ReadonlyArray<ArrangedNode>,
   heldIds: ReadonlySet<string>,
   saved: ReadonlyArray<SavedNodePosition>,
-  releasedIds: ReadonlySet<string> = new Set(),
 ): Array<SavedNodePosition> => {
   const drawnIds = new Set(nodes.map((node) => node.id));
   const held = nodes.filter((node) => heldIds.has(node.id)).map((node) => ({
@@ -35,7 +33,7 @@ export const arrangementToSave = (
     x: Math.round(node.fx ?? node.x ?? 0),
     y: Math.round(node.fy ?? node.y ?? 0),
   }));
-  const keep = (position: SavedNodePosition): boolean => !drawnIds.has(position.nodeId) || (releasedIds.has(position.nodeId) && !heldIds.has(position.nodeId));
+  const keep = (position: SavedNodePosition): boolean => !drawnIds.has(position.nodeId);
   return [...saved.filter(keep), ...held];
 };
 

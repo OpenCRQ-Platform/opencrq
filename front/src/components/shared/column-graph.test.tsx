@@ -1006,6 +1006,25 @@ describe('ColumnGraph arrangement', () => {
     }
   });
 
+  it('keeps every pinned node, writes nothing and asks nothing when the reader re-lays the view out', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([{ nodeId: 'left', x: 400, y: -300 }]);
+      render(graphWith(arrangement));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Re-layout this view' }));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
+      expect(arrangement.onSave).not.toHaveBeenCalled();
+      expect(arrangement.onReset).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Reset for everyone' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('resets the saved arrangement once the reader confirms it for everyone', () => {
     const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
     render(graphWith(arrangement));
