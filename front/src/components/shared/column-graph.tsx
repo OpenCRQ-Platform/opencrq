@@ -3635,6 +3635,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         // The selection's highlight is what the reader sees fade first, so it goes before the focus.
         if (selection !== undefined && (hasPicked || callerSelection !== null)) {
           pick(EMPTY_SELECTION);
+          // A caller listening to `onPick` keeps its own selection, and its panel, unless told as a click on the background tells it.
+          if (callerSelection !== null && selection.onPick !== undefined) {
+            onNodeClick(undefined);
+          }
           return true;
         }
         if (focusMemoryRef.current !== null) {
