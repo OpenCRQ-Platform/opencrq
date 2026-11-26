@@ -2,7 +2,7 @@ import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/modul
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
-import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, categoryHiddenIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, categoryHiddenIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linkKindFadedIds, linksOfKeptAssets, packColumns, primaryLinkKindCounts, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -528,5 +528,17 @@ describe('buildPrimaryAssetGraph with the risk scenarios layer', () => {
     const faded = categoryFadedIds(model, new Set(['scenario']));
     expect(faded.has('outage')).toBe(true);
     expect(withoutFaded(model, faded).scenarioLinks).toEqual([]);
+  });
+});
+
+describe('link kinds', () => {
+  it('counts the links between primary assets and fades them without their nodes', () => {
+    const model = buildPrimaryAssetGraph(assets, links, everything());
+    const counts = primaryLinkKindCounts(model);
+    const faded = linkKindFadedIds(model, new Set(['depends_on']));
+
+    expect(counts).toEqual([{ kind: 'depends_on', count: model.edges.reduce((sum, edge) => sum + edge.links.length, 0) }]);
+    expect([...faded].sort()).toEqual(model.edges.map((edge) => edge.id).sort());
+    expect(model.nodes.some((node) => faded.has(node.id))).toBe(false);
   });
 });

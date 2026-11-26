@@ -400,6 +400,28 @@ export const categoryFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<Pr
   return ids;
 };
 
+export type PrimaryLinkKind = 'depends_on' | 'requirement' | 'hits' | 'breaks';
+
+const PRIMARY_LINK_KINDS: ReadonlyArray<PrimaryLinkKind> = ['depends_on', 'requirement', 'hits', 'breaks'];
+
+const linksByKind = (model: PrimaryGraphModel): Array<{ id: string, kind: PrimaryLinkKind, weight: number }> => [
+  ...model.edges.map((edge) => ({ id: edge.id, kind: 'depends_on' as const, weight: edge.links.length })),
+  ...model.requirementLinks.map((link) => ({ id: link.id, kind: 'requirement' as const, weight: 1 })),
+  ...model.scenarioLinks.map((link) => ({ id: link.id, kind: link.kind, weight: 1 })),
+];
+
+/** Each kind of link drawn, with the links it counts, a mutual edge counting its two links. */
+export const primaryLinkKindCounts = (model: PrimaryGraphModel): Array<{ kind: PrimaryLinkKind, count: number }> => {
+  const links = linksByKind(model);
+  return PRIMARY_LINK_KINDS
+    .map((kind) => ({ kind, count: links.filter((link) => link.kind === kind).reduce((sum, link) => sum + link.weight, 0) }))
+    .filter(({ count }) => count > 0);
+};
+
+/** The links of the kinds the legend faded; their nodes are left as they are. */
+export const linkKindFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<PrimaryLinkKind>): Set<string> =>
+  new Set(faded.size === 0 ? [] : linksByKind(model).filter((link) => faded.has(link.kind)).map((link) => link.id));
+
 /** `model` without the nodes, edges and requirement links `fadedIds` holds. */
 export const withoutFaded = (model: PrimaryGraphModel, fadedIds: ReadonlySet<string>): PrimaryGraphModel => ({
   ...model,

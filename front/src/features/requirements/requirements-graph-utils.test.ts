@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import type { GraphRequirement, GraphRequirementAsset } from './requirements-graph-utils';
-import {
-  assetNodeId,
-  brokenFadedIds,
-  buildInterestedPartiesGraph,
-  buildRequirementsGraph,
-  buildRiskScenariosGraph,
-  criterionCounts,
-  filterByCriteria,
-  partyNodeId,
-  requirementNodeId,
-  requirementsGraphFocus,
-  resourceNodeId,
-  scenarioNodeId,
-} from './requirements-graph-utils';
+import { assetNodeId, brokenFadedIds, buildInterestedPartiesGraph, buildRequirementsGraph, buildRiskScenariosGraph, criterionCounts, filterByCriteria, partyNodeId, requirementNodeId, requirementsGraphFocus, requirementsLinkKindCounts, requirementsLinkKindFadedIds, resourceNodeId, scenarioNodeId } from './requirements-graph-utils';
 
 const personalData = { id: 'cat-personal', code: 'personal-data', name: 'Personal data' };
 const services = { id: 'cat-services', code: 'services', name: 'Services' };
@@ -250,5 +237,16 @@ describe('buildRiskScenariosGraph', () => {
       [assetNodeId('hosting'), assetNodeId('cloud'), 'depends-on'],
       [assetNodeId('cloud'), scenarioNodeId('breach'), 'hits'],
     ]);
+  });
+});
+
+describe('link kinds', () => {
+  it('counts the links by kind and fades the ones of a kind without their nodes', () => {
+    const counts = new Map(requirementsLinkKindCounts(model).map(({ kind, count }) => [kind, count]));
+    const faded = requirementsLinkKindFadedIds(model, new Set(['targets']));
+
+    expect(counts.get('targets')).toBe(model.edges.filter((edge) => edge.scenarioKind === undefined && edge.chain === undefined).length);
+    expect(faded.size).toBe(counts.get('targets'));
+    expect(model.nodes.some((node) => faded.has(node.id))).toBe(false);
   });
 });

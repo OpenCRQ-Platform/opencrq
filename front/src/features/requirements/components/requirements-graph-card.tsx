@@ -7,12 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
-import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
+import type { GraphRequirement, RequirementsGraphNode, RequirementsLinkKind } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
 import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
-import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
+import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken, requirementsLinkKindFadedIds } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
@@ -26,6 +26,7 @@ import { useOpenAssetActions, useOpenRequirementActions, useOpenScenarioActions 
 import { PrimaryAssetPanel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
+import { requirementsLinkRows } from './requirements-link-legend';
 import { BROKEN_INK_PROPERTY, nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
 
 /** The least the graph is given: the card grows to end with the first screen. */
@@ -64,6 +65,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const pickKey = pickedIds.join('\n');
   const selectedId = pickedIds.length > 1 && dismissedPick === pickKey ? null : previewedNodeId(pickedIds, ownSelectedId);
   const [brokenFaded, setBrokenFaded] = useState(false);
+  const [fadedLinkKinds, setFadedLinkKinds] = useState<ReadonlySet<RequirementsLinkKind>>(new Set());
   const [scenariosLayer, setScenariosLayer] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -144,7 +146,15 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const brokenCount = model.nodes.filter(isBroken).length;
   const scenarioCount = model.nodes.filter((node) => node.kind === 'scenario').length;
   const scenarioInk = `var(${SCENARIO_INK_PROPERTY})`;
-  const fadedIds = brokenFaded ? brokenFadedIds(model) : undefined;
+  const linkFadedIds = requirementsLinkKindFadedIds(model, fadedLinkKinds);
+  const fadedIds = !brokenFaded && linkFadedIds.size === 0 ? undefined : new Set([...(brokenFaded ? brokenFadedIds(model) : []), ...linkFadedIds]);
+  const toggleLinkKind = (kind: RequirementsLinkKind): void => {
+    const next = new Set(fadedLinkKinds);
+    if (!next.delete(kind)) {
+      next.add(kind);
+    }
+    setFadedLinkKinds(next);
+  };
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hidden.has(criterion)
     ? hiddenCriteria.filter((candidate) => candidate !== criterion)
@@ -194,6 +204,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
         id: 'links',
         title: t`Links`,
         rows: [
+          ...requirementsLinkRows(model, fadedLinkKinds, toggleLinkKind),
           { id: 'arrow', label: t`The arrow points at the requirement, the way an outage travels.` },
           ...(scenarioCount === 0 ? [] : [{ id: 'scenario-links', label: t`A red line joins a risk scenario to what it targets and to the requirements it breaks.` }]),
         ],

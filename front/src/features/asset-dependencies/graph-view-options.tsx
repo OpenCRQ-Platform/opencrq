@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import { Layers, Radar, Waypoints } from 'lucide-react';
+import { ChartScatter, Workflow, Zap } from 'lucide-react';
 import type { ColumnGraphViews } from '../../components/shared/column-graph-toolbar';
 
 export type DependencyGraphView = 'columns' | 'layered' | 'blast';
@@ -20,9 +20,9 @@ export const dependencyGraphViews = (
   { views = DEPENDENCY_GRAPH_VIEWS, blastLabel }: DependencyGraphViewsOptions = {},
 ): ColumnGraphViews<DependencyGraphView> => {
   const all: Record<DependencyGraphView, { label: string, icon: ColumnGraphViews<DependencyGraphView>['choices'][number]['icon'] }> = {
-    columns: { label: t`What depends on what`, icon: <Waypoints className="size-4" aria-hidden /> },
-    layered: { label: t`In layers, the same each time`, icon: <Layers className="size-4" aria-hidden /> },
-    blast: { label: blastLabel ?? t`What falls (blast radius)`, icon: <Radar className="size-4" aria-hidden /> },
+    columns: { label: t`What depends on what`, icon: <ChartScatter className="size-4" aria-hidden /> },
+    layered: { label: t`In layers, the same each time`, icon: <Workflow className="size-4" aria-hidden /> },
+    blast: { label: blastLabel ?? t`What falls (blast radius)`, icon: <Zap className="size-4" aria-hidden /> },
   };
   return { choices: views.map((view) => ({ value: view, ...all[view] })), value, onChange };
 };

@@ -1,11 +1,12 @@
 import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ArrowRightLeft, ArrowUp, Crown, Eye, EyeOff, Group, Rss, Shield, Ungroup } from 'lucide-react';
+import { ArrowRightLeft, ArrowUp, ChevronsDownUp, ChevronsUpDown, Crown, Eye, EyeOff, Rss, Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { ASSET_CRITICALITY_VALUES, POSTURE_BANDS, postureSeverityBand, SEVERITY_BANDS } from '@app/module/client';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow, ColumnGraphLegendSection } from '../../../components/shared/column-graph-legend';
 import type { LegendType, LinkKindCount, LinkKindKey, NodeTypeKey } from '../dependency-graph-legend-utils';
 import type { AssetDomain } from '../dependency-graph-utils';
+import { linkKindKeyId } from '../dependency-graph-legend-utils';
 import { LINK_INK, MARKED_HALO_INK } from '../../../components/shared/column-graph-paint';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationLegendLabel } from '../../supporting-assets/asset-relation-labels';
@@ -36,7 +37,7 @@ interface LineSampleProps {
   opacity?: number,
 }
 
-const LineSample: FunctionComponent<LineSampleProps> = ({ color, width, dashed, opacity }) => (
+export const LineSample: FunctionComponent<LineSampleProps> = ({ color, width, dashed, opacity }) => (
   <svg aria-hidden width="20" height="8" className="shrink-0">
     <line
       x1="0"
@@ -99,18 +100,6 @@ const linkKindSample = (key: LinkKindKey): ReactNode => {
   return key.by === 'undeclared' ? <LineSample color={UNDECLARED_INK} dashed /> : <LineSample color={LINK_INK} />;
 };
 
-const linkKindId = (key: LinkKindKey): string => {
-  switch (key.by) {
-    case 'role': return `role:${key.role}`;
-    case 'strength': return `strength:${key.strength}`;
-    case 'relation': return `relation:${key.kind}`;
-    case 'between_supporting':
-    case 'scenario':
-    case 'break':
-    case 'undeclared': return key.by;
-  }
-};
-
 interface DependencyGraphLegendInput {
   types: ReadonlyArray<LegendType>,
   fadedTypes: ReadonlySet<NodeTypeKey>,
@@ -120,6 +109,8 @@ interface DependencyGraphLegendInput {
   hiddenTypes: ReadonlySet<NodeTypeKey>,
   onToggleHidden: (key: NodeTypeKey) => void,
   linkKinds: ReadonlyArray<LinkKindCount>,
+  fadedLinkKinds: ReadonlySet<string>,
+  onToggleLinkKind: (id: string) => void,
   /** Left out where no asset serves a primary asset, as on the access relations. */
   sharedOnly?: { checked: boolean, count: number, onChange: (checked: boolean) => void },
   domains: ReadonlyArray<AssetDomain>,
@@ -139,8 +130,8 @@ const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGra
   const hidden = input.hiddenTypes.has(type.key);
   return {
     id: type.key,
-    label,
-    swatch: <DependencyGraphNodeBadge node={type.sample} size="sm" />,
+    label: grouped ? t`Group: ${label}` : label,
+    swatch: <DependencyGraphNodeBadge node={type.sample} size="xs" />,
     count: type.count,
     faded: input.fadedTypes.has(type.key),
     onToggleFaded: () => input.onToggleFaded(type.key),
@@ -149,16 +140,16 @@ const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGra
       ...(type.groupable && (grouped || type.count >= 2)
         ? [{
           id: 'group',
-          label: grouped ? t`Show each ${label} again` : t`Group every ${label} into one node`,
-          icon: grouped ? <Ungroup className="size-3.5" aria-hidden /> : <Group className="size-3.5" aria-hidden />,
+          label: grouped ? t`Ungroup` : t`Group by type`,
+          icon: grouped ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />,
           pressed: grouped,
           onSelect: () => input.onToggleGrouped(type.key),
         }]
         : []),
       {
         id: 'hide',
-        label: hidden ? t`Show every ${label} again` : t`Hide every ${label}`,
-        icon: hidden ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />,
+        label: hidden ? t`Show` : t`Hide`,
+        icon: hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />,
         pressed: hidden,
         onSelect: () => input.onToggleHidden(type.key),
       },
@@ -286,8 +277,22 @@ export const dependencyGraphLegend = (input: DependencyGraphLegendInput): Column
   sections.push({
     id: 'links',
     title: t`Links`,
+    rows: input.linkKinds.map(({ key, count }) => {
+      const id = linkKindKeyId(key);
+      return {
+        id,
+        label: linkKindLabel(key),
+        swatch: linkKindSample(key),
+        count,
+        faded: input.fadedLinkKinds.has(id),
+        onToggleFaded: () => input.onToggleLinkKind(id),
+      };
+    }),
+  });
+  sections.push({
+    id: 'line-styles',
+    title: t`Line styles`,
     rows: [
-      ...input.linkKinds.map(({ key, count }) => ({ id: linkKindId(key), label: linkKindLabel(key), swatch: linkKindSample(key), count })),
       ...(input.hasMutualLink
         ? [{ id: 'mutual', label: t`support each other`, swatch: <ArrowRightLeft className="size-3.5" aria-hidden /> }]
         : []),

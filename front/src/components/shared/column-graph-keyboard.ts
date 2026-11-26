@@ -94,6 +94,9 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
   return keys[shortcut];
 };
 
+/** The shortcut as a tooltip or a menu writes it, its keys joined by `+`: "Shift+F". */
+export const shortcutText = (shortcut: GraphShortcut, isMac = IS_MAC): string => shortcutKeys(shortcut, isMac).join('+');
+
 /** The shortcut as `aria-keyshortcuts` writes it: its keys joined by `+`, the Escape key and the modifiers by their DOM names. */
 export const shortcutAria = (shortcut: GraphShortcut, isMac = IS_MAC): string => {
   // eslint-disable-next-line lingui/no-unlocalized-strings -- aria-keyshortcuts key names, not copy

@@ -1,5 +1,5 @@
 import { plural, t } from '@lingui/core/macro';
-import { Building2, Earth, Layers, PencilLine, ScrollText, Shapes, TriangleAlert } from 'lucide-react';
+import { Building2, Earth, Layers, Link2, ScrollText, Shapes, TriangleAlert } from 'lucide-react';
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
@@ -100,6 +100,7 @@ import { paintScenarioNode, SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH, SCENARIO
 import { getLinkRoleLabel } from '../link-role-labels';
 import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
+import { formatNumber } from '../../../utils/format-number';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
 import { hiddenCountLabel } from '../graph-expand-utils';
 import { fallenMemberCount, isFoldGroupId, isMoreNode, nextPageSize } from '../supporting-asset-folds-utils';
@@ -146,13 +147,8 @@ const LIFT_GLYPH_STROKE = 3;
 /** The pill's wash under its band's ink, as the criticality chip on the asset's header reads. */
 const CRITICALITY_WASH_ALPHA = 0.2;
 const GROUP_PREVIEW_SIZE = 5;
-/** A group is a box, drawn at this half size and corner. */
-const GROUP_HALF_SIZE = 21;
-const GROUP_CORNER = 8;
-/** The "+ n more" rest of a group is a box as tall as an asset node and wide enough for its count. */
-const MORE_HALF_WIDTH = 30;
-const MORE_HALF_HEIGHT = NODE_RADIUS;
-const MORE_TEXT = 10;
+/** Dashes the ring of what the reader does not see whole, as OpenCTI marks it. */
+const PARTIAL_DASH = [4, 3];
 /** Past every ring a selection reaches, so a node outside its chain claims its name's room last. */
 const NO_RING_RANK = 100;
 
@@ -391,9 +387,13 @@ const groupCard = (
   const total = node.groupTotal ?? node.hiddenProviderCount;
   const drawnCount = total - node.hiddenProviderCount;
   const fallen = fallenIds === undefined ? 0 : fallenMemberCount(node.groupMemberIds ?? [], fallenIds);
-  const subtitle = drawnCount > 0 ? t`${drawnCount} of ${total} already drawn` : undefined;
+  const facts = [
+    { label: t`Assets`, value: formatNumber(total) },
+    ...(drawnCount > 0 ? [{ label: t`Already drawn`, value: formatNumber(drawnCount) }] : []),
+    ...(fallenIds === undefined || fallen === 0 ? [] : [{ label: t`Blast radius`, value: fallingLabel(fallen, node.hiddenProviderCount) }]),
+  ];
   return (
-    <GraphNodeCard title={title} subtitle={subtitle} look={look} facts={fallenIds === undefined || fallen === 0 ? [] : [{ label: t`Blast radius`, value: fallingLabel(fallen, node.hiddenProviderCount) }]}>
+    <GraphNodeCard title={title} subtitle={t`Group`} look={look} facts={facts}>
       <ul className="flex flex-col gap-0.5">
         {shown.map((member) => (
           <li key={member.id} className="flex justify-between gap-3">
@@ -451,7 +451,7 @@ const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined):
     return SCENARIO_REACH;
   }
   if (node.kind === 'group') {
-    return isMoreNode(node) ? MORE_HALF_WIDTH : GROUP_HALF_SIZE;
+    return node.group?.by === 'type' ? NODE_RADIUS : PRIMARY_HALF_SIZE;
   }
   return node.id === markedNodeId ? MARKED_REACH : NODE_RADIUS;
 };
@@ -697,7 +697,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ...caption,
       nameInk: selected ? palette.surface : palette.label,
       highlight: selected ? palette.accent : null,
-      typeInk: node.kind === 'group' || (node.kind === 'aggregate' && expandsOnDoubleClick(node)) ? palette.accent : palette.glyph,
+      typeInk: node.kind === 'aggregate' && expandsOnDoubleClick(node) ? palette.accent : palette.glyph,
     });
     if (typeTop !== null && drawsCriticality && node.asset !== null) {
       const lifted = node.asset.criticalityLift !== undefined && node.asset.criticalityLift !== null;
@@ -885,39 +885,34 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.stroke();
       paintGlyph(ctx, REQUIREMENT_GLYPH, x, y, GLYPH_SIZE, palette.requirement);
     } else if (node.kind === 'group') {
+      // A group is drawn as one of its members, OpenCTI's grouped entity type: its name alone says it holds several.
+      const byType = node.group?.by === 'type';
       const color = node.group?.by === 'type' ? assetDomainColor(assetDomain(node.group.categoryId)) : palette.accent;
-      const more = isMoreNode(node);
-      const halfWidth = more ? MORE_HALF_WIDTH : GROUP_HALF_SIZE;
-      const halfHeight = more ? MORE_HALF_HEIGHT : GROUP_HALF_SIZE;
+      const half = byType ? NODE_RADIUS : PRIMARY_HALF_SIZE;
       if (selected) {
-        paintSelectionHalo(ctx, x, y, halfWidth, true);
+        paintSelectionHalo(ctx, x, y, half, !byType);
       }
       ctx.beginPath();
-      ctx.roundRect(x - halfWidth, y - halfHeight, halfWidth * 2, halfHeight * 2, GROUP_CORNER);
+      if (byType) {
+        ctx.arc(x, y, half, 0, Math.PI * 2);
+      } else {
+        ctx.roundRect(x - half, y - half, half * 2, half * 2, PRIMARY_CORNER);
+      }
       ctx.fillStyle = palette.surface;
       ctx.fill();
-      const opacity = ctx.globalAlpha;
-      ctx.fillStyle = color;
-      ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
-      ctx.fill();
-      ctx.globalAlpha = opacity;
-      if (more) {
-        ctx.setLineDash([4, 3]);
+      if (byType) {
+        const opacity = ctx.globalAlpha;
+        ctx.fillStyle = color;
+        ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
+        ctx.fill();
+        ctx.globalAlpha = opacity;
       }
+      ctx.setLineDash(isMoreNode(node) ? PARTIAL_DASH : []);
       ctx.lineWidth = 2;
       ctx.strokeStyle = color;
       ctx.stroke();
       ctx.setLineDash([]);
-      if (more) {
-        // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
-        ctx.font = `700 ${MORE_TEXT}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = color;
-        ctx.fillText(nodeName(node), x, y);
-      } else {
-        paintGlyph(ctx, node.group?.by === 'type' ? categoryGlyph(node.group.categoryId) : PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE, color);
-      }
+      paintGlyph(ctx, node.group?.by === 'type' ? categoryGlyph(node.group.categoryId) : PRIMARY_ASSET_GLYPH, x, y, byType ? GLYPH_SIZE : GLYPH_SIZE + 2, color);
     } else if (node.kind === 'aggregate') {
       ctx.beginPath();
       ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
@@ -1107,9 +1102,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
     if (node.kind === 'group') {
       if (node.group?.by === 'type') {
-        return { icon: GLYPH_ICON[categoryGlyph(node.group.categoryId)], color: assetDomainColor(assetDomain(node.group.categoryId)), corner: GROUP_CORNER };
+        return { icon: GLYPH_ICON[categoryGlyph(node.group.categoryId)], color: assetDomainColor(assetDomain(node.group.categoryId)), corner: null };
       }
-      return { icon: Building2, color: palette.accent, corner: GROUP_CORNER };
+      return { icon: Building2, color: palette.accent, corner: PRIMARY_CORNER };
     }
     if (node.kind === 'aggregate') {
       return { icon: Layers, color: palette.glyph, corner: null };
@@ -1156,7 +1151,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     return [{
       id: 'declare-dependency',
       label: t`Declare a dependency`,
-      icon: <PencilLine className="size-4" />,
+      icon: <Link2 className="size-4" />,
       onSelect: () => {
         if (declares) {
           linkDrawing.onDraw(from.id, to.id);

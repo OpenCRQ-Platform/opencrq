@@ -3,6 +3,7 @@ import type { AssetCategory } from '@app/module/client';
 import type { NodeTypeKey } from './dependency-graph-legend-utils';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphPayloadAsset } from './dependency-graph-utils';
 import {
+  fadedLinkKindIds,
   fadedTypeIds,
   groupTypes,
   hiddenTypeIds,
@@ -149,6 +150,14 @@ describe('linkKindCounts', () => {
     expect(counts.get(JSON.stringify({ by: 'role', role: 'stores' }))).toBe(1);
     expect(counts.get(JSON.stringify({ by: 'between_supporting' }))).toBe(2);
     expect(counts.get(JSON.stringify({ by: 'strength', strength: 'critical' }))).toBe(1);
+  });
+});
+
+describe('fadedLinkKindIds', () => {
+  it('fades a link once every kind it carries is faded, and never a node', () => {
+    expect([...fadedLinkKindIds(MODEL, new Set(['role:processes']))].sort()).toEqual(['billing>billing-host', 'billing>shared-host', 'payments>payments-host']);
+    expect([...fadedLinkKindIds(MODEL, new Set(['role:processes', 'role:stores']))]).toContain('payments>shared-host');
+    expect([...fadedLinkKindIds(MODEL, new Set(['between_supporting']))].sort()).toEqual(['billing-host>router', 'shared-host>router']);
   });
 });
 

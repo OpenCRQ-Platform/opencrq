@@ -12,19 +12,27 @@ import { cn } from '../../../utils';
 const ACCENT = 'var(--fds-color-filigran-brand-primary)';
 const MUTED = 'var(--fds-text-default-secondary)';
 
-export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraphNode, size: 'md' | 'sm' }> = ({ node, size }) => {
+type BadgeSize = 'md' | 'sm' | 'xs';
+
+/** `xs` is OpenCTI's legend swatch: a 20 px disc, a 1.5 px ring and a 13 px icon. */
+const SIDE: Record<BadgeSize, string> = { md: 'size-8', sm: 'size-[26px]', xs: 'size-5' };
+const RING: Record<BadgeSize, string> = { md: 'border-2', sm: 'border-2', xs: 'border-[1.5px]' };
+const GLYPH: Record<BadgeSize, string> = { md: 'size-4', sm: 'size-3.5', xs: 'size-[13px]' };
+const SMALL_GLYPH: Record<BadgeSize, string> = { md: 'size-3.5', sm: 'size-3', xs: 'size-[11px]' };
+
+export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraphNode, size: BadgeSize }> = ({ node, size }) => {
   const { effectiveTheme } = useTheme();
   const tintPercent = TINT_ALPHA[effectiveTheme] * 100;
   const { asset } = node;
   if (node.kind === 'scenario') {
     const ink = `var(${SCENARIO_INK_PROPERTY})`;
     return (
-      <span aria-hidden className={cn('relative flex shrink-0 items-center justify-center', size === 'md' ? 'size-8' : 'size-[26px]')}>
+      <span aria-hidden className={cn('relative flex shrink-0 items-center justify-center', SIDE[size])}>
         <span
           className="absolute size-[68%] rotate-45 rounded-[4px] border-2"
           style={{ borderColor: ink, backgroundColor: `color-mix(in srgb, ${ink} ${tintPercent}%, transparent)` }}
         />
-        <TriangleAlert className={size === 'md' ? 'relative size-3.5' : 'relative size-3'} style={{ color: ink }} />
+        <TriangleAlert className={cn('relative', SMALL_GLYPH[size])} style={{ color: ink }} />
       </span>
     );
   }
@@ -33,10 +41,10 @@ export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraph
     return (
       <span
         aria-hidden
-        className={cn('flex shrink-0 items-center justify-center rounded-[7px] border-2', size === 'md' ? 'size-8' : 'size-[26px]')}
+        className={cn('flex shrink-0 items-center justify-center rounded-[7px]', SIDE[size], RING[size])}
         style={{ borderColor: ink, backgroundColor: `color-mix(in srgb, ${ink} ${tintPercent}%, transparent)` }}
       >
-        <ScrollText className={size === 'md' ? 'size-4' : 'size-3.5'} style={{ color: ink }} />
+        <ScrollText className={GLYPH[size]} style={{ color: ink }} />
       </span>
     );
   }
@@ -51,15 +59,16 @@ export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraph
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center border-2',
-        size === 'md' ? 'size-8' : 'size-[26px]',
-        primary || node.kind === 'group' ? 'rounded-[7px]' : 'rounded-full',
+        'flex shrink-0 items-center justify-center',
+        SIDE[size],
+        RING[size],
+        primary || (node.kind === 'group' && grouped === undefined) ? 'rounded-[7px]' : 'rounded-full',
       )}
       style={inventoried
         ? { borderColor: ring, color: ring, backgroundColor: `color-mix(in srgb, ${ring} ${tintPercent}%, transparent)` }
         : { borderColor: MUTED, color: MUTED, borderStyle: 'dashed' }}
     >
-      <AnyIcon name={glyph} size={16} />
+      <AnyIcon name={glyph} size={16} className={GLYPH[size]} />
     </span>
   );
 };

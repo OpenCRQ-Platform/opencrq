@@ -1,6 +1,7 @@
 import { IconButton, Switch } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { cloneElement, isValidElement } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { LEGEND_EDGE_OFFSET_PX } from './column-graph-legend-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
@@ -17,7 +18,7 @@ export interface ColumnGraphLegendRow {
   onToggleFaded?: () => void,
   /** Struck through like a faded row: what the row stands for is not drawn. */
   hidden?: boolean,
-  /** Icon buttons shown while the pointer or the focus is on the row, and kept once `pressed`. */
+  /** Icon buttons beside the row, OpenCTI's "Group by type". */
   actions?: ReadonlyArray<{ id: string, label: string, icon: ReactNode, pressed?: boolean, onSelect: () => void }>,
   toggle?: { checked: boolean, disabled?: boolean, onChange: (checked: boolean) => void, hint?: string },
 }
@@ -38,6 +39,9 @@ export interface ColumnGraphLegendContent {
 }
 
 const stopPropagation = (event: { stopPropagation: () => void }): void => event.stopPropagation();
+
+/** OpenCTI's legend buttons hold a small (20 px) icon, whatever size a caller gave. */
+const actionIcon = (icon: ReactNode): ReactNode => (isValidElement<{ className?: string }>(icon) ? cloneElement(icon, { className: 'size-5' }) : icon);
 
 const Count: FunctionComponent<{ count?: number }> = ({ count }) => (
   count === undefined ? null : <span className="tabular-nums text-default-secondary">{count}</span>
@@ -72,14 +76,14 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
     </>
   );
   return (
-    <div className="group flex items-center gap-1">
+    <div className="flex items-center gap-1">
       {onToggleFaded === undefined
         ? <div className="flex min-w-0 flex-1 items-center gap-2 px-1 py-0.5 text-content-caption text-default-primary">{content}</div>
         : (
           <button
             type="button"
             aria-pressed={faded !== true}
-            aria-label={faded === true ? t`Bring back ${label}` : t`Fade ${label}`}
+            aria-label={count === undefined ? label : `${label}: ${count}`}
             onClick={onToggleFaded}
             className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-0.5 text-left text-content-caption hover:bg-hover ${struck ? 'text-default-secondary' : 'text-default-primary'}`}
           >
@@ -89,18 +93,17 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
       {actions !== undefined && actions.length > 0 && (
         <TooltipHintProvider>
           {actions.map((action) => (
-            <span key={action.id} className={action.pressed === true ? undefined : 'opacity-[0] focus-within:opacity-[1] group-hover:opacity-[1]'}>
-              <TooltipHint hint={action.label}>
-                <IconButton
-                  priority="tertiary"
-                  size="sm"
-                  aria-pressed={action.pressed}
-                  aria-label={action.label}
-                  icon={action.icon}
-                  onClick={action.onSelect}
-                />
-              </TooltipHint>
-            </span>
+            <TooltipHint key={action.id} hint={action.label} side="right">
+              <IconButton
+                priority="tertiary"
+                size="sm"
+                active={action.pressed === true}
+                aria-pressed={action.pressed}
+                aria-label={action.label}
+                icon={actionIcon(action.icon)}
+                onClick={action.onSelect}
+              />
+            </TooltipHint>
           ))}
         </TooltipHintProvider>
       )}

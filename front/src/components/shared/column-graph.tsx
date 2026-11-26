@@ -2,7 +2,7 @@ import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger,
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, UnfoldHorizontal, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Radar, Repeat, Scan, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, WandSparkles, Waypoints, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -3910,22 +3910,22 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     id: 'by-type',
     run: () => undefined,
     label: t`Select by type`,
-    icon: <Tags className="size-4" />,
+    icon: <Group className="size-4" />,
     entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
   };
   const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
     ...(drawnPicked.nodeIds.size !== 1
       ? []
-      : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Focus className="size-4" />, shortcut: 'focus' as const }]),
+      : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Radar className="size-4" />, shortcut: 'focus' as const }]),
     ...selectionActionEntries,
-    { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <ListChecks className="size-4" />, shortcut: 'selectAll' },
+    { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <SquareDashed className="size-4" />, shortcut: 'selectAll' },
     { id: 'invert', run: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" /> },
     selectByTypeEntry,
     {
       id: 'clear-selection',
       run: 'clear-selection',
       label: t`Clear the selection`,
-      icon: <X className="size-4" />,
+      icon: <SquareDashedX className="size-4" />,
       shortcut: 'escape',
       disabledReason: selectionSize(drawnPicked) === 0 ? t`Nothing is selected` : undefined,
     },
@@ -3941,7 +3941,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         key: 'element',
         entries: [
           ...nodeMenuShown.actions.map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
-          { id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Focus className="size-4" /> },
+          { id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Radar className="size-4" /> },
           ...(focused === null
             ? []
             : [{
@@ -3955,7 +3955,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             ? [{
               id: 'pin',
               run: 'pin' as const,
-              label: pinned ? t`Unpin` : t`Pin`,
+              label: pinned ? t`Unpin` : t`Pin in place`,
               caption: arrangement === undefined ? undefined : t`Pins are shared with everyone`,
               icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />,
             }]
@@ -3981,7 +3981,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         : [{
           key: 'element',
           entries: [
-            { id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Spline className="size-4" /> },
+            { id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Link2 className="size-4" /> },
             ...(linkMenu?.(menuLink) ?? []).map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
           ],
         }];
@@ -4107,7 +4107,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     {
       id: 'by-type',
       label: t`Select by type`,
-      icon: <Tags className="size-4" />,
+      icon: <Group className="size-4" />,
       entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
     },
     ...(selection?.readings ?? []).map((reading, index): ToolbarMenuEntry => {
@@ -4122,18 +4122,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       };
     }),
     { id: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" />, onSelect: invertSelection },
-    { id: 'all', label: t`Select all`, icon: <ListChecks className="size-4" />, shortcut: 'selectAll', onSelect: selectAll },
+    { id: 'all', label: t`Select all`, icon: <SquareDashed className="size-4" />, shortcut: 'selectAll', onSelect: selectAll },
     {
       id: 'clear',
       label: t`Clear the selection`,
-      icon: <X className="size-4" />,
+      icon: <SquareDashedX className="size-4" />,
       shortcut: 'escape',
       separatorBefore: true,
       disabledReason: hasPicked ? undefined : nothingSelected,
       onSelect: clearSelection,
     },
   ];
-  const showFullScreenLabel = isFullScreen ? t`Leave full screen` : t`Show the graph full screen`;
   const releaseLabel = heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`;
   const noPinReason = arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`;
   const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
@@ -4161,9 +4160,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         id: 'fit-selection',
         group: 'view' as const,
         priority: 70,
-        label: t`Frame the selection`,
+        label: t`Fit the selection`,
         shortcut: 'fitSelection' as const,
-        icon: <Maximize className="size-4" aria-hidden />,
+        icon: <Focus className="size-4" aria-hidden />,
         disabledReason: hasPicked ? undefined : nothingSelected,
         onSelect: frameSelection,
       }]),
@@ -4174,8 +4173,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       id: 'full-screen',
       group: 'view',
       priority: 80,
-      label: showFullScreenLabel,
+      label: t`Full screen`,
       shortcut: 'fullScreen',
+      pressed: isFullScreen,
       icon: isFullScreen ? <Minimize className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />,
       onSelect: onToggleFullScreen,
     },
@@ -4220,7 +4220,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         group: 'selection' as const,
         priority: 106,
         label: t`What falls if they fail`,
-        icon: <Radar className="size-4" aria-hidden />,
+        icon: <Zap className="size-4" aria-hidden />,
         onSelect: () => onFocusBlastRadius(focused.centreIds, focused.hops),
       }]),
     {
@@ -4229,7 +4229,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       priority: 62,
       label: t`Focus on the selection`,
       shortcut: 'focus',
-      icon: <Focus className="size-4" aria-hidden />,
+      icon: <Radar className="size-4" aria-hidden />,
       pressed: focused !== null,
       disabledReason: focused === null && focusCandidates().length === 0 ? t`Select a node first` : undefined,
       onSelect: toggleFocus,
@@ -4243,7 +4243,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         note: relayoutNote,
         caption: relayoutNote,
         shortcut: 'relayout' as const,
-        icon: <Orbit className="size-4" aria-hidden />,
+        icon: <WandSparkles className="size-4" aria-hidden />,
         disabledReason: focused !== null ? t`Leave the centred view first` : undefined,
         onSelect: relayout,
       }]
@@ -4280,7 +4280,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             group: 'selection' as const,
             priority: 105,
             label: t`Bring the selection to the centre`,
-            icon: <Focus className="size-4" aria-hidden />,
+            icon: <Radar className="size-4" aria-hidden />,
             onSelect: () => startFocus(focusCandidates()),
           }]),
         ...(hasPicked
@@ -4298,8 +4298,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           id: 'box',
           group: 'selection' as const,
           priority: 75,
-          label: t`Select in a box`,
-          icon: <SquareDashed className="size-4" aria-hidden />,
+          label: t`Box selection`,
+          icon: <SquareDashedMousePointer className="size-4" aria-hidden />,
           pressed: tool === 'box',
           onSelect: () => setTool(tool === 'box' ? null : 'box'),
         },
@@ -4307,12 +4307,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           id: 'lasso',
           group: 'selection' as const,
           priority: 74,
-          label: t`Select in a free outline`,
-          icon: <Lasso className="size-4" aria-hidden />,
+          label: t`Lasso selection`,
+          icon: <LassoSelect className="size-4" aria-hidden />,
           pressed: tool === 'lasso',
           onSelect: () => setTool(tool === 'lasso' ? null : 'lasso'),
         },
-        { id: 'select', group: 'selection' as const, priority: 72, label: t`Select`, icon: <ListChecks className="size-4" aria-hidden />, menu: selectMenu },
+        { id: 'select', group: 'selection' as const, priority: 72, label: t`Select`, icon: <SquareDashed className="size-4" aria-hidden />, menu: selectMenu },
         {
           id: 'hide',
           group: 'selection' as const,
@@ -4342,13 +4342,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         group: 'edit' as const,
         priority: 78,
         label: linkDrawing.editLabel,
-        icon: <PencilLine className="size-4" aria-hidden />,
+        icon: <Link2 className="size-4" aria-hidden />,
         pressed: editMode,
         onSelect: () => setEditMode((on) => !on),
       }]),
     ...(imageCaption === undefined
       ? []
-      : [{ id: 'export-image', group: 'export' as const, priority: 40, label: t`Export as image`, icon: <ImageDown className="size-4" aria-hidden />, onSelect: exportImage }]),
+      : [{ id: 'export-image', group: 'export' as const, priority: 40, label: t`Export as image`, icon: <ImageIcon className="size-4" aria-hidden />, onSelect: exportImage }]),
     { id: 'list', group: 'help', priority: 20, label: t`Move through the elements with the arrows`, icon: <ArrowDownUp className="size-4" aria-hidden />, onSelect: () => enterList(false) },
     { id: 'shortcuts', group: 'help', priority: 30, label: t`Keyboard shortcuts`, shortcut: 'help', icon: <Keyboard className="size-4" aria-hidden />, onSelect: openShortcuts },
     ...(toolbar?.actions ?? []),
@@ -4372,22 +4372,22 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ? null
     : (
       <>
-        {selection !== undefined && (
-          <>
-            <ToolHint label={t`Select all`} shortcut="selectAll">
-              <Button priority="tertiary" size="sm" onClick={selectAll}>{selection.labels.nodes(shownNodeCount)}</Button>
+        {selection !== undefined && (hasPicked
+          ? (
+            <ToolHint label={t`Fit the selection`} shortcut="fitSelection">
+              <Button priority="tertiary" size="md" className="tabular-nums" onClick={frameSelection}>{selectedText}</Button>
             </ToolHint>
-            <span aria-hidden className="text-default-secondary">·</span>
-            <ToolHint label={t`Select all the links`}>
-              <Button priority="tertiary" size="sm" onClick={selectAllLinks}>{selection.labels.links(shownLinkCount)}</Button>
-            </ToolHint>
-            {hasPicked && (
-              <ToolHint label={t`Frame the selection`} shortcut="fitSelection">
-                <Button priority="tertiary" size="sm" onClick={frameSelection}>{selectedText}</Button>
+          )
+          : (
+            <>
+              <ToolHint label={t`Select all`} shortcut="selectAll">
+                <Button priority="tertiary" size="md" className="tabular-nums" onClick={selectAll}>{selection.labels.nodes(shownNodeCount)}</Button>
               </ToolHint>
-            )}
-          </>
-        )}
+              <ToolHint label={t`Select all the links`}>
+                <Button priority="tertiary" size="md" className="tabular-nums" onClick={selectAllLinks}>{selection.labels.links(shownLinkCount)}</Button>
+              </ToolHint>
+            </>
+          ))}
         {drawsLinksByHand && <span className="whitespace-nowrap px-1 text-content-caption text-default-secondary">{linkDrawing.editHint}</span>}
       </>
     );
@@ -4410,7 +4410,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         <TooltipHint hint={t`Centred on ${centreText}`}>
           <Chip
             label={centreText}
-            startIcon={<Focus className="size-3.5" aria-hidden />}
+            startIcon={<Radar className="size-3.5" aria-hidden />}
             onDelete={leaveFocus}
             deleteLabel={t`Leave the centred view`}
           />

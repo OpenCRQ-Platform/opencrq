@@ -856,9 +856,6 @@ msgstr "{drawable, plural, one {Dessiner # actif} other {Dessiner # actifs}}"
 msgid "{drawn, plural, one {# match} other {# matches}}"
 msgstr "{drawn, plural, one {# correspondance} other {# correspondances}}"
 
-msgid "{drawnCount} of {total} already drawn"
-msgstr "{drawnCount} sur {total} déjà dessinés"
-
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# modifié} other {# modifiés}}"
 
@@ -2898,6 +2895,9 @@ msgstr "Déjà au maximum"
 msgid "Already configured"
 msgstr "Déjà configuré"
 
+msgid "Already drawn"
+msgstr "Déjà dessinés"
+
 msgid "Already in this plan: these targets replace the ones it holds."
 msgstr "Déjà dans ce plan : ces cibles remplacent celles qu’il contient."
 
@@ -3836,6 +3836,9 @@ msgstr "Les deux valeurs sont nécessaires pour enregistrer la tolérance."
 msgid "Bounds the likely population; the max still reads the whole estate."
 msgstr "Borne la population probable ; le maximum continue de lire l'ensemble du parc."
 
+msgid "Box selection"
+msgstr "Sélection rectangulaire"
+
 msgid "Breadcrumb"
 msgstr "Fil d'Ariane"
 
@@ -3856,9 +3859,6 @@ msgstr "Enfreint {broken}"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Relie des équipements IoT ou OT à un réseau"
-
-msgid "Bring back {label}"
-msgstr "Réafficher {label}"
 
 msgid "Bring the selection to the centre"
 msgstr "Mettre la sélection au centre"
@@ -6550,9 +6550,6 @@ msgstr "Le paiement d'extorsion sera systématiquement enregistré à zéro, plu
 msgid "F · Funds and IP"
 msgstr "F · Fonds et propriété intellectuelle"
 
-msgid "Fade {label}"
-msgstr "Estomper {label}"
-
 msgid "Faded: directly linked, outside the filters."
 msgstr "Estompé : relié directement, hors filtre."
 
@@ -6905,6 +6902,9 @@ msgstr "Exercice {label}"
 msgid "Fiscal year start"
 msgstr "Début de l'exercice"
 
+msgid "Fit the selection"
+msgstr "Ajuster à la sélection"
+
 msgid "Fit the whole graph"
 msgstr "Ajuster tout le graphe"
 
@@ -7023,6 +7023,9 @@ msgstr "Complète"
 
 msgid "Full name"
 msgstr "Nom complet"
+
+msgid "Full screen"
+msgstr "Plein écran"
 
 msgid "Function"
 msgstr "Fonction"
@@ -7198,14 +7201,14 @@ msgstr "Marge brute"
 msgid "Group"
 msgstr "Groupe"
 
+msgid "Group by type"
+msgstr "Grouper par type"
+
 msgid "Group created successfully."
 msgstr "Groupe créé avec succès."
 
 msgid "Group deleted successfully."
 msgstr "Groupe supprimé avec succès."
-
-msgid "Group every {label} into one node"
-msgstr "Regrouper chaque {label} en un seul nœud"
 
 msgid "Group name"
 msgstr "Nom du groupe"
@@ -7218,6 +7221,9 @@ msgstr "Regrouper ces actifs"
 
 msgid "Group updated successfully."
 msgstr "Groupe mis à jour avec succès."
+
+msgid "Group: {label}"
+msgstr "Groupe : {label}"
 
 msgid "Groups"
 msgstr "Groupes"
@@ -7282,9 +7288,6 @@ msgstr "Les nœuds masqués font toujours partie du graphe."
 
 msgid "Hide"
 msgstr "Masquer"
-
-msgid "Hide every {label}"
-msgstr "Masquer chaque {label}"
 
 msgid "Hide the selection"
 msgstr "Masquer la sélection"
@@ -8039,6 +8042,9 @@ msgstr "Plus grand et mieux doté en ressources qu'une équipe — généralemen
 msgid "Largest single repository"
 msgstr "Plus grand référentiel unique"
 
+msgid "Lasso selection"
+msgstr "Sélection au lasso"
+
 msgid "Last 12 months"
 msgstr "12 derniers mois"
 
@@ -8137,9 +8143,6 @@ msgstr "Mène à : {named}"
 msgid "Leave empty to let a result count however old it is."
 msgstr "Laisser vide pour qu'un résultat compte quel que soit son âge."
 
-msgid "Leave full screen"
-msgstr "Quitter le plein écran"
-
 msgid "Leave the centred view"
 msgstr "Quitter la vue centrée"
 
@@ -8205,6 +8208,9 @@ msgstr "Vraisemblance dans le temps"
 
 msgid "Likely (events/year)"
 msgstr "Probable (événements/an)"
+
+msgid "Line styles"
+msgstr "Styles de ligne"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Trait : force du lien que suit la panne"
@@ -11224,8 +11230,8 @@ msgstr "Choisissez le jour où l'exercice a été mesuré."
 msgid "Pick the strictest that applies."
 msgstr "Choisissez le régime le plus strict applicable."
 
-msgid "Pin"
-msgstr "Épingler"
+msgid "Pin in place"
+msgstr "Épingler sur place"
 
 msgid "Pin to the bar"
 msgstr "Épingler dans la barre"
@@ -12139,6 +12145,9 @@ msgstr "Détails de l'exigence"
 
 msgid "Requirement on a primary asset"
 msgstr "Exigence sur un actif primaire"
+
+msgid "requirement targets"
+msgstr "cibles de l'exigence"
 
 msgid "Requirement unlinked successfully."
 msgstr "Exigence déliée avec succès."
@@ -13205,12 +13214,6 @@ msgstr "Sélectionner l'exposition"
 msgid "Select groups"
 msgstr "Sélectionner des groupes"
 
-msgid "Select in a box"
-msgstr "Sélectionner dans un rectangle"
-
-msgid "Select in a free outline"
-msgstr "Sélectionner dans un tracé libre"
-
 msgid "Select interested parties"
 msgstr "Sélectionner des parties intéressées"
 
@@ -13499,12 +13502,6 @@ msgstr "Afficher toutes les catégories"
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
 
-msgid "Show each {label} again"
-msgstr "Réafficher chaque {label}"
-
-msgid "Show every {label} again"
-msgstr "Réafficher chaque {label}"
-
 msgid "Show fewer categories"
 msgstr "Afficher moins de catégories"
 
@@ -13522,9 +13519,6 @@ msgstr "Afficher un niveau de plus"
 
 msgid "Show the details of the link"
 msgstr "Afficher le détail du lien"
-
-msgid "Show the graph full screen"
-msgstr "Afficher le graphe en plein écran"
 
 msgid "Show the graph full screen, or leave it"
 msgstr "Afficher le graphe en plein écran, ou en sortir"
@@ -16206,6 +16200,9 @@ msgstr "Annuler le dernier dépliage"
 
 msgid "Unfold this group"
 msgstr "Déplier ce groupe"
+
+msgid "Ungroup"
+msgstr "Dégrouper"
 
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"

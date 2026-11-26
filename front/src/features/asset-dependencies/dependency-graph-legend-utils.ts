@@ -111,7 +111,7 @@ export interface LinkKindCount {
   count: number,
 }
 
-const linkKindKeyId = (key: LinkKindKey): string => {
+export const linkKindKeyId = (key: LinkKindKey): string => {
   switch (key.by) {
     case 'role': return `role:${key.role}`;
     case 'strength': return `strength:${key.strength}`;
@@ -123,41 +123,55 @@ const linkKindKeyId = (key: LinkKindKey): string => {
   }
 };
 
+const linkKindsOf = (link: DependencyGraphModel['links'][number]): Array<LinkKindKey> => {
+  if (link.kind === 'internet_exposure') {
+    return [{ by: 'undeclared' }];
+  }
+  if (link.kind === 'scenario_target') {
+    return [{ by: 'scenario' }];
+  }
+  if (link.kind === 'scenario_break') {
+    return [{ by: 'break' }];
+  }
+  if (link.kind === 'primary_dependency') {
+    return link.strength === undefined ? [] : [{ by: 'strength', strength: link.strength }];
+  }
+  if (link.kind === 'depends_on') {
+    return link.roles === null ? [{ by: 'between_supporting' }] : link.roles.map((role) => ({ by: 'role', role }));
+  }
+  return isStoredLinkKind(link.kind) ? [{ by: 'relation', kind: link.kind }] : [];
+};
+
 /**
  * Each drawn link under every kind it carries: a link to a primary asset under each of its roles, a
  * link between primary assets under its strength. Most numerous first.
  */
 export const linkKindCounts = (model: DependencyGraphModel): Array<LinkKindCount> => {
   const counts = new Map<string, LinkKindCount>();
-  const add = (key: LinkKindKey, count: number): void => {
-    const id = linkKindKeyId(key);
-    counts.set(id, { key, count: (counts.get(id)?.count ?? 0) + count });
-  };
   for (const link of model.links) {
     const weight = link.mergedCount ?? 1;
-    if (link.kind === 'internet_exposure') {
-      add({ by: 'undeclared' }, weight);
-    } else if (link.kind === 'scenario_target') {
-      add({ by: 'scenario' }, weight);
-    } else if (link.kind === 'scenario_break') {
-      add({ by: 'break' }, weight);
-    } else if (link.kind === 'primary_dependency') {
-      if (link.strength !== undefined) {
-        add({ by: 'strength', strength: link.strength }, weight);
-      }
-    } else if (link.kind === 'depends_on') {
-      if (link.roles === null) {
-        add({ by: 'between_supporting' }, weight);
-      } else {
-        for (const role of link.roles) {
-          add({ by: 'role', role }, weight);
-        }
-      }
-    } else if (isStoredLinkKind(link.kind)) {
-      add({ by: 'relation', kind: link.kind }, weight);
+    for (const key of linkKindsOf(link)) {
+      const id = linkKindKeyId(key);
+      counts.set(id, { key, count: (counts.get(id)?.count ?? 0) + weight });
     }
   }
   return [...counts.values()].sort((first, second) => second.count - first.count);
+};
+
+/**
+ * The links every kind of which the reader faded, a link to a primary asset staying drawn while one
+ * of its roles is not, in the ids the column graph's `fadedIds` takes. Their nodes are left as they are.
+ */
+export const fadedLinkKindIds = (model: DependencyGraphModel, fadedKinds: ReadonlySet<string>): Set<string> => {
+  if (fadedKinds.size === 0) {
+    return new Set();
+  }
+  return new Set(model.links
+    .filter((link) => {
+      const kinds = linkKindsOf(link);
+      return kinds.length > 0 && kinds.every((key) => fadedKinds.has(linkKindKeyId(key)));
+    })
+    .map((link) => link.id));
 };
 
 /**
