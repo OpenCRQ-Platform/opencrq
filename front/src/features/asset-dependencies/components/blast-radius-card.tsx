@@ -16,6 +16,7 @@ import type { RequirementAtStake } from '../primary-asset-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { BlastRadiusNode, DrawnSource, RequirementEnd } from './blast-radius-graph';
+import { ColumnGraphNotice } from '../../../components/shared/column-graph-notice';
 import { NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { radialSpacing } from '../../../components/shared/radial-layout-utils';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
@@ -31,7 +32,7 @@ import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
-import { usePrimaryAssetChain } from '../use-primary-asset-chain';
+import { usePrimaryAssetChainState } from '../use-primary-asset-chain';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-image-caption';
 import { BlastRadiusGraph, sourceRoom } from './blast-radius-graph';
@@ -92,7 +93,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   toolbar,
 }) => {
   const trpc = useTRPC();
-  const chain = usePrimaryAssetChain(organizationId);
+  const { chain, failed: chainFailed, retry: retryChain } = usePrimaryAssetChainState(organizationId);
   const arrangement = useGraphArrangement('blast-radius', failingIds[0] ?? organizationId);
   const navigate = useNavigate();
   const { tenantId } = useTenant();
@@ -157,6 +158,22 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     window.addEventListener('keydown', leave);
     return () => window.removeEventListener('keydown', leave);
   }, [isFullScreen]);
+
+  if (chain === null && chainFailed) {
+    return (
+      <Paper className="relative" style={{ minHeight: GRAPH_HEIGHT }}>
+        <ColumnGraphNotice
+          kind="error"
+          failure={{
+            title: t`Failed to load the blast radius`,
+            description: t`An error occurred while reading the primary assets and the dependencies between them. Please try again.`,
+            onRetry: retryChain,
+          }}
+          onShowHidden={() => undefined}
+        />
+      </Paper>
+    );
+  }
 
   if (chain === null) {
     return (

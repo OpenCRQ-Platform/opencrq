@@ -2807,6 +2807,9 @@ msgstr "Une erreur est survenue lors de la lecture des dépendances entre les ac
 msgid "An error occurred while reading the primary assets and the broken requirements. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des actifs primaires et des exigences enfreintes. Veuillez réessayer."
 
+msgid "An error occurred while reading the primary assets and the dependencies between them. Please try again."
+msgstr "Une erreur est survenue à la lecture des actifs primaires et de leurs dépendances. Veuillez réessayer."
+
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
 
@@ -6266,6 +6269,9 @@ msgstr "Échec du chargement des actifs supports ciblés"
 
 msgid "Failed to load the access relations"
 msgstr "Échec du chargement des relations d'accès"
+
+msgid "Failed to load the blast radius"
+msgstr "Échec du chargement du rayon d'impact"
 
 msgid "Failed to load the CVEs"
 msgstr "Échec du chargement des CVE"

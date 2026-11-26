@@ -2807,6 +2807,9 @@ msgstr "An error occurred while reading the dependencies between the primary ass
 msgid "An error occurred while reading the primary assets and the broken requirements. Please try again."
 msgstr "An error occurred while reading the primary assets and the broken requirements. Please try again."
 
+msgid "An error occurred while reading the primary assets and the dependencies between them. Please try again."
+msgstr "An error occurred while reading the primary assets and the dependencies between them. Please try again."
+
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
@@ -6266,6 +6269,9 @@ msgstr "Failed to load targeted supporting assets"
 
 msgid "Failed to load the access relations"
 msgstr "Failed to load the access relations"
+
+msgid "Failed to load the blast radius"
+msgstr "Failed to load the blast radius"
 
 msgid "Failed to load the CVEs"
 msgstr "Failed to load the CVEs"

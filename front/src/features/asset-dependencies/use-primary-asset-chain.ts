@@ -14,15 +14,34 @@ export interface PrimaryAssetChain {
   brokenBy: ReadonlyMap<string, ReadonlyArray<BreakingScenario>>,
 }
 
-/** The primary assets of a risk scope, the links between them and their requirements, `null` while any of them loads. */
-export const usePrimaryAssetChain = (organizationId: string): PrimaryAssetChain | null => {
+export interface PrimaryAssetChainState {
+  /** `null` while any of the reads loads, and for good when one fails. */
+  chain: PrimaryAssetChain | null,
+  failed: boolean,
+  retry: () => void,
+}
+
+export const usePrimaryAssetChainState = (organizationId: string): PrimaryAssetChainState => {
   const trpc = useTRPC();
-  const { data: assets } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
-  const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
-  const { data: requirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
-  const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
+  const assetsQuery = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
+  const linksQuery = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
+  const requirementsQuery = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
+  const brokenQuery = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
+  const queries = [assetsQuery, linksQuery, requirementsQuery, brokenQuery];
+  const { data: assets } = assetsQuery;
+  const { data: links } = linksQuery;
+  const { data: requirements } = requirementsQuery;
+  const { data: broken } = brokenQuery;
   if (assets === undefined || links === undefined || requirements === undefined || broken === undefined) {
-    return null;
+    return {
+      chain: null,
+      failed: queries.some((query) => query.isError),
+      retry: () => {
+        for (const query of queries.filter((candidate) => candidate.isError)) {
+          void query.refetch();
+        }
+      },
+    };
   }
   const model = buildPrimaryAssetGraph(
     assets,
@@ -30,5 +49,8 @@ export const usePrimaryAssetChain = (organizationId: string): PrimaryAssetChain 
     { keptIds: new Set(assets.map((asset) => asset.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
     { requirements, brokenIds: new Set(broken.map((row) => row.requirementId)), hiddenCriteria: new Set() },
   );
-  return { assets, links, model, brokenBy: new Map(broken.map((row) => [row.requirementId, row.riskScenarios])) };
+  return { chain: { assets, links, model, brokenBy: new Map(broken.map((row) => [row.requirementId, row.riskScenarios])) }, failed: false, retry: () => undefined };
 };
+
+/** The primary assets of a risk scope, the links between them and their requirements, `null` while any of them loads. */
+export const usePrimaryAssetChain = (organizationId: string): PrimaryAssetChain | null => usePrimaryAssetChainState(organizationId).chain;
