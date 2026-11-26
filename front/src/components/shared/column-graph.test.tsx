@@ -74,7 +74,7 @@ vi.mock('react-force-graph-2d', async () => {
   return { default: FakeForceGraph };
 });
 
-const { ColumnGraph, columnGraphNodeItem, toGraphData } = await import('./column-graph');
+const { ColumnGraph, columnGraphNodeItem, columnGraphPanel, toGraphData } = await import('./column-graph');
 type Arrangement = NonNullable<Parameters<typeof ColumnGraph>[0]['arrangement']>;
 
 beforeAll(() => {
@@ -737,6 +737,74 @@ describe('ColumnGraph selection', () => {
     fireEvent.keyDown(document.body, { key: 'h' });
 
     expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
+  });
+
+  it('lets the caller go of a selected link on Escape, as it does of a selected node', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={onNodeClick}
+        onLinkClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="selection-test"
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+        selection={{ current: { kind: 'link', id: 'l1' }, labels: LABELS }}
+      />,
+    );
+    fireEvent.pointerEnter(canvasOf());
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(escape);
+    });
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(onNodeClick).toHaveBeenCalledWith(undefined);
+  });
+
+  it('lets go of the selection on Escape pressed from a panel laid over the graph', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(
+      <div>
+        <ColumnGraph
+          nodes={NODES}
+          links={LINKS}
+          signature="s"
+          columnGap={120}
+          layout="free"
+          nodeReach={() => 22}
+          paintNode={() => undefined}
+          paintLink={() => undefined}
+          onNodeClick={onNodeClick}
+          fitSignal={0}
+          isFullScreen={false}
+          onToggleFullScreen={() => undefined}
+          height={460}
+          viewKey="selection-test"
+          accessibleLabel="Graph"
+          accessibleItems={<li>Said in words</li>}
+          selection={{ current: { kind: 'node', id: 'middle' }, labels: LABELS }}
+        />
+        <aside {...columnGraphPanel}><button type="button">In the panel</button></aside>
+      </div>,
+    );
+    screen.getByRole('button', { name: 'In the panel' }).focus();
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    expect(onNodeClick).toHaveBeenCalledWith(undefined);
   });
 
   it('answers no key once the pointer has left and the focus is elsewhere', () => {

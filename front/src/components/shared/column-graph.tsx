@@ -3270,7 +3270,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const list = listRef.current;
       const toolbarEl = toolbarRef.current;
       const focusedInside = active !== null && ((container !== null && container.contains(active)) || (list !== null && list.contains(active)) || (toolbarEl !== null && toolbarEl.contains(active)));
-      if ((!pointerInsideRef.current && !focusedInside) || event.defaultPrevented || isTypingTarget(event.target) || isOverlayOpen()) {
+      // A panel opens under the pointer that selected, so Escape must work from it as well.
+      const onPanel = event.key === 'Escape' && [...(container?.parentElement?.querySelectorAll('[data-column-graph-panel]') ?? [])]
+        .some((panel) => panel.matches(':hover') || panel.contains(active));
+      if ((!pointerInsideRef.current && !focusedInside && !onPanel) || event.defaultPrevented || isTypingTarget(event.target) || isOverlayOpen()) {
         return;
       }
       const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
