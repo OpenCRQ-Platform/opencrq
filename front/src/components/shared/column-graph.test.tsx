@@ -1116,7 +1116,7 @@ describe('ColumnGraph loops', () => {
     graph.resolveLinks = false;
   });
 
-  const renderLoop = (): void => {
+  const renderLoop = (showsLoops?: boolean): void => {
     graph.resolveLinks = true;
     reduceMotion(true);
     pills.length = 0;
@@ -1127,6 +1127,7 @@ describe('ColumnGraph loops', () => {
         signature="s"
         columnGap={120}
         layout="layered"
+        showsLoops={showsLoops}
         nodeReach={() => 22}
         nodeName={(node) => `Name of ${node.id}`}
         paintNode={() => undefined}
@@ -1159,6 +1160,14 @@ describe('ColumnGraph loops', () => {
     fireEvent.pointerMove(container ?? document.body, { clientX: x + 500, clientY: y + 500 });
 
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('draws no pill for a link closing a loop when the graph does not show loops', () => {
+    renderLoop(false);
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    container?.appendChild(document.createElement('canvas'));
+    act(() => graph.paintAbove?.(ctx, 1));
+    expect(pills).toHaveLength(0);
   });
 });
 

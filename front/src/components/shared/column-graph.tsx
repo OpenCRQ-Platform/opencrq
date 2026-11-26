@@ -736,6 +736,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    */
   keepsStateAs?: string,
   status?: ColumnGraphStatus,
+  /** Whether a layered drawing sets apart the links that close a loop, on a lane of their own with a tag: off, they are drawn as any other link. */
+  showsLoops?: boolean,
 }
 
 /** Left out, the depth is the graph's own and the choices read "1 · 2 · 3 · All". */
@@ -1012,8 +1014,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   linkDrawing,
   holdPlacesSignal,
   status,
+  showsLoops: givenShowsLoops,
 }: ColumnGraphProps<N, L, V>): ReactElement => {
   const { emptyState, failure, refreshing } = status ?? {};
+  const showsLoops = givenShowsLoops !== false;
   const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
@@ -2313,7 +2317,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
     const to = { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP };
-    const lane = laid.backLanes.get(placed.id);
+    const lane = showsLoops ? laid.backLanes.get(placed.id) : undefined;
     if (lane !== undefined) {
       return { segments: laneRoute(from, to, lane, LEVEL_DISTANCE), closesLoop: true };
     }

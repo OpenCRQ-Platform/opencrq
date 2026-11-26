@@ -533,7 +533,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     }
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = ink.width;
-    if (strength === 'unknown' || route?.closesLoop === true) {
+    if (strength === 'unknown') {
       ctx.setLineDash([5, 4]);
     }
     const segments = route?.segments ?? [curve];
@@ -651,6 +651,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       focusOn={focusOn}
       keepsStateAs={keepsStateAs}
       status={status}
+      showsLoops={false}
       accessibleItems={(
         <>
           {live.requirements.map((node) => (
