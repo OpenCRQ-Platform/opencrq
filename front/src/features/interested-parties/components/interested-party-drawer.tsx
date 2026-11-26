@@ -1,4 +1,3 @@
-import type { InterestedPartyKind } from '@app/module/client';
 import { Input } from '@filigran/design-system';
 import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,14 +8,12 @@ import type { FunctionComponent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
-import { DrawerForm, DrawerFormActions, FormDrawer, NullableTextarea, SingleSelectField, useFormDrawerContext } from '../../../components/shared';
+import { DrawerForm, DrawerFormActions, FormDrawer, NullableTextarea, useFormDrawerContext } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
-import { interestedPartyKindOptions } from '../interested-party-kind-labels';
 
 const formSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().nullable(),
-  kind: z.string().min(1),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -25,7 +22,6 @@ interface StoredInterestedParty {
   id: string,
   name: string,
   description: string | null,
-  kind: InterestedPartyKind,
 }
 
 const InterestedPartyForm: FunctionComponent<{ organizationId: string, stored?: StoredInterestedParty }> = ({ organizationId, stored }) => {
@@ -34,9 +30,8 @@ const InterestedPartyForm: FunctionComponent<{ organizationId: string, stored?: 
   const { closeDrawer } = useFormDrawerContext();
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { name: stored?.name ?? '', description: stored?.description ?? null, kind: stored?.kind ?? 'customer' },
+    defaultValues: { name: stored?.name ?? '', description: stored?.description ?? null },
   });
-  const options = interestedPartyKindOptions();
   const onError = (error: { data?: { reason?: string | null } | null, message: string }) => {
     toast({
       title: t`Error`,
@@ -61,8 +56,7 @@ const InterestedPartyForm: FunctionComponent<{ organizationId: string, stored?: 
   const pending = create.isPending || update.isPending;
 
   const onSubmit = (values: FormValues) => {
-    const kind = options.find((option) => option.value === values.kind)?.value ?? 'other';
-    const fields = { name: values.name, description: values.description, kind };
+    const fields = { name: values.name, description: values.description };
     if (stored === undefined) {
       create.mutate({ id: uuidv7(), organizationId, ...fields });
     } else {
@@ -83,23 +77,6 @@ const InterestedPartyForm: FunctionComponent<{ organizationId: string, stored?: 
         name="name"
         render={({ field, fieldState }) => (
           <Input {...field} label={t`Name`} placeholder={t`e.g. key customers`} required error={fieldState.error?.message} />
-        )}
-      />
-      <Controller
-        control={form.control}
-        name="kind"
-        render={({ field, fieldState }) => (
-          <SingleSelectField
-            options={options}
-            value={field.value}
-            onChange={field.onChange}
-            onBlur={field.onBlur}
-            inputRef={field.ref}
-            clearable={false}
-            required
-            label={t`Kind`}
-            error={fieldState.error?.message}
-          />
         )}
       />
       <Controller

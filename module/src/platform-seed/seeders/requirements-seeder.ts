@@ -68,19 +68,19 @@ registerPlatformSeed('requirements', async ({ db }) => {
     protectsAvailability: false,
   };
 
-  const party = (id: string, tenantId: string, organizationId: string, name: string, kind: (typeof interestedParties.$inferInsert)['kind']) => ({ id, tenantId, organizationId, name, kind });
+  const party = (id: string, tenantId: string, organizationId: string, name: string) => ({ id, tenantId, organizationId, name });
   await db.insert(interestedParties).values([
-    party(InterestedParty_TarnwickB2bCustomers, Tenant_Tarnwick, Organization_Tarnwick, 'B2B customers', 'customer'),
-    party(InterestedParty_AcmeCorpDataSubjects, Tenant_Acme, Organization_AcmeCorp, 'Data subjects', 'customer'),
-    party(InterestedParty_AcmeCorpSupervisoryAuthority, Tenant_Acme, Organization_AcmeCorp, 'Supervisory authority', 'regulator'),
-    party(InterestedParty_AcmeCorpClients, Tenant_Acme, Organization_AcmeCorp, 'Clients', 'customer'),
-    party(InterestedParty_AcmeCorpPrudentialSupervisor, Tenant_Acme, Organization_AcmeCorp, 'Prudential supervisor', 'regulator'),
-    party(InterestedParty_AcmeCorpPaymentServiceUsers, Tenant_Acme, Organization_AcmeCorp, 'Payment service users', 'customer'),
-    party(InterestedParty_AcmeCorpCompetentAuthority, Tenant_Acme, Organization_AcmeCorp, 'National competent authority', 'regulator'),
-    party(InterestedParty_AcmeCorpLoanApplicants, Tenant_Acme, Organization_AcmeCorp, 'Loan applicants', 'prospect'),
-    party(InterestedParty_AcmeEuropeDataSubjects, Tenant_Acme, Organization_AcmeEurope, 'Data subjects', 'customer'),
-    party(InterestedParty_AcmeEuropeSupervisoryAuthority, Tenant_Acme, Organization_AcmeEurope, 'Supervisory authority', 'regulator'),
-    party(InterestedParty_AcmeAsiaCustomsAuthority, Tenant_Acme, Organization_AcmeAsia, 'Customs authority', 'regulator'),
+    party(InterestedParty_TarnwickB2bCustomers, Tenant_Tarnwick, Organization_Tarnwick, 'B2B customers'),
+    party(InterestedParty_AcmeCorpDataSubjects, Tenant_Acme, Organization_AcmeCorp, 'Data subjects'),
+    party(InterestedParty_AcmeCorpSupervisoryAuthority, Tenant_Acme, Organization_AcmeCorp, 'Supervisory authority'),
+    party(InterestedParty_AcmeCorpClients, Tenant_Acme, Organization_AcmeCorp, 'Clients'),
+    party(InterestedParty_AcmeCorpPrudentialSupervisor, Tenant_Acme, Organization_AcmeCorp, 'Prudential supervisor'),
+    party(InterestedParty_AcmeCorpPaymentServiceUsers, Tenant_Acme, Organization_AcmeCorp, 'Payment service users'),
+    party(InterestedParty_AcmeCorpCompetentAuthority, Tenant_Acme, Organization_AcmeCorp, 'National competent authority'),
+    party(InterestedParty_AcmeCorpLoanApplicants, Tenant_Acme, Organization_AcmeCorp, 'Loan applicants'),
+    party(InterestedParty_AcmeEuropeDataSubjects, Tenant_Acme, Organization_AcmeEurope, 'Data subjects'),
+    party(InterestedParty_AcmeEuropeSupervisoryAuthority, Tenant_Acme, Organization_AcmeEurope, 'Supervisory authority'),
+    party(InterestedParty_AcmeAsiaCustomsAuthority, Tenant_Acme, Organization_AcmeAsia, 'Customs authority'),
   ]);
 
   await db.insert(requirements).values([

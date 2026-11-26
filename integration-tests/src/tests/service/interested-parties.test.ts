@@ -1,4 +1,4 @@
-import type { EventOrigin, InterestedPartyKind } from '@app/module';
+import type { EventOrigin } from '@app/module';
 import {
   BusinessValueCategory_ServicesUnderCommitments,
   deriveSeedId,
@@ -39,9 +39,9 @@ describe('Interested parties', () => {
     return id;
   };
 
-  const createParty = async (name: string, scopeId = organizationId, kind: InterestedPartyKind = 'customer') => {
+  const createParty = async (name: string, scopeId = organizationId) => {
     const id = uuidv7();
-    await services.withOrigin(adminOrigin).interestedParties.createInterestedParty({ id, organizationId: scopeId, name, description: null, kind });
+    await services.withOrigin(adminOrigin).interestedParties.createInterestedParty({ id, organizationId: scopeId, name, description: null });
     return id;
   };
 
@@ -65,16 +65,16 @@ describe('Interested parties', () => {
 
   describe('CRUD', () => {
     it('should create a party, list it with its requirement count and edit it', async () => {
-      const id = await createParty('Key customers', organizationId, 'customer');
+      const id = await createParty('Key customers');
       await createRequirement([id]);
       await createRequirement([id]);
 
       const listed = await services.withOrigin(adminOrigin).interestedParties.getInterestedParties(organizationId);
-      expect(listed).toMatchObject([{ id, name: 'Key customers', kind: 'customer', description: null, requirementCount: 2 }]);
+      expect(listed).toMatchObject([{ id, name: 'Key customers', description: null, requirementCount: 2 }]);
 
-      await services.withOrigin(adminOrigin).interestedParties.updateInterestedParty(id, { name: 'Strategic customers', kind: 'partner', description: 'Top ten' });
+      await services.withOrigin(adminOrigin).interestedParties.updateInterestedParty(id, { name: 'Strategic customers', description: 'Top ten' });
       const [edited] = await services.withOrigin(adminOrigin).interestedParties.getInterestedParties(organizationId);
-      expect(edited).toMatchObject({ name: 'Strategic customers', kind: 'partner', description: 'Top ten', requirementCount: 2 });
+      expect(edited).toMatchObject({ name: 'Strategic customers', description: 'Top ten', requirementCount: 2 });
     });
 
     it('should list a party no requirement is owed to with a count of zero, sorted by name', async () => {
@@ -84,12 +84,6 @@ describe('Interested parties', () => {
 
       const listed = await services.withOrigin(adminOrigin).interestedParties.getInterestedParties(organizationId);
       expect(listed.map((party) => [party.name, party.requirementCount])).toEqual([['Alpha', 0], ['école', 0], ['Zeta', 0]]);
-    });
-
-    it('should refuse a kind outside the list', async () => {
-      await expect(db.insert(interestedParties).values({
-        id: uuidv7(), tenantId, organizationId, name: 'Odd', kind: 'martian' as InterestedPartyKind,
-      })).rejects.toMatchObject({ cause: { constraint: 'interested_parties_kind_ck' } });
     });
 
     it('should refuse an unknown risk scope', async () => {
@@ -123,8 +117,8 @@ describe('Interested parties', () => {
   describe('requirements', () => {
     it('should link a requirement to several parties and edit them as a difference', async () => {
       const customers = await createParty('Customers');
-      const regulator = await createParty('Regulator', organizationId, 'regulator');
-      const insurer = await createParty('Insurer', organizationId, 'insurer');
+      const regulator = await createParty('Regulator');
+      const insurer = await createParty('Insurer');
       const id = await createRequirement([customers, regulator]);
 
       const stored = await services.withOrigin(adminOrigin).requirements.getRequirement(id);
@@ -159,13 +153,13 @@ describe('Interested parties', () => {
         .rejects.toThrow('Access Denied');
     });
 
-    it('should show the parties of a broken requirement', async () => {
+    it('should show the parties of each requirement in the list', async () => {
       const customers = await createParty('Customers');
-      const regulator = await createParty('Regulator', organizationId, 'regulator');
+      const regulator = await createParty('Regulator');
       const id = await createRequirement([customers, regulator]);
 
       const listed = await services.withOrigin(adminOrigin).requirements.getRequirements(organizationId);
-      expect(listed.find((row) => row.id === id)!.interestedParties.map((party) => party.kind)).toEqual(['customer', 'regulator']);
+      expect(listed.find((row) => row.id === id)!.interestedParties.map((party) => party.name)).toEqual(['Customers', 'Regulator']);
     });
   });
 
@@ -255,7 +249,7 @@ describe('Interested parties', () => {
       const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
 
       await expect(services.withOrigin(otherOrigin).interestedParties.createInterestedParty({
-        id: uuidv7(), organizationId, name: 'Intruder', description: null, kind: 'other',
+        id: uuidv7(), organizationId, name: 'Intruder', description: null,
       })).rejects.toThrow('Access Denied');
     });
   });

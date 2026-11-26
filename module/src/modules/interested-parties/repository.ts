@@ -5,14 +5,13 @@ import { orderByFolded } from '../../db/fold-text';
 import { defineRepository } from '../../registry';
 import { interestedParties } from './schema';
 
-export type InterestedPartyUpdate = Partial<Pick<typeof interestedParties.$inferInsert, 'name' | 'description' | 'kind'>>;
+export type InterestedPartyUpdate = Partial<Pick<typeof interestedParties.$inferInsert, 'name' | 'description'>>;
 
 const partySelection = (views: SecuredSchema) => ({
   id: views.interestedParties.id,
   organizationId: views.interestedParties.organizationId,
   name: views.interestedParties.name,
   description: views.interestedParties.description,
-  kind: views.interestedParties.kind,
   createdAt: views.interestedParties.createdAt,
   updatedAt: views.interestedParties.updatedAt,
 });

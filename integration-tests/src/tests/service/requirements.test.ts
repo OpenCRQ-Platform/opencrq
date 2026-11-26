@@ -55,7 +55,7 @@ describe('Requirements', () => {
 
   const createParty = async (name: string, scopeId = organizationId) => {
     const id = uuidv7();
-    await services.withOrigin(adminOrigin).interestedParties.createInterestedParty({ id, organizationId: scopeId, name, description: null, kind: 'customer' });
+    await services.withOrigin(adminOrigin).interestedParties.createInterestedParty({ id, organizationId: scopeId, name, description: null });
     return id;
   };
 
@@ -114,7 +114,7 @@ describe('Requirements', () => {
         protectsAvailability: true,
         protectsConfidentiality: false,
       });
-      expect(requirement!.interestedParties).toEqual([{ id: partyOfScope.get(organizationId), name: 'Acme Corp', kind: 'customer' }]);
+      expect(requirement!.interestedParties).toEqual([{ id: partyOfScope.get(organizationId), name: 'Acme Corp' }]);
       expect(requirement!.primaryAssets).toEqual([{ id: assetId, name: 'Hosting platform' }]);
       expect(requirement!.businessValueCategories.map((category) => category.code)).toEqual(['services-under-commitments']);
       expect(requirement!.lossDrivers.map((driver) => driver.id).toSorted())

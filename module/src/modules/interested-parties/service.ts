@@ -1,5 +1,4 @@
 import { newError, StructuredError } from '@app/utils';
-import type { InterestedPartyKind } from './constants';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -9,7 +8,6 @@ import { INTERESTED_PARTY_NAME_UNIQUE } from './schema';
 export interface InterestedPartyWriteValues {
   name: string,
   description: string | null,
-  kind: InterestedPartyKind,
 }
 
 /** Two parties of one risk scope whose names differ only by case or accents are taken for the same. */

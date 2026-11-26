@@ -86,7 +86,6 @@ export const requirementsRepository = defineRepository({
       requirementId: views.requirementInterestedParties.requirementId,
       id: views.interestedParties.id,
       name: views.interestedParties.name,
-      kind: views.interestedParties.kind,
     })
       .from(views.requirementInterestedParties)
       .innerJoin(views.interestedParties, eq(views.interestedParties.id, views.requirementInterestedParties.interestedPartyId))

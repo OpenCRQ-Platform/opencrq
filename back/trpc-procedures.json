@@ -6528,20 +6528,6 @@
               "null"
             ]
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "customer",
-              "prospect",
-              "regulator",
-              "partner",
-              "supplier",
-              "shareholder",
-              "employee",
-              "insurer",
-              "other"
-            ]
-          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -6556,7 +6542,6 @@
         "required": [
           "name",
           "description",
-          "kind",
           "id",
           "organizationId"
         ]
@@ -6608,20 +6593,6 @@
               "null"
             ]
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "customer",
-              "prospect",
-              "regulator",
-              "partner",
-              "supplier",
-              "shareholder",
-              "employee",
-              "insurer",
-              "other"
-            ]
-          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -6631,7 +6602,6 @@
         "required": [
           "name",
           "description",
-          "kind",
           "id"
         ]
       }

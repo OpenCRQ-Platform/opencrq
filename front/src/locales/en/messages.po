@@ -5066,9 +5066,6 @@ msgstr "Cursor"
 msgid "Custom HTTP"
 msgstr "Custom HTTP"
 
-msgid "Customer"
-msgstr "Customer"
-
 msgid "Customer base and B2C mix"
 msgstr "Customer base and B2C mix"
 
@@ -5957,9 +5954,6 @@ msgstr "Email and SaaS"
 
 msgid "Email security"
 msgstr "Email security"
-
-msgid "Employee"
-msgstr "Employee"
 
 msgid "Employee Count"
 msgstr "Employee Count"
@@ -7575,9 +7569,6 @@ msgstr "Instance identifier"
 
 msgid "Insufficient data"
 msgstr "Insufficient data"
-
-msgid "Insurer"
-msgstr "Insurer"
 
 msgid "Integration configured successfully."
 msgstr "Integration configured successfully."
@@ -10818,9 +10809,6 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "partly reached"
 
-msgid "Partner"
-msgstr "Partner"
-
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 
@@ -11288,9 +11276,6 @@ msgstr "Proof coverage {readout}"
 msgid "Proprietary information"
 msgstr "Proprietary information"
 
-msgid "Prospect"
-msgstr "Prospect"
-
 msgid "Protect"
 msgstr "Protect"
 
@@ -11672,9 +11657,6 @@ msgstr "Regulated function or data"
 
 msgid "Regulated revenue"
 msgstr "Regulated revenue"
-
-msgid "Regulator or authority"
-msgstr "Regulator or authority"
 
 msgid "Regulatory regime"
 msgstr "Regulatory regime"
@@ -13160,9 +13142,6 @@ msgstr "Shared mailbox"
 msgid "Shared TTP"
 msgstr "Shared TTP"
 
-msgid "Shareholder or investor"
-msgstr "Shareholder or investor"
-
 msgid "Shift"
 msgstr "Shift"
 
@@ -13729,9 +13708,6 @@ msgstr "Super Administrator"
 
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "Supervision raises both fine exposure and the legal effort of an incident."
-
-msgid "Supplier"
-msgstr "Supplier"
 
 msgid "support each other"
 msgstr "support each other"
