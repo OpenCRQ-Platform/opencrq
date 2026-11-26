@@ -42,9 +42,9 @@ describe('selection in the address', () => {
 });
 
 describe('addressCentres', () => {
-  it('reads the centres of the address, capped', () => {
+  it('reads the centre of the address, the last one named when it names several', () => {
     const many = Array.from({ length: MAX_CENTRES + 3 }, (_, index) => `n${index}`);
-    expect(addressCentres({ centres: ['a', 'b'], unfocused: false })).toEqual(['a', 'b']);
+    expect(addressCentres({ centres: ['a', 'b'], unfocused: false })).toEqual(['b']);
     expect(addressCentres({ centres: many, unfocused: false })).toHaveLength(MAX_CENTRES);
   });
 
@@ -58,14 +58,14 @@ describe('addressCentres', () => {
 describe('focusPatch', () => {
   const none = { centres: [], unfocused: false };
 
-  it('writes nothing when the address already says the focus, whatever the order', () => {
-    expect(focusPatch(['b', 'a'], { centres: ['a', 'b'], unfocused: false })).toBeNull();
+  it('writes nothing when the address already says the focus', () => {
+    expect(focusPatch(['a'], { centres: ['a'], unfocused: false })).toBeNull();
     expect(focusPatch([], none)).toBeNull();
     expect(focusPatch(['page'], none, ['page'])).toBeNull();
   });
 
-  it('writes the centres of a new focus', () => {
-    expect(focusPatch(['a', 'b'], none)).toEqual({ centres: ['a', 'b'], unfocused: false });
+  it('writes the one centre of a new focus, the last asked', () => {
+    expect(focusPatch(['a', 'b'], none)).toEqual({ centres: ['b'], unfocused: false });
   });
 
   it('writes the end of a focus, and that the reader left the focus the page opens on', () => {

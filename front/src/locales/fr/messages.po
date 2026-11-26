@@ -3863,9 +3863,6 @@ msgstr "Réafficher {label}"
 msgid "Bring the selection to the centre"
 msgstr "Mettre la sélection au centre"
 
-msgid "Bring the selection to the centre ({pickedCount})"
-msgstr "Mettre la sélection au centre ({pickedCount})"
-
 msgid "Bring the selection to the centre, or leave the centred view"
 msgstr "Mettre la sélection au centre, ou quitter la vue centrée"
 
@@ -4141,9 +4138,6 @@ msgstr "Centrer sur cet actif"
 
 msgid "Centre on this threat"
 msgstr "Centrer sur cette menace"
-
-msgid "Centred on {centreCount}"
-msgstr "Centré sur {centreCount}"
 
 msgid "Centred on {centreText}"
 msgstr "Centré sur {centreText}"
