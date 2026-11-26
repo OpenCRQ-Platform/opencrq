@@ -304,3 +304,50 @@ export const buildInterestedPartiesGraph = (
     edges: [...edges.values()],
   };
 };
+
+export interface ScenarioChainRow {
+  scenario: GraphRiskScenario,
+  /** The primary asset the scenario targets: the page's own, or one it depends on. */
+  targetAssetId: string,
+}
+
+/**
+ * The asset the graph is about on the left, the primary assets it depends on that the scenarios
+ * target to its right, each linked to the next along `paths` (from the asset, both ends included),
+ * and the scenarios last.
+ */
+export const buildRiskScenariosGraph = (
+  assetId: string,
+  rows: ReadonlyArray<ScenarioChainRow>,
+  assets: ReadonlyArray<GraphRequirementAsset>,
+  paths: ReadonlyMap<string, ReadonlyArray<string>>,
+): RequirementsGraphModel => {
+  const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
+  const pathOf = (id: string): ReadonlyArray<string> => (id === assetId ? [assetId] : paths.get(id) ?? [assetId, id]);
+  const drawnRows = rows.filter((row) => assetsById.has(row.targetAssetId));
+  const edges = new Map<string, RequirementsGraphEdge>();
+  const assetDistances = new Map<string, number>([[assetId, 0]]);
+  const scenarios = new Map<string, GraphRiskScenario>();
+  for (const row of drawnRows) {
+    const path = pathOf(row.targetAssetId);
+    path.forEach((id, index) => assetDistances.set(id, Math.min(assetDistances.get(id) ?? index, index)));
+    for (let index = 1; index < path.length; index += 1) {
+      const id = `${path[index - 1]}>${path[index]}`;
+      edges.set(id, { id, source: assetNodeId(path[index - 1]), target: assetNodeId(path[index]), chain: 'depends-on' });
+    }
+    scenarios.set(row.scenario.id, row.scenario);
+    const hit = scenarioHitLinkId(row.scenario.id, row.targetAssetId);
+    edges.set(hit, { id: hit, source: assetNodeId(row.targetAssetId), target: scenarioNodeId(row.scenario.id), scenarioKind: 'hits' });
+  }
+  const deepest = Math.max(0, ...assetDistances.values());
+  return {
+    nodes: [
+      ...[...assetDistances].flatMap(([id, distance]): Array<RequirementsGraphNode> => {
+        const asset = assetsById.get(id);
+        return asset === undefined ? [] : [{ kind: 'asset', id: assetNodeId(id), level: distance, asset, overallLevel: overallSecurityNeed(asset) }];
+      }),
+      ...[...scenarios.values()].map((scenario): RequirementsGraphNode => ({ kind: 'scenario', id: scenarioNodeId(scenario.id), level: deepest + 1, scenario })),
+    ],
+    edges: [...edges.values()],
+  };
+};

@@ -1,41 +1,34 @@
 import { Paper, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowUpRight } from 'lucide-react';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
-import type { PartyChainRow, RequirementsGraphNode } from '../../requirements/requirements-graph-utils';
-import type { PrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
-import { useTRPC } from '../../../lib';
+import type { RequirementsGraphModel, RequirementsGraphNode } from '../../requirements/requirements-graph-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { RequirementsGraph } from '../../requirements/components/requirements-graph';
-import { buildInterestedPartiesGraph } from '../../requirements/requirements-graph-utils';
 
 const GRAPH_HEIGHT = 520;
 
-interface InterestedPartiesGraphCardProps {
-  primaryAssetId: string,
+interface ChainGraphCardProps {
   organizationId: string,
-  chain: PrimaryAssetChain,
-  rows: ReadonlyArray<PartyChainRow>,
-  /** The path of each primary asset an outage of this one reaches, by asset id. */
-  hitPaths: ReadonlyMap<string, ReadonlyArray<string>>,
+  /** `null` while what it is built from loads. */
+  model: RequirementsGraphModel | null,
+  /** How to read the arrows, said in the legend. */
+  arrowsLegend: string,
+  emptyState: ReactNode,
 }
 
-/** From the asset to the requirements at stake and on to the parties they are owed to. */
-export const InterestedPartiesGraphCard: FunctionComponent<InterestedPartiesGraphCardProps> = ({ primaryAssetId, organizationId, chain, rows, hitPaths }) => {
-  const trpc = useTRPC();
+/** A section graph of the primary asset page: the asset, what an outage of it travels along, and where it lands. */
+export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organizationId, model, arrowsLegend, emptyState }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [hops, setHops] = useState<FocusHops>('all');
-  const { data: requirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -51,18 +44,9 @@ export const InterestedPartiesGraphCard: FunctionComponent<InterestedPartiesGrap
     return () => window.removeEventListener('keydown', leave);
   }, [isFullScreen]);
 
-  if (requirements === undefined) {
+  if (model === null) {
     return <Paper className="flex justify-center p-10"><Spinner /></Paper>;
   }
-  const assets = chain.assets.map((asset) => ({ ...asset, businessValueCategories: [...asset.businessValueCategories] }));
-  const model = buildInterestedPartiesGraph(
-    primaryAssetId,
-    rows,
-    requirements,
-    assets,
-    hitPaths,
-    new Map([...chain.brokenBy].map(([id, scenarios]) => [id, [...scenarios]])),
-  );
 
   const nodeActions = (node: RequirementsGraphNode): Array<ColumnGraphNodeAction> => {
     switch (node.kind) {
@@ -93,8 +77,16 @@ export const InterestedPartiesGraphCard: FunctionComponent<InterestedPartiesGrap
           onSelect: () => void navigate({ to: '/$tenantId/{-$organizationId}/requirements', params: { tenantId, organizationId }, search: { party: partyId } }),
         }];
       }
+      case 'scenario': {
+        const riskScenarioId = node.scenario.id;
+        return [{
+          id: 'open',
+          label: t`Open the risk scenario`,
+          icon: <ArrowUpRight className="size-4" />,
+          onSelect: () => void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId } }),
+        }];
+      }
       case 'resource':
-      case 'scenario':
         return [];
     }
   };
@@ -116,18 +108,8 @@ export const InterestedPartiesGraphCard: FunctionComponent<InterestedPartiesGrap
           nodeActions={nodeActions}
           hops={hops}
           onHopsChange={setHops}
-          toolbar={{
-            legend: {
-              sections: [{
-                id: 'links',
-                title: t`Links`,
-                rows: [{ id: 'arrow', label: t`The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to.` }],
-              }],
-            },
-          }}
-          status={{
-            emptyState: <p className="text-default-secondary"><Trans>No requirement at stake is owed to an interested party.</Trans></p>,
-          }}
+          toolbar={{ legend: { sections: [{ id: 'links', title: t`Links`, rows: [{ id: 'arrow', label: arrowsLegend }] }] } }}
+          status={{ emptyState }}
         />
       </div>
     </Paper>

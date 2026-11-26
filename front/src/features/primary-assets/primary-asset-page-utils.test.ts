@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ChainedRequirement } from '../asset-dependencies/downstream-impact-utils';
 import type { GraphRequirement, PrimaryGraphLink } from '../asset-dependencies/primary-asset-graph-utils';
-import { alongRequirementPaths, directRequirementIds, interestedPartyRows, linkedPrimaryAssetIds, pageRequirementRows, touchesAsset } from './primary-asset-page-utils';
+import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
+import { alongRequirementPaths, directRequirementIds, interestedPartyRows, linkedPrimaryAssetIds, pageRequirementRows, scenarioRows, touchesAsset, upstreamProviders } from './primary-asset-page-utils';
 
 const requirement = (id: string, partyIds: Array<string>, targetCount: number): GraphRequirement => ({
   id,
@@ -67,5 +68,31 @@ describe('graph scopes', () => {
   it('should keep only the links along the path to the dependents requirements are reached through', () => {
     const keeps = alongRequirementPaths(rows, new Map([['far', ['stop', 'middle', 'far']]]));
     expect(links.filter(keeps).map((candidate) => candidate.id)).toEqual(['middle>stop', 'far>middle']);
+  });
+});
+
+describe('scenarioRows', () => {
+  const scenario = (id: string, primaryAssetIds: Array<string>): GraphRiskScenario => ({
+    id, name: id, attackOutcome: { id: 'outcome', name: 'Outcome' }, reachedCriteria: ['availability'], primaryAssetIds, brokenRequirementIds: [], annualLoss: null,
+  });
+  const providers = upstreamProviders([link('stop', 'hosting'), link('hosting', 'cloud'), link('dependent', 'stop')], 'stop');
+
+  it('should walk up to every asset the asset depends on, never to the assets depending on it', () => {
+    expect(providers.map((hit) => [hit.assetId, hit.distance, hit.path])).toEqual([
+      ['hosting', 1, ['stop', 'hosting']],
+      ['cloud', 2, ['stop', 'hosting', 'cloud']],
+    ]);
+  });
+
+  it('should keep the scenarios targeting the asset or a provider, each through its nearest target', () => {
+    const scenarioList = scenarioRows([
+      scenario('outage', ['cloud', 'stop']),
+      scenario('breach', ['cloud']),
+      scenario('elsewhere', ['dependent']),
+    ], 'stop', providers);
+    expect(scenarioList.map((row) => [row.id, row.targetAssetId, row.hops])).toEqual([
+      ['outage', 'stop', 0],
+      ['breach', 'cloud', 2],
+    ]);
   });
 });

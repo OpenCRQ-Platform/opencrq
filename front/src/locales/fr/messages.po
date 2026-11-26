@@ -231,6 +231,7 @@ msgstr "{0, plural, one {# question sans réponse} other {# questions sans répo
 
 #. placeholder {0}: model.requirements.length
 #. placeholder {0}: requirements.length
+#. placeholder {0}: row.scenario.brokenRequirementIds.length
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# exigence} other {# exigences}}"
 
@@ -5714,6 +5715,10 @@ msgctxt "a requirement naming the asset"
 msgid "Direct"
 msgstr "Directe"
 
+msgctxt "a risk scenario targeting the asset"
+msgid "Direct"
+msgstr "Direct"
+
 msgid "Direct support"
 msgstr "Soutien direct"
 
@@ -8194,6 +8199,10 @@ msgctxt "how a requirement reaches the asset"
 msgid "Link"
 msgstr "Lien"
 
+msgctxt "how a risk scenario reaches the asset"
+msgid "Link"
+msgstr "Lien"
+
 #. js-lingui-explicit-id
 msgid "Link {name}"
 msgstr "Lier {name}"
@@ -9724,6 +9733,9 @@ msgstr "Aucun scénario de risque dans ce périmètre pour l'instant."
 
 msgid "No risk scenario names this outcome yet."
 msgstr "Aucun scénario de risque ne désigne encore cette issue."
+
+msgid "No risk scenario targets this asset or an asset it depends on."
+msgstr "Aucun scénario de risque ne cible cet actif ni un actif dont il dépend."
 
 msgid "No risk scenario, asset, threat, risk scope or control of this tenant has a name that contains “{search}”. Check the spelling, or open a list to browse what the tenant holds."
 msgstr "Aucun scénario de risque, actif, menace, périmètre de risque ou contrôle de ce tenant n'a un nom contenant « {search} ». Vérifiez l'orthographe, ou ouvrez une liste pour parcourir le contenu du tenant."
@@ -14387,6 +14399,9 @@ msgstr "La flèche pointe vers l'actif dépendant, dans le sens où une panne se
 
 msgid "The arrow points at the requirement, the way an outage travels."
 msgstr "La flèche pointe vers l'exigence, dans le sens où se propage une interruption."
+
+msgid "The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset."
+msgstr "Les flèches suivent un scénario de risque depuis l'actif qu'il cible, à travers les actifs dont celui-ci dépend, jusqu'à cet actif."
 
 msgid "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."
 msgstr "Les flèches suivent un arrêt de cet actif, à travers les actifs qui en dépendent, jusqu'aux exigences et aux parties à qui elles sont dues."

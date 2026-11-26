@@ -231,6 +231,7 @@ msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 
 #. placeholder {0}: model.requirements.length
 #. placeholder {0}: requirements.length
+#. placeholder {0}: row.scenario.brokenRequirementIds.length
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# requirement} other {# requirements}}"
 
@@ -5714,6 +5715,10 @@ msgctxt "a requirement naming the asset"
 msgid "Direct"
 msgstr "Direct"
 
+msgctxt "a risk scenario targeting the asset"
+msgid "Direct"
+msgstr "Direct"
+
 msgid "Direct support"
 msgstr "Direct support"
 
@@ -8194,6 +8199,10 @@ msgctxt "how a requirement reaches the asset"
 msgid "Link"
 msgstr "Link"
 
+msgctxt "how a risk scenario reaches the asset"
+msgid "Link"
+msgstr "Link"
+
 #. js-lingui-explicit-id
 msgid "Link {name}"
 msgstr "Link {name}"
@@ -9724,6 +9733,9 @@ msgstr "No risk scenario in this scope yet."
 
 msgid "No risk scenario names this outcome yet."
 msgstr "No risk scenario names this outcome yet."
+
+msgid "No risk scenario targets this asset or an asset it depends on."
+msgstr "No risk scenario targets this asset or an asset it depends on."
 
 msgid "No risk scenario, asset, threat, risk scope or control of this tenant has a name that contains “{search}”. Check the spelling, or open a list to browse what the tenant holds."
 msgstr "No risk scenario, asset, threat, risk scope or control of this tenant has a name that contains “{search}”. Check the spelling, or open a list to browse what the tenant holds."
@@ -14387,6 +14399,9 @@ msgstr "The arrow points at the dependent, the way an outage travels."
 
 msgid "The arrow points at the requirement, the way an outage travels."
 msgstr "The arrow points at the requirement, the way an outage travels."
+
+msgid "The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset."
+msgstr "The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset."
 
 msgid "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."
 msgstr "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."

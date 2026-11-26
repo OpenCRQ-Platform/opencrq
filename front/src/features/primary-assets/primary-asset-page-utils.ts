@@ -1,6 +1,8 @@
 import { compareText } from '@app/utils/text-fold';
-import type { ChainedRequirement } from '../asset-dependencies/downstream-impact-utils';
+import type { ChainedRequirement, DownstreamHit } from '../asset-dependencies/downstream-impact-utils';
+import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import type { PrimaryGraphLink } from '../asset-dependencies/primary-asset-graph-utils';
+import { downstreamImpact } from '../asset-dependencies/downstream-impact-utils';
 
 /** Direct: the requirement names the asset. Resource: it targets a business resource the asset carries. */
 export type RequirementLink = 'direct' | 'resource' | 'through';
@@ -105,4 +107,29 @@ export const reachedAssetIds = (assetId: string, rows: ReadonlyArray<PageRequire
     }
   }
   return ids;
+};
+
+/** Every primary asset the asset depends on, at any distance, along the path from the asset. */
+export const upstreamProviders = (links: ReadonlyArray<PrimaryGraphLink>, assetId: string): Array<DownstreamHit> =>
+  downstreamImpact(links.map((link) => ({ ...link, dependentAssetId: link.providerAssetId, providerAssetId: link.dependentAssetId })), assetId);
+
+export interface ScenarioRow {
+  id: string,
+  scenario: GraphRiskScenario,
+  /** The primary asset the scenario targets nearest to the asset: the asset itself, or one it depends on. */
+  targetAssetId: string,
+  /** The links between the asset and the one the scenario targets, 0 on the asset itself. */
+  hops: number,
+}
+
+/** The scenarios targeting the asset or an asset it depends on, each through its nearest target, nearest first. */
+export const scenarioRows = (scenarios: ReadonlyArray<GraphRiskScenario>, assetId: string, providers: ReadonlyArray<DownstreamHit>): Array<ScenarioRow> => {
+  const distances = new Map<string, number>([[assetId, 0], ...providers.map((hit): [string, number] => [hit.assetId, hit.distance])]);
+  return scenarios.flatMap((scenario): Array<ScenarioRow> => {
+    const nearest = scenario.primaryAssetIds
+      .filter((id) => distances.has(id))
+      .sort((first, second) => (distances.get(first) ?? 0) - (distances.get(second) ?? 0))
+      .at(0);
+    return nearest === undefined ? [] : [{ id: scenario.id, scenario, targetAssetId: nearest, hops: distances.get(nearest) ?? 0 }];
+  }).sort((first, second) => first.hops - second.hops || compareText(first.scenario.name, second.scenario.name));
 };
