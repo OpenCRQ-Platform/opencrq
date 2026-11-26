@@ -25,7 +25,7 @@ export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
 
 /**
  * `resourceType`, `hiddenStrengths`, `requirements` and `hiddenCriteria` filter the graph view alone.
- * `failing` is the graph's blast radius: the asset it is centred on, then those failing with it, and
+ * `failing` is the graph's blast radius: the assets failing together, and
  * `threshold` the strengths that radius counts.
  */
 export const primaryAssetsListSearchSchema = z.object({

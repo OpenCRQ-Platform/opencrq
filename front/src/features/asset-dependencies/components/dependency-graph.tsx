@@ -186,6 +186,10 @@ interface DependencyGraphProps {
   holdPlacesSignal?: number,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  /** What else the selected nodes can be given to, after what the graph offers itself. */
+  extraSelectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  keepsStateAs?: string,
   /** Offered in the Select menu, each selecting the nodes it lists. */
   readings?: ReadonlyArray<ColumnGraphReading>,
 }
@@ -454,6 +458,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   markedNodeId,
   grammar,
   nodeActions,
+  extraSelectionActions,
+  onFocusBlastRadius,
+  keepsStateAs,
   linkActions,
   groupedNodes,
   fadedIds,
@@ -1033,7 +1040,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     };
 
   /** The two assets picked, the first depending on the second, which the form can swap. */
-  const selectionActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+  const declareActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
     if (linkDrawing === undefined) {
       return [];
     }
@@ -1052,6 +1059,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ...(declares ? {} : { disabledReason: t`Select exactly two assets` }),
     }];
   };
+  const selectionActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => [
+    ...declareActions(nodeIds),
+    ...(extraSelectionActions?.(nodeIds) ?? []),
+  ];
 
   return (
     <ColumnGraph
@@ -1105,6 +1116,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      onFocusBlastRadius={onFocusBlastRadius}
+      keepsStateAs={keepsStateAs}
       accessibleItems={(
         <>
           {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {

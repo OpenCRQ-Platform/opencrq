@@ -148,6 +148,7 @@ interface BlastRadiusGraphProps {
   selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -193,6 +194,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   selectionActions,
   imageCaption,
   toolbar,
+  onFocusBlastRadius,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -747,6 +749,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       accessibleLabel={t`Blast radius of ${sourceNames}`}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      onFocusBlastRadius={onFocusBlastRadius}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>
           <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)} {...columnGraphNodeItem(hit.assetId)}>

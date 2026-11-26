@@ -93,6 +93,10 @@ msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 msgstr "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 
+#. placeholder {0}: chosen.length
+msgid "{0, plural, one {# asset failing} other {# assets failing}}"
+msgstr "{0, plural, one {# asset failing} other {# assets failing}}"
+
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
 msgstr "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
@@ -831,6 +835,18 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
+msgid "{failingText}: {fallingText}"
+msgstr "{failingText}: {fallingText}"
+
+msgid "{failingText}: {fallingText} at {thresholdText}"
+msgstr "{failingText}: {fallingText} at {thresholdText}"
+
+msgid "{failingText}: no asset falls at {thresholdText}"
+msgstr "{failingText}: no asset falls at {thresholdText}"
+
+msgid "{fallingCount, plural, one {# asset falls} other {# assets fall}}"
+msgstr "{fallingCount, plural, one {# asset falls} other {# assets fall}}"
+
 msgid "{familyCount} independent families"
 msgstr "{familyCount} independent families"
 
@@ -947,6 +963,9 @@ msgstr "{hiddenCount, plural, one {# hidden by the threshold} other {# hidden by
 
 msgid "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
 msgstr "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
+
+msgid "{hiddenCount, plural, one {# more asset: refine your search to find it.} other {# more assets: refine your search to find them.}}"
+msgstr "{hiddenCount, plural, one {# more asset: refine your search to find it.} other {# more assets: refine your search to find them.}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
@@ -2462,6 +2481,9 @@ msgstr "Add a control"
 msgid "Add a failing asset"
 msgstr "Add a failing asset"
 
+msgid "Add a failing asset to see what falls with it."
+msgstr "Add a failing asset to see what falls with it."
+
 msgid "Add a line"
 msgstr "Add a line"
 
@@ -3487,6 +3509,9 @@ msgstr "B2C share"
 msgid "Back"
 msgstr "Back"
 
+msgid "Back to {backLabel}"
+msgstr "Back to {backLabel}"
+
 #. js-lingui-explicit-id
 msgid "Back to {scenarioName}"
 msgstr "Back to {scenarioName}"
@@ -3499,6 +3524,9 @@ msgstr "Back to the budget reviews"
 
 msgid "Back to the default profile"
 msgstr "Back to the default profile"
+
+msgid "Back to the graph"
+msgstr "Back to the graph"
 
 #. js-lingui-explicit-id
 msgid "Back to the profile of {fromName}"
@@ -3599,9 +3627,6 @@ msgstr "Bigger: more primary assets fall if it fails, through {links} links"
 
 msgid "Bind a service account with Configure."
 msgstr "Bind a service account with Configure."
-
-msgid "Blast radius centred on <0>{centreName}</0>"
-msgstr "Blast radius centred on <0>{centreName}</0>"
 
 msgid "Blast radius of {sourceNames}"
 msgstr "Blast radius of {sourceNames}"
@@ -3922,9 +3947,6 @@ msgstr "Centre on this asset"
 msgid "Centre on this threat"
 msgstr "Centre on this threat"
 
-msgid "Centre the blast radius here"
-msgstr "Centre the blast radius here"
-
 msgid "Centred on: {names}"
 msgstr "Centred on: {names}"
 
@@ -4002,6 +4024,9 @@ msgstr "Choose at least one role"
 
 msgid "Choose the controls"
 msgstr "Choose the controls"
+
+msgid "Choose the failing assets"
+msgstr "Choose the failing assets"
 
 msgid "Choose the primary asset the rule links to"
 msgstr "Choose the primary asset the rule links to"
@@ -7146,9 +7171,6 @@ msgstr "Identity"
 msgid "Identity security posture management"
 msgstr "Identity security posture management"
 
-msgid "If {chosenNames} stops, no primary asset falls through the links shown."
-msgstr "If {chosenNames} stops, no primary asset falls through the links shown."
-
 msgid "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
 msgstr "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
 
@@ -7157,12 +7179,6 @@ msgstr "If {names} stops, no primary asset falls through the links shown."
 
 msgid "If {names} stops: {falling}, {directCount} directly."
 msgstr "If {names} stops: {falling}, {directCount} directly."
-
-msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
-msgstr "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
-
-msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
-msgstr "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
 
 msgid "If it stops"
 msgstr "If it stops"
@@ -8107,8 +8123,8 @@ msgstr "Mainframe"
 msgid "Make it fail too"
 msgstr "Make it fail too"
 
-msgid "Make the selection fail"
-msgstr "Make the selection fail"
+msgid "Make them fail"
+msgstr "Make them fail"
 
 msgid "Manage"
 msgstr "Manage"
@@ -8796,6 +8812,9 @@ msgstr "No asset in this scope"
 
 msgid "No asset in this scope."
 msgstr "No asset in this scope."
+
+msgid "No asset is failing"
+msgstr "No asset is failing"
 
 msgid "No asset is mapped yet."
 msgstr "No asset is mapped yet."
@@ -12147,6 +12166,9 @@ msgstr "Search attack outcomes..."
 msgid "Search budget reviews..."
 msgstr "Search budget reviews..."
 
+msgid "Search by name"
+msgstr "Search by name"
+
 msgid "Search by name..."
 msgstr "Search by name..."
 
@@ -12242,6 +12264,9 @@ msgstr "Search techniques..."
 
 msgid "Search tenants..."
 msgstr "Search tenants..."
+
+msgid "Search the assets that can fail"
+msgstr "Search the assets that can fail"
 
 msgid "Search the graph"
 msgstr "Search the graph"
@@ -12518,6 +12543,9 @@ msgstr "Select all notifications"
 
 msgid "Select all the links"
 msgstr "Select all the links"
+
+msgid "Select an asset first"
+msgstr "Select an asset first"
 
 msgid "Select an Attack Outcome"
 msgstr "Select an Attack Outcome"
@@ -12831,6 +12859,9 @@ msgstr "Show all categories"
 msgid "Show all techniques"
 msgstr "Show all techniques"
 
+msgid "Show all the failing assets"
+msgstr "Show all the failing assets"
+
 msgid "Show each {label} again"
 msgstr "Show each {label} again"
 
@@ -12872,6 +12903,9 @@ msgstr "Show the loss exceedance curve of {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
+
+msgid "Show what falls if it fails (blast radius)"
+msgstr "Show what falls if it fails (blast radius)"
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Shown on Home to every user who has not chosen their own"
@@ -13188,6 +13222,9 @@ msgstr "STIX ID"
 
 msgid "STIX import"
 msgstr "STIX import"
+
+msgid "Stop its failure"
+msgstr "Stop its failure"
 
 msgid "Stopped in OpenCTI"
 msgstr "Stopped in OpenCTI"
@@ -13812,12 +13849,6 @@ msgstr "The attacker groups that target your sector and your country, and their 
 
 msgid "The bands"
 msgstr "The bands"
-
-msgid "The blast radius is centred here"
-msgstr "The blast radius is centred here"
-
-msgid "The blast radius is centred on it"
-msgstr "The blast radius is centred on it"
 
 msgid "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 msgstr "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
@@ -14621,6 +14652,9 @@ msgstr "This attack outcome has been deleted or is no longer accessible."
 
 msgid "This axis is already at its ceiling, so there is nothing left to raise."
 msgstr "This axis is already at its ceiling, so there is nothing left to raise."
+
+msgid "This blast radius is already shown"
+msgstr "This blast radius is already shown"
 
 msgid "This budget review has been deleted or is no longer accessible."
 msgstr "This budget review has been deleted or is no longer accessible."
@@ -15500,6 +15534,9 @@ msgstr "Unscored: {unscored}"
 
 msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
 msgstr "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
+
+msgid "Up to {limit} assets can fail at once."
+msgstr "Up to {limit} assets can fail at once."
 
 msgid "Update"
 msgstr "Update"

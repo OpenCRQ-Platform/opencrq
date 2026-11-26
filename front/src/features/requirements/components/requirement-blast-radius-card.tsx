@@ -163,7 +163,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => (node.id === requirementId ? [] : [
     {
       id: 'blast-radius',
-      label: t`Centre the blast radius here`,
+      label: t`Show what falls if it fails (blast radius)`,
       icon: <Radar className="size-4" />,
       onSelect: () => pages.showBlastRadius('primary', node.id),
     },

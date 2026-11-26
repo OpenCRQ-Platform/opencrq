@@ -1,44 +1,102 @@
-import { Combobox, ComboboxControls, ComboboxField, ComboboxInput, ComboboxTrigger } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
-import type { ReactElement } from 'react';
-import { ComboboxPanel } from '../../../components/shared';
-import { filterOptionsByLabel } from '../../../utils';
+import { Checkbox, Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle, SearchField } from '@filigran/design-system';
+import { plural, t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
+import { Building2, Server } from 'lucide-react';
+import type { FunctionComponent } from 'react';
+import { useState } from 'react';
+import type { FailingOption } from '../blast-scenario-utils';
+import { MAX_FAILING_ASSETS } from '../blast-radius-utils';
+import { failingToggled, searchFailingOptions } from '../blast-scenario-utils';
+import { overallLevelColorProperty, overallLevelLabel } from './primary-asset-graph';
 
-interface PickableAsset {
-  id: string,
-  name: string,
+interface FailingAssetPickerProps {
+  open: boolean,
+  onOpenChange: (open: boolean) => void,
+  options: ReadonlyArray<FailingOption>,
+  failingIds: ReadonlyArray<string>,
+  onFailingIdsChange: (ids: Array<string>) => void,
 }
 
-interface FailingAssetPickerProps<T extends PickableAsset> {
-  options: Array<T>,
-  label: string,
-  onPick: (option: T) => void,
-}
+const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOpenChange'>> = ({ options, failingIds, onFailingIdsChange }) => {
+  const [search, setSearch] = useState('');
+  const { rows, hiddenCount } = searchFailingOptions(options, search);
+  const isFull = failingIds.length >= MAX_FAILING_ASSETS;
+  const limit = MAX_FAILING_ASSETS;
+  const limitNote = t`Up to ${limit} assets can fail at once.`;
+  return (
+    <>
+      <DialogTitle><Trans>Choose the failing assets</Trans></DialogTitle>
+      <DialogDescription>{limitNote}</DialogDescription>
+      <DialogBody className="flex flex-col gap-3">
+        <SearchField
+          fullWidth
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch('')}
+          clearLabel={t`Clear the search`}
+          placeholder={t`Search by name`}
+          aria-label={t`Search the assets that can fail`}
+        />
+        <ul className="m-0 flex max-h-[min(420px,50vh)] list-none flex-col overflow-y-auto p-0" aria-label={t`Assets that can fail`}>
+          {rows.map((option) => {
+            const isTicked = failingIds.includes(option.id);
+            const isBlocked = isFull && !isTicked;
+            const level = overallLevelLabel(option.level);
+            return (
+              <li key={option.id}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isTicked}
+                  aria-disabled={isBlocked}
+                  title={isBlocked ? limitNote : undefined}
+                  className={`flex w-full items-center gap-2 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover ${isBlocked ? 'opacity-50' : ''}`}
+                  onClick={() => {
+                    if (!isBlocked) {
+                      onFailingIdsChange(failingToggled(failingIds, option.id, MAX_FAILING_ASSETS));
+                    }
+                  }}
+                >
+                  <Checkbox presentational checked={isTicked} />
+                  {option.kind === 'primary'
+                    ? <Building2 className="size-4 shrink-0 text-default-secondary" aria-label={t`Primary asset`} />
+                    : <Server className="size-4 shrink-0 text-default-secondary" aria-label={t`Supporting asset`} />}
+                  {option.kind === 'primary' && (
+                    <span
+                      className="size-2.5 shrink-0 rounded-[3px] border-2"
+                      style={{ borderColor: `var(${overallLevelColorProperty(option.level)})` }}
+                      title={level}
+                      role="img"
+                      aria-label={level}
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={option.name}>{option.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {rows.length === 0 && <p className="m-0 txt-sub-content text-default-secondary"><Trans>No asset found</Trans></p>}
+        {hiddenCount > 0 && (
+          <p className="m-0 txt-sub-content text-default-secondary">
+            {plural(hiddenCount, {
+              one: '# more asset: refine your search to find it.',
+              other: '# more assets: refine your search to find them.',
+            })}
+          </p>
+        )}
+      </DialogBody>
+    </>
+  );
+};
 
-/** An asset to make fail, picked by name rather than hit on a drawing whose nodes move. */
-export const FailingAssetPicker = <T extends PickableAsset>({ options, label, onPick }: FailingAssetPickerProps<T>): ReactElement => (
-  <div className="w-[280px] max-w-full">
-    <Combobox
-      key={options.length}
-      options={options}
-      value={null}
-      onValueChange={(next) => {
-        if (next !== null && !Array.isArray(next)) {
-          onPick(next);
-        }
-      }}
-      getOptionLabel={(option) => option.name}
-      filterOptions={filterOptionsByLabel((option) => option.name)}
-      isOptionEqualToValue={(a, b) => a.id === b.id}
-      openOnFocus
-    >
-      <ComboboxField>
-        <ComboboxInput placeholder={label} aria-label={label} />
-        <ComboboxControls>
-          <ComboboxTrigger aria-label={t`Toggle the options`} />
-        </ComboboxControls>
-      </ComboboxField>
-      <ComboboxPanel emptyMessage={t`No asset found`} listAriaLabel={t`Assets that can fail`} />
-    </Combobox>
-  </div>
+/** The fallback to choosing in the graph: every asset that can fail on one line, a click ticking or unticking it. */
+export const FailingAssetPicker: FunctionComponent<FailingAssetPickerProps> = ({ open, onOpenChange, ...body }) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    {open && (
+      <DialogContent size="sm">
+        <PickerBody {...body} />
+      </DialogContent>
+    )}
+  </Dialog>
 );

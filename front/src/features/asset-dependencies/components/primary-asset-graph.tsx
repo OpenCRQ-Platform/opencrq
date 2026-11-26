@@ -132,6 +132,8 @@ interface PrimaryAssetGraphProps {
   layout?: 'free' | 'layered',
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  keepsStateAs?: string,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -256,6 +258,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   aspect,
   nodeActions,
   selectionActions,
+  onFocusBlastRadius,
+  keepsStateAs,
   allLinks,
   fallCounts,
   threshold,
@@ -661,6 +665,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       accessibleLabel={t`Graph of the dependencies between primary assets`}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      onFocusBlastRadius={onFocusBlastRadius}
+      keepsStateAs={keepsStateAs}
       accessibleItems={(
         <>
           {live.requirements.map((node) => (

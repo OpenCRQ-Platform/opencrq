@@ -93,6 +93,10 @@ msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 msgstr "{0, plural, one {# actif · fusionné le {mergedOn}} other {# actifs · fusionné le {mergedOn}}}"
 
+#. placeholder {0}: chosen.length
+msgid "{0, plural, one {# asset failing} other {# assets failing}}"
+msgstr "{0, plural, one {# actif en panne} other {# actifs en panne}}"
+
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
 msgstr "{0, plural, one {# actif, cliquer pour choisir} other {# actifs, cliquer pour choisir}}"
@@ -831,6 +835,18 @@ msgstr "{externalId} {name} : prévention {prevention}, détection {detection}, 
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# changement n'a pas pu être enregistré. Il reste en attente.} other {# changements n'ont pas pu être enregistrés. Ils restent en attente.}}"
 
+msgid "{failingText}: {fallingText}"
+msgstr "{failingText} : {fallingText}"
+
+msgid "{failingText}: {fallingText} at {thresholdText}"
+msgstr "{failingText} : {fallingText} au seuil {thresholdText}"
+
+msgid "{failingText}: no asset falls at {thresholdText}"
+msgstr "{failingText} : aucun actif ne tombe au seuil {thresholdText}"
+
+msgid "{fallingCount, plural, one {# asset falls} other {# assets fall}}"
+msgstr "{fallingCount, plural, one {# actif tombe} other {# actifs tombent}}"
+
 msgid "{familyCount} independent families"
 msgstr "{familyCount} familles indépendantes"
 
@@ -947,6 +963,9 @@ msgstr "{hiddenCount, plural, one {# masqué par le seuil} other {# masqués par
 
 msgid "{hiddenCount, plural, one {# hidden by this filter} other {# hidden by this filter}}"
 msgstr "{hiddenCount, plural, one {# masqué par ce filtre} other {# masqués par ce filtre}}"
+
+msgid "{hiddenCount, plural, one {# more asset: refine your search to find it.} other {# more assets: refine your search to find them.}}"
+msgstr "{hiddenCount, plural, one {# actif de plus : affinez la recherche pour le trouver.} other {# actifs de plus : affinez la recherche pour les trouver.}}"
 
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# autre secteur} other {# autres secteurs}}"
@@ -2462,6 +2481,9 @@ msgstr "Ajouter un contrôle"
 msgid "Add a failing asset"
 msgstr "Ajouter un actif en panne"
 
+msgid "Add a failing asset to see what falls with it."
+msgstr "Ajoutez un actif en panne pour voir ce qui tombe avec lui."
+
 msgid "Add a line"
 msgstr "Ajouter une ligne"
 
@@ -3487,6 +3509,9 @@ msgstr "Part B2C"
 msgid "Back"
 msgstr "Retour"
 
+msgid "Back to {backLabel}"
+msgstr "Retour à {backLabel}"
+
 #. js-lingui-explicit-id
 msgid "Back to {scenarioName}"
 msgstr "Retour à {scenarioName}"
@@ -3499,6 +3524,9 @@ msgstr "Retour aux bilans budgétaires"
 
 msgid "Back to the default profile"
 msgstr "Revenir au profil par défaut"
+
+msgid "Back to the graph"
+msgstr "Retour au graphe"
 
 #. js-lingui-explicit-id
 msgid "Back to the profile of {fromName}"
@@ -3599,9 +3627,6 @@ msgstr "Plus grand : fait tomber plus d'actifs primaires s'il tombe, par les dé
 
 msgid "Bind a service account with Configure."
 msgstr "Associez un compte de service via Configurer."
-
-msgid "Blast radius centred on <0>{centreName}</0>"
-msgstr "Rayon d'impact centré sur <0>{centreName}</0>"
 
 msgid "Blast radius of {sourceNames}"
 msgstr "Rayon d'impact de {sourceNames}"
@@ -3922,9 +3947,6 @@ msgstr "Centrer sur cet actif"
 msgid "Centre on this threat"
 msgstr "Centrer sur cette menace"
 
-msgid "Centre the blast radius here"
-msgstr "Centrer le rayon d'impact ici"
-
 msgid "Centred on: {names}"
 msgstr "Au centre : {names}"
 
@@ -4002,6 +4024,9 @@ msgstr "Choisir au moins un rôle"
 
 msgid "Choose the controls"
 msgstr "Choisir les contrôles"
+
+msgid "Choose the failing assets"
+msgstr "Choisir les actifs en panne"
 
 msgid "Choose the primary asset the rule links to"
 msgstr "Choisissez l'actif primaire auquel la règle lie"
@@ -7146,9 +7171,6 @@ msgstr "Identité"
 msgid "Identity security posture management"
 msgstr "Gestion de la posture de sécurité des identités"
 
-msgid "If {chosenNames} stops, no primary asset falls through the links shown."
-msgstr "Si {chosenNames} s'arrête, aucun actif primaire ne tombe par les liens affichés."
-
 msgid "If {names} stop: {falling}, {whicheverCount} whichever of them fails."
 msgstr "Si {names} s'arrêtent : {falling}, dont {whicheverCount} quelle que soit la panne."
 
@@ -7157,12 +7179,6 @@ msgstr "Si {names} s'arrête, aucun actif primaire ne tombe par les liens affich
 
 msgid "If {names} stops: {falling}, {directCount} directly."
 msgstr "Si {names} s'arrête : {falling}, dont {directCount} directement."
-
-msgid "If <0>{centreName}</0> stops: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}, {direct} directly."
-msgstr "Si <0>{centreName}</0> s'arrête : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}, dont {direct} directement."
-
-msgid "If <0>{chosenNames}</0> stop: {fallingCount, plural, one {# primary asset falls} other {# primary assets fall}}."
-msgstr "Si <0>{chosenNames}</0> s'arrêtent : {fallingCount, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}."
 
 msgid "If it stops"
 msgstr "S'il s'arrête"
@@ -8107,8 +8123,8 @@ msgstr "Mainframe"
 msgid "Make it fail too"
 msgstr "Le mettre aussi en panne"
 
-msgid "Make the selection fail"
-msgstr "Faire tomber la sélection"
+msgid "Make them fail"
+msgstr "Les faire tomber"
 
 msgid "Manage"
 msgstr "Gérer"
@@ -8796,6 +8812,9 @@ msgstr "Aucun actif dans ce périmètre"
 
 msgid "No asset in this scope."
 msgstr "Aucun actif dans ce périmètre."
+
+msgid "No asset is failing"
+msgstr "Aucun actif n'est en panne"
 
 msgid "No asset is mapped yet."
 msgstr "Aucun actif n'est encore mappé."
@@ -12147,6 +12166,9 @@ msgstr "Rechercher des résultats d'attaque..."
 msgid "Search budget reviews..."
 msgstr "Rechercher des revues budgétaires..."
 
+msgid "Search by name"
+msgstr "Rechercher par nom"
+
 msgid "Search by name..."
 msgstr "Rechercher par nom..."
 
@@ -12242,6 +12264,9 @@ msgstr "Rechercher une technique..."
 
 msgid "Search tenants..."
 msgstr "Rechercher des tenants…"
+
+msgid "Search the assets that can fail"
+msgstr "Rechercher parmi les actifs pouvant tomber en panne"
 
 msgid "Search the graph"
 msgstr "Rechercher dans le graphe"
@@ -12518,6 +12543,9 @@ msgstr "Sélectionner toutes les notifications"
 
 msgid "Select all the links"
 msgstr "Sélectionner tous les liens"
+
+msgid "Select an asset first"
+msgstr "Sélectionnez d'abord un actif"
 
 msgid "Select an Attack Outcome"
 msgstr "Sélectionner une issue d'attaque"
@@ -12831,6 +12859,9 @@ msgstr "Afficher toutes les catégories"
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
 
+msgid "Show all the failing assets"
+msgstr "Afficher tous les actifs en panne"
+
 msgid "Show each {label} again"
 msgstr "Réafficher chaque {label}"
 
@@ -12872,6 +12903,9 @@ msgstr "Afficher la courbe de dépassement des pertes de {name}"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Afficher les actifs primaires atteints par chaque lien le plus faible"
+
+msgid "Show what falls if it fails (blast radius)"
+msgstr "Voir ce qui tombe s'il tombe (rayon d'impact)"
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Affiché à l'accueil pour chaque utilisateur qui n'a pas choisi le sien"
@@ -13188,6 +13222,9 @@ msgstr "ID STIX"
 
 msgid "STIX import"
 msgstr "Import STIX"
+
+msgid "Stop its failure"
+msgstr "Ne plus le faire tomber"
 
 msgid "Stopped in OpenCTI"
 msgstr "Arrêté dans OpenCTI"
@@ -13812,12 +13849,6 @@ msgstr "Les groupes d'attaquants qui visent votre secteur et votre pays, et leur
 
 msgid "The bands"
 msgstr "Les tranches"
-
-msgid "The blast radius is centred here"
-msgstr "Le rayon d'impact est centré ici"
-
-msgid "The blast radius is centred on it"
-msgstr "Le rayon d'impact est centré sur lui"
 
 msgid "The breadth never exceeds ln of the asset count: {assetCount} assets at the same score would add at most {ceiling} points. The score is truncated like every finding score, so {shownBeforeTruncation} shows {score}."
 msgstr "La largeur ne dépasse jamais ln du nombre d'actifs : {assetCount} actifs au même score ajouteraient au plus {ceiling} points. Le score est tronqué comme tout score de finding, donc {shownBeforeTruncation} s'affiche {score}."
@@ -14621,6 +14652,9 @@ msgstr "Cette issue d'attaque a été supprimée ou n'est plus accessible."
 
 msgid "This axis is already at its ceiling, so there is nothing left to raise."
 msgstr "Cet axe est déjà à son plafond, il n'y a plus rien à relever."
+
+msgid "This blast radius is already shown"
+msgstr "Ce rayon d'impact est déjà affiché"
 
 msgid "This budget review has been deleted or is no longer accessible."
 msgstr "Ce bilan budgétaire a été supprimé ou n'est plus accessible."
@@ -15500,6 +15534,9 @@ msgstr "Non scorées : {unscored}"
 
 msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
 msgstr "Décochez une dépendance pour la retirer. Une nouvelle se déclare en la dessinant sur le graphe."
+
+msgid "Up to {limit} assets can fail at once."
+msgstr "Jusqu'à {limit} actifs peuvent tomber en panne à la fois."
 
 msgid "Update"
 msgstr "Modifier"

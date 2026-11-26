@@ -5,9 +5,9 @@ import { Trans } from '@lingui/react/macro';
 import type { ColumnGraphFilters } from '../../../components/shared/column-graph-filters-utils';
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
-import type { AssetCategory, PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { DEPENDENCY_GRAPH_MAX_DEPTH, ASSET_CRITICALITY_VALUES, POSTURE_BANDS, postureSeverityBand, PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SEVERITY_BANDS } from '@app/module/client';
-import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical } from 'lucide-react';
+import type { AssetCategory } from '@app/module/client';
+import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
+import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -46,6 +46,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
+import { MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
@@ -105,6 +106,10 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   declaresDependencies?: boolean,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   filters?: ColumnGraphFilters,
+  /** Where the page can show a blast radius in its own frame: opens it for these assets. Left out, the action leads to the asset's page. */
+  blastRadius?: { show: (assetIds: Array<string>) => void },
+  /** Keeps what the reader centred on and picked, for a return from another view of the page. */
+  keepsStateAs?: string,
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -165,6 +170,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   declaresDependencies,
   toolbar,
   filters,
+  blastRadius,
+  keepsStateAs,
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -397,9 +404,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       },
       {
         id: 'blast-radius',
-        label: t`Centre the blast radius here`,
+        label: t`Show what falls if it fails (blast radius)`,
         icon: <Radar className="size-4" />,
-        onSelect: () => pages.showBlastRadius(kind, node.id),
+        onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id])),
       },
       {
         id: 'open',
@@ -421,6 +428,24 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         onSelect: () => grouping.onExpandedChange(new Set([...grouping.expanded].filter((id) => id !== regroupId && id !== node.id))),
       }]),
     ];
+  };
+
+  const failableIds = new Set((drawn ?? model)?.nodes.filter((node) => node.kind === 'primary' || node.kind === 'asset').map((node) => node.id));
+  const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    const picked = pickedPrimaryAssets(nodeIds, failableIds, MAX_FAILING_ASSETS);
+    return [{
+      id: 'fail-selection',
+      label: t`Make them fail`,
+      icon: <Unplug className="size-4" />,
+      onSelect: () => blastRadius?.show(picked),
+      disabledReason: picked.length === 0 ? t`Select an asset first` : undefined,
+    }];
+  };
+  const failFocus = (nodeIds: ReadonlyArray<string>): void => {
+    const picked = pickedPrimaryAssets(nodeIds, failableIds, MAX_FAILING_ASSETS);
+    if (picked.length > 0) {
+      blastRadius?.show(picked);
+    }
   };
 
   const toggleFaded = (key: NodeTypeKey): void => {
@@ -494,6 +519,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
           grammar={grammar}
           nodeActions={nodeActions}
+          extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
+          onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
+          keepsStateAs={keepsStateAs}
           linkActions={declaresDependencies === true ? linkActions : undefined}
           groupedNodes={model.nodes}
           fadedIds={fadedIds}
