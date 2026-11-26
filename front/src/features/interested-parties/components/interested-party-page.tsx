@@ -68,6 +68,7 @@ export const InterestedPartyPage: FunctionComponent<InterestedPartyPageProps> = 
         )}
         {filters.stakeView === 'graph' && (
           <ChainGraphCard
+            instanceKey="interested-party-page:stake"
             organizationId={organizationId}
             model={withParties(buildStakeGraph(owed, rows, loaded.model, loaded.links, graphAssets, broken), [party], owedIds)}
             arrowsLegend={t`The arrows follow an outage from a primary asset, through the assets depending on it, to the requirements owed to this interested party.`}

@@ -20,10 +20,12 @@ interface ChainGraphCardProps {
   /** How to read the arrows, said in the legend. */
   arrowsLegend: string,
   emptyState: ReactNode,
+  /** Names this card among the others of its page, so that its display choices, its view and its hidden nodes are its own. */
+  instanceKey: string,
 }
 
 /** A section graph of the primary asset page: the asset, what an outage of it travels along, and where it lands. */
-export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organizationId, model, arrowsLegend, emptyState }) => {
+export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organizationId, model, arrowsLegend, emptyState, instanceKey }) => {
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -97,6 +99,7 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       <div className="@container relative flex min-h-0 flex-1 flex-col">
         <RequirementsGraph
+          instanceKey={instanceKey}
           model={model}
           selectedId={selectedId}
           onSelect={setSelectedId}

@@ -115,6 +115,7 @@ export const PrimaryAssetPartiesSection: FunctionComponent<PrimaryAssetPartiesSe
       )}
       {view === 'graph' && (
         <ChainGraphCard
+          instanceKey="primary-asset-page:parties"
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to.`}

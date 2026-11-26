@@ -148,6 +148,7 @@ export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionP
         <SectionGraphGrowth>
           {(growth) => (
             <PrimaryAssetGraphCard
+              instanceKey="requirement-page:stake"
               organizationId={organizationId}
               extraHeight={growth}
               assets={chain.assets}

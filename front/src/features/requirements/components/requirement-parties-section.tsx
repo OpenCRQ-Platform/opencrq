@@ -129,6 +129,7 @@ export const RequirementPartiesSection: FunctionComponent<RequirementPartiesSect
       )}
       {view === 'graph' && (
         <ChainGraphCard
+          instanceKey="requirement-page:parties"
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow the requirement to the interested parties it is owed to.`}

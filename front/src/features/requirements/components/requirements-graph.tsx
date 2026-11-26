@@ -200,6 +200,8 @@ interface RequirementsGraphProps {
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
+  /** Names this graph among the others of its page, see `ColumnGraph`. */
+  instanceKey?: string,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
@@ -222,6 +224,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   onPick,
   fitSignal,
   arrangement,
+  instanceKey,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -524,6 +527,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       }}
       fitSignal={fitSignal}
       arrangement={arrangement}
+      instanceKey={instanceKey}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}

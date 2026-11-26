@@ -145,6 +145,7 @@ export const PrimaryAssetScenariosSection: FunctionComponent<PrimaryAssetScenari
       )}
       {view === 'graph' && (
         <ChainGraphCard
+          instanceKey="primary-asset-page:scenarios"
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset.`}

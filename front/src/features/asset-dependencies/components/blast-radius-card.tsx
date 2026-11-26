@@ -82,6 +82,11 @@ interface BlastRadiusCardProps {
   keepsViewInAddress?: boolean,
   /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
   extraHeight?: number,
+  /**
+   * Names this card among the others of its page, so that its display choices, its view and its
+   * hidden nodes are its own: required where the page holds several graphs.
+   */
+  instanceKey?: string,
 }
 
 interface FallenGroup {
@@ -105,6 +110,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   toolbar,
   keepsViewInAddress: givenKeepsViewInAddress,
   extraHeight,
+  instanceKey,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const reach = givenReach ?? 'all';
@@ -113,7 +119,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const arrangement = useGraphArrangement('blast-radius', failingIds[0] ?? organizationId);
   const openAssetActions = useOpenAssetActions();
   const openRequirementActions = useOpenRequirementActions();
-  const { shown, setShown, resetShown } = useBlastThreshold();
+  const { shown, setShown, resetShown } = useBlastThreshold({ inAddress: keepsViewInAddress });
   const { selection, setSelection } = useGraphSelection({ inAddress: keepsViewInAddress });
   const selectedId = selection?.kind === 'node' ? selection.id : null;
   const selectedLinkId = selection?.kind === 'edge' ? selection.id : null;
@@ -604,6 +610,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               onSelectLink={selectLink}
               fitSignal={fitSignal}
               arrangement={arrangement}
+              instanceKey={instanceKey}
               isFullScreen={isFullScreen}
               onToggleFullScreen={() => {
                 setIsFullScreen((current) => !current);

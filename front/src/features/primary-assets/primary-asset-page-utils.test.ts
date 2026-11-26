@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChainedRequirement } from '../asset-dependencies/downstream-impact-utils';
 import type { GraphRequirement, PrimaryGraphLink } from '../asset-dependencies/primary-asset-graph-utils';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
-import { alongRequirementPaths, directRequirementIds, interestedPartyRows, linkedPrimaryAssetIds, pageRequirementRows, scenarioCounts, scenarioRows, touchesAsset, upstreamProviders } from './primary-asset-page-utils';
+import { alongRequirementPaths, chainDistances, directRequirementIds, interestedPartyRows, pageRequirementRows, scenarioCounts, scenarioRows, stepsAwayFrom, upstreamProviders } from './primary-asset-page-utils';
 
 const requirement = (id: string, partyIds: Array<string>, targetCount: number): GraphRequirement => ({
   id,
@@ -60,9 +60,15 @@ describe('interestedPartyRows', () => {
 describe('graph scopes', () => {
   const links = [link('middle', 'stop'), link('far', 'middle'), link('stop', 'provider'), link('other', 'middle')];
 
-  it('should keep the asset and its direct neighbours, and only the links touching it', () => {
-    expect(linkedPrimaryAssetIds(links, 'stop')).toEqual(new Set(['stop', 'middle', 'provider']));
-    expect(links.filter(touchesAsset('stop')).map((candidate) => candidate.id)).toEqual(['middle>stop', 'stop>provider']);
+  it('should reach every asset a chain of links joins to the asset, whichever way the links point, at its fewest links', () => {
+    const distances = chainDistances([...links, link('island', 'elsewhere')], 'stop');
+    expect(distances).toEqual(new Map([['stop', 0], ['middle', 1], ['provider', 1], ['far', 2], ['other', 2]]));
+  });
+
+  it('should keep only the links leading one step further from the asset', () => {
+    const sideways = link('far', 'other');
+    const distances = chainDistances([...links, sideways], 'stop');
+    expect([...links, sideways].filter(stepsAwayFrom(distances)).map((candidate) => candidate.id)).toEqual(['middle>stop', 'far>middle', 'stop>provider', 'other>middle']);
   });
 
   it('should keep only the links along the path to the dependents requirements are reached through', () => {

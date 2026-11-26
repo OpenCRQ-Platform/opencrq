@@ -148,6 +148,7 @@ export const PartyRequirementsSection: FunctionComponent<PartyRequirementsSectio
       )}
       {view === 'graph' && (
         <ChainGraphCard
+          instanceKey="interested-party-page:requirements"
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow an outage from the primary assets the requirements cover to the interested party they are owed to.`}

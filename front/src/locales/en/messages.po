@@ -728,6 +728,9 @@ msgstr "{count, plural, one {Controls that moved · # selected} other {Controls 
 msgid "{count, plural, one {Derived: {criterion} of {origin} and # other primary asset.} other {Derived: {criterion} of {origin} and # other primary assets.}}"
 msgstr "{count, plural, one {Derived: {criterion} of {origin} and # other primary asset.} other {Derived: {criterion} of {origin} and # other primary assets.}}"
 
+msgid "{count, plural, one {Expand its # neighbour beyond the depth} other {Expand its # neighbours beyond the depth}}"
+msgstr "{count, plural, one {Expand its # neighbour beyond the depth} other {Expand its # neighbours beyond the depth}}"
+
 msgid "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgstr "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 
@@ -6405,6 +6408,9 @@ msgstr "Expand {name}"
 
 msgid "Expand all"
 msgstr "Expand all"
+
+msgid "Expand its neighbours"
+msgstr "Expand its neighbours"
 
 msgid "Expand section"
 msgstr "Expand section"
