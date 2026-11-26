@@ -14,12 +14,13 @@ vi.mock('./dependency-graph', async () => {
     DependencyGraph: ({ isFullScreen, onToggleFullScreen, toolbar, model, status }: {
       isFullScreen: boolean,
       onToggleFullScreen: () => void,
-      toolbar?: { legend?: Parameters<typeof ColumnGraphLegend>[0]['content'] },
+      toolbar?: { legend?: Parameters<typeof ColumnGraphLegend>[0]['content'], actions?: ReadonlyArray<{ id: string }> },
       model: { nodes: Array<unknown> },
       status?: { emptyState?: ReactNode, refreshing?: boolean, failure?: { title: string } },
     }) => (
       <>
         <span data-testid="drawn-nodes">{model.nodes.length}</span>
+        <span data-testid="toolbar-actions">{(toolbar?.actions ?? []).map((action) => action.id).join(',')}</span>
         {status?.emptyState}
         {status?.refreshing === true && <span>Refreshing</span>}
         {status?.failure !== undefined && <span>{status.failure.title}</span>}
@@ -92,6 +93,20 @@ const renderCard = () => renderWithTrpc(
 );
 
 describe('DependencyGraphCard', () => {
+  const pageAction = { id: 'previous-view', group: 'arrange' as const, priority: 66, label: 'Previous view', icon: null };
+
+  it('keeps the actions of the page in the toolbar beside its own', () => {
+    renderWithTrpc(<DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} toolbar={{ actions: [pageAction] }} />);
+
+    expect(screen.getByTestId('toolbar-actions').textContent).toBe('previous-view,regroup-all');
+  });
+
+  it('leaves out the previous view of a card that keeps its state out of the address', () => {
+    renderWithTrpc(<DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} toolbar={{ actions: [pageAction] }} keepsViewInAddress={false} />);
+
+    expect(screen.getByTestId('toolbar-actions').textContent).toBe('regroup-all');
+  });
+
   it('hands its graph a legend of the domains present, the posture bands, internet exposure and the findings, and no criticality', () => {
     renderCard();
 
