@@ -1048,6 +1048,30 @@ describe('ColumnGraph arrangement', () => {
     expect(arrangement.onReset).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
   });
+
+  it('lists the release of the pinned nodes beside the reset, disabled until a node is pinned', () => {
+    render(graphWith(arrangementWith([])));
+
+    expect(screen.getByRole('button', { name: 'Release the pinned nodes' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
+  });
+
+  it('releases the pinned nodes of the drawing without asking, keeping the saved ones it leaves out', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([{ nodeId: 'left', x: 400, y: -300 }, { nodeId: 'elsewhere', x: 1, y: 2 }]);
+      render(graphWith(arrangement));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Release 1 pinned node' }));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(arrangement.onSave).toHaveBeenCalledExactlyOnceWith([{ nodeId: 'elsewhere', x: 1, y: 2 }]);
+      expect(arrangement.onReset).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Reset for everyone' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('toGraphData', () => {

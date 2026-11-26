@@ -256,7 +256,7 @@ const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
 /** How long after the shortcuts dialog closes its scroll lock may still be giving the page its scrollbar back. */
 const DIALOG_SETTLE_MS = 400;
 
-type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
+type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'reset-arrangement' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
   | `selection:${string}`;
 
@@ -2778,16 +2778,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
-  const pinnedCountText = plural(heldCount, { one: '# pinned node', other: '# pinned nodes' });
-
-  /** A saved arrangement is the whole scope's, so letting it go asks first; one kept in this browser alone does not. */
-  const requestRelease = (): void => {
-    if (draggable && arrangement !== undefined) {
-      setResetPending(true);
+  /** Lets go of the pins of this drawing alone, which a shared arrangement then saves like any single unpin, without a dialog. */
+  const releasePins = (): void => {
+    letGo(graphData.nodes, heldIdsRef.current);
+    heldIdsRef.current = new Set();
+    setHeldCount(0);
+    if (isLayered) {
+      setRelayoutSignal((signal) => signal + 1);
     } else {
-      releaseHeld();
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
     }
+    saveArrangement();
   };
+
+  /** The saved arrangement is the whole scope's, so letting all of it go asks first. */
+  const requestReset = (): void => setResetPending(true);
 
   /**
    * Lays the free nodes out again by the forces and fits the view once they rest. Every pinned node,
@@ -3945,8 +3950,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             ? [{
               id: 'release',
               run: 'release' as const,
-              label: arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement for everyone`,
-              caption: heldCount > 0 && arrangement !== undefined ? pinnedCountText : undefined,
+              label: t`Release the pinned nodes`,
+              icon: <PinOff className="size-4" />,
+              disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
+            }]
+            : []),
+          ...(draggable && arrangement !== undefined
+            ? [{
+              id: 'reset-arrangement',
+              run: 'reset-arrangement' as const,
+              label: t`Reset the arrangement for everyone`,
               icon: <PinOff className="size-4" />,
               disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
             }]
@@ -3987,7 +4000,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else if (action === 'show-link' && menuLink !== undefined) {
       onLinkClick?.(menuLink);
     } else if (action === 'release') {
-      requestRelease();
+      releasePins();
+    } else if (action === 'reset-arrangement') {
+      requestReset();
     } else if (action === 'toggle-picked' && menuNode !== undefined) {
       pick(toggleInSelection(drawnPicked, { kind: 'node', id: menuNode.id }));
     } else if (action === 'select-neighbours' && menuNode !== undefined) {
@@ -4073,10 +4088,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     },
   ];
   const showFullScreenLabel = isFullScreen ? t`Leave full screen` : t`Show the graph full screen`;
-  const releaseLabel = arrangement === undefined
-    ? (heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`)
-    : t`Reset the arrangement for everyone`;
-  const releaseNote = heldCount > 0 && arrangement !== undefined ? pinnedCountText : undefined;
+  const releaseLabel = heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`;
+  const noPinReason = arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`;
   const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
@@ -4195,13 +4208,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         group: 'arrange' as const,
         priority: 50,
         label: releaseLabel,
-        note: releaseNote,
-        caption: releaseNote,
         icon: <PinOff className="size-4" aria-hidden />,
-        disabledReason: focused !== null
-          ? t`Leave the centred view first`
-          : (heldCount > 0 ? undefined : (arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`)),
-        onSelect: requestRelease,
+        disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount > 0 ? undefined : noPinReason),
+        onSelect: releasePins,
+      }]
+      : []),
+    ...(draggable && arrangement !== undefined
+      ? [{
+        id: 'reset-arrangement',
+        group: 'arrange' as const,
+        priority: 48,
+        label: t`Reset the arrangement for everyone`,
+        icon: <PinOff className="size-4" aria-hidden />,
+        disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount > 0 ? undefined : noPinReason),
+        onSelect: requestReset,
       }]
       : []),
     ...(selection === undefined

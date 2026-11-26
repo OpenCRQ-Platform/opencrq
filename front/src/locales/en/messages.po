@@ -994,9 +994,6 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
-msgid "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
-msgstr "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
-
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 
