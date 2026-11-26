@@ -59,6 +59,9 @@ const STREAM_STATE_RESET = {
 /** Namespaces the rebuild's advisory locks, so its tenant keys cannot collide with another user's. */
 const MIRROR_REBUILD_LOCK_CLASS = 1566;
 
+/** Namespaces the managed stream's advisory locks, keyed on the OpenCTI they provision. */
+const MANAGED_STREAM_LOCK_CLASS = 1567;
+
 const getString = (obj: Record<string, unknown>, key: string): string | null => {
   const value = obj[key];
   return typeof value === 'string' ? value : null;
@@ -82,6 +85,7 @@ export const openctiConnectorRepository = defineRepository({
       threatVisibility: settings.threatVisibility,
       authFailedAt: settings.authFailedAt,
       streamMissingCapability: settings.streamMissingCapability,
+      boundByDeployment: settings.boundByDeployment,
       createdAt: settings.createdAt,
       updatedAt: settings.updatedAt,
       cursor: state.cursor,
@@ -159,7 +163,7 @@ export const openctiConnectorRepository = defineRepository({
         set: { ...STREAM_STATE_RESET, streamGeneration: nextGeneration() },
       });
     await db.insert(openctiConnectorSettings)
-      .values([{ id, tenantId, serviceAccountId, streamId, enabled: true }])
+      .values([{ id, tenantId, serviceAccountId, streamId, enabled: true, boundByDeployment: false }])
       .onConflictDoUpdate({
         target: openctiConnectorSettings.tenantId,
         set: {
@@ -168,6 +172,7 @@ export const openctiConnectorRepository = defineRepository({
           enabled: true,
           authFailedAt: null,
           streamMissingCapability: null,
+          boundByDeployment: false,
           updatedAt,
         },
       });
@@ -182,10 +187,10 @@ export const openctiConnectorRepository = defineRepository({
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
     const updatedAt = sql`now()` as unknown as Date;
     const configured = await db.insert(openctiConnectorSettings)
-      .values([{ id, tenantId, serviceAccountId, streamId, enabled: true }])
+      .values([{ id, tenantId, serviceAccountId, streamId, enabled: true, boundByDeployment: true }])
       .onConflictDoUpdate({
         target: openctiConnectorSettings.tenantId,
-        set: { serviceAccountId, streamId, enabled: true, streamMissingCapability: null, updatedAt },
+        set: { serviceAccountId, streamId, enabled: true, streamMissingCapability: null, boundByDeployment: true, updatedAt },
         setWhere: and(isNull(openctiConnectorSettings.serviceAccountId), isNull(openctiConnectorSettings.streamId)),
       })
       .returning();
@@ -193,9 +198,85 @@ export const openctiConnectorRepository = defineRepository({
   },
 
   /**
+   * Moves the binding the deployment made to another stream, applied only while the deployment still
+   * owns it and it still points at `fromStreamId`: an admin who configured in between is never
+   * overwritten. Resets the stream state as `upsertConfig` does, and clears the failure and the missing
+   * capability. Re-enables the connector only when the failure stopped it: an admin's disable stands.
+   * The state row is locked first, in `upsertConfig`'s order, so a Configure running alongside cannot
+   * deadlock with it. The caller runs it in a transaction. Answers whether it re-pointed.
+   */
+  repointDeploymentStream: async ({ db, views }, tenantId: string, fromStreamId: string, toStreamId: string): Promise<boolean> => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+    const updatedAt = sql`now()` as unknown as Date;
+    // `SET` reads the row as it was, before this statement clears `auth_failed_at`.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to boolean for boolean columns
+    const enabled = sql`${openctiConnectorSettings.enabled} or ${openctiConnectorSettings.authFailedAt} is not null` as unknown as boolean;
+    await db.select({ tenantId: views.openctiStreamState.tenantId })
+      .from(views.openctiStreamState)
+      .where(eq(views.openctiStreamState.tenantId, tenantId))
+      .for('update');
+    const moved = await db.update(openctiConnectorSettings)
+      .set({ streamId: toStreamId, enabled, authFailedAt: null, streamMissingCapability: null, updatedAt })
+      .where(and(
+        eq(openctiConnectorSettings.tenantId, tenantId),
+        eq(openctiConnectorSettings.boundByDeployment, true),
+        eq(openctiConnectorSettings.streamId, fromStreamId),
+      ))
+      .returning();
+    if (moved.length === 0) {
+      return false;
+    }
+    await db.update(openctiStreamState)
+      .set({ ...STREAM_STATE_RESET, streamGeneration: nextGeneration() })
+      .where(eq(openctiStreamState.tenantId, tenantId));
+    return true;
+  },
+
+  /**
+   * Marks as the deployment's a binding still marked as an admin's that holds exactly what the
+   * deployment would bind, `serviceAccountId` on `streamId`, leaving the binding itself and the
+   * stream's position alone. Applied only while the row still holds both: an admin who configured in
+   * between is never adopted. Answers whether it adopted.
+   */
+  adoptDeploymentStream: async ({ db }, tenantId: string, serviceAccountId: string, streamId: string): Promise<boolean> => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+    const updatedAt = sql`now()` as unknown as Date;
+    const adopted = await db.update(openctiConnectorSettings)
+      .set({ boundByDeployment: true, updatedAt })
+      .where(and(
+        eq(openctiConnectorSettings.tenantId, tenantId),
+        eq(openctiConnectorSettings.boundByDeployment, false),
+        eq(openctiConnectorSettings.serviceAccountId, serviceAccountId),
+        eq(openctiConnectorSettings.streamId, streamId),
+      ))
+      .returning();
+    return adopted.length > 0;
+  },
+
+  /**
+   * Re-enables the binding the deployment made on `streamId` after an authentication failure, keeping
+   * the stream's position. Applied only while the failure is still recorded: an admin's `setEnabled`
+   * clears it, so a manual disable is never undone. Answers whether it resumed.
+   */
+  resumeDeploymentStream: async ({ db }, tenantId: string, streamId: string): Promise<boolean> => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+    const updatedAt = sql`now()` as unknown as Date;
+    const resumed = await db.update(openctiConnectorSettings)
+      .set({ enabled: true, authFailedAt: null, updatedAt })
+      .where(and(
+        eq(openctiConnectorSettings.tenantId, tenantId),
+        eq(openctiConnectorSettings.boundByDeployment, true),
+        eq(openctiConnectorSettings.streamId, streamId),
+        isNotNull(openctiConnectorSettings.authFailedAt),
+      ))
+      .returning();
+    return resumed.length > 0;
+  },
+
+  /**
    * Records the capability the deployment's token lacks, or clears it with null; leaves every other
    * column alone, and the row itself, `updatedAt` included, when it already holds that capability: the
-   * boot repeats this on every start.
+   * provisioning job repeats this at every start and every retry.
    */
   setStreamMissingCapability: async ({ db }, tenantId: string, id: string, capability: string | null) => {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
@@ -668,6 +749,19 @@ export const openctiConnectorRepository = defineRepository({
     // eslint-disable-next-line no-restricted-syntax -- an advisory lock is not table data: there are no rows for a policy to scope, and this runs on the caller's own transaction
     const result = await rawDb().execute(
       sql`select pg_try_advisory_xact_lock(${MIRROR_REBUILD_LOCK_CLASS}, hashtext(${tenantId})) as locked`,
+    );
+    return result.rows[0]?.['locked'] === true;
+  },
+
+  /**
+   * One provisioner at a time per OpenCTI, held until the surrounding transaction ends and never
+   * waited on. Keyed on the OpenCTI's URL, not the tenant: tenants sharing one OpenCTI share its
+   * managed stream. The caller normalises the URL.
+   */
+  tryLockManagedStream: async ({ rawDb }, openctiUrl: string): Promise<boolean> => {
+    // eslint-disable-next-line no-restricted-syntax -- an advisory lock is not table data: there are no rows for a policy to scope, and this runs on the caller's own transaction
+    const result = await rawDb().execute(
+      sql`select pg_try_advisory_xact_lock(${MANAGED_STREAM_LOCK_CLASS}, hashtext(${openctiUrl})) as locked`,
     );
     return result.rows[0]?.['locked'] === true;
   },
