@@ -904,6 +904,27 @@ describe('ColumnGraph selection', () => {
 
     expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
   });
+
+  it('spends the first Escape on the selection a box made, and the next on the box tool', () => {
+    render(graphWith(() => undefined));
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));
+    const layer = screen.getByTestId('column-graph-selection-gesture');
+    const middle = drawnAt('middle');
+    const right = drawnAt('right');
+    fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: middle.clientX - 10, clientY: middle.clientY - 10 });
+    fireEvent.pointerMove(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
+    fireEvent.pointerUp(layer, { pointerId: 1, clientX: right.clientX + 10, clientY: right.clientY + 10 });
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    expect(screen.queryByRole('button', { name: '2 of 3 selected' })).toBeNull();
+    expect(screen.getByTestId('column-graph-selection-gesture')).toBeTruthy();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    expect(screen.queryByTestId('column-graph-selection-gesture')).toBeNull();
+  });
 });
 
 describe('ColumnGraph arrangement', () => {

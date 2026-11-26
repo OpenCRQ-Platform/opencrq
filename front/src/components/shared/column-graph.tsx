@@ -2137,14 +2137,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   });
 
   /**
-   * A programmatic fit ends a zoom too, so only a view the reader made is kept. force-graph reports
-   * the graph point at the centre of the canvas as `x` and `y`, in place of the translation.
+   * A programmatic fit ends a zoom too, so only a view the reader made is kept: the follow of a selection
+   * raises `zoomedByHandRef` alone, and its view would reopen the graph on a corner of the drawing.
+   * force-graph reports the graph point at the centre of the canvas as `x` and `y`, in place of the translation.
    */
   const keepView = (view: { k: number, x: number, y: number }): void => {
     if (viewKey === undefined) {
       return;
     }
-    writeKeptView(viewKey, zoomedByHandRef.current
+    writeKeptView(viewKey, viewByHandRef.current
       ? { zoom: view.k, centre: { x: view.x, y: view.y }, nodes: nodeSetDigest(graphData.nodes.map((node) => node.id)) }
       : undefined);
   };
@@ -2843,7 +2844,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** On the canvas itself, whose own cursor rule an ancestor's would not override. */
   const pointAt = (event: PointerEvent<HTMLDivElement>): void => {
     const press = pressRef.current;
-    if (press !== null && event.buttons !== 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PAN_THRESHOLD_PX) {
+    if (tool === null && press !== null && event.buttons !== 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PAN_THRESHOLD_PX) {
       viewByHandRef.current = true;
     }
     const container = containerRef.current;
@@ -3454,7 +3455,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return hasLegend && !legendFoldedByPanel;
       case 'escape':
         if (tool !== null) {
-          setTool(null);
+          if (selection !== undefined && focusMemoryRef.current === null && (hasPicked || callerSelection !== null)) {
+            pick(EMPTY_SELECTION);
+          } else {
+            setTool(null);
+          }
           return true;
         }
         if (focusMemoryRef.current !== null) {
