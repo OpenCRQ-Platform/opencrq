@@ -234,3 +234,13 @@ export const roomBeside = (
   }
   return Math.min(edge, ...alongY.filter((panel) => panel.left >= x).map((panel) => panel.left)) - x;
 };
+
+/** How wide a name centred on `x` can run: twice the lesser room it has on either side. */
+export const roomAround = (
+  x: number,
+  y: number,
+  halfHeight: number,
+  leftEdge: number,
+  rightEdge: number,
+  covered: ReadonlyArray<Extent>,
+): number => 2 * Math.min(roomBeside(x, y, halfHeight, 'left', leftEdge, covered), roomBeside(x, y, halfHeight, 'right', rightEdge, covered));

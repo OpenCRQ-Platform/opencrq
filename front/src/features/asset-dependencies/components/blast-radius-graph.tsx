@@ -16,7 +16,7 @@ import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/col
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
-import { boxesOverlap, roomBeside } from '../../../components/shared/column-graph-geometry';
+import { boxesOverlap, roomAround, roomBeside } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   arrowFor,
@@ -72,6 +72,8 @@ const RING_LABEL_CLEARANCE = 60;
  * all the room the layout and the fit give it.
  */
 const SEVERAL_FAILING_LABEL_MAX_PX = 160;
+/** A lone failing asset's name reserves this much in the fit: a longer name would leave no room beside the panels and shrink the whole drawing to a strip. */
+const LONE_FAILING_FIT_PX = 360;
 /** The layout is blind to the zoom, and below the zoom where names stop shrinking they take more of it than they do of the screen. */
 const NAME_ROOM_FACTOR = 1.6;
 
@@ -633,8 +635,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         continue;
       }
       const roomLeft = Math.max(edgeRoom, SHORTEST_NAME_PX / globalScale);
+      const centreRoom = isCentre && view.bounds !== null
+        ? roomAround(x, y + reachOf(node) + LABEL_GAP + textHeight / 2, textHeight / 2, view.bounds.left, view.bounds.right, covered)
+        : Number.POSITIVE_INFINITY;
       const name = emphasised && !cutCentre
-        ? (lifted && !isCentre ? fitLabel(ctx, node.name, roomLeft) : node.name)
+        ? (lifted && !isCentre ? fitLabel(ctx, node.name, roomLeft) : (isCentre && !lifted ? fitLabel(ctx, node.name, Math.max(centreRoom, SHORTEST_NAME_PX / globalScale)) : node.name))
         : fitLabel(ctx, node.name, Math.min(roomLeft, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale));
       const width = ctx.measureText(name).width;
       const box: Box = isCentre
@@ -682,7 +687,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   /** In graph units at the text scale, so never from `reachOf`, which grows as the zoom falls and would shrink the fit again. */
   const fitBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => {
     if (sourceById.has(node.id)) {
-      return { halfWidth: Math.max(CENTRE_HALF_SIZE, sourceBox(node.name, isMulti).halfWidth), halfHeight: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT };
+      const nameHalf = Math.min(sourceBox(node.name, isMulti).halfWidth, LONE_FAILING_FIT_PX / 2 / MIN_TEXT_SCALE);
+      return { halfWidth: Math.max(CENTRE_HALF_SIZE, nameHalf), halfHeight: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT };
     }
     return { halfWidth: HALF_SIZE + LABEL_GAP + LABEL_MAX_PX / MIN_TEXT_SCALE, halfHeight: HALF_SIZE };
   };

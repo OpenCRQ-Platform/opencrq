@@ -8,6 +8,7 @@ import {
   distanceToCurve,
   edgeCurve,
   endTangent,
+  roomAround,
   roomBeside,
   startTangent,
   straightCurve,
@@ -203,5 +204,14 @@ describe('roomBeside', () => {
   it('ignores a panel above or below the name, or on the other side', () => {
     expect(roomBeside(300, 50, 6, 'left', 0, [legend])).toBe(300);
     expect(roomBeside(300, 150, 6, 'right', 1000, [legend])).toBe(700);
+  });
+});
+
+describe('roomAround', () => {
+  const legend = { left: 0, top: 100, right: 80, bottom: 200 };
+
+  it('is twice the room on the nearer side', () => {
+    expect(roomAround(300, 50, 6, 0, 1000, [])).toBe(600);
+    expect(roomAround(300, 150, 6, 0, 1000, [legend])).toBe(440);
   });
 });
