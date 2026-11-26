@@ -7,7 +7,7 @@ import type { ColumnGraphFailure } from '../../../components/shared/column-graph
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { ArrowUpRight, FoldVertical, Link2, Radar, Search, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
+import { FoldVertical, Link2, Radar, Search, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -54,6 +54,8 @@ import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-util
 import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
+import { PrimaryAssetPanel } from './primary-asset-graph-panels';
+import { useOpenAssetActions } from './graph-open-actions';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
@@ -204,6 +206,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [pendingDelete, setPendingDelete] = useState<DependencyGraphEdge | null>(null);
   const [managed, setManaged] = useState<{ kind: AssetPageKind, id: string, name: string } | null>(null);
   const pages = useAssetPages();
+  const openAssetActions = useOpenAssetActions();
   const [declared, setDeclared] = useState<DeclaredDependency | null>(null);
   const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
   /** A dependency just declared, until the graph draws it or is found not to. */
@@ -455,13 +458,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         icon: <Radar className="size-4" />,
         onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id], 'all')),
       },
-      {
-        id: 'open',
-        label: t`Open the asset`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => pages.openAsset(kind, node.id),
-        disabledReason: isCurrent ? t`This page is the asset's own` : undefined,
-      },
+      ...openAssetActions(kind, node.id, isCurrent ? t`This page is the asset's own` : undefined),
       {
         id: 'manage',
         label: t`Manage its dependencies`,
@@ -616,7 +613,23 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             onClose={() => setSelection(null)}
           />
         )}
-        {selectedNode !== null && selectedNode.kind !== 'group' && (
+        {selectedNode?.kind === 'primary' && (
+          <PrimaryAssetPanel
+            assetId={selectedNode.id}
+            drawnLinkIds={new Set((drawn ?? model).links.filter((link) => link.kind === 'primary_dependency').map((link) => link.id))}
+            preview={preview}
+            onSelectNode={(id) => {
+              if ((drawn ?? model).nodes.some((node) => node.id === id)) {
+                setSelection({ kind: 'node', id });
+              }
+            }}
+            onClose={() => {
+              setSelection(null);
+              setDismissedPick(pickKey);
+            }}
+          />
+        )}
+        {selectedNode !== null && selectedNode.kind !== 'group' && selectedNode.kind !== 'primary' && (
           <DependencyGraphPanel
             node={selectedNode}
             opensItsPage={selectedNode.id !== currentAssetId}

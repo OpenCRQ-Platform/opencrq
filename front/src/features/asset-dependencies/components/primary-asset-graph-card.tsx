@@ -4,8 +4,7 @@ import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, Eye, EyeOff, Plus, Radar, Unplug } from 'lucide-react';
+import { Eye, EyeOff, Plus, Radar, Unplug } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
@@ -23,7 +22,6 @@ import { previewedNodeId } from '../../../components/shared/column-graph-selecti
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
 import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-utils';
@@ -38,6 +36,7 @@ import { useAssetPages } from '../hooks/use-asset-pages';
 import { useBlastScenario } from '../use-blast-scenario';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
+import { useOpenAssetActions, useOpenRequirementActions } from './graph-open-actions';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
@@ -348,19 +347,12 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: previewId, onChange: selectNode }
     : undefined;
 
-  const navigate = useNavigate();
-  const { tenantId } = useTenant();
   const pages = useAssetPages();
+  const openAssetActions = useOpenAssetActions();
+  const openRequirementActions = useOpenRequirementActions();
   const nodeActions = (node: PrimaryGraphNode | RequirementGraphNode): Array<ColumnGraphNodeAction> => {
     if ('requirement' in node) {
-      return [{
-        id: 'open',
-        label: t`Open the requirement`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId: node.id } });
-        },
-      }];
+      return openRequirementActions(organizationId, node.id);
     }
     return [
       {
@@ -377,14 +369,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           }
         },
       },
-      {
-        id: 'open',
-        label: t`Open the asset`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId, primaryAssetId: node.id } });
-        },
-      },
+      ...openAssetActions('primary', node.id),
     ];
   };
 
@@ -483,7 +468,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
         {pickedBlock === 'too-many'
           ? t`Select at most five assets`
-          : <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>}
+          : <Trans>Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops.</Trans>}
       </span>
     </div>
   );
@@ -563,13 +548,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fadedIds={fadedIds}
           selection={selection}
           onPick={setPickedIds}
-          onSelect={(next) => {
-            if (layout === 'blast' && next?.kind === 'node' && model.nodes.some((node) => node.id === next.id)) {
-              scenario.show([next.id]);
-            } else {
-              setSelection(next);
-            }
-          }}
+          onSelect={setSelection}
           fitSignal={fitSignal}
           arrangement={arrangement}
           isFullScreen={isFullScreen}
@@ -618,9 +597,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         {selectedNode !== undefined && (
           <PrimaryAssetGraphNodePanel
             node={selectedNode}
-            model={model}
-            allLinks={links ?? []}
-            assetNames={new Map((assets ?? []).map((asset) => [asset.id, asset.name]))}
+            drawnLinkIds={new Set(model.edges.flatMap((edge) => edge.links.map((link) => link.id)))}
+            scope={{ links: links ?? [], assetNames: new Map((assets ?? []).map((asset) => [asset.id, asset.name])) }}
             organizationId={organizationId}
             requirementsAtStake={requirementsLayer ? requirementsAtStake(model, selectedNode.id) : undefined}
             preview={preview}

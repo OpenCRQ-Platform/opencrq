@@ -1,8 +1,8 @@
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, IconButton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, Pencil } from 'lucide-react';
+import { ChevronRight, ExternalLink, Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useState } from 'react';
@@ -143,15 +143,25 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
           )}
       </Section>
       <div className="flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-        <Button asChild priority="primary" className="w-full">
-          <Link
-            to="/$tenantId/{-$organizationId}/requirements/$requirementId"
-            params={{ tenantId, organizationId, requirementId: requirement.id }}
-          >
-            <Trans>Open the requirement</Trans>
-            <ChevronRight className="size-3.5" aria-hidden />
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild priority="primary" className="min-w-0 flex-1">
+            <Link
+              to="/$tenantId/{-$organizationId}/requirements/$requirementId"
+              params={{ tenantId, organizationId, requirementId: requirement.id }}
+            >
+              <Trans>Open the requirement</Trans>
+              <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+          </Button>
+          <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
+            <Link
+              to="/$tenantId/{-$organizationId}/requirements/$requirementId"
+              params={{ tenantId, organizationId, requirementId: requirement.id }}
+              target="_blank"
+              rel="noopener noreferrer"
+            />
+          </IconButton>
+        </div>
         <Button priority="secondary" className="w-full" onClick={() => setIsEditing(true)}>
           <Pencil className="size-3.5" aria-hidden />
           <Trans>Edit</Trans>

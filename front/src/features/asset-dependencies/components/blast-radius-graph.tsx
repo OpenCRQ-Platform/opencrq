@@ -13,7 +13,6 @@ import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RadialLayout, SourceBox } from '../../../components/shared/radial-layout-utils';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
-import { detailsPanelInset } from '../../../components/shared/column-graph-framing';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
@@ -841,7 +840,6 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       fitBox={fitBox}
       overviewBox={overviewBox}
       holdsFrame
-      rightInset={selectedLinkId === null ? 0 : detailsPanelInset}
       paintNode={paintNode}
       paintLink={paintLink}
       paintUnderlay={paintUnderlay}

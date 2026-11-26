@@ -4127,8 +4127,8 @@ msgstr "Choose a primary asset to see the assets this rule links."
 msgid "Choose a strength"
 msgstr "Choose a strength"
 
-msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
-msgstr "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
+msgid "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
+msgstr "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
 
 msgid "Choose at least one loss driver"
 msgstr "Choose at least one loss driver"
@@ -4238,26 +4238,17 @@ msgstr "Clear the technique filter"
 msgid "Clearing {perWeekLabel} / week"
 msgstr "Clearing {perWeekLabel} / week"
 
-msgid "Click for one more level"
-msgstr "Click for one more level"
-
 msgid "Click for the calculation"
 msgstr "Click for the calculation"
 
 msgid "Click for what was tested"
 msgstr "Click for what was tested"
 
-msgid "Click to draw {size}"
-msgstr "Click to draw {size}"
-
 msgid "Click to expand"
 msgstr "Click to expand"
 
 msgid "Click to see the tests and link the technique"
 msgstr "Click to see the tests and link the technique"
-
-msgid "Click to unfold"
-msgstr "Click to unfold"
 
 msgid "Close"
 msgstr "Close"
@@ -5631,6 +5622,15 @@ msgstr "Dormant"
 
 msgid "Dots: which failing assets reach it; a white outline: reached whichever fails"
 msgstr "Dots: which failing assets reach it; a white outline: reached whichever fails"
+
+msgid "Double-click for one more level"
+msgstr "Double-click for one more level"
+
+msgid "Double-click to draw {size}"
+msgstr "Double-click to draw {size}"
+
+msgid "Double-click to unfold"
+msgstr "Double-click to unfold"
 
 msgid "doubtful (20)"
 msgstr "doubtful (20)"
@@ -7441,6 +7441,9 @@ msgstr "In scope"
 
 msgid "In the fleet"
 msgstr "In the fleet"
+
+msgid "In this blast radius"
+msgstr "In this blast radius"
 
 msgid "In-scope controls"
 msgstr "In-scope controls"

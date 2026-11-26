@@ -2,8 +2,6 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
@@ -13,13 +11,14 @@ import type { GraphRequirement, RequirementsGraphNode } from '../requirements-gr
 import type { RequirementCriterion } from '../requirements-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
-import { useTenant } from '../../../providers/tenant-provider';
 import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
+import { useOpenAssetActions, useOpenRequirementActions } from '../../asset-dependencies/components/graph-open-actions';
+import { PrimaryAssetPanel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
 import { BROKEN_INK_PROPERTY, nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
@@ -60,31 +59,15 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const [brokenFaded, setBrokenFaded] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const navigate = useNavigate();
-  const { tenantId } = useTenant();
+  const openAssetActions = useOpenAssetActions();
+  const openRequirementActions = useOpenRequirementActions();
 
   const nodeActions = (node: RequirementsGraphNode): Array<ColumnGraphNodeAction> => {
     if (node.kind === 'requirement') {
-      const requirementId = node.requirement.id;
-      return [{
-        id: 'open',
-        label: t`Open the requirement`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
-        },
-      }];
+      return openRequirementActions(organizationId, node.requirement.id);
     }
     if (node.kind === 'asset') {
-      const primaryAssetId = node.asset.id;
-      return [{
-        id: 'open',
-        label: t`Open the asset`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId, primaryAssetId } });
-        },
-      }];
+      return openAssetActions('primary', node.asset.id);
     }
     return [];
   };
@@ -231,6 +214,19 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />
+        {selected?.kind === 'asset' && (
+          <PrimaryAssetPanel
+            key={selected.asset.id}
+            assetId={selected.asset.id}
+            organizationId={organizationId}
+            preview={preview}
+            onSelectNode={(primaryAssetId) => setSelectedId(assetNodeId(primaryAssetId))}
+            onClose={() => {
+              setSelectedId(null);
+              setDismissedPick(pickKey);
+            }}
+          />
+        )}
         {selected?.kind === 'requirement' && (
           <RequirementPanel
             key={selected.id}
