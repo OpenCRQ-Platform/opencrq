@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Frame } from './column-graph-framing';
-import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 
 const SIZE = { width: 800, height: 400 };
 const OPTIONS = { padding: 10, minZoom: 0.1, maxZoom: 2, boxScale: (zoom: number) => zoom };
@@ -74,36 +74,6 @@ describe('frameBoxes', () => {
 
   it('frames nothing without a box', () => {
     expect(frameBoxes([], SIZE, [], OPTIONS)).toBeNull();
-  });
-});
-
-describe('anyPointOutOfSight', () => {
-  const margin = 20;
-
-  it('sees nothing out of sight when every point is on the canvas and under no panel', () => {
-    expect(anyPointOutOfSight([{ x: 100, y: 100 }, { x: 700, y: 300 }], SIZE, [], margin)).toBe(false);
-  });
-
-  it.each([
-    ['left of the canvas', { x: -5, y: 100 }],
-    ['right of the canvas', { x: 805, y: 100 }],
-    ['above the canvas', { x: 100, y: -5 }],
-    ['below the canvas', { x: 100, y: 405 }],
-    ['inside the margin, where a name would be cut', { x: 10, y: 100 }],
-  ])('sees a point %s', (_where, point) => {
-    expect(anyPointOutOfSight([{ x: 400, y: 200 }, point], SIZE, [], margin)).toBe(true);
-  });
-
-  it('sees a point under a panel, on its edge included', () => {
-    const rail = { left: 700, top: 50, right: 780, bottom: 250 };
-
-    expect(anyPointOutOfSight([{ x: 740, y: 100 }], SIZE, [rail], margin)).toBe(true);
-    expect(anyPointOutOfSight([{ x: 700, y: 50 }], SIZE, [rail], margin)).toBe(true);
-    expect(anyPointOutOfSight([{ x: 699, y: 100 }], SIZE, [rail], margin)).toBe(false);
-  });
-
-  it('sees nothing out of sight with no point', () => {
-    expect(anyPointOutOfSight([], SIZE, [], margin)).toBe(false);
   });
 });
 

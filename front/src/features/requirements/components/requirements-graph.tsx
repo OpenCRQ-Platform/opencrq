@@ -1,3 +1,4 @@
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
@@ -155,6 +156,8 @@ interface RequirementsGraphProps {
   model: RequirementsGraphModel,
   selectedId: string | null,
   onSelect: (nodeId: string | null) => void,
+  /** Called with the nodes picked, in the order picked, whenever they change. */
+  onPick?: (nodeIds: ReadonlyArray<string>) => void,
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
@@ -166,12 +169,14 @@ interface RequirementsGraphProps {
   fadedIds?: ReadonlySet<string>,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  status?: ColumnGraphStatus,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   model,
   selectedId,
   onSelect,
+  onPick,
   fitSignal,
   arrangement,
   isFullScreen,
@@ -181,6 +186,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   fadedIds,
   imageCaption,
   toolbar,
+  status,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -418,6 +424,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       selection={{
         current: selectedId === null ? null : { kind: 'node', id: selectedId },
         labels: elementGraphSelectionLabels(),
+        onPick,
         nodeType: (node) => {
           if (node.kind === 'requirement') {
             return { id: 'requirement', label: t`Requirement` };
@@ -433,6 +440,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       fadedIds={fadedIds}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      status={status}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (
         <li key={node.id}>

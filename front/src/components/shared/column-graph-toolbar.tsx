@@ -8,7 +8,7 @@ import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphLegendContent } from './column-graph-legend';
 import type { ToolbarGroupId } from './column-graph-toolbar-utils';
 import { ColumnGraphFiltersMenu } from './column-graph-filters';
-import { shortcutKeys } from './column-graph-keyboard';
+import { shortcutAria, shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
 import { GRAPH_TOOLBAR_HEIGHT, planFocusChip, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
@@ -136,7 +136,7 @@ const SubMenuEntry = ({ entry, entries }: { entry: ToolbarMenuEntry, entries: Re
   );
 };
 
-const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
+export const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
   <>
     {entries.map((entry) => (
       <Fragment key={entry.id}>
@@ -147,6 +147,7 @@ const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }):
               startIcon={entry.icon}
               disabled={entry.disabledReason !== undefined}
               onSelect={entry.onSelect}
+              aria-keyshortcuts={entry.shortcut === undefined ? undefined : shortcutAria(entry.shortcut)}
               endIcon={entry.shortcut === undefined
                 ? (entry.count === undefined ? undefined : <span className="text-default-secondary">{entry.count}</span>)
                 : <KeyCaps keys={shortcutKeys(entry.shortcut)} />}
@@ -217,6 +218,7 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
                     selected={action.pressed === true}
                     disabled={action.disabledReason !== undefined}
                     onSelect={action.onSelect}
+                    aria-keyshortcuts={action.shortcut === undefined ? undefined : shortcutAria(action.shortcut)}
                     endIcon={action.shortcut === undefined ? undefined : <KeyCaps keys={shortcutKeys(action.shortcut)} />}
                   >
                     {action.label}
@@ -254,6 +256,8 @@ interface ColumnGraphToolbarProps {
    * and the callback the field reports through whether it holds focus or text, which keeps it a field.
    */
   searchSlot?: (collapsed: boolean, onEngagedChange: (engaged: boolean) => void) => ReactNode,
+  /** Draws a 2 px indeterminate bar along the top edge: the data under the drawing is being read again. */
+  refreshing?: boolean,
   rootRef: RefObject<HTMLDivElement | null>,
   onPointerEnter: () => void,
   onPointerLeave: () => void,
@@ -264,7 +268,7 @@ interface ColumnGraphToolbarProps {
  * then the actions by group, the slots and a "More actions" menu for what does not fit. One tab
  * stop, the arrows moving between its controls.
  */
-export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: givenCounters, filters, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: givenCounters, filters, searchSlot, refreshing, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
   const counters = givenCounters ?? [];
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -337,6 +341,11 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
+      {refreshing === true && (
+        <div role="progressbar" aria-label={t`Updating the graph`} className="pointer-events-none absolute inset-x-0 -top-px h-0.5 overflow-hidden">
+          <span className="graph-progress-bar block h-full" />
+        </div>
+      )}
       {hasChip && rowWidth > 0 && (
         <TooltipHintProvider>
           <div inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex">

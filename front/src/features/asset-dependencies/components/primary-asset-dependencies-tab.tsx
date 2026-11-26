@@ -61,11 +61,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 
   // The list below runs its own query, and these cost a walk per level.
-  const { data, isError } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
+  const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
     { primaryAssetId, depth },
     { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
   ));
-  const { data: primaryLinkGraph, isError: isPrimaryLinkGraphError } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinkGraph.queryOptions(
+  const { data: primaryLinkGraph, isError: isPrimaryLinkGraphError, isPlaceholderData: isPrimaryLinkGraphPlaceholder, refetch: refetchPrimaryLinkGraph } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinkGraph.queryOptions(
     { primaryAssetId, depth },
     { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
   ));
@@ -167,21 +167,19 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           toolbar={toolbar}
         />
       )}
-      {view === 'graph' && drawsChain && (isError || isPrimaryLinkGraphError) && (
-        <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <GapIcon name="server-off" size={24} className="text-muted-foreground" />
-          <div className="text-center">
-            <Text as="p" variant="title-sm" className="font-medium">
-              <Trans>Failed to load the dependency graph</Trans>
-            </Text>
-            <Text variant="content-compact" className="text-muted-foreground">
-              <Trans>An error occurred while computing the dependency chain. Please try again.</Trans>
-            </Text>
-          </div>
-        </Paper>
-      )}
-      {view === 'graph' && drawsChain && !isError && !isPrimaryLinkGraphError && (
+      {view === 'graph' && drawsChain && (
         <DependencyGraphCard
+          isRefreshing={isPlaceholderData || isPrimaryLinkGraphPlaceholder}
+          failure={isError || isPrimaryLinkGraphError
+            ? {
+              title: t`Failed to load the dependency graph`,
+              description: t`An error occurred while computing the dependency chain. Please try again.`,
+              onRetry: () => {
+                void refetch();
+                void refetchPrimaryLinkGraph();
+              },
+            }
+            : undefined}
           layout={layout === 'layered' ? 'layered' : 'free'}
           grouping={grouping}
           model={model}

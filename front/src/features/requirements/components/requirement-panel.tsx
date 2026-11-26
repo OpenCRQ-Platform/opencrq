@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useState } from 'react';
 import type { BreakingScenario, GraphRequirement } from '../requirements-graph-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -32,6 +33,8 @@ export interface RequirementPanelProps {
   organizationId: string,
   /** Left out, the primary asset targets are plain text. */
   onSelectPrimaryAsset?: (primaryAssetId: string) => void,
+  /** Over several selected nodes, which one this panel shows. */
+  preview?: SelectionPreviewProps,
   onClose: () => void,
 }
 
@@ -42,6 +45,7 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
   primaryAssets,
   organizationId,
   onSelectPrimaryAsset,
+  preview,
   onClose,
 }) => {
   const { tenantId } = useTenant();
@@ -54,7 +58,7 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
   };
 
   return (
-    <Panel label={t`Selected requirement`}>
+    <Panel label={t`Selected requirement`} preview={preview}>
       <div className="flex items-start gap-2 p-3.5">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="txt-sub-content text-default-secondary"><Trans>Requirement</Trans></span>

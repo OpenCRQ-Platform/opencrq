@@ -34,7 +34,7 @@ import { useGraphArrangement } from '../use-graph-arrangement';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-image-caption';
-import { BlastRadiusGraph, sourceBox } from './blast-radius-graph';
+import { BlastRadiusGraph, sourceRoom } from './blast-radius-graph';
 import { BlastScenarioLine } from './blast-scenario-line';
 import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
@@ -268,7 +268,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     SPACING.minArc,
     SPACING.maxRingGap,
     levels,
-    new Map(chosen.map((source) => [source.id, sourceBox(source.name)])),
+    new Map(chosen.map((source) => [source.id, sourceRoom(source.name, chosen.length > 1)])),
   );
   const requirementEnds: Array<RequirementEnd> = atStake.map((entry) => ({
     id: requirementSlotId(entry.node.id),
@@ -490,6 +490,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         <div ref={areaRef} className="relative flex min-w-0 flex-col">
           <BlastScenarioLine
             isOverCanvas
+            onResize={() => setFitSignal((signal) => signal + 1)}
             headline={headline}
             details={details}
             chips={chosen.map((source) => ({ id: source.id, name: source.name, color: sourceColorOf(source.id) }))}

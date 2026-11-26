@@ -291,7 +291,7 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
     <aside
       {...columnGraphPanel}
       aria-label={mutual ? t`Selected links` : t`Selected link`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[400px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
     >
       {edge.links.map((link, index) => (
         <div key={link.id} className="flex flex-col" style={index > 0 ? { borderTop: SECTION_RULE } : undefined}>

@@ -167,20 +167,6 @@ export const boxesClearAt = (
 };
 
 /**
- * Whether any of the points, in canvas pixels, lies outside the canvas kept `margin` from its edges
- * or under a panel laid over it, which is to say out of the reader's sight.
- */
-export const anyPointOutOfSight = (
-  points: ReadonlyArray<{ x: number, y: number }>,
-  size: { width: number, height: number },
-  panels: ReadonlyArray<ScreenRect>,
-  margin: number,
-): boolean => points.some((point) => {
-  const outside = point.x < margin || point.x > size.width - margin || point.y < margin || point.y > size.height - margin;
-  return outside || panels.some((panel) => point.x >= panel.left && point.x <= panel.right && point.y >= panel.top && point.y <= panel.bottom);
-});
-
-/**
  * Identifies the set of nodes a drawing holds, whatever their order, so a view kept for one drawing
  * is not restored on another: a zoom made for a part of a graph crops the whole of it.
  */

@@ -50,16 +50,19 @@ export const radialSpacing = (nodeRadius: number): RadialSpacing => {
   };
 };
 
+/** Several centres sit on an ellipse this much wider than tall: names run sideways, so they clear each other along it. */
+export const SOURCE_ASPECT = 3;
+
 const sourceBoxesOverlap = (first: { x: number, y: number, box: SourceBox }, second: { x: number, y: number, box: SourceBox }): boolean =>
   Math.abs(first.x - second.x) < first.box.halfWidth + second.box.halfWidth + SOURCE_MARGIN
   && first.y - first.box.above < second.y + second.box.below + SOURCE_MARGIN
   && second.y - second.box.above < first.y + first.box.below + SOURCE_MARGIN;
 
-/** The least radius, from `least`, at which centres at `angles` keep their boxes apart. */
-export const sourceRingRadius = (angles: ReadonlyArray<number>, boxes: ReadonlyArray<SourceBox>, least: number): number => {
+/** The least horizontal radius, from `least`, at which centres at `angles` on an ellipse `aspect` times wider than tall keep their boxes apart. */
+export const sourceRingRadius = (angles: ReadonlyArray<number>, boxes: ReadonlyArray<SourceBox>, least: number, aspect = 1): number => {
   let radius = Math.max(1, least);
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    const placed = angles.map((angle, index) => ({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, box: boxes[index] }));
+    const placed = angles.map((angle, index) => ({ x: Math.cos(angle) * radius, y: (Math.sin(angle) * radius) / aspect, box: boxes[index] }));
     if (!placed.some((first, index) => placed.slice(index + 1).some((second) => sourceBoxesOverlap(first, second)))) {
       return radius;
     }
@@ -68,12 +71,19 @@ export const sourceRingRadius = (angles: ReadonlyArray<number>, boxes: ReadonlyA
   return radius;
 };
 
+/** The circumference of an ellipse of horizontal radius 1 and vertical radius `1 / aspect` (Ramanujan). */
+const ellipseCircumference = (aspect: number): number => {
+  const minor = 1 / aspect;
+  return Math.PI * (3 * (1 + minor) - Math.sqrt((3 + minor) * (1 + 3 * minor)));
+};
+
 /**
- * The radius at which centres on a ring sit side by side along its circumference, each given the
- * width of the widest name and a margin: the ring is never tighter than the names laid end to end.
+ * The horizontal radius at which centres on an ellipse `aspect` times wider than tall sit side by
+ * side along its circumference, each given the width of the widest name and a margin: the ring is
+ * never tighter than the names laid end to end.
  */
-export const namesRingRadius = (boxes: ReadonlyArray<SourceBox>): number =>
-  boxes.length < 2 ? 0 : (boxes.length * (Math.max(...boxes.map((box) => box.halfWidth)) * 2 + NAME_MARGIN)) / (Math.PI * 2);
+export const namesRingRadius = (boxes: ReadonlyArray<SourceBox>, aspect = 1): number =>
+  boxes.length < 2 ? 0 : (boxes.length * (Math.max(...boxes.map((box) => box.halfWidth)) * 2 + NAME_MARGIN)) / ellipseCircumference(aspect);
 
 /**
  * Each entry on the ring of its distance, in a sector of its parent's proportional to the nodes
@@ -84,7 +94,8 @@ export const namesRingRadius = (boxes: ReadonlyArray<SourceBox>): number =>
  * it a large radius would fit the canvas only at a zoom where nothing reads, and a name too crowded to
  * paint is left to the hover and the list. The first ring alone may reach twice `maxRingGap`, since
  * nodes crowded there are pushed in onto the centre. Entries on ring 0 are several centres, which sit
- * on a ring of their own around `rootId`, wide enough for `boxes` to keep apart.
+ * on an ellipse of their own around `rootId`, `SOURCE_ASPECT` times wider than tall and wide enough
+ * for `boxes` to keep apart; the rings outside it clear it.
  */
 export const radialRings = (
   rootId: string,
@@ -136,26 +147,62 @@ export const radialRings = (
   const firstRing = Math.min(Math.max(ringSpacing, needs[1] ?? 0), cap * 2);
   const sources = [...angles].filter(([, entry]) => entry.ring === 0);
   const sourceBoxes = sources.map(([id]) => boxes.get(id) ?? { halfWidth: minArc / 2, above: minArc / 2, below: minArc / 2 });
+  const aspect = sources.length > 1 ? SOURCE_ASPECT : 1;
   const inner = sources.length > 1
-    ? Math.max(sourceRingRadius(sources.map(([, entry]) => entry.angle), sourceBoxes, ringGap / 2), namesRingRadius(sourceBoxes))
+    ? Math.max(sourceRingRadius(sources.map(([, entry]) => entry.angle), sourceBoxes, ringGap / 2, aspect), namesRingRadius(sourceBoxes, aspect))
     : 0;
   const sourceReach = Math.max(0, ...sources.map(([id]) => boxes.get(id)?.below ?? 0));
-  const radii = Array.from({ length: rings + 1 }, (_, ring) => (ring === 0 ? inner : inner + sourceReach + firstRing + (ring - 1) * ringSpacing));
+  const innerExtent = Math.max(0, ...sources.map(([, entry]) => Math.hypot(Math.cos(entry.angle) * inner, (Math.sin(entry.angle) * inner) / aspect)));
+  const radii = Array.from({ length: rings + 1 }, (_, ring) => (ring === 0 ? inner : innerExtent + sourceReach + firstRing + (ring - 1) * ringSpacing));
   const placements = new Map<string, RadialPlacement>([[rootId, { x: 0, y: 0, angle: 0, ring: 0 }]]);
   for (const [id, { angle, ring }] of angles) {
-    placements.set(id, { x: Math.cos(angle) * radii[ring], y: Math.sin(angle) * radii[ring], angle, ring });
+    placements.set(id, { x: Math.cos(angle) * radii[ring], y: (Math.sin(angle) * radii[ring]) / (ring === 0 ? aspect : 1), angle, ring });
   }
   return { placements, radii };
 };
 
+export interface PointBounds {
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+}
+
+/** The smallest rectangle holding every point, or `null` for none. */
+export const boundsOf = (points: ReadonlyArray<{ x: number, y: number }>): PointBounds | null =>
+  points.length === 0
+    ? null
+    : {
+      minX: Math.min(...points.map((point) => point.x)),
+      maxX: Math.max(...points.map((point) => point.x)),
+      minY: Math.min(...points.map((point) => point.y)),
+      maxY: Math.max(...points.map((point) => point.y)),
+    };
+
 /**
  * The angle, among `candidates` spread clockwise from the top, of the first point of the circle of
- * `radius` at least `clearance` from every point, or of the one furthest from them when none is.
+ * `radius` at least `clearance` from every point, or of the one furthest from them when none is. With
+ * `within`, only a point inside it is a candidate, so a label never lands outside the drawing; when
+ * no point of the circle is inside, every point is.
  */
-export const freestAngle = (radius: number, points: ReadonlyArray<{ x: number, y: number }>, candidates: number, clearance: number): number => {
+export const freestAngle = (
+  radius: number,
+  points: ReadonlyArray<{ x: number, y: number }>,
+  candidates: number,
+  clearance: number,
+  within?: PointBounds | null,
+): number => {
+  const angleAt = (index: number): number => -Math.PI / 2 + (index * Math.PI * 2) / candidates;
+  const isInside = (angle: number): boolean => {
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    return within === undefined || within === null || (x >= within.minX && x <= within.maxX && y >= within.minY && y <= within.maxY);
+  };
+  const indices = Array.from({ length: candidates }, (_, index) => index);
+  const inside = indices.filter((index) => isInside(angleAt(index)));
   let best = { angle: -Math.PI / 2, room: -1 };
-  for (let index = 0; index < candidates; index += 1) {
-    const angle = -Math.PI / 2 + (index * Math.PI * 2) / candidates;
+  for (const index of inside.length > 0 ? inside : indices) {
+    const angle = angleAt(index);
     const x = Math.cos(angle) * radius;
     const y = Math.sin(angle) * radius;
     const room = Math.min(Number.POSITIVE_INFINITY, ...points.map((point) => Math.hypot(point.x - x, point.y - y)));

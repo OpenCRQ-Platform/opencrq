@@ -10,6 +10,7 @@ import type { ColumnGraphNodeAction } from '../../../components/shared/column-gr
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
@@ -17,9 +18,10 @@ import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
+import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
-import { BROKEN_INK_PROPERTY, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
+import { BROKEN_INK_PROPERTY, nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -44,7 +46,11 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 }) => {
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ownSelectedId, setSelectedId] = useState<string | null>(null);
+  const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
+  const [dismissedPick, setDismissedPick] = useState('');
+  const pickKey = pickedIds.join('\n');
+  const selectedId = pickedIds.length > 1 && dismissedPick === pickKey ? null : previewedNodeId(pickedIds, ownSelectedId);
   const [brokenFaded, setBrokenFaded] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -77,8 +83,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     return [];
   };
 
-  const { data: assets } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
-  const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
+  const { data: assets, isError: isAssetsError, refetch: refetchAssets } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
+  const { data: broken, isError: isBrokenError, refetch: refetchBroken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -95,6 +101,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   }, [isFullScreen]);
 
   const isLoaded = requirements !== undefined && assets !== undefined && broken !== undefined;
+  const hasFailed = !isLoaded && (isAssetsError || isBrokenError);
+  const isFramed = isLoaded || hasFailed;
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   // Measured rather than summed. The resize this causes measures again,
@@ -102,7 +110,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   useEffect(() => {
     const area = graphAreaRef.current;
     const card = area?.parentElement;
-    if (!isLoaded || isFullScreen || area === null || card === null || card === undefined) {
+    if (!isFramed || isFullScreen || area === null || card === null || card === undefined) {
       return;
     }
     const fit = (): void => {
@@ -117,13 +125,20 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
       observer.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [isLoaded, isFullScreen]);
+  }, [isFramed, isFullScreen]);
 
   const searched = requirements ?? [];
   const counts = criterionCounts(searched);
   const hidden = new Set(hiddenCriteria);
   const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []));
   const selected = model.nodes.find((node) => node.id === selectedId);
+  const nameOfPicked = (id: string): string => {
+    const node = model.nodes.find((candidate) => candidate.id === id);
+    return node === undefined ? '' : nodeName(node);
+  };
+  const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && selected !== undefined
+    ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: selected.id, onChange: setSelectedId }
+    : undefined;
   const brokenCount = model.nodes.filter(isBroken).length;
   const fadedIds = brokenFaded ? brokenFadedIds(model) : undefined;
 
@@ -162,21 +177,10 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   };
 
   const body = (() => {
-    if (!isLoaded) {
+    if (!isFramed) {
       return (
         <div className="flex items-center justify-center" style={{ minHeight: GRAPH_HEIGHT }}>
           <Spinner />
-        </div>
-      );
-    }
-    if (model.nodes.length === 0) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-2 p-10 text-center" style={{ minHeight: GRAPH_HEIGHT }}>
-          <p className="text-default-secondary">
-            {searched.length === 0
-              ? <Trans>No requirement matches the search.</Trans>
-              : <Trans>No requirement protects the criteria shown.</Trans>}
-          </p>
         </div>
       );
     }
@@ -186,6 +190,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           model={model}
           selectedId={selected === undefined ? null : selected.id}
           onSelect={setSelectedId}
+          onPick={setPickedIds}
           fitSignal={fitSignal}
           arrangement={arrangement}
           isFullScreen={isFullScreen}
@@ -197,6 +202,25 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           nodeActions={nodeActions}
           fadedIds={fadedIds}
           toolbar={{ legend, filters }}
+          status={{
+            emptyState: (
+              <p className="text-default-secondary">
+                {searched.length === 0
+                  ? <Trans>No requirement matches the search.</Trans>
+                  : <Trans>No requirement protects the criteria shown.</Trans>}
+              </p>
+            ),
+            failure: hasFailed
+              ? {
+                title: t`Failed to load the requirements graph`,
+                description: t`An error occurred while reading the primary assets and the broken requirements. Please try again.`,
+                onRetry: () => {
+                  void refetchAssets();
+                  void refetchBroken();
+                },
+              }
+              : undefined,
+          }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />
         {selected?.kind === 'requirement' && (
@@ -207,7 +231,11 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             primaryAssets={assets ?? []}
             organizationId={organizationId}
             onSelectPrimaryAsset={(primaryAssetId) => setSelectedId(assetNodeId(primaryAssetId))}
-            onClose={() => setSelectedId(null)}
+            preview={preview}
+            onClose={() => {
+              setSelectedId(null);
+              setDismissedPick(pickKey);
+            }}
           />
         )}
       </div>

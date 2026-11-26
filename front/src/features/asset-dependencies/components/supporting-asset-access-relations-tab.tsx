@@ -1,9 +1,10 @@
 import { Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { AssetRelationEntry } from '../../supporting-assets/components/asset-relations-card';
 import { SectionCard } from '../../../components/shared';
@@ -33,9 +34,9 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
   const { view, setView } = usePersistedView<'graph' | 'list'>('supporting-asset-access-relations', 'graph', ['graph', 'list']);
   const [depth, setDepth] = useState(DEFAULT_DEPTH);
 
-  const { data, isError } = useQuery(trpc.supportingAssets.getSupportingAssetRelationGraph.queryOptions(
+  const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.supportingAssets.getSupportingAssetRelationGraph.queryOptions(
     { supportingAssetId, depth },
-    { enabled: view === 'graph' },
+    { enabled: view === 'graph', placeholderData: keepPreviousData },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
@@ -72,22 +73,17 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
             <AssetRelationsCard relations={relations} />
           </SectionCard>
         ))}
-      {view === 'graph' && isError && (
-        <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <GapIcon name="server-off" size={24} className="text-muted-foreground" />
-          <div className="text-center">
-            <Text as="p" variant="title-sm" className="font-medium">
-              <Trans>Failed to load the access relations</Trans>
-            </Text>
-            <Text variant="content-compact" className="text-muted-foreground">
-              <Trans>An error occurred while reading the access relations. Please try again.</Trans>
-            </Text>
-          </div>
-        </Paper>
-      )}
-      {view === 'graph' && !isError && (
+      {view === 'graph' && (
         <DependencyGraphCard
           model={model}
+          isRefreshing={isPlaceholderData}
+          failure={isError
+            ? {
+              title: t`Failed to load the access relations`,
+              description: t`An error occurred while reading the access relations. Please try again.`,
+              onRetry: () => void refetch(),
+            }
+            : undefined}
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={supportingAssetId}

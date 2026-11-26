@@ -1,3 +1,4 @@
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
@@ -14,7 +15,7 @@ import type { RadialLayout, SourceBox } from '../../../components/shared/radial-
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
-import { freestAngle } from '../../../components/shared/radial-layout-utils';
+import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
 import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -45,7 +46,7 @@ const HALF_SIZE = 17;
 const CENTRE_HALF_SIZE = 26;
 const CORNER = 7;
 const LABEL_GAP = 7;
-/** Screen pixels: a name longer is cut, its whole shown on hover and in the list, except a failing asset's. */
+/** Screen pixels: a name longer is cut, its whole shown on hover and in the list, except a lone failing asset's. */
 const LABEL_MAX_PX = 200;
 const LOWEST_ZOOM = 0.04;
 /** What the zoom controls cover on the left of the canvas, which the fit keeps the drawing clear of. */
@@ -63,12 +64,29 @@ const LINK_END_GAP = 4;
 /** Graph units between a ring's label and the nearest node: half the label and a node with its name's start. */
 const RING_LABEL_CLEARANCE = 60;
 
-/** What a failing asset's node and its name under it cover at the zoom the graph opens at, for the layout to keep sources apart. */
-export const sourceBox = (name: string): SourceBox => ({
-  halfWidth: Math.max(CENTRE_HALF_SIZE, (name.length * AVERAGE_GLYPH_PX) / 2),
-  above: CENTRE_HALF_SIZE,
-  below: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT,
-});
+/**
+ * Several failing assets share the canvas, so each name is cut at this width on screen, which is also
+ * all the room the layout and the fit give it.
+ */
+const SEVERAL_FAILING_LABEL_MAX_PX = 160;
+/** The layout is blind to the zoom, and below the zoom where names stop shrinking they take more of it than they do of the screen. */
+const NAME_ROOM_FACTOR = 1.6;
+
+/** What a failing asset's node and its name under it cover, for the fit; `several` failing assets share the canvas. The fit scales half widths by the text scale, so a name is given in units of it. */
+export const sourceBox = (name: string, several = false): SourceBox => {
+  const nameWidth = name.length * AVERAGE_GLYPH_PX;
+  return {
+    halfWidth: Math.max(CENTRE_HALF_SIZE, (several ? Math.min(nameWidth, SEVERAL_FAILING_LABEL_MAX_PX) : nameWidth) / 2 / MIN_TEXT_SCALE),
+    above: CENTRE_HALF_SIZE,
+    below: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT,
+  };
+};
+
+/** `sourceBox` as the layout keeps sources apart by. */
+export const sourceRoom = (name: string, several: boolean): SourceBox => {
+  const box = sourceBox(name, several);
+  return { ...box, halfWidth: box.halfWidth * NAME_ROOM_FACTOR };
+};
 
 /** Ink and width by the strength of the link a hit is reached by; a direct support link has none. */
 export const LINK_STYLE: Record<PrimaryToPrimaryLinkStrength | 'direct', { width: number, alpha: number }> = {
@@ -157,6 +175,7 @@ interface BlastRadiusGraphProps {
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  status?: ColumnGraphStatus,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -203,6 +222,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   imageCaption,
   toolbar,
   onFocusBlastRadius,
+  status,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -248,6 +268,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         pinnedX: placement?.x ?? 0,
         pinnedY: placement?.y ?? 0,
         ringRadius: layout.radii[placement?.ring ?? 0] ?? 0,
+        isFixed: true,
         name: names.get(hit.assetId) ?? '',
         overallLevel: levels.get(hit.assetId) ?? null,
         hit,
@@ -257,7 +278,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   for (const end of requirementEnds) {
     const placement = layout.placements.get(end.id);
     nodes.push({
-      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, ringRadius: layout.radii[placement?.ring ?? 0] ?? 0, name: end.name, overallLevel: null,
+      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, ringRadius: layout.radii[placement?.ring ?? 0] ?? 0, isFixed: true, name: end.name, overallLevel: null,
       hit: null, requirement: { broken: end.broken },
     });
   }
@@ -273,7 +294,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   ].join('|');
   const ringLabels = layout.radii.map((_, ring) => plural(ring, { one: '# link', other: '# links' }));
   const placedPoints = [...layout.placements.values()];
-  const ringLabelAngles = layout.radii.map((radius) => freestAngle(radius, placedPoints, RING_LABEL_CANDIDATES, RING_LABEL_CLEARANCE));
+  const ringLabelAngles = layout.radii.map((radius) => freestAngle(radius, placedPoints, RING_LABEL_CANDIDATES, RING_LABEL_CLEARANCE, boundsOf(placedPoints)));
 
   /** The zoom the last frame was painted at, which the hit test reads for nodes drawn larger than their graph size. */
   const scaleRef = useRef(1);
@@ -567,7 +588,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   /**
-   * Names beside their node, on the side facing away from the centre, a failing asset's under it and written in full, claimed in order and each left
+   * Names beside their node, on the side facing away from the centre, a failing asset's under it and written in full unless several fail, claimed in order and each left
    * out where it would cover a name already painted or a node: the focus first, then ring by ring,
    * the strongest first. A name left out comes back on hover, on zoom, and stands in the list.
    */
@@ -594,11 +615,13 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const x = node.x ?? 0;
       const y = node.y ?? 0;
       const isCentre = sourceById.has(node.id);
-      const emphasised = isCentre || node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
+      const lifted = node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
+      const emphasised = isCentre || lifted;
       const unit = captionUnit(globalScale, emphasised);
       ctx.font = canvasFont(emphasised ? '600' : '500', LABEL_TEXT * unit);
       const textHeight = LABEL_TEXT * unit;
-      const name = emphasised ? node.name : fitLabel(ctx, node.name, LABEL_MAX_PX / globalScale);
+      const cutCentre = isCentre && isMulti && !lifted;
+      const name = emphasised && !cutCentre ? node.name : fitLabel(ctx, node.name, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale);
       const width = ctx.measureText(name).width;
       const rightward = (node.x ?? 0) >= 0;
       const box: Box = isCentre
@@ -609,7 +632,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
           halfWidth: width / 2,
           halfHeight: textHeight / 2,
         };
-      const clear = emphasised || (!painted.some((other) => boxesOverlap(other, box)) && !obstacles.some((other) => boxesOverlap(other, box)));
+      const clear = lifted || (isCentre && !isMulti)
+        || (!painted.some((other) => boxesOverlap(other, box)) && (isCentre || !obstacles.some((other) => boxesOverlap(other, box))));
       if (!clear) {
         continue;
       }
@@ -645,7 +669,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   const fitBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => {
     const reach = reachOf(node);
     return sourceById.has(node.id)
-      ? { halfWidth: Math.max(reach, sourceBox(node.name).halfWidth), halfHeight: reach + LABEL_GAP + LABEL_TEXT }
+      ? { halfWidth: Math.max(reach, sourceBox(node.name, isMulti).halfWidth), halfHeight: reach + LABEL_GAP + LABEL_TEXT }
       : { halfWidth: reach + LABEL_GAP + LABEL_MAX_PX / MIN_TEXT_SCALE, halfHeight: reach };
   };
 
@@ -803,6 +827,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       accessibleLabel={t`Blast radius of ${sourceNames}`}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      status={status}
       onFocusBlastRadius={onFocusBlastRadius}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>

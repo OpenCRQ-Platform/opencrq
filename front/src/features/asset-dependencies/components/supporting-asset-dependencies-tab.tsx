@@ -65,7 +65,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const [blastScope] = [...directByScope].sort((first, second) => second[1].length - first[1].length);
   const [manageOpen, setManageOpen] = useState(false);
 
-  const { data, isError } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
+  const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
     { supportingAssetId, depth },
     // The two tables run their own queries, and this one costs a walk per level on each side.
     { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
@@ -138,21 +138,16 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           toolbar={toolbar}
         />
       )}
-      {view === 'graph' && drawsChain && isError && (
-        <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <GapIcon name="server-off" size={24} className="text-muted-foreground" />
-          <div className="text-center">
-            <Text as="p" variant="title-sm" className="font-medium">
-              <Trans>Failed to load the dependency graph</Trans>
-            </Text>
-            <Text variant="content-compact" className="text-muted-foreground">
-              <Trans>An error occurred while computing the dependency chain. Please try again.</Trans>
-            </Text>
-          </div>
-        </Paper>
-      )}
-      {view === 'graph' && drawsChain && !isError && (
+      {view === 'graph' && drawsChain && (
         <DependencyGraphCard
+          isRefreshing={isPlaceholderData}
+          failure={isError
+            ? {
+              title: t`Failed to load the dependency graph`,
+              description: t`An error occurred while computing the dependency chain. Please try again.`,
+              onRetry: () => void refetch(),
+            }
+            : undefined}
           layout={layout === 'layered' ? 'layered' : 'free'}
           model={model}
           depth={depth}

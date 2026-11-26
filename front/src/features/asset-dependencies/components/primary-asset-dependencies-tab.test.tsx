@@ -15,7 +15,7 @@ vi.mock('../../../hooks', () => ({
 }));
 
 vi.mock('./dependency-graph-card', () => ({
-  DependencyGraphCard: () => <div data-testid="graph-card" />,
+  DependencyGraphCard: ({ failure }: { failure?: { title: string } }) => <div data-testid="graph-card">{failure?.title}</div>,
 }));
 
 vi.mock('./downstream-impact-card', () => ({
@@ -53,18 +53,18 @@ const renderWith = (answer: typeof FAILED | typeof NEVER, primaryLinksAnswer: ty
 };
 
 describe('PrimaryAssetDependenciesTab', () => {
-  it('should say the graph failed to load instead of leaving the card loading', async () => {
+  it('should hand the card its failure instead of leaving it loading', async () => {
     renderWith(FAILED);
 
     expect(await screen.findByText('Failed to load the dependency graph')).toBeTruthy();
-    expect(screen.queryByTestId('graph-card')).toBeNull();
+    expect(screen.getByTestId('graph-card')).toBeTruthy();
   });
 
-  it('should say the graph failed to load when the links between primary assets do', async () => {
+  it('should hand the card its failure when the links between primary assets fail', async () => {
     renderWith(NEVER, FAILED);
 
     expect(await screen.findByText('Failed to load the dependency graph')).toBeTruthy();
-    expect(screen.queryByTestId('graph-card')).toBeNull();
+    expect(screen.getByTestId('graph-card')).toBeTruthy();
   });
 
   it('should hand a pending graph to the card, which shows it loading', () => {

@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { useEffect, useRef } from 'react';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { splitFailingChips } from '../blast-scenario-utils';
 
@@ -26,6 +27,8 @@ interface BlastScenarioLineProps {
   backLabel?: string,
   /** Laid over the top of the canvas, which the framing keeps the drawing clear of; else in the flow. */
   isOverCanvas: boolean,
+  /** Called when the line changes size over the canvas, which leaves the framing clear of the wrong room. */
+  onResize?: () => void,
 }
 
 const removeLabel = (name: string): string => t`Remove ${name} from the failing assets`;
@@ -40,12 +43,35 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
   onClearAll,
   backLabel,
   isOverCanvas,
+  onResize,
 }) => {
   const { shown, more } = splitFailingChips(chips);
+  const lineRef = useRef<HTMLDivElement>(null);
+  const onResizeRef = useRef(onResize);
+  useEffect(() => {
+    onResizeRef.current = onResize;
+  });
+  useEffect(() => {
+    const line = lineRef.current;
+    if (!isOverCanvas || line === null) {
+      return undefined;
+    }
+    let measured = line.offsetHeight + line.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      const next = line.offsetHeight + line.offsetWidth;
+      if (next !== measured) {
+        measured = next;
+        onResizeRef.current?.();
+      }
+    });
+    observer.observe(line);
+    return () => observer.disconnect();
+  }, [isOverCanvas]);
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS classes, not copy
   const frame = 'z-10 flex w-fit max-w-[calc(100%-24px)] flex-col gap-1 rounded-lg border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] px-3 py-2';
   return (
     <div
+      ref={lineRef}
       {...(isOverCanvas ? columnGraphPanel : {})}
       aria-label={t`Failing assets`}
       role="group"

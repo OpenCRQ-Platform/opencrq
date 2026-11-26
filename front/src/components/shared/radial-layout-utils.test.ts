@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freestAngle, layOutAroundCentres, namesRingRadius, radialRings, radialSpacing, sourceRingRadius } from './radial-layout-utils';
+import { boundsOf, freestAngle, layOutAroundCentres, namesRingRadius, radialRings, radialSpacing, SOURCE_ASPECT, sourceRingRadius } from './radial-layout-utils';
 
 const BOX = { halfWidth: 100, above: 20, below: 40 };
 const SPACING = { ringGap: 100, minArc: 50 };
@@ -14,6 +14,14 @@ describe('sourceRingRadius', () => {
     const radius = sourceRingRadius([0, Math.PI], [BOX, BOX], 10);
 
     expect(radius * 2).toBeGreaterThanOrEqual(200);
+  });
+
+  it('asks a wider ellipse less height than the circle it replaces', () => {
+    const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+    const circle = sourceRingRadius(angles, Array.from({ length: 4 }, () => BOX), 10);
+    const ellipse = sourceRingRadius(angles, Array.from({ length: 4 }, () => BOX), 10, 3);
+
+    expect(ellipse / 3).toBeLessThanOrEqual(circle);
   });
 
   it('needs only the height of a name for two centres one above the other', () => {
@@ -35,6 +43,12 @@ describe('namesRingRadius', () => {
     expect(namesRingRadius([BOX])).toBe(0);
   });
 
+  it('opens an ellipse wider than the circle, whose circumference is shorter for the same width', () => {
+    const boxes = Array.from({ length: 5 }, () => BOX);
+
+    expect(namesRingRadius(boxes, 3)).toBeGreaterThan(namesRingRadius(boxes));
+  });
+
   it('follows the widest name', () => {
     expect(namesRingRadius([BOX, { ...BOX, halfWidth: 300 }])).toBeGreaterThan(namesRingRadius([BOX, BOX]));
   });
@@ -51,15 +65,55 @@ describe('freestAngle', () => {
   });
 });
 
+describe('boundsOf', () => {
+  it('is the rectangle holding every point, and nothing for none', () => {
+    expect(boundsOf([{ x: -3, y: 4 }, { x: 5, y: -2 }])).toEqual({ minX: -3, maxX: 5, minY: -2, maxY: 4 });
+    expect(boundsOf([])).toBeNull();
+  });
+});
+
+describe('freestAngle within a drawing', () => {
+  it('skips a point of the circle outside the drawing, though it is clear', () => {
+    const drawing = { minX: -50, maxX: 50, minY: -20, maxY: 200 };
+
+    expect(freestAngle(100, [], 4, 50)).toBeCloseTo(-Math.PI / 2);
+    expect(freestAngle(100, [], 4, 50, drawing)).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('falls back on the whole circle when none of it is inside', () => {
+    expect(freestAngle(100, [], 4, 50, { minX: 0, maxX: 1, minY: 0, maxY: 1 })).toBeCloseTo(-Math.PI / 2);
+  });
+});
+
 describe('radialRings', () => {
-  it('opens the inner ring of five centres wide enough for their names', () => {
+  it('spreads five centres on an ellipse wider than tall, their names clear of each other', () => {
     const boxes = new Map(['a', 'b', 'c', 'd', 'e'].map((id) => [id, BOX]));
     const entries = [...boxes.keys()].map((id) => ({ id, parentId: 'root', ring: 0 }));
 
-    const { placements } = radialRings('root', entries, 100, 50, 200, boxes);
+    const { placements, radii } = radialRings('root', entries, 100, 50, 200, boxes);
 
-    const radius = distanceFromOrigin(placements.get('a'));
-    expect(radius * Math.PI * 2).toBeGreaterThanOrEqual(5 * 200);
+    const centres = [...boxes.keys()].map((id) => placements.get(id) ?? { x: 0, y: 0 });
+    const width = Math.max(...centres.map((centre) => Math.abs(centre.x)));
+    const height = Math.max(...centres.map((centre) => Math.abs(centre.y)));
+    expect(width).toBeGreaterThan(height * (SOURCE_ASPECT - 1));
+    expect(radii[0]).toBeGreaterThanOrEqual(width);
+    const overlapping = centres.some((first, index) => centres.slice(index + 1).some((second) =>
+      Math.abs(first.x - second.x) < BOX.halfWidth * 2 && Math.abs(first.y - second.y) < BOX.above + BOX.below));
+    expect(overlapping).toBe(false);
+  });
+
+  it('starts the outer rings beyond the ellipse of several centres', () => {
+    const boxes = new Map(['a', 'b', 'c'].map((id) => [id, BOX]));
+    const entries = [
+      ...[...boxes.keys()].map((id) => ({ id, parentId: 'root', ring: 0 })),
+      { id: 'x', parentId: 'a', ring: 1 },
+    ];
+
+    const { placements, radii } = radialRings('root', entries, 100, 50, 200, boxes);
+
+    const reach = Math.max(...['a', 'b', 'c'].map((id) => distanceFromOrigin(placements.get(id))));
+    expect(radii[1]).toBeGreaterThan(reach);
+    expect(distanceFromOrigin(placements.get('x'))).toBeCloseTo(radii[1]);
   });
 
   it('puts the root at the origin and each entry on the ring of its distance', () => {

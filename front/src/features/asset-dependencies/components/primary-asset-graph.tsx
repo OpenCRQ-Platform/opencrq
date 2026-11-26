@@ -1,3 +1,4 @@
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
@@ -67,7 +68,7 @@ const CRITERION_GAP = 3;
 /** A name is painted only where it overlaps nothing, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
 const LOWEST_ZOOM = 0.1;
 /** What the side panel covers on the right of the canvas: its width and its offset from the edge. */
-const PANEL_INSET = 336;
+const PANEL_INSET = 416;
 /** What the zoom controls cover on the left of the canvas, which the first column's names would run under. */
 /** The order names claim their room in, after the selection, the hovered node and the selected chain. */
 const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
@@ -106,6 +107,8 @@ interface PrimaryAssetGraphProps {
   fadedIds?: ReadonlySet<string>,
   selection: DependencyGraphSelection | null,
   onSelect: (selection: DependencyGraphSelection | null) => void,
+  /** Called with the nodes picked, in the order picked, whenever they change. */
+  onPick?: (nodeIds: ReadonlyArray<string>) => void,
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
@@ -131,6 +134,7 @@ interface PrimaryAssetGraphProps {
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   keepsStateAs?: string,
+  status?: ColumnGraphStatus,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -244,6 +248,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   fadedIds,
   selection,
   onSelect,
+  onPick,
   fitSignal,
   arrangement,
   isFullScreen,
@@ -255,6 +260,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   selectionActions,
   onFocusBlastRadius,
   keepsStateAs,
+  status,
   allLinks,
   fallCounts,
   threshold,
@@ -614,6 +620,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
         current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },
         labels: model.requirements.length > 0 ? elementGraphSelectionLabels() : assetGraphSelectionLabels(),
         actions: selectionActions,
+        onPick,
         nodeType: (node) => {
           if (isRequirementNode(node)) {
             return { id: 'requirement', label: t`Requirement` };
@@ -633,6 +640,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       toolbar={toolbar}
       onFocusBlastRadius={onFocusBlastRadius}
       keepsStateAs={keepsStateAs}
+      status={status}
       accessibleItems={(
         <>
           {live.requirements.map((node) => (

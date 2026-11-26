@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro';
 import { Building2, Earth, Layers, PencilLine, Shapes } from 'lucide-react';
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -144,6 +145,8 @@ interface DependencyGraphProps {
   model: DependencyGraphModel,
   selection: DependencyGraphSelection | null,
   onSelect: (selection: DependencyGraphSelection | null) => void,
+  /** Called with the nodes picked, in the order picked, whenever they change. */
+  onPick?: (nodeIds: ReadonlyArray<string>) => void,
   /** What an aggregate node's expand link does: the assets behind it only exist one depth further. */
   onExpand: () => void,
   /** Draws the assets a group node stands for in its place. */
@@ -186,6 +189,7 @@ interface DependencyGraphProps {
   extraSelectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   keepsStateAs?: string,
+  status?: ColumnGraphStatus,
   /** Offered in the Select menu, each selecting the nodes it lists. */
   readings?: ReadonlyArray<ColumnGraphReading>,
 }
@@ -435,6 +439,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   model,
   selection,
   onSelect,
+  onPick,
   onExpand,
   onExpandGroup,
   canExpand,
@@ -449,6 +454,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   extraSelectionActions,
   onFocusBlastRadius,
   keepsStateAs,
+  status,
   linkActions,
   groupedNodes,
   fadedIds,
@@ -1038,6 +1044,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
         labels: assetGraphSelectionLabels(),
         isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
         actions: selectionActions,
+        onPick,
         readings,
         nodeType: (node) => {
           const label = nodeTypeLabel(node);
@@ -1058,6 +1065,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       toolbar={toolbar}
       onFocusBlastRadius={onFocusBlastRadius}
       keepsStateAs={keepsStateAs}
+      status={status}
       accessibleItems={(
         <>
           {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {

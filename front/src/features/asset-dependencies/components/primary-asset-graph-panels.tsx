@@ -3,8 +3,9 @@ import { Button, IconButton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, ExternalLink, X } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type {
   PrimaryGraphEdge,
   PrimaryGraphLink,
@@ -24,6 +25,7 @@ import { SecurityNeedChip } from '../../primary-assets/components/security-need-
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { chainText, criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { SelectionPreview } from '../../../components/shared/selection-preview';
 import { BrokenBy } from './broken-by';
 import { RequirementLink, RequirementOpenLink } from './requirement-link';
 import { DependencyLoops, isLoop } from './dependency-loops';
@@ -32,12 +34,13 @@ import { resourceTypeLabel } from './primary-asset-graph';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 export const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
 
-export const Panel: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
+export const Panel: FunctionComponent<{ label: string, preview?: SelectionPreviewProps, children: ReactNode }> = ({ label, preview, children }) => (
   <aside
     {...columnGraphPanel}
     aria-label={label}
-    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[400px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
   >
+    {preview !== undefined && <SelectionPreview {...preview} />}
     {children}
   </aside>
 );
@@ -220,6 +223,8 @@ interface PrimaryAssetGraphNodePanelProps {
   organizationId: string,
   /** Left out with the requirements layer off. */
   requirementsAtStake?: Array<RequirementAtStake>,
+  /** Over several selected nodes, which one this panel shows. */
+  preview?: SelectionPreviewProps,
   onSelectNode: (id: string) => void,
   onClose: () => void,
 }
@@ -231,6 +236,7 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
   assetNames,
   organizationId,
   requirementsAtStake,
+  preview,
   onSelectNode,
   onClose,
 }) => {
@@ -245,7 +251,7 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
   const { asset } = node;
 
   return (
-    <Panel label={t`Selected primary asset`}>
+    <Panel label={t`Selected primary asset`} preview={preview}>
       <div className="flex items-start gap-2 p-3.5">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="txt-sub-content text-default-secondary"><Trans>Primary asset</Trans></span>
@@ -285,8 +291,8 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
           hits={downstreamImpact(allLinks, node.id)}
         />
       )}
-      <div className="px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-        <Button asChild priority="primary" className="w-full">
+      <div className="flex items-center gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+        <Button asChild priority="primary" className="min-w-0 flex-1">
           <Link
             to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
             params={{ tenantId, organizationId, primaryAssetId: asset.id }}
@@ -295,6 +301,14 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
             <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         </Button>
+        <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
+          <Link
+            to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
+            params={{ tenantId, organizationId, primaryAssetId: asset.id }}
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+        </IconButton>
       </div>
     </Panel>
   );
