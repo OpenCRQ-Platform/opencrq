@@ -12,7 +12,7 @@ import { PrimaryToPrimaryLinksCard } from '../../asset-dependencies/components/p
 import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { linkedPrimaryAssetIds, touchesAsset } from '../primary-asset-page-utils';
-import { PrimaryAssetSection } from './primary-asset-section';
+import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
 interface PrimaryAssetPrimariesSectionProps {
   primaryAssetId: string,
@@ -47,29 +47,35 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
     >
       {view === 'list' && <PrimaryToPrimaryLinksCard primaryAssetId={primaryAssetId} bare />}
       {view === 'graph' && (
-        <PrimaryAssetGraphCard
-          organizationId={organizationId}
-          assets={chain.assets}
-          keptIds={linkedPrimaryAssetIds(chain.links, primaryAssetId)}
-          keepsLink={touchesAsset(primaryAssetId)}
-          hiddenStrengths={hiddenStrengths}
-          onHiddenStrengthsChange={setHiddenStrengths}
-          resourceType={resourceType}
-          onResourceTypeChange={setResourceType}
-          requirementsLayer={false}
-          onRequirementsLayerChange={() => undefined}
-          hiddenCriteria={[]}
-          onHiddenCriteriaChange={() => undefined}
-          views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
-          onShowBlastRadius={onShowBlastRadius}
-          focusHops={{ value: hops, onChange: setHops }}
-          focusOn={[primaryAssetId]}
-          onClearFilters={() => {
-            setHiddenStrengths([]);
-            setResourceType(ANY_RESOURCE_TYPE);
-            setHops(1);
-          }}
-        />
+        <SectionGraphGrowth>
+          {(growth) => (
+            <PrimaryAssetGraphCard
+              extraHeight={growth}
+              organizationId={organizationId}
+              assets={chain.assets}
+              keptIds={linkedPrimaryAssetIds(chain.links, primaryAssetId)}
+              keepsLink={touchesAsset(primaryAssetId)}
+              keepsViewInAddress={false}
+              hiddenStrengths={hiddenStrengths}
+              onHiddenStrengthsChange={setHiddenStrengths}
+              resourceType={resourceType}
+              onResourceTypeChange={setResourceType}
+              requirementsLayer={false}
+              onRequirementsLayerChange={() => undefined}
+              hiddenCriteria={[]}
+              onHiddenCriteriaChange={() => undefined}
+              views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
+              onShowBlastRadius={onShowBlastRadius}
+              focusHops={{ value: hops, onChange: setHops }}
+              focusOn={[primaryAssetId]}
+              onClearFilters={() => {
+                setHiddenStrengths([]);
+                setResourceType(ANY_RESOURCE_TYPE);
+                setHops(1);
+              }}
+            />
+          )}
+        </SectionGraphGrowth>
       )}
     </PrimaryAssetSection>
   );

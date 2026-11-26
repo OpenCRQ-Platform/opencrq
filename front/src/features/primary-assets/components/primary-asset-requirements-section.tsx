@@ -28,7 +28,7 @@ import { RequirementDrawer } from '../../requirements/components/requirement-dra
 import { securityCriterionLabel } from '../primary-asset-fields-labels';
 import { alongRequirementPaths, directRequirementIds, reachedAssetIds } from '../primary-asset-page-utils';
 import { LinkRequirementsDrawer } from './link-requirements-drawer';
-import { PrimaryAssetSection } from './primary-asset-section';
+import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
 const linkLabel = (link: RequirementLink): string => {
   switch (link) {
@@ -216,30 +216,36 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
         </Paper>
       )}
       {view === 'graph' && (
-        <PrimaryAssetGraphCard
-          organizationId={organizationId}
-          assets={chain.assets}
-          keptIds={keptIds}
-          keepsLink={alongRequirementPaths(rows, hitPaths)}
-          hiddenStrengths={hiddenStrengths}
-          onHiddenStrengthsChange={setHiddenStrengths}
-          resourceType={resourceType}
-          onResourceTypeChange={setResourceType}
-          requirementsLayer
-          onRequirementsLayerChange={() => undefined}
-          hiddenCriteria={hiddenCriteria}
-          onHiddenCriteriaChange={setHiddenCriteria}
-          views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
-          onShowBlastRadius={onShowBlastRadius}
-          focusHops={{ value: hops, onChange: setHops }}
-          focusOn={[primaryAssetId]}
-          onClearFilters={() => {
-            setHiddenStrengths([]);
-            setHiddenCriteria([]);
-            setResourceType(ANY_RESOURCE_TYPE);
-            setHops('all');
-          }}
-        />
+        <SectionGraphGrowth>
+          {(growth) => (
+            <PrimaryAssetGraphCard
+              extraHeight={growth}
+              organizationId={organizationId}
+              assets={chain.assets}
+              keptIds={keptIds}
+              keepsLink={alongRequirementPaths(rows, hitPaths)}
+              keepsViewInAddress={false}
+              hiddenStrengths={hiddenStrengths}
+              onHiddenStrengthsChange={setHiddenStrengths}
+              resourceType={resourceType}
+              onResourceTypeChange={setResourceType}
+              requirementsLayer
+              onRequirementsLayerChange={() => undefined}
+              hiddenCriteria={hiddenCriteria}
+              onHiddenCriteriaChange={setHiddenCriteria}
+              views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
+              onShowBlastRadius={onShowBlastRadius}
+              focusHops={{ value: hops, onChange: setHops }}
+              focusOn={[primaryAssetId]}
+              onClearFilters={() => {
+                setHiddenStrengths([]);
+                setHiddenCriteria([]);
+                setResourceType(ANY_RESOURCE_TYPE);
+                setHops('all');
+              }}
+            />
+          )}
+        </SectionGraphGrowth>
       )}
       <LinkRequirementsDrawer
         open={linkOpen}

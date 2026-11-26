@@ -80,6 +80,8 @@ interface BlastRadiusCardProps {
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   /** `false` for a card sharing its page with others: the selection stays in the card, and the toolbar offers no "Previous view". */
   keepsViewInAddress?: boolean,
+  /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
+  extraHeight?: number,
 }
 
 interface FallenGroup {
@@ -102,6 +104,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   supportingPageAsset,
   toolbar,
   keepsViewInAddress: givenKeepsViewInAddress,
+  extraHeight,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const reach = givenReach ?? 'all';
@@ -606,7 +609,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
                 setIsFullScreen((current) => !current);
                 setFitSignal((signal) => signal + 1);
               }}
-              height={isFullScreen ? undefined : graphHeight}
+              height={isFullScreen ? undefined : graphHeight + (extraHeight ?? 0)}
               requirementEnds={requirementEnds}
               nodeActions={nodeActions}
               selectionActions={failSelection}
@@ -628,7 +631,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         <aside
           aria-label={t`What falls, ring by ring`}
           className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[1140px]:[border-top:0] @[1140px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
-          style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
+          style={{ maxHeight: isFullScreen ? '100%' : graphHeight + (extraHeight ?? 0) }}
           onPointerLeave={() => setPointedId(null)}
         >
           <GraphPanelPlacementContext.Provider value="beside">
