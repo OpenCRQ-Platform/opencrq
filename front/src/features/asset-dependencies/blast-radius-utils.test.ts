@@ -8,7 +8,9 @@ import {
   fallingCounts,
   loopNeeded,
   loopReturn,
+  MAX_FAILING_ASSETS,
   outageChain,
+  failSelectionBlock,
   pickedPrimaryAssets,
   radialLayout,
   requirementSlotId,
@@ -108,6 +110,18 @@ describe('radialLayout', () => {
     const aSide = [angle('a1'), angle('a2')];
     const bSide = [angle('b1'), angle('b2')];
     expect(Math.max(...aSide) < Math.min(...bSide) || Math.max(...bSide) < Math.min(...aSide)).toBe(true);
+  });
+});
+
+describe('failSelectionBlock', () => {
+  it('allows one to five assets', () => {
+    expect(failSelectionBlock(1)).toBeNull();
+    expect(failSelectionBlock(MAX_FAILING_ASSETS)).toBeNull();
+  });
+
+  it('blocks none and more than five', () => {
+    expect(failSelectionBlock(0)).toBe('none');
+    expect(failSelectionBlock(MAX_FAILING_ASSETS + 1)).toBe('too-many');
   });
 });
 

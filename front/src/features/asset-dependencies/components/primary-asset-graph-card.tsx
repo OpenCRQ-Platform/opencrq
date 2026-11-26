@@ -30,7 +30,7 @@ import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
-import { fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
+import { failSelectionBlock, fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useBlastScenario } from '../use-blast-scenario';
 import { useGraphArrangement } from '../use-graph-arrangement';
@@ -308,13 +308,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const canFail = views === undefined || onShowBlastRadius !== undefined;
   const showFailing = (ids: Array<string>): void => (views === undefined ? scenario.show(ids) : onShowBlastRadius?.(ids));
   const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
-    const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), MAX_FAILING_ASSETS);
+    const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
+    const block = failSelectionBlock(failing.length);
     return [{
       id: 'fail-selection',
       label: t`Make them fail`,
       icon: <Unplug className="size-4" />,
       onSelect: () => showFailing(failing),
-      disabledReason: failing.length === 0 ? t`Select a primary asset first` : undefined,
+      disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
   const failFocus = (nodeIds: ReadonlyArray<string>): void => {

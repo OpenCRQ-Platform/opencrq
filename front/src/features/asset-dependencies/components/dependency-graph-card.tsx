@@ -47,7 +47,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
-import { MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
+import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
@@ -431,13 +431,14 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 
   const failableIds = new Set((drawn ?? model)?.nodes.filter((node) => node.kind === 'primary' || node.kind === 'asset').map((node) => node.id));
   const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
-    const picked = pickedPrimaryAssets(nodeIds, failableIds, MAX_FAILING_ASSETS);
+    const picked = pickedPrimaryAssets(nodeIds, failableIds, Number.POSITIVE_INFINITY);
+    const block = failSelectionBlock(picked.length);
     return [{
       id: 'fail-selection',
       label: t`Make them fail`,
       icon: <Unplug className="size-4" />,
       onSelect: () => blastRadius?.show(picked),
-      disabledReason: picked.length === 0 ? t`Select an asset first` : undefined,
+      disabledReason: block === 'none' ? t`Select an asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
   const failFocus = (nodeIds: ReadonlyArray<string>): void => {

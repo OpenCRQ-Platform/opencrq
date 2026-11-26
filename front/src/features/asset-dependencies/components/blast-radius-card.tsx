@@ -24,7 +24,7 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
-import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, failSelectionBlock, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { failingWith, failingWithout, resolveFailingSources } from '../blast-scenario-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -385,13 +385,14 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   };
 
   const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
-    const picked = pickedPrimaryAssets(nodeIds, allowedIds, MAX_FAILING_ASSETS);
+    const picked = pickedPrimaryAssets(nodeIds, allowedIds, Number.POSITIVE_INFINITY);
+    const block = failSelectionBlock(picked.length);
     return [{
       id: 'fail-selection',
       label: t`Make them fail`,
       icon: <Unplug className="size-4" />,
       onSelect: () => setFailing(picked),
-      disabledReason: picked.length === 0 ? t`Select a primary asset first` : undefined,
+      disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
   const failFocus = (nodeIds: ReadonlyArray<string>): void => {

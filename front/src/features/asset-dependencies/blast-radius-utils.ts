@@ -191,6 +191,14 @@ export const MAX_FAILING_ASSETS = 5;
 export const pickedPrimaryAssets = (nodeIds: ReadonlyArray<string>, primaryIds: ReadonlySet<string>, limit: number): Array<string> =>
   [...new Set(nodeIds)].filter((id) => primaryIds.has(id)).slice(0, limit);
 
+/** Why a selection of `count` primary assets cannot be made to fail: none to fail, or more than `MAX_FAILING_ASSETS`. `null` when it can. */
+export const failSelectionBlock = (count: number): 'none' | 'too-many' | null => {
+  if (count === 0) {
+    return 'none';
+  }
+  return count > MAX_FAILING_ASSETS ? 'too-many' : null;
+};
+
 const LEVEL_RANK: Record<SecurityNeedLevel, number> = { very_high: 4, high: 3, medium: 2, low: 1, not_applicable: 0 };
 
 /** The higher an asset's overall level, the higher its rank; an unset level ranks last. */
