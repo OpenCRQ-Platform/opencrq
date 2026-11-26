@@ -302,8 +302,14 @@ const clockNow = (): number => performance.now();
 
 /** Screen pixels of the ring labels' text, which keep their size at every zoom. */
 const FOCUS_LABEL_PX = 11;
-const FOCUS_RING_ALPHA = 0.7;
-const FOCUS_LABEL_ALPHA = 0.75;
+const FOCUS_RING_ALPHA = 0.35;
+const FOCUS_LABEL_ALPHA = 0.9;
+const FOCUS_PILL_PADDING = 10;
+const FOCUS_PILL_HEIGHT = 16;
+/** Screen pixels the mark of a centre never shrinks under, and its ring's width. */
+const FOCUS_CENTRE_MIN_PX = 10;
+const FOCUS_CENTRE_HALO_PX = 3;
+const FOCUS_CENTRE_HALO_ALPHA = 0.9;
 const FOCUS_LABEL_CANDIDATES = 24;
 const FOCUS_LABEL_CLEARANCE = 60;
 
@@ -467,6 +473,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   isFaded: (id: string) => boolean,
   /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
   bounds: { left: number, top: number, right: number, bottom: number } | null,
+  /** The nodes a focus is centred on, empty out of one: a painter of names gives them the first claim. */
+  centreIds: ReadonlySet<string>,
   /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
   labels: LabelDetail,
   /** Called with each name the painter paints, so that a click on it acts on its node. */
@@ -2346,6 +2354,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
+    paintFocusCentres(ctx, globalScale);
     loopTagsRef.current = isLayered ? paintLoopTags(ctx, globalScale) : [];
     const names: Array<Box> = [];
     if (paintOverlay !== undefined) {
@@ -2356,6 +2365,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
         bounds: canvasBounds(),
+        centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
         labels: labelDetail(globalScale, graphData.nodes.length),
@@ -2420,6 +2430,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           links: drawnLinks.map((link) => ({ link: linkOf(link), curve: curveOf(link), route: routeOf(link) ?? undefined })),
           screenToGraph: toGraph,
           bounds: null,
+          centreIds: new Set(),
           hoveredNodeId: null,
           isFaded: () => false,
           labels: fullDetail,
@@ -3422,15 +3433,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
   }, []);
 
-  /** Faint, under the drawing: the rings a focus arranges the nodes on, each labelled with its distance in links. */
+  /** Faint, under the drawing: the rings a focus arranges the nodes on, each labelled with its distance in links on the ring itself. */
   const paintFocusRings = (ctx: CanvasRenderingContext2D, globalScale: number, held: FocusState): void => {
-    const stroke = readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5');
     const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
     const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
     const { radii, unreachableRadius } = held.layout;
     ctx.save();
     ctx.globalAlpha = FOCUS_RING_ALPHA;
-    ctx.strokeStyle = stroke;
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 1 / globalScale;
     ctx.setLineDash([6 / globalScale, 6 / globalScale]);
     for (const radius of [...radii.slice(1), ...(unreachableRadius > 0 ? [unreachableRadius] : [])]) {
@@ -3439,13 +3449,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    ctx.globalAlpha = FOCUS_LABEL_ALPHA;
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
     ctx.font = `500 ${FOCUS_LABEL_PX / globalScale}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 3 / globalScale;
     radii.forEach((radius, ring) => {
       if (ring === 0) {
         return;
@@ -3453,11 +3460,60 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const text = plural(ring, { one: '# link', other: '# links' });
       const x = Math.cos(held.labelAngles[ring] ?? 0) * radius;
       const y = Math.sin(held.labelAngles[ring] ?? 0) * radius;
-      ctx.strokeStyle = surface;
-      ctx.strokeText(text, x, y);
+      const width = ctx.measureText(text).width + FOCUS_PILL_PADDING / globalScale;
+      const pillHeight = FOCUS_PILL_HEIGHT / globalScale;
+      ctx.globalAlpha = FOCUS_LABEL_ALPHA;
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - pillHeight / 2, width, pillHeight, pillHeight / 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.globalAlpha = FOCUS_RING_ALPHA;
+      ctx.stroke();
+      ctx.globalAlpha = FOCUS_LABEL_ALPHA;
       ctx.fillStyle = ink;
       ctx.fillText(text, x, y);
     });
+    ctx.restore();
+  };
+
+  /**
+   * The nodes a focus is centred on, marked by a ring that keeps its size on screen and named whatever
+   * the crowding: a surface painting its own names (`paintOverlay`) names them by `view.centreIds`.
+   */
+  const paintFocusCentres = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    if (focused === null) {
+      return;
+    }
+    const accent = readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8');
+    const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
+    const ink = readCanvasColor('--fds-text-default-primary', '#0b0b0b');
+    const unit = captionUnit(globalScale, true);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const id of focused.centreIds) {
+      const node = graphData.nodes.find((candidate) => candidate.id === id);
+      if (node === undefined || node.x === undefined || node.y === undefined) {
+        continue;
+      }
+      const reach = Math.max(nodeReach(node), FOCUS_CENTRE_MIN_PX / globalScale);
+      ctx.globalAlpha = 1;
+      paintHalo(ctx, node.x, node.y, reach, nodeHalo?.(node)?.corner ?? null, { color: accent, alpha: FOCUS_CENTRE_HALO_ALPHA }, FOCUS_CENTRE_HALO_PX / globalScale);
+      if (paintOverlay !== undefined) {
+        continue;
+      }
+      ctx.font = canvasFont('600', LABEL_TEXT * unit);
+      const name = fitLabel(ctx, nameOfNode(node), MAX_LABEL_WIDTH * 1.5 * unit);
+      const textHeight = LABEL_TEXT * unit;
+      const textWidth = ctx.measureText(name).width;
+      const y = node.y + reach + HALO_GAP + textHeight;
+      ctx.beginPath();
+      ctx.roundRect(node.x - textWidth / 2 - 4 * unit, y - textHeight / 2 - 2 * unit, textWidth + 8 * unit, textHeight + 4 * unit, 4 * unit);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.fillStyle = ink;
+      ctx.fillText(name, node.x, y);
+    }
     ctx.restore();
   };
 

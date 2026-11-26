@@ -602,7 +602,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       if (sourceById.has(node.id)) {
         return -3;
       }
-      if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId) {
+      if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId || view.centreIds.has(node.id)) {
         return -2;
       }
       if (lit?.(node.id) === true) {
@@ -618,7 +618,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const x = node.x ?? 0;
       const y = node.y ?? 0;
       const isCentre = sourceById.has(node.id);
-      const lifted = node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
+      const lifted = node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId || view.centreIds.has(node.id);
       const emphasised = isCentre || lifted;
       const unit = captionUnit(globalScale, emphasised);
       ctx.font = canvasFont(emphasised ? '600' : '500', LABEL_TEXT * unit);

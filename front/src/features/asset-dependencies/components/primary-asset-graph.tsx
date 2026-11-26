@@ -444,8 +444,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const chainRings = focus?.nodeRings ?? (selectedEdge === undefined ? null : new Map([[selectedEdge.source, 1], [selectedEdge.target, 1]]));
 
   /** The order names claim their room in; see `captionRank` in the utils. */
-  const captionRank = (node: GraphNode, hoveredNodeId: string | null): number => rankCaption({
-    pinned: node.id === selectedNodeId || node.id === hoveredNodeId,
+  const captionRank = (node: GraphNode, hoveredNodeId: string | null, centreIds: ReadonlySet<string>): number => rankCaption({
+    pinned: node.id === selectedNodeId || node.id === hoveredNodeId || centreIds.has(node.id),
     ring: chainRings?.get(node.id),
     matched: matchedIds?.has(node.id) === true,
     step: isRequirementNode(node) ? null : stepOf(node),
@@ -460,7 +460,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const paintCaptions = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<GraphNode, GraphLink>): void => {
     const squares = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) }));
     const placed: Array<Box> = [];
-    const ordered = [...view.nodes].sort((first, second) => captionRank(first, view.hoveredNodeId) - captionRank(second, view.hoveredNodeId));
+    const ordered = [...view.nodes].sort((first, second) => captionRank(first, view.hoveredNodeId, view.centreIds) - captionRank(second, view.hoveredNodeId, view.centreIds));
     for (const node of ordered) {
       const x = node.x ?? 0;
       const top = (node.y ?? 0) + nodeReach(node) + 7;
@@ -473,7 +473,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });
       const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
       const box: Box = { ...textBox, y: textBox.y + criteriaHeight / 2, halfHeight: textBox.halfHeight + criteriaHeight / 2 };
-      const rank = captionRank(node, view.hoveredNodeId);
+      const rank = captionRank(node, view.hoveredNodeId, view.centreIds);
       const onChain = isPinnedCaption(rank);
       if ((!onChain && !view.labels.names) || (rank > 0 && fadedIds?.has(node.id) === true)) {
         continue;
