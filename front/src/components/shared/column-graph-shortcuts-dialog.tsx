@@ -12,6 +12,7 @@ export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string
   { shortcut: 'zoomIn', label: t`Zoom in` },
   { shortcut: 'zoomOut', label: t`Zoom out` },
   { shortcut: 'locate', label: t`Locate the selection` },
+  { shortcut: 'focus', label: t`Bring the selection to the centre, or leave the centred view` },
   { shortcut: 'search', label: t`Search the graph` },
   { shortcut: 'selectNeighbours', label: t`Select the neighbours, one link further at each press` },
   { shortcut: 'selectAll', label: t`Select all` },
@@ -20,7 +21,7 @@ export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string
   { shortcut: 'menu', label: t`Open the menu of the element the keyboard is on` },
   { shortcut: 'legend', label: t`Show the legend, or hide it` },
   { shortcut: 'fullScreen', label: t`Show the graph full screen, or leave it` },
-  { shortcut: 'escape', label: t`Clear the selection, then leave full screen` },
+  { shortcut: 'escape', label: t`Leave the centred view, clear the selection, then leave full screen` },
   { shortcut: 'help', label: t`List these shortcuts` },
 ];
 

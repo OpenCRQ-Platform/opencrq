@@ -8,6 +8,7 @@ export type GraphShortcut =
   | 'zoomIn'
   | 'zoomOut'
   | 'locate'
+  | 'focus'
   | 'search'
   | 'selectNeighbours'
   | 'hide'
@@ -44,6 +45,8 @@ export const shortcutOf = (event: KeyEvent): GraphShortcut | null => {
       return 'zoomOut';
     case 'l':
       return event.shiftKey ? null : 'locate';
+    case 'c':
+      return event.shiftKey ? null : 'focus';
     case 'g':
       return event.shiftKey ? null : 'legend';
     case '/':
@@ -72,6 +75,7 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
     zoomIn: ['+'],
     zoomOut: ['-'],
     locate: ['L'],
+    focus: ['C'],
     search: ['/'],
     selectNeighbours: ['N'],
     hide: ['H'],

@@ -1344,3 +1344,184 @@ describe('ColumnGraph legend', () => {
     expect(screen.queryByRole('button', { name: 'Legend' })).toBeNull();
   });
 });
+
+describe('ColumnGraph focus', () => {
+  const LABELS = {
+    nodes: (nodeCount: number) => `${nodeCount} nodes`,
+    links: (linkCount: number) => `${linkCount} links`,
+    selected: (selectedCount: number, total: number) => `${selectedCount} of ${total} selected`,
+    showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
+  };
+  const onSave = vi.fn<Arrangement['onSave']>();
+  const onFocusBlastRadius = vi.fn<(nodeIds: ReadonlyArray<string>) => void>();
+
+  const focusGraph = (withArrangement = false) => (
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={() => undefined}
+      nodeMenu={(node) => ({ name: node.id, actions: [] })}
+      fitSignal={0}
+      isFullScreen={false}
+      onToggleFullScreen={() => undefined}
+      height={460}
+      viewKey="focus-test"
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      selection={{ current: null, labels: LABELS }}
+      arrangement={withArrangement ? { key: 'focus', positions: [], onSave, onReset: () => undefined } : undefined}
+      onFocusBlastRadius={onFocusBlastRadius}
+    />
+  );
+
+  const canvasOf = (): HTMLElement => {
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (!(container instanceof HTMLElement)) {
+      throw new Error('the canvas container is missing');
+    }
+    return container;
+  };
+  const drawn = (id: string): DrawnNode => graph.drawn.nodes.find((node) => node.id === id) ?? { id };
+  const pick = (...ids: Array<string>): void => {
+    ids.forEach((id) => fireEvent.click(canvasOf(), { clientX: drawn(id).x ?? 0, clientY: drawn(id).y ?? 0, shiftKey: true }));
+  };
+  const placesOf = (): Array<unknown> => graph.drawn.nodes.map((node) => [node.id, node.x, node.y, node.fx, node.fy]);
+  const distanceOf = (id: string): number => Math.hypot(drawn(id).x ?? 0, drawn(id).y ?? 0);
+  const press = (key: string): void => {
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.keyDown(document.body, { key });
+  };
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+  });
+
+  beforeEach(() => {
+    reduceMotion(true);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it('puts one selected node at the centre on C, the nodes it reaches on the ring of their distance and the rest outside', () => {
+    render(focusGraph());
+    pick('left');
+
+    press('c');
+
+    expect(drawn('left')).toMatchObject({ x: 0, y: 0, fx: 0, fy: 0 });
+    expect(distanceOf('middle')).toBeCloseTo(190);
+    expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
+    expect(distanceOf('right')).toBeGreaterThan(distanceOf('middle'));
+    expect(screen.getByText('Centred on: left')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('puts several selected nodes on an inner ring around the centre of the drawing', () => {
+    render(focusGraph());
+    pick('left', 'right');
+
+    press('c');
+
+    expect(distanceOf('left')).toBeGreaterThan(0);
+    expect(distanceOf('right')).toBeGreaterThan(0);
+    expect(distanceOf('left')).toBeCloseTo(distanceOf('right'));
+    expect(distanceOf('middle')).toBeGreaterThan(distanceOf('left'));
+    expect(screen.getByText('Centred on: left, right')).toBeTruthy();
+  });
+
+  it('gives back the exact places and pins on Escape, the toggle and the chip', () => {
+    render(focusGraph());
+    const before = placesOf();
+    pick('left');
+
+    press('c');
+    expect(placesOf()).not.toEqual(before);
+    press('Escape');
+    expect(placesOf()).toEqual(before);
+    expect(screen.queryByText('Centred on: left')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
+    expect(screen.getByText('Centred on: left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
+    expect(placesOf()).toEqual(before);
+
+    press('c');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the centred view' }));
+    expect(placesOf()).toEqual(before);
+  });
+
+  it('does nothing on C while nothing is selected, and says why on the toggle', () => {
+    render(focusGraph());
+    const before = placesOf();
+
+    press('c');
+
+    expect(placesOf()).toEqual(before);
+    expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('brings the selection to the centre from the toolbar', () => {
+    render(focusGraph());
+    pick('left');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bring the selection to the centre' }));
+
+    expect(drawn('left')).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('brings a node to the centre from its menu, whatever is selected', () => {
+    render(focusGraph());
+    const canvas = canvasOf().appendChild(document.createElement('canvas'));
+    const at = { clientX: drawn('middle').x ?? 0, clientY: drawn('middle').y ?? 0 };
+    fireEvent.pointerDown(canvas, { button: 2, ...at });
+    fireEvent.pointerUp(canvas, { button: 2, ...at });
+    fireEvent.contextMenu(canvas, { button: 2, ...at });
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Bring to the centre' }));
+
+    expect(drawn('middle')).toMatchObject({ x: 0, y: 0 });
+    expect(distanceOf('left')).toBeCloseTo(190);
+  });
+
+  it('keeps the nodes draggable and writes nothing to the saved arrangement, in the focus or on leaving it', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      render(focusGraph(true));
+      pick('left');
+      press('c');
+
+      const middle = drawn('middle');
+      Object.assign(middle, { x: 10, y: 20 });
+      act(() => graph.dragEnd?.(middle));
+      expect(middle).toMatchObject({ fx: 10, fy: 20 });
+      expect(screen.queryByRole('button', { name: /Reset the arrangement \(/ })).toBeNull();
+      press('Escape');
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(onSave).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers what falls if the centres fail on the chip once a surface can draw it', () => {
+    render(focusGraph());
+    pick('left', 'right');
+    press('c');
+
+    fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
+
+    expect(onFocusBlastRadius).toHaveBeenCalledWith(['left', 'right']);
+  });
+});

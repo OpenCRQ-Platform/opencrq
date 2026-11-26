@@ -12,6 +12,7 @@ import type { RadialLayout, SourceBox } from '../../../components/shared/radial-
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
+import { freestAngle } from '../../../components/shared/radial-layout-utils';
 import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -30,7 +31,7 @@ import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependenc
 import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels } from '../graph-selection-labels';
-import { freestAngle, levelRank, loopNeeded, loopReturn, outageChain } from '../blast-radius-utils';
+import { levelRank, loopNeeded, loopReturn, outageChain } from '../blast-radius-utils';
 import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
 
 const HALF_SIZE = 17;

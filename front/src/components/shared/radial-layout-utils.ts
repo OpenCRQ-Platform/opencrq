@@ -122,6 +122,27 @@ export const radialRings = (
   return { placements, radii };
 };
 
+/**
+ * The angle, among `candidates` spread clockwise from the top, of the first point of the circle of
+ * `radius` at least `clearance` from every point, or of the one furthest from them when none is.
+ */
+export const freestAngle = (radius: number, points: ReadonlyArray<{ x: number, y: number }>, candidates: number, clearance: number): number => {
+  let best = { angle: -Math.PI / 2, room: -1 };
+  for (let index = 0; index < candidates; index += 1) {
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / candidates;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    const room = Math.min(Number.POSITIVE_INFINITY, ...points.map((point) => Math.hypot(point.x - x, point.y - y)));
+    if (room >= clearance) {
+      return angle;
+    }
+    if (room > best.room) {
+      best = { angle, room };
+    }
+  }
+  return best.angle;
+};
+
 /** The point several centres sit around, which no node stands on. */
 const CENTRES_ROOT = '\u0000centres';
 

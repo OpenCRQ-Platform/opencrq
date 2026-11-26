@@ -3643,6 +3643,18 @@ msgstr "Bridges IoT or OT devices to a network"
 msgid "Bring back {label}"
 msgstr "Bring back {label}"
 
+msgid "Bring the selection to the centre"
+msgstr "Bring the selection to the centre"
+
+msgid "Bring the selection to the centre ({pickedCount})"
+msgstr "Bring the selection to the centre ({pickedCount})"
+
+msgid "Bring the selection to the centre, or leave the centred view"
+msgstr "Bring the selection to the centre, or leave the centred view"
+
+msgid "Bring to the centre"
+msgstr "Bring to the centre"
+
 msgid "Broad"
 msgstr "Broad"
 
@@ -3913,6 +3925,9 @@ msgstr "Centre on this threat"
 msgid "Centre the blast radius here"
 msgstr "Centre the blast radius here"
 
+msgid "Centred on: {names}"
+msgstr "Centred on: {names}"
+
 msgid "certificate services"
 msgstr "certificate services"
 
@@ -4074,9 +4089,6 @@ msgstr "Clear the search"
 
 msgid "Clear the selection"
 msgstr "Clear the selection"
-
-msgid "Clear the selection, then leave full screen"
-msgstr "Clear the selection, then leave full screen"
 
 msgid "Clear the technique filter"
 msgstr "Clear the technique filter"
@@ -6561,6 +6573,9 @@ msgstr "Fleet: detected {held}/{total}"
 msgid "Fleet: prevented {held}/{total}"
 msgstr "Fleet: prevented {held}/{total}"
 
+msgid "Focus on the selection"
+msgstr "Focus on the selection"
+
 msgid "Folds again what the last expansion drew"
 msgstr "Folds again what the last expansion drew"
 
@@ -7725,6 +7740,15 @@ msgstr "Leave empty to let a result count however old it is."
 
 msgid "Leave full screen"
 msgstr "Leave full screen"
+
+msgid "Leave the centred view"
+msgstr "Leave the centred view"
+
+msgid "Leave the centred view first"
+msgstr "Leave the centred view first"
+
+msgid "Leave the centred view, clear the selection, then leave full screen"
+msgstr "Leave the centred view, clear the selection, then leave full screen"
 
 msgid "Leave without saving"
 msgstr "Leave without saving"
@@ -15830,6 +15854,9 @@ msgstr "What each technique costs in expected annual loss, summed over the scope
 
 msgid "What falls (blast radius)"
 msgstr "What falls (blast radius)"
+
+msgid "What falls if they fail"
+msgstr "What falls if they fail"
 
 msgid "What falls, ring by ring"
 msgstr "What falls, ring by ring"

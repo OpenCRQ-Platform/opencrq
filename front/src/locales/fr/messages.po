@@ -3643,6 +3643,18 @@ msgstr "Relie des équipements IoT ou OT à un réseau"
 msgid "Bring back {label}"
 msgstr "Réafficher {label}"
 
+msgid "Bring the selection to the centre"
+msgstr "Mettre la sélection au centre"
+
+msgid "Bring the selection to the centre ({pickedCount})"
+msgstr "Mettre la sélection au centre ({pickedCount})"
+
+msgid "Bring the selection to the centre, or leave the centred view"
+msgstr "Mettre la sélection au centre, ou quitter la vue centrée"
+
+msgid "Bring to the centre"
+msgstr "Mettre au centre"
+
 msgid "Broad"
 msgstr "Large"
 
@@ -3913,6 +3925,9 @@ msgstr "Centrer sur cette menace"
 msgid "Centre the blast radius here"
 msgstr "Centrer le rayon d'impact ici"
 
+msgid "Centred on: {names}"
+msgstr "Au centre : {names}"
+
 msgid "certificate services"
 msgstr "services de certificats"
 
@@ -4074,9 +4089,6 @@ msgstr "Effacer la recherche"
 
 msgid "Clear the selection"
 msgstr "Effacer la sélection"
-
-msgid "Clear the selection, then leave full screen"
-msgstr "Vider la sélection, puis sortir du plein écran"
 
 msgid "Clear the technique filter"
 msgstr "Retirer le filtre de technique"
@@ -6561,6 +6573,9 @@ msgstr "Parc : détecté {held}/{total}"
 msgid "Fleet: prevented {held}/{total}"
 msgstr "Parc : bloqué {held}/{total}"
 
+msgid "Focus on the selection"
+msgstr "Centrer sur la sélection"
+
 msgid "Folds again what the last expansion drew"
 msgstr "Replie ce que le dernier dépliage a dessiné"
 
@@ -7725,6 +7740,15 @@ msgstr "Laisser vide pour qu'un résultat compte quel que soit son âge."
 
 msgid "Leave full screen"
 msgstr "Quitter le plein écran"
+
+msgid "Leave the centred view"
+msgstr "Quitter la vue centrée"
+
+msgid "Leave the centred view first"
+msgstr "Quittez d'abord la vue centrée"
+
+msgid "Leave the centred view, clear the selection, then leave full screen"
+msgstr "Quitter la vue centrée, vider la sélection, puis sortir du plein écran"
 
 msgid "Leave without saving"
 msgstr "Quitter sans enregistrer"
@@ -15830,6 +15854,9 @@ msgstr "Ce que chaque technique coûte en perte annuelle attendue, cumulé sur l
 
 msgid "What falls (blast radius)"
 msgstr "Ce qui tombe (rayon d'impact)"
+
+msgid "What falls if they fail"
+msgstr "Ce qui tombe s'ils tombent"
 
 msgid "What falls, ring by ring"
 msgstr "Ce qui tombe, anneau par anneau"

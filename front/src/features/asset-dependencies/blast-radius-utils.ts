@@ -215,27 +215,6 @@ const siblingOrder = (names: ReadonlyMap<string, string>, levels: ReadonlyMap<st
     || compareText(names.get(first.assetId) ?? '', names.get(second.assetId) ?? '');
 
 /**
- * The angle, among `candidates` spread clockwise from the top, of the first point of the circle of
- * `radius` at least `clearance` from every point, or of the one furthest from them when none is.
- */
-export const freestAngle = (radius: number, points: ReadonlyArray<{ x: number, y: number }>, candidates: number, clearance: number): number => {
-  let best = { angle: -Math.PI / 2, room: -1 };
-  for (let index = 0; index < candidates; index += 1) {
-    const angle = -Math.PI / 2 + (index * Math.PI * 2) / candidates;
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    const room = Math.min(Number.POSITIVE_INFINITY, ...points.map((point) => Math.hypot(point.x - x, point.y - y)));
-    if (room >= clearance) {
-      return angle;
-    }
-    if (room > best.room) {
-      best = { angle, room };
-    }
-  }
-  return best.angle;
-};
-
-/**
  * Each hit on the ring of its distance from the centre, by `radialRings`, the siblings of a parent
  * ordered by their link's strength, then their level, then their name. Several failing assets are
  * hits of ring 0, which sit on a ring of their own, wide enough for `sourceBoxes` to keep apart.

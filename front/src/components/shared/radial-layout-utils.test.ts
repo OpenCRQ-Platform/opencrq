@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layOutAroundCentres, radialRings, sourceRingRadius } from './radial-layout-utils';
+import { freestAngle, layOutAroundCentres, radialRings, sourceRingRadius } from './radial-layout-utils';
 
 const BOX = { halfWidth: 100, above: 20, below: 40 };
 const SPACING = { ringGap: 100, minArc: 50 };
@@ -21,6 +21,17 @@ describe('sourceRingRadius', () => {
 
     expect(radius * 2).toBeGreaterThanOrEqual(60);
     expect(radius * 2).toBeLessThan(200);
+  });
+});
+
+describe('freestAngle', () => {
+  it('places a ring label at the top when it is clear, else at the next clear point clockwise', () => {
+    expect(freestAngle(100, [{ x: 100, y: 0 }], 4, 50)).toBeCloseTo(-Math.PI / 2);
+    expect(freestAngle(100, [{ x: 0, y: -100 }], 4, 50)).toBeCloseTo(0);
+  });
+
+  it('falls back on the point furthest from every node when none is clear', () => {
+    expect(freestAngle(100, [{ x: 0, y: -100 }, { x: 100, y: 0 }, { x: -100, y: 0 }], 4, 500)).toBeCloseTo(Math.PI / 2);
   });
 });
 

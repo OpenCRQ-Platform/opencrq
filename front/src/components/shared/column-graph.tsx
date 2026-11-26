@@ -1,14 +1,16 @@
-import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
+import { Button, Chip, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
+import type { NodeMemory, NodeMove } from './column-graph-focus-utils';
+import type { CentredLayout, SourceBox } from './radial-layout-utils';
 import type { Box, Curve, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphSearchHandle } from './column-graph-search';
@@ -26,6 +28,7 @@ import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { focusChipNames, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
@@ -64,6 +67,7 @@ import {
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
 import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
+import { freestAngle, layOutAroundCentres } from './radial-layout-utils';
 import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
 /** Along the chain, so it has to clear a label of its own width rather than a node's diameter. */
@@ -231,7 +235,7 @@ const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
 /** How long after the shortcuts dialog closes its scroll lock may still be giving the page its scrollbar back. */
 const DIALOG_SETTLE_MS = 400;
 
-type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre'
+type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
   | `selection:${string}`;
 
@@ -251,6 +255,37 @@ interface OpenMenu {
   /** The accessible item the keyboard opened it from, which takes the focus back when it closes. */
   returnFocus: HTMLElement | null,
 }
+/** A focus on some nodes, which holds for as long as the drawing, the layout and the arrangement it was laid out for stay on screen. */
+interface FocusState {
+  centreIds: ReadonlyArray<string>,
+  layout: CentredLayout,
+  /** Drawn faded: the nodes no link reaches from a centre, and the links between them. */
+  fadedIds: ReadonlySet<string>,
+  /** Where each ring's label goes, clear of the nodes. */
+  labelAngles: ReadonlyArray<number>,
+  data: object,
+  layoutName: ColumnGraphLayout,
+  inColumns: boolean,
+}
+
+/** What leaving a focus gives back: the nodes as they were drawn, for the drawing the focus was made on. */
+interface FocusMemory {
+  data: object,
+  layoutName: ColumnGraphLayout,
+  inColumns: boolean,
+  memory: Map<string, NodeMemory>,
+}
+
+/** The animation clock, read through a function of its own so a render never reads it. */
+const clockNow = (): number => performance.now();
+
+/** Screen pixels of the ring labels' text, which keep their size at every zoom. */
+const FOCUS_LABEL_PX = 11;
+const FOCUS_RING_ALPHA = 0.7;
+const FOCUS_LABEL_ALPHA = 0.75;
+const FOCUS_LABEL_CANDIDATES = 24;
+const FOCUS_LABEL_CLEARANCE = 60;
+
 /** How long the nodes take to slide to their places in the layered layout, as OpenCTI's layout changes do. */
 const LAYERED_MOVE_MS = 480;
 /** Enough frames for the engine, whose ticks are what repaints, to outlast the slide. */
@@ -566,6 +601,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * the totals and the legend this returns, read only when the reader asks.
    */
   imageCaption?: () => GraphImageCaption,
+  /**
+   * Offered on the chip of a focus, with the ids of the nodes it centres on, for a surface that can
+   * draw what falls if they fail. Left out, the chip offers nothing but leaving.
+   */
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -817,6 +857,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   accessibleLabel,
   accessibleItems,
   imageCaption,
+  onFocusBlastRadius,
   selection,
   linkDrawing,
   holdPlacesSignal,
@@ -1101,6 +1142,36 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }, [nodes, links, signature, shape, draggable, layout, columnGap, graphData, isFree, holdPlacesSignal]);
 
+  const [focus, setFocus] = useState<FocusState | null>(null);
+  const focused = focus !== null && focus.data === graphData && focus.layoutName === layout && focus.inColumns === inColumns ? focus : null;
+  /** The drawing as it was before the focus, which leaving it puts back exactly. */
+  const focusMemoryRef = useRef<FocusMemory | null>(null);
+  const focusMoveRef = useRef<{ frame: number, finish: () => void } | null>(null);
+  /** Nodes are dragged in a focus whatever the layout, since the focus pins every one of them. */
+  const canDrag = draggable || focused !== null;
+
+  /**
+   * A focus lasts for the drawing, the layout and the arrangement it was made for. A change of the
+   * layout or the arrangement hands the nodes back as they were before, ahead of the glide that
+   * follows it: this runs before the effects that glide. A new drawing holds other node objects, which
+   * the glide settles from where the focus left them.
+   */
+  useEffect(() => {
+    const remembered = focusMemoryRef.current;
+    if (remembered === null || (remembered.data === graphData && remembered.layoutName === layout && remembered.inColumns === inColumns)) {
+      return;
+    }
+    focusMemoryRef.current = null;
+    if (focusMoveRef.current !== null) {
+      cancelAnimationFrame(focusMoveRef.current.frame);
+      focusMoveRef.current = null;
+    }
+    if (remembered.data === graphData) {
+      recallNodes(graphData.nodes, remembered.memory);
+    }
+    setFocus(null);
+  }, [graphData, layout, inColumns]);
+
   const onSaveRef = useRef(arrangement?.onSave);
   const flushSave = (): void => {
     if (saveTimerRef.current !== null) {
@@ -1351,7 +1422,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return;
       }
       const isFirstFrame = framesLeft === framesToFollow;
-      if (layout === 'columns') {
+      if (layout === 'columns' && focusMemoryRef.current === null) {
         const passes = isFirstFrame ? FIRST_FRAME_SPACING_PASSES : COLUMN_SPACING_PASSES;
         for (let pass = 0; pass < passes; pass += 1) {
           spreadPeersOnce(graphData.nodes, 'y', columnGap, COLUMN_TOLERANCE, COLUMN_SPACING_STRENGTH);
@@ -1614,6 +1685,135 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     frameWhole(graph, ms);
   };
 
+  /** A move cut short lands where it was going, so no node is left pinned half way. */
+  const finishFocusMove = (): void => {
+    const move = focusMoveRef.current;
+    focusMoveRef.current = null;
+    if (move !== null) {
+      cancelAnimationFrame(move.frame);
+      move.finish();
+    }
+  };
+  useEffect(() => () => cancelAnimationFrame(focusMoveRef.current?.frame ?? 0), []);
+
+  /**
+   * Glides each of `moves` to its target while the view glides to the frame of the drawing with the
+   * nodes at `at`, over `GLIDE_MS` or at once under reduced motion. Every node is pinned on the way,
+   * and stays pinned where it lands: `done` says whether that is what the caller wants.
+   */
+  const glideNodes = (moves: ReadonlyArray<NodeMove>, at: ReadonlyMap<string, Point>, done: () => void): void => {
+    finishFocusMove();
+    stopGlide();
+    zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
+    restoredViewRef.current = undefined;
+    const graph = graphRef.current;
+    const view: Frame | null = graph === undefined ? null : { zoom: graph.zoom(), ...graph.centerAt() };
+    const framed = frameRef.current(at);
+    framingStoppedRef.current = false;
+    const duration = prefersReducedMotion() ? 0 : GLIDE_MS;
+    const startedAt = clockNow();
+    const finish = (): void => {
+      glideAlong(moves, 1);
+      done();
+    };
+    const step = (): void => {
+      const progress = duration === 0 ? 1 : Math.min(1, (clockNow() - startedAt) / duration);
+      glideAlong(moves, progress);
+      if (graph !== undefined) {
+        if (view !== null && framed !== null && !framingStoppedRef.current) {
+          const landing = progress < 1 ? framed : frameRef.current(at) ?? framed;
+          const eased = easeInOutCubic(progress);
+          applyFrame(graph, { zoom: mix(view.zoom, landing.zoom, eased), x: mix(view.x, landing.x, eased), y: mix(view.y, landing.y, eased) }, 0);
+        } else {
+          repaint(graph);
+        }
+      }
+      if (progress < 1) {
+        focusMoveRef.current = { frame: requestAnimationFrame(step), finish };
+      } else {
+        focusMoveRef.current = null;
+        done();
+      }
+    };
+    step();
+  };
+
+  /**
+   * Arranges the whole drawing around `ids` by their distance in links, from where it stands, and
+   * pins every node there: the saved arrangement is neither read nor written, and what was drawn
+   * before is remembered for `leaveFocus`. Asking again moves the centres without forgetting it.
+   */
+  const startFocus = (ids: ReadonlyArray<string>): boolean => {
+    const drawn = graphData.nodes;
+    const halfHeight = halfHeightBy(measuresRef.current);
+    const boxes = new Map(drawn.filter((node) => ids.includes(node.id)).map((node): [string, SourceBox] => {
+      const box = nodeBox?.(node);
+      const reach = nodeReach(node);
+      return [node.id, { halfWidth: box?.halfWidth ?? reach + CAPTION_REACH, above: box === undefined ? reach : box.halfHeight, below: box?.halfHeight ?? reach + CAPTION_REACH }];
+    }));
+    const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
+    const laid = layOutAroundCentres(drawn.map((node) => node.id), linkEnds, ids, { ...focusSpacing(drawn.map(halfHeight)), boxes });
+    if (laid.centreIds.length === 0) {
+      return false;
+    }
+    const kept = focusMemoryRef.current?.data === graphData ? focusMemoryRef.current : null;
+    focusMemoryRef.current = kept ?? { data: graphData, layoutName: layout, inColumns, memory: rememberNodes(drawn) };
+    const at = new Map([...laid.placements].map(([id, placement]): [string, Point] => [id, { x: placement.x, y: placement.y }]));
+    const points = [...at.values()];
+    const moves = drawn.flatMap((node): Array<NodeMove> => {
+      const to = at.get(node.id);
+      return to === undefined ? [] : [{ node, from: { x: node.x ?? to.x, y: node.y ?? to.y }, to }];
+    });
+    closeCard();
+    setFocus({
+      centreIds: laid.centreIds,
+      layout: laid,
+      fadedIds: focusFadedIds(laid.unreachableIds, linkEnds),
+      labelAngles: laid.radii.map((radius) => freestAngle(radius, points, FOCUS_LABEL_CANDIDATES, FOCUS_LABEL_CLEARANCE)),
+      data: graphData,
+      layoutName: layout,
+      inColumns,
+    });
+    glideNodes(moves, at, () => undefined);
+    return true;
+  };
+
+  /** Gives every node back its place and its pin from before the focus, gliding there. */
+  const leaveFocus = (): void => {
+    const remembered = focusMemoryRef.current;
+    focusMemoryRef.current = null;
+    setFocus(null);
+    if (remembered === null || remembered.data !== graphData) {
+      return;
+    }
+    const at = new Map<string, Point>();
+    const moves = graphData.nodes.flatMap((node): Array<NodeMove> => {
+      const was = remembered.memory.get(node.id);
+      if (was?.x === undefined || was.y === undefined) {
+        return [];
+      }
+      const to = { x: was.x, y: was.y };
+      at.set(node.id, to);
+      return [{ node, from: { x: node.x ?? to.x, y: node.y ?? to.y }, to }];
+    });
+    glideNodes(moves, at, () => recallNodes(graphData.nodes, remembered.memory));
+  };
+
+  /** The nodes a focus is asked for: the selection in the order it was picked, else the node the caller shows. */
+  const focusCandidates = (): Array<string> => {
+    const picks = [...drawnPicked.nodeIds];
+    return picks.length > 0 || callerSelection?.kind !== 'node' ? picks : [callerSelection.id];
+  };
+
+  const toggleFocus = (): boolean => {
+    if (focusMemoryRef.current !== null) {
+      leaveFocus();
+      return true;
+    }
+    return startFocus(focusCandidates());
+  };
+
   /**
    * Once the drawing stands still, the view frames the whole of it, as Recentre does, if a node is
    * cropped or under a control or a panel, unless the reader has moved the view already. The first
@@ -1748,14 +1948,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (route !== null) {
       return route.segments[Math.floor(route.segments.length / 2)];
     }
-    return isFree ? straightCurve(from, to) : edgeCurve(from, to, COLUMN_TOLERANCE);
+    return isFree || focused !== null ? straightCurve(from, to) : edgeCurve(from, to, COLUMN_TOLERANCE);
   };
 
   /** Several segments for a link the layered layout sends back along a lane or through the columns it skips. */
   const routeOf = (placed: PlacedLink<N, L>): LinkRoute | null => {
     const laid = layeredRef.current;
     const { source, target } = placed;
-    if (!isLayered || laid === null || typeof source === 'string' || typeof target === 'string') {
+    if (!isLayered || focused !== null || laid === null || typeof source === 'string' || typeof target === 'string') {
       return null;
     }
     const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
@@ -1778,11 +1978,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const hoveredNodeId = card?.id ?? cursorNodeId;
   const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
   const fadesRest = fadingSelection !== null && fadingSelection === picked;
-  const isLeftOut = (id: string): boolean => fadesRest && !picked.nodeIds.has(id);
+  const isLeftOut = (id: string): boolean => (fadesRest && !picked.nodeIds.has(id)) || focused?.fadedIds.has(id) === true;
   const isLinkLeftOut = (placed: PlacedLink<N, L>): boolean => {
     const sourceId = typeof placed.source === 'string' ? placed.source : placed.source.id;
     const targetId = typeof placed.target === 'string' ? placed.target : placed.target.id;
-    return fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId));
+    return (fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId))) || focused?.fadedIds.has(placed.id) === true;
   };
   const paintFadedIf = (faded: boolean, ctx: CanvasRenderingContext2D, paint: () => void): void => {
     if (!faded) {
@@ -1846,7 +2046,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
 
   const paintHeldMarks = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
-    if (heldIdsRef.current.size === 0) {
+    if (heldIdsRef.current.size === 0 || focused !== null) {
       return;
     }
     const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
@@ -1909,7 +2109,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
         hoveredNodeId,
-        isFaded,
+        isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
         labels: labelDetail(globalScale, graphData.nodes.length),
         reportCaption: (nodeId, box) => {
           captions.push({ nodeId, box });
@@ -2226,7 +2426,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const anyHit = hitAt(event);
     const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
     const startsLink = drawsLinksByHand && hit?.kind === 'node' && linkDrawing.canStartAt(hit.node);
-    canvas.style.cursor = linkDraft !== null || startsLink ? 'crosshair' : (hit === null ? '' : (draggable && hit.kind === 'node' ? 'grab' : 'pointer'));
+    canvas.style.cursor = linkDraft !== null || startsLink ? 'crosshair' : (hit === null ? '' : (canDrag && hit.kind === 'node' ? 'grab' : 'pointer'));
     if (pressingRef.current || event.buttons !== 0 || openMenu !== null) {
       return;
     }
@@ -2779,6 +2979,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return true;
       case 'locate':
         return locate();
+      case 'focus':
+        return toggleFocus();
       case 'search':
         searchRef.current?.focus();
         return true;
@@ -2809,6 +3011,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       case 'escape':
         if (tool !== null) {
           setTool(null);
+          return true;
+        }
+        if (focusMemoryRef.current !== null) {
+          leaveFocus();
           return true;
         }
         if (selection !== undefined && (hasPicked || callerSelection !== null)) {
@@ -2881,9 +3087,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     'fullScreen',
     'help',
     'search',
+    'focus',
+    'escape',
     ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
-    ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden', 'escape'] as const),
+    ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden'] as const),
   ]);
 
   /**
@@ -2924,8 +3132,51 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
   }, []);
 
+  /** Faint, under the drawing: the rings a focus arranges the nodes on, each labelled with its distance in links. */
+  const paintFocusRings = (ctx: CanvasRenderingContext2D, globalScale: number, held: FocusState): void => {
+    const stroke = readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5');
+    const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
+    const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
+    const { radii, unreachableRadius } = held.layout;
+    ctx.save();
+    ctx.globalAlpha = FOCUS_RING_ALPHA;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1 / globalScale;
+    ctx.setLineDash([6 / globalScale, 6 / globalScale]);
+    for (const radius of [...radii.slice(1), ...(unreachableRadius > 0 ? [unreachableRadius] : [])]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = FOCUS_LABEL_ALPHA;
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+    ctx.font = `500 ${FOCUS_LABEL_PX / globalScale}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3 / globalScale;
+    radii.forEach((radius, ring) => {
+      if (ring === 0) {
+        return;
+      }
+      const text = plural(ring, { one: '# link', other: '# links' });
+      const x = Math.cos(held.labelAngles[ring] ?? 0) * radius;
+      const y = Math.sin(held.labelAngles[ring] ?? 0) * radius;
+      ctx.strokeStyle = surface;
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = ink;
+      ctx.fillText(text, x, y);
+    });
+    ctx.restore();
+  };
+
   const paintBelow = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
-    paintUnderlay?.(ctx, globalScale);
+    if (focused === null) {
+      paintUnderlay?.(ctx, globalScale);
+    } else {
+      paintFocusRings(ctx, globalScale, focused);
+    }
     paintPicked(ctx, globalScale);
   };
 
@@ -2996,7 +3247,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const { pinned } = menuTarget;
       return [
         ...nodeMenuShown.actions.map(({ onSelect, ...action }) => ({ ...action, run: onSelect })),
-        ...(draggable
+        {
+          id: 'focus',
+          run: 'focus' as const,
+          label: menuNodeInPicked ? t`Bring the selection to the centre (${pickedCount})` : t`Bring to the centre`,
+          icon: <Focus className="size-4" />,
+        },
+        ...(draggable && focused === null
           ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
           : []),
         ...nodeSelectionEntries,
@@ -3019,10 +3276,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             run: 'release' as const,
             label: t`Release the pinned nodes`,
             icon: <PinOff className="size-4" />,
-            disabledReason: heldCount === 0 ? t`No node is pinned` : undefined,
+            disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
           }]
           : []),
         { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" /> },
+        ...(focused === null ? [] : [{ id: 'focus-leave', run: 'focus-leave' as const, label: t`Leave the centred view`, icon: <X className="size-4" /> }]),
+        ...(pickedCount === 0 ? [] : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Focus className="size-4" /> }]),
         ...selectionActionEntries,
         ...canvasSelectionEntries,
       ];
@@ -3061,6 +3320,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       clearSelection();
     } else if (action === 'show-hidden') {
       showHidden();
+    } else if (action === 'focus' && menuNode !== undefined) {
+      startFocus(menuNodeInPicked ? [...drawnPicked.nodeIds] : [menuNode.id]);
+    } else if (action === 'focus-selection') {
+      startFocus(focusCandidates());
+    } else if (action === 'focus-leave') {
+      leaveFocus();
     } else if (action === 'recentre') {
       const graph = graphRef.current;
       if (graph !== undefined) {
@@ -3194,6 +3459,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onSelect: () => setGraphInColumns(!storedInColumns),
       }]
       : []),
+    {
+      id: 'focus',
+      group: 'layout',
+      priority: 62,
+      label: t`Focus on the selection`,
+      shortcut: 'focus',
+      icon: <Focus className="size-4" aria-hidden />,
+      pressed: focused !== null,
+      disabledReason: focused === null && focusCandidates().length === 0 ? t`Select a node first` : undefined,
+      onSelect: toggleFocus,
+    },
     ...(draggable
       ? [{
         id: 'release',
@@ -3201,13 +3477,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         priority: 50,
         label: releaseLabel,
         icon: <PinOff className="size-4" aria-hidden />,
-        disabledReason: heldCount > 0 ? undefined : (arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`),
+        disabledReason: focused !== null
+          ? t`Leave the centred view first`
+          : (heldCount > 0 ? undefined : (arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`)),
         onSelect: requestRelease,
       }]
       : []),
     ...(selection === undefined
       ? []
       : [
+        ...(drawnPicked.nodeIds.size === 0
+          ? []
+          : [{
+            id: 'focus-selection',
+            group: 'selection' as const,
+            priority: 105,
+            label: t`Bring the selection to the centre`,
+            icon: <Focus className="size-4" aria-hidden />,
+            onSelect: () => startFocus(focusCandidates()),
+          }]),
         ...(hasPicked
           ? selectionActions.map((action): ToolbarAction => ({
             id: `selection:${action.id}`,
@@ -3317,6 +3605,32 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       </>
     );
 
+  const centreNames = focused === null
+    ? []
+    : focused.centreIds.map((id) => {
+      const centre = graphData.nodes.find((node) => node.id === id);
+      return centre === undefined ? id : nameOfNode(centre);
+    });
+  const focusChip = focused === null
+    ? null
+    : (() => {
+      const { shown, more } = focusChipNames(centreNames);
+      const names = more === 0 ? shown.join(', ') : `${shown.join(', ')} +${more}`;
+      return (
+        <>
+          <Chip
+            label={t`Centred on: ${names}`}
+            startIcon={<Focus className="size-3.5" aria-hidden />}
+            onDelete={leaveFocus}
+            deleteLabel={t`Leave the centred view`}
+          />
+          {onFocusBlastRadius !== undefined && (
+            <Button priority="tertiary" size="sm" onClick={() => onFocusBlastRadius(focused.centreIds)}>{t`What falls if they fail`}</Button>
+          )}
+        </>
+      );
+    })();
+
   return (
     <>
       <ul
@@ -3368,7 +3682,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           zoomedByHandRef.current = true;
           restoredViewRef.current = undefined;
           draggedRef.current = false;
-          pressRef.current = draggable && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
+          pressRef.current = canDrag && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
         }}
       >
         {size.width > 0 && size.height > 0 && !awaitingArrangement && (
@@ -3396,7 +3710,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               linkCanvasObject={paintPlacedLink}
               onRenderFramePre={paintBelow}
               onRenderFramePost={paintAbove}
-              enableNodeDrag={draggable && !drawsLinksByHand}
+              enableNodeDrag={canDrag && !drawsLinksByHand}
               nodePointerAreaPaint={(node, color, ctx, globalScale) => {
                 ctx.beginPath();
                 ctx.arc(node.x ?? 0, node.y ?? 0, hitReach(nodeReach(node), minNodeHitPx?.(node) ?? 0, globalScale), 0, Math.PI * 2);
@@ -3407,6 +3721,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 if (glideRef.current.pinned.size > 0) {
                   stopGlide();
                 }
+                finishFocusMove();
                 draggedRef.current = true;
                 closeCard();
                 if (drawnPicked.nodeIds.has(node.id)) {
@@ -3419,6 +3734,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 node.fy = node.y;
                 const moved = drawnPicked.nodeIds.has(node.id) ? drawnPicked.nodeIds : new Set<string>();
                 pinWhereTheyStand(graphData.nodes, moved);
+                if (focusMemoryRef.current !== null) {
+                  return;
+                }
                 heldIdsRef.current = new Set([...heldIdsRef.current, node.id, ...moved]);
                 setHeldCount(heldIdsRef.current.size);
                 saveArrangement();
@@ -3554,6 +3872,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         rootRef={toolbarRef}
         actions={toolbarActions}
         leading={toolbarLeading}
+        focusChip={focusChip}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
         searchSlot={(collapsed, onEngagedChange) => (

@@ -24,6 +24,7 @@ describe('shortcutOf', () => {
     [press('='), 'zoomIn'],
     [press('-'), 'zoomOut'],
     [press('l'), 'locate'],
+    [press('c'), 'focus'],
     [press('/'), 'search'],
     [press('n'), 'selectNeighbours'],
     [press('h'), 'hide'],

@@ -243,6 +243,8 @@ interface ColumnGraphToolbarProps {
   actions: ReadonlyArray<ToolbarAction>,
   /** The counters and what acts on the selection: pinned on the left, they give way to the icon groups last. */
   leading: ReactNode,
+  /** The chip of a focus on some nodes, with what it offers, after the leading part: it truncates its own text. */
+  focusChip?: ReactNode,
   /** Secondary counters, in the room left once the groups are placed. */
   counters?: ReadonlyArray<ToolbarCounter>,
   /** After the groups, behind a Filters button. */
@@ -262,7 +264,7 @@ interface ColumnGraphToolbarProps {
  * then the actions by group, the slots and a "More actions" menu for what does not fit. One tab
  * stop, the arrows moving between its controls.
  */
-export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, filters, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: givenCounters, filters, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
   const counters = givenCounters ?? [];
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -336,6 +338,9 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
         <TooltipHintProvider>
           {hasLeading && (
             <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{leading}</div>
+          )}
+          {focusChip !== undefined && focusChip !== null && (
+            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{focusChip}</div>
           )}
           {hasCounters && (
             <div className="relative flex h-6 min-w-0 shrink items-center overflow-hidden text-content-caption leading-content-caption text-default-secondary">
