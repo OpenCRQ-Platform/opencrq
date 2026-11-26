@@ -49,10 +49,11 @@ import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
+import { isMoreNode } from '../supporting-asset-folds-utils';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 import { CriticalityBandPill } from './criticality-band-pill';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
-import { nodeGroupLabel } from './node-group-labels';
+import { groupNodeName } from './node-group-labels';
 
 /** Past this many names a neighbour line stops listing and counts the rest. */
 const MAX_NAMED_NEIGHBOURS = 3;
@@ -81,7 +82,7 @@ const formatObservation = (value: string | null): string => (value === null ? EM
 /** An aggregate node has no name of its own: it is the count of the assets it stands for. */
 const neighbourName = (node: DependencyGraphNode): string => {
   if (node.group !== undefined) {
-    return nodeGroupLabel(node.group);
+    return groupNodeName(node.group, node.hiddenProviderCount, isMoreNode(node));
   }
   if (node.kind !== 'aggregate') {
     return node.label;

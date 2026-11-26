@@ -2,25 +2,20 @@ import { plural, t } from '@lingui/core/macro';
 import { useMemo, useState } from 'react';
 import type { DependencyGraphModel, DependencyGraphNode } from '../dependency-graph-utils';
 import type { ExpandChoices, ExpansionSnapshot } from '../graph-expand-utils';
+import type { FoldState } from '../supporting-asset-folds-utils';
 import type { ExpandTarget } from './expand-folded-dialog';
-import { groupTallColumns } from '../dependency-graph-utils';
 import { expandChoices, foldedAssets, foldedNeighbours, pushExpansion } from '../graph-expand-utils';
+import { EMPTY_FOLD_STATE, FOLD_PAGE_SIZE, foldSupportingAssets, isFoldStateEmpty, nextPage, nextPageSize, pickMembers } from '../supporting-asset-folds-utils';
 import { getAssetCategoryLabel } from '../../../utils';
 import { formatList } from '../../../utils/format-list';
 import { getLinkRoleLabel } from '../link-role-labels';
-import { nodeGroupLabel } from './node-group-labels';
-
-export interface FoldGrouping {
-  anchorId: string,
-  byRole: boolean,
-  /** The groups drawn in full, by id, and the assets drawn out of their group, by their own. */
-  expanded: ReadonlySet<string>,
-  onExpandedChange: (expanded: ReadonlySet<string>) => void,
-}
 
 interface FoldExpansionOptions {
   model: DependencyGraphModel | null,
-  grouping: FoldGrouping | undefined,
+  /** Folds the supporting assets of one type around one carrier by default; off where every asset has to stay drawn. */
+  foldsByType: boolean,
+  /** Nodes the fold never takes: the centres of a focus, the asset the page is about. */
+  exemptIds: ReadonlyArray<string>,
   depth: number,
   onDepthChange: (depth: number) => void,
 }
@@ -36,19 +31,22 @@ const choicesLine = (choices: ExpandChoices): string => {
 };
 
 /**
- * What the reader unfolds of a dependency graph and how to take it back: the groups and depth of
- * `grouping` and `depth` stay the caller's, each expansion here is recorded before it changes them,
- * and an undo hands the caller back what the last one replaced.
+ * What the reader unfolds of a dependency graph and how to take it back: each expansion is recorded
+ * before it changes the folded groups or the depth, and an undo gives back what the last one replaced.
  */
-export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: FoldExpansionOptions) => {
+export const useFoldExpansion = ({ model, foldsByType, exemptIds, depth, onDepthChange }: FoldExpansionOptions) => {
+  const [fold, setFold] = useState<FoldState>(EMPTY_FOLD_STATE);
   const [history, setHistory] = useState<Array<ExpansionSnapshot>>([]);
   const [bornNear, setBornNear] = useState<ReadonlyMap<string, string>>(new Map());
   const [targetId, setTargetId] = useState<string | null>(null);
 
+  const exemptKey = exemptIds.join('\n');
+  const exempted = (): Set<string> => new Set(exemptKey === '' ? [] : exemptKey.split('\n'));
+
   // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
   const folded = useMemo(
-    () => (model === null || grouping === undefined ? model : groupTallColumns(model, grouping.anchorId, grouping.byRole, grouping.expanded)),
-    [model, grouping],
+    () => (model === null || !foldsByType ? model : foldSupportingAssets(model, fold, new Set(exemptKey === '' ? [] : exemptKey.split('\n')))),
+    [model, foldsByType, fold, exemptKey],
   );
   // eslint-disable-next-line no-restricted-syntax -- same identity rule as above.
   const drawn = useMemo(
@@ -83,13 +81,7 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
   }));
 
   const targetOf = (node: DependencyGraphNode): ExpandTarget | null => {
-    if (model === null) {
-      return null;
-    }
-    if (node.kind === 'group' && grouping !== undefined && node.group !== undefined) {
-      return { nodeId: node.id, name: nodeGroupLabel(node.group), assets: foldedAssets(model, node.groupMemberIds ?? [], grouping.anchorId), beyondDepth: 0 };
-    }
-    if (!drawsItself(node)) {
+    if (model === null || !drawsItself(node)) {
       return null;
     }
     return { nodeId: node.id, name: node.label, assets: foldedAssets(model, neighbours.get(node.id) ?? [], node.id), beyondDepth: beyondDepthOf(node) };
@@ -97,31 +89,67 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
   const targetNode = folded?.nodes.find((node) => node.id === targetId);
   const target = targetNode === undefined ? null : targetOf(targetNode);
 
-  const record = (): void => setHistory(pushExpansion(history, { expanded: grouping?.expanded ?? new Set(), depth }));
-
-  const expand = (nodeId: string, assetIds: ReadonlyArray<string>): void => {
-    if (grouping === undefined || assetIds.length === 0) {
-      return;
-    }
-    record();
-    setBornNear(new Map([...bornNear, ...assetIds.map((id) => [id, nodeId] as const)]));
-    grouping.onExpandedChange(new Set([...grouping.expanded, ...assetIds]));
+  const change = (next: FoldState, bornFor: ReadonlyArray<string>, near: string): void => {
+    setHistory(pushExpansion(history, { fold, depth }));
+    setBornNear(new Map([...bornNear, ...bornFor.map((id) => [id, near] as const)]));
+    setFold(next);
   };
 
-  /** A whole group at once, for a selection made outside the canvas that has to land on a drawn node. */
-  const expandGroup = (groupId: string): void => {
-    if (grouping === undefined || grouping.expanded.has(groupId)) {
+  /** The assets picked in the expand dialog, at most one page of them: never a whole group at once. */
+  const expand = (nodeId: string, assetIds: ReadonlyArray<string>): void => {
+    const page = assetIds.slice(0, FOLD_PAGE_SIZE);
+    if (page.length > 0) {
+      change(pickMembers(fold, page), page, nodeId);
+    }
+  };
+
+  /** The next page of a group, which the "+ n more" node it leaves behind draws in turn. */
+  const expandPage = (groupId: string): void => {
+    const group = byId.get(groupId);
+    if (group?.kind !== 'group' || group.groupMemberIds === undefined) {
       return;
     }
-    record();
-    grouping.onExpandedChange(new Set([...grouping.expanded, groupId]));
+    const born = group.groupMemberIds.slice(0, nextPageSize(group.groupMemberIds.length));
+    change(nextPage(fold, groupId), born, group.groupCarrierId ?? groupId);
+  };
+
+  /** One asset drawn next to its group, which keeps the rest. */
+  const pickMember = (groupId: string, assetId: string): void => {
+    const group = byId.get(groupId);
+    if (group?.groupMemberIds?.includes(assetId) !== true) {
+      return;
+    }
+    change(pickMembers(fold, [assetId]), [assetId], group.groupCarrierId ?? groupId);
+  };
+
+  /** The group an asset belongs to before anything of it is drawn, which folds it back. */
+  const groupOfAsset = (assetId: string): DependencyGraphNode | undefined => {
+    if (model === null || !foldsByType || isFoldStateEmpty(fold)) {
+      return undefined;
+    }
+    return foldSupportingAssets(model, EMPTY_FOLD_STATE, exempted()).nodes
+      .find((node) => node.kind === 'group' && node.groupMemberIds?.includes(assetId) === true);
+  };
+
+  const regroup = (groupId: string): void => {
+    const members = new Set(model === null ? [] : foldSupportingAssets(model, EMPTY_FOLD_STATE, exempted()).nodes.find((node) => node.id === groupId)?.groupMemberIds ?? []);
+    setHistory(pushExpansion(history, { fold, depth }));
+    setFold({
+      pages: new Map([...fold.pages].filter(([id]) => id !== groupId)),
+      picked: new Set([...fold.picked].filter((id) => !members.has(id))),
+    });
+  };
+
+  const regroupAll = (): void => {
+    setHistory(pushExpansion(history, { fold, depth }));
+    setFold(EMPTY_FOLD_STATE);
   };
 
   const deepen = (next: number): void => {
     if (next === depth) {
       return;
     }
-    record();
+    setHistory(pushExpansion(history, { fold, depth }));
     onDepthChange(next);
   };
 
@@ -131,7 +159,7 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
       return;
     }
     setHistory(history.slice(0, -1));
-    grouping?.onExpandedChange(last.expanded);
+    setFold(last.fold);
     if (last.depth !== depth) {
       onDepthChange(last.depth);
     }
@@ -143,9 +171,6 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
       return null;
     }
     const line = choicesLine(expandChoices(hinted.assets));
-    if (node.kind === 'group') {
-      return line;
-    }
     const count = hiddenCounts.get(node.id) ?? 0;
     const notDrawn = plural(count, { one: '# neighbour not drawn', other: '# neighbours not drawn' });
     return hinted.assets.length === 0
@@ -161,9 +186,14 @@ export const useFoldExpansion = ({ model, grouping, depth, onDepthChange }: Fold
     openExpand: (nodeId: string): void => setTargetId(nodeId),
     closeExpand: (): void => setTargetId(null),
     expand,
-    expandGroup,
+    expandPage,
+    pickMember,
+    groupOfAsset,
+    regroup,
+    regroupAll,
     deepen,
     undo,
     canUndo: history.length > 0,
+    canRegroup: !isFoldStateEmpty(fold),
   };
 };

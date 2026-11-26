@@ -62,7 +62,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const { layout } = scenario;
   const drawsChain = layout !== 'blast';
   const [manageOpen, setManageOpen] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
@@ -109,11 +108,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     setFilters({ hiddenStrengths: hidden });
     setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !hidden.includes(candidate)));
   };
-  // eslint-disable-next-line no-restricted-syntax -- a new object each render would lay the graph out again.
-  const grouping = useMemo(
-    () => ({ anchorId: primaryAssetId, byRole: role === ANY_LINK_ROLE, expanded: expandedGroups, onExpandedChange: setExpandedGroups }),
-    [primaryAssetId, role, expandedGroups, setExpandedGroups],
-  );
 
   const toolbar = { views: dependencyGraphViews(layout, scenario.switchView) };
   const previousViewLabel = toolbar.views.choices.find((choice) => choice.value === scenario.previousView)?.label;
@@ -184,7 +178,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
             }
             : undefined}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          grouping={grouping}
           model={model}
           kept={kept}
           depth={depth}

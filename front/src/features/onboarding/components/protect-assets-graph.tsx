@@ -115,6 +115,7 @@ export const ProtectAssetsGraph: FunctionComponent<ProtectAssetsGraphProps> = ({
         {linkTarget !== null && <Button type="button" priority="secondary" onClick={() => onLink(linkTarget)}>{t`Link assets`}</Button>}
       </div>
       <DependencyGraphCard
+        foldsByType={false}
         model={model}
         depth={depth}
         onDepthChange={setDepth}

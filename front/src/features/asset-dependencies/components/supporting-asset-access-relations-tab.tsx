@@ -75,6 +75,7 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
         ))}
       {view === 'graph' && (
         <DependencyGraphCard
+          foldsByType={false}
           model={model}
           isRefreshing={isPlaceholderData}
           failure={isError

@@ -217,8 +217,8 @@ export const primaryAggregateNodeId = (assetId: string, side: PrimaryFoldSide): 
 
 export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate' | 'group';
 
-/** What the assets a group node stands for share: the roles of their links to the anchor, their type, or being primary assets. */
-export type NodeGroup = { by: 'role', roles: Array<SupportToPrimaryLinkRole> } | { by: 'type', categoryId: AssetCategory } | { by: 'primary' };
+/** What the assets a group node stands for share: their type, or being primary assets. */
+export type NodeGroup = { by: 'type', categoryId: AssetCategory } | { by: 'primary' };
 
 /**
  * `internet_exposure` is inferred from an asset's exposure and `beyond_depth` stands for the links the
@@ -254,6 +254,9 @@ export interface DependencyGraphNode {
   group?: NodeGroup,
   /** On a group node alone: the ids of the assets it stands for. */
   groupMemberIds?: Array<string>,
+  /** On a group a fold drew alone: the node its assets hang from, and how many assets it stood for before any was drawn. */
+  groupCarrierId?: string,
+  groupTotal?: number,
   /** On a node an expansion drew: the node it was expanded from, where it first appears. */
   bornNear?: string,
 }
@@ -621,104 +624,6 @@ export const primaryLinkStrengthCounts = (model: DependencyGraphModel): Record<P
   return counts;
 };
 
-/** More supporting assets than this in one column and they are drawn as groups: a column of 40 names reads as noise. */
-export const MAX_COLUMN_ASSETS = 12;
-
-const groupKey = (group: NodeGroup): string => {
-  switch (group.by) {
-    case 'role': return `role:${group.roles.join('+')}`;
-    case 'type': return `type:${group.categoryId}`;
-    case 'primary': return 'primary';
-  }
-};
-
-/**
- * Folds the supporting assets of a column holding more than `MAX_COLUMN_ASSETS` into one group node
- * per role set of their link to the anchor (`byRole`, and only for the assets linked to it) or per
- * type, each group's links merged into one per end. A group of one asset is never drawn, nor a
- * group whose id `expanded` holds: its assets are drawn as they are, as is an asset whose own id it
- * holds, the rest of its group staying folded.
- */
-export const groupTallColumns = (
-  model: DependencyGraphModel,
-  anchorId: string,
-  byRole: boolean,
-  expanded: ReadonlySet<string>,
-): DependencyGraphModel => {
-  const anchorRoles = new Map(model.links.flatMap((link) => (link.source === anchorId && link.roles !== null && link.roles.length > 0
-    ? [[link.target, [...link.roles].sort()] as const]
-    : [])));
-  const columns = new Map<string, Array<DependencyGraphNode & { asset: DependencyGraphPayloadAsset }>>();
-  for (const node of model.nodes) {
-    if (node.kind === 'asset' && node.asset !== null) {
-      pushInto(columns, String(node.level), { ...node, asset: node.asset });
-    }
-  }
-
-  const groupOf = new Map<string, DependencyGraphNode>();
-  const groups: Array<DependencyGraphNode> = [];
-  for (const [level, nodes] of columns) {
-    if (nodes.length <= MAX_COLUMN_ASSETS) {
-      continue;
-    }
-    const buckets = new Map<string, { group: NodeGroup, ids: Array<string> }>();
-    for (const node of nodes) {
-      if (expanded.has(node.id)) {
-        continue;
-      }
-      const roles = byRole ? anchorRoles.get(node.id) : undefined;
-      const group: NodeGroup = roles === undefined ? { by: 'type', categoryId: node.asset.categoryId } : { by: 'role', roles };
-      const id = `group:${level}:${groupKey(group)}`;
-      const bucket = buckets.get(id) ?? { group, ids: [] };
-      bucket.ids.push(node.id);
-      buckets.set(id, bucket);
-    }
-    for (const [id, { group, ids }] of buckets) {
-      if (ids.length < 2 || expanded.has(id)) {
-        continue;
-      }
-      const node: DependencyGraphNode = {
-        id, label: '', kind: 'group', level: Number(level), asset: null, hiddenProviderCount: ids.length, group, groupMemberIds: ids,
-      };
-      groups.push(node);
-      for (const assetId of ids) {
-        groupOf.set(assetId, node);
-      }
-    }
-  }
-  if (groups.length === 0) {
-    return model;
-  }
-
-  const endOf = (id: string): string => groupOf.get(id)?.id ?? id;
-  const links: Array<DependencyGraphEdge> = [];
-  const merged = new Set<string>();
-  for (const link of model.links) {
-    const source = endOf(link.source);
-    const target = endOf(link.target);
-    if (source === link.source && target === link.target) {
-      links.push(link);
-      continue;
-    }
-    const id = `group-link:${source}>${target}:${link.kind}`;
-    if (source === target || merged.has(id)) {
-      continue;
-    }
-    merged.add(id);
-    const group = groupOf.get(link.target)?.group ?? groupOf.get(link.source)?.group;
-    links.push({
-      id,
-      source,
-      target,
-      kind: link.kind,
-      roles: group?.by === 'role' && link.roles !== null ? group.roles : null,
-      strength: link.strength,
-      grouped: true,
-    });
-  }
-  return { ...model, nodes: [...model.nodes.filter((node) => !groupOf.has(node.id)), ...groups], links };
-};
-
 /** The roles the anchor's own links to its supporting assets carry, which the role filter offers. */
 export const anchorLinkRoles = (model: DependencyGraphModel, anchorId: string): Array<{ roles: Array<SupportToPrimaryLinkRole> }> =>
   model.links.flatMap((link) => (link.source === anchorId && link.roles !== null ? [{ roles: link.roles }] : []));
@@ -1033,7 +938,7 @@ export const strengthCountsOf = (
 };
 
 /** Most severe first, as the criticality bands are declared from the least severe. */
-const criticalityRank = (criticality: AssetCriticality): number => -ASSET_CRITICALITY_VALUES.indexOf(criticality);
+export const criticalityRank = (criticality: AssetCriticality): number => -ASSET_CRITICALITY_VALUES.indexOf(criticality);
 
 /** The members of a group a card names: the most critical first, then by name, and how many it leaves out. */
 export const mostCriticalMembers = (

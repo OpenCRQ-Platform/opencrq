@@ -96,8 +96,9 @@ import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-l
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
 import { hiddenCountLabel } from '../graph-expand-utils';
+import { fallenMemberCount, isFoldGroupId, isMoreNode, nextPageSize } from '../supporting-asset-folds-utils';
 import { GLYPH_ICON } from './dependency-graph-node-badge';
-import { nodeGroupLabel } from './node-group-labels';
+import { groupNodeName } from './node-group-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 
 /** Graph units, not pixels: the view is fitted to the drawing, so these only set relative sizes. */
@@ -139,6 +140,9 @@ const LIFT_GLYPH_STROKE = 3;
 /** The pill's wash under its band's ink, as the criticality chip on the asset's header reads. */
 const CRITICALITY_WASH_ALPHA = 0.2;
 const GROUP_PREVIEW_SIZE = 5;
+/** A group is a box, drawn at this half size and corner. */
+const GROUP_HALF_SIZE = 21;
+const GROUP_CORNER = 8;
 /** Past every ring a selection reaches, so a node outside its chain claims its name's room last. */
 const NO_RING_RANK = 100;
 
@@ -170,6 +174,8 @@ interface DependencyGraphProps {
   linkActions?: (edge: DrawnEdge) => Array<ColumnGraphNodeAction>,
   /** The nodes the group nodes of `model` stand for, which a group's card names. */
   groupedNodes?: ReadonlyArray<DependencyGraphNode>,
+  /** The assets an outage would bring down, so a group says how many of its own are among them. */
+  fallenIds?: ReadonlySet<string>,
   /** The nodes and drawn edges a filter leaves out, drawn faded where they are rather than removed. */
   fadedIds?: ReadonlySet<string>,
   /** How many neighbours of each node are not drawn, which a bubble on it counts. */
@@ -221,7 +227,7 @@ const shapeSignature = (model: DependencyGraphModel): string =>
 /** An aggregate node's name is the count it stands for, which no plural of the model can hold. */
 const nodeName = (node: DependencyGraphNode): string => {
   if (node.group !== undefined) {
-    return nodeGroupLabel(node.group);
+    return groupNodeName(node.group, node.hiddenProviderCount, isMoreNode(node));
   }
   if (node.kind !== 'aggregate') {
     return node.label;
@@ -230,6 +236,9 @@ const nodeName = (node: DependencyGraphNode): string => {
     ? plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })
     : plural(node.hiddenProviderCount, { one: '# primary asset', other: '# primary assets' });
 };
+
+/** "12 of 118 fall": the members of a group an outage reaches, out of the ones it stands for. */
+const fallingLabel = (fallen: number, total: number): string => t`${fallen} of ${total} fall`;
 
 const primaryNeighbourName = (neighbour: PrimaryNeighbour): string => {
   const name = nodeName(neighbour.node);
@@ -246,9 +255,7 @@ const primaryNeighbourName = (neighbour: PrimaryNeighbour): string => {
  */
 const nodeSentence = (node: DependencyGraphNode, model: DependencyGraphModel, grammar: GraphGrammar): string => {
   const { providers, dependents } = nodeNeighbours(model, node.id);
-  const name = node.kind === 'group'
-    ? [nodeName(node), plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })].join(', ')
-    : nodeName(node);
+  const name = nodeName(node);
   const { asset } = node;
   const said = [
     asset === null ? name : [
@@ -326,10 +333,20 @@ const edgeSentence = (edge: DrawnEdge, model: DependencyGraphModel): string => {
   }).join(' ');
 };
 
-const groupCard = (node: DependencyGraphNode, groupedNodes: ReadonlyArray<DependencyGraphNode>, look: GraphNodeLook): ReactNode => {
+const groupCard = (
+  node: DependencyGraphNode,
+  groupedNodes: ReadonlyArray<DependencyGraphNode>,
+  look: GraphNodeLook,
+  fallenIds: ReadonlySet<string> | undefined,
+): ReactNode => {
   const { shown, more } = mostCriticalMembers(groupedNodes, node.groupMemberIds ?? [], GROUP_PREVIEW_SIZE);
+  const title = node.group === undefined ? '' : groupNodeName(node.group, node.hiddenProviderCount, false);
+  const total = node.groupTotal ?? node.hiddenProviderCount;
+  const drawnCount = total - node.hiddenProviderCount;
+  const fallen = fallenIds === undefined ? 0 : fallenMemberCount(node.groupMemberIds ?? [], fallenIds);
+  const subtitle = drawnCount > 0 ? t`${drawnCount} of ${total} already drawn` : undefined;
   return (
-    <GraphNodeCard title={nodeName(node)} subtitle={plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })} look={look} facts={[]}>
+    <GraphNodeCard title={title} subtitle={subtitle} look={look} facts={fallenIds === undefined || fallen === 0 ? [] : [{ label: t`Blast radius`, value: fallingLabel(fallen, node.hiddenProviderCount) }]}>
       <ul className="flex flex-col gap-0.5">
         {shown.map((member) => (
           <li key={member.id} className="flex justify-between gap-3">
@@ -373,6 +390,9 @@ const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined):
   }
   if (node.kind === 'internet') {
     return INTERNET_RADIUS;
+  }
+  if (node.kind === 'group') {
+    return GROUP_HALF_SIZE;
   }
   return node.id === markedNodeId ? MARKED_REACH : NODE_RADIUS;
 };
@@ -462,6 +482,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   status,
   linkActions,
   groupedNodes,
+  fallenIds,
   fadedIds,
   hiddenCounts,
   onExpandNode,
@@ -524,6 +545,18 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   /** Only a fold past the depth hides assets one level deeper; a fold past the width stays one at any depth. */
   const expandsOnClick = (node: DependencyGraphNode): boolean => canExpand && node.foldedBy !== 'width';
 
+  const groupTypeLabel = (node: DependencyGraphNode): string => {
+    const fallen = fallenIds === undefined ? 0 : fallenMemberCount(node.groupMemberIds ?? [], fallenIds);
+    if (fallen > 0) {
+      return fallingLabel(fallen, node.hiddenProviderCount);
+    }
+    if (!isFoldGroupId(node.id)) {
+      return t`Click to unfold`;
+    }
+    const size = nextPageSize(node.hiddenProviderCount);
+    return t`Click to draw ${size}`;
+  };
+
   /** The class of node in words, which is what the glyph alone never says. */
   const nodeTypeLabel = (node: DependencyGraphNode): string => {
     if (node.kind === 'primary') {
@@ -533,7 +566,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       return t`Not inventoried`;
     }
     if (node.kind === 'group') {
-      return plural(node.hiddenProviderCount, { one: '# asset, click to choose', other: '# assets, click to choose' });
+      return groupTypeLabel(node);
     }
     if (node.kind === 'aggregate') {
       if (node.foldedBy === 'width') {
@@ -756,14 +789,27 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.setLineDash([]);
       paintGlyph(ctx, INTERNET_GLYPH, x, y, GLYPH_SIZE + 14, palette.glyph);
     } else if (node.kind === 'group') {
+      const color = node.group?.by === 'type' ? assetDomainColor(assetDomain(node.group.categoryId)) : palette.accent;
+      if (selected) {
+        paintSelectionHalo(ctx, x, y, GROUP_HALF_SIZE, true);
+      }
       ctx.beginPath();
-      ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
+      ctx.roundRect(x - GROUP_HALF_SIZE, y - GROUP_HALF_SIZE, GROUP_HALF_SIZE * 2, GROUP_HALF_SIZE * 2, GROUP_CORNER);
       ctx.fillStyle = palette.surface;
       ctx.fill();
+      const opacity = ctx.globalAlpha;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
+      ctx.fill();
+      ctx.globalAlpha = opacity;
+      if (isMoreNode(node)) {
+        ctx.setLineDash([4, 3]);
+      }
       ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.accent;
+      ctx.strokeStyle = color;
       ctx.stroke();
-      paintGlyph(ctx, AGGREGATE_GLYPH, x, y, GLYPH_SIZE, palette.accent);
+      ctx.setLineDash([]);
+      paintGlyph(ctx, node.group?.by === 'type' ? categoryGlyph(node.group.categoryId) : PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE, color);
     } else if (node.kind === 'aggregate') {
       ctx.beginPath();
       ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
@@ -948,7 +994,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       return { icon: Earth, color: palette.glyph, corner: null };
     }
     if (node.kind === 'group') {
-      return { icon: Layers, color: palette.accent, corner: null };
+      if (node.group?.by === 'type') {
+        return { icon: GLYPH_ICON[categoryGlyph(node.group.categoryId)], color: assetDomainColor(assetDomain(node.group.categoryId)), corner: GROUP_CORNER };
+      }
+      return { icon: Building2, color: palette.accent, corner: GROUP_CORNER };
     }
     if (node.kind === 'aggregate') {
       return { icon: Layers, color: palette.glyph, corner: null };
@@ -966,7 +1015,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     if (node.kind === 'group') {
       return (
         <div className="flex flex-col gap-2">
-          {groupCard(node, groupedNodes ?? model.nodes, lookOf(node))}
+          {groupCard(node, groupedNodes ?? model.nodes, lookOf(node), fallenIds)}
           {folded}
         </div>
       );
@@ -1047,7 +1096,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       selection={{
         current: selectedEdge === undefined ? (selectedId === null ? null : { kind: 'node', id: selectedId }) : { kind: 'link', id: selectedEdge.id },
         labels: assetGraphSelectionLabels(),
-        isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
+        isSelectable: (node) => node.kind !== 'aggregate',
         actions: selectionActions,
         onPick,
         readings,
