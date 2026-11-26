@@ -4,17 +4,17 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { SecuredSchema } from '../../security';
 import { orderByFolded } from '../../db/fold-text';
 import { defineRepository } from '../../registry';
+import { requirementInterestedParties } from '../interested-parties/schema';
 import { requirementLossDriverActivations, requirements, requirementTargets } from './schema';
 
 export type RequirementUpdate = Partial<Pick<typeof requirements.$inferInsert,
-  'name' | 'description' | 'interestedParty' | 'protectsConfidentiality' | 'protectsIntegrity' | 'protectsAvailability'>>;
+  'name' | 'description' | 'protectsConfidentiality' | 'protectsIntegrity' | 'protectsAvailability'>>;
 
 const requirementSelection = (views: SecuredSchema) => ({
   id: views.requirements.id,
   organizationId: views.requirements.organizationId,
   name: views.requirements.name,
   description: views.requirements.description,
-  interestedParty: views.requirements.interestedParty,
   protectsConfidentiality: views.requirements.protectsConfidentiality,
   protectsIntegrity: views.requirements.protectsIntegrity,
   protectsAvailability: views.requirements.protectsAvailability,
@@ -81,6 +81,27 @@ export const requirementsRepository = defineRepository({
       .where(inArray(views.requirementLossDriverActivations.requirementId, requirementIds))
       .orderBy(asc(views.lossCategories.displayOrder), asc(views.lossDrivers.displayOrder)),
 
+  findInterestedParties: ({ db, views }, requirementIds: Array<string>) =>
+    db.select({
+      requirementId: views.requirementInterestedParties.requirementId,
+      id: views.interestedParties.id,
+      name: views.interestedParties.name,
+      kind: views.interestedParties.kind,
+    })
+      .from(views.requirementInterestedParties)
+      .innerJoin(views.interestedParties, eq(views.interestedParties.id, views.requirementInterestedParties.interestedPartyId))
+      .where(inArray(views.requirementInterestedParties.requirementId, requirementIds))
+      .orderBy(...orderByFolded(views.interestedParties.nameFolded, views.interestedParties.name, false)),
+
+  insertInterestedPartyLinks: ({ db }, values: Array<typeof requirementInterestedParties.$inferInsert>) =>
+    db.insert(requirementInterestedParties).values(values),
+
+  deleteInterestedPartyLinks: ({ db }, requirementId: string, interestedPartyIds: Array<string>) =>
+    db.delete(requirementInterestedParties).where(and(
+      eq(requirementInterestedParties.requirementId, requirementId),
+      inArray(requirementInterestedParties.interestedPartyId, interestedPartyIds),
+    )),
+
   insertTargets: ({ db }, values: Array<typeof requirementTargets.$inferInsert>) =>
     db.insert(requirementTargets).values(values),
 
@@ -114,6 +135,19 @@ export const requirementsRepository = defineRepository({
     const found = await db.select({ id: views.primaryAssets.id })
       .from(views.primaryAssets)
       .where(and(inArray(views.primaryAssets.id, ids), eq(views.primaryAssets.organizationId, organizationId)));
+    if (found.length !== new Set(ids).size) {
+      throw newError('Access Denied');
+    }
+  },
+
+  /** A requirement is only owed to the interested parties of its own risk scope. */
+  validateInterestedPartyIds: async ({ db, views }, organizationId: string, ids: Array<string>) => {
+    if (ids.length === 0) {
+      return;
+    }
+    const found = await db.select({ id: views.interestedParties.id })
+      .from(views.interestedParties)
+      .where(and(inArray(views.interestedParties.id, ids), eq(views.interestedParties.organizationId, organizationId)));
     if (found.length !== new Set(ids).size) {
       throw newError('Access Denied');
     }
@@ -173,7 +207,7 @@ export const requirementsRepository = defineRepository({
           and(eq(views.requirements.protectsAvailability, true), reaches(views.attackOutcomes.reachesAvailability)),
         ),
       ));
-    return db.select({ id: views.requirements.id, name: views.requirements.name, interestedParty: views.requirements.interestedParty })
+    return db.select({ id: views.requirements.id, name: views.requirements.name })
       .from(views.requirements)
       .where(inArray(views.requirements.id, brokenIds))
       .orderBy(...orderByFolded(views.requirements.nameFolded, views.requirements.name, false));

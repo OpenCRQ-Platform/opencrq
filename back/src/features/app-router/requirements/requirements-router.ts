@@ -1,15 +1,17 @@
 import { z } from 'zod';
+import { INTERESTED_PARTY_KINDS } from '@app/module';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 
 const NamedRefSchema = z.object({ id: z.uuid(), name: z.string() });
+
+const InterestedPartyRefSchema = NamedRefSchema.extend({ kind: z.enum(INTERESTED_PARTY_KINDS) });
 
 const RequirementSchema = z.object({
   id: z.uuid(),
   organizationId: z.uuid(),
   name: z.string(),
   description: z.string().nullable(),
-  interestedParty: z.string(),
   protectsConfidentiality: z.boolean(),
   protectsIntegrity: z.boolean(),
   protectsAvailability: z.boolean(),
@@ -18,13 +20,14 @@ const RequirementSchema = z.object({
   primaryAssets: z.array(NamedRefSchema),
   businessValueCategories: z.array(NamedRefSchema.extend({ code: z.string() })),
   lossDrivers: z.array(NamedRefSchema),
+  interestedParties: z.array(InterestedPartyRefSchema),
 });
 
-/** A requirement that protects nothing, targets nothing or opens nothing could never be broken. */
+/** A requirement that protects nothing, targets nothing or opens nothing could never be broken, and one owed to nobody is not a requirement. */
 const RequirementValuesSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().trim().nullable().transform((value) => (value === '' ? null : value)),
-  interestedParty: z.string().trim().min(1),
+  interestedPartyIds: z.array(z.uuid()).min(1),
   protectsConfidentiality: z.boolean(),
   protectsIntegrity: z.boolean(),
   protectsAvailability: z.boolean(),
@@ -74,7 +77,7 @@ export const requirementsRouter = (procedure: TenantProcedure) => router({
     .output(z.array(z.object({
       id: z.uuid(),
       name: z.string(),
-      interestedParty: z.string(),
+      interestedParties: z.array(InterestedPartyRefSchema),
       lossDrivers: z.array(NamedRefSchema),
     })))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)

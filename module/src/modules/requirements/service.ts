@@ -1,4 +1,4 @@
-import { diffSets, newError } from '@app/utils';
+import { diffSets, newError, StructuredError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { InferRepository } from '../../registry';
 import type { RequirementUpdate } from './repository';
@@ -9,7 +9,7 @@ import { requirementsRepository } from './repository';
 export interface RequirementWriteValues {
   name: string,
   description: string | null,
-  interestedParty: string,
+  interestedPartyIds: Array<string>,
   protectsConfidentiality: boolean,
   protectsIntegrity: boolean,
   protectsAvailability: boolean,
@@ -18,16 +18,26 @@ export interface RequirementWriteValues {
   lossDriverIds: Array<string>,
 }
 
+/** A requirement is owed to somebody: it keeps at least one interested party. */
+export class RequirementWithoutInterestedPartyError extends StructuredError {
+  override readonly name: string = 'RequirementWithoutInterestedPartyError';
+
+  constructor() {
+    super('A requirement keeps at least one interested party', { data: {} });
+  }
+}
+
 type RequirementsRepo = InferRepository<typeof requirementsRepository>;
 
-const withTargetsAndDrivers = async <T extends { id: string }>(repo: RequirementsRepo, rows: Array<T>) => {
+const withRelations = async <T extends { id: string }>(repo: RequirementsRepo, rows: Array<T>) => {
   if (rows.length === 0) {
     return [];
   }
   const ids = rows.map((row) => row.id);
-  const [targets, drivers] = await Promise.all([repo.findTargets(ids), repo.findLossDrivers(ids)]);
+  const [targets, drivers, parties] = await Promise.all([repo.findTargets(ids), repo.findLossDrivers(ids), repo.findInterestedParties(ids)]);
   return rows.map((row) => ({
     ...row,
+    interestedParties: parties.filter((party) => party.requirementId === row.id).map(({ id, name, kind }) => ({ id, name, kind })),
     primaryAssets: targets.flatMap((target) => (target.requirementId === row.id && target.primaryAsset ? [target.primaryAsset] : [])),
     businessValueCategories: targets.flatMap((target) => (target.requirementId === row.id && target.businessValueCategory ? [target.businessValueCategory] : [])),
     lossDrivers: drivers.filter((driver) => driver.requirementId === row.id).map(({ id, name }) => ({ id, name })),
@@ -40,14 +50,19 @@ export const requirementsService = defineService(
 ).implement({
   createRequirement: async ({ atomic, eventOrigin }, values: RequirementWriteValues & { id: string, organizationId: string }) => {
     const tenantId = requireTenantId(eventOrigin);
-    const { primaryAssetIds, businessValueCategoryIds, lossDriverIds, ...fields } = values;
+    const { primaryAssetIds, businessValueCategoryIds, lossDriverIds, interestedPartyIds, ...fields } = values;
     const requirementId = fields.id;
+    if (interestedPartyIds.length === 0) {
+      throw new RequirementWithoutInterestedPartyError();
+    }
     await atomic(async ({ repo }) => {
       await repo.validateOrganization(fields.organizationId);
+      await repo.validateInterestedPartyIds(fields.organizationId, interestedPartyIds);
       await repo.validatePrimaryAssetIds(fields.organizationId, primaryAssetIds);
       await repo.validateBusinessValueCategoryIds(businessValueCategoryIds);
       await repo.validateLossDriverIds(lossDriverIds);
       await repo.insertRequirement({ ...fields, tenantId });
+      await repo.insertInterestedPartyLinks([...new Set(interestedPartyIds)].map((interestedPartyId) => ({ tenantId, requirementId, interestedPartyId })));
       const targets = [
         ...[...new Set(primaryAssetIds)].map((primaryAssetId) => ({ id: uuidv7(), tenantId, requirementId, primaryAssetId })),
         ...[...new Set(businessValueCategoryIds)].map((businessValueCategoryId) => ({ id: uuidv7(), tenantId, requirementId, businessValueCategoryId })),
@@ -61,10 +76,13 @@ export const requirementsService = defineService(
     });
   },
 
-  /** Targets and loss drivers are written as a difference, so an unchanged set rings nothing. */
+  /** Targets, interested parties and loss drivers are written as a difference, so an unchanged set rings nothing. */
   updateRequirement: async ({ atomic, eventOrigin }, id: string, values: Partial<RequirementWriteValues>) => {
     const tenantId = requireTenantId(eventOrigin);
-    const { primaryAssetIds, businessValueCategoryIds, lossDriverIds, ...fields } = values;
+    const { primaryAssetIds, businessValueCategoryIds, lossDriverIds, interestedPartyIds, ...fields } = values;
+    if (interestedPartyIds !== undefined && interestedPartyIds.length === 0) {
+      throw new RequirementWithoutInterestedPartyError();
+    }
     await atomic(async ({ repo }) => {
       const current = await repo.findRequirementById(id);
       if (!current) {
@@ -99,6 +117,17 @@ export const requirementsService = defineService(
           await repo.deleteTargets(removed);
         }
       }
+      if (interestedPartyIds !== undefined) {
+        const existing = (await repo.findInterestedParties([id])).map((row) => row.id);
+        const { toAdd, toRemove } = diffSets(existing, interestedPartyIds);
+        await repo.validateInterestedPartyIds(current.organizationId, toAdd);
+        if (toRemove.length > 0) {
+          await repo.deleteInterestedPartyLinks(id, toRemove);
+        }
+        if (toAdd.length > 0) {
+          await repo.insertInterestedPartyLinks(toAdd.map((interestedPartyId) => ({ tenantId, requirementId: id, interestedPartyId })));
+        }
+      }
       if (lossDriverIds !== undefined) {
         const existing = (await repo.findLossDrivers([id])).map((row) => row.id);
         const { toAdd, toRemove } = diffSets(existing, lossDriverIds);
@@ -116,11 +145,11 @@ export const requirementsService = defineService(
   deleteRequirements: async ({ repo }, ids: Array<string>) => await repo.deleteRequirements(ids),
 
   getRequirements: async ({ repo }, organizationId: string) =>
-    await withTargetsAndDrivers(repo, await repo.findRequirements(organizationId)),
+    await withRelations(repo, await repo.findRequirements(organizationId)),
 
   getRequirement: async ({ repo }, id: string) => {
     const row = await repo.findRequirementById(id);
-    return row ? (await withTargetsAndDrivers(repo, [row])).at(0) : undefined;
+    return row ? (await withRelations(repo, [row])).at(0) : undefined;
   },
 
   getBrokenRequirements: async ({ repo }, riskScenarioId: string) => {
@@ -128,9 +157,11 @@ export const requirementsService = defineService(
     if (broken.length === 0) {
       return [];
     }
-    const drivers = await repo.findLossDrivers(broken.map((row) => row.id));
+    const ids = broken.map((row) => row.id);
+    const [drivers, parties] = await Promise.all([repo.findLossDrivers(ids), repo.findInterestedParties(ids)]);
     return broken.map((row) => ({
       ...row,
+      interestedParties: parties.filter((party) => party.requirementId === row.id).map(({ id, name, kind }) => ({ id, name, kind })),
       lossDrivers: drivers.filter((driver) => driver.requirementId === row.id).map(({ id, name }) => ({ id, name })),
     }));
   },

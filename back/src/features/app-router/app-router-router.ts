@@ -57,6 +57,7 @@ import { defaultThreatsRouter } from './default-threats/default-threats-router';
 import { drataRouter } from './drata/drata-router';
 import { treatmentPlansRouter } from './treatment-plans';
 import { requirementsRouter } from './requirements';
+import { interestedPartiesRouter } from './interested-parties';
 import { budgetReviewsRouter } from './budget-reviews';
 import { complianceAssessmentsRouter } from './compliance-assessments';
 import { usersRouter } from './users';
@@ -219,6 +220,7 @@ export const appRouter = (
     controlValidation: controlValidationRouter(authProcedure),
     primaryAssets: primaryAssetsRouter(authProcedure),
     requirements: requirementsRouter(authProcedure),
+    interestedParties: interestedPartiesRouter(authProcedure),
     supportingAssets: supportingAssetsRouter(authProcedure),
     assetDependencies: assetDependenciesRouter(authProcedure),
     graphArrangements: graphArrangementsRouter(authProcedure),
