@@ -55,6 +55,17 @@ export const requirementsRouter = (procedure: TenantProcedure) => router({
       const { id, ...values } = input;
       return services.withOrigin(origin).requirements.updateRequirement(id, values);
     }),
+  /** Changes only what a requirement targets or who it is owed to, so a page managing one of them never rewrites the other values. */
+  updateRequirementLinks: procedure
+    .input(z.object({
+      id: z.uuid(),
+      targets: z.object({ primaryAssetIds: z.array(z.uuid()), businessValueCategoryIds: z.array(z.uuid()) })
+        .refine((targets) => targets.primaryAssetIds.length + targets.businessValueCategoryIds.length > 0, 'A requirement has at least one target')
+        .optional(),
+      interestedPartyIds: z.array(z.uuid()).min(1).optional(),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .requirements.updateRequirement(input.id, { ...input.targets, interestedPartyIds: input.interestedPartyIds })),
   linkPrimaryAsset: procedure
     .input(z.object({ primaryAssetId: z.uuid(), requirementIds: z.array(z.uuid()).min(1) }))
     .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)
