@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLegendVisible, LEGEND_MIN_CANVAS_PX, parseStoredFoldedSections, parseStoredLegendVisible, toggledFoldedSections } from './column-graph-legend-utils';
+import { isLegendFoldedByPanel, isLegendVisible, LEGEND_EDGE_OFFSET_PX, LEGEND_MIN_CANVAS_PX, LEGEND_PANEL_CLEAR_MIN_PX, LEGEND_WIDTH_PX, parseStoredFoldedSections, parseStoredLegendVisible, toggledFoldedSections } from './column-graph-legend-utils';
 
 describe('parseStoredLegendVisible', () => {
   it('reads the two spellings it writes', () => {
@@ -46,5 +46,22 @@ describe('toggledFoldedSections', () => {
   it('folds a section that was open, and opens one that was folded', () => {
     expect(toggledFoldedSections(['links'], 'levels')).toEqual(['links', 'levels']);
     expect(toggledFoldedSections(['links', 'levels'], 'links')).toEqual(['levels']);
+  });
+});
+
+describe('isLegendFoldedByPanel', () => {
+  const legend = LEGEND_WIDTH_PX + LEGEND_EDGE_OFFSET_PX;
+
+  it('folds when the room left between the legend and the panel is under the minimum', () => {
+    expect(isLegendFoldedByPanel(legend + 336 + LEGEND_PANEL_CLEAR_MIN_PX - 1, 336)).toBe(true);
+  });
+
+  it('keeps the legend when that room reaches the minimum', () => {
+    expect(isLegendFoldedByPanel(legend + 336 + LEGEND_PANEL_CLEAR_MIN_PX, 336)).toBe(false);
+  });
+
+  it('folds nothing without a panel or before the canvas is measured', () => {
+    expect(isLegendFoldedByPanel(600, 0)).toBe(false);
+    expect(isLegendFoldedByPanel(0, 336)).toBe(false);
   });
 });

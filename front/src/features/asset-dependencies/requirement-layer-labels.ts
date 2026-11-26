@@ -19,7 +19,7 @@ export const criterionInitial = (criterion: RequirementCriterion): string => {
 
 export const criteriaText = (criteria: ReadonlyArray<RequirementCriterion>): string => formatList(criteria.map(securityCriterionLabel));
 
-export const resourcesText = (resources: ReadonlyArray<GraphBusinessResource>): string => formatList(resources.map(businessResourceName));
+const resourcesText = (resources: ReadonlyArray<GraphBusinessResource>): string => formatList(resources.map(businessResourceName));
 
 /** How a requirement link reaches its asset: the asset named, the business resources it carries, or both. */
 export const targetingText = (link: Pick<RequirementGraphLink, 'direct' | 'resources'>): string => {

@@ -8,7 +8,6 @@ export const PRIMARY_ASSET_GLYPH = 'building-2';
 export const INTERNET_GLYPH = 'earth';
 /** The providers of one asset that the depth left undrawn, standing for all of them at once. */
 export const AGGREGATE_GLYPH = 'layers';
-export const MUTUAL_GLYPH = 'arrow-right-left';
 export const SHIELD_GLYPH = 'shield';
 export const CROWN_GLYPH = 'crown';
 /** Lucide's `rss`, the antenna of an internet-facing asset. */
@@ -21,7 +20,6 @@ type CanvasGlyph =
   | typeof PRIMARY_ASSET_GLYPH
   | typeof INTERNET_GLYPH
   | typeof AGGREGATE_GLYPH
-  | typeof MUTUAL_GLYPH
   | typeof SHIELD_GLYPH
   | typeof CROWN_GLYPH
   | typeof ANTENNA_GLYPH
@@ -34,12 +32,6 @@ export const GLYPHS: Record<
   CanvasGlyph,
   Array<GlyphPrimitive>
 > = {
-  'arrow-right-left': [
-    { shape: 'path', d: 'm16 3 4 4-4 4' },
-    { shape: 'path', d: 'M20 7H4' },
-    { shape: 'path', d: 'm8 21-4-4 4-4' },
-    { shape: 'path', d: 'M4 17h16' },
-  ],
   'arrow-up': [
     { shape: 'path', d: 'm5 12 7-7 7 7' },
     { shape: 'path', d: 'M12 19V5' },

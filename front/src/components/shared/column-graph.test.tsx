@@ -3,7 +3,10 @@ import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { cloneElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Curve } from './column-graph-geometry';
+import { focusSpacing } from './column-graph-focus-utils';
 
 interface DrawnNode {
   id: string,
@@ -71,7 +74,7 @@ vi.mock('react-force-graph-2d', async () => {
   return { default: FakeForceGraph };
 });
 
-const { ColumnGraph, columnGraphNodeItem, toGraphData } = await import('./column-graph');
+const { ColumnGraph, columnGraphNodeItem, columnGraphPanel, toGraphData } = await import('./column-graph');
 type Arrangement = NonNullable<Parameters<typeof ColumnGraph>[0]['arrangement']>;
 
 beforeAll(() => {
@@ -327,7 +330,7 @@ describe('ColumnGraph', () => {
 
       fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
       wait(300);
-      expect(canvas.style.cursor).toBe('');
+      expect(canvas.style.cursor).toBe('default');
       expect(cardOf()).toBeNull();
 
       fireEvent.pointerMove(container, pointAt(drawnNode('right')));
@@ -357,11 +360,11 @@ describe('ColumnGraph', () => {
 
       fireEvent.pointerMove(container, pointAt(middle));
       paint();
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null, undefined, undefined, false);
       wait(300);
       paint();
 
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle', undefined, undefined, false);
     });
 
     it('hands the node the keyboard is on to the painters as hovered, until the keyboard leaves the list', () => {
@@ -375,11 +378,11 @@ describe('ColumnGraph', () => {
 
       act(() => screen.getByRole('button', { name: 'middle' }).focus());
       paint();
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle', undefined, undefined, false);
 
       act(() => screen.getByRole('button', { name: 'middle' }).blur());
       paint();
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null, undefined, undefined, false);
     });
   });
 
@@ -734,6 +737,74 @@ describe('ColumnGraph selection', () => {
     fireEvent.keyDown(document.body, { key: 'h' });
 
     expect(screen.getByRole('button', { name: 'Show hidden (1)' })).toBeTruthy();
+  });
+
+  it('lets the caller go of a selected link on Escape, as it does of a selected node', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={LINKS}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={onNodeClick}
+        onLinkClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="selection-test"
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+        selection={{ current: { kind: 'link', id: 'l1' }, labels: LABELS }}
+      />,
+    );
+    fireEvent.pointerEnter(canvasOf());
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(escape);
+    });
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(onNodeClick).toHaveBeenCalledWith(undefined);
+  });
+
+  it('lets go of the selection on Escape pressed from a panel laid over the graph', () => {
+    const onNodeClick = vi.fn<(node: { id: string } | undefined) => void>();
+    render(
+      <div>
+        <ColumnGraph
+          nodes={NODES}
+          links={LINKS}
+          signature="s"
+          columnGap={120}
+          layout="free"
+          nodeReach={() => 22}
+          paintNode={() => undefined}
+          paintLink={() => undefined}
+          onNodeClick={onNodeClick}
+          fitSignal={0}
+          isFullScreen={false}
+          onToggleFullScreen={() => undefined}
+          height={460}
+          viewKey="selection-test"
+          accessibleLabel="Graph"
+          accessibleItems={<li>Said in words</li>}
+          selection={{ current: { kind: 'node', id: 'middle' }, labels: LABELS }}
+        />
+        <aside {...columnGraphPanel}><button type="button">In the panel</button></aside>
+      </div>,
+    );
+    screen.getByRole('button', { name: 'In the panel' }).focus();
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    expect(onNodeClick).toHaveBeenCalledWith(undefined);
   });
 
   it('answers no key once the pointer has left and the focus is elsewhere', () => {
@@ -1216,8 +1287,9 @@ describe('ColumnGraph legend', () => {
     ],
   };
 
-  const renderLegend = (withLegend = true) => render(
+  const legendGraph = (withLegend: boolean, rightInset?: number) => (
     <ColumnGraph
+      rightInset={rightInset}
       nodes={NODES}
       links={LINKS}
       signature="s"
@@ -1234,8 +1306,9 @@ describe('ColumnGraph legend', () => {
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
       toolbar={withLegend ? { legend: LEGEND } : undefined}
-    />,
+    />
   );
+  const renderLegend = (withLegend = true) => render(legendGraph(withLegend));
   const legendOf = (): HTMLElement | null => screen.queryByRole('region', { name: 'Graph legend' });
   const setCanvasWidth = (width: number): void => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width });
@@ -1312,9 +1385,353 @@ describe('ColumnGraph legend', () => {
     expect(localStorage.getItem('graph-legend-folded')).toBe('[]');
   });
 
+  it('folds to its toggle while a side panel leaves too little canvas clear, and returns with the choice untouched', () => {
+    setCanvasWidth(900);
+    localStorage.setItem('graph-legend-visible', 'true');
+    const { rerender } = render(legendGraph(true));
+    expect(legendOf()).not.toBeNull();
+
+    rerender(legendGraph(true, 336));
+    expect(legendOf()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-disabled')).toBe('true');
+    expect(localStorage.getItem('graph-legend-visible')).toBe('true');
+
+    rerender(legendGraph(true, 0));
+    expect(legendOf()).not.toBeNull();
+  });
+
+  it('keeps the legend beside a side panel when the canvas stays wide enough', () => {
+    setCanvasWidth(1400);
+    localStorage.setItem('graph-legend-visible', 'true');
+    render(legendGraph(true, 336));
+
+    expect(legendOf()).not.toBeNull();
+  });
+
   it('offers no toggle without a legend', () => {
     renderLegend(false);
 
     expect(screen.queryByRole('button', { name: 'Legend' })).toBeNull();
+  });
+});
+
+describe('ColumnGraph focus', () => {
+  const LABELS = {
+    nodes: (nodeCount: number) => `${nodeCount} nodes`,
+    links: (linkCount: number) => `${linkCount} links`,
+    selected: (selectedCount: number, total: number) => `${selectedCount} of ${total} selected`,
+    showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
+  };
+  const onSave = vi.fn<Arrangement['onSave']>();
+  const onFocusBlastRadius = vi.fn<(nodeIds: ReadonlyArray<string>) => void>();
+
+  const focusGraph = (withArrangement = false) => (
+    <ColumnGraph
+      nodes={NODES}
+      links={LINKS}
+      signature="s"
+      columnGap={120}
+      layout="free"
+      nodeReach={() => 22}
+      paintNode={() => undefined}
+      paintLink={() => undefined}
+      onNodeClick={() => undefined}
+      nodeMenu={(node) => ({ name: node.id, actions: [] })}
+      fitSignal={0}
+      isFullScreen={false}
+      onToggleFullScreen={() => undefined}
+      height={460}
+      viewKey="focus-test"
+      accessibleLabel="Graph"
+      accessibleItems={<li>Said in words</li>}
+      selection={{ current: null, labels: LABELS }}
+      arrangement={withArrangement ? { key: 'focus', positions: [], onSave, onReset: () => undefined } : undefined}
+      onFocusBlastRadius={onFocusBlastRadius}
+    />
+  );
+
+  const canvasOf = (): HTMLElement => {
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (!(container instanceof HTMLElement)) {
+      throw new Error('the canvas container is missing');
+    }
+    return container;
+  };
+  const drawn = (id: string): DrawnNode => graph.drawn.nodes.find((node) => node.id === id) ?? { id };
+  const pick = (...ids: Array<string>): void => {
+    ids.forEach((id) => fireEvent.click(canvasOf(), { clientX: drawn(id).x ?? 0, clientY: drawn(id).y ?? 0, shiftKey: true }));
+  };
+  const placesOf = (): Array<unknown> => graph.drawn.nodes.map((node) => [node.id, node.x, node.y, node.fx, node.fy]);
+  const distanceOf = (id: string): number => Math.hypot(drawn(id).x ?? 0, drawn(id).y ?? 0);
+  const press = (key: string): void => {
+    fireEvent.pointerEnter(canvasOf());
+    fireEvent.keyDown(document.body, { key });
+  };
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+  });
+
+  beforeEach(() => {
+    reduceMotion(true);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it('puts one selected node at the centre on C, the nodes it reaches on the ring of their distance and the rest outside', () => {
+    render(focusGraph());
+    pick('left');
+
+    press('c');
+
+    expect(drawn('left')).toMatchObject({ x: 0, y: 0, fx: 0, fy: 0 });
+    expect(distanceOf('middle')).toBeCloseTo(focusSpacing([22]).ringGap);
+    expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
+    expect(distanceOf('right')).toBeGreaterThan(distanceOf('middle'));
+    expect(screen.getByText('Centred on left')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('puts several selected nodes on an inner ring around the centre of the drawing', () => {
+    render(focusGraph());
+    pick('left', 'right');
+
+    press('c');
+
+    expect(distanceOf('left')).toBeGreaterThan(0);
+    expect(distanceOf('right')).toBeGreaterThan(0);
+    expect(distanceOf('left')).toBeCloseTo(distanceOf('right'));
+    expect(distanceOf('middle')).toBeGreaterThan(distanceOf('left'));
+    expect(screen.getByText('Centred on left, right')).toBeTruthy();
+  });
+
+  it('gives back the exact places and pins on Escape, the toggle and the chip', () => {
+    render(focusGraph());
+    const before = placesOf();
+    pick('left');
+
+    press('c');
+    expect(placesOf()).not.toEqual(before);
+    press('Escape');
+    expect(placesOf()).toEqual(before);
+    expect(screen.queryByText('Centred on left')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
+    expect(screen.getByText('Centred on left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
+    expect(placesOf()).toEqual(before);
+
+    press('c');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the centred view' }));
+    expect(placesOf()).toEqual(before);
+  });
+
+  it('does nothing on C while nothing is selected, and says why on the toggle', () => {
+    render(focusGraph());
+    const before = placesOf();
+
+    press('c');
+
+    expect(placesOf()).toEqual(before);
+    expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('brings the selection to the centre from the toolbar', () => {
+    render(focusGraph());
+    pick('left');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bring the selection to the centre' }));
+
+    expect(drawn('left')).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('brings a node to the centre from its menu, whatever is selected', () => {
+    render(focusGraph());
+    const canvas = canvasOf().appendChild(document.createElement('canvas'));
+    const at = { clientX: drawn('middle').x ?? 0, clientY: drawn('middle').y ?? 0 };
+    fireEvent.pointerDown(canvas, { button: 2, ...at });
+    fireEvent.pointerUp(canvas, { button: 2, ...at });
+    fireEvent.contextMenu(canvas, { button: 2, ...at });
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Bring to the centre' }));
+
+    expect(drawn('middle')).toMatchObject({ x: 0, y: 0 });
+    expect(distanceOf('left')).toBeCloseTo(focusSpacing([22]).ringGap);
+  });
+
+  it('keeps the nodes draggable and writes nothing to the saved arrangement, in the focus or on leaving it', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      render(focusGraph(true));
+      pick('left');
+      press('c');
+
+      const middle = drawn('middle');
+      Object.assign(middle, { x: 10, y: 20 });
+      act(() => graph.dragEnd?.(middle));
+      expect(middle).toMatchObject({ fx: 10, fy: 20 });
+      expect(screen.queryByRole('button', { name: /Reset the arrangement \(/ })).toBeNull();
+      press('Escape');
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(onSave).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers what falls if the centres fail on the chip once a surface can draw it', () => {
+    render(focusGraph());
+    pick('left', 'right');
+    press('c');
+
+    fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
+
+    expect(onFocusBlastRadius).toHaveBeenCalledWith(['left', 'right']);
+  });
+
+  it('centres on the same nodes again when a graph with the same key is mounted after one that was left centred', async () => {
+    const kept = cloneElement(focusGraph(), { keepsStateAs: 'return-test' });
+    const { unmount } = render(kept);
+    pick('left', 'right');
+    press('c');
+    expect(screen.getByText('Centred on left, right')).not.toBeNull();
+
+    unmount();
+    // The framing reveals the drawing on its first animation frame, which the suite's no-op stub never runs.
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
+    try {
+      render(kept);
+      await waitFor(() => expect(screen.getByText('Centred on left, right')).not.toBeNull());
+    } finally {
+      vi.stubGlobal('requestAnimationFrame', () => 0);
+    }
+  });
+
+  it('keeps nothing for a graph that does not name itself', () => {
+    const { unmount } = render(focusGraph());
+    pick('left');
+    press('c');
+    unmount();
+    render(focusGraph());
+
+    expect(screen.queryByText(/Centred on/)).toBeNull();
+  });
+
+  it('hands the selection back to a graph mounted again after a selection action emptied it', () => {
+    const onAct = vi.fn();
+    const acting = cloneElement(focusGraph(), {
+      keepsStateAs: 'action-test',
+      selection: { current: null, labels: LABELS, actions: () => [{ id: 'act', label: 'Act on them', icon: null, onSelect: onAct }] },
+    });
+    const { unmount } = render(acting);
+    pick('left');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Act on them' }));
+    expect(onAct).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '1 of 3 selected' })).toBeNull();
+    unmount();
+    render(acting);
+
+    expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
+  });
+});
+
+describe('ColumnGraph link labels', () => {
+  type PaintLink = (link: unknown, curve: Curve, ctx: unknown, scale: number, hovered: unknown, route: unknown, direction: unknown) => void;
+  type LabelFn = (link: unknown, direction: 'forward' | 'backward' | undefined, hoveredNodeId: string | null) => { text: string } | null;
+  const texts: Array<string> = [];
+  const ctx = {
+    save: () => undefined,
+    restore: () => undefined,
+    translate: () => undefined,
+    rotate: () => undefined,
+    strokeText: () => undefined,
+    fillText: (text: string) => texts.push(text),
+    measureText: (text: string) => ({ width: text.length * 5 }),
+  };
+
+  afterEach(() => {
+    graph.resolveLinks = false;
+    texts.length = 0;
+  });
+
+  const renderLabelled = (linkLabel: LabelFn, mirrored: boolean, paintLink: PaintLink = () => undefined): void => {
+    graph.resolveLinks = true;
+    render(
+      <ColumnGraph
+        nodes={[{ id: 'left', level: 0 }, { id: 'middle', level: 1 }]}
+        links={[{ id: 'l1', source: 'left', target: 'middle' }]}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={paintLink}
+        linkLabel={linkLabel}
+        mirroredLink={() => mirrored}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+      />,
+    );
+    const [left, middle] = graph.drawn.nodes;
+    Object.assign(left, { x: 0, y: 0 });
+    Object.assign(middle, { x: 400, y: 0 });
+  };
+
+  it('paints a mirrored link as two curves, one per direction, bowing to opposite sides', () => {
+    const curves: Array<{ direction: unknown, midY: number }> = [];
+    const paintLink: PaintLink = (_link, curve, _ctx, _scale, _hovered, _route, direction) => {
+      curves.push({ direction, midY: (curve.c1.y + curve.c2.y) / 2 });
+    };
+    renderLabelled(() => null, true, paintLink);
+    const [left, middle] = graph.drawn.nodes;
+
+    graph.paintLink?.({ id: 'l1', source: left, target: middle }, ctx, 1);
+
+    expect(curves.map(({ direction }) => direction)).toEqual(['forward', 'backward']);
+    expect(Math.sign(curves[0].midY)).toBe(-Math.sign(curves[1].midY));
+  });
+
+  it('paints one curve for a link that is not mirrored', () => {
+    const paintLink = vi.fn<PaintLink>();
+    renderLabelled(() => null, false, paintLink);
+    const [left, middle] = graph.drawn.nodes;
+
+    graph.paintLink?.({ id: 'l1', source: left, target: middle }, ctx, 1);
+
+    expect(paintLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the label of each curve of a mirrored link once the graph is zoomed to where it reads', () => {
+    renderLabelled((_link, direction) => ({ text: direction ?? 'both' }), true);
+
+    graph.paintAbove?.(ctx, 1);
+
+    expect(texts).toEqual(['forward', 'backward']);
+  });
+
+  it('leaves the labels out only at a very low zoom', () => {
+    renderLabelled(() => ({ text: 'depends on' }), false);
+
+    graph.paintAbove?.(ctx, 0.4);
+
+    expect(texts).toEqual(['depends on']);
+
+    texts.length = 0;
+    graph.paintAbove?.(ctx, 0.1);
+
+    expect(texts).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolbarCandidate, ToolbarMetrics } from './column-graph-toolbar-utils';
-import { planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
+import { planFocusChip, planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 
 const METRICS: ToolbarMetrics = { action: 40, divider: 20, more: 40 };
 
@@ -31,6 +31,12 @@ describe('planToolbarOverflow', () => {
     const plan = planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20 - 1, METRICS);
     expect([...plan.shown].sort()).toEqual(['box', 'zoom-in', 'zoom-out']);
     expect(plan.overflowed).toEqual(['export']);
+  });
+
+  it('reports what the plan spends, the button of "More actions" included when it exists', () => {
+    expect(planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20, METRICS).used).toBe(4 * 40 + 3 * 20);
+    expect(planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20 - 1, METRICS).used).toBe(3 * 40 + 2 * 20 + 40);
+    expect(planToolbarOverflow(CANDIDATES, Number.POSITIVE_INFINITY, METRICS).used).toBe(0);
   });
 
   it.each([0, 41, 77, 100, 139, 180, 219, 220, 400])('never spends more than the %i it is given, "More actions" included', (room) => {
@@ -120,5 +126,29 @@ describe('planToolbarSearch', () => {
 
   it('is an icon where the pinned actions and the field do not fit together', () => {
     expect(planToolbarSearch(withViews, viewsWidth + TOOLBAR_SEARCH_FIELD_WIDTH - 1, METRICS)).toBe('icon');
+  });
+});
+
+describe('planFocusChip', () => {
+  const FULL = 200;
+  const COMPACT = 80;
+  // 4 buttons and 3 dividers
+  const ALL = 4 * 40 + 3 * 20;
+
+  it('keeps the names while they cost no action', () => {
+    expect(planFocusChip(CANDIDATES, ALL + FULL, FULL, COMPACT, METRICS)).toBe('full');
+  });
+
+  it('counts the centres once the names would push an action out', () => {
+    expect(planFocusChip(CANDIDATES, ALL + COMPACT, FULL, COMPACT, METRICS)).toBe('compact');
+    expect(planFocusChip(CANDIDATES, ALL + FULL - 1, FULL, COMPACT, METRICS)).toBe('compact');
+  });
+
+  it('counts the centres where the names overflow the toolbar, even with no action left to lose', () => {
+    expect(planFocusChip(CANDIDATES, 100, FULL, COMPACT, METRICS)).toBe('compact');
+  });
+
+  it('keeps the names for an unmeasured toolbar', () => {
+    expect(planFocusChip(CANDIDATES, Number.POSITIVE_INFINITY, FULL, COMPACT, METRICS)).toBe('full');
   });
 });

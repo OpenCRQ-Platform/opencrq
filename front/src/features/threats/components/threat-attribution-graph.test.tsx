@@ -150,7 +150,7 @@ describe('ThreatAttributionGraph', () => {
     fireEvent.pointerMove(container, at(CURRENT.id));
     fireEvent.click(container, at(CURRENT.id));
 
-    expect(canvas.style.cursor).toBe('');
+    expect(canvas.style.cursor).toBe('default');
     expect(navigate).not.toHaveBeenCalled();
     expect(onExpand).not.toHaveBeenCalled();
     expect(drawnIds()).toEqual(before);

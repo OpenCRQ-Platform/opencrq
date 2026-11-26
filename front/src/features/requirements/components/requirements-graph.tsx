@@ -2,10 +2,12 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
+import { Building2, Layers, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
@@ -14,14 +16,14 @@ import { isLitBeside, neighbourIndex } from '../../../components/shared/column-g
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
-  ARROW_LENGTH,
   CAPTION_HEIGHT,
+  captionUnit,
   GLYPH_SIZE,
   HALO_ALPHA,
   LABEL_OFFSET,
   LINK_INK_ALPHA,
   LINK_WIDTH,
-  MIN_TEXT_SCALE,
+  linkInk,
   paintArrowHead,
   paintGlyphPrimitives,
   paintHalo,
@@ -35,7 +37,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { overallLevelColorProperty, overallLevelLabel } from '../../asset-dependencies/components/primary-asset-graph';
 import { GLYPHS, paintGlyph, PRIMARY_ASSET_GLYPH } from '../../asset-dependencies/dependency-graph-painter';
 import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
-import { requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
+import { criteriaText, requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
 import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
@@ -134,18 +136,18 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
   return t`${name}, overall level ${level}. Targeted by ${owed}.`;
 };
 
-const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode): ReactNode => {
+const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode, look: GraphNodeLook): ReactNode => {
   const name = nodeName(node);
   switch (node.kind) {
     case 'requirement': {
       const targetCount = model.edges.filter((edge) => edge.source === node.id).length;
       const facts = requirementCardFacts(node.requirement.interestedParty, protectedCriteria(node.requirement), isBroken(node), targetCount);
-      return <GraphNodeCard title={name} subtitle={t`Requirement`} facts={facts} />;
+      return <GraphNodeCard title={name} subtitle={t`Requirement`} look={look} facts={facts} />;
     }
     case 'resource':
-      return <GraphNodeCard title={name} subtitle={t`Business resource`} facts={[]} />;
+      return <GraphNodeCard title={name} subtitle={t`Business resource`} look={look} facts={[]} />;
     case 'asset':
-      return <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={[{ label: t`Overall level`, value: overallLevelLabel(node.overallLevel) }]} />;
+      return <GraphNodeCard title={name} subtitle={t`Primary asset`} look={look} facts={[{ label: t`Overall level`, value: overallLevelLabel(node.overallLevel) }]} />;
   }
 };
 
@@ -200,6 +202,16 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   const levelInk = (level: SecurityNeedLevel | null): string =>
     (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
   const tint = TINT_ALPHA[effectiveTheme];
+  const lookOf = (node: RequirementsGraphNode): GraphNodeLook => {
+    switch (node.kind) {
+      case 'requirement':
+        return { icon: ScrollText, color: palette.requirement };
+      case 'resource':
+        return { icon: Layers, color: palette.accent };
+      case 'asset':
+        return { icon: Building2, color: levelInk(node.overallLevel) };
+    }
+  };
 
   const focus = selectedId !== null && model.nodes.some((node) => node.id === selectedId) ? requirementsGraphFocus(model, selectedId) : null;
   const neighbours = neighbourIndex(model.edges);
@@ -264,7 +276,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     const selected = selectedId === node.id;
     const reach = node.kind === 'resource' ? RESOURCE_RADIUS : HALF_SIZE;
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected) {
       const gap = isBroken(node) ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0;
       paintHalo(ctx, x, y, reach + gap, node.kind === 'resource' ? null : CORNER + gap, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
@@ -294,7 +306,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     }
 
     if (selected || hoveredNodeId === node.id || globalScale >= NAME_MIN_SCALE) {
-      const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+      const unit = captionUnit(globalScale, selected || hoveredNodeId === node.id);
       const typeTop = paintNodeCaption(ctx, x, y + reach + (isBroken(node) ? BROKEN_RING_GAP + 7 : 7), unit, {
         name: nodeName(node),
         weight: selected ? '600' : '500',
@@ -319,20 +331,49 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     ctx.restore();
   };
 
-  const paintLink = (edge: RequirementsGraphEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
-    const line = trimCurve(curve, ARROW_LENGTH, 0);
+  const paintLink = (
+    edge: RequirementsGraphEdge,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    globalScale: number,
+    hoveredNodeId: string | null,
+    _route?: unknown,
+    _direction?: unknown,
+    pointed = false,
+  ): void => {
     const focused = focus?.edgeIds.has(edge.id) === true;
+    const touchesHovered = hoveredNodeId !== null && (edge.source === hoveredNodeId || edge.target === hoveredNodeId);
+    const ink = linkInk(
+      { width: focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH, alpha: edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA },
+      globalScale,
+      { emphasised: focused || touchesHovered, pointed },
+    );
+    const line = trimCurve(curve, ink.arrow?.length ?? 0, 0);
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA;
+    ctx.globalAlpha *= ink.alpha;
     ctx.strokeStyle = palette.requirement;
     ctx.fillStyle = palette.requirement;
-    ctx.lineWidth = focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH;
+    ctx.lineWidth = ink.width;
     ctx.beginPath();
     ctx.moveTo(line.start.x, line.start.y);
     ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
     ctx.stroke();
-    paintArrowHead(ctx, curve.start, startTangent(curve));
+    if (ink.arrow !== null) {
+      paintArrowHead(ctx, curve.start, startTangent(curve), ink.arrow);
+    }
     ctx.restore();
+  };
+
+  const linkLabel = (edge: RequirementsGraphEdge, _direction: unknown, hoveredNodeId: string | null, pointed = false): ColumnGraphLinkLabel | null => {
+    if (!pointed && edgeAlpha(edge, hoveredNodeId) < 1) {
+      return null;
+    }
+    const source = model.nodes.find((node) => node.id === edge.source);
+    if (source?.kind === 'requirement') {
+      const criteria = protectedCriteria(source.requirement);
+      return criteria.length === 0 ? null : { text: criteriaText(criteria), onPath: edge.source === selectedId || edge.target === selectedId };
+    }
+    return { text: t`carried by`, onPath: edge.source === selectedId || edge.target === selectedId };
   };
 
   const nodeReach = (node: RequirementsGraphNode): number => {
@@ -367,8 +408,10 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       minZoom={LOWEST_ZOOM}
       paintNode={paintNode}
       paintLink={paintLink}
+      linkLabel={linkLabel}
       onNodeClick={activate}
-      nodeCard={(node) => nodeCard(model, node)}
+      nodeCard={(node) => nodeCard(model, node, lookOf(node))}
+      nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.kind === 'resource' ? null : CORNER })}
       nodeName={nodeName}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}

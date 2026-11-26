@@ -15,6 +15,7 @@ import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesClearOfEachOther, curveMidpoint, endTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
+  captionUnit,
   fitLabel,
   GLYPH_SIZE,
   HALO_ALPHA,
@@ -23,9 +24,9 @@ import {
   LINK_INK,
   LINK_INK_ALPHA,
   LINK_WIDTH,
+  linkInk,
   MARKED_HALO_ALPHA,
   MARKED_HALO_INK,
-  MIN_TEXT_SCALE,
   NODE_RADIUS,
   paintArrowHead,
   paintGlyphPrimitives,
@@ -99,8 +100,7 @@ const foldName = (node: AttributionGraphNode): string => {
 
 const nodeReach = (node: AttributionGraphNode): number => (node.isCurrent ? MARKED_REACH : NODE_RADIUS);
 
-/** The scale a caption is painted at, which stops shrinking below `MIN_TEXT_SCALE` and grows in graph units instead. */
-const textUnit = (globalScale: number): number => Math.max(1, MIN_TEXT_SCALE / globalScale);
+const textUnit = (globalScale: number, emphasised = false): number => captionUnit(globalScale, emphasised);
 
 /** What is stroked: the curve short of the head on the threat it is attributed to. */
 const lineOf = (curve: Curve): Curve => trimCurve(curve, 0, ARROW_LENGTH);
@@ -219,7 +219,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       paintTintedDisc(ctx, x, y, NODE_RADIUS, palette.threat, palette.surface, TINT_ALPHA[effectiveTheme]);
       paintGlyphPrimitives(ctx, THREAT_GLYPHS[THREAT_TYPE_GLYPH[node.entityType]], x, y, GLYPH_SIZE, palette.threat);
     }
-    paintNodeCaption(ctx, x, y + nodeReach(node) + LABEL_OFFSET, textUnit(globalScale), {
+    paintNodeCaption(ctx, x, y + nodeReach(node) + LABEL_OFFSET, textUnit(globalScale, hovered), {
       name: node.kind === 'fold' ? foldName(node) : node.name,
       weight: hovered || node.isCurrent ? '600' : '500',
       nameInk: hovered && node.kind === 'threat' ? palette.surface : palette.label,
@@ -230,18 +230,30 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     ctx.restore();
   };
 
-  const paintLink = (_link: AttributionGraphLink, curve: Curve, ctx: CanvasRenderingContext2D): void => {
-    const line = lineOf(curve);
+  const paintLink = (
+    _link: AttributionGraphLink,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    globalScale: number,
+    _hoveredNodeId: string | null,
+    _route?: unknown,
+    _direction?: unknown,
+    pointed = false,
+  ): void => {
+    const ink = linkInk({ width: LINK_WIDTH, alpha: LINK_INK_ALPHA }, globalScale, { emphasised: false, pointed });
+    const line = trimCurve(curve, 0, ink.arrow?.length ?? 0);
     ctx.save();
-    ctx.globalAlpha = LINK_INK_ALPHA;
+    ctx.globalAlpha = ink.alpha;
     ctx.strokeStyle = palette.edge;
     ctx.fillStyle = palette.edge;
-    ctx.lineWidth = LINK_WIDTH;
+    ctx.lineWidth = ink.width;
     ctx.beginPath();
     ctx.moveTo(line.start.x, line.start.y);
     ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
     ctx.stroke();
-    paintArrowHead(ctx, curve.end, endTangent(curve));
+    if (ink.arrow !== null) {
+      paintArrowHead(ctx, curve.end, endTangent(curve), ink.arrow);
+    }
     ctx.restore();
   };
 

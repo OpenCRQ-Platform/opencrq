@@ -16,6 +16,7 @@ import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsG
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
+import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
 import { BROKEN_INK_PROPERTY, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
@@ -105,10 +106,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
       return;
     }
     const fit = (): void => {
-      const areaBox = area.getBoundingClientRect();
-      const below = card.getBoundingClientRect().bottom - areaBox.bottom;
-      const top = areaBox.top + window.scrollY;
-      setGraphHeight(Math.max(GRAPH_HEIGHT, Math.floor(window.innerHeight - top - below - PAGE_BOTTOM_GAP)));
+      const below = card.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom;
+      setGraphHeight(measureFitHeight(area, below, PAGE_BOTTOM_GAP, GRAPH_HEIGHT));
     };
     fit();
     const observer = new ResizeObserver(fit);

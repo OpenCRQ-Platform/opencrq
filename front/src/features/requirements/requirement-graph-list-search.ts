@@ -5,11 +5,13 @@ import { BLAST_THRESHOLD_SEARCH_SHAPE } from '../asset-dependencies/blast-radius
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from '../asset-dependencies/primary-to-primary-links-utils';
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
+const NO_FAILING: Array<string> = [];
 
 export const REQUIREMENT_GRAPH_LIST_SEARCH_DEFAULTS = {
   depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH,
   hiddenStrengths: NO_HIDDEN_STRENGTHS,
   resourceType: ANY_RESOURCE_TYPE,
+  failing: NO_FAILING,
 } as const;
 
 export const requirementGraphListSearchSchema = z.object({
@@ -17,5 +19,7 @@ export const requirementGraphListSearchSchema = z.object({
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
   // Which types the links carry is resolved by `resolveOptionFilter`.
   resourceType: z.union([z.literal(ANY_RESOURCE_TYPE), z.literal(NO_RESOURCE_TYPE), z.uuid()]).catch(ANY_RESOURCE_TYPE).default(ANY_RESOURCE_TYPE),
+  /** The assets whose failure the tab's blast radius shows. */
+  failing: z.array(z.uuid()).catch([]).default([]),
   ...BLAST_THRESHOLD_SEARCH_SHAPE,
 });

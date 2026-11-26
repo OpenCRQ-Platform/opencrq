@@ -33,11 +33,21 @@ const LABEL_PILL_HEIGHT = 16;
 export const MAX_LABEL_WIDTH = 150;
 export const HALO_GAP = 6;
 export const HALO_WIDTH = 4;
+/** The ring of the node under the pointer, thinner than the selection's and in the node's own colour. */
+export const HOVER_HALO_WIDTH = 2;
+export const HOVER_HALO_ALPHA = 0.55;
 /** Read against the card behind it, like the tint, which is why it is not one value. */
 export const HALO_ALPHA = { light: 0.3, dark: 0.7 };
+export const LINK_WIDTH = 1.6;
+/** The head of a link of `LINK_WIDTH`: a wider link carries a proportionally larger one. */
 export const ARROW_LENGTH = 8;
 const ARROW_HALF_WIDTH = 3.4;
-export const LINK_WIDTH = 1.6;
+const MAX_ARROW_SCALE = 1.5;
+/** A head shorter than this on screen is noise: it is left out unless the link is emphasised. */
+const MIN_ARROW_PX = 3;
+const POINTED_LINK_WIDTH_FACTOR = 1.6;
+/** What a node or link outside the focus keeps of its ink, one value per theme. */
+const FADED_ALPHA = { light: 0.22, dark: 0.16 };
 
 /**
  * A node's colour is laid over the surface at this opacity, rather than as a colour of its
@@ -116,6 +126,40 @@ export const paintGlyphPrimitives = (
   ctx.restore();
 };
 
+const BODY_FONT_PROPERTY = '--font-ibm-plex-sans';
+const GENERIC_FAMILY = 'sans-serif';
+// eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font family, not copy
+const FALLBACK_FONT = `"IBM Plex Sans", ${GENERIC_FAMILY}`;
+let bodyFont: string | null = null;
+
+/** The face the page's body is set in, read from the document once it is there so the names follow the page. */
+const bodyFontFamily = (): string => {
+  if (bodyFont === null) {
+    const value = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(BODY_FONT_PROPERTY).trim();
+    if (value === '') {
+      return FALLBACK_FONT;
+    }
+    bodyFont = `${value}, ${GENERIC_FAMILY}`;
+  }
+  return bodyFont;
+};
+
+/** A CSS font shorthand for canvas text in the page's body font. */
+export const canvasFont = (weight: string, px: number): string => `${weight} ${px}px ${bodyFontFamily()}`;
+
+/** A name never reads smaller than this when emphasised, nor larger than `MAX_NAME_PX`, whatever the zoom. */
+const MIN_EMPHASISED_NAME_PX = 12;
+const MAX_NAME_PX = 18;
+
+/**
+ * The text scale of a caption at `globalScale`: it stops shrinking at `MIN_TEXT_SCALE`, stops growing at
+ * `MAX_NAME_PX` on screen, and an `emphasised` name is lifted to `MIN_EMPHASISED_NAME_PX`.
+ */
+export const captionUnit = (globalScale: number, emphasised: boolean): number => {
+  const px = LABEL_TEXT * Math.max(1, MIN_TEXT_SCALE / globalScale) * globalScale;
+  return Math.min(MAX_NAME_PX, Math.max(emphasised ? MIN_EMPHASISED_NAME_PX : 0, px)) / (LABEL_TEXT * globalScale);
+};
+
 export const fitLabel = (ctx: CanvasRenderingContext2D, label: string, maxWidth: number): string => {
   if (ctx.measureText(label).width <= maxWidth) {
     return label;
@@ -127,13 +171,48 @@ export const fitLabel = (ctx: CanvasRenderingContext2D, label: string, maxWidth:
   return `${kept}…`;
 };
 
-export const paintArrowHead = (ctx: CanvasRenderingContext2D, tip: Point, direction: Point): void => {
-  const tailX = tip.x - direction.x * ARROW_LENGTH;
-  const tailY = tip.y - direction.y * ARROW_LENGTH;
+/** The theme the page is in: dark unless the document carries `light`, as the theme provider sets it. */
+const canvasTheme = (): 'light' | 'dark' =>
+  (typeof document !== 'undefined' && document.documentElement.classList.contains('light') ? 'light' : 'dark');
+
+export const fadedAlpha = (): number => FADED_ALPHA[canvasTheme()];
+
+interface ArrowHead {
+  length: number,
+  halfWidth: number,
+}
+
+/** The head of a link stroked `width` wide, in proportion to it up to one and a half times the base head. */
+export const arrowFor = (width: number): ArrowHead => {
+  const scale = Math.min(MAX_ARROW_SCALE, width / LINK_WIDTH);
+  return { length: ARROW_LENGTH * scale, halfWidth: ARROW_HALF_WIDTH * scale };
+};
+
+/** `arrowFor`, or `null` when it would read under `MIN_ARROW_PX` on screen and the link is not `emphasised` (selected, pointed at, on a path). */
+export const linkArrow = (width: number, globalScale: number, emphasised: boolean): ArrowHead | null => {
+  const arrow = arrowFor(width);
+  return emphasised || arrow.length * globalScale >= MIN_ARROW_PX ? arrow : null;
+};
+
+interface LinkInk {
+  width: number,
+  alpha: number,
+  arrow: ArrowHead | null,
+}
+
+/** How a link is stroked: the one pointed at is wider and at full opacity, whatever its own ink says. */
+export const linkInk = (base: { width: number, alpha: number }, globalScale: number, state: { emphasised: boolean, pointed: boolean }): LinkInk => {
+  const width = state.pointed ? base.width * POINTED_LINK_WIDTH_FACTOR : base.width;
+  return { width, alpha: state.pointed ? 1 : base.alpha, arrow: linkArrow(width, globalScale, state.emphasised || state.pointed) };
+};
+
+export const paintArrowHead = (ctx: CanvasRenderingContext2D, tip: Point, direction: Point, arrow: ArrowHead): void => {
+  const tailX = tip.x - direction.x * arrow.length;
+  const tailY = tip.y - direction.y * arrow.length;
   ctx.beginPath();
   ctx.moveTo(tip.x, tip.y);
-  ctx.lineTo(tailX - direction.y * ARROW_HALF_WIDTH, tailY + direction.x * ARROW_HALF_WIDTH);
-  ctx.lineTo(tailX + direction.y * ARROW_HALF_WIDTH, tailY - direction.x * ARROW_HALF_WIDTH);
+  ctx.lineTo(tailX - direction.y * arrow.halfWidth, tailY + direction.x * arrow.halfWidth);
+  ctx.lineTo(tailX + direction.y * arrow.halfWidth, tailY - direction.x * arrow.halfWidth);
   ctx.closePath();
   ctx.fill();
 };
@@ -151,6 +230,7 @@ export const paintHalo = (
   radius: number,
   corner: number | null,
   ink: HaloInk,
+  width = HALO_WIDTH,
 ): void => {
   const opacity = ctx.globalAlpha;
   const reach = radius + HALO_GAP;
@@ -160,7 +240,7 @@ export const paintHalo = (
   } else {
     ctx.roundRect(x - reach, y - reach, reach * 2, reach * 2, corner + HALO_GAP);
   }
-  ctx.lineWidth = HALO_WIDTH;
+  ctx.lineWidth = width;
   ctx.strokeStyle = ink.color;
   ctx.globalAlpha = opacity * ink.alpha;
   ctx.stroke();
@@ -210,8 +290,7 @@ export interface NodeCaption {
 export const paintNodeCaption = (ctx: CanvasRenderingContext2D, x: number, top: number, unit: number, caption: NodeCaption): number | null => {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
-  ctx.font = `${caption.weight} ${LABEL_TEXT * unit}px sans-serif`;
+  ctx.font = canvasFont(caption.weight, LABEL_TEXT * unit);
   const name = fitLabel(ctx, caption.name, MAX_LABEL_WIDTH * unit);
   if (caption.highlight !== null) {
     const pillWidth = ctx.measureText(name).width + LABEL_PILL_PADDING * 2 * unit;
@@ -227,8 +306,7 @@ export const paintNodeCaption = (ctx: CanvasRenderingContext2D, x: number, top: 
   if (caption.type === '') {
     return null;
   }
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
-  ctx.font = `400 ${SUBLABEL_TEXT * unit}px sans-serif`;
+  ctx.font = canvasFont('400', SUBLABEL_TEXT * unit);
   ctx.fillStyle = caption.typeInk;
   const typeTop = top + (LABEL_TEXT + SUBLABEL_GAP + (caption.highlight === null ? 0 : HIGHLIGHT_SHIFT)) * unit;
   ctx.fillText(fitLabel(ctx, caption.type, MAX_LABEL_WIDTH * unit), x, typeTop);
@@ -247,11 +325,9 @@ export const labelDetail = (globalScale: number, nodeCount: number): LabelDetail
 
 /** The box `paintNodeCaption` fills from `top`, measured the way it paints, for a caller keeping captions apart. */
 export const nodeCaptionBox = (ctx: CanvasRenderingContext2D, x: number, top: number, unit: number, caption: Pick<NodeCaption, 'name' | 'weight' | 'type'>): Box => {
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
-  ctx.font = `${caption.weight} ${LABEL_TEXT * unit}px sans-serif`;
+  ctx.font = canvasFont(caption.weight, LABEL_TEXT * unit);
   const nameWidth = ctx.measureText(fitLabel(ctx, caption.name, MAX_LABEL_WIDTH * unit)).width;
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
-  ctx.font = `400 ${SUBLABEL_TEXT * unit}px sans-serif`;
+  ctx.font = canvasFont('400', SUBLABEL_TEXT * unit);
   const typeWidth = caption.type === '' ? 0 : ctx.measureText(fitLabel(ctx, caption.type, MAX_LABEL_WIDTH * unit)).width;
   const height = (caption.type === '' ? LABEL_TEXT : CAPTION_HEIGHT) * unit;
   return { x, y: top + height / 2, halfWidth: Math.max(nameWidth, typeWidth) / 2, halfHeight: height / 2 };

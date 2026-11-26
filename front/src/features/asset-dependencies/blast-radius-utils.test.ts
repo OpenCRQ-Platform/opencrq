@@ -5,16 +5,16 @@ import {
   blastWalk,
   combinedBlastRadius,
   failingReachedByAnother,
+  failSelectionBlock,
   fallingCounts,
-  freestAngle,
   loopNeeded,
   loopReturn,
+  MAX_FAILING_ASSETS,
   outageChain,
   pickedPrimaryAssets,
   radialLayout,
   requirementSlotId,
   requirementSlots,
-  sourceRingRadius,
   strengthTally,
 } from './blast-radius-utils';
 
@@ -113,6 +113,18 @@ describe('radialLayout', () => {
   });
 });
 
+describe('failSelectionBlock', () => {
+  it('allows one to five assets', () => {
+    expect(failSelectionBlock(1)).toBeNull();
+    expect(failSelectionBlock(MAX_FAILING_ASSETS)).toBeNull();
+  });
+
+  it('blocks none and more than five', () => {
+    expect(failSelectionBlock(0)).toBe('none');
+    expect(failSelectionBlock(MAX_FAILING_ASSETS + 1)).toBe('too-many');
+  });
+});
+
 describe('pickedPrimaryAssets', () => {
   const primary = new Set(['a', 'b', 'c', 'd']);
 
@@ -162,34 +174,6 @@ describe('failingReachedByAnother', () => {
     const walks = new Map([['a', [{ assetId: 'b' }, { assetId: 'x' }]], ['b', [{ assetId: 'x' }]], ['c', []]]);
 
     expect(failingReachedByAnother(walks)).toEqual(['b']);
-  });
-});
-
-describe('sourceRingRadius', () => {
-  const box = { halfWidth: 100, above: 20, below: 40 };
-
-  it('keeps two failing assets side by side far enough for their names', () => {
-    const radius = sourceRingRadius([0, Math.PI], [box, box], 10);
-
-    expect(radius * 2).toBeGreaterThanOrEqual(200);
-  });
-
-  it('needs only the height of a name for two failing assets one above the other', () => {
-    const radius = sourceRingRadius([-Math.PI / 2, Math.PI / 2], [box, box], 10);
-
-    expect(radius * 2).toBeGreaterThanOrEqual(60);
-    expect(radius * 2).toBeLessThan(200);
-  });
-});
-
-describe('freestAngle', () => {
-  it('places a ring label at the top when it is clear, else at the next clear point clockwise', () => {
-    expect(freestAngle(100, [{ x: 100, y: 0 }], 4, 50)).toBeCloseTo(-Math.PI / 2);
-    expect(freestAngle(100, [{ x: 0, y: -100 }], 4, 50)).toBeCloseTo(0);
-  });
-
-  it('falls back on the point furthest from every node when none is clear', () => {
-    expect(freestAngle(100, [{ x: 0, y: -100 }, { x: 100, y: 0 }, { x: -100, y: 0 }], 4, 500)).toBeCloseTo(Math.PI / 2);
   });
 });
 

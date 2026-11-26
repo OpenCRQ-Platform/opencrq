@@ -17,6 +17,8 @@ import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
 import { supportingAssetDependenciesListSearchSchema } from '../supporting-asset-dependencies-list-search';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
+import { scenarioFailing } from '../blast-scenario-utils';
+import { useBlastScenario } from '../use-blast-scenario';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { BlastRadiusCard } from './blast-radius-card';
@@ -40,10 +42,14 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
 }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('supporting-asset-dependencies', 'graph', ['graph', 'list']);
-  const { view: layout, setView: setLayout } = usePersistedView<DependencyGraphView>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
-  const drawsChain = layout !== 'blast';
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(SUPPORTING_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const { filters: urlFilters, setFilters: setUrlFilters } = useUrlListFilters(supportingAssetDependenciesListSearchSchema);
   const { depth } = urlFilters;
+  // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
+  const setFailing = (failing: Array<string>): void => setUrlFilters({ failing });
+  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: urlFilters.failing, setFailing });
+  const { layout } = scenario;
+  const drawsChain = layout !== 'blast';
   const setDepth = (next: number): void => setUrlFilters({ depth: next });
   const arrangement = useGraphArrangement('dependencies', supportingAssetId);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
@@ -57,9 +63,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     }
   }
   const [blastScope] = [...directByScope].sort((first, second) => second[1].length - first[1].length);
-  const directRoles = new Map((directLinks ?? []).map((link) => [link.primaryAssetId, link.roles]));
   const [manageOpen, setManageOpen] = useState(false);
-  const [extraFailingIds, setExtraFailingIds] = useState<Array<string>>([]);
 
   const { data, isError } = useQuery(trpc.assetDependencies.getSupportingAssetDependencyGraph.queryOptions(
     { supportingAssetId, depth },
@@ -76,7 +80,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     [data, unnamedAsset, internet],
   );
 
-  const toolbar = { views: dependencyGraphViews(layout, setLayout) };
+  const toolbar = { views: dependencyGraphViews(layout, scenario.switchView) };
+  const previousViewLabel = toolbar.views.choices.find((choice) => choice.value === scenario.previousView)?.label;
   const filters = {
     sections: [depthFilter(depth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setDepth)],
     onClear: () => setDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
@@ -118,18 +123,18 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
       {view === 'graph' && layout === 'blast' && directLinks !== undefined && blastScope === undefined && (
         <Paper className="p-10 text-center">
           <p className="text-default-secondary"><Trans>{supportingAssetName} supports no primary asset: its outage stops none.</Trans></p>
+          <Button priority="secondary" onClick={scenario.leave}><Trans>Back to the graph</Trans></Button>
         </Paper>
       )}
       {view === 'graph' && layout === 'blast' && blastScope !== undefined && (
         <BlastRadiusCard
           key={blastScope[0]}
-          centreId={supportingAssetId}
-          centreName={supportingAssetName}
           organizationId={blastScope[0]}
-          directPrimaryAssetIds={blastScope[1]}
-          directRoles={directRoles}
-          extraSourceIds={extraFailingIds}
-          onExtraSourceIdsChange={setExtraFailingIds}
+          failingIds={scenarioFailing(urlFilters.failing, supportingAssetId)}
+          onFailingIdsChange={setFailing}
+          onLeave={scenario.leave}
+          previousViewLabel={previousViewLabel}
+          supportingPageAsset={{ id: supportingAssetId, name: supportingAssetName }}
           toolbar={toolbar}
         />
       )}
@@ -156,6 +161,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           arrangement={arrangement}
           marksCurrentAsset
           declaresDependencies
+          blastRadius={{ show: scenario.show }}
+          keepsStateAs={`dependencies:${supportingAssetId}`}
           toolbar={toolbar}
           filters={filters}
           emptyState={(

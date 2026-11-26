@@ -26,7 +26,7 @@ export const primaryAssetDependenciesListSearchSchema = z.object({
   depth: z.number().int().min(1).max(DEPENDENCY_GRAPH_MAX_DEPTH).catch(DEPENDENCY_GRAPH_DEFAULT_DEPTH).default(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
   /** The graph's links between primary assets. */
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
-  /** The assets failing with the page's own in its blast radius, primary or supporting. */
+  /** The assets whose failure the blast radius shows, primary or supporting; the page's own when none is named. */
   failing: z.array(z.uuid()).catch([]).default([]),
   /** The strengths the blast radius counts. */
   ...BLAST_THRESHOLD_SEARCH_SHAPE,

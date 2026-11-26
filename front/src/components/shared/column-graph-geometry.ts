@@ -87,6 +87,38 @@ export const straightCurve = (from: CurveEnd, to: CurveEnd): Curve | null => {
   return { start, c1: start, c2: end, end };
 };
 
+/** How far off the line between the nodes a bowed curve leaves each of them, so two opposite links part. */
+const BOW_ANGLE = Math.PI / 9;
+
+/**
+ * An arc bowing to the left of the direction `from` to `to`, so the same pair read the other way bows
+ * to the other side. Its ends run along a radius, so a head on one points at the node's centre.
+ * `null` when the outlines touch.
+ */
+export const bowedCurve = (from: CurveEnd, to: CurveEnd): Curve | null => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= from.reach + to.reach) {
+    return null;
+  }
+  const along = { x: dx / length, y: dy / length };
+  const left = { x: along.y, y: -along.x };
+  const cos = Math.cos(BOW_ANGLE);
+  const sin = Math.sin(BOW_ANGLE);
+  const out = { x: cos * along.x + sin * left.x, y: cos * along.y + sin * left.y };
+  const back = { x: -cos * along.x + sin * left.x, y: -cos * along.y + sin * left.y };
+  const start = { x: from.x + from.reach * out.x, y: from.y + from.reach * out.y };
+  const end = { x: to.x + to.reach * back.x, y: to.y + to.reach * back.y };
+  const handle = (length - from.reach - to.reach) / 3;
+  return {
+    start,
+    c1: { x: start.x + handle * out.x, y: start.y + handle * out.y },
+    c2: { x: end.x + handle * back.x, y: end.y + handle * back.y },
+    end,
+  };
+};
+
 export const curvePoint = ({ start, c1, c2, end }: Curve, t: number): Point => {
   const u = 1 - t;
   const a = u * u * u;

@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit } from '../../asset-dependencies/blast-radius-utils';
 import type { BlastRadiusNode, DrawnSource } from '../../asset-dependencies/components/blast-radius-graph';
-import { readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { radialSpacing } from '../../../components/shared/radial-layout-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
@@ -27,12 +28,13 @@ import { useAssetPages } from '../../asset-dependencies/hooks/use-asset-pages';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { usePrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { requirementBlastRadius, requirementBlastWalk } from '../requirement-blast-radius-utils';
+import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
-const RING_GAP = 190;
-const MIN_ARC = 80;
-const MAX_RING_GAP = 380;
+/** What the card keeps under the area measured: the toolbar's row and the gap of its border. */
+const TOOLBAR_ROOM = 44;
+const SPACING = radialSpacing(NODE_RADIUS);
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 
@@ -40,6 +42,8 @@ interface RequirementBlastRadiusCardProps {
   requirementId: string,
   organizationId: string,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  /** Where the page shows the blast radius of assets in its own frame; left out, an action leads to the asset's page. */
+  onShowBlastRadius?: (assetIds: Array<string>) => void,
 }
 
 const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
@@ -53,7 +57,7 @@ const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
  * The blast radius read in reverse: centred on the requirement, the primary assets whose outage would
  * put it at stake, ring by ring, with the forward reading's walk, threshold and loops.
  */
-export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId, toolbar }) => {
+export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId, toolbar, onShowBlastRadius }) => {
   const chain = usePrimaryAssetChain(organizationId);
   const arrangement = useGraphArrangement('requirement-blast-radius', requirementId);
   const navigate = useNavigate();
@@ -75,8 +79,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
       return;
     }
     const fit = (): void => {
-      const top = area.getBoundingClientRect().top + window.scrollY;
-      setGraphHeight(Math.max(GRAPH_HEIGHT, Math.floor(window.innerHeight - top - PAGE_BOTTOM_GAP - 44)));
+      setGraphHeight(measureFitHeight(area, TOOLBAR_ROOM, PAGE_BOTTOM_GAP, GRAPH_HEIGHT));
     };
     fit();
     window.addEventListener('resize', fit);
@@ -117,9 +120,10 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
 
   const walk = requirementBlastWalk(chain.model, chain.links, chain.assets.map((asset) => asset.id), requirementId);
   const radius = requirementBlastRadius(chain.links, requirementId, walk, new Set(shown));
-  const layout = radialLayout(requirementId, radius.hits, names, RING_GAP, MIN_ARC, MAX_RING_GAP, levels);
+  const layout = radialLayout(requirementId, radius.hits, names, SPACING.ringGap, SPACING.minArc, SPACING.maxRingGap, levels);
   const atStake = radius.hits.filter((hit) => !hit.isContext);
   const atStakeCount = atStake.length;
+  const thresholdText = shown.map(getLinkStrengthLabel).join(' + ');
   const directCount = atStake.filter((hit) => hit.distance === 1).length;
   const loopCount = atStake.filter((hit) => hit.loopPath !== null).length;
   const hiddenCount = radius.hiddenCount;
@@ -163,9 +167,9 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => (node.id === requirementId ? [] : [
     {
       id: 'blast-radius',
-      label: t`Centre the blast radius here`,
+      label: t`Show what falls if it fails (blast radius)`,
       icon: <Radar className="size-4" />,
-      onSelect: () => pages.showBlastRadius('primary', node.id),
+      onSelect: () => (onShowBlastRadius === undefined ? pages.showBlastRadius('primary', node.id) : onShowBlastRadius([node.id])),
     },
     { id: 'open', label: t`Open the asset`, icon: <ArrowUpRight className="size-4" />, onSelect: () => openAsset(node.id) },
   ]);
@@ -248,6 +252,14 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
           style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >
+          {atStakeCount === 0 && (
+            <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
+              <span className="font-medium text-default-primary">{shown.length === 0 ? t`Nothing is at stake` : t`Nothing is at stake at ${thresholdText}`}</span>
+              <span className="txt-sub-content text-default-secondary">
+                <Trans>The Weakest link filter in the toolbar sets which links count: widen it to see more.</Trans>
+              </span>
+            </div>
+          )}
           {selected !== null && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
               <span className="font-medium text-default-primary">{nameOf(selected.assetId)}</span>

@@ -40,11 +40,13 @@ export const TOOLBAR_SEARCH_FIELD_WIDTH = 224;
 
 interface ToolbarPlan {
   shown: ReadonlySet<string>,
+  /** What the shown actions, their dividers and the "More actions" button take; zero for an unmeasured room. */
+  used: number,
   /** In the order the candidates were given: what "More actions" lists. */
   overflowed: ReadonlyArray<string>,
 }
 
-const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, metrics: ToolbarMetrics): Set<string> => {
+const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, metrics: ToolbarMetrics): { shown: Set<string>, used: number } => {
   const shown = new Set<string>();
   const openGroups = new Set<string>();
   let used = 0;
@@ -63,7 +65,7 @@ const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, me
       shown.add(candidate.id);
       openGroups.add(candidate.group);
     });
-  return shown;
+  return { shown, used };
 };
 
 /**
@@ -78,16 +80,21 @@ export const planToolbarOverflow = (
   room: number,
   metrics: ToolbarMetrics = TOOLBAR_METRICS,
 ): ToolbarPlan => {
-  const split = (shown: ReadonlySet<string>): ToolbarPlan => ({
+  const split = (shown: ReadonlySet<string>, used: number): ToolbarPlan => ({
     shown,
+    used,
     overflowed: candidates.filter((candidate) => !shown.has(candidate.id)).map((candidate) => candidate.id),
   });
   if (!Number.isFinite(room)) {
-    return split(new Set(candidates.filter((candidate) => candidate.priority > 0 || candidate.pinned === true).map((candidate) => candidate.id)));
+    return split(new Set(candidates.filter((candidate) => candidate.priority > 0 || candidate.pinned === true).map((candidate) => candidate.id)), 0);
   }
   const everything = fitWithin(candidates, room, metrics);
-  const plan = split(everything);
-  return plan.overflowed.length === 0 ? plan : split(fitWithin(candidates, room - metrics.more, metrics));
+  const plan = split(everything.shown, everything.used);
+  if (plan.overflowed.length === 0) {
+    return plan;
+  }
+  const reduced = fitWithin(candidates, room - metrics.more, metrics);
+  return split(reduced.shown, reduced.used + metrics.more);
 };
 
 /**
@@ -110,4 +117,24 @@ export const planToolbarSearch = (
     openGroups.add(candidate.group);
   }
   return pinnedWidth + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
+};
+
+/**
+ * The form of the chip of a focus: its names while the toolbar still holds every action it would
+ * hold with the count, the count of its centres as soon as the names would cost one or overflow it.
+ * The widths are what the names take beyond the count, and what the count takes.
+ */
+export const planFocusChip = (
+  candidates: ReadonlyArray<ToolbarCandidate>,
+  room: number,
+  fullWidth: number,
+  compactWidth: number,
+  metrics: ToolbarMetrics = TOOLBAR_METRICS,
+): 'full' | 'compact' => {
+  if (!Number.isFinite(room) || fullWidth <= compactWidth) {
+    return 'full';
+  }
+  const withNames = planToolbarOverflow(candidates, room - fullWidth, metrics);
+  const withCount = planToolbarOverflow(candidates, room - compactWidth, metrics);
+  return withNames.shown.size === withCount.shown.size && withNames.used + fullWidth <= room ? 'full' : 'compact';
 };

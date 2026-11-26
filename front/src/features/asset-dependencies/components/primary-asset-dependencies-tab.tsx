@@ -21,6 +21,8 @@ import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-depen
 import { resolveOptionFilter } from '../../../utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
+import { scenarioFailing } from '../blast-scenario-utils';
+import { useBlastScenario } from '../use-blast-scenario';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard } from './dependency-graph-card';
@@ -51,14 +53,10 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const setDepth = (next: number): void => setFilters({ depth: next });
   const { setShown: setThreshold, resetShown: resetThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
+  const setFailing = (failing: Array<string>): void => setFilters({ failing });
+  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: filters.failing, setFailing });
+  const { layout } = scenario;
   const drawsChain = layout !== 'blast';
-  const setLayout = (next: DependencyGraphView): void => {
-    persistLayout(next);
-    if (next !== 'blast' && filters.failing.length > 0) {
-      setFilters({ failing: [] });
-    }
-  };
   const [manageOpen, setManageOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 
@@ -114,7 +112,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   );
   const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
-  const toolbar = { views: dependencyGraphViews(layout, setLayout) };
+  const toolbar = { views: dependencyGraphViews(layout, scenario.switchView) };
+  const previousViewLabel = toolbar.views.choices.find((choice) => choice.value === scenario.previousView)?.label;
   const graphFilters = {
     sections: [
       directionFilter(direction, setDirection),
@@ -160,10 +159,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
       )}
       {view === 'graph' && layout === 'blast' && (
         <BlastRadiusCard
-          centreId={primaryAssetId}
           organizationId={organizationId}
-          extraSourceIds={filters.failing}
-          onExtraSourceIdsChange={(failing) => setFilters({ failing })}
+          failingIds={scenarioFailing(filters.failing, primaryAssetId)}
+          onFailingIdsChange={setFailing}
+          onLeave={scenario.leave}
+          previousViewLabel={previousViewLabel}
           toolbar={toolbar}
         />
       )}
@@ -192,6 +192,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           arrangement={arrangement}
           marksCurrentAsset={linksOtherPrimaryAssets}
           declaresDependencies
+          blastRadius={{ show: scenario.show }}
+          keepsStateAs={`dependencies:${primaryAssetId}`}
           toolbar={toolbar}
           filters={graphFilters}
           emptyState={(
