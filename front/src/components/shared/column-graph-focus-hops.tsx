@@ -13,6 +13,16 @@ export const defaultFocusHopsOptions = (): ReadonlyArray<FocusHopsOption> => [
   { value: 'all', label: t`All`, short: t`All` },
 ];
 
+export const focusHopsTitle = (): string => t`Links from the centre`;
+
+/** What the choice leaves out, counted: `null` when it leaves nothing out. */
+export const focusHopsNote = (reach: FocusHops, beyond: number): string | null => {
+  if (beyond === 0 || reach === 'all') {
+    return null;
+  }
+  return plural(reach, { one: `${beyond} beyond # link`, other: `${beyond} beyond # links` });
+};
+
 interface ColumnGraphFocusHopsProps {
   options: ReadonlyArray<FocusHopsOption>,
   value: FocusHops,
@@ -29,9 +39,8 @@ interface ColumnGraphFocusHopsProps {
  */
 export const ColumnGraphFocusHops = ({ options, value, beyond, compact, onChange }: ColumnGraphFocusHopsProps): ReactElement => {
   const current = options.find((option) => option.value === value) ?? options[0];
-  const reach = value === 'all' ? 0 : value;
-  const note = beyond > 0 && value !== 'all' ? plural(reach, { one: `${beyond} beyond # link`, other: `${beyond} beyond # links` }) : null;
-  const title = t`Links from the centre`;
+  const note = focusHopsNote(value, beyond);
+  const title = focusHopsTitle();
   const currentLabel = current.label;
   return (
     <>

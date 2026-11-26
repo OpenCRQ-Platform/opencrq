@@ -40,6 +40,8 @@ export interface ColumnGraphFilters {
   sections: ReadonlyArray<ColumnGraphFilterSection>,
   /** Puts every filter of every section back, in one write to the address. */
   onClear: () => void,
+  /** What else narrows the drawing and `onClear` puts back, such as the legend rows faded out: counted among the active filters. */
+  alsoActive?: number,
 }
 
 /** Options whose state differs from the one they have when no filter is active. */
@@ -52,5 +54,5 @@ export const activeInSection = (section: ColumnGraphFilterSection): number => {
   return section.options.filter((option) => defaults.has(option.id) !== checked.has(option.id)).length;
 };
 
-export const activeFilterCount = (sections: ReadonlyArray<ColumnGraphFilterSection>): number =>
-  sections.reduce((total, section) => total + activeInSection(section), 0);
+export const activeFilterCount = (sections: ReadonlyArray<ColumnGraphFilterSection>, alsoActive = 0): number =>
+  sections.reduce((total, section) => total + activeInSection(section), alsoActive);

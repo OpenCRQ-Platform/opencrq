@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
@@ -33,6 +34,9 @@ interface RequirementsGraphCardProps {
   requirements: ReadonlyArray<GraphRequirement> | undefined,
   hiddenCriteria: ReadonlyArray<RequirementCriterion>,
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
+  /** The links from the centre of a focus the graph draws. */
+  hops: FocusHops,
+  onHopsChange: (hops: FocusHops) => void,
   /** The search that kept `requirements`, said again on the image the graph exports. */
   search: string,
 }
@@ -42,6 +46,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   requirements,
   hiddenCriteria,
   onHiddenCriteriaChange,
+  hops,
+  onHopsChange,
   search,
 }) => {
   const trpc = useTRPC();
@@ -201,6 +207,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           height={isFullScreen ? undefined : graphHeight}
           nodeActions={nodeActions}
           fadedIds={fadedIds}
+          hops={hops}
+          onHopsChange={onHopsChange}
           toolbar={{ legend, filters }}
           status={{
             emptyState: (

@@ -153,6 +153,8 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
             requirements={data === undefined ? undefined : rows}
             hiddenCriteria={filters.hiddenCriteria}
             onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
+            hops={filters.hops}
+            onHopsChange={(hops) => setFilters({ hops })}
             search={filters.search}
           />
         </div>

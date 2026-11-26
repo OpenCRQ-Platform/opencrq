@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
-import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
+import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { FailingOption } from '../blast-scenario-utils';
@@ -171,6 +171,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     setDismissedPick(pickKey);
   };
   const [fadedCategories, setFadedCategories] = useState<ReadonlySet<PrimaryNodeCategory>>(new Set());
+  const [focusScope, setFocusScope] = useState<FocusScope | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
@@ -281,10 +282,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   });
   const pickedFailing = pickedPrimaryAssets(pickedIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
   const pickedBlock = failSelectionBlock(pickedFailing.length);
+  const focusedFailing = pickedPrimaryAssets(focusScope?.centreIds ?? [], new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
   const switchView = (next: DependencyGraphView): void => {
-    if (next === 'blast' && layout !== 'blast' && pickedBlock === null) {
-      scenario.show(pickedFailing);
-      return;
+    if (next === 'blast' && layout !== 'blast') {
+      const failing = pickedFailing.length > 0 ? pickedFailing : focusedFailing;
+      if (failSelectionBlock(failing.length) === null) {
+        scenario.show(failing, focusScope?.hops);
+        return;
+      }
+      if (focusScope !== null) {
+        setOwnReach(focusScope.hops);
+      }
     }
     scenario.switchView(next);
   };
@@ -340,11 +348,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         icon: <Radar className="size-4" />,
         onSelect: () => {
           if (views === undefined) {
-            scenario.show([node.id]);
+            scenario.show([node.id], focusScope?.hops);
           } else if (onShowBlastRadius === undefined) {
             pages.showBlastRadius('primary', node.id);
           } else {
-            onShowBlastRadius([node.id], 'all');
+            onShowBlastRadius([node.id], focusScope?.hops ?? 'all');
           }
         },
       },
@@ -375,7 +383,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       id: 'fail-selection',
       label: t`Make them fail`,
       icon: <Unplug className="size-4" />,
-      onSelect: () => showFailing(failing),
+      onSelect: () => showFailing(failing, focusScope?.hops),
       disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
@@ -438,7 +446,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         ? [criteriaFilter({ counts: criteria, hidden: hiddenCriteria, onToggle: toggleCriterion })]
         : []),
     ],
-    onClear: onClearFilters,
+    alsoActive: fadedCategories.size,
+    onClear: () => {
+      setFadedCategories(new Set());
+      onClearFilters();
+    },
   };
 
   const blastPrompt = layout === 'blast' && (
@@ -552,7 +564,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           layout={layout === 'layered' ? 'layered' : 'free'}
           toolbar={{ ...toolbar, counters, legend, filters, actions: addFailingAction }}
           onFocusBlastRadius={canFail || (focusRequirementId !== undefined && onShowRequirementBlastRadius !== undefined) ? failFocus : undefined}
-          focusHops={focusHops}
+          focusHops={{ ...focusHops, onFocusChange: setFocusScope }}
           focusOn={focusOn}
           keepsStateAs={`primary-assets:${graphKey}`}
           status={{
