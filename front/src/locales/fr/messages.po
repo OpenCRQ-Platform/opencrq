@@ -8001,6 +8001,9 @@ msgstr "Lier des actifs"
 msgid "Link every asset on this page"
 msgstr "Lier tous les actifs de cette page"
 
+msgid "Link strength"
+msgstr "Force des liens"
+
 msgid "Linked"
 msgstr "Liée"
 

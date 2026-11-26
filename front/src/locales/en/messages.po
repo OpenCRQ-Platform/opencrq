@@ -8001,6 +8001,9 @@ msgstr "Link assets"
 msgid "Link every asset on this page"
 msgstr "Link every asset on this page"
 
+msgid "Link strength"
+msgstr "Link strength"
+
 msgid "Linked"
 msgstr "Linked"
 
