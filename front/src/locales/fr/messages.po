@@ -10622,6 +10622,9 @@ msgstr "Ouvrir le contrôle"
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
 
+msgid "Open the interested party"
+msgstr "Ouvrir la partie intéressée"
+
 msgid "Open the menu of the element the keyboard is on"
 msgstr "Ouvrir le menu de l'élément où est le clavier"
 
@@ -13543,9 +13546,6 @@ msgstr "Afficher les autres actifs en panne"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Afficher les actifs primaires atteints par chaque lien le plus faible"
-
-msgid "Show the requirements owed to it"
-msgstr "Voir les exigences qui lui sont dues"
 
 msgid "Show what falls if it fails (blast radius)"
 msgstr "Voir ce qui tombe s'il tombe (rayon d'impact)"

@@ -99,9 +99,8 @@ export const PrimaryAssetPartiesSection: FunctionComponent<PrimaryAssetPartiesSe
               fixedColumnWidths
               onClickRow={({ original }) => {
                 void navigate({
-                  to: '/$tenantId/{-$organizationId}/requirements',
-                  params: { tenantId, organizationId },
-                  search: { party: original.id },
+                  to: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId',
+                  params: { tenantId, organizationId, interestedPartyId: original.id },
                 });
               }}
               search={{ placeholder: t`Search interested parties...`, texts: (row) => [row.name, requirementsText(row)] }}

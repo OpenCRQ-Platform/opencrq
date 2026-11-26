@@ -20,7 +20,7 @@ import { dependencyGraphViews } from '../../asset-dependencies/graph-view-option
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { weakestText } from '../../asset-dependencies/requirement-layer-labels';
 import { weakestLinkSortKey } from '../../asset-dependencies/stake-table-utils';
-import { PrimaryAssetSection } from '../../primary-assets/components/primary-asset-section';
+import { PrimaryAssetSection, SectionGraphGrowth } from '../../primary-assets/components/primary-asset-section';
 import { requirementHopOptions } from '../requirement-hop-options';
 import { requirementTargets, upstreamWithin } from '../requirement-reach-utils';
 import { stakeLinkLabel } from '../requirement-page-labels';
@@ -145,29 +145,34 @@ export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionP
         <Paper><p className="text-default-secondary">{emptyText}</p></Paper>
       )}
       {view === 'graph' && rows.length > 0 && (
-        <PrimaryAssetGraphCard
-          organizationId={organizationId}
-          assets={chain.assets}
-          keptIds={keptIds}
-          hiddenStrengths={hiddenStrengths}
-          onHiddenStrengthsChange={setHiddenStrengths}
-          resourceType={resourceType}
-          onResourceTypeChange={setResourceType}
-          requirementsLayer
-          onRequirementsLayerChange={() => undefined}
-          hiddenCriteria={[]}
-          onHiddenCriteriaChange={() => undefined}
-          views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
-          focusRequirementId={requirementId}
-          focusHops={{ value: hops, onChange: setHops, options: requirementHopOptions() }}
-          focusOn={[requirementId]}
-          keepsViewInAddress={false}
-          onClearFilters={() => {
-            setHiddenStrengths([]);
-            setResourceType(ANY_RESOURCE_TYPE);
-            setHops('all');
-          }}
-        />
+        <SectionGraphGrowth>
+          {(growth) => (
+            <PrimaryAssetGraphCard
+              organizationId={organizationId}
+              extraHeight={growth}
+              assets={chain.assets}
+              keptIds={keptIds}
+              hiddenStrengths={hiddenStrengths}
+              onHiddenStrengthsChange={setHiddenStrengths}
+              resourceType={resourceType}
+              onResourceTypeChange={setResourceType}
+              requirementsLayer
+              onRequirementsLayerChange={() => undefined}
+              hiddenCriteria={[]}
+              onHiddenCriteriaChange={() => undefined}
+              views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
+              focusRequirementId={requirementId}
+              focusHops={{ value: hops, onChange: setHops, options: requirementHopOptions() }}
+              focusOn={[requirementId]}
+              keepsViewInAddress={false}
+              onClearFilters={() => {
+                setHiddenStrengths([]);
+                setResourceType(ANY_RESOURCE_TYPE);
+                setHops('all');
+              }}
+            />
+          )}
+        </SectionGraphGrowth>
       )}
     </PrimaryAssetSection>
   );
