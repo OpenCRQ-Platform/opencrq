@@ -32,14 +32,30 @@ describe('useBlastScenario', () => {
     expect(rememberView).not.toHaveBeenCalled();
   });
 
-  it('shows a scenario through the address and ends it by emptying it', () => {
+  it('shows a scenario through the address and ends it by emptying it and resetting its reach', () => {
     const { hook, setFailing } = setup('columns');
 
     act(() => hook.result.current.show(['a', 'b']));
-    expect(setFailing).toHaveBeenLastCalledWith(['a', 'b']);
+    expect(setFailing).toHaveBeenLastCalledWith(['a', 'b'], undefined);
 
     act(() => hook.result.current.leave());
-    expect(setFailing).toHaveBeenLastCalledWith([]);
+    expect(setFailing).toHaveBeenLastCalledWith([], 'all');
     expect(hook.result.current.layout).toBe('columns');
+  });
+
+  it('carries the depth of a focus into the blast radius it opens', () => {
+    const { hook, setFailing } = setup('columns');
+
+    act(() => hook.result.current.show(['a'], 3));
+
+    expect(setFailing).toHaveBeenLastCalledWith(['a'], 3);
+  });
+
+  it('resets the reach when a view other than the blast radius is chosen while assets are failing', () => {
+    const { hook, setFailing } = setup('columns', ['a']);
+
+    act(() => hook.result.current.switchView('layered'));
+
+    expect(setFailing).toHaveBeenLastCalledWith([], 'all');
   });
 });
