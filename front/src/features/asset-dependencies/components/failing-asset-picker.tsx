@@ -39,6 +39,7 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
           placeholder={t`Search by name`}
           aria-label={t`Search the assets that can fail`}
         />
+        <p className="m-0 min-h-5 txt-sub-content text-default-secondary" aria-live="polite">{isFull ? blockedNote : ''}</p>
         <ul className="m-0 flex max-h-[min(420px,50vh)] list-none flex-col overflow-y-auto p-0" aria-label={t`Assets that can fail`}>
           {rows.map((option) => {
             const isTicked = failingIds.includes(option.id);
@@ -71,10 +72,7 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
                       aria-label={level}
                     />
                   )}
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={`truncate txt-sub-content text-default-primary ${isBlocked ? 'opacity-60' : ''}`} title={option.name}>{option.name}</span>
-                    {isBlocked && <span className="truncate txt-sub-content text-default-secondary">{blockedNote}</span>}
-                  </span>
+                  <span className={`min-w-0 flex-1 truncate txt-sub-content text-default-primary ${isBlocked ? 'opacity-60' : ''}`} title={option.name}>{option.name}</span>
                 </button>
               </li>
             );
