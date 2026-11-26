@@ -40,7 +40,7 @@ import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHops
 import { DEFAULT_FOCUS_HOPS, focusReach, hiddenNeighbours, sameCentreIds } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
-import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
+import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -109,8 +109,9 @@ const ALPHA_DECAY = 0.0228;
 const VELOCITY_DECAY = 0.35;
 /** Every force the engine ticks, force-graph's and ours, which `settle` has to tick too. */
 const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide', 'cluster'];
-const FREE_CHARGE_STRENGTH = -420;
-const FREE_LINK_DISTANCE = 140;
+/** Every node of a free layout pushes alike and every link pulls with d3's own strength: the shape comes from who is linked to whom alone. */
+const FREE_CHARGE_STRENGTH = -600;
+const FREE_LINK_DISTANCE = 100;
 /** Pulls a node towards its column while the graph is arranged in columns, loose enough for a node to leave it when dragged. */
 const COLUMN_PULL = 1;
 /** Pulls a node onto its ring: the ring is what the layout means, so it holds harder than a column. */
@@ -425,12 +426,10 @@ export interface ColumnGraphReading {
   nodeIds: ReadonlyArray<string>,
 }
 
-/** What a caller tells the forces of a dense drawing about its nodes and links. */
-export interface DenseForces<N extends ColumnGraphNode, L extends ColumnGraphLink> {
+/** What a caller tells the forces of a dense drawing about its nodes. */
+export interface DenseForces<N extends ColumnGraphNode> {
   /** Nodes with the same group are drawn towards each other. */
   group?: (node: PlacedNode<N>) => string | undefined,
-  /** From 0 (loose) to 1 (tight), 0.5 leaving the link as the plain forces take it: a tight link pulls harder and shorter. */
-  tightness?: (link: L) => number,
 }
 
 export interface ColumnGraphNode {
@@ -610,11 +609,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    */
   captionDepth?: (node: PlacedNode<N>) => number,
   /**
-   * Tunes the forces of a free layout for a drawing too dense for the plain ones: a hub pushes harder
-   * than a leaf, a node keeps clear of the next one's name and not only its own ink, and the links
-   * and the groups below shape the drawing. Ignored by a layout with rings.
+   * Tunes the forces of a free layout for a drawing too dense for the plain ones: a node keeps clear
+   * of the next one's name and not only its own ink, and the groups below shape the drawing. Ignored
+   * by a layout with rings.
    */
-  denseForces?: DenseForces<N, L>,
+  denseForces?: DenseForces<N>,
   /** What a node is called, for the text that names the ends of a link; the name of its menu when left out. */
   nodeName?: (node: PlacedNode<N>) => string,
   /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
@@ -1623,20 +1622,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         degree.set(id, (degree.get(id) ?? 0) + 1);
       }
     }
-    const averageDegree = degree.size === 0 ? 0 : [...degree.values()].reduce((total, value) => total + value, 0) / degree.size;
-    const freeCharge = isDense
-      ? (node: PlacedNode<N>): number => degreeCharge(FREE_CHARGE_STRENGTH, degree.get(node.id) ?? 0, averageDegree)
-      : FREE_CHARGE_STRENGTH;
-    graph.d3Force('charge')?.strength(isFree ? (hasRings ? RING_CHARGE_STRENGTH : freeCharge) : CHARGE_STRENGTH);
-    const tieOf = (link: PlacedLink<N, L>): { pull: number, slack: number } =>
-      linkTie(isDense ? forceSettingsRef.current.dense?.tightness?.(link.link) ?? 0.5 : 0.5);
+    graph.d3Force('charge')?.strength(isFree ? (hasRings ? RING_CHARGE_STRENGTH : FREE_CHARGE_STRENGTH) : CHARGE_STRENGTH);
     const freeDistance = isDense && inColumns ? DENSE_COLUMN_LINK_DISTANCE : FREE_LINK_DISTANCE;
-    graph.d3Force('link')?.distance(isFree ? (link: PlacedLink<N, L>) => freeDistance * tieOf(link).slack : LINK_DISTANCE);
+    graph.d3Force('link')?.distance(isFree ? freeDistance : LINK_DISTANCE);
     // d3's own default, which a constant set for another reading would otherwise keep.
     const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
     const columnStrength = isDense ? DENSE_COLUMN_LINK_STRENGTH : COLUMN_LINK_STRENGTH;
-    const freeStrength = (link: PlacedLink<N, L>): number => (inColumns ? columnStrength : linkStrength(link)) * tieOf(link).pull;
-    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : (isFree ? freeStrength : linkStrength));
+    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : (isFree && inColumns ? columnStrength : linkStrength));
   }, [graphData, size, isFree, hasRings, inColumns, awaitingArrangement, isDense]);
 
   /**

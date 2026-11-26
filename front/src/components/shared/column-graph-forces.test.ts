@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MovingNode } from './column-graph-forces';
-import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
+import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds } from './column-graph-forces';
 
 type TestNode = MovingNode & { id: string };
 
@@ -225,34 +225,6 @@ describe('clusterForce', () => {
 
     expect([alone.vx, homeless.vx, held.vx]).toEqual([0, 0, 0]);
     expect(mate.vx).toBe(-95);
-  });
-});
-
-describe('linkTie', () => {
-  it('leaves the pull and the rest length as they are at the middle', () => {
-    expect(linkTie(0.5)).toEqual({ pull: 1, slack: 1 });
-  });
-
-  it('pulls a tight link harder and shorter, and a loose one softer and longer', () => {
-    const tight = linkTie(1);
-    const loose = linkTie(0);
-
-    expect(tight.pull).toBe(2);
-    expect(loose.pull).toBe(0.5);
-    expect(tight.slack).toBeLessThan(1);
-    expect(loose.slack).toBeGreaterThan(1);
-  });
-});
-
-describe('degreeCharge', () => {
-  it('gives the average node the base, a hub more and a leaf less', () => {
-    expect(degreeCharge(-420, 4, 4)).toBe(-420);
-    expect(degreeCharge(-420, 8, 4)).toBe(-630);
-    expect(degreeCharge(-420, 1, 4)).toBe(-262.5);
-  });
-
-  it('keeps the base for a drawing with no link', () => {
-    expect(degreeCharge(-420, 0, 0)).toBe(-420);
   });
 });
 

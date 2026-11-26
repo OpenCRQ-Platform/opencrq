@@ -56,7 +56,7 @@ import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependenc
 import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
-import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, edgeStrength, graphFocusLinks, isPinnedCaption, linkTightness, packColumns, withoutFaded } from '../primary-asset-graph-utils';
+import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, edgeStrength, graphFocusLinks, isPinnedCaption, packColumns, withoutFaded } from '../primary-asset-graph-utils';
 import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
@@ -673,7 +673,6 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       captionDepth={captionDepth}
       denseForces={{
         group: (node) => (isAssetNode(node) ? node.asset.businessFunction ?? undefined : undefined),
-        tightness: (link) => (isAssetEdge(link) ? linkTightness(edgeStrength(link)) : 0.5),
       }}
       nodeName={nameOf}
       paintNode={paintNode}
