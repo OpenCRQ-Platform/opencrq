@@ -1,4 +1,4 @@
-import { Button, Paper, Spinner } from '@filigran/design-system';
+import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
@@ -6,8 +6,7 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
-import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, Radar, Repeat } from 'lucide-react';
+import { Radar, Repeat } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
@@ -15,12 +14,16 @@ import type { BlastRadiusHit } from '../../asset-dependencies/blast-radius-utils
 import type { BlastRadiusNode, DrawnSource } from '../../asset-dependencies/components/blast-radius-graph';
 import { NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { radialSpacing } from '../../../components/shared/radial-layout-utils';
-import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { useGraphSelection } from '../../asset-dependencies/use-graph-view';
 import { DEFAULT_BLAST_THRESHOLD } from '../../asset-dependencies/blast-radius-threshold-utils';
 import { compareFallen, hitsWithin, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
+import { BlastLinkPanel } from '../../asset-dependencies/components/blast-radius-link-panel';
+import { useOpenAssetActions } from '../../asset-dependencies/components/graph-open-actions';
+import { GraphPanelPlacementContext } from '../../asset-dependencies/components/graph-panel-placement';
+import { PrimaryAssetPanel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { blastRadiusImageCaption } from '../../asset-dependencies/components/blast-radius-image-caption';
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
 import { strengthFilter } from '../../asset-dependencies/components/graph-filter-sections';
@@ -30,6 +33,7 @@ import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangem
 import { usePrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { requirementBlastRadius, requirementBlastWalk } from '../requirement-blast-radius-utils';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
+import { RequirementPanel } from './requirement-panel';
 
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
@@ -64,12 +68,15 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const reach = givenReach ?? 'all';
   const chain = usePrimaryAssetChain(organizationId);
   const arrangement = useGraphArrangement('requirement-blast-radius', requirementId);
-  const navigate = useNavigate();
-  const { tenantId } = useTenant();
   const pages = useAssetPages();
+  const openAssetActions = useOpenAssetActions();
   const { effectiveTheme } = useTheme();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { selection, setSelection } = useGraphSelection();
+  const selectedId = selection?.kind === 'node' ? selection.id : null;
+  const selectedLinkId = selection?.kind === 'edge' ? selection.id : null;
+  const setSelectedId = (id: string | null): void => setSelection(id === null ? null : { kind: 'node', id });
+  const selectLink = (id: string | null): void => setSelection(id === null ? null : { kind: 'edge', id });
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -164,12 +171,51 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
     onClear: resetShown,
   };
 
-  const openAsset = (assetId: string): void => {
-    void navigate({
-      to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
-      params: { tenantId, organizationId, primaryAssetId: assetId },
-    });
-  };
+  const blastExtra = selected === null
+    ? undefined
+    : (
+      <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SUBTLE_BORDER }}>
+        <span className="txt-category text-default-primary"><Trans>In this blast radius</Trans></span>
+        <span className="txt-sub-content text-default-secondary">
+          {plural(selected.distance, { one: '# link away', other: '# links away' })}
+          {selectedWay !== '' && ` · ${selectedWay}`}
+        </span>
+        <span className="txt-sub-content text-default-secondary">
+          {selectedWeakest === null ? t`Covered by the requirement` : t`Weakest link: ${selectedWeakest}`}
+        </span>
+        {selectedNeeded !== null && (
+          <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+            <Trans>A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same.</Trans>
+          </span>
+        )}
+        {selectedLoopVia !== null && (
+          <span className="txt-sub-content text-default-secondary"><Trans>It needs it through {selectedLoopVia}</Trans></span>
+        )}
+      </div>
+    );
+  const centreRequirement = chain.requirements.find((row) => row.id === requirementId);
+  const nodePanel = (() => {
+    const onClose = (): void => setSelectedId(null);
+    if (selectedId === null) {
+      return null;
+    }
+    if (selectedId === requirementId) {
+      return centreRequirement === undefined
+        ? null
+        : (
+          <RequirementPanel
+            key={centreRequirement.id}
+            requirement={centreRequirement}
+            breakingScenarios={chain.brokenBy.get(centreRequirement.id) ?? []}
+            primaryAssets={chain.assets}
+            organizationId={organizationId}
+            onSelectPrimaryAsset={setSelectedId}
+            onClose={onClose}
+          />
+        );
+    }
+    return <PrimaryAssetPanel assetId={selectedId} organizationId={organizationId} extra={blastExtra} onSelectNode={setSelectedId} onClose={onClose} />;
+  })();
 
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => (node.id === requirementId ? [] : [
     {
@@ -178,7 +224,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
       icon: <Radar className="size-4" />,
       onSelect: () => (onShowBlastRadius === undefined ? pages.showBlastRadius('primary', node.id) : onShowBlastRadius([node.id])),
     },
-    { id: 'open', label: t`Open the asset`, icon: <ArrowUpRight className="size-4" />, onSelect: () => openAsset(node.id) },
+    ...openAssetActions('primary', node.id),
   ]);
 
   return (
@@ -213,7 +259,8 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
           )}
         </div>
       </div>
-      <div className={`grid grid-cols-[minmax(0,1fr)] @[880px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
+      {/* 1140 px is the widest column (340) beside the 800 px the canvas keeps: narrower, the list stacks below. */}
+      <div className={`grid grid-cols-[minmax(0,1fr)] @[1140px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
         <div ref={areaRef} className="relative flex min-w-0 flex-col">
           {(isFullScreen || measuredHeight !== null) && (
             <BlastRadiusGraph
@@ -224,8 +271,10 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
               names={names}
               levels={levels}
               selectedId={selectedId}
+              selectedLinkId={selectedLinkId}
               pointedId={pointedId}
-              onSelect={(id) => setSelectedId(id === requirementId ? null : id)}
+              onSelect={setSelectedId}
+              onSelectLink={selectLink}
               fitSignal={fitSignal}
               arrangement={arrangement}
               isFullScreen={isFullScreen}
@@ -258,41 +307,30 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside
           aria-label={t`What can put the requirement at stake, ring by ring`}
-          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[880px]:[border-top:0] @[880px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
+          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[1140px]:[border-top:0] @[1140px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
           style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >
+          <GraphPanelPlacementContext.Provider value="beside">
+            {nodePanel}
+            {selectedLinkId !== null && (
+              <BlastLinkPanel
+                linkId={selectedLinkId}
+                hits={radius.hits}
+                model={chain.model}
+                centreRequirementId={requirementId}
+                nameOf={nameOf}
+                onSelectNode={setSelectedId}
+                onClose={() => selectLink(null)}
+              />
+            )}
+          </GraphPanelPlacementContext.Provider>
           {atStakeCount === 0 && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
               <span className="font-medium text-default-primary">{shown.length === 0 ? t`Nothing is at stake` : t`Nothing is at stake at ${thresholdText}`}</span>
               <span className="txt-sub-content text-default-secondary">
                 <Trans>The Weakest link filter in the toolbar sets which links count: widen it to see more.</Trans>
               </span>
-            </div>
-          )}
-          {selected !== null && (
-            <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
-              <span className="font-medium text-default-primary">{nameOf(selected.assetId)}</span>
-              <span className="txt-sub-content text-default-secondary">
-                {plural(selected.distance, { one: '# link away', other: '# links away' })}
-                {selectedWay !== '' && ` · ${selectedWay}`}
-              </span>
-              <span className="txt-sub-content text-default-secondary">
-                {selectedWeakest === null ? t`Covered by the requirement` : t`Weakest link: ${selectedWeakest}`}
-              </span>
-              {selectedNeeded !== null && (
-                <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-                  <Trans>A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same.</Trans>
-                </span>
-              )}
-              {selectedLoopVia !== null && (
-                <span className="txt-sub-content text-default-secondary"><Trans>It needs it through {selectedLoopVia}</Trans></span>
-              )}
-              <div className="mt-1 flex flex-wrap gap-2">
-                <Button priority="tertiary" onClick={() => openAsset(selected.assetId)}>
-                  <Trans>Open the asset</Trans>
-                </Button>
-              </div>
             </div>
           )}
           {rings.map((group) => (

@@ -97,6 +97,24 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useParams: () => ({ organizationId: ORGANIZATION_ID }),
 }));
 
+vi.mock('../../../hooks/utils/use-url-list-filters', () => ({
+  useUrlListFilters: (schema: { parse: (value: unknown) => Record<string, unknown> }) => {
+    const [filters, setFilters] = useState(() => schema.parse({}));
+    return { filters, setFilters: (patch: Record<string, unknown>) => setFilters((previous) => ({ ...previous, ...patch })) };
+  },
+}));
+
+vi.mock('../../asset-dependencies/use-graph-view', () => ({
+  useGraphView: () => ({
+    centres: [],
+    onFocusChange: vi.fn(),
+    selection: null,
+    setSelection: vi.fn(),
+    toolbarAction: { id: 'previous-view', group: 'arrange', priority: 66, label: 'Previous view', icon: null },
+  }),
+  withPreviousView: (toolbar: object) => toolbar,
+}));
+
 vi.mock('../../../providers/tenant-provider', () => ({
   useTenant: () => ({ tenantId: TENANT_ID }),
 }));

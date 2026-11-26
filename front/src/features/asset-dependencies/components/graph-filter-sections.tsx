@@ -63,7 +63,7 @@ export const strengthFilter = ({ id, title, countOf, shown, defaults, onToggle }
   },
 });
 
-export const strengthTitle = (): string => t({ message: 'Strength', context: 'of a dependency' });
+export const strengthTitle = (): string => t`Link strength`;
 
 export const roleFilter = (
   roles: ReadonlyArray<SupportToPrimaryLinkRole>,

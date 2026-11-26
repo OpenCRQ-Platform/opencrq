@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useTRPC } from '../../../lib';
 import { useOptionalTenant } from '../../../providers/tenant-provider';
 
@@ -9,6 +9,9 @@ export type AssetPageKind = 'primary' | 'supporting';
 
 interface AssetPages {
   openAsset: (kind: AssetPageKind, id: string) => void,
+  openAssetInNewTab: (kind: AssetPageKind, id: string) => void,
+  openRequirement: (organizationId: string, requirementId: string) => void,
+  openRequirementInNewTab: (organizationId: string, requirementId: string) => void,
   /** The asset's blast radius: its page, or its Dependencies tab, the address naming it as failing. */
   showBlastRadius: (kind: AssetPageKind, id: string) => void,
 }
@@ -21,7 +24,28 @@ export const useAssetPages = (): AssetPages => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const tenantId = useOptionalTenant()?.tenantId ?? '';
+
+  const inNewTab = (href: string): void => {
+    window.open(href, '_blank', 'noopener,noreferrer');
+  };
+
+  const openInNewTab = async (kind: AssetPageKind, id: string): Promise<void> => {
+    if (kind === 'supporting') {
+      inNewTab(router.buildLocation({ to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId', params: { tenantId, supportingAssetId: id } }).href);
+      return;
+    }
+    const asset = await queryClient.query(trpc.primaryAssets.getPrimaryAsset.queryOptions({ id }));
+    if (asset !== null && asset !== undefined) {
+      inNewTab(router.buildLocation({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId: asset.organizationId, primaryAssetId: id } }).href);
+    }
+  };
+
+  const requirementLocation = (organizationId: string, requirementId: string) => ({
+    to: '/$tenantId/{-$organizationId}/requirements/$requirementId',
+    params: { tenantId, organizationId, requirementId },
+  } as const);
 
   const open = async (kind: AssetPageKind, id: string, dependencies: boolean): Promise<void> => {
     if (kind === 'supporting') {
@@ -43,6 +67,15 @@ export const useAssetPages = (): AssetPages => {
   return {
     openAsset: (kind, id) => {
       void open(kind, id, false);
+    },
+    openAssetInNewTab: (kind, id) => {
+      void openInNewTab(kind, id);
+    },
+    openRequirement: (organizationId, requirementId) => {
+      void navigate(requirementLocation(organizationId, requirementId));
+    },
+    openRequirementInNewTab: (organizationId, requirementId) => {
+      inNewTab(router.buildLocation(requirementLocation(organizationId, requirementId)).href);
     },
     showBlastRadius: (kind, id) => {
       void open(kind, id, true);

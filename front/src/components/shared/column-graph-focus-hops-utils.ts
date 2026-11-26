@@ -13,6 +13,10 @@ export interface FocusScope {
   hops: FocusHops,
 }
 
+/** The order a focus was picked in is not part of what it is centred on. */
+export const sameCentreIds = (first: ReadonlyArray<string>, second: ReadonlyArray<string>): boolean =>
+  first.length === second.length && first.every((id) => second.includes(id));
+
 /** A choice of the control: `label` names it in the menu, `short` is all the button shows of the current one. */
 export interface FocusHopsOption {
   value: FocusHops,

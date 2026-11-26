@@ -5,6 +5,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, ExternalLink, X } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import { useContext } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type {
   PrimaryGraphEdge,
@@ -19,6 +20,8 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { chainRequirements, downstreamImpact, flagLoops } from '../downstream-impact-utils';
 import { requirementsAtStake as requirementsAtStakeOf } from '../primary-asset-graph-utils';
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
+import { usePrimaryAssetScope } from '../hooks/use-primary-asset-scope';
+import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { SecurityNeedChip } from '../../primary-assets/components/security-need-chip';
@@ -26,6 +29,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { chainText, criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
+import { GraphPanelPlacementContext, OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { BrokenBy } from './broken-by';
 import { RequirementLink, RequirementOpenLink } from './requirement-link';
 import { DependencyLoops, isLoop } from './dependency-loops';
@@ -34,16 +38,27 @@ import { resourceTypeLabel } from './primary-asset-graph';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 export const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
 
-export const Panel: FunctionComponent<{ label: string, preview?: SelectionPreviewProps, children: ReactNode }> = ({ label, preview, children }) => (
-  <aside
-    {...columnGraphPanel}
-    aria-label={label}
-    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto overflow-x-hidden @[1100px]:w-[400px] rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
-  >
-    {preview !== undefined && <SelectionPreview {...preview} />}
-    {children}
-  </aside>
-);
+export const Panel: FunctionComponent<{ label: string, preview?: SelectionPreviewProps, children: ReactNode }> = ({ label, preview, children }) => {
+  const placement = useContext(GraphPanelPlacementContext);
+  if (placement === 'beside') {
+    return (
+      <aside aria-label={label} className="flex w-full flex-col" style={{ borderBottom: SECTION_RULE }}>
+        {preview !== undefined && <SelectionPreview {...preview} />}
+        {children}
+      </aside>
+    );
+  }
+  return (
+    <aside
+      {...columnGraphPanel}
+      aria-label={label}
+      className={`${OVER_CANVAS_PANEL_CLASS} overflow-y-auto overflow-x-hidden`}
+    >
+      {preview !== undefined && <SelectionPreview {...preview} />}
+      {children}
+    </aside>
+  );
+};
 
 export const CloseButton: FunctionComponent<{ onClose: () => void }> = ({ onClose }) => (
   <IconButton
@@ -216,34 +231,39 @@ const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<Pri
 
 interface PrimaryAssetGraphNodePanelProps {
   node: PrimaryGraphNode,
-  model: PrimaryGraphModel,
-  /** Every link between primary assets of the risk scope, before the filters. */
-  allLinks: ReadonlyArray<PrimaryGraphLink>,
-  assetNames: ReadonlyMap<string, string>,
+  /** The ids of the links the drawing holds, the others being listed as hidden: every link when left out. */
+  drawnLinkIds?: ReadonlySet<string>,
+  /** What the graph already holds of the risk scope, which spares the panel waiting for it: read from the scope when left out. */
+  scope?: { links: ReadonlyArray<PrimaryGraphLink>, assetNames: ReadonlyMap<string, string> },
   organizationId: string,
   /** Left out with the requirements layer off. */
   requirementsAtStake?: Array<RequirementAtStake>,
   /** Over several selected nodes, which one this panel shows. */
   preview?: SelectionPreviewProps,
+  /** What the view says of the asset on its own drawing, between its properties and its links. */
+  extra?: ReactNode,
   onSelectNode: (id: string) => void,
   onClose: () => void,
 }
 
+/** A primary asset as a side panel over any graph, whichever view draws it: the same properties, links and ways to open it. */
 export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNodePanelProps> = ({
   node,
-  model,
-  allLinks,
-  assetNames,
+  drawnLinkIds,
+  scope,
   organizationId,
   requirementsAtStake,
   preview,
+  extra,
   onSelectNode,
   onClose,
 }) => {
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
+  const allLinks = scope?.links ?? chain?.links ?? [];
+  const assetNames = scope?.assetNames ?? new Map((chain?.assets ?? []).map((candidate) => [candidate.id, candidate.name]));
   const nameOf = (id: string): string => assetNames.get(id) ?? '';
-  const drawnIds = new Set(model.edges.flatMap((edge) => edge.links.map((link) => link.id)));
+  const drawnIds = drawnLinkIds ?? new Set(allLinks.map((link) => link.id));
   const neighbours = (own: 'dependentAssetId' | 'providerAssetId', other: 'dependentAssetId' | 'providerAssetId'): Array<NeighbourEntry> => allLinks
     .filter((link) => link[own] === node.id && assetNames.has(link[other]))
     .map((link) => ({ link, otherId: link[other], otherName: assetNames.get(link[other]) ?? '', hidden: !drawnIds.has(link.id) }))
@@ -278,6 +298,7 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
           })}
         </dl>
       </div>
+      {extra}
       <NeighbourList title={t`Depends on`} entries={neighbours('dependentAssetId', 'providerAssetId')} onSelectNode={onSelectNode} />
       <NeighbourList title={t`Supports`} entries={neighbours('providerAssetId', 'dependentAssetId')} onSelectNode={onSelectNode} />
       <OutageReach assetId={node.id} links={allLinks} nameOf={nameOf} organizationId={organizationId} />
@@ -312,6 +333,28 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
       </div>
     </Panel>
   );
+};
+
+interface PrimaryAssetPanelProps extends Omit<PrimaryAssetGraphNodePanelProps, 'node' | 'organizationId'> {
+  assetId: string,
+  /** The risk scope the asset is read in: its own when left out, as on a graph that spans scopes. */
+  organizationId?: string,
+}
+
+const PrimaryAssetPanelInScope: FunctionComponent<Omit<PrimaryAssetPanelProps, 'organizationId'> & { organizationId: string }> = ({ assetId, organizationId, ...panel }) => {
+  const chain = usePrimaryAssetChain(organizationId);
+  const asset = chain?.assets.find((candidate) => candidate.id === assetId);
+  if (asset === undefined) {
+    return null;
+  }
+  return <PrimaryAssetGraphNodePanel {...panel} node={{ id: assetId, level: 0, asset, overallLevel: overallSecurityNeed(asset), outsideFilters: false }} organizationId={organizationId} />;
+};
+
+/** `PrimaryAssetGraphNodePanel` for a graph that does not hold the asset as a node of its own model: the asset is read from its risk scope. */
+export const PrimaryAssetPanel: FunctionComponent<PrimaryAssetPanelProps> = ({ organizationId, ...panel }) => {
+  const scope = usePrimaryAssetScope(organizationId === undefined ? panel.assetId : undefined);
+  const inScope = organizationId ?? scope;
+  return inScope === undefined ? null : <PrimaryAssetPanelInScope {...panel} organizationId={inScope} />;
 };
 
 interface PrimaryAssetGraphEdgePanelProps {

@@ -50,6 +50,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
 import { isMoreNode } from '../supporting-asset-folds-utils';
+import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 import { CriticalityBandPill } from './criticality-band-pill';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
@@ -400,7 +401,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
     <aside
       {...columnGraphPanel}
       aria-label={t`Selected asset`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto overflow-x-hidden @[1100px]:w-[400px] rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className={`${OVER_CANVAS_PANEL_CLASS} overflow-y-auto overflow-x-hidden`}
     >
       {preview !== undefined && <SelectionPreview {...preview} />}
       <div className="flex items-start gap-2.5 p-3.5">

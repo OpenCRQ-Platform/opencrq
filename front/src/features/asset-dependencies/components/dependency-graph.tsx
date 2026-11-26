@@ -431,7 +431,7 @@ const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): 
   ];
 };
 
-/** A group or a fold, drawn small and expanded by a click on it or on its name. */
+/** A group or a fold, drawn small and expanded by a double click on it or on its name. */
 const isExpandingNode = (node: DependencyGraphNode): boolean => node.kind === 'group' || node.kind === 'aggregate';
 
 /** How far a node's ink reaches from its centre, which is where a line touching it must stop. */
@@ -608,7 +608,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     paintHalo(ctx, x, y, radius, square ? PRIMARY_CORNER : null, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
 
   /** Only a fold past the depth hides assets one level deeper; a fold past the width stays one at any depth. */
-  const expandsOnClick = (node: DependencyGraphNode): boolean => canExpand && node.foldedBy !== 'width';
+  const expandsOnDoubleClick = (node: DependencyGraphNode): boolean => canExpand && node.foldedBy !== 'width';
 
   const groupTypeLabel = (node: DependencyGraphNode): string => {
     const fallen = fallenIds === undefined ? 0 : fallenMemberCount(node.groupMemberIds ?? [], fallenIds);
@@ -616,10 +616,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       return fallingLabel(fallen, node.hiddenProviderCount);
     }
     if (!isFoldGroupId(node.id)) {
-      return t`Click to unfold`;
+      return t`Double-click to unfold`;
     }
     const size = nextPageSize(node.hiddenProviderCount);
-    return t`Click to draw ${size}`;
+    return t`Double-click to draw ${size}`;
   };
 
   /** The class of node in words, which is what the glyph alone never says. */
@@ -643,7 +643,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       if (node.foldedBy === 'width') {
         return t`Too many to draw`;
       }
-      return canExpand ? t`Click for one more level` : t`Beyond the depth`;
+      return canExpand ? t`Double-click for one more level` : t`Beyond the depth`;
     }
     return node.asset === null ? '' : getAssetCategoryLabel(node.asset.categoryId);
   };
@@ -694,7 +694,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ...caption,
       nameInk: selected ? palette.surface : palette.label,
       highlight: selected ? palette.accent : null,
-      typeInk: node.kind === 'group' || (node.kind === 'aggregate' && expandsOnClick(node)) ? palette.accent : palette.glyph,
+      typeInk: node.kind === 'group' || (node.kind === 'aggregate' && expandsOnDoubleClick(node)) ? palette.accent : palette.glyph,
     });
     if (typeTop !== null && drawsCriticality && node.asset !== null) {
       const lifted = node.asset.criticalityLift !== undefined && node.asset.criticalityLift !== null;
@@ -1078,14 +1078,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       onSelect(null);
       return;
     }
-    if (node.kind === 'group') {
-      onExpandGroup?.(node.id);
-      return;
-    }
     if (node.kind === 'aggregate') {
-      if (expandsOnClick(node)) {
-        onExpand();
-      }
       return;
     }
     onSelect(selectedId === node.id ? null : { kind: 'node', id: node.id });
@@ -1195,9 +1188,15 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       isSelectableLink={isSelectableEdge}
       fadedIds={fadedIds}
       onNodeClick={activate}
-      onNodeDoubleClick={onExpandNode === undefined ? undefined : (node) => {
-        if ((hiddenCounts?.get(node.id) ?? 0) > 0) {
-          onExpandNode(node.id);
+      onNodeDoubleClick={(node) => {
+        if (node.kind === 'group') {
+          onExpandGroup?.(node.id);
+        } else if (node.kind === 'aggregate') {
+          if (expandsOnDoubleClick(node)) {
+            onExpand();
+          }
+        } else if ((hiddenCounts?.get(node.id) ?? 0) > 0) {
+          onExpandNode?.(node.id);
         }
       }}
       onLinkClick={activateEdge}
@@ -1253,6 +1252,11 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
                 >
                   {nodeSentence(node, model, grammar ?? 'dependencies')}
                 </button>
+                {(node.kind === 'group' || (node.kind === 'aggregate' && expandsOnDoubleClick(node))) && (
+                  <button type="button" onClick={() => (node.kind === 'group' ? onExpandGroup?.(node.id) : onExpand())}>
+                    {t`Expand ${name}`}
+                  </button>
+                )}
                 {hidden > 0 && onExpandNode !== undefined && (
                   <button type="button" onClick={() => onExpandNode(node.id)}>
                     {plural(hidden, { one: `Expand ${name}: # neighbour not drawn`, other: `Expand ${name}: # neighbours not drawn` })}

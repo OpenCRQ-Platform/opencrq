@@ -37,7 +37,7 @@ import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from '
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHopsTitle } from './column-graph-focus-hops';
-import { DEFAULT_FOCUS_HOPS, focusReach } from './column-graph-focus-hops-utils';
+import { DEFAULT_FOCUS_HOPS, focusReach, sameCentreIds } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
@@ -256,7 +256,7 @@ const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
 /** How long after the shortcuts dialog closes its scroll lock may still be giving the page its scrollbar back. */
 const DIALOG_SETTLE_MS = 400;
 
-type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
+type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'reset-arrangement' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
   | `selection:${string}`;
 
@@ -736,6 +736,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    */
   keepsStateAs?: string,
   status?: ColumnGraphStatus,
+  /** Whether a layered drawing sets apart the links that close a loop, on a lane of their own with a tag: off, they are drawn as any other link. */
+  showsLoops?: boolean,
 }
 
 /** Left out, the depth is the graph's own and the choices read "1 · 2 · 3 · All". */
@@ -745,8 +747,17 @@ export interface ColumnGraphFocusHopsProps {
   options?: ReadonlyArray<FocusHopsOption> | ((centreIds: ReadonlyArray<string>) => ReadonlyArray<FocusHopsOption>),
   /** Nodes that are a stop on the way, not a link, such as a group between a requirement and its assets. */
   passesThrough?: (nodeId: string) => boolean,
-  /** Told the focus on screen whenever its centres or its depth change, `null` once the reader leaves it. */
-  onFocusChange?: (focus: FocusScope | null) => void,
+  /**
+   * Told the focus on screen whenever its centres or its depth change, `null` once it ends. `dropped`
+   * tells a `null` the drawing ended (a new layout, a graph with no focus yet) from one the reader asked for.
+   */
+  onFocusChange?: (focus: FocusScope | null, dropped?: boolean) => void,
+  /**
+   * The nodes a surface that keeps the focus in the address says it is centred on, none when it is not.
+   * The graph follows each change of it, not the focus it holds: its own focus is reported through
+   * `onFocusChange`, and the surface writes it back. A surface leaving it out keeps the focus to the graph.
+   */
+  centres?: ReadonlyArray<string>,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -1012,8 +1023,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   linkDrawing,
   holdPlacesSignal,
   status,
+  showsLoops: givenShowsLoops,
 }: ColumnGraphProps<N, L, V>): ReactElement => {
   const { emptyState, failure, refreshing } = status ?? {};
+  const showsLoops = givenShowsLoops !== false;
   const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
@@ -2038,7 +2051,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /** Gives every node back its place and its pin from before the focus, gliding there. */
+  const leftByReaderRef = useRef(false);
   const leaveFocus = (): void => {
+    leftByReaderRef.current = focus !== null;
     const remembered = focusMemoryRef.current;
     focusMemoryRef.current = null;
     leftFocusOnRef.current = focusOnKey;
@@ -2073,9 +2088,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** What a selection action ran on: it empties the selection, yet a graph left for the action's sake is owed that selection on its return. */
   const actedOnRef = useRef<ReadonlyArray<string> | null>(null);
   const startFocusRef = useRef(startFocus);
-  const centresToRestoreRef = useRef<ReadonlyArray<string>>(keptOnReturn?.centreIds ?? []);
+  const leaveFocusRef = useRef(leaveFocus);
+  const addressedCentres = focusHops?.centres;
+  const centresToRestoreRef = useRef<ReadonlyArray<string>>(addressedCentres === undefined ? (keptOnReturn?.centreIds ?? []) : []);
   useEffect(() => {
     startFocusRef.current = startFocus;
+    leaveFocusRef.current = leaveFocus;
     if (drawnPicked.nodeIds.size > 0) {
       actedOnRef.current = null;
     }
@@ -2088,6 +2106,31 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     forgetGraphState(keepsStateAs);
     return () => keepGraphState(keepsStateAs, keptNowRef.current);
   }, [keepsStateAs]);
+  const addressedKey = addressedCentres?.join('\n') ?? null;
+  const followedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const followKey = `${addressedKey}|${layout}|${String(inColumns)}`;
+    if (addressedCentres === undefined || !isRevealed || followedKeyRef.current === followKey) {
+      return;
+    }
+    const current = (focused ?? staleFocus)?.centreIds ?? [];
+    if (addressedCentres.length === 0) {
+      leftFocusOnRef.current = focusOnKey;
+    }
+    if (sameCentreIds(current, addressedCentres)) {
+      followedKeyRef.current = followKey;
+      return;
+    }
+    if (addressedCentres.length === 0) {
+      followedKeyRef.current = followKey;
+      leaveFocusRef.current();
+      return;
+    }
+    if (addressedCentres.every((id) => graphData.nodes.some((node) => node.id === id))) {
+      followedKeyRef.current = followKey;
+      startFocusRef.current(addressedCentres);
+    }
+  }, [addressedCentres, addressedKey, focusOnKey, isRevealed, graphData, focused, staleFocus, layout, inColumns]);
   useEffect(() => {
     const centres = centresToRestoreRef.current;
     if (centres.length === 0 || !isRevealed) {
@@ -2122,7 +2165,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const focusedHops = reportedFocus?.hops ?? null;
   const focusedCentres = reportedFocus === null ? '' : reportedFocus.centreIds.join('\n');
   useEffect(() => {
-    onFocusChangeRef.current?.(focusedHops === null ? null : { centreIds: focusedCentres.split('\n'), hops: focusedHops });
+    const dropped = focusedHops === null && !leftByReaderRef.current;
+    leftByReaderRef.current = false;
+    onFocusChangeRef.current?.(focusedHops === null ? null : { centreIds: focusedCentres.split('\n'), hops: focusedHops }, dropped);
   }, [focusedHops, focusedCentres]);
   /** A depth a surface owns reaches the graph after its own round trip, so the focus follows the depth and not the pick. */
   useEffect(() => {
@@ -2131,13 +2176,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }, [hops, focused]);
   useEffect(() => {
-    if (focusOnKey === '' || !isRevealed || focusMemoryRef.current !== null || leftFocusOnRef.current === focusOnKey || (keptOnReturn?.centreIds.length ?? 0) > 0) {
+    if (focusOnKey === '' || !isRevealed || focusMemoryRef.current !== null || leftFocusOnRef.current === focusOnKey || (addressedCentres === undefined && (keptOnReturn?.centreIds.length ?? 0) > 0)) {
       return;
     }
     if (focusOn?.some((id) => graphData.nodes.some((node) => node.id === id)) === true) {
       startFocusRef.current(focusOn);
     }
-  }, [isRevealed, graphData, focusOnKey, focusOn, keptOnReturn]);
+  }, [isRevealed, graphData, focusOnKey, focusOn, keptOnReturn, addressedCentres]);
 
   const toggleFocus = (): boolean => {
     if (focusMemoryRef.current !== null) {
@@ -2313,7 +2358,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
     const to = { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP };
-    const lane = laid.backLanes.get(placed.id);
+    const lane = showsLoops ? laid.backLanes.get(placed.id) : undefined;
     if (lane !== undefined) {
       return { segments: laneRoute(from, to, lane, LEVEL_DISTANCE), closesLoop: true };
     }
@@ -2733,16 +2778,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
-  const pinnedCountText = plural(heldCount, { one: '# pinned node', other: '# pinned nodes' });
-
-  /** A saved arrangement is the whole scope's, so letting it go asks first; one kept in this browser alone does not. */
-  const requestRelease = (): void => {
-    if (draggable && arrangement !== undefined) {
-      setResetPending(true);
+  /** Lets go of the pins of this drawing alone, which a shared arrangement then saves like any single unpin, without a dialog. */
+  const releasePins = (): void => {
+    letGo(graphData.nodes, heldIdsRef.current);
+    heldIdsRef.current = new Set();
+    setHeldCount(0);
+    if (isLayered) {
+      setRelayoutSignal((signal) => signal + 1);
     } else {
-      releaseHeld();
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
     }
+    saveArrangement();
   };
+
+  /** The saved arrangement is the whole scope's, so letting all of it go asks first. */
+  const requestReset = (): void => setResetPending(true);
 
   /**
    * Lays the free nodes out again by the forces and fits the view once they rest. Every pinned node,
@@ -3900,8 +3950,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             ? [{
               id: 'release',
               run: 'release' as const,
-              label: arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement for everyone`,
-              caption: heldCount > 0 && arrangement !== undefined ? pinnedCountText : undefined,
+              label: t`Release the pinned nodes`,
+              icon: <PinOff className="size-4" />,
+              disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
+            }]
+            : []),
+          ...(draggable && arrangement !== undefined
+            ? [{
+              id: 'reset-arrangement',
+              run: 'reset-arrangement' as const,
+              label: t`Reset the arrangement for everyone`,
               icon: <PinOff className="size-4" />,
               disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
             }]
@@ -3942,7 +4000,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else if (action === 'show-link' && menuLink !== undefined) {
       onLinkClick?.(menuLink);
     } else if (action === 'release') {
-      requestRelease();
+      releasePins();
+    } else if (action === 'reset-arrangement') {
+      requestReset();
     } else if (action === 'toggle-picked' && menuNode !== undefined) {
       pick(toggleInSelection(drawnPicked, { kind: 'node', id: menuNode.id }));
     } else if (action === 'select-neighbours' && menuNode !== undefined) {
@@ -4028,10 +4088,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     },
   ];
   const showFullScreenLabel = isFullScreen ? t`Leave full screen` : t`Show the graph full screen`;
-  const releaseLabel = arrangement === undefined
-    ? (heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`)
-    : t`Reset the arrangement for everyone`;
-  const releaseNote = heldCount > 0 && arrangement !== undefined ? pinnedCountText : undefined;
+  const releaseLabel = heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`;
+  const noPinReason = arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`;
   const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
@@ -4090,7 +4148,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       : []),
     ...(toolbar?.views?.choices ?? []).map((choice): ToolbarAction => ({
       id: `view:${choice.value}`,
-      group: 'layout',
+      group: 'views',
       priority: 95,
       pinned: true,
       label: choice.label,
@@ -4101,7 +4159,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(isFree && !hasRings
       ? [{
         id: 'columns',
-        group: 'layout' as const,
+        group: 'arrange' as const,
         priority: 60,
         label: t`Arrange in columns`,
         icon: <Columns3 className="size-4" aria-hidden />,
@@ -4121,7 +4179,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       }]),
     {
       id: 'focus',
-      group: 'layout',
+      group: 'arrange',
       priority: 62,
       label: t`Focus on the selection`,
       shortcut: 'focus',
@@ -4133,7 +4191,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(draggable
       ? [{
         id: 'relayout',
-        group: 'layout' as const,
+        group: 'arrange' as const,
         priority: 64,
         label: t`Re-layout this view`,
         note: relayoutNote,
@@ -4147,16 +4205,23 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(draggable
       ? [{
         id: 'release',
-        group: 'layout' as const,
+        group: 'arrange' as const,
         priority: 50,
         label: releaseLabel,
-        note: releaseNote,
-        caption: releaseNote,
         icon: <PinOff className="size-4" aria-hidden />,
-        disabledReason: focused !== null
-          ? t`Leave the centred view first`
-          : (heldCount > 0 ? undefined : (arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`)),
-        onSelect: requestRelease,
+        disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount > 0 ? undefined : noPinReason),
+        onSelect: releasePins,
+      }]
+      : []),
+    ...(draggable && arrangement !== undefined
+      ? [{
+        id: 'reset-arrangement',
+        group: 'arrange' as const,
+        priority: 48,
+        label: t`Reset the arrangement for everyone`,
+        icon: <PinOff className="size-4" aria-hidden />,
+        disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount > 0 ? undefined : noPinReason),
+        onSelect: requestReset,
       }]
       : []),
     ...(selection === undefined
@@ -4323,7 +4388,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ? null
     : {
       id: 'focus-hops',
-      group: 'layout',
+      group: 'arrange',
       priority: 0,
       label: t`${title}: ${currentLabel}`,
       caption: focusHopsNote(focused.hops, focused.beyond) ?? undefined,

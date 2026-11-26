@@ -1048,6 +1048,30 @@ describe('ColumnGraph arrangement', () => {
     expect(arrangement.onReset).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
   });
+
+  it('lists the release of the pinned nodes beside the reset, disabled until a node is pinned', () => {
+    render(graphWith(arrangementWith([])));
+
+    expect(screen.getByRole('button', { name: 'Release the pinned nodes' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
+  });
+
+  it('releases the pinned nodes of the drawing without asking, keeping the saved ones it leaves out', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([{ nodeId: 'left', x: 400, y: -300 }, { nodeId: 'elsewhere', x: 1, y: 2 }]);
+      render(graphWith(arrangement));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Release 1 pinned node' }));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(arrangement.onSave).toHaveBeenCalledExactlyOnceWith([{ nodeId: 'elsewhere', x: 1, y: 2 }]);
+      expect(arrangement.onReset).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Reset for everyone' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('toGraphData', () => {
@@ -1116,7 +1140,7 @@ describe('ColumnGraph loops', () => {
     graph.resolveLinks = false;
   });
 
-  const renderLoop = (): void => {
+  const renderLoop = (showsLoops?: boolean): void => {
     graph.resolveLinks = true;
     reduceMotion(true);
     pills.length = 0;
@@ -1127,6 +1151,7 @@ describe('ColumnGraph loops', () => {
         signature="s"
         columnGap={120}
         layout="layered"
+        showsLoops={showsLoops}
         nodeReach={() => 22}
         nodeName={(node) => `Name of ${node.id}`}
         paintNode={() => undefined}
@@ -1159,6 +1184,14 @@ describe('ColumnGraph loops', () => {
     fireEvent.pointerMove(container ?? document.body, { clientX: x + 500, clientY: y + 500 });
 
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('draws no pill for a link closing a loop when the graph does not show loops', () => {
+    renderLoop(false);
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    container?.appendChild(document.createElement('canvas'));
+    act(() => graph.paintAbove?.(ctx, 1));
+    expect(pills).toHaveLength(0);
   });
 });
 
@@ -1211,7 +1244,7 @@ describe('ColumnGraph toolbar', () => {
     renderToolbar({ views: VIEWS });
 
     expect(screen.getAllByRole('toolbar').map((toolbar) => toolbar.getAttribute('aria-label'))).toEqual(['Graph toolbar']);
-    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['View', 'Layout', 'Selection', 'Help']);
+    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['View', 'Views', 'Arrange', 'Selection', 'Help']);
     const list = screen.getByRole('list', { name: 'Graph' });
     expect(list.nextElementSibling?.nextElementSibling?.contains(screen.getByRole('toolbar'))).toBe(true);
   });

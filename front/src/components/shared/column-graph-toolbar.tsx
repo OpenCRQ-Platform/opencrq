@@ -63,7 +63,7 @@ interface ColumnGraphViewChoice<V extends string> {
   icon: ReactNode,
 }
 
-/** The views a graph offers, one on at a time, which sit in the Layout group. */
+/** The views a graph offers, one on at a time, which sit in the Views group. */
 export interface ColumnGraphViews<V extends string> {
   choices: ReadonlyArray<ColumnGraphViewChoice<V>>,
   value: V,
@@ -91,7 +91,8 @@ export interface ColumnGraphToolbarSlots<V extends string = string> {
 
 const groupLabels = (): Record<ToolbarGroupId, string> => ({
   view: t`View`,
-  layout: t`Layout`,
+  views: t`Views`,
+  arrange: t`Arrange`,
   selection: t`Selection`,
   edit: t`Edit`,
   export: t`Export`,
@@ -349,7 +350,7 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, focusHopsActio
     : afterFold;
   const overflowed = [...actions.filter((action) => !plan.shown.has(action.id)), ...(overflowedHops === null ? [] : [overflowedHops])];
   const labels = groupLabels();
-  const shownGroups = TOOLBAR_GROUPS.filter((group) => actions.some((action) => action.group === group && plan.shown.has(action.id)));
+  const shownGroups = TOOLBAR_GROUPS.filter((group) => (hasChip && group === 'arrange') || actions.some((action) => action.group === group && plan.shown.has(action.id)));
   const hasLeading = leading !== null;
 
   return (
@@ -388,7 +389,6 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, focusHopsActio
           {hasLeading && (
             <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{leading}</div>
           )}
-          {hasChip && <div className="flex shrink-0 items-center gap-1">{renderChip(chipForm)}</div>}
           {hasCounters && (
             <div className="relative flex h-6 min-w-0 shrink items-center overflow-hidden text-content-caption leading-content-caption text-default-secondary">
               <div ref={countersTextRef} aria-hidden={countersFold} className={countersFold ? 'invisible absolute flex whitespace-nowrap' : 'flex items-center gap-x-2 whitespace-nowrap'}>
@@ -423,6 +423,7 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, focusHopsActio
                 {actions.filter((action) => action.group === group && plan.shown.has(action.id)).map((action) => (
                   <ToolbarButton key={action.id} action={action} />
                 ))}
+                {hasChip && group === 'arrange' && renderChip(chipForm)}
               </div>
             </Fragment>
           ))}

@@ -1036,9 +1036,6 @@ msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 
-msgid "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
-msgstr "{heldCount, plural, one {# nœud épinglé} other {# nœuds épinglés}}"
-
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Libérer # nœud épinglé} other {Libérer # nœuds épinglés}}"
 
@@ -1520,8 +1517,14 @@ msgstr "{probability} aujourd'hui"
 msgid "{probability} without the build work"
 msgstr "{probability} sans les travaux"
 
+msgid "{provider} puts {dependent} at stake"
+msgstr "{provider} met {dependent} en jeu"
+
 msgid "{provider} supports {dependent}"
 msgstr "{provider} supporte {dependent}"
+
+msgid "{provider} supports {dependent} ({strength})"
+msgstr "{provider} supporte {dependent} ({strength})"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -3236,6 +3239,9 @@ msgstr "Êtes-vous sûr de vouloir supprimer cette dépendance ? Cette action es
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange"
+msgstr "Disposition"
+
 msgid "Arrange in columns"
 msgstr "Ranger en colonnes"
 
@@ -4221,8 +4227,8 @@ msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
 msgid "Choose a strength"
 msgstr "Choisir un niveau de dépendance"
 
-msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
-msgstr "Choisissez un actif, ou sélectionnez-en un dans le graphe, pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
+msgid "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
+msgstr "Choisissez un actif, ou sélectionnez-le dans le graphe puis choisissez Les faire tomber, pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
 
 msgid "Choose at least one interested party"
 msgstr "Choisissez au moins une partie intéressée"
@@ -4335,26 +4341,17 @@ msgstr "Retirer le filtre de technique"
 msgid "Clearing {perWeekLabel} / week"
 msgstr "Résorption de {perWeekLabel} / semaine"
 
-msgid "Click for one more level"
-msgstr "Cliquer pour un niveau de plus"
-
 msgid "Click for the calculation"
 msgstr "Cliquer pour le détail du calcul"
 
 msgid "Click for what was tested"
 msgstr "Cliquer pour le détail des tests"
 
-msgid "Click to draw {size}"
-msgstr "Cliquer pour en dessiner {size}"
-
 msgid "Click to expand"
 msgstr "Cliquer pour déplier"
 
 msgid "Click to see the tests and link the technique"
 msgstr "Cliquez pour voir les tests et lier la technique"
-
-msgid "Click to unfold"
-msgstr "Cliquer pour déplier"
 
 msgid "Close"
 msgstr "Fermer"
@@ -5719,6 +5716,9 @@ msgctxt "a risk scenario targeting the asset"
 msgid "Direct"
 msgstr "Direct"
 
+msgid "direct support"
+msgstr "soutien direct"
+
 msgid "Direct support"
 msgstr "Soutien direct"
 
@@ -5793,6 +5793,15 @@ msgstr "Dormant"
 
 msgid "Dots: which failing assets reach it; a white outline: reached whichever fails"
 msgstr "Pastilles : les actifs en panne qui l'atteignent ; contour blanc : atteint quelle que soit la panne"
+
+msgid "Double-click for one more level"
+msgstr "Double-cliquer pour un niveau de plus"
+
+msgid "Double-click to draw {size}"
+msgstr "Double-cliquer pour en dessiner {size}"
+
+msgid "Double-click to unfold"
+msgstr "Double-cliquer pour déplier"
 
 msgid "doubtful (20)"
 msgstr "douteux (20)"
@@ -7619,6 +7628,9 @@ msgstr "Dans le périmètre"
 msgid "In the fleet"
 msgstr "Dans le parc"
 
+msgid "In this blast radius"
+msgstr "Dans ce rayon d'impact"
+
 msgid "In-scope controls"
 msgstr "Contrôles dans le périmètre"
 
@@ -8102,9 +8114,6 @@ msgstr "Simulation d'après"
 msgid "Latest run {latestAge}"
 msgstr "Dernière simulation {latestAge}"
 
-msgid "Layout"
-msgstr "Disposition"
-
 msgid "Leads to"
 msgstr "Mène à"
 
@@ -8222,6 +8231,9 @@ msgstr "Lier des exigences"
 #. js-lingui-explicit-id
 msgid "Link requirements to {name}"
 msgstr "Lier des exigences à {name}"
+
+msgid "Link strength"
+msgstr "Force des liens"
 
 msgid "Linked"
 msgstr "Liée"
@@ -9650,6 +9662,9 @@ msgstr "Aucune politique"
 msgid "No posture"
 msgstr "Sans posture"
 
+msgid "No previous view of this graph"
+msgstr "Aucune vue précédente de ce graphe"
+
 msgid "No price: the scenario declares no frequency or no loss estimate."
 msgstr "Pas de prix : le scénario ne déclare pas de fréquence ou pas d'estimation de perte."
 
@@ -10792,6 +10807,9 @@ msgstr "Autre actif de code"
 msgid "Other controls"
 msgstr "Autres contrôles"
 
+msgid "Other failing assets"
+msgstr "Autres actifs en panne"
+
 msgid "Other findings"
 msgstr "Autres findings"
 
@@ -11330,6 +11348,9 @@ msgstr "Mois précédent"
 
 msgid "Previous run"
 msgstr "Simulation précédente"
+
+msgid "Previous view"
+msgstr "Vue précédente"
 
 msgid "priced as one basket, not the sum"
 msgstr "chiffré d'un bloc, pas la somme"
@@ -13408,9 +13429,6 @@ msgstr "Afficher toutes les catégories"
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
 
-msgid "Show all the failing assets"
-msgstr "Afficher tous les actifs en panne"
-
 msgid "Show each {label} again"
 msgstr "Réafficher chaque {label}"
 
@@ -13452,6 +13470,9 @@ msgstr "Voir le lien avec {name} dans le graphe"
 
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Afficher la courbe de dépassement des pertes de {name}"
+
+msgid "Show the other failing assets"
+msgstr "Afficher les autres actifs en panne"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Afficher les actifs primaires atteints par chaque lien le plus faible"
@@ -13975,6 +13996,9 @@ msgstr "La supervision augmente à la fois l'exposition aux amendes et l'effort 
 
 msgid "support each other"
 msgstr "se supportent mutuellement"
+
+msgid "Support of a primary asset"
+msgstr "Soutien d'un actif primaire"
 
 msgid "Support-to-Primary Dependencies"
 msgstr "Dépendances support vers primaire"
@@ -16412,6 +16436,9 @@ msgstr "Voir les findings"
 
 msgid "View profile"
 msgstr "Voir le profil"
+
+msgid "Views"
+msgstr "Vues"
 
 msgid "Virtual machine"
 msgstr "Machine virtuelle"

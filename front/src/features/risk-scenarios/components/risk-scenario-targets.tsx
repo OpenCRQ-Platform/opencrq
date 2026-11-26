@@ -2,7 +2,7 @@ import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';
+import { DEPENDENCY_GRAPH_MAX_DEPTH, resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';
 import type { ScenarioSupportingAssetSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -15,6 +15,7 @@ import type { FocusHops } from '../../../components/shared/column-graph-focus-ho
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { DependencyGraphEdge, PrimaryAssetHeader } from '../../asset-dependencies/dependency-graph-utils';
 import type { ImpactScenarioContext } from './impact/impact-explanation';
+import { hopsDepth, hopsFromDepth } from '../../../components/shared/column-graph-focus-hops-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { usePersistedPageSize, usePersistedSorting, usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -28,9 +29,13 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
 import { DependencyGraphCard, LinkRoleChips } from '../../asset-dependencies';
+import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
+import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
+import { useUrlListFilters } from '../../../hooks/utils/use-url-list-filters';
+import { riskScenarioTargetsListSearchSchema } from '../risk-scenario-targets-list-search';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { useScopeScenarios } from '../graph/use-scope-scenarios';
-import { SCENARIO_DEFAULT_HOPS, scenarioGraphDepth, scenarioHopOptions, scenarioHopsFromDepth } from '../scenario-hop-options';
+import { scenarioGraphDepth, scenarioHopOptions, scenarioHopsFromDepth } from '../scenario-hop-options';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
 import { useOpenRiskScenarioEdit } from './risk-scenario-edit-context';
@@ -237,8 +242,11 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const { view, setView } = usePersistedView<'graph' | 'list'>('risk-scenario-targets', 'graph', ['graph', 'list']);
-  const [hops, setHops] = useState<FocusHops>(SCENARIO_DEFAULT_HOPS);
+  const { filters, setFilters } = useUrlListFilters(riskScenarioTargetsListSearchSchema);
+  const viewState = useGraphView({ views: ['columns'], pageFocus: [riskScenarioId] });
+  const hops = hopsFromDepth(filters.depth);
   const depth = scenarioGraphDepth(hops);
+  const setHops = (next: FocusHops): void => setFilters({ depth: hopsDepth(next, DEPENDENCY_GRAPH_MAX_DEPTH) }, graphWrite('depth'));
   const isGraphView = view === 'graph';
 
   const { data: graph, isError: isGraphError, isPlaceholderData: isGraphPlaceholder, refetch: refetchGraph } = useQuery(trpc.riskScenarios.getDependencyGraph.queryOptions(
@@ -303,9 +311,16 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
           : undefined}
         depth={depth}
         onDepthChange={(next) => setHops(scenarioHopsFromDepth(next))}
-        focusHops={{ value: hops, onChange: setHops, options: scenarioHopOptions() }}
+        toolbar={withPreviousView({}, viewState.toolbarAction)}
+        focusHops={{
+          value: hops,
+          onChange: setHops,
+          options: scenarioHopOptions(),
+          centres: viewState.centres,
+          onFocusChange: viewState.onFocusChange,
+        }}
         focusOn={[riskScenarioId]}
-        keepsStateAs={`risk-scenario-targets:${riskScenarioId}`}
+        selected={{ value: viewState.selection, onChange: viewState.setSelection }}
         scenarioLayer={organizationId === undefined || scenarios === undefined
           ? undefined
           : {

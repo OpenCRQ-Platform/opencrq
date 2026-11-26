@@ -9,6 +9,7 @@ import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { DebouncedSearchField } from '../../../components/shared/debounced-search-field';
 import { getAssetCriticalityLabel } from '../../../utils';
 import { fallenMemberCount, MEMBER_LIST_LIMIT, nextPageSize, searchGroupMembers } from '../supporting-asset-folds-utils';
+import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
 import { groupNodeName } from './node-group-labels';
 
@@ -44,7 +45,7 @@ export const DependencyGroupPanel: FunctionComponent<DependencyGroupPanelProps> 
     <aside
       {...columnGraphPanel}
       aria-label={t`Selected group of assets`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg @[1100px]:w-[400px]"
+      className={`${OVER_CANVAS_PANEL_CLASS} overflow-hidden`}
     >
       <div className="flex items-start gap-2.5 p-3.5">
         <DependencyGraphNodeBadge node={node} size="md" />

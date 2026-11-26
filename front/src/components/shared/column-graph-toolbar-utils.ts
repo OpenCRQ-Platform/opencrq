@@ -1,5 +1,5 @@
 /** Left to right, each group set apart from the next by a divider. */
-export const TOOLBAR_GROUPS = ['view', 'layout', 'selection', 'edit', 'export', 'help'] as const;
+export const TOOLBAR_GROUPS = ['view', 'views', 'arrange', 'selection', 'edit', 'export', 'help'] as const;
 export type ToolbarGroupId = typeof TOOLBAR_GROUPS[number];
 
 /** The panels a card lays over the canvas write this height in their own classes, so they stand clear of the toolbar. */
@@ -11,7 +11,10 @@ export interface ToolbarCandidate {
   group: string,
   /** Higher stays in the toolbar longer. Zero or less always goes to "More actions". */
   priority: number,
-  /** Never goes to "More actions", whatever the room: it is paid for before anything else. */
+  /**
+   * Paid for before anything else and kept out of "More actions" while the pinned actions fit the room
+   * together. When they do not, they all go to "More actions", as the group they form.
+   */
   pinned?: boolean,
 }
 
@@ -46,13 +49,25 @@ interface ToolbarPlan {
   overflowed: ReadonlyArray<string>,
 }
 
+/** What the pinned actions take together, their dividers included. */
+const pinnedWidth = (candidates: ReadonlyArray<ToolbarCandidate>, metrics: ToolbarMetrics): number => {
+  const openGroups = new Set<string>();
+  let width = 0;
+  for (const candidate of candidates.filter((other) => other.pinned === true)) {
+    width += metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
+    openGroups.add(candidate.group);
+  }
+  return width;
+};
+
 const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, metrics: ToolbarMetrics): { shown: Set<string>, used: number } => {
   const shown = new Set<string>();
   const openGroups = new Set<string>();
   let used = 0;
+  const holdsPinned = pinnedWidth(candidates, metrics) <= room;
   candidates
     .map((candidate, index) => ({ candidate, index }))
-    .filter(({ candidate }) => candidate.priority > 0 || candidate.pinned === true)
+    .filter(({ candidate }) => candidate.pinned === true ? holdsPinned : candidate.priority > 0)
     .sort((a, b) => Number(b.candidate.pinned === true) - Number(a.candidate.pinned === true)
       || b.candidate.priority - a.candidate.priority
       || a.index - b.index)
@@ -110,13 +125,8 @@ export const planToolbarSearch = (
   if (!Number.isFinite(room)) {
     return 'field';
   }
-  const openGroups = new Set<string>();
-  let pinnedWidth = 0;
-  for (const candidate of candidates.filter((other) => other.pinned === true)) {
-    pinnedWidth += metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
-    openGroups.add(candidate.group);
-  }
-  return pinnedWidth + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
+  const pinned = pinnedWidth(candidates, metrics);
+  return (pinned <= room ? pinned : 0) + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
 };
 
 /**

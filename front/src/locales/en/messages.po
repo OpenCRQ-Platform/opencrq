@@ -1036,9 +1036,6 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
-msgid "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
-msgstr "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
-
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 
@@ -1520,8 +1517,14 @@ msgstr "{probability} today"
 msgid "{probability} without the build work"
 msgstr "{probability} without the build work"
 
+msgid "{provider} puts {dependent} at stake"
+msgstr "{provider} puts {dependent} at stake"
+
 msgid "{provider} supports {dependent}"
 msgstr "{provider} supports {dependent}"
+
+msgid "{provider} supports {dependent} ({strength})"
+msgstr "{provider} supports {dependent} ({strength})"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -3236,6 +3239,9 @@ msgstr "Are you sure you want to delete this dependency? This action cannot be u
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange"
+msgstr "Arrange"
+
 msgid "Arrange in columns"
 msgstr "Arrange in columns"
 
@@ -4221,8 +4227,8 @@ msgstr "Choose a primary asset to see the assets this rule links."
 msgid "Choose a strength"
 msgstr "Choose a strength"
 
-msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
-msgstr "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
+msgid "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
+msgstr "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
 
 msgid "Choose at least one interested party"
 msgstr "Choose at least one interested party"
@@ -4335,26 +4341,17 @@ msgstr "Clear the technique filter"
 msgid "Clearing {perWeekLabel} / week"
 msgstr "Clearing {perWeekLabel} / week"
 
-msgid "Click for one more level"
-msgstr "Click for one more level"
-
 msgid "Click for the calculation"
 msgstr "Click for the calculation"
 
 msgid "Click for what was tested"
 msgstr "Click for what was tested"
 
-msgid "Click to draw {size}"
-msgstr "Click to draw {size}"
-
 msgid "Click to expand"
 msgstr "Click to expand"
 
 msgid "Click to see the tests and link the technique"
 msgstr "Click to see the tests and link the technique"
-
-msgid "Click to unfold"
-msgstr "Click to unfold"
 
 msgid "Close"
 msgstr "Close"
@@ -5719,6 +5716,9 @@ msgctxt "a risk scenario targeting the asset"
 msgid "Direct"
 msgstr "Direct"
 
+msgid "direct support"
+msgstr "direct support"
+
 msgid "Direct support"
 msgstr "Direct support"
 
@@ -5793,6 +5793,15 @@ msgstr "Dormant"
 
 msgid "Dots: which failing assets reach it; a white outline: reached whichever fails"
 msgstr "Dots: which failing assets reach it; a white outline: reached whichever fails"
+
+msgid "Double-click for one more level"
+msgstr "Double-click for one more level"
+
+msgid "Double-click to draw {size}"
+msgstr "Double-click to draw {size}"
+
+msgid "Double-click to unfold"
+msgstr "Double-click to unfold"
 
 msgid "doubtful (20)"
 msgstr "doubtful (20)"
@@ -7619,6 +7628,9 @@ msgstr "In scope"
 msgid "In the fleet"
 msgstr "In the fleet"
 
+msgid "In this blast radius"
+msgstr "In this blast radius"
+
 msgid "In-scope controls"
 msgstr "In-scope controls"
 
@@ -8102,9 +8114,6 @@ msgstr "Later run"
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
 
-msgid "Layout"
-msgstr "Layout"
-
 msgid "Leads to"
 msgstr "Leads to"
 
@@ -8222,6 +8231,9 @@ msgstr "Link requirements"
 #. js-lingui-explicit-id
 msgid "Link requirements to {name}"
 msgstr "Link requirements to {name}"
+
+msgid "Link strength"
+msgstr "Link strength"
 
 msgid "Linked"
 msgstr "Linked"
@@ -9650,6 +9662,9 @@ msgstr "No policy"
 msgid "No posture"
 msgstr "No posture"
 
+msgid "No previous view of this graph"
+msgstr "No previous view of this graph"
+
 msgid "No price: the scenario declares no frequency or no loss estimate."
 msgstr "No price: the scenario declares no frequency or no loss estimate."
 
@@ -10792,6 +10807,9 @@ msgstr "Other code asset"
 msgid "Other controls"
 msgstr "Other controls"
 
+msgid "Other failing assets"
+msgstr "Other failing assets"
+
 msgid "Other findings"
 msgstr "Other findings"
 
@@ -11330,6 +11348,9 @@ msgstr "Previous month"
 
 msgid "Previous run"
 msgstr "Previous run"
+
+msgid "Previous view"
+msgstr "Previous view"
 
 msgid "priced as one basket, not the sum"
 msgstr "priced as one basket, not the sum"
@@ -13408,9 +13429,6 @@ msgstr "Show all categories"
 msgid "Show all techniques"
 msgstr "Show all techniques"
 
-msgid "Show all the failing assets"
-msgstr "Show all the failing assets"
-
 msgid "Show each {label} again"
 msgstr "Show each {label} again"
 
@@ -13452,6 +13470,9 @@ msgstr "Show the link with {name} in the graph"
 
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Show the loss exceedance curve of {name}"
+
+msgid "Show the other failing assets"
+msgstr "Show the other failing assets"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
@@ -13975,6 +13996,9 @@ msgstr "Supervision raises both fine exposure and the legal effort of an inciden
 
 msgid "support each other"
 msgstr "support each other"
+
+msgid "Support of a primary asset"
+msgstr "Support of a primary asset"
 
 msgid "Support-to-Primary Dependencies"
 msgstr "Support-to-Primary Dependencies"
@@ -16412,6 +16436,9 @@ msgstr "View findings"
 
 msgid "View profile"
 msgstr "View profile"
+
+msgid "Views"
+msgstr "Views"
 
 msgid "Virtual machine"
 msgstr "Virtual machine"

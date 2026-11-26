@@ -22,6 +22,7 @@ import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-
 import type { DeclaredDependency } from './declare-dependency-drawer';
 import type { DrawnDependency } from '../drawn-dependency-utils';
 import { isFoldGroupId, nextPageSize } from '../supporting-asset-folds-utils';
+import { withoutPreviousView } from '../graph-view-address-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
@@ -58,6 +59,8 @@ import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-util
 import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
+import { PrimaryAssetPanel } from './primary-asset-graph-panels';
+import { useOpenAssetActions } from './graph-open-actions';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
@@ -138,6 +141,10 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
     requirements?: ReadonlyArray<GraphRequirement>,
     onOpenRequirement?: (requirementId: string) => void,
   },
+  /** Where the page keeps the selection, in its address: the card keeps its own when left out. */
+  selected?: { value: DependencyGraphSelection | null, onChange: (selection: DependencyGraphSelection | null) => void },
+  /** `false` for a card sharing its page with others: `selected` and the focus's centres given by the page are ignored, and the toolbar offers no "Previous view". */
+  keepsViewInAddress?: boolean,
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -207,11 +214,17 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   focusOn,
   keepsStateAs,
   scenarioLayer,
+  selected: givenSelection,
+  keepsViewInAddress: givenKeepsViewInAddress,
 }) => {
+  const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
-  const [ownSelection, setSelection] = useState<DependencyGraphSelection | null>(null);
+  const addressedSelection = keepsViewInAddress ? givenSelection : undefined;
+  const [localSelection, setLocalSelection] = useState<DependencyGraphSelection | null>(null);
+  const ownSelection = addressedSelection === undefined ? localSelection : addressedSelection.value;
+  const setSelection = addressedSelection === undefined ? setLocalSelection : addressedSelection.onChange;
   const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
   const [dismissedPick, setDismissedPick] = useState('');
   const [fitSignal, setFitSignal] = useState(0);
@@ -220,6 +233,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [pendingDelete, setPendingDelete] = useState<DependencyGraphEdge | null>(null);
   const [managed, setManaged] = useState<{ kind: AssetPageKind, id: string, name: string } | null>(null);
   const pages = useAssetPages();
+  const openAssetActions = useOpenAssetActions();
   const [declared, setDeclared] = useState<DeclaredDependency | null>(null);
   const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
   /** A dependency just declared, until the graph draws it or is found not to. */
@@ -355,9 +369,11 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const fadedIds = scenarioFadedIds.size === 0 ? fadedBeforeScenarios : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds]);
   const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
-  const followFocus = (scope: FocusScope | null): void => {
+  const followFocus = (scope: FocusScope | null, dropped?: boolean): void => {
     setCentreIds(scope?.centreIds ?? []);
-    focusHops?.onFocusChange?.(scope);
+    if (keepsViewInAddress) {
+      focusHops?.onFocusChange?.(scope, dropped);
+    }
   };
 
   const labelOf = (id: string): string => withScenarios?.nodes.find((node) => node.id === id)?.label ?? '';
@@ -499,13 +515,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         icon: <Radar className="size-4" />,
         onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id], 'all')),
       },
-      {
-        id: 'open',
-        label: t`Open the asset`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => pages.openAsset(kind, node.id),
-        disabledReason: isCurrent ? t`This page is the asset's own` : undefined,
-      },
+      ...openAssetActions(kind, node.id, isCurrent ? t`This page is the asset's own` : undefined),
       {
         id: 'manage',
         label: t`Manage its dependencies`,
@@ -580,7 +590,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     ? []
     : [{
       id: 'regroup-all',
-      group: 'layout',
+      group: 'arrange',
       priority: 0,
       label: t`Group the assets again`,
       icon: <FoldVertical className="size-4" aria-hidden />,
@@ -617,7 +627,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           nodeActions={nodeActions}
           extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
           onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
-          focusHops={{ ...focusHops, onFocusChange: followFocus }}
+          focusHops={{ ...focusHops, centres: keepsViewInAddress ? focusHops?.centres : undefined, onFocusChange: followFocus }}
           focusOn={focusOn}
           keepsStateAs={keepsStateAs}
           status={{ emptyState, failure: loadedModel === null ? failure : undefined, refreshing: isRefreshing }}
@@ -628,7 +638,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
           readings={readings}
-          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: toolbarActions }}
+          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: [...((keepsViewInAddress ? toolbar?.actions : withoutPreviousView(toolbar?.actions)) ?? []), ...toolbarActions] }}
           imageCaption={() => dependencyGraphImageCaption(withScenarios ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (
@@ -660,7 +670,23 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             onClose={() => setSelection(null)}
           />
         )}
-        {selectedNode !== null && selectedNode.kind !== 'group' && (
+        {selectedNode?.kind === 'primary' && (
+          <PrimaryAssetPanel
+            assetId={selectedNode.id}
+            drawnLinkIds={new Set((drawn ?? model).links.filter((link) => link.kind === 'primary_dependency').map((link) => link.id))}
+            preview={preview}
+            onSelectNode={(id) => {
+              if ((drawn ?? model).nodes.some((node) => node.id === id)) {
+                setSelection({ kind: 'node', id });
+              }
+            }}
+            onClose={() => {
+              setSelection(null);
+              setDismissedPick(pickKey);
+            }}
+          />
+        )}
+        {selectedNode !== null && selectedNode.kind !== 'group' && selectedNode.kind !== 'primary' && (
           <DependencyGraphPanel
             node={selectedNode}
             opensItsPage={selectedNode.id !== currentAssetId}

@@ -2,8 +2,6 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
@@ -13,7 +11,7 @@ import type { GraphRequirement, RequirementsGraphNode } from '../requirements-gr
 import type { RequirementCriterion } from '../requirements-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
-import { useTenant } from '../../../providers/tenant-provider';
+import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
 import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
@@ -24,6 +22,8 @@ import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
+import { useOpenAssetActions, useOpenRequirementActions, useOpenScenarioActions } from '../../asset-dependencies/components/graph-open-actions';
+import { PrimaryAssetPanel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
 import { BROKEN_INK_PROPERTY, nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
@@ -56,7 +56,9 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 }) => {
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
-  const [ownSelectedId, setSelectedId] = useState<string | null>(null);
+  const graphView = useGraphView({ views: ['columns'] });
+  const ownSelectedId = graphView.selection?.kind === 'node' ? graphView.selection.id : null;
+  const setSelectedId = (id: string | null): void => graphView.setSelection(id === null ? null : { kind: 'node', id });
   const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
   const [dismissedPick, setDismissedPick] = useState('');
   const pickKey = pickedIds.join('\n');
@@ -65,42 +67,19 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const [scenariosLayer, setScenariosLayer] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const navigate = useNavigate();
-  const { tenantId } = useTenant();
+  const openAssetActions = useOpenAssetActions();
+  const openRequirementActions = useOpenRequirementActions();
+  const openScenarioActions = useOpenScenarioActions();
 
   const nodeActions = (node: RequirementsGraphNode): Array<ColumnGraphNodeAction> => {
     if (node.kind === 'requirement') {
-      const requirementId = node.requirement.id;
-      return [{
-        id: 'open',
-        label: t`Open the requirement`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
-        },
-      }];
+      return openRequirementActions(organizationId, node.requirement.id);
     }
     if (node.kind === 'scenario') {
-      const riskScenarioId = node.scenario.id;
-      return [{
-        id: 'open',
-        label: t`Open the risk scenario`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId } });
-        },
-      }];
+      return openScenarioActions(organizationId, node.scenario.id);
     }
     if (node.kind === 'asset') {
-      const primaryAssetId = node.asset.id;
-      return [{
-        id: 'open',
-        label: t`Open the asset`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId', params: { tenantId, organizationId, primaryAssetId } });
-        },
-      }];
+      return openAssetActions('primary', node.asset.id);
     }
     return [];
   };
@@ -249,7 +228,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           fadedIds={fadedIds}
           hops={hops}
           onHopsChange={onHopsChange}
-          toolbar={{ legend, filters }}
+          addressedFocus={{ centres: graphView.centres, onFocusChange: graphView.onFocusChange }}
+          toolbar={withPreviousView({ legend, filters }, graphView.toolbarAction)}
           status={{
             emptyState: (
               <p className="text-default-secondary">
@@ -287,6 +267,19 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             organizationId={organizationId}
             onSelectNode={setSelectedId}
             preview={preview}
+            onClose={() => {
+              setSelectedId(null);
+              setDismissedPick(pickKey);
+            }}
+          />
+        )}
+        {selected?.kind === 'asset' && (
+          <PrimaryAssetPanel
+            key={selected.asset.id}
+            assetId={selected.asset.id}
+            organizationId={organizationId}
+            preview={preview}
+            onSelectNode={(primaryAssetId) => setSelectedId(assetNodeId(primaryAssetId))}
             onClose={() => {
               setSelectedId(null);
               setDismissedPick(pickKey);

@@ -98,15 +98,15 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
             <MenuTrigger asChild>
               <button
                 type="button"
-                aria-label={t`Show all the failing assets`}
+                aria-label={t`Show the other failing assets`}
                 className="rounded-full border border-elevation-subtle-soft bg-transparent px-2.5 py-0.5 txt-sub-content text-default-primary hover:bg-hover"
               >
                 +{more.length}
               </button>
             </MenuTrigger>
             <MenuContent align="start">
-              <MenuLabel><Trans>Failing assets</Trans></MenuLabel>
-              {chips.map((chip) => (
+              <MenuLabel><Trans>Other failing assets</Trans></MenuLabel>
+              {more.map((chip) => (
                 <MenuItem
                   key={chip.id}
                   endIcon={<X className="size-3.5" aria-hidden />}

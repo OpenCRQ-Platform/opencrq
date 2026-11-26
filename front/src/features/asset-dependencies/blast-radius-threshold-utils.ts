@@ -15,3 +15,7 @@ export const normalizeBlastThreshold = (kept: ReadonlyArray<unknown>): Array<Pri
 export const resolveBlastThreshold = (
   fromAddress: ReadonlyArray<PrimaryToPrimaryLinkStrength> | undefined,
 ): Array<PrimaryToPrimaryLinkStrength> => normalizeBlastThreshold(fromAddress ?? DEFAULT_BLAST_THRESHOLD);
+
+/** The strengths a graph's links still draw, which the blast radius then counts: what its filters hide it does not count. */
+export const thresholdOfShownLinks = (hidden: ReadonlyArray<PrimaryToPrimaryLinkStrength>): Array<PrimaryToPrimaryLinkStrength> =>
+  PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hidden.includes(strength));

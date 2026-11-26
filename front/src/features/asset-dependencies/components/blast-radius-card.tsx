@@ -1,4 +1,4 @@
-import { Button, Paper, Spinner } from '@filigran/design-system';
+import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
@@ -7,8 +7,7 @@ import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, Circle, Plus, Radar, Repeat, Unplug, X } from 'lucide-react';
+import { Circle, Plus, Radar, Repeat, Unplug, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
@@ -22,9 +21,10 @@ import { NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-
 import { radialSpacing } from '../../../components/shared/radial-layout-utils';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useTRPC } from '../../../lib';
-import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
+import { withoutPreviousView } from '../graph-view-address-utils';
+import { useGraphSelection } from '../use-graph-view';
 import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
 import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, failSelectionBlock, hitsWithin, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { failingWith, failingWithout, resolveFailingSources } from '../blast-scenario-utils';
@@ -34,14 +34,18 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { usePrimaryAssetChainState } from '../use-primary-asset-chain';
-import { useAssetPages } from '../hooks/use-asset-pages';
+import { RequirementPanel } from '../../requirements/components/requirement-panel';
+import { useOpenAssetActions, useOpenRequirementActions } from './graph-open-actions';
 import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-image-caption';
 import { BlastRadiusGraph, sourceRoom } from './blast-radius-graph';
 import { BlastScenarioLine } from './blast-scenario-line';
 import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
 import { strengthFilter } from './graph-filter-sections';
-import { BrokenTag } from './primary-asset-graph-panels';
+import { BrokenTag, PrimaryAssetPanel } from './primary-asset-graph-panels';
+import { SupportingAssetOpenPanel } from './supporting-asset-open-panel';
+import { BlastLinkPanel } from './blast-radius-link-panel';
+import { GraphPanelPlacementContext } from './graph-panel-placement';
 
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
@@ -74,6 +78,8 @@ interface BlastRadiusCardProps {
   /** The supporting asset a page is about, whose name the supporting assets read below may not hold. */
   supportingPageAsset?: { id: string, name: string },
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  /** `false` for a card sharing its page with others: the selection stays in the card, and the toolbar offers no "Previous view". */
+  keepsViewInAddress?: boolean,
 }
 
 interface FallenGroup {
@@ -95,16 +101,21 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   reach: givenReach,
   supportingPageAsset,
   toolbar,
+  keepsViewInAddress: givenKeepsViewInAddress,
 }) => {
+  const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const reach = givenReach ?? 'all';
   const trpc = useTRPC();
   const { chain, failed: chainFailed, retry: retryChain } = usePrimaryAssetChainState(organizationId);
   const arrangement = useGraphArrangement('blast-radius', failingIds[0] ?? organizationId);
-  const navigate = useNavigate();
-  const { tenantId } = useTenant();
-  const pages = useAssetPages();
+  const openAssetActions = useOpenAssetActions();
+  const openRequirementActions = useOpenRequirementActions();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { selection, setSelection } = useGraphSelection({ inAddress: keepsViewInAddress });
+  const selectedId = selection?.kind === 'node' ? selection.id : null;
+  const selectedLinkId = selection?.kind === 'edge' ? selection.id : null;
+  const setSelectedId = (id: string | null): void => setSelection(id === null ? null : { kind: 'node', id });
+  const selectLink = (id: string | null): void => setSelection(id === null ? null : { kind: 'edge', id });
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -198,7 +209,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const chosenIds = chosen.map((source) => source.id);
   const canAddSource = chosen.length < MAX_FAILING_ASSETS;
   const setFailing = (ids: Array<string>): void => {
-    setSelectedId(null);
     if (ids.length === 0) {
       onLeave();
     } else {
@@ -345,28 +355,83 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     ? shown.filter((candidate) => candidate !== strength)
     : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || shown.includes(candidate)));
 
-  const openAsset = (assetId: string): void => {
-    void navigate({
-      to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
-      params: { tenantId, organizationId, primaryAssetId: assetId },
-    });
-  };
-
   const addFailing = (id: string): void => setFailing(failingWith(chosenIds, [id], MAX_FAILING_ASSETS));
   const allowedIds = new Set([...primaryNames.keys(), ...chosenIds]);
 
   const requirementOfSlot = new Map(atStake.map((entry) => [requirementSlotId(entry.node.id), entry.node.id]));
+  const selectedRequirementId = selectedId === null ? undefined : requirementOfSlot.get(selectedId);
+  const selectedSource = chosen.find((source) => source.id === selectedId);
+  const blastExtra = selected === null
+    ? undefined
+    : (
+      <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SUBTLE_BORDER }}>
+        <span className="txt-category text-default-primary"><Trans>In this blast radius</Trans></span>
+        <span className="txt-sub-content text-default-secondary">
+          {plural(selected.distance, { one: '# link away', other: '# links away' })}
+          {selected.distance > 1 && ` · ${selected.path.slice(1, -1).map(nameOf).join(' → ')}`}
+        </span>
+        <span className="txt-sub-content text-default-secondary">
+          {selectedWeakest === null ? directLabel(selected.assetId) : t`Weakest link: ${selectedWeakest}`}
+        </span>
+        {isMulti && selected.reachedBy.length > 0 && (
+          <span className="txt-sub-content text-default-secondary"><Trans>Falls if any of these fails: {selectedSources}</Trans></span>
+        )}
+        {selectedLoop !== null && (
+          <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+            <Trans>A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
+          </span>
+        )}
+        {selectedLoop !== null && (
+          <span className="txt-sub-content text-default-secondary">
+            <Trans>These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together.</Trans>
+          </span>
+        )}
+      </div>
+    );
+  const nodePanel = (() => {
+    if (selectedId === null) {
+      return null;
+    }
+    const onClose = (): void => setSelectedId(null);
+    if (selectedRequirementId !== undefined) {
+      const requirement = chain.requirements.find((row) => row.id === selectedRequirementId);
+      return requirement === undefined
+        ? null
+        : (
+          <RequirementPanel
+            key={requirement.id}
+            requirement={requirement}
+            breakingScenarios={chain.brokenBy.get(requirement.id) ?? []}
+            primaryAssets={chain.assets}
+            organizationId={organizationId}
+            onSelectPrimaryAsset={setSelectedId}
+            onClose={onClose}
+          />
+        );
+    }
+    if (selectedSource?.kind === 'supporting') {
+      return <SupportingAssetOpenPanel id={selectedSource.id} name={selectedSource.name} onClose={onClose} />;
+    }
+    return <PrimaryAssetPanel assetId={selectedId} organizationId={organizationId} extra={blastExtra} onSelectNode={setSelectedId} onClose={onClose} />;
+  })();
+  const linkPanel = selectedLinkId === null
+    ? null
+    : (
+      <BlastLinkPanel
+        linkId={selectedLinkId}
+        hits={radius.hits}
+        model={chain.model}
+        requirementEnds={requirementEnds.map((end) => ({ ...end, requirementId: requirementOfSlot.get(end.id) ?? '' }))}
+        rolesOf={(assetId) => roles.get(assetId) ?? []}
+        nameOf={nameOf}
+        onSelectNode={setSelectedId}
+        onClose={() => selectLink(null)}
+      />
+    );
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => {
     const requirementId = requirementOfSlot.get(node.id);
     if (requirementId !== undefined) {
-      return [{
-        id: 'open',
-        label: t`Open the requirement`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => {
-          void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
-        },
-      }];
+      return openRequirementActions(organizationId, requirementId);
     }
     const source = chosen.find((candidate) => candidate.id === node.id);
     const showFallout: ColumnGraphNodeAction = {
@@ -386,7 +451,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           onSelect: () => addFailing(node.id),
           disabledReason: canAddSource ? undefined : t`No more failing assets can be added`,
         },
-        { id: 'open', label: t`Open the asset`, icon: <ArrowUpRight className="size-4" />, onSelect: () => openAsset(node.id) },
+        ...openAssetActions('primary', node.id),
       ];
     }
     return [
@@ -397,7 +462,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         icon: <X className="size-4" />,
         onSelect: () => setFailing(failingWithout(chosenIds, node.id)),
       },
-      { id: 'open', label: t`Open the asset`, icon: <ArrowUpRight className="size-4" />, onSelect: () => pages.openAsset(source.kind, node.id) },
+      ...openAssetActions(source.kind, node.id),
     ];
   };
 
@@ -507,7 +572,8 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
 
   return (
     <Paper className={`@container flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      <div className={`grid grid-cols-[minmax(0,1fr)] @[880px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
+      {/* 1140 px is the widest column (340) beside the 800 px the canvas keeps: narrower, the list stacks below. */}
+      <div className={`grid grid-cols-[minmax(0,1fr)] @[1140px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
         <div ref={areaRef} className="relative flex min-w-0 flex-col">
           <BlastScenarioLine
             isOverCanvas
@@ -529,8 +595,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               names={names}
               levels={levels}
               selectedId={selectedId}
+              selectedLinkId={selectedLinkId}
               pointedId={pointedId}
-              onSelect={(id) => setSelectedId(id !== null && chosenIds.includes(id) ? null : id)}
+              onSelect={setSelectedId}
+              onSelectLink={selectLink}
               fitSignal={fitSignal}
               arrangement={arrangement}
               isFullScreen={isFullScreen}
@@ -542,7 +610,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               requirementEnds={requirementEnds}
               nodeActions={nodeActions}
               selectionActions={failSelection}
-              toolbar={{ ...toolbar, legend, filters, actions: [addAction] }}
+              toolbar={{ ...toolbar, legend, filters, actions: [...((keepsViewInAddress ? toolbar?.actions : withoutPreviousView(toolbar?.actions)) ?? []), addAction] }}
               onFocusBlastRadius={failFocus}
               imageCaption={() => blastRadiusImageCaption({
                 sources: drawnSources,
@@ -559,10 +627,14 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside
           aria-label={t`What falls, ring by ring`}
-          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[880px]:[border-top:0] @[880px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
+          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[1140px]:[border-top:0] @[1140px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
           style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >
+          <GraphPanelPlacementContext.Provider value="beside">
+            {nodePanel}
+            {linkPanel}
+          </GraphPanelPlacementContext.Provider>
           {fallingCount === 0 && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
               <span className="font-medium text-default-primary">{shown.length === 0 ? t`Nothing falls` : t`Nothing falls at ${thresholdText}`}</span>
@@ -574,44 +646,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           {notes.length > 0 && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
               {notes.map((note) => <span key={note} className="txt-sub-content text-default-secondary">{note}</span>)}
-            </div>
-          )}
-          {selected !== null && (
-            <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
-              <span className="font-medium text-default-primary">{nameOf(selected.assetId)}</span>
-              <span className="txt-sub-content text-default-secondary">
-                {plural(selected.distance, { one: '# link away', other: '# links away' })}
-                {selected.distance > 1 && ` · ${selected.path.slice(1, -1).map(nameOf).join(' → ')}`}
-              </span>
-              <span className="txt-sub-content text-default-secondary">
-                {selectedWeakest === null ? directLabel(selected.assetId) : t`Weakest link: ${selectedWeakest}`}
-              </span>
-              {isMulti && selected.reachedBy.length > 0 && (
-                <span className="txt-sub-content text-default-secondary"><Trans>Falls if any of these fails: {selectedSources}</Trans></span>
-              )}
-              {selectedLoop !== null && (
-                <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
-                  <Trans>A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
-                </span>
-              )}
-              {selectedLoop !== null && (
-                <span className="txt-sub-content text-default-secondary">
-                  <Trans>These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together.</Trans>
-                </span>
-              )}
-              <div className="mt-1 flex flex-wrap gap-2">
-                {!chosenIds.includes(selected.assetId) && canAddSource && (
-                  <Button priority="secondary" onClick={() => addFailing(selected.assetId)}>
-                    <Trans>Make it fail too</Trans>
-                  </Button>
-                )}
-                <Button priority="tertiary" onClick={() => setFailing([selected.assetId])}>
-                  <Trans>Show what falls if it fails (blast radius)</Trans>
-                </Button>
-                <Button priority="tertiary" onClick={() => openAsset(selected.assetId)}>
-                  <Trans>Open the asset</Trans>
-                </Button>
-              </div>
             </div>
           )}
           {groups.map((group) => (
