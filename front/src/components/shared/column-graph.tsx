@@ -34,7 +34,7 @@ import { paintLinkLabels } from './column-graph-link-labels';
 import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
-import { focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
@@ -163,6 +163,8 @@ const ZOOM_STEP_MS = 300;
 const FOLLOW_MARGIN = 60;
 /** Graph units kept under the lowest node framed, for its name. */
 const CAPTION_ALLOWANCE = 40;
+/** Each pass lays the centres out again at the zoom the previous one was fitted at, which a wider ring lowers. */
+const CENTRE_NAME_PASSES = 3;
 const FRAMING_ZOOM_OUT = 0.6;
 /** Screen pixels per graph unit of a name's size at a zoom: a name stops shrinking past `MIN_TEXT_SCALE`. */
 const textScaleAt = (zoom: number): number => Math.max(zoom, MIN_TEXT_SCALE);
@@ -1897,9 +1899,24 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return [node.id, { halfWidth: box?.halfWidth ?? reach + CAPTION_REACH, above: box === undefined ? reach : box.halfHeight, below: box?.halfHeight ?? reach + CAPTION_REACH }];
     }));
     const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
-    const laid = layOutAroundCentres(drawn.map((node) => node.id), linkEnds, ids, { ...focusSpacing(drawn.map(nodeReach)), boxes });
+    const spacing = focusSpacing(drawn.map(nodeReach));
+    const layOutWith = (zoom: number | null): ReturnType<typeof layOutAroundCentres> => layOutAroundCentres(
+      drawn.map((node) => node.id),
+      linkEnds,
+      ids,
+      { ...spacing, boxes: zoom === null ? boxes : new Map([...boxes].map(([id, box]): [string, SourceBox] => [id, { ...box, halfWidth: Math.max(box.halfWidth, centreNameHalfWidth(zoom)) }])) },
+    );
+    let laid = layOutWith(null);
     if (laid.centreIds.length === 0) {
       return false;
+    }
+    // Names keep their size on screen, so how much of the drawing they take depends on the zoom the drawing ends up fitted at.
+    for (let pass = 0; pass < CENTRE_NAME_PASSES && laid.centreIds.length > 1; pass += 1) {
+      const zoom = frameRef.current(new Map([...laid.placements].map(([id, placement]): [string, Point] => [id, { x: placement.x, y: placement.y }])))?.zoom;
+      if (zoom === undefined) {
+        break;
+      }
+      laid = layOutWith(zoom);
     }
     const kept = focusMemoryRef.current?.data === graphData ? focusMemoryRef.current : null;
     focusMemoryRef.current = kept ?? { data: graphData, layoutName: layout, inColumns, memory: rememberNodes(drawn) };

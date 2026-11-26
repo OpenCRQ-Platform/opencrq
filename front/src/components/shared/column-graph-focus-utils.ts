@@ -1,6 +1,7 @@
 import type { Point } from './column-graph-geometry';
 import type { RadialSpacing } from './radial-layout-utils';
 import { easeInOutCubic, mix } from './column-graph-motion';
+import { captionUnit, MAX_LABEL_WIDTH, NAME_PILL_ALLOWANCE } from './column-graph-paint';
 import { radialSpacing } from './radial-layout-utils';
 
 /** The fields of a force-graph node that place and pin it. */
@@ -61,6 +62,12 @@ export const glideAlong = (moves: ReadonlyArray<NodeMove>, progress: number): vo
 
 /** The spacing of a focus: the rings follow the widest node drawn. */
 export const focusSpacing = (reaches: ReadonlyArray<number>): RadialSpacing => radialSpacing(Math.max(0, ...reaches));
+
+/**
+ * Half the widest name a centre can be drawn with at `zoom`, in graph units. A name keeps its size
+ * on screen once zoomed out, so it takes more of the drawing the further the drawing is zoomed out.
+ */
+export const centreNameHalfWidth = (zoom: number): number => (MAX_LABEL_WIDTH / 2) * captionUnit(zoom, true) + NAME_PILL_ALLOWANCE;
 
 /** The nodes no link reaches from a centre and the links between them, which a focus draws faded. */
 export const focusFadedIds = (

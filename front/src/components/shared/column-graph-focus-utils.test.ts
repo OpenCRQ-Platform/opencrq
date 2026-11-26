@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { focusChipNames, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { centreNameHalfWidth, focusChipNames, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { layOutAroundCentres } from './radial-layout-utils';
+
+describe('centreNameHalfWidth', () => {
+  it('grows as the drawing is zoomed out', () => {
+    expect(centreNameHalfWidth(0.3)).toBeGreaterThan(centreNameHalfWidth(0.6));
+    expect(centreNameHalfWidth(0.6)).toBeGreaterThan(centreNameHalfWidth(1.2));
+    expect(centreNameHalfWidth(1.2)).toBeGreaterThan(centreNameHalfWidth(4));
+  });
+
+  it('keeps three centres of that width apart from each other', () => {
+    const halfWidth = centreNameHalfWidth(0.5);
+    const box = { halfWidth, above: 8, below: 48 };
+    const { placements } = layOutAroundCentres(['a', 'b', 'c'], [], ['a', 'b', 'c'], {
+      ringGap: 36,
+      minArc: 40,
+      boxes: new Map([['a', box], ['b', box], ['c', box]]),
+    });
+    const placed = ['a', 'b', 'c'].map((id) => placements.get(id) ?? { x: 0, y: 0 });
+
+    for (const [index, first] of placed.entries()) {
+      for (const second of placed.slice(index + 1)) {
+        const apart = Math.abs(first.x - second.x) >= halfWidth * 2 || Math.abs(first.y - second.y) >= box.above + box.below;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+});
 
 describe('rememberNodes and recallNodes', () => {
   it('give back the exact positions and pins, a node that was free staying free', () => {
