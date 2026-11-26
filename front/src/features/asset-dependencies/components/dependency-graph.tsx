@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro';
 import { Building2, Earth, Layers, PencilLine, Shapes } from 'lucide-react';
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -188,6 +189,7 @@ interface DependencyGraphProps {
   extraSelectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   keepsStateAs?: string,
+  status?: ColumnGraphStatus,
   /** Offered in the Select menu, each selecting the nodes it lists. */
   readings?: ReadonlyArray<ColumnGraphReading>,
 }
@@ -452,6 +454,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   extraSelectionActions,
   onFocusBlastRadius,
   keepsStateAs,
+  status,
   linkActions,
   groupedNodes,
   fadedIds,
@@ -1062,6 +1065,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       toolbar={toolbar}
       onFocusBlastRadius={onFocusBlastRadius}
       keepsStateAs={keepsStateAs}
+      status={status}
       accessibleItems={(
         <>
           {model.nodes.filter((node) => fadedIds?.has(node.id) !== true).map((node) => {

@@ -1818,3 +1818,89 @@ describe('ColumnGraph link labels', () => {
     expect(texts).toEqual([]);
   });
 });
+
+describe('ColumnGraph notice', () => {
+  type Status = NonNullable<Parameters<typeof ColumnGraph>[0]['status']>;
+
+  const renderEmpty = (status: Status, activeFilter = false, onClear: () => void = () => undefined): void => {
+    render(
+      <ColumnGraph
+        nodes={[]}
+        links={[]}
+        signature="empty"
+        columnGap={120}
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={null}
+        toolbar={{
+          filters: {
+            sections: [{ kind: 'single', id: 'depth', title: 'Depth', options: [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }], value: activeFilter ? 'two' : 'one', neutral: 'one', onChange: () => undefined }],
+            onClear,
+          },
+        }}
+        status={status}
+      />,
+    );
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the toolbar and says the surface\'s empty state only after 600 ms', () => {
+    renderEmpty({ emptyState: <p>Nothing declared</p> });
+
+    expect(screen.getByRole('toolbar', { name: 'Graph toolbar' })).toBeTruthy();
+    expect(screen.queryByText('Nothing declared')).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+
+    expect(screen.getByText('Nothing declared')).toBeTruthy();
+  });
+
+  it('offers to clear the filters when they leave nothing, and hands the clear to the filters', () => {
+    const onClear = vi.fn<() => void>();
+    renderEmpty({ emptyState: <p>Nothing declared</p> }, true, onClear);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+
+    expect(screen.queryByText('Nothing declared')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the filters' }));
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a progress bar on the toolbar and no notice while the data is read again', () => {
+    renderEmpty({ emptyState: <p>Nothing declared</p>, refreshing: true });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(screen.getByRole('progressbar', { name: 'Updating the graph' })).toBeTruthy();
+    expect(screen.queryByText('Nothing declared')).toBeNull();
+  });
+
+  it('says a failure at once, with its retry', () => {
+    const onRetry = vi.fn<() => void>();
+    renderEmpty({ failure: { title: 'Could not load', description: 'Try later', onRetry } });
+
+    expect(screen.getByText('Could not load')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});

@@ -24,6 +24,7 @@ import type { GraphImageCaption } from './graph-image-export';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
+import type { ColumnGraphNoticeKind, ColumnGraphStatus } from './column-graph-notice';
 import type { KeptGraphState } from './column-graph-kept-state';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
@@ -41,6 +42,9 @@ import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { ARROW_LENGTH, fadedAlpha, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
+import { activeFilterCount } from './column-graph-filters-utils';
+import { ColumnGraphNotice } from './column-graph-notice';
+import { emptyKindOf } from './column-graph-notice-utils';
 import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendFoldedByPanel, isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
@@ -668,6 +672,7 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * unmounts are put back when a graph with the same key mounts again.
    */
   keepsStateAs?: string,
+  status?: ColumnGraphStatus,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -927,7 +932,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   selection,
   linkDrawing,
   holdPlacesSignal,
+  status,
 }: ColumnGraphProps<N, L, V>): ReactElement => {
+  const { emptyState, failure, refreshing } = status ?? {};
   const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
@@ -3939,6 +3946,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       </TooltipHint>
     );
 
+  const fadedCount = fadedIds === undefined ? 0 : nodes.filter((node) => fadedIds.has(node.id)).length;
+  const noticeKind: ColumnGraphNoticeKind | null = failure === undefined
+    ? (refreshing === true
+      ? null
+      : emptyKindOf({
+        givenCount: givenNodes.length,
+        drawnCount: nodes.length,
+        fadedCount,
+        activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections),
+      }))
+    : 'error';
+
   return (
     <>
       <ul
@@ -3976,7 +3995,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         // Captured, because d3-zoom stops the propagation of the press that starts a pan: the
         // framing loop would otherwise pull the view back under the reader's hand every frame.
         onPointerDownCapture={(event) => {
-          if (event.target instanceof Element && event.target.closest('[data-column-graph-card], [data-column-graph-legend]') !== null) {
+          if (event.target instanceof Element && event.target.closest('[data-column-graph-card], [data-column-graph-legend], [data-column-graph-notice]') !== null) {
             return;
           }
           framingStoppedRef.current = true;
@@ -4118,6 +4137,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             onToggleSection={toggleLegendSection}
           />
         )}
+        {noticeKind !== null && (
+          <ColumnGraphNotice
+            key={noticeKind}
+            kind={noticeKind}
+            emptyContent={emptyState}
+            failure={failure}
+            onClearFilters={toolbar?.filters?.onClear}
+            onShowHidden={showHidden}
+          />
+        )}
         {loopHint !== null && hintLink !== undefined && (
           <div
             role="tooltip"
@@ -4192,6 +4221,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         focusChip={focusChip}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
+        refreshing={refreshing}
         searchSlot={(collapsed, onEngagedChange) => (
           <ColumnGraphSearch
             ref={searchRef}

@@ -3,6 +3,7 @@ import { Skeleton, toast } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ColumnGraphFilters } from '../../../components/shared/column-graph-filters-utils';
+import type { ColumnGraphFailure } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { AssetCategory } from '@app/module/client';
@@ -79,14 +80,18 @@ interface DependencyGraphDepthSelectProps {
 }
 
 interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
-  /** `null` while the graph loads: a failed query is the caller's to render, or it spins for ever. */
+  /** `null` while the graph loads for the first time, or when it failed: `failure` then says so. */
   model: DependencyGraphModel | null,
+  /** The model is the one of an earlier request while a new one runs: the drawing stays and a thin bar runs along the toolbar. */
+  isRefreshing?: boolean,
+  /** Keeps the frame, with the canvas saying what failed, where `model` would otherwise spin for ever. */
+  failure?: ColumnGraphFailure,
   /**
    * The part of `model` the filters keep, counted and said in words: the rest stays drawn, faded, so
    * nothing moves when a filter changes. All of it by default.
    */
   kept?: DependencyGraphModel | null,
-  /** Shown when the model holds no link, or no node at all with `drawsUnlinkedNodes`. */
+  /** Said, with the action it offers, over the empty canvas when the model holds no link, or no node at all with `drawsUnlinkedNodes`. */
   emptyState: ReactNode,
   /** Draws the nodes of a model that holds no link yet, rather than the empty state. */
   drawsUnlinkedNodes?: boolean,
@@ -130,6 +135,8 @@ export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthS
   </Select>
 );
 
+const EMPTY_MODEL: DependencyGraphModel = { nodes: [], links: [], hiddenAssetCount: 0 };
+
 /** Holds the loaded card's footprint, so the page does not jump when the graph arrives. */
 const DependencyGraphPlaceholder: FunctionComponent<{ isFullScreen: boolean, height: number, grammar: GraphGrammar }> = ({ isFullScreen, height, grammar }) => {
   const loadingLabel = grammar === 'access_relations' ? t`Loading the access relations` : t`Loading the dependency graph`;
@@ -157,7 +164,9 @@ const DependencyGraphPlaceholder: FunctionComponent<{ isFullScreen: boolean, hei
 
 /** The model has to keep its identity across renders: the graph hands it to a simulation that owns its nodes. */
 export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = ({
-  model,
+  model: loadedModel,
+  isRefreshing,
+  failure,
   kept,
   depth,
   onDepthChange,
@@ -176,6 +185,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   blastRadius,
   keepsStateAs,
 }) => {
+  const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
   const [ownSelection, setSelection] = useState<DependencyGraphSelection | null>(null);
@@ -251,7 +261,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     : previewedNodeId(pickedIds, ownSelection?.kind === 'node' ? ownSelection.id : null);
   const selection: DependencyGraphSelection | null = pickedIds.length > 1 ? (previewId === null ? null : { kind: 'node', id: previewId }) : ownSelection;
   const selectedId = selection?.kind === 'node' ? selection.id : null;
-  const selectedNode = model?.nodes.find((node) => node.id === selectedId) ?? null;
+  const isEmpty = model !== null && (drawsUnlinkedNodes === true ? model.nodes.length === 0 : model.links.length === 0);
+  const selectedNode = isEmpty ? null : (model?.nodes.find((node) => node.id === selectedId) ?? null);
   const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
     ? {
       options: pickedIds.map((id) => ({ id, label: model?.nodes.find((node) => node.id === id)?.label ?? '' })),
@@ -369,7 +380,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const canExpand = depth < DEPENDENCY_GRAPH_MAX_DEPTH;
   // An asset holding more providers than the graph draws keeps them folded at any depth.
   const foldsByWidth = model?.nodes.some((node) => node.kind === 'aggregate' && node.foldedBy === 'width') ?? false;
-  const isEmpty = model !== null && (drawsUnlinkedNodes === true ? model.nodes.length === 0 : model.links.length === 0);
 
   /** The group an expanded asset was folded in, which folds it back. */
   const expandedGroupOf = (nodeId: string): string | undefined => {
@@ -471,7 +481,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
     setFadedTypes(next);
   };
-  const legend = model === null
+  const legend = model === null || isEmpty
     ? undefined
     : dependencyGraphLegend({
       types: legendTypes(drawn ?? model),
@@ -510,11 +520,12 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       onSelect: () => grouping.onExpandedChange(new Set()),
     }];
 
+  const drawnModel = isEmpty || model === null ? EMPTY_MODEL : (drawn ?? model);
   const graphCard = model === null ? <DependencyGraphPlaceholder isFullScreen={isFullScreen} height={graphHeight} grammar={grammar ?? 'dependencies'} /> : (
     <>
       <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
         <DependencyGraph
-          model={drawn ?? model}
+          model={drawnModel}
           selection={selection}
           onSelect={setSelection}
           onPick={setPickedIds}
@@ -539,6 +550,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
           onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
           keepsStateAs={keepsStateAs}
+          status={{ emptyState, failure: loadedModel === null ? failure : undefined, refreshing: isRefreshing }}
           linkActions={declaresDependencies === true ? linkActions : undefined}
           groupedNodes={model.nodes}
           fadedIds={fadedIds}
@@ -616,11 +628,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      {isEmpty ? (
-        <div className="flex flex-col items-center justify-center gap-4 p-10" style={{ minHeight: GRAPH_HEIGHT }}>
-          {emptyState}
-        </div>
-      ) : graphCard}
+      {graphCard}
       <ExpandFoldedDialog
         target={expansion.target}
         onExpand={expansion.expand}

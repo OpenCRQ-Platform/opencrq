@@ -2801,8 +2801,17 @@ msgstr "Un compte utilisateur actif n'a pas de finding : sa cellule de phishing 
 msgid "An error occurred while computing the dependency chain. Please try again."
 msgstr "Une erreur est survenue lors du calcul de la chaîne de dépendances. Veuillez réessayer."
 
+msgid "An error occurred while reading it. Please try again."
+msgstr "Une erreur est survenue lors de la lecture du graphe. Veuillez réessayer."
+
 msgid "An error occurred while reading the access relations. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des relations d'accès. Veuillez réessayer."
+
+msgid "An error occurred while reading the dependencies between the primary assets. Please try again."
+msgstr "Une erreur est survenue lors de la lecture des dépendances entre les actifs primaires. Veuillez réessayer."
+
+msgid "An error occurred while reading the primary assets and the broken requirements. Please try again."
+msgstr "Une erreur est survenue lors de la lecture des actifs primaires et des exigences enfreintes. Veuillez réessayer."
 
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
@@ -6033,6 +6042,9 @@ msgstr "Tous les membres du tenant voient ce que lit le connecteur dans OpenCTI,
 msgid "Every neighbour is drawn"
 msgstr "Tous ses voisins sont dessinés"
 
+msgid "Every node is hidden"
+msgstr "Tous les nœuds sont masqués"
+
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Toutes les paires qu'une capacité du catalogue pourrait contester, moins les paires qu'au moins un de vos contrôles déployés couvre sur cette famille."
 
@@ -6264,8 +6276,14 @@ msgstr "Échec du chargement des relations d'accès"
 msgid "Failed to load the CVEs"
 msgstr "Échec du chargement des CVE"
 
+msgid "Failed to load the dependencies"
+msgstr "Échec du chargement des dépendances"
+
 msgid "Failed to load the dependency graph"
 msgstr "Échec du chargement du graphe de dépendances"
+
+msgid "Failed to load the requirements graph"
+msgstr "Échec du chargement du graphe des exigences"
 
 msgid "Failing"
 msgstr "En échec"
@@ -6957,6 +6975,9 @@ msgstr "HH:MM"
 
 msgid "Hidden by the filters"
 msgstr "Masqué par les filtres"
+
+msgid "Hidden nodes are still part of the graph."
+msgstr "Les nœuds masqués font toujours partie du graphe."
 
 msgid "Hide"
 msgstr "Masquer"
@@ -9221,6 +9242,9 @@ msgstr "Aucun nœud n'est épinglé"
 msgid "No node matches"
 msgstr "Aucun nœud ne correspond"
 
+msgid "No node matches these filters"
+msgstr "Aucun nœud ne correspond à ces filtres"
+
 msgid "No one found"
 msgstr "Aucune personne trouvée"
 
@@ -9898,6 +9922,9 @@ msgstr "Rien lu pour l'instant"
 
 msgid "Nothing stands on these"
 msgstr "Rien ne se dresse contre celles-ci"
+
+msgid "Nothing to draw yet"
+msgstr "Rien à dessiner pour l'instant"
 
 msgid "Nothing to select"
 msgstr "Rien à sélectionner"
@@ -14067,6 +14094,9 @@ msgstr "La licence Filigran transmise par XTM One ne couvre pas cette instance"
 msgid "The Filigran license installed on this instance does not entitle it"
 msgstr "La licence Filigran installée sur cette instance ne la couvre pas"
 
+msgid "The filters of the toolbar leave nothing to draw."
+msgstr "Les filtres de la barre d'outils ne laissent rien à dessiner."
+
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "Le décompte de findings sur une technique est une corroboration, pas une entrée : le moteur modélise quelle part du parc une technique touche et dans quelle mesure les contrôles y résistent, jamais si un actif est réellement vulnérable. Un finding ne fait donc jamais bouger ces chiffres."
 
@@ -14087,6 +14117,9 @@ msgstr "L'écart est la perte dépassée avec la probabilité maximale tolérée
 
 msgid "The graph already shows every level"
 msgstr "Le graphe montre déjà tous les niveaux"
+
+msgid "The graph could not be loaded"
+msgstr "Le graphe n'a pas pu être chargé"
 
 msgid "The half-life must be a whole number of days."
 msgstr "La demi-vie doit être un nombre entier de jours."
@@ -15603,6 +15636,9 @@ msgstr "Mise à jour"
 
 msgid "Updated At"
 msgstr "Mis à jour le"
+
+msgid "Updating the graph"
+msgstr "Mise à jour du graphe"
 
 msgid "Upgrading this control does not reduce the simulated annual loss: the techniques it covers are already held by other controls on the same assets."
 msgstr "Améliorer ce contrôle ne réduit pas la perte annuelle simulée : les techniques qu'il couvre sont déjà tenues par d'autres contrôles sur les mêmes actifs."

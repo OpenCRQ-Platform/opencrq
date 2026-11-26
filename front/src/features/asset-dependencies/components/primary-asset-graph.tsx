@@ -1,3 +1,4 @@
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
@@ -133,6 +134,7 @@ interface PrimaryAssetGraphProps {
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   keepsStateAs?: string,
+  status?: ColumnGraphStatus,
 }
 
 export const overallLevelLabel = (level: SecurityNeedLevel | null): string => (level === null ? t`Not set` : securityNeedLabel(level));
@@ -258,6 +260,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   selectionActions,
   onFocusBlastRadius,
   keepsStateAs,
+  status,
   allLinks,
   fallCounts,
   threshold,
@@ -637,6 +640,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       toolbar={toolbar}
       onFocusBlastRadius={onFocusBlastRadius}
       keepsStateAs={keepsStateAs}
+      status={status}
       accessibleItems={(
         <>
           {live.requirements.map((node) => (

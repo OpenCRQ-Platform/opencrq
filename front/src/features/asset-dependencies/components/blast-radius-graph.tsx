@@ -1,3 +1,4 @@
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
@@ -174,6 +175,7 @@ interface BlastRadiusGraphProps {
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  status?: ColumnGraphStatus,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -220,6 +222,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   imageCaption,
   toolbar,
   onFocusBlastRadius,
+  status,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
   const inward = givenInward === true;
@@ -824,6 +827,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       accessibleLabel={t`Blast radius of ${sourceNames}`}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      status={status}
       onFocusBlastRadius={onFocusBlastRadius}
       accessibleItems={hits.map((hit) => (
         <li key={hit.assetId}>

@@ -148,6 +148,30 @@
   }
 }
 
+/* The 2 px track clips the sliding bar. With motion reduced the bar stands still, dimmed. */
+@keyframes graph-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.graph-progress-bar {
+  width: 40%;
+  background: var(--fds-color-filigran-brand-primary);
+  animation: graph-progress-slide 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-progress-bar {
+    width: 100%;
+    opacity: 0.4;
+    animation: none;
+  }
+}
+
 /*
  * ApexCharts 4 appends its own stylesheet to <head> after ours, hence the `.apexcharts-canvas`
  * ancestor to outrank it. Its dark tooltip is translucent, which shows the curve through the text.

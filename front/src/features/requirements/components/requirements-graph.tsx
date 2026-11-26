@@ -1,3 +1,4 @@
+import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
@@ -168,6 +169,7 @@ interface RequirementsGraphProps {
   fadedIds?: ReadonlySet<string>,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  status?: ColumnGraphStatus,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -184,6 +186,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   fadedIds,
   imageCaption,
   toolbar,
+  status,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -437,6 +440,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       fadedIds={fadedIds}
       imageCaption={imageCaption}
       toolbar={toolbar}
+      status={status}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (
         <li key={node.id}>

@@ -223,9 +223,9 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
   const { view, setView } = usePersistedView<'graph' | 'list'>('risk-scenario-targets', 'graph', ['graph', 'list']);
   const [graphDepth, setGraphDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
 
-  const { data: graph, isError: isGraphError } = useQuery(trpc.riskScenarios.getDependencyGraph.queryOptions(
+  const { data: graph, isError: isGraphError, isPlaceholderData: isGraphPlaceholder, refetch: refetchGraph } = useQuery(trpc.riskScenarios.getDependencyGraph.queryOptions(
     { riskScenarioId, depth: graphDepth },
-    { enabled: view === 'graph' },
+    { enabled: view === 'graph', placeholderData: keepPreviousData },
   ));
 
   const unnamedAsset = t`Unnamed asset`;
@@ -264,19 +264,25 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
       : null),
   };
 
-  const graphView = isGraphError
-    ? <TargetsErrorCard />
-    : graph?.primaryAssets.length === 0
-      ? <NoPrimaryAssetCard />
-      : (
-        <DependencyGraphCard
-          model={model}
-          depth={graphDepth}
-          onDepthChange={setGraphDepth}
-          emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
-          impactExplanations={impactExplanations}
-        />
-      );
+  const graphView = graph?.primaryAssets.length === 0
+    ? <NoPrimaryAssetCard />
+    : (
+      <DependencyGraphCard
+        model={model}
+        isRefreshing={isGraphPlaceholder}
+        failure={isGraphError
+          ? {
+            title: t`Failed to load targeted supporting assets`,
+            description: t`An error occurred while computing the dependency chain. Please try again.`,
+            onRetry: () => void refetchGraph(),
+          }
+          : undefined}
+        depth={graphDepth}
+        onDepthChange={setGraphDepth}
+        emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
+        impactExplanations={impactExplanations}
+      />
+    );
 
   return (
     <div className="flex flex-col gap-6">

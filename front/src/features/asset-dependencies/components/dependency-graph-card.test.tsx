@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DependencyGraphPayload } from '../dependency-graph-utils';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
@@ -10,12 +11,18 @@ import { DependencyGraphCard } from './dependency-graph-card';
 vi.mock('./dependency-graph', async () => {
   const { ColumnGraphLegend } = await import('../../../components/shared/column-graph-legend');
   return {
-    DependencyGraph: ({ isFullScreen, onToggleFullScreen, toolbar }: {
+    DependencyGraph: ({ isFullScreen, onToggleFullScreen, toolbar, model, status }: {
       isFullScreen: boolean,
       onToggleFullScreen: () => void,
       toolbar?: { legend?: Parameters<typeof ColumnGraphLegend>[0]['content'] },
+      model: { nodes: Array<unknown> },
+      status?: { emptyState?: ReactNode, refreshing?: boolean, failure?: { title: string } },
     }) => (
       <>
+        <span data-testid="drawn-nodes">{model.nodes.length}</span>
+        {status?.emptyState}
+        {status?.refreshing === true && <span>Refreshing</span>}
+        {status?.failure !== undefined && <span>{status.failure.title}</span>}
         <button type="button" onClick={onToggleFullScreen}>{isFullScreen ? 'Exit full screen' : 'Full screen'}</button>
         {toolbar?.legend !== undefined && <ColumnGraphLegend content={toolbar.legend} folded={[]} onToggleSection={() => undefined} />}
       </>
@@ -121,7 +128,7 @@ describe('DependencyGraphCard', () => {
     expect(screen.queryByRole('button', { name: 'See the whole chain' })).toBeNull();
   });
 
-  it('shows its empty state for a model with no link, unless asked to draw unlinked nodes', () => {
+  it('keeps its frame for a model with no link and hands the graph an empty drawing and the empty state, unless asked to draw unlinked nodes', () => {
     const unlinked = buildDependencyGraph([{ id: 'primary', name: 'Customer billing' }], { ...PAYLOAD, assets: [], links: [] }, {
       unnamedAsset: 'Unnamed',
       internet: 'Internet',
@@ -132,11 +139,28 @@ describe('DependencyGraphCard', () => {
 
     renderUnlinked();
     expect(screen.getByText('Nothing linked')).toBeTruthy();
+    expect(screen.getByTestId('drawn-nodes').textContent).toBe('0');
+    expect(screen.getByRole('button', { name: 'Full screen' })).toBeTruthy();
 
     cleanup();
     renderUnlinked(true);
-    expect(screen.queryByText('Nothing linked')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Full screen' })).toBeTruthy();
+    expect(screen.getByTestId('drawn-nodes').textContent).toBe('1');
+  });
+
+  it('keeps the drawing and says it refreshes while a new request runs', () => {
+    renderWithTrpc(<DependencyGraphCard model={MODEL} isRefreshing depth={3} onDepthChange={() => {}} emptyState={null} />);
+
+    expect(screen.getByText('Refreshing')).toBeTruthy();
+    expect(Number(screen.getByTestId('drawn-nodes').textContent)).toBeGreaterThan(0);
+  });
+
+  it('keeps its frame when the request failed and there is no model', () => {
+    renderWithTrpc(
+      <DependencyGraphCard model={null} failure={{ title: 'Could not load', description: 'Try later' }} depth={3} onDepthChange={() => {}} emptyState={null} />,
+    );
+
+    expect(screen.getByText('Could not load')).toBeTruthy();
+    expect(screen.getByTestId('drawn-nodes').textContent).toBe('0');
   });
 
   it('leaves full screen on Escape, unless a dialog above it took the key', () => {

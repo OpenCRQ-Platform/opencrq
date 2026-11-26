@@ -2801,8 +2801,17 @@ msgstr "An enabled user account has no finding: its phishing cell is the suscept
 msgid "An error occurred while computing the dependency chain. Please try again."
 msgstr "An error occurred while computing the dependency chain. Please try again."
 
+msgid "An error occurred while reading it. Please try again."
+msgstr "An error occurred while reading it. Please try again."
+
 msgid "An error occurred while reading the access relations. Please try again."
 msgstr "An error occurred while reading the access relations. Please try again."
+
+msgid "An error occurred while reading the dependencies between the primary assets. Please try again."
+msgstr "An error occurred while reading the dependencies between the primary assets. Please try again."
+
+msgid "An error occurred while reading the primary assets and the broken requirements. Please try again."
+msgstr "An error occurred while reading the primary assets and the broken requirements. Please try again."
 
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
@@ -6033,6 +6042,9 @@ msgstr "Every member of the tenant sees what the connector reads in OpenCTI, wha
 msgid "Every neighbour is drawn"
 msgstr "Every neighbour is drawn"
 
+msgid "Every node is hidden"
+msgstr "Every node is hidden"
+
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 
@@ -6264,8 +6276,14 @@ msgstr "Failed to load the access relations"
 msgid "Failed to load the CVEs"
 msgstr "Failed to load the CVEs"
 
+msgid "Failed to load the dependencies"
+msgstr "Failed to load the dependencies"
+
 msgid "Failed to load the dependency graph"
 msgstr "Failed to load the dependency graph"
+
+msgid "Failed to load the requirements graph"
+msgstr "Failed to load the requirements graph"
 
 msgid "Failing"
 msgstr "Failing"
@@ -6957,6 +6975,9 @@ msgstr "HH:MM"
 
 msgid "Hidden by the filters"
 msgstr "Hidden by the filters"
+
+msgid "Hidden nodes are still part of the graph."
+msgstr "Hidden nodes are still part of the graph."
 
 msgid "Hide"
 msgstr "Hide"
@@ -9221,6 +9242,9 @@ msgstr "No node is pinned"
 msgid "No node matches"
 msgstr "No node matches"
 
+msgid "No node matches these filters"
+msgstr "No node matches these filters"
+
 msgid "No one found"
 msgstr "No one found"
 
@@ -9898,6 +9922,9 @@ msgstr "Nothing read yet"
 
 msgid "Nothing stands on these"
 msgstr "Nothing stands on these"
+
+msgid "Nothing to draw yet"
+msgstr "Nothing to draw yet"
 
 msgid "Nothing to select"
 msgstr "Nothing to select"
@@ -14067,6 +14094,9 @@ msgstr "The Filigran license from XTM One does not entitle this instance"
 msgid "The Filigran license installed on this instance does not entitle it"
 msgstr "The Filigran license installed on this instance does not entitle it"
 
+msgid "The filters of the toolbar leave nothing to draw."
+msgstr "The filters of the toolbar leave nothing to draw."
+
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 
@@ -14087,6 +14117,9 @@ msgstr "The gap is the loss exceeded with the maximum tolerated probability minu
 
 msgid "The graph already shows every level"
 msgstr "The graph already shows every level"
+
+msgid "The graph could not be loaded"
+msgstr "The graph could not be loaded"
 
 msgid "The half-life must be a whole number of days."
 msgstr "The half-life must be a whole number of days."
@@ -15603,6 +15636,9 @@ msgstr "Updated"
 
 msgid "Updated At"
 msgstr "Updated At"
+
+msgid "Updating the graph"
+msgstr "Updating the graph"
 
 msgid "Upgrading this control does not reduce the simulated annual loss: the techniques it covers are already held by other controls on the same assets."
 msgstr "Upgrading this control does not reduce the simulated annual loss: the techniques it covers are already held by other controls on the same assets."

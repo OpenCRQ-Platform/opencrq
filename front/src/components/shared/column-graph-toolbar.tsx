@@ -256,6 +256,8 @@ interface ColumnGraphToolbarProps {
    * and the callback the field reports through whether it holds focus or text, which keeps it a field.
    */
   searchSlot?: (collapsed: boolean, onEngagedChange: (engaged: boolean) => void) => ReactNode,
+  /** Draws a 2 px indeterminate bar along the top edge: the data under the drawing is being read again. */
+  refreshing?: boolean,
   rootRef: RefObject<HTMLDivElement | null>,
   onPointerEnter: () => void,
   onPointerLeave: () => void,
@@ -266,7 +268,7 @@ interface ColumnGraphToolbarProps {
  * then the actions by group, the slots and a "More actions" menu for what does not fit. One tab
  * stop, the arrows moving between its controls.
  */
-export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: givenCounters, filters, searchSlot, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
+export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: givenCounters, filters, searchSlot, refreshing, rootRef, onPointerEnter, onPointerLeave }: ColumnGraphToolbarProps): ReactElement => {
   const counters = givenCounters ?? [];
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -339,6 +341,11 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
+      {refreshing === true && (
+        <div role="progressbar" aria-label={t`Updating the graph`} className="pointer-events-none absolute inset-x-0 -top-px h-0.5 overflow-hidden">
+          <span className="graph-progress-bar block h-full" />
+        </div>
+      )}
       {hasChip && rowWidth > 0 && (
         <TooltipHintProvider>
           <div inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex">
