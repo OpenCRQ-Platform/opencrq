@@ -3950,6 +3950,9 @@ msgstr "Centrer sur cet actif"
 msgid "Centre on this threat"
 msgstr "Centrer sur cette menace"
 
+msgid "Centred on {centreCount}"
+msgstr "Centré sur {centreCount}"
+
 msgid "Centred on {centreText}"
 msgstr "Centré sur {centreText}"
 
@@ -12567,6 +12570,9 @@ msgstr "Sélectionnez d'abord un actif"
 
 msgid "Select an Attack Outcome"
 msgstr "Sélectionner une issue d'attaque"
+
+msgid "Select at most five assets"
+msgstr "Sélectionnez au plus cinq actifs"
 
 msgid "Select business resources"
 msgstr "Sélectionner des ressources métier"

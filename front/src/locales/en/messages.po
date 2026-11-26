@@ -3950,6 +3950,9 @@ msgstr "Centre on this asset"
 msgid "Centre on this threat"
 msgstr "Centre on this threat"
 
+msgid "Centred on {centreCount}"
+msgstr "Centred on {centreCount}"
+
 msgid "Centred on {centreText}"
 msgstr "Centred on {centreText}"
 
@@ -12567,6 +12570,9 @@ msgstr "Select an asset first"
 
 msgid "Select an Attack Outcome"
 msgstr "Select an Attack Outcome"
+
+msgid "Select at most five assets"
+msgstr "Select at most five assets"
 
 msgid "Select business resources"
 msgstr "Select business resources"
