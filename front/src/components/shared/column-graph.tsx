@@ -332,6 +332,7 @@ const LOOP_HINT_OFFSET = 14;
 const LOOP_HINT_MAX_WIDTH = 280;
 /** Graph units a node is taken to reach under its centre, its name included, when its caller measures no box. */
 const CAPTION_REACH = 40;
+const NO_NODES: ReadonlyArray<never> = [];
 /** Graph units an exported image keeps beside a node whose caller measures no box, for a name a painter writes beside it. */
 const EXPORT_SIDE_NAME_WIDTH = 220;
 /** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
@@ -972,9 +973,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   if (hidden.key !== hiddenKey) {
     setHidden({ key: hiddenKey, ids: hiddenIds });
   }
-  const nodes = hiddenIds.size === 0 ? givenNodes : givenNodes.filter((node) => !hiddenIds.has(node.id));
+  const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
+  const notHidden = hiddenIds.size === 0 ? givenNodes : givenNodes.filter((node) => !hiddenIds.has(node.id));
+  const hiddenCount = givenNodes.length - notHidden.length;
+  // The stubs that unfold a level cannot be picked, hence hidden: they belong to hidden nodes and leave nothing to read once every node is.
+  const nodes = hiddenCount > 0 && !notHidden.some(isPickable) ? NO_NODES : notHidden;
   const links = hiddenIds.size === 0 ? givenLinks : givenLinks.filter((link) => !hiddenIds.has(link.source) && !hiddenIds.has(link.target));
-  const hiddenCount = hiddenIds.size === 0 ? 0 : givenNodes.length - nodes.length;
   const hiddenSuffix = hiddenCount === 0 ? '' : `|hidden:${[...hiddenIds].sort().join()}`;
   const signature = givenSignature + hiddenSuffix;
   const shapeSignature = givenShapeSignature === undefined ? undefined : givenShapeSignature + hiddenSuffix;
@@ -1160,7 +1164,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }
   const drawnPicked = keptIn(picked, new Set(nodes.map((node) => node.id)), new Set(links.map((link) => link.id)));
-  const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
   const pickedNodeIds = [...drawnPicked.nodeIds];
   const pickedSignature = pickedNodeIds.join('\n');
   const onPickRef = useRef(selection?.onPick);
@@ -4105,8 +4108,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? null
       : emptyKindOf({
         givenCount: givenNodes.length,
-        // The stubs that unfold a level cannot be picked, hence hidden: they leave nothing to read once every node is.
-        drawnCount: hiddenCount > 0 ? nodes.filter(isPickable).length : nodes.length,
+        drawnCount: nodes.length,
         fadedCount,
         activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections),
       }))
