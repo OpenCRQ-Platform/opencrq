@@ -319,7 +319,6 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
       .refine((links) => isUniqueBy(links, (link) => `${link.dependentAssetId}:${link.providerAssetId}`), UNIQUE_PAIRS))
     .mutation(async ({ input, ctx: { services, origin } }) => withBadRequestOn(PrimaryToPrimaryLinkRefusedError, () => services.withOrigin(origin)
       .assetDependencies.createPrimaryToPrimaryLinks(input))),
-  // eslint-disable-next-line app/no-unused-router-endpoint -- an import script writes these links by name; no screen calls it yet
   updatePrimaryToPrimaryLinks: procedure
     .input(z.array(z.object({
       id: z.uuid(),

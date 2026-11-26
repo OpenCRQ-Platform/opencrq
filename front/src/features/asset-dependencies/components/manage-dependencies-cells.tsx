@@ -1,6 +1,6 @@
 import { Checkbox, Chip, ChipWidthsProvider } from '@filigran/design-system';
-import type { SupportToPrimaryLinkRole } from '@app/module/client';
-import { inheritedCriteriaOfRoles, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
+import { inheritedCriteriaOfRoles, PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -9,17 +9,22 @@ import type { LinkListStore, LinkListValue } from '../link-list-store';
 import type { LinkState, PageLinkSummary, PendingLinkKind } from '../manage-dependencies-utils';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
 import { AssetName } from '../../../components/shared/asset-name';
-import { MultiSelectField } from '../../../components/shared/select-field';
+import { MultiSelectField, SingleSelectField } from '../../../components/shared/select-field';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
+import { getLinkStrengthLabel } from '../link-strength-labels';
 import { applyRoleSelection, pageLinkSummary } from '../manage-dependencies-utils';
 import { InheritedCriteriaTiles } from './link-role-display';
 
 const isLinkRole = (value: string): value is SupportToPrimaryLinkRole =>
   (SUPPORT_TO_PRIMARY_LINK_ROLES as ReadonlyArray<string>).includes(value);
 
+const toLinkStrength = (value: string | null): PrimaryToPrimaryLinkStrength | null =>
+  PRIMARY_TO_PRIMARY_LINK_STRENGTHS.find((strength) => strength === value) ?? null;
+
 /** The width the roles field is drawn for: one chip, then "+N", plus the cell's own padding. */
 export const LINK_ROLES_COLUMN_SIZE = 256;
+export const LINK_STRENGTH_COLUMN_SIZE = 200;
 /** Four 24px tiles and their gaps, plus the cell's padding. */
 export const LINK_CRITERIA_COLUMN_SIZE = 124;
 
@@ -88,6 +93,34 @@ export const LinkRolesCell: FunctionComponent<{
 };
 
 /**
+ * The strength of a row's link to another primary asset. It is the link: an empty field is an
+ * unlinked row, and clearing it unlinks the row. "Unknown" is offered only to a link that holds it,
+ * since a strength chosen by hand is always a real one.
+ */
+export const LinkStrengthCell: FunctionComponent<{
+  name: string,
+  state: LinkState,
+  onChange: (strength: PrimaryToPrimaryLinkStrength | null) => void,
+}> = ({ name, state, onChange }) => {
+  const strength = state.linked ? (state.strength ?? null) : null;
+  const options = PRIMARY_TO_PRIMARY_LINK_STRENGTHS
+    .filter((value) => value !== 'unknown' || strength === 'unknown')
+    .map((value) => ({ value, label: getLinkStrengthLabel(value) }));
+  return (
+    <div className="w-44" onClick={(event) => event.stopPropagation()}>
+      <SingleSelectField
+        hideLabel
+        label={i18n._({ id: 'Strength for {name}', message: 'Strength for {name}', values: { name } })}
+        placeholder={t({ message: 'Not linked', context: 'an empty strength field: the primary asset has no link yet' })}
+        options={options}
+        value={strength}
+        onChange={(next) => onChange(toLinkStrength(next))}
+      />
+    </div>
+  );
+};
+
+/**
  * The store a list's cells read. TanStack renders a column's `cell` as a component, so the columns
  * stay the same across renders and the changing state reaches the cells from here: a column rebuilt
  * on each change would remount its cells and close a roles list mid-selection.
@@ -119,6 +152,25 @@ const rolesList = (value: LinkListValue) => {
     throw new Error('A roles cell belongs to a list whose links carry roles');
   }
   return value;
+};
+
+const strengthList = (value: LinkListValue) => {
+  if (value.kind !== 'strength') {
+    throw new Error('A strength cell belongs to a list whose links carry a strength');
+  }
+  return value;
+};
+
+export const LinkListStrength: FunctionComponent<{ id: string, name: string }> = ({ id, name }) => {
+  const store = useLinkListStore();
+  const state = useRowLinkState(id);
+  return (
+    <LinkStrengthCell
+      name={name}
+      state={state}
+      onChange={(strength) => strengthList(store.current()).setStrength(id, strength)}
+    />
+  );
 };
 
 export const LinkListHeaderCheckbox: FunctionComponent = () => {

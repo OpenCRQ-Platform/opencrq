@@ -1,4 +1,4 @@
-import type { SupportToPrimaryLinkRole } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { LinkState } from './manage-dependencies-utils';
 import { sameLinkState } from './manage-dependencies-utils';
 
@@ -7,6 +7,10 @@ export type LinkListValue = { stateOf: (id: string) => LinkState } & (
   | {
     kind: 'roles',
     setRoles: (id: string, roles: Array<SupportToPrimaryLinkRole>) => void,
+  }
+  | {
+    kind: 'strength',
+    setStrength: (id: string, strength: PrimaryToPrimaryLinkStrength | null) => void,
   }
   | { kind: 'checkbox', toggle: (id: string) => void, pageStates: ReadonlyArray<LinkState>, setPageLinked: (linked: boolean) => void }
 );

@@ -2,7 +2,8 @@
 import { i18n } from '@lingui/core';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { LinkDelta } from '../manage-dependencies-utils';
+import type { LinkDelta, StoredLink } from '../manage-dependencies-utils';
+import type { PrimaryCandidateRow } from './primary-asset-candidates';
 import type { SupportingCandidateRow } from './supporting-asset-candidates';
 import { FAILED, renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
@@ -29,12 +30,44 @@ vi.mock('./supporting-asset-candidates', () => ({
   ),
 }));
 
+interface CandidatesMockProps {
+  tableId: string,
+  candidates: ReadonlyArray<PrimaryCandidateRow>,
+  storedLinks: ReadonlyMap<string, StoredLink>,
+  onDeltaChange: (delta: LinkDelta<PrimaryCandidateRow>) => void,
+}
+
+/** Stages, in one click, the removal of every stored link and a Critical link to the first candidate not linked yet. */
+vi.mock('./primary-asset-candidates', () => ({
+  PrimaryAssetCandidates: ({ tableId, candidates, storedLinks, onDeltaChange }: CandidatesMockProps) => {
+    const stage = () => {
+      const removals = candidates.flatMap((candidate) => {
+        const stored = storedLinks.get(candidate.id);
+        return stored === undefined ? [] : [[candidate.id, { kind: 'remove', row: candidate, linkId: stored.linkId }] as const];
+      });
+      const fresh = candidates.find((candidate) => !storedLinks.has(candidate.id));
+      onDeltaChange(Object.fromEntries([
+        ...removals,
+        ...(fresh === undefined ? [] : [[fresh.id, { kind: 'add', row: fresh, roles: null, strength: 'critical' }] as const]),
+      ]));
+    };
+    return (
+      <div>
+        <p>{`${tableId}: ${candidates.map((candidate) => candidate.id).join(',')}`}</p>
+        <button type="button" onClick={stage}>{`Stage ${tableId}`}</button>
+      </div>
+    );
+  },
+}));
+
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', class {
     observe(): void {}
     unobserve(): void {}
     disconnect(): void {}
   });
+  // jsdom implements no element scrolling, which a tab change asks of the drawer's body.
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: () => undefined });
   i18n.load('en', {});
   i18n.activate('en');
 });
@@ -117,34 +150,56 @@ describe('ManagePrimaryAssetDependenciesDrawer', () => {
   });
 });
 
-describe('ManagePrimaryAssetDependenciesDrawer, primary assets tab', () => {
-  it('should list the links to other primary assets and delete the one unticked', async () => {
-    const deleteLinks = vi.fn(() => undefined);
+const scoped = (id: string, organizationId: string): PrimaryCandidateRow => ({
+  id,
+  name: id,
+  organization: { id: organizationId, name: organizationId },
+  owner: null,
+});
+
+describe('ManagePrimaryAssetDependenciesDrawer, links between primary assets', () => {
+  it('should offer the other primary assets of the scope both ways, and save each change in its direction', async () => {
     const onClose = vi.fn();
-    renderWithTrpc(
+    const { calls } = renderWithTrpc(
       <ManagePrimaryAssetDependenciesDrawer open onClose={onClose} primaryAssetId="primary-1" primaryAssetName="Payroll" />,
       {
         answers: {
           'assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId': [],
+          'primaryAssets.getPrimaryAssetsWithScope': [
+            scoped('primary-1', 'scope-1'),
+            scoped('primary-2', 'scope-1'),
+            scoped('primary-3', 'scope-1'),
+            scoped('primary-4', 'scope-2'),
+          ],
           'assetDependencies.getPrimaryToPrimaryLinks': [{
             id: 'link-1',
             direction: 'depends',
             relatedAssetId: 'primary-2',
-            relatedAssetName: 'Ledger',
-            strength: 'critical',
+            relatedAssetName: 'primary-2',
+            strength: 'important',
             dependencyResourceTypeId: null,
             dependencyResourceTypeName: null,
           }],
-          'assetDependencies.deletePrimaryToPrimaryLinks': deleteLinks,
+          'assetDependencies.createPrimaryToPrimaryLinks': () => ({ skippedIds: [], goneIds: [] }),
+          'assetDependencies.deletePrimaryToPrimaryLinks': () => undefined,
         },
       },
     );
 
-    fireEvent.mouseDown(await screen.findByRole('tab', { name: /Primary assets/ }), { button: 0 });
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Link Ledger' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save 1 change' }));
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: /Depends on/ }), { button: 0 });
+    expect(await screen.findByText('manageDependencies-primaryDependsOn: primary-2,primary-3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Stage manageDependencies-primaryDependsOn' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Depended on by/ }), { button: 0 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Stage manageDependencies-primaryProvidesTo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save 3 changes' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(deleteLinks).toHaveBeenCalledWith(['link-1']);
+    const inputsOf = (path: string) => calls.filter((call) => call.path === path).map((call) => call.input);
+    expect(inputsOf('assetDependencies.deletePrimaryToPrimaryLinks')).toEqual([['link-1']]);
+    expect(inputsOf('assetDependencies.createPrimaryToPrimaryLinks')).toEqual(expect.arrayContaining([
+      [expect.objectContaining({ dependentAssetId: 'primary-1', providerAssetId: 'primary-3', strength: 'critical' })],
+      [expect.objectContaining({ dependentAssetId: 'primary-2', providerAssetId: 'primary-1', strength: 'critical' })],
+    ]));
+    expect(toast).toHaveBeenCalledWith({ description: '3 dependency changes saved.' });
   });
 });

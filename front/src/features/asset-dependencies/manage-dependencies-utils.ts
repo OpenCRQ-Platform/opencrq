@@ -1,17 +1,23 @@
-import type { SupportToPrimaryLinkRole } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
 import { canonicalLinkRoles, MAX_DEPENDENCY_LINKS_PER_WRITE } from '@app/module/client';
 import { toggleLinkRole } from './link-roles-utils';
 
-/** A link the server holds, keyed by the asset on its other end. `roles` is `null` on a link that carries none. */
+/**
+ * A link the server holds, keyed by the asset on its other end. `roles` is `null` on a link that
+ * carries none, and `strength` is set on a link between two primary assets alone.
+ */
 export interface StoredLink {
   linkId: string,
   roles: ReadonlyArray<SupportToPrimaryLinkRole> | null,
+  strength?: PrimaryToPrimaryLinkStrength,
 }
 
+/** A change of a link between two primary assets carries its strength and no roles. */
 export type PendingLink<Row> =
-  | { kind: 'add', row: Row, roles: Array<SupportToPrimaryLinkRole> | null }
+  | { kind: 'add', row: Row, roles: Array<SupportToPrimaryLinkRole> | null, strength?: PrimaryToPrimaryLinkStrength }
   | { kind: 'remove', row: Row, linkId: string }
-  | { kind: 'edit', row: Row, linkId: string, roles: Array<SupportToPrimaryLinkRole> };
+  | { kind: 'edit', row: Row, linkId: string, roles: Array<SupportToPrimaryLinkRole> }
+  | { kind: 'edit', row: Row, linkId: string, roles: null, strength: PrimaryToPrimaryLinkStrength };
 
 export type PendingLinkKind = PendingLink<unknown>['kind'];
 
@@ -24,6 +30,7 @@ export type LinkDelta<Row> = Readonly<Record<string, PendingLink<Row>>>;
 export interface LinkState {
   linked: boolean,
   roles: ReadonlyArray<SupportToPrimaryLinkRole> | null,
+  strength?: PrimaryToPrimaryLinkStrength,
   pending: PendingLinkKind | null,
 }
 
@@ -47,18 +54,21 @@ const without = <Row>(delta: LinkDelta<Row>, id: string): LinkDelta<Row> => {
 export const linkStateOf = <Row>(delta: LinkDelta<Row>, id: string, stored: StoredLink | null): LinkState => {
   const change = delta[id];
   if (change === undefined) {
-    return { linked: stored !== null, roles: stored?.roles ?? null, pending: null };
+    return { linked: stored !== null, roles: stored?.roles ?? null, strength: stored?.strength, pending: null };
   }
   switch (change.kind) {
-    case 'add': return { linked: true, roles: change.roles, pending: 'add' };
+    case 'add': return { linked: true, roles: change.roles, strength: change.strength, pending: 'add' };
     case 'remove': return { linked: false, roles: null, pending: 'remove' };
-    case 'edit': return { linked: true, roles: change.roles, pending: 'edit' };
+    case 'edit': return change.roles === null
+      ? { linked: true, roles: null, strength: change.strength, pending: 'edit' }
+      : { linked: true, roles: change.roles, pending: 'edit' };
   }
 };
 
 export const sameLinkState = (a: LinkState, b: LinkState): boolean =>
   a.linked === b.linked
   && a.pending === b.pending
+  && a.strength === b.strength
   && (a.roles === b.roles || (a.roles !== null && b.roles !== null && a.roles.length === b.roles.length && a.roles.every((role, index) => role === b.roles?.[index])));
 
 export type PageLinkSummary = 'empty' | 'none' | 'some' | 'all';
@@ -111,6 +121,29 @@ export const setLinkRoles = <Row extends { id: string }>(
     return without(delta, row.id);
   }
   return { ...delta, [row.id]: { kind: 'edit', row, linkId: stored.linkId, roles } };
+};
+
+/**
+ * The strength a row's field now holds, on a list of links between primary assets where the
+ * strength is the link: no strength unlinks the row, a strength on an unlinked row links it, and a
+ * row back to its stored strength leaves the delta.
+ */
+export const setLinkStrength = <Row extends { id: string }>(
+  delta: LinkDelta<Row>,
+  row: Row,
+  stored: StoredLink | null,
+  strength: PrimaryToPrimaryLinkStrength | null,
+): LinkDelta<Row> => {
+  if (stored === null) {
+    return strength === null ? without(delta, row.id) : { ...delta, [row.id]: { kind: 'add', row, roles: null, strength } };
+  }
+  if (strength === null) {
+    return { ...delta, [row.id]: { kind: 'remove', row, linkId: stored.linkId } };
+  }
+  if (strength === stored.strength) {
+    return without(delta, row.id);
+  }
+  return { ...delta, [row.id]: { kind: 'edit', row, linkId: stored.linkId, roles: null, strength } };
 };
 
 /**
@@ -200,6 +233,11 @@ const reconcileChange = <Row>(change: PendingLink<Row>, stored: StoredLink | nul
       if (stored === null) {
         return change;
       }
+      if (change.strength !== undefined) {
+        return change.strength === stored.strength
+          ? null
+          : { kind: 'edit', row: change.row, linkId: stored.linkId, roles: null, strength: change.strength };
+      }
       return change.roles === null || stored.roles === null || sameRoles(change.roles, stored.roles)
         ? null
         : { kind: 'edit', row: change.row, linkId: stored.linkId, roles: change.roles };
@@ -209,6 +247,15 @@ const reconcileChange = <Row>(change: PendingLink<Row>, stored: StoredLink | nul
       }
       return stored.linkId === change.linkId ? change : { ...change, linkId: stored.linkId };
     case 'edit':
+      if (change.roles === null) {
+        if (stored === null) {
+          return { kind: 'add', row: change.row, roles: null, strength: change.strength };
+        }
+        if (change.strength === stored.strength) {
+          return null;
+        }
+        return stored.linkId === change.linkId ? change : { ...change, linkId: stored.linkId };
+      }
       if (stored === null) {
         return { kind: 'add', row: change.row, roles: change.roles };
       }
@@ -227,6 +274,14 @@ export interface PrimaryLinkCreate {
   roles?: Array<SupportToPrimaryLinkRole>,
 }
 
+/** A primary-to-primary link as the create call takes it. */
+export interface PrimaryToPrimaryLinkCreate {
+  id: string,
+  dependentAssetId: string,
+  providerAssetId: string,
+  strength: PrimaryToPrimaryLinkStrength,
+}
+
 /** A supporting-to-supporting link as the create call takes it. */
 export interface SupportLinkCreate {
   id: string,
@@ -241,6 +296,8 @@ export type DependencyWrite =
   | { kind: 'deletePrimary', ids: Array<string>, linkIds: Array<string> }
   | { kind: 'createSupport', ids: Array<string>, links: Array<SupportLinkCreate> }
   | { kind: 'deleteSupport', ids: Array<string>, linkIds: Array<string> }
+  | { kind: 'createPrimaryToPrimary', ids: Array<string>, links: Array<PrimaryToPrimaryLinkCreate> }
+  | { kind: 'updatePrimaryToPrimary', ids: Array<string>, links: Array<{ id: string, strength: PrimaryToPrimaryLinkStrength }> }
   | { kind: 'deletePrimaryToPrimary', ids: Array<string>, linkIds: Array<string> };
 
 /** Splits the changes of one kind into requests of as many links as one call takes. */
@@ -275,7 +332,9 @@ export const primaryLinkWrites = (
         creates.push([key, { id: newId(), ...ends(key), ...(change.roles === null ? {} : { roles: change.roles }) }]);
         break;
       case 'edit':
-        updates.push([key, { id: change.linkId, roles: change.roles }]);
+        if (change.roles !== null) {
+          updates.push([key, { id: change.linkId, roles: change.roles }]);
+        }
         break;
       case 'remove':
         deletes.push([key, change.linkId]);
@@ -317,17 +376,34 @@ export const supportLinkWrites = (
 };
 
 /**
- * The requests that save a list of primary-to-primary links, keyed by link id. They are declared by
- * drawing them on the graph, so the list only removes.
+ * The requests that save one list of primary-to-primary links of `assetId`, keyed by the primary
+ * asset on the other end: on `dependsOn` that asset is the provider, on `providesTo` the dependent.
  */
-export const primaryToPrimaryLinkWrites = (delta: LinkDelta<unknown>): Array<DependencyWrite> => {
+export const primaryToPrimaryLinkWrites = (
+  delta: LinkDelta<unknown>,
+  assetId: string,
+  relation: 'dependsOn' | 'providesTo',
+  newId: () => string,
+): Array<DependencyWrite> => {
+  const creates: Array<[string, PrimaryToPrimaryLinkCreate]> = [];
+  const updates: Array<[string, { id: string, strength: PrimaryToPrimaryLinkStrength }]> = [];
   const deletes: Array<[string, string]> = [];
   for (const [key, change] of Object.entries(delta)) {
     if (change.kind === 'remove') {
       deletes.push([key, change.linkId]);
+    } else if (change.kind === 'add' && change.strength !== undefined) {
+      creates.push([key, relation === 'dependsOn'
+        ? { id: newId(), dependentAssetId: assetId, providerAssetId: key, strength: change.strength }
+        : { id: newId(), dependentAssetId: key, providerAssetId: assetId, strength: change.strength }]);
+    } else if (change.kind === 'edit' && change.roles === null) {
+      updates.push([key, { id: change.linkId, strength: change.strength }]);
     }
   }
-  return inWrites(deletes, (ids, linkIds): DependencyWrite => ({ kind: 'deletePrimaryToPrimary', ids, linkIds }));
+  return [
+    ...inWrites(creates, (ids, links): DependencyWrite => ({ kind: 'createPrimaryToPrimary', ids, links })),
+    ...inWrites(updates, (ids, links): DependencyWrite => ({ kind: 'updatePrimaryToPrimary', ids, links })),
+    ...inWrites(deletes, (ids, linkIds): DependencyWrite => ({ kind: 'deletePrimaryToPrimary', ids, linkIds })),
+  ];
 };
 
 /**

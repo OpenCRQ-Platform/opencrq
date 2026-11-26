@@ -1,5 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import type { SupportToPrimaryLinkRole } from '@app/module/client';
+import type { PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
@@ -15,20 +15,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { usePersistedPageSize } from '../../../hooks';
 import { resolveOptionFilter } from '../../../utils';
 import { createLinkListStore } from '../link-list-store';
-import { linkStateOf, setLinkRoles } from '../manage-dependencies-utils';
+import { linkStateOf, setLinkRoles, setLinkStrength } from '../manage-dependencies-utils';
 import {
   InheritedCriteriaHeader,
   LINK_CRITERIA_COLUMN_SIZE,
   LINK_ROLES_COLUMN_SIZE,
+  LINK_STRENGTH_COLUMN_SIZE,
   LinkListContext,
   LinkListCriteria,
   LinkListName,
   LinkListRoles,
+  LinkListStrength,
   LinkRoleChipWidths,
 } from './manage-dependencies-cells';
 import { ShowFilterSelect } from './show-filter-select';
 
-const TABLE_ID = 'manageDependencies-primary';
 const PAGE_LIMIT = 25;
 const NO_OWNER = 'none';
 
@@ -41,20 +42,31 @@ export interface PrimaryCandidateRow {
 
 const ownerLabel = (owner: { name: string | null, email: string }) => owner.name || owner.email;
 
+/** What links a row: roles from a supporting asset, or a strength from another primary asset. */
+type PrimaryLinkValueKind = 'roles' | 'strength';
+
 /** Called once per list: the cells read the changing link state from `LinkListContext`. */
-const buildColumns = (acrossScopes: boolean): Array<ColumnDefWithOptionsHeader<PrimaryCandidateRow, unknown>> => [
-  {
-    id: 'roles',
-    header: t`Roles`,
-    enableHiding: false,
-    size: LINK_ROLES_COLUMN_SIZE,
-    cell: ({ row }): ReactElement => <LinkListRoles id={row.original.id} name={row.original.name} />,
-  },
+const buildColumns = (acrossScopes: boolean, valueKind: PrimaryLinkValueKind): Array<ColumnDefWithOptionsHeader<PrimaryCandidateRow, unknown>> => [
+  valueKind === 'roles'
+    ? {
+      id: 'roles',
+      header: t`Roles`,
+      enableHiding: false,
+      size: LINK_ROLES_COLUMN_SIZE,
+      cell: ({ row }): ReactElement => <LinkListRoles id={row.original.id} name={row.original.name} />,
+    }
+    : {
+      id: 'strength',
+      header: t({ message: 'Strength', context: 'of a dependency' }),
+      enableHiding: false,
+      size: LINK_STRENGTH_COLUMN_SIZE,
+      cell: ({ row }): ReactElement => <LinkListStrength id={row.original.id} name={row.original.name} />,
+    },
   {
     id: 'name',
     accessorKey: 'name',
     header: t`Primary asset`,
-    size: acrossScopes ? 196 : 264,
+    size: valueKind === 'strength' ? 320 : (acrossScopes ? 196 : 264),
     cell: ({ row }): ReactElement => <LinkListName id={row.original.id} name={row.original.name} derivedName={null} />,
   },
   {
@@ -71,16 +83,21 @@ const buildColumns = (acrossScopes: boolean): Array<ColumnDefWithOptionsHeader<P
       cell: ({ row }: { row: { original: PrimaryCandidateRow } }): ReactElement => <span>{row.original.organization.name}</span>,
     }]
     : []),
-  {
-    id: 'inheritedCriteria',
-    header: (): ReactElement => <InheritedCriteriaHeader />,
-    size: LINK_CRITERIA_COLUMN_SIZE,
-    cell: ({ row }): ReactElement => <LinkListCriteria id={row.original.id} />,
-  },
+  ...(valueKind === 'roles'
+    ? [{
+      id: 'inheritedCriteria',
+      header: (): ReactElement => <InheritedCriteriaHeader />,
+      size: LINK_CRITERIA_COLUMN_SIZE,
+      cell: ({ row }: { row: { original: PrimaryCandidateRow } }): ReactElement => <LinkListCriteria id={row.original.id} />,
+    }]
+    : []),
 ];
 
 interface PrimaryAssetCandidatesProps {
-  /** Every primary asset of every risk scope, by name, so the links to any scope are counted and shown. */
+  /** A distinct one per list, which keeps its own page size. */
+  tableId: string,
+  valueKind: PrimaryLinkValueKind,
+  /** The primary assets the list may link, by name, so the stored links among them are counted and shown. */
   candidates: ReadonlyArray<PrimaryCandidateRow>,
   /** The scope the filter starts on, the page's own, or none for every scope. */
   initialScopeId: string | null,
@@ -92,11 +109,14 @@ interface PrimaryAssetCandidatesProps {
 }
 
 /**
- * The primary assets a supporting asset may support, roles first so a row reads "this asset, in
- * this role, for that primary asset". A tenant has dozens of them, so the list is filtered and
- * paged in the browser; the linked rows come first in the order the server stores them.
+ * The primary assets a link may reach, its value first so a row reads "this asset, in this role, for
+ * that primary asset" or "with this strength, on that primary asset". A tenant has dozens of them,
+ * so the list is filtered and paged in the browser; the linked rows come first in the order the
+ * server stores them.
  */
 export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesProps> = ({
+  tableId,
+  valueKind,
   candidates,
   initialScopeId,
   isLoading,
@@ -105,7 +125,7 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
   delta,
   onDeltaChange,
 }) => {
-  const { pageSize } = usePersistedPageSize(TABLE_ID, PAGE_LIMIT);
+  const { pageSize } = usePersistedPageSize(tableId, PAGE_LIMIT);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<ShowFilter>('all');
   const [scope, setScope] = useState(initialScopeId ?? 'all');
@@ -144,18 +164,26 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
   const resetPage = () => setPage(1);
 
   // eslint-disable-next-line no-restricted-syntax -- TanStack renders each `cell` as a component: rebuilt columns would remount every cell and close an open roles list.
-  const columns = useMemo(() => buildColumns(acrossScopes), [acrossScopes]);
+  const columns = useMemo(() => buildColumns(acrossScopes, valueKind), [acrossScopes, valueKind]);
   const rowsById = new Map(rows.map((row) => [row.id, row]));
-  const listValue: LinkListValue = {
-    kind: 'roles',
-    stateOf: (id: string): LinkState => linkStateOf(delta, id, storedOf(id)),
-    setRoles: (id: string, roles: Array<SupportToPrimaryLinkRole>) => {
-      const row = rowsById.get(id);
-      if (row) {
-        onDeltaChange(setLinkRoles(delta, row, storedOf(id), roles));
-      }
-    },
+  const stateOf = (id: string): LinkState => linkStateOf(delta, id, storedOf(id));
+  const withRow = (id: string, change: (row: PrimaryCandidateRow) => void) => {
+    const row = rowsById.get(id);
+    if (row) {
+      change(row);
+    }
   };
+  const listValue: LinkListValue = valueKind === 'roles'
+    ? {
+      kind: 'roles',
+      stateOf,
+      setRoles: (id: string, roles: Array<SupportToPrimaryLinkRole>) => withRow(id, (row) => onDeltaChange(setLinkRoles(delta, row, storedOf(id), roles))),
+    }
+    : {
+      kind: 'strength',
+      stateOf,
+      setStrength: (id: string, strength: PrimaryToPrimaryLinkStrength | null) => withRow(id, (row) => onDeltaChange(setLinkStrength(delta, row, storedOf(id), strength))),
+    };
   const [store] = useState(() => createLinkListStore(listValue));
   // A layout effect, so the changed row repaints in the same frame as the footer's count.
   useLayoutEffect(() => {
@@ -170,12 +198,32 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
     }
   })();
 
+  const table = (
+    <DataPageLayout
+      key={show}
+      data={rows}
+      total={ordered.length}
+      columns={columns}
+      isLoading={isLoading}
+      isFetching={false}
+      storageKey={tableId}
+      initialPageSize={PAGE_LIMIT}
+      pageIndex={currentPage - 1}
+      enableSorting={false}
+      onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
+      leftHeaderContent={<span className="txt-sub-content text-muted-foreground">{leftHeader}</span>}
+      emptyState={show === 'pending' ? <Trans>No pending change.</Trans> : <Trans>No primary asset matches.</Trans>}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <div>
         <p>{sentence}</p>
         <Text variant="content-compact" className="text-muted-foreground">
-          <Trans>Pick a role to link a primary asset, and remove its last role to unlink it.</Trans>
+          {valueKind === 'roles'
+            ? <Trans>Pick a role to link a primary asset, and remove its last role to unlink it.</Trans>
+            : <Trans>Pick a strength to link a primary asset, and clear it to unlink it.</Trans>}
         </Text>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -233,23 +281,7 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
         </Select>
       </div>
       <LinkListContext.Provider value={store}>
-        <LinkRoleChipWidths>
-          <DataPageLayout
-            key={show}
-            data={rows}
-            total={ordered.length}
-            columns={columns}
-            isLoading={isLoading}
-            isFetching={false}
-            storageKey={TABLE_ID}
-            initialPageSize={PAGE_LIMIT}
-            pageIndex={currentPage - 1}
-            enableSorting={false}
-            onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
-            leftHeaderContent={<Text as="span" variant="content-compact" className="text-muted-foreground">{leftHeader}</Text>}
-            emptyState={show === 'pending' ? <Trans>No pending change.</Trans> : <Trans>No primary asset matches.</Trans>}
-          />
-        </LinkRoleChipWidths>
+        {valueKind === 'roles' ? <LinkRoleChipWidths>{table}</LinkRoleChipWidths> : table}
       </LinkListContext.Provider>
     </div>
   );
