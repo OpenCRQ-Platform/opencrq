@@ -81,6 +81,24 @@ describe('combinedBlastRadius', () => {
     expect(byId.b).toBeUndefined();
     expect(hiddenCount).toBe(0);
   });
+
+  it('flags a loop only when every link of its return path is kept by the threshold', () => {
+    const links = [
+      link('o1', 'd', 'c', 'critical'),
+      link('r1', 'c', 'd', 'minor'),
+      link('o2', 'e', 'c', 'critical'),
+      link('r2', 'c', 'm', 'critical'),
+      link('r3', 'm', 'e', 'minor'),
+      link('o3', 'f', 'c', 'critical'),
+      link('r4', 'c', 'f', 'important'),
+    ];
+    const loopsAt = (shown: Array<PrimaryGraphLink['strength']>): Record<string, Array<string> | null> => Object.fromEntries(
+      combinedBlastRadius(links, [{ id: 'c' }], new Set(shown)).hits.map((hit) => [hit.assetId, hit.loopPath]),
+    );
+
+    expect(loopsAt(['critical', 'important'])).toEqual({ d: null, e: null, f: ['c', 'f'] });
+    expect(loopsAt(['critical', 'important', 'minor'])).toEqual({ d: ['c', 'd'], e: ['c', 'm', 'e'], f: ['c', 'f'], m: ['c', 'm'] });
+  });
 });
 
 describe('radialLayout', () => {

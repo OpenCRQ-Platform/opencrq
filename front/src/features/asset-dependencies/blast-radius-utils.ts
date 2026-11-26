@@ -28,12 +28,16 @@ export interface BlastRadius {
   hiddenCount: number,
 }
 
-/** What an outage of `centreId` reaches and the loops among it, in the walk every outage reading shares. */
+/**
+ * What an outage of `centreId` reaches and the loops among it, in the walk every outage reading shares.
+ * With `threshold`, only a return path made of links it keeps is a loop.
+ */
 export const blastWalk = (
   links: ReadonlyArray<PrimaryGraphLink>,
   centreId: string,
   directIds?: ReadonlyArray<string>,
-): Array<FlaggedHit> => flagLoops(links, downstreamImpact(links, centreId, directIds), centreId, directIds);
+  threshold?: ReadonlySet<PrimaryToPrimaryLinkStrength>,
+): Array<FlaggedHit> => flagLoops(links, downstreamImpact(links, centreId, directIds), centreId, directIds, threshold);
 
 /**
  * The hits a threshold keeps: each whose weakest link it shows, and the assets on their paths, kept
@@ -118,7 +122,7 @@ export const combinedBlastRadius = (
   const merged = new Map<string, BlastRadiusHit>();
   const walked = new Set<string>();
   for (const source of sources) {
-    const walk = blastWalk(links, source.id, source.directIds).filter((hit) => !sourceIds.has(hit.assetId));
+    const walk = blastWalk(links, source.id, source.directIds, shown).filter((hit) => !sourceIds.has(hit.assetId));
     walk.forEach((hit) => walked.add(hit.assetId));
     for (const hit of blastRadius(links, source.id, walk, shown).hits) {
       const current = merged.get(hit.assetId);

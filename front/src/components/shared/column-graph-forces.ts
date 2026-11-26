@@ -33,6 +33,10 @@ export const letGo = (nodes: ReadonlyArray<MovingNode & { id: string }>, ids: Re
   }
 };
 
+/** The nodes of the drawing the reader holds nowhere, which a layout that pinned them lets go of. */
+export const unheldIds = (nodes: ReadonlyArray<{ id: string }>, heldIds: ReadonlySet<string>): Set<string> =>
+  new Set(nodes.filter((node) => !heldIds.has(node.id)).map((node) => node.id));
+
 const isHeld = (node: MovingNode): boolean => node.fx !== undefined && node.fy !== undefined;
 
 /**
@@ -75,6 +79,65 @@ export type Footprint = { radius: number } | { halfWidth: number, halfHeight: nu
 
 const halfExtents = (footprint: Footprint): { halfWidth: number, halfHeight: number } =>
   ('radius' in footprint ? { halfWidth: footprint.radius, halfHeight: footprint.radius } : footprint);
+
+/**
+ * Draws each node of a group towards the centroid of its group by `strength` of the gap per tick,
+ * scaled by the cooling factor, so a group reads as a cluster without a hull. A node with no group,
+ * alone in its group or dropped by the reader is left alone. With `acrossOnly` the pull runs on the
+ * vertical axis, for a layout whose columns already hold the horizontal one.
+ */
+export const clusterForce = <N extends MovingNode>(groupOf: (node: N) => string | undefined, strength: number, acrossOnly: () => boolean): GraphForce<N> => {
+  let nodes: Array<N> = [];
+  const force = (alpha: number): void => {
+    const sums = new Map<string, { x: number, y: number, count: number }>();
+    for (const node of nodes) {
+      const group = groupOf(node);
+      if (group !== undefined) {
+        const sum = sums.get(group) ?? { x: 0, y: 0, count: 0 };
+        sums.set(group, { x: sum.x + (node.x ?? 0), y: sum.y + (node.y ?? 0), count: sum.count + 1 });
+      }
+    }
+    const pull = strength * alpha;
+    const vertical = acrossOnly();
+    for (const node of nodes) {
+      const group = groupOf(node);
+      const sum = group === undefined ? undefined : sums.get(group);
+      if (sum === undefined || sum.count < 2 || isHeld(node)) {
+        continue;
+      }
+      if (!vertical) {
+        node.vx = (node.vx ?? 0) + (sum.x / sum.count - (node.x ?? 0)) * pull;
+      }
+      node.vy = (node.vy ?? 0) + (sum.y / sum.count - (node.y ?? 0)) * pull;
+    }
+  };
+  force.initialize = (next: Array<N>): void => {
+    nodes = next;
+  };
+  return force;
+};
+
+/**
+ * What a link's tightness, from 0 (loose) to 1 (tight), makes of its pull and of its rest length:
+ * each is a multiplier, and 0.5 leaves both as they are.
+ */
+export const linkTie = (tightness: number): { pull: number, slack: number } => ({
+  pull: 2 ** (2 * (tightness - 0.5)),
+  slack: 2 ** (0.5 - tightness),
+});
+
+/**
+ * The repulsion of a node among `degree` links where the average node has `averageDegree`: a hub
+ * pushes harder than a leaf, which `base` (negative, as d3 takes it) gives at the average.
+ */
+export const degreeCharge = (base: number, degree: number, averageDegree: number): number =>
+  (averageDegree === 0 ? base : base * (0.5 + (0.5 * degree) / averageDegree));
+
+/** The room a node and the name drawn under it keep clear: the box round both, `margin` past the widest of the two. */
+export const nameFootprint = (reach: number, captionDepth: number, nameHalfWidth: number, margin: number): Footprint => ({
+  halfWidth: Math.max(reach + margin, nameHalfWidth) + margin,
+  halfHeight: reach + captionDepth / 2 + margin,
+});
 
 /** Two nodes on one spot part along a direction of their own, the same on every run. */
 const partingOffset = (index: number, other: number): { x: number, y: number } => ({

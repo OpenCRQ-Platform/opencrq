@@ -331,7 +331,6 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
       .refine((links) => isUniqueBy(links, (link) => link.id), 'A link cannot be updated twice in one call'))
     .mutation(async ({ input, ctx: { services, origin } }) => withBadRequestOn(PrimaryToPrimaryLinkRefusedError, () => services.withOrigin(origin)
       .assetDependencies.updatePrimaryToPrimaryLinks(input))),
-  // eslint-disable-next-line app/no-unused-router-endpoint -- an import script writes these links by name; no screen calls it yet
   deletePrimaryToPrimaryLinks: procedure
     .input(z.array(z.uuid()).max(MAX_DEPENDENCY_LINKS_PER_WRITE))
     .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)

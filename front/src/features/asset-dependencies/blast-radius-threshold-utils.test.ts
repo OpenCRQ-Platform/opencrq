@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blastThresholdSearchSchema } from './blast-radius-threshold-search';
-import { DEFAULT_BLAST_THRESHOLD, normalizeBlastThreshold, parseStoredBlastThreshold, resolveBlastThreshold } from './blast-radius-threshold-utils';
+import { DEFAULT_BLAST_THRESHOLD, normalizeBlastThreshold, resolveBlastThreshold } from './blast-radius-threshold-utils';
 
 describe('normalizeBlastThreshold', () => {
   it('should keep each strength once, in the canonical order, and drop what is no strength', () => {
@@ -12,35 +12,18 @@ describe('normalizeBlastThreshold', () => {
   });
 });
 
-describe('parseStoredBlastThreshold', () => {
-  it('should read a stored list of strengths', () => {
-    expect(parseStoredBlastThreshold('["important","critical"]')).toEqual(['critical', 'important']);
-  });
-
-  it('should read a stored empty list as none kept', () => {
-    expect(parseStoredBlastThreshold('[]')).toEqual([]);
-  });
-
-  it.each([null, 'null', '{}', '"critical"', 'not json'])('should read %s as nothing stored', (raw) => {
-    expect(parseStoredBlastThreshold(raw)).toBeUndefined();
-  });
-});
-
 describe('resolveBlastThreshold', () => {
-  it('should prefer the address over the stored value', () => {
-    expect(resolveBlastThreshold(['critical', 'important', 'minor'], ['critical'])).toEqual(['critical', 'important', 'minor']);
+  it('should start on Critical and Important alone, never on a weaker strength', () => {
+    expect(DEFAULT_BLAST_THRESHOLD).toEqual(['critical', 'important']);
+    expect(resolveBlastThreshold(undefined)).toEqual(['critical', 'important']);
+  });
+
+  it('should honour the strengths of the address', () => {
+    expect(resolveBlastThreshold(['important', 'critical', 'minor'])).toEqual(['critical', 'important', 'minor']);
   });
 
   it('should honour an address keeping nothing', () => {
-    expect(resolveBlastThreshold([], ['critical'])).toEqual([]);
-  });
-
-  it('should fall back to the stored value when the address names none', () => {
-    expect(resolveBlastThreshold(undefined, ['critical'])).toEqual(['critical']);
-  });
-
-  it('should fall back to the default when neither is there', () => {
-    expect(resolveBlastThreshold(undefined, undefined)).toEqual(DEFAULT_BLAST_THRESHOLD);
+    expect(resolveBlastThreshold([])).toEqual([]);
   });
 });
 

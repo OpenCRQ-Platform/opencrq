@@ -208,3 +208,39 @@ export const boxesClearOf = <T extends { box: Box }>(
 
 /** Kept in the order given, each one dropped when it would overlap one kept before it. */
 export const boxesClearOfEachOther = <T extends { box: Box }>(items: ReadonlyArray<T>): Array<T> => boxesClearOf(items, [], () => false);
+
+export interface Extent {
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+}
+
+/**
+ * How far a name at height `y`, `halfHeight` tall, can run from `x` toward `side` before the canvas
+ * edge `edge` or a panel covering that height, whichever comes first. A panel that is not on that side of `x` does not count.
+ */
+export const roomBeside = (
+  x: number,
+  y: number,
+  halfHeight: number,
+  side: 'left' | 'right',
+  edge: number,
+  covered: ReadonlyArray<Extent>,
+): number => {
+  const alongY = covered.filter((panel) => panel.top < y + halfHeight && panel.bottom > y - halfHeight);
+  if (side === 'left') {
+    return x - Math.max(edge, ...alongY.filter((panel) => panel.right <= x).map((panel) => panel.right));
+  }
+  return Math.min(edge, ...alongY.filter((panel) => panel.left >= x).map((panel) => panel.left)) - x;
+};
+
+/** How wide a name centred on `x` can run: twice the lesser room it has on either side. */
+export const roomAround = (
+  x: number,
+  y: number,
+  halfHeight: number,
+  leftEdge: number,
+  rightEdge: number,
+  covered: ReadonlyArray<Extent>,
+): number => 2 * Math.min(roomBeside(x, y, halfHeight, 'left', leftEdge, covered), roomBeside(x, y, halfHeight, 'right', rightEdge, covered));

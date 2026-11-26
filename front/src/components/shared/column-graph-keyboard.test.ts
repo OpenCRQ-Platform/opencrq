@@ -25,6 +25,7 @@ describe('shortcutOf', () => {
     [press('-'), 'zoomOut'],
     [press('l'), 'locate'],
     [press('c'), 'focus'],
+    [press('r'), 'relayout'],
     [press('/'), 'search'],
     [press('n'), 'selectNeighbours'],
     [press('h'), 'hide'],
@@ -46,6 +47,7 @@ describe('shortcutOf', () => {
     expect(shortcutOf(press('h', { altKey: true }))).toBeNull();
     expect(shortcutOf(press('m'))).toBeNull();
     expect(shortcutOf(press('G', { shiftKey: true }))).toBeNull();
+    expect(shortcutOf(press('R', { shiftKey: true }))).toBeNull();
     expect(shortcutOf(press('F10'))).toBeNull();
     expect(shortcutOf(press('x'))).toBeNull();
   });

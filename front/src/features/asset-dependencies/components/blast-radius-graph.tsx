@@ -16,7 +16,7 @@ import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/col
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
-import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
+import { boxesOverlap, roomAround, roomBeside } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   arrowFor,
@@ -72,6 +72,8 @@ const RING_LABEL_CLEARANCE = 60;
  * all the room the layout and the fit give it.
  */
 const SEVERAL_FAILING_LABEL_MAX_PX = 160;
+/** A lone failing asset's name reserves this much in the fit: a longer name would leave no room beside the panels and shrink the whole drawing to a strip. */
+const LONE_FAILING_FIT_PX = 360;
 /** The layout is blind to the zoom, and below the zoom where names stop shrinking they take more of it than they do of the screen. */
 const NAME_ROOM_FACTOR = 1.6;
 
@@ -408,21 +410,21 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   const paintLoopMark = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, sizeScale: number): void => {
-    const radius = 6 * sizeScale;
+    const radius = 4 * sizeScale;
     const cx = x + half;
     const cy = y - half;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 3 * sizeScale, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius + 2 * sizeScale, 0, Math.PI * 2);
     ctx.fillStyle = palette.surface;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, Math.PI * 0.2, Math.PI * 1.75);
-    ctx.lineWidth = 2 * sizeScale;
+    ctx.lineWidth = 1.5 * sizeScale;
     ctx.strokeStyle = palette.loop;
     ctx.stroke();
     ctx.save();
     ctx.translate(cx + radius * Math.cos(Math.PI * 1.75), cy + radius * Math.sin(Math.PI * 1.75));
-    ctx.scale(sizeScale * 0.8, sizeScale * 0.8);
+    ctx.scale(sizeScale * 0.6, sizeScale * 0.6);
     ctx.fillStyle = palette.loop;
     paintArrowHead(ctx, { x: 4, y: 4 }, { x: Math.SQRT1_2, y: Math.SQRT1_2 }, arrowFor(LOOP_MARK_WIDTH));
     ctx.restore();
@@ -614,6 +616,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const ordered = [...view.nodes].sort((first, second) => priority(first) - priority(second));
     const obstacles: Array<Box> = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: reachOf(node), halfHeight: reachOf(node) }));
     const painted: Array<Box> = [];
+    const covered = view.covered?.() ?? [];
     for (const node of ordered) {
       const x = node.x ?? 0;
       const y = node.y ?? 0;
@@ -627,13 +630,16 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const rightward = (node.x ?? 0) >= 0;
       const edgeRoom = isCentre || view.bounds === null
         ? Number.POSITIVE_INFINITY
-        : (rightward ? view.bounds.right - x : x - view.bounds.left) - reachOf(node) - LABEL_GAP;
+        : roomBeside(x, y, textHeight / 2, rightward ? 'right' : 'left', rightward ? view.bounds.right : view.bounds.left, covered) - reachOf(node) - LABEL_GAP;
       if (edgeRoom < SHORTEST_NAME_PX / globalScale && !lifted) {
         continue;
       }
       const roomLeft = Math.max(edgeRoom, SHORTEST_NAME_PX / globalScale);
+      const centreRoom = isCentre && view.bounds !== null
+        ? roomAround(x, y + reachOf(node) + LABEL_GAP + textHeight / 2, textHeight / 2, view.bounds.left, view.bounds.right, covered)
+        : Number.POSITIVE_INFINITY;
       const name = emphasised && !cutCentre
-        ? (lifted && !isCentre ? fitLabel(ctx, node.name, roomLeft) : node.name)
+        ? (lifted && !isCentre ? fitLabel(ctx, node.name, roomLeft) : (isCentre && !lifted ? fitLabel(ctx, node.name, Math.max(centreRoom, SHORTEST_NAME_PX / globalScale)) : node.name))
         : fitLabel(ctx, node.name, Math.min(roomLeft, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale));
       const width = ctx.measureText(name).width;
       const box: Box = isCentre
@@ -681,7 +687,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   /** In graph units at the text scale, so never from `reachOf`, which grows as the zoom falls and would shrink the fit again. */
   const fitBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => {
     if (sourceById.has(node.id)) {
-      return { halfWidth: Math.max(CENTRE_HALF_SIZE, sourceBox(node.name, isMulti).halfWidth), halfHeight: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT };
+      const nameHalf = Math.min(sourceBox(node.name, isMulti).halfWidth, LONE_FAILING_FIT_PX / 2 / MIN_TEXT_SCALE);
+      return { halfWidth: Math.max(CENTRE_HALF_SIZE, nameHalf), halfHeight: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT };
     }
     return { halfWidth: HALF_SIZE + LABEL_GAP + LABEL_MAX_PX / MIN_TEXT_SCALE, halfHeight: HALF_SIZE };
   };
@@ -726,6 +733,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const partner = nameOf(loopReturn(loopPath, new Set()).partnerId);
     return t`A loop: ${partner} also needs it`;
   };
+  const loopExplanation = isRequirementCentre
+    ? t`These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together.`
+    : t`These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together.`;
   const directLabel = isRequirementCentre ? t`Covered by the requirement` : t`Direct support`;
 
   /** From the failing asset outwards, or towards the centre when the outage travels inwards. */
@@ -791,7 +801,10 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return (
       <GraphNodeCard title={name} subtitle={t`Primary asset`} look={lookOf(node)} facts={facts}>
         {hit.loopPath !== null && (
-          <span>{loopSentence(hit.loopPath)}</span>
+          <>
+            <span>{loopSentence(hit.loopPath)}</span>
+            <span className="text-default-secondary">{loopExplanation}</span>
+          </>
         )}
         {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
         {outagePath(hit)}

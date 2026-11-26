@@ -41,6 +41,8 @@ export interface ToolbarAction {
   shortcut?: GraphShortcut,
   /** A line under the label in its hint, for what the label leaves out. */
   note?: string,
+  /** A line under the label in the "More actions" menu, where a disabled action puts its reason instead. */
+  caption?: string,
   /** Set for a toggle: whether it is on. */
   pressed?: boolean,
   /** Why the action does nothing now: the button keeps its tab stop and says it in its hint. */
@@ -222,8 +224,8 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
                     endIcon={action.shortcut === undefined ? undefined : <KeyCaps keys={shortcutKeys(action.shortcut)} />}
                   >
                     {action.label}
-                    {action.disabledReason !== undefined && (
-                      <span className="block text-content-caption leading-content-caption">{action.disabledReason}</span>
+                    {(action.disabledReason ?? action.caption) !== undefined && (
+                      <span className="block text-content-caption leading-content-caption">{action.disabledReason ?? action.caption}</span>
                     )}
                   </MenuItem>
                 )

@@ -134,14 +134,19 @@ const upstreamPaths = (providersOf: ReadonlyMap<string, ReadonlyArray<string>>, 
 /**
  * The hits of `downstreamImpact`, each flagged with `loopPath` when the stopped asset relies on it
  * too: it still falls, through a loop. On a supporting asset, the primary assets it supports are the
- * sources, and one of them is never flagged.
+ * sources, and one of them is never flagged. With `threshold`, the way back is searched through the
+ * links of those strengths only, so a loop is flagged only when every link of its return path is kept.
  */
 export const flagLoops = (
   links: ReadonlyArray<PrimaryGraphLink>,
   hits: ReadonlyArray<DownstreamHit>,
   assetId: string,
   directIds?: ReadonlyArray<string>,
-): Array<FlaggedHit> => flagLoopsOn(providersIndex(links), hits, assetId, directIds);
+  threshold?: ReadonlySet<PrimaryToPrimaryLinkStrength>,
+): Array<FlaggedHit> => {
+  const returnLinks = threshold === undefined ? links : links.filter((link) => threshold.has(link.strength));
+  return flagLoopsOn(providersIndex(returnLinks), hits, assetId, directIds);
+};
 
 const flagLoopsOn = (
   providersOf: ReadonlyMap<string, ReadonlyArray<string>>,

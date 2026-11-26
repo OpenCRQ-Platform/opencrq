@@ -2,7 +2,7 @@ import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger,
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -11,7 +11,7 @@ import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
 import type { NodeMemory, NodeMove } from './column-graph-focus-utils';
 import type { CentredLayout, SourceBox } from './radial-layout-utils';
-import type { Box, Curve, Point } from './column-graph-geometry';
+import type { Box, Curve, Extent, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphSearchHandle } from './column-graph-search';
 import type { SearchCandidate } from './column-graph-search-utils';
@@ -34,13 +34,13 @@ import { paintLinkLabels } from './column-graph-link-labels';
 import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
-import { focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
-import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
+import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, nameHalfWidth, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { activeFilterCount } from './column-graph-filters-utils';
 import { ColumnGraphNotice } from './column-graph-notice';
@@ -103,7 +103,7 @@ const FREE_ALPHA_MIN = 0.002;
 const ALPHA_DECAY = 0.0228;
 const VELOCITY_DECAY = 0.35;
 /** Every force the engine ticks, force-graph's and ours, which `settle` has to tick too. */
-const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide'];
+const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide', 'cluster'];
 const FREE_CHARGE_STRENGTH = -420;
 const FREE_LINK_DISTANCE = 140;
 /** Pulls a node towards its column while the graph is arranged in columns, loose enough for a node to leave it when dragged. */
@@ -120,6 +120,10 @@ const ANCHOR_PULL = 0.2;
 const RING_CHARGE_STRENGTH = -60;
 /** A link between two columns would pull its ends level, so in columns links barely pull and the repulsion spreads a column. */
 const COLUMN_LINK_STRENGTH = 0.08;
+/** A dense drawing's column links pull harder, which lines their ends up and cuts the drawing's height. */
+const DENSE_COLUMN_LINK_STRENGTH = 0.4;
+const DENSE_COLUMN_LINK_DISTANCE = 90;
+const CLUSTER_PULL = 0.1;
 /** Links of a ring layout barely pull, or a branch would fold its children inside their ring. */
 const RING_LINK_STRENGTH = 0.05;
 /**
@@ -163,6 +167,8 @@ const ZOOM_STEP_MS = 300;
 const FOLLOW_MARGIN = 60;
 /** Graph units kept under the lowest node framed, for its name. */
 const CAPTION_ALLOWANCE = 40;
+/** Each pass lays the centres out again at the zoom the previous one was fitted at, which a wider ring lowers. */
+const CENTRE_NAME_PASSES = 3;
 const FRAMING_ZOOM_OUT = 0.6;
 /** Screen pixels per graph unit of a name's size at a zoom: a name stops shrinking past `MIN_TEXT_SCALE`. */
 const textScaleAt = (zoom: number): number => Math.max(zoom, MIN_TEXT_SCALE);
@@ -330,6 +336,7 @@ const LOOP_HINT_OFFSET = 14;
 const LOOP_HINT_MAX_WIDTH = 280;
 /** Graph units a node is taken to reach under its centre, its name included, when its caller measures no box. */
 const CAPTION_REACH = 40;
+const NO_NODES: ReadonlyArray<never> = [];
 /** Graph units an exported image keeps beside a node whose caller measures no box, for a name a painter writes beside it. */
 const EXPORT_SIDE_NAME_WIDTH = 220;
 /** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
@@ -398,6 +405,14 @@ export interface ColumnGraphReading {
   id: string,
   label: string,
   nodeIds: ReadonlyArray<string>,
+}
+
+/** What a caller tells the forces of a dense drawing about its nodes and links. */
+export interface DenseForces<N extends ColumnGraphNode, L extends ColumnGraphLink> {
+  /** Nodes with the same group are drawn towards each other. */
+  group?: (node: PlacedNode<N>) => string | undefined,
+  /** From 0 (loose) to 1 (tight), 0.5 leaving the link as the plain forces take it: a tight link pulls harder and shorter. */
+  tightness?: (link: L) => number,
 }
 
 export interface ColumnGraphNode {
@@ -476,6 +491,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   isFaded: (id: string) => boolean,
   /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
   bounds: { left: number, top: number, right: number, bottom: number } | null,
+  /** The panels laid over the canvas, in graph units, that a name must not run under: read per paint, absent where the drawing has none. */
+  covered?: () => Array<Extent>,
   /** The nodes a focus is centred on, empty out of one: a painter of names gives them the first claim. */
   centreIds: ReadonlySet<string>,
   /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
@@ -572,6 +589,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * line: the fit keeps that much room under it. Ignored for a node with a `nodeBox`.
    */
   captionDepth?: (node: PlacedNode<N>) => number,
+  /**
+   * Tunes the forces of a free layout for a drawing too dense for the plain ones: a hub pushes harder
+   * than a leaf, a node keeps clear of the next one's name and not only its own ink, and the links
+   * and the groups below shape the drawing. Ignored by a layout with rings.
+   */
+  denseForces?: DenseForces<N, L>,
   /** What a node is called, for the text that names the ends of a link; the name of its menu when left out. */
   nodeName?: (node: PlacedNode<N>) => string,
   /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
@@ -920,6 +943,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   overviewBox,
   holdsFrame,
   captionDepth,
+  denseForces,
   nodeName,
   paintNode,
   paintLink,
@@ -968,9 +992,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   if (hidden.key !== hiddenKey) {
     setHidden({ key: hiddenKey, ids: hiddenIds });
   }
-  const nodes = hiddenIds.size === 0 ? givenNodes : givenNodes.filter((node) => !hiddenIds.has(node.id));
+  const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
+  const notHidden = hiddenIds.size === 0 ? givenNodes : givenNodes.filter((node) => !hiddenIds.has(node.id));
+  const hiddenCount = givenNodes.length - notHidden.length;
+  // The stubs that unfold a level cannot be picked, hence hidden: they belong to hidden nodes and leave nothing to read once every node is.
+  const nodes = hiddenCount > 0 && !notHidden.some(isPickable) ? NO_NODES : notHidden;
   const links = hiddenIds.size === 0 ? givenLinks : givenLinks.filter((link) => !hiddenIds.has(link.source) && !hiddenIds.has(link.target));
-  const hiddenCount = hiddenIds.size === 0 ? 0 : givenNodes.length - nodes.length;
   const hiddenSuffix = hiddenCount === 0 ? '' : `|hidden:${[...hiddenIds].sort().join()}`;
   const signature = givenSignature + hiddenSuffix;
   const shapeSignature = givenShapeSignature === undefined ? undefined : givenShapeSignature + hiddenSuffix;
@@ -1108,6 +1135,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const inColumns = isFree && !hasRings && storedInColumns;
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
+  /** The nodes a re-layout let go of in this view alone: their place in the shared arrangement is still saved. */
+  const relaidIdsRef = useRef(new Set<string>());
   const [heldCount, setHeldCount] = useState(0);
   /** Bumped to lay the layered drawing out again, which pins and unpins nodes by what the reader holds. */
   const [relayoutSignal, setRelayoutSignal] = useState(0);
@@ -1156,7 +1185,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }
   const drawnPicked = keptIn(picked, new Set(nodes.map((node) => node.id)), new Set(links.map((link) => link.id)));
-  const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
   const pickedNodeIds = [...drawnPicked.nodeIds];
   const pickedSignature = pickedNodeIds.join('\n');
   const onPickRef = useRef(selection?.onPick);
@@ -1317,6 +1345,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     arrangedKeyRef.current = arrangement?.key;
+    relaidIdsRef.current = new Set();
     flushSave();
     savedRef.current = [];
     savedSignatureRef.current = null;
@@ -1338,6 +1367,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const savedIds = new Set(incoming.map((position) => position.nodeId));
     letGo(graphData.nodes, new Set([...heldIdsRef.current].filter((id) => !savedIds.has(id))));
     const pinned = pinSaved(graphData.nodes, incoming);
+    relaidIdsRef.current = new Set();
     heldIdsRef.current = pinned;
     setHeldCount(pinned.size);
     if (isFirst) {
@@ -1353,7 +1383,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (!draggable || arrangement === undefined) {
       return;
     }
-    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current);
+    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current, relaidIdsRef.current);
     savedRef.current = positions;
     savedSignatureRef.current = positionsSignature(positions);
     pendingSaveRef.current = positions;
@@ -1368,10 +1398,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * the render that registered them.
    */
   const footprint = nodeFootprint ?? nodeReach;
-  const forceSettingsRef = useRef({ isFree, inColumns, lastColumn: 0, columnGap, footprint, nodeBox });
+  const nameOf = (node: PlacedNode<N>): string => nodeName?.(node) ?? nodeMenu?.(node)?.name ?? '';
+  const forceSettingsRef = useRef({ isFree, inColumns, lastColumn: 0, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf });
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
   useEffect(() => {
-    forceSettingsRef.current = { isFree, inColumns, lastColumn, columnGap, footprint, nodeBox };
+    forceSettingsRef.current = { isFree, inColumns, lastColumn, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf };
   });
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
@@ -1444,6 +1475,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
   /** Read by the framing effect, which must not run again for every panel measure the render closes over. */
   const clearRef = useRef({ panels: panelsOver, boxOf: fitBoxFor });
+  /** Run once a focus is left: the fit the nodes glide back under cannot keep a selected name clear when the whole drawing does not fit. */
+  const followSelectionRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     clearRef.current = { panels: panelsOver, boxOf: fitBoxFor };
   });
@@ -1496,6 +1529,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return () => container.removeEventListener('wheel', zoomOnWheel);
   }, [lowestZoom]);
 
+  const isDense = denseForces !== undefined && isFree && !hasRings;
   /**
    * Runs while the engine still has cooldown ticks to burn: a `d3ReheatSimulation` would leave that
    * counter where it was and drive the engine for ever. The measured size is a dependency because the
@@ -1507,8 +1541,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined) {
       return;
     }
-    graph.d3Force('charge')?.strength(isFree ? (hasRings ? RING_CHARGE_STRENGTH : FREE_CHARGE_STRENGTH) : CHARGE_STRENGTH);
-    graph.d3Force('link')?.distance(isFree ? FREE_LINK_DISTANCE : LINK_DISTANCE);
     const endId = (end: string | PlacedNode<N>): string => (typeof end === 'string' ? end : end.id);
     const degree = new Map<string, number>();
     for (const link of graphData.links) {
@@ -1516,10 +1548,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         degree.set(id, (degree.get(id) ?? 0) + 1);
       }
     }
+    const averageDegree = degree.size === 0 ? 0 : [...degree.values()].reduce((total, value) => total + value, 0) / degree.size;
+    const freeCharge = isDense
+      ? (node: PlacedNode<N>): number => degreeCharge(FREE_CHARGE_STRENGTH, degree.get(node.id) ?? 0, averageDegree)
+      : FREE_CHARGE_STRENGTH;
+    graph.d3Force('charge')?.strength(isFree ? (hasRings ? RING_CHARGE_STRENGTH : freeCharge) : CHARGE_STRENGTH);
+    const tieOf = (link: PlacedLink<N, L>): { pull: number, slack: number } =>
+      linkTie(isDense ? forceSettingsRef.current.dense?.tightness?.(link.link) ?? 0.5 : 0.5);
+    const freeDistance = isDense && inColumns ? DENSE_COLUMN_LINK_DISTANCE : FREE_LINK_DISTANCE;
+    graph.d3Force('link')?.distance(isFree ? (link: PlacedLink<N, L>) => freeDistance * tieOf(link).slack : LINK_DISTANCE);
     // d3's own default, which a constant set for another reading would otherwise keep.
     const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
-    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : isFree && inColumns ? COLUMN_LINK_STRENGTH : linkStrength);
-  }, [graphData, size, isFree, hasRings, inColumns, awaitingArrangement]);
+    const columnStrength = isDense ? DENSE_COLUMN_LINK_STRENGTH : COLUMN_LINK_STRENGTH;
+    const freeStrength = (link: PlacedLink<N, L>): number => (inColumns ? columnStrength : linkStrength(link)) * tieOf(link).pull;
+    graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : (isFree ? freeStrength : linkStrength));
+  }, [graphData, size, isFree, hasRings, inColumns, awaitingArrangement, isDense]);
 
   /**
    * Each node's column is pinned and its height left to the forces, whose defaults spread a column by
@@ -1710,19 +1753,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * those nodes back to the forces.
    */
   const layeredRef = useRef<LayeredLayout | null>(null);
-  const wasLayeredRef = useRef(isLayered);
   useEffect(() => {
-    const wasLayered = wasLayeredRef.current;
-    wasLayeredRef.current = isLayered;
-    const free = new Set(graphData.nodes.filter((node) => !heldIdsRef.current.has(node.id)).map((node) => node.id));
     if (!isLayered) {
       layeredRef.current = null;
-      if (wasLayered) {
-        letGo(graphData.nodes, free);
-        graphRef.current?.d3ReheatSimulation();
-      }
       return;
     }
+    const free = unheldIds(graphData.nodes, heldIdsRef.current);
     const laid = layOutInLayers(graphData.nodes, graphData.links, halfHeightBy(measuresRef.current), measuresRef.current.columnGap);
     layeredRef.current = laid;
     const slides = graphData.nodes.flatMap((node) => {
@@ -1746,6 +1782,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     step(started);
     return () => cancelAnimationFrame(frame);
   }, [isLayered, graphData, relayoutSignal, incomingSignature]);
+
+  const wasLayeredRef = useRef(isLayered);
+  useEffect(() => {
+    const wasLayered = wasLayeredRef.current;
+    wasLayeredRef.current = isLayered;
+    if (!wasLayered || isLayered) {
+      return;
+    }
+    letGo(graphData.nodes, unheldIds(graphData.nodes, heldIdsRef.current));
+    if (isFree) {
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
+    } else {
+      graphRef.current?.d3ReheatSimulation();
+    }
+  });
 
   useEffect(() => {
     const graph = graphRef.current;
@@ -1895,9 +1946,24 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return [node.id, { halfWidth: box?.halfWidth ?? reach + CAPTION_REACH, above: box === undefined ? reach : box.halfHeight, below: box?.halfHeight ?? reach + CAPTION_REACH }];
     }));
     const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
-    const laid = layOutAroundCentres(drawn.map((node) => node.id), linkEnds, ids, { ...focusSpacing(drawn.map(nodeReach)), boxes });
+    const spacing = focusSpacing(drawn.map(nodeReach));
+    const layOutWith = (zoom: number | null): ReturnType<typeof layOutAroundCentres> => layOutAroundCentres(
+      drawn.map((node) => node.id),
+      linkEnds,
+      ids,
+      { ...spacing, boxes: zoom === null ? boxes : new Map([...boxes].map(([id, box]): [string, SourceBox] => [id, { ...box, halfWidth: Math.max(box.halfWidth, centreNameHalfWidth(zoom)) }])) },
+    );
+    let laid = layOutWith(null);
     if (laid.centreIds.length === 0) {
       return false;
+    }
+    // Names keep their size on screen, so how much of the drawing they take depends on the zoom the drawing ends up fitted at.
+    for (let pass = 0; pass < CENTRE_NAME_PASSES && laid.centreIds.length > 1; pass += 1) {
+      const zoom = frameRef.current(new Map([...laid.placements].map(([id, placement]): [string, Point] => [id, { x: placement.x, y: placement.y }])))?.zoom;
+      if (zoom === undefined) {
+        break;
+      }
+      laid = layOutWith(zoom);
     }
     const kept = focusMemoryRef.current?.data === graphData ? focusMemoryRef.current : null;
     focusMemoryRef.current = kept ?? { data: graphData, layoutName: layout, inColumns, memory: rememberNodes(drawn) };
@@ -1941,7 +2007,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       at.set(node.id, to);
       return [{ node, from: { x: node.x ?? to.x, y: node.y ?? to.y }, to }];
     });
-    glideNodes(moves, at, () => recallNodes(graphData.nodes, remembered.memory));
+    glideNodes(moves, at, () => {
+      recallNodes(graphData.nodes, remembered.memory);
+      followSelectionRef.current();
+    });
   };
 
   /** The nodes a focus is asked for: the selection in the order it was picked, else the node the caller shows. */
@@ -1997,7 +2066,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const arrangementKey = arrangement?.key;
   // The node set and a fit request are part of the drawing: a layer toggled on keeps the same keys but hands the view a new drawing to check.
-  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}:${fitSignal}`;
+  // A canvas resized is one too, unless it holds its frame: the panels reflow after the resize's own frame, which fits a stale room.
+  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}:${fitSignal}:${holdsFrame === true ? '' : `${size.width}x${size.height}`}`;
   const checkedDrawingRef = useRef<string | undefined>(undefined);
   const frameUnseenRef = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -2030,6 +2100,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         frameUnseenRef.current();
         return;
       }
+      // The nodes may still be moving when the first frame is fitted, which a slow frame rate leaves on their earlier places.
+      const graph = graphRef.current;
+      const tracked = zoomedByHandRef.current || framingStoppedRef.current || focusMoveRef.current !== null || glideRef.current.frame !== 0 ? null : frameRef.current();
+      if (graph !== undefined && tracked !== null) {
+        applyFrame(graph, tracked, 0);
+      }
       frame = requestAnimationFrame(watch);
     };
     frame = requestAnimationFrame(watch);
@@ -2061,14 +2137,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   });
 
   /**
-   * A programmatic fit ends a zoom too, so only a view the reader made is kept. force-graph reports
-   * the graph point at the centre of the canvas as `x` and `y`, in place of the translation.
+   * A programmatic fit ends a zoom too, so only a view the reader made is kept: the follow of a selection
+   * raises `zoomedByHandRef` alone, and its view would reopen the graph on a corner of the drawing.
+   * force-graph reports the graph point at the centre of the canvas as `x` and `y`, in place of the translation.
    */
   const keepView = (view: { k: number, x: number, y: number }): void => {
     if (viewKey === undefined) {
       return;
     }
-    writeKeptView(viewKey, zoomedByHandRef.current
+    writeKeptView(viewKey, viewByHandRef.current
       ? { zoom: view.k, centre: { x: view.x, y: view.y }, nodes: nodeSetDigest(graphData.nodes.map((node) => node.id)) }
       : undefined);
   };
@@ -2077,7 +2154,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * The view follows the node of a selection whose name does not stand whole in the room the panels
    * leave: one chosen from outside the canvas, panned out of view, or a click at the edge.
    */
-  useEffect(() => {
+  const followSelection = (): void => {
     const graph = graphRef.current;
     const container = containerRef.current;
     const node = graphData.nodes.find((candidate) => candidate.id === followedNodeId);
@@ -2095,6 +2172,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       restoredViewRef.current = undefined;
       graph.centerAt(target?.x ?? node.x ?? 0, target?.y ?? node.y ?? 0, zoomMs);
     }
+  };
+  useEffect(() => {
+    followSelectionRef.current = followSelection;
+  });
+  useEffect(() => {
+    followSelectionRef.current();
   }, [followedNodeId, graphData, zoomMs, isRevealed]);
 
   const currentLinks = new Map(links.map((link) => [link.id, link]));
@@ -2371,6 +2454,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
   };
 
+  const coveredBounds = (): Array<Extent> => {
+    const container = containerRef.current;
+    if (container === null || graphRef.current === undefined) {
+      return [];
+    }
+    return panelsOver(container).map((panel) => {
+      const topLeft = screenToGraph(panel.left, panel.top);
+      const bottomRight = screenToGraph(panel.right, panel.bottom);
+      return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
+    });
+  };
+
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
     paintFocusCentres(ctx, globalScale);
@@ -2384,6 +2479,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
         bounds: canvasBounds(),
+        covered: coveredBounds,
         centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
@@ -2510,12 +2606,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? (settings().inColumns ? { y: 0 } : { x: 0 })
       : null), GRAVITY_X));
     instance.d3Force('gravityY', homeForce<PlacedNode<N>>((node) => (settings().isFree && !settings().inColumns && node.ringRadius === undefined ? { y: 0 } : null), GRAVITY_Y));
+    instance.d3Force('cluster', clusterForce<PlacedNode<N>>(
+      (node) => (settings().isFree && node.ringRadius === undefined ? settings().dense?.group?.(node) : undefined),
+      CLUSTER_PULL,
+      () => settings().inColumns,
+    ));
     instance.d3Force('collide', collideForce<PlacedNode<N>>((node): Footprint => {
-      const { isFree: free, columnGap: gap, footprint: reach, nodeBox: boxOf } = settings();
+      const { isFree: free, columnGap: gap, footprint: reach, nodeBox: boxOf, dense, captionDepth: depthOf, nameOf: nameFor } = settings();
       if (!free) {
         return { radius: 0 };
       }
       const box = boxOf?.(node);
+      if (box === undefined && dense !== undefined && node.ringRadius === undefined) {
+        return nameFootprint(reach(node), depthOf?.(node) ?? CAPTION_REACH, nameHalfWidth(nameFor(node)), BOX_MARGIN);
+      }
       return box === undefined
         ? { radius: Math.max(reach(node) + COLLIDE_ALLOWANCE, gap / 2) }
         : { halfWidth: box.halfWidth + BOX_MARGIN, halfHeight: Math.max(box.halfHeight + BOX_MARGIN, gap / 2) };
@@ -2525,6 +2629,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const releaseHeld = (): void => {
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
+    relaidIdsRef.current = new Set();
     setHeldCount(0);
     if (isLayered) {
       setRelayoutSignal((signal) => signal + 1);
@@ -2546,6 +2651,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       setResetPending(true);
     } else {
       releaseHeld();
+    }
+  };
+
+  /**
+   * Lets go of every pin of this drawing and lays the nodes out again by the forces, then fits the view
+   * once they rest. Local to this view: the shared arrangement is neither read nor cleared.
+   */
+  const relayout = (): void => {
+    letGo(graphData.nodes, heldIdsRef.current);
+    relaidIdsRef.current = new Set([...relaidIdsRef.current, ...heldIdsRef.current]);
+    heldIdsRef.current = new Set();
+    setHeldCount(0);
+    zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
+    restoredViewRef.current = undefined;
+    if (isLayered) {
+      setRelayoutSignal((signal) => signal + 1);
+    } else {
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
     }
   };
 
@@ -2720,7 +2844,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** On the canvas itself, whose own cursor rule an ancestor's would not override. */
   const pointAt = (event: PointerEvent<HTMLDivElement>): void => {
     const press = pressRef.current;
-    if (press !== null && event.buttons !== 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PAN_THRESHOLD_PX) {
+    if (tool === null && press !== null && event.buttons !== 0 && Math.hypot(event.clientX - press.x, event.clientY - press.y) > PAN_THRESHOLD_PX) {
       viewByHandRef.current = true;
     }
     const container = containerRef.current;
@@ -2864,6 +2988,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (node === undefined) {
       return;
     }
+    relaidIdsRef.current.delete(nodeId);
     if (pinned) {
       letGo([node], new Set([nodeId]));
       heldIdsRef.current = new Set([...heldIdsRef.current].filter((id) => id !== nodeId));
@@ -3167,12 +3292,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ?? graphData.nodes.find((node) => isElement(callerSelection, 'node', node.id)),
   );
 
-  const nameOfNode = (node: PlacedNode<N>): string => nodeName?.(node) ?? nodeMenu?.(node)?.name ?? '';
-
   /** Every node the search reads, the hidden ones and those a filter fades included, so it can say where a match is. */
   const searchCandidates = (): Array<SearchCandidate> => givenNodes.map((node) => ({
     id: node.id,
-    name: nameOfNode(node),
+    name: nameOf(node),
     typeLabel: typeOf(node)?.label ?? '',
     state: hiddenIds.has(node.id) ? 'hidden' : (isFaded(node.id) ? 'faded' : 'drawn'),
   }));
@@ -3296,6 +3419,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return true;
       case 'locate':
         return locate();
+      case 'relayout':
+        if (draggable && focused === null) {
+          relayout();
+        }
+        return draggable && focused === null;
       case 'focus':
         return toggleFocus();
       case 'search':
@@ -3327,7 +3455,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return hasLegend && !legendFoldedByPanel;
       case 'escape':
         if (tool !== null) {
-          setTool(null);
+          if (selection !== undefined && focusMemoryRef.current === null && (hasPicked || callerSelection !== null)) {
+            pick(EMPTY_SELECTION);
+          } else {
+            setTool(null);
+          }
           return true;
         }
         if (focusMemoryRef.current !== null) {
@@ -3411,6 +3543,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     'escape',
     ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
+    ...(draggable ? ['relayout' as const] : []),
     ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden'] as const),
   ]);
 
@@ -3522,7 +3655,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         continue;
       }
       ctx.font = canvasFont('600', LABEL_TEXT * unit);
-      const name = fitLabel(ctx, nameOfNode(node), MAX_LABEL_WIDTH * 1.5 * unit);
+      const name = fitLabel(ctx, nameOf(node), MAX_LABEL_WIDTH * 1.5 * unit);
       const textHeight = LABEL_TEXT * unit;
       const textWidth = ctx.measureText(name).width;
       const y = node.y + reach + HALO_GAP + textHeight;
@@ -3803,6 +3936,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
       : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' }))
     : (arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement`);
+  const relayoutNote = arrangement === undefined ? t`The pinned nodes are released` : t`The shared arrangement is kept`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
@@ -3900,6 +4034,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       disabledReason: focused === null && focusCandidates().length === 0 ? t`Select a node first` : undefined,
       onSelect: toggleFocus,
     },
+    ...(draggable
+      ? [{
+        id: 'relayout',
+        group: 'layout' as const,
+        priority: 64,
+        label: t`Re-layout this view`,
+        note: relayoutNote,
+        caption: relayoutNote,
+        shortcut: 'relayout' as const,
+        icon: <Orbit className="size-4" aria-hidden />,
+        disabledReason: focused !== null ? t`Leave the centred view first` : undefined,
+        onSelect: relayout,
+      }]
+      : []),
     ...(draggable
       ? [{
         id: 'release',
@@ -4039,7 +4187,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ? []
     : focused.centreIds.map((id) => {
       const centre = graphData.nodes.find((node) => node.id === id);
-      return centre === undefined ? id : nameOfNode(centre);
+      return centre === undefined ? id : nameOf(centre);
     });
   const centreText = focusChipText(centreNames);
   const centreCount = centreNames.length;
@@ -4062,8 +4210,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? null
       : emptyKindOf({
         givenCount: givenNodes.length,
-        // The stubs that unfold a level cannot be picked, hence hidden: they leave nothing to read once every node is.
-        drawnCount: hiddenCount > 0 ? nodes.filter(isPickable).length : nodes.length,
+        drawnCount: nodes.length,
         fadedCount,
         activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections),
       }))
@@ -4183,6 +4330,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                   return;
                 }
                 heldIdsRef.current = new Set([...heldIdsRef.current, node.id, ...moved]);
+                relaidIdsRef.current = new Set([...relaidIdsRef.current].filter((id) => !heldIdsRef.current.has(id)));
                 setHeldCount(heldIdsRef.current.size);
                 saveArrangement();
               }}

@@ -1114,9 +1114,6 @@ msgstr "{loopCount, plural, one {Loop: # of these assets depends on an asset its
 msgid "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
 msgstr "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
 
-msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
-msgstr "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
-
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
 msgstr "{low} employees or more"
@@ -1413,9 +1410,6 @@ msgstr "{ownThreats, plural, one {Its # threat is removed from this tenant, and 
 #. js-lingui-explicit-id
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
-
-msgid "{partner} also needs it"
-msgstr "{partner} also needs it"
 
 msgid "{peakPct}% seasonal peak"
 msgstr "{peakPct}% seasonal peak"
@@ -2882,6 +2876,9 @@ msgstr "An error occurred while reading the dependencies between the primary ass
 
 msgid "An error occurred while reading the primary assets and the broken requirements. Please try again."
 msgstr "An error occurred while reading the primary assets and the broken requirements. Please try again."
+
+msgid "An error occurred while reading the primary assets and the dependencies between them. Please try again."
+msgstr "An error occurred while reading the primary assets and the dependencies between them. Please try again."
 
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
@@ -6406,6 +6403,9 @@ msgstr "Failed to load targeted supporting assets"
 
 msgid "Failed to load the access relations"
 msgstr "Failed to load the access relations"
+
+msgid "Failed to load the blast radius"
+msgstr "Failed to load the blast radius"
 
 msgid "Failed to load the CVEs"
 msgstr "Failed to load the CVEs"
@@ -11359,6 +11359,12 @@ msgstr "Raw"
 msgid "Re-attached to its sources."
 msgstr "Re-attached to its sources."
 
+msgid "Re-layout this view"
+msgstr "Re-layout this view"
+
+msgid "Re-layout this view, which lets go of the pinned nodes"
+msgstr "Re-layout this view, which lets go of the pinned nodes"
+
 msgid "Re-simulate scenarios"
 msgstr "Re-simulate scenarios"
 
@@ -14514,6 +14520,9 @@ msgstr "the period's posture changes"
 msgid "The person this identity belongs to."
 msgstr "The person this identity belongs to."
 
+msgid "The pinned nodes are released"
+msgstr "The pinned nodes are released"
+
 msgid "The posture history could not be loaded."
 msgstr "The posture history could not be loaded."
 
@@ -14727,6 +14736,9 @@ msgstr "The share of the simulated years holding at least one loss event, read f
 
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
+
+msgid "The shared arrangement is kept"
+msgstr "The shared arrangement is kept"
 
 msgid "The shares are counted between the threats that weigh on the scenario. No intelligence knows every group there is: a technique at 100% is played by every threat the catalogue could name, not by the whole threat."
 msgstr "The shares are counted between the threats that weigh on the scenario. No intelligence knows every group there is: a technique at 100% is played by every threat the catalogue could name, not by the whole threat."
