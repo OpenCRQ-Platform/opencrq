@@ -10530,6 +10530,9 @@ msgstr "Autre actif de code"
 msgid "Other controls"
 msgstr "Autres contrôles"
 
+msgid "Other failing assets"
+msgstr "Autres actifs en panne"
+
 msgid "Other findings"
 msgstr "Autres findings"
 
@@ -13081,9 +13084,6 @@ msgstr "Afficher toutes les catégories"
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
 
-msgid "Show all the failing assets"
-msgstr "Afficher tous les actifs en panne"
-
 msgid "Show each {label} again"
 msgstr "Réafficher chaque {label}"
 
@@ -13125,6 +13125,9 @@ msgstr "Voir le lien avec {name} dans le graphe"
 
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Afficher la courbe de dépassement des pertes de {name}"
+
+msgid "Show the other failing assets"
+msgstr "Afficher les autres actifs en panne"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Afficher les actifs primaires atteints par chaque lien le plus faible"

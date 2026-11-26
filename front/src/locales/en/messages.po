@@ -10530,6 +10530,9 @@ msgstr "Other code asset"
 msgid "Other controls"
 msgstr "Other controls"
 
+msgid "Other failing assets"
+msgstr "Other failing assets"
+
 msgid "Other findings"
 msgstr "Other findings"
 
@@ -13081,9 +13084,6 @@ msgstr "Show all categories"
 msgid "Show all techniques"
 msgstr "Show all techniques"
 
-msgid "Show all the failing assets"
-msgstr "Show all the failing assets"
-
 msgid "Show each {label} again"
 msgstr "Show each {label} again"
 
@@ -13125,6 +13125,9 @@ msgstr "Show the link with {name} in the graph"
 
 msgid "Show the loss exceedance curve of {name}"
 msgstr "Show the loss exceedance curve of {name}"
+
+msgid "Show the other failing assets"
+msgstr "Show the other failing assets"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
