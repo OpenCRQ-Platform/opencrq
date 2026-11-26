@@ -14,7 +14,7 @@ import type { RadialLayout, SourceBox } from '../../../components/shared/radial-
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
-import { freestAngle } from '../../../components/shared/radial-layout-utils';
+import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
 import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -290,7 +290,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   ].join('|');
   const ringLabels = layout.radii.map((_, ring) => plural(ring, { one: '# link', other: '# links' }));
   const placedPoints = [...layout.placements.values()];
-  const ringLabelAngles = layout.radii.map((radius) => freestAngle(radius, placedPoints, RING_LABEL_CANDIDATES, RING_LABEL_CLEARANCE));
+  const ringLabelAngles = layout.radii.map((radius) => freestAngle(radius, placedPoints, RING_LABEL_CANDIDATES, RING_LABEL_CLEARANCE, boundsOf(placedPoints)));
 
   /** The zoom the last frame was painted at, which the hit test reads for nodes drawn larger than their graph size. */
   const scaleRef = useRef(1);

@@ -74,7 +74,7 @@ import {
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
 import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
-import { freestAngle, layOutAroundCentres } from './radial-layout-utils';
+import { boundsOf, freestAngle, layOutAroundCentres } from './radial-layout-utils';
 import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
 /** Along the chain, so it has to clear a label of its own width rather than a node's diameter. */
@@ -1824,6 +1824,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     focusMemoryRef.current = kept ?? { data: graphData, layoutName: layout, inColumns, memory: rememberNodes(drawn) };
     const at = new Map([...laid.placements].map(([id, placement]): [string, Point] => [id, { x: placement.x, y: placement.y }]));
     const points = [...at.values()];
+    // The nodes no link reaches ring the drawing, and a label among them would be outside it.
+    const reachedBounds = boundsOf([...laid.placements].filter(([, placement]) => placement.ring < laid.radii.length).map(([, placement]) => placement));
     const moves = drawn.flatMap((node): Array<NodeMove> => {
       const to = at.get(node.id);
       return to === undefined ? [] : [{ node, from: { x: node.x ?? to.x, y: node.y ?? to.y }, to }];
@@ -1833,7 +1835,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       centreIds: laid.centreIds,
       layout: laid,
       fadedIds: focusFadedIds(laid.unreachableIds, linkEnds),
-      labelAngles: laid.radii.map((radius) => freestAngle(radius, points, FOCUS_LABEL_CANDIDATES, FOCUS_LABEL_CLEARANCE)),
+      labelAngles: laid.radii.map((radius) => freestAngle(radius, points, FOCUS_LABEL_CANDIDATES, FOCUS_LABEL_CLEARANCE, reachedBounds)),
       data: graphData,
       layoutName: layout,
       inColumns,

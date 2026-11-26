@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freestAngle, layOutAroundCentres, namesRingRadius, radialRings, radialSpacing, SOURCE_ASPECT, sourceRingRadius } from './radial-layout-utils';
+import { boundsOf, freestAngle, layOutAroundCentres, namesRingRadius, radialRings, radialSpacing, SOURCE_ASPECT, sourceRingRadius } from './radial-layout-utils';
 
 const BOX = { halfWidth: 100, above: 20, below: 40 };
 const SPACING = { ringGap: 100, minArc: 50 };
@@ -62,6 +62,26 @@ describe('freestAngle', () => {
 
   it('falls back on the point furthest from every node when none is clear', () => {
     expect(freestAngle(100, [{ x: 0, y: -100 }, { x: 100, y: 0 }, { x: -100, y: 0 }], 4, 500)).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe('boundsOf', () => {
+  it('is the rectangle holding every point, and nothing for none', () => {
+    expect(boundsOf([{ x: -3, y: 4 }, { x: 5, y: -2 }])).toEqual({ minX: -3, maxX: 5, minY: -2, maxY: 4 });
+    expect(boundsOf([])).toBeNull();
+  });
+});
+
+describe('freestAngle within a drawing', () => {
+  it('skips a point of the circle outside the drawing, though it is clear', () => {
+    const drawing = { minX: -50, maxX: 50, minY: -20, maxY: 200 };
+
+    expect(freestAngle(100, [], 4, 50)).toBeCloseTo(-Math.PI / 2);
+    expect(freestAngle(100, [], 4, 50, drawing)).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('falls back on the whole circle when none of it is inside', () => {
+    expect(freestAngle(100, [], 4, 50, { minX: 0, maxX: 1, minY: 0, maxY: 1 })).toBeCloseTo(-Math.PI / 2);
   });
 });
 

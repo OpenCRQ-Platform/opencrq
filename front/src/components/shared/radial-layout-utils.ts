@@ -161,14 +161,48 @@ export const radialRings = (
   return { placements, radii };
 };
 
+export interface PointBounds {
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+}
+
+/** The smallest rectangle holding every point, or `null` for none. */
+export const boundsOf = (points: ReadonlyArray<{ x: number, y: number }>): PointBounds | null =>
+  points.length === 0
+    ? null
+    : {
+      minX: Math.min(...points.map((point) => point.x)),
+      maxX: Math.max(...points.map((point) => point.x)),
+      minY: Math.min(...points.map((point) => point.y)),
+      maxY: Math.max(...points.map((point) => point.y)),
+    };
+
 /**
  * The angle, among `candidates` spread clockwise from the top, of the first point of the circle of
- * `radius` at least `clearance` from every point, or of the one furthest from them when none is.
+ * `radius` at least `clearance` from every point, or of the one furthest from them when none is. With
+ * `within`, only a point inside it is a candidate, so a label never lands outside the drawing; when
+ * no point of the circle is inside, every point is.
  */
-export const freestAngle = (radius: number, points: ReadonlyArray<{ x: number, y: number }>, candidates: number, clearance: number): number => {
+export const freestAngle = (
+  radius: number,
+  points: ReadonlyArray<{ x: number, y: number }>,
+  candidates: number,
+  clearance: number,
+  within?: PointBounds | null,
+): number => {
+  const angleAt = (index: number): number => -Math.PI / 2 + (index * Math.PI * 2) / candidates;
+  const isInside = (angle: number): boolean => {
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    return within === undefined || within === null || (x >= within.minX && x <= within.maxX && y >= within.minY && y <= within.maxY);
+  };
+  const indices = Array.from({ length: candidates }, (_, index) => index);
+  const inside = indices.filter((index) => isInside(angleAt(index)));
   let best = { angle: -Math.PI / 2, room: -1 };
-  for (let index = 0; index < candidates; index += 1) {
-    const angle = -Math.PI / 2 + (index * Math.PI * 2) / candidates;
+  for (const index of inside.length > 0 ? inside : indices) {
+    const angle = angleAt(index);
     const x = Math.cos(angle) * radius;
     const y = Math.sin(angle) * radius;
     const room = Math.min(Number.POSITIVE_INFINITY, ...points.map((point) => Math.hypot(point.x - x, point.y - y)));
