@@ -625,13 +625,16 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const textHeight = LABEL_TEXT * unit;
       const cutCentre = isCentre && isMulti && !lifted;
       const rightward = (node.x ?? 0) >= 0;
-      const edgeRoom = emphasised || view.bounds === null
+      const edgeRoom = isCentre || view.bounds === null
         ? Number.POSITIVE_INFINITY
         : (rightward ? view.bounds.right - x : x - view.bounds.left) - reachOf(node) - LABEL_GAP;
-      if (edgeRoom < SHORTEST_NAME_PX / globalScale) {
+      if (edgeRoom < SHORTEST_NAME_PX / globalScale && !lifted) {
         continue;
       }
-      const name = emphasised && !cutCentre ? node.name : fitLabel(ctx, node.name, Math.min(edgeRoom, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale));
+      const roomLeft = Math.max(edgeRoom, SHORTEST_NAME_PX / globalScale);
+      const name = emphasised && !cutCentre
+        ? (lifted && !isCentre ? fitLabel(ctx, node.name, roomLeft) : node.name)
+        : fitLabel(ctx, node.name, Math.min(roomLeft, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale));
       const width = ctx.measureText(name).width;
       const box: Box = isCentre
         ? { x, y: y + reachOf(node) + LABEL_GAP + textHeight / 2, halfWidth: width / 2, halfHeight: textHeight / 2 }

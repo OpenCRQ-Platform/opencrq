@@ -40,7 +40,7 @@ import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { ARROW_LENGTH, fadedAlpha, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { activeFilterCount } from './column-graph-filters-utils';
 import { ColumnGraphNotice } from './column-graph-notice';
@@ -1411,17 +1411,22 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const frameRef = useRef<(at?: ReadonlyMap<string, Point>) => Frame | null>(() => null);
   /** The lanes the loops of a layered drawing run along, which a fit keeps whole with their tags. */
   const loopBoxesRef = useRef<() => Array<FitBox>>(() => []);
+  /** The node whose name is lifted over the others, which a fit keeps whole as it keeps the rest of the drawing. */
+  const emphasisedId = callerSelection?.kind === 'node' ? callerSelection.id : null;
   /** What covers the canvas: the panels the page lays over it and the insets. */
   const panelsOver = (container: HTMLElement): Array<ScreenRect> => [
     ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
   /** The box a node takes in a fit, its name included, with the node at `at` where it is given. */
-  const fitBoxFor = (node: PlacedNode<N>, at?: Point, overview = false): FitBox => {
+  const fitBoxFor = (node: PlacedNode<N>, at?: Point, mode: 'whole' | 'frame' | 'follow' = 'frame'): FitBox => {
     const { x, y } = at ?? { x: node.x ?? 0, y: node.y ?? 0 };
-    const own = (overview ? overviewBox ?? fitBox : fitBox) ?? nodeBox;
+    // `fitBox` reserves the room names are drawn in on one side only, which a click's follow need not.
+    const own = mode === 'whole' ? overviewBox ?? fitBox ?? nodeBox : (mode === 'follow' ? nodeBox : fitBox ?? nodeBox);
     // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-    return fitBoxOf({ x, y }, nodeReach(node), own?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    const box = fitBoxOf({ x, y }, nodeReach(node), own?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    // A node framed on its own is the one selected, whose name is lifted and takes a pill.
+    return mode === 'whole' ? box : { ...box, halfWidth: box.halfWidth * EMPHASISED_NAME_WIDTH_FACTOR + NAME_PILL_ALLOWANCE };
   };
   /**
    * The closest view on `node` and its name that stays whole in the room the panels leave: at the zoom
@@ -1449,7 +1454,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = [...graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), true)), ...loopBoxesRef.current()];
+      const boxes = [...graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), node.id === emphasisedId ? 'frame' : 'whole')), ...loopBoxesRef.current()];
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -2069,8 +2074,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /**
-   * A selection can come from outside the canvas and land on a node the reader panned out of view:
-   * the view then follows it, and only then, so a click on the canvas never moves it.
+   * The view follows the node of a selection whose name does not stand whole in the room the panels
+   * leave: one chosen from outside the canvas, panned out of view, or a click at the edge.
    */
   useEffect(() => {
     const graph = graphRef.current;
@@ -2079,15 +2084,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || container === null || node === undefined || !isRevealed) {
       return;
     }
-    const x = node.x ?? 0;
-    const y = node.y ?? 0;
-    const onScreen = graph.graph2ScreenCoords(x, y);
-    const inView = onScreen.x >= FOLLOW_MARGIN && onScreen.x <= container.clientWidth - FOLLOW_MARGIN
-      && onScreen.y >= FOLLOW_MARGIN && onScreen.y <= container.clientHeight - FOLLOW_MARGIN;
-    if (!inView) {
+    const measured = { width: container.clientWidth, height: container.clientHeight };
+    const panels = clearRef.current.panels(container);
+    const box = clearRef.current.boxOf(node, undefined, 'follow');
+    const current = { zoom: graph.zoom(), ...graph.centerAt() };
+    const options = { padding: FOLLOW_MARGIN, minZoom: current.zoom, maxZoom: current.zoom, boxScale: textScaleAt };
+    if (!boxesClearAt([box], current, measured, panels, options)) {
+      const target = frameBoxes([box], measured, panels, options);
       zoomedByHandRef.current = true;
       restoredViewRef.current = undefined;
-      graph.centerAt(x, y, zoomMs);
+      graph.centerAt(target?.x ?? node.x ?? 0, target?.y ?? node.y ?? 0, zoomMs);
     }
   }, [followedNodeId, graphData, zoomMs, isRevealed]);
 
