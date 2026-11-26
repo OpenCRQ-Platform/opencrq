@@ -23,11 +23,13 @@ import type { GraphImageCaption } from './graph-image-export';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
+import type { KeptGraphState } from './column-graph-kept-state';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { focusChipNames, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
@@ -606,6 +608,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * draw what falls if they fail. Left out, the chip offers nothing but leaving.
    */
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  /**
+   * Names this graph for a return to it: the nodes it was centred on and the ones picked when it
+   * unmounts are put back when a graph with the same key mounts again.
+   */
+  keepsStateAs?: string,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -858,6 +865,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   accessibleItems,
   imageCaption,
   onFocusBlastRadius,
+  keepsStateAs,
   selection,
   linkDrawing,
   holdPlacesSignal,
@@ -1021,7 +1029,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   });
 
   const callerSelection = selection?.current ?? null;
-  const [picked, setPicked] = useState<GraphSelection>(() => selectionOf(callerSelection));
+  const [keptOnReturn] = useState(() => peekGraphState(keepsStateAs));
+  const [picked, setPicked] = useState<GraphSelection>(() => (
+    keptOnReturn !== undefined && keptOnReturn.pickedNodeIds.length > 0
+      ? { nodeIds: new Set(keptOnReturn.pickedNodeIds), linkIds: new Set() }
+      : selectionOf(callerSelection)
+  ));
   const [tool, setTool] = useState<SelectionTool | null>(null);
   /** The selection a reading made: the rest of the drawing stays faded for as long as it is the one in force. */
   const [fadingSelection, setFadingSelection] = useState<GraphSelection | null>(null);
@@ -1805,6 +1818,32 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const picks = [...drawnPicked.nodeIds];
     return picks.length > 0 || callerSelection?.kind !== 'node' ? picks : [callerSelection.id];
   };
+
+  const keptNowRef = useRef<KeptGraphState>({ centreIds: [], pickedNodeIds: [] });
+  const startFocusRef = useRef(startFocus);
+  const centresToRestoreRef = useRef<ReadonlyArray<string>>(keptOnReturn?.centreIds ?? []);
+  useEffect(() => {
+    startFocusRef.current = startFocus;
+    keptNowRef.current = { centreIds: focused?.centreIds ?? [], pickedNodeIds: [...drawnPicked.nodeIds] };
+  });
+  useEffect(() => {
+    if (keepsStateAs === undefined) {
+      return undefined;
+    }
+    forgetGraphState(keepsStateAs);
+    return () => keepGraphState(keepsStateAs, keptNowRef.current);
+  }, [keepsStateAs]);
+  useEffect(() => {
+    const centres = centresToRestoreRef.current;
+    if (centres.length === 0 || !isRevealed) {
+      return;
+    }
+    const drawnCentres = centres.filter((id) => graphData.nodes.some((node) => node.id === id));
+    centresToRestoreRef.current = [];
+    if (drawnCentres.length > 0) {
+      startFocusRef.current(drawnCentres);
+    }
+  }, [isRevealed, graphData]);
 
   const toggleFocus = (): boolean => {
     if (focusMemoryRef.current !== null) {

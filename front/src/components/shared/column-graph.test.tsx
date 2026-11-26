@@ -3,6 +3,7 @@ import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { cloneElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface DrawnNode {
@@ -1523,5 +1524,33 @@ describe('ColumnGraph focus', () => {
     fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
 
     expect(onFocusBlastRadius).toHaveBeenCalledWith(['left', 'right']);
+  });
+
+  it('centres on the same nodes again when a graph with the same key is mounted after one that was left centred', async () => {
+    const kept = cloneElement(focusGraph(), { keepsStateAs: 'return-test' });
+    const { unmount } = render(kept);
+    pick('left', 'right');
+    press('c');
+    expect(screen.getByText('Centred on: left, right')).not.toBeNull();
+
+    unmount();
+    // The framing reveals the drawing on its first animation frame, which the suite's no-op stub never runs.
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
+    try {
+      render(kept);
+      await waitFor(() => expect(screen.getByText('Centred on: left, right')).not.toBeNull());
+    } finally {
+      vi.stubGlobal('requestAnimationFrame', () => 0);
+    }
+  });
+
+  it('keeps nothing for a graph that does not name itself', () => {
+    const { unmount } = render(focusGraph());
+    pick('left');
+    press('c');
+    unmount();
+    render(focusGraph());
+
+    expect(screen.queryByText(/Centred on/)).toBeNull();
   });
 });
