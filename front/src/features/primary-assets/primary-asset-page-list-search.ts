@@ -9,6 +9,7 @@ const sectionView = z.enum(SECTION_VIEWS).catch('list').default('list');
 export const PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS = {
   ...PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS,
   requirementsView: 'list',
+  scenariosView: 'list',
   supportsView: 'list',
   primariesView: 'list',
   impactView: 'list',
@@ -18,6 +19,7 @@ export const PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS = {
 /** Each section of the page keeps its own view, so going back to the page puts every one back. */
 export const primaryAssetPageListSearchSchema = primaryAssetDependenciesListSearchSchema.extend({
   requirementsView: sectionView,
+  scenariosView: sectionView,
   supportsView: sectionView,
   primariesView: sectionView,
   impactView: sectionView,

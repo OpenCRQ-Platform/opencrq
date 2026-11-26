@@ -27,6 +27,7 @@ import { PrimaryAssetImpactSection } from './primary-asset-impact-section';
 import { PrimaryAssetPartiesSection } from './primary-asset-parties-section';
 import { PrimaryAssetPrimariesSection } from './primary-asset-primaries-section';
 import { PrimaryAssetRequirementsSection } from './primary-asset-requirements-section';
+import { PrimaryAssetScenariosSection } from './primary-asset-scenarios-section';
 import { PrimaryAssetSupportsSection } from './primary-asset-supports-section';
 import { SecurityNeedChip } from './security-need-chip';
 
@@ -141,6 +142,16 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
           view={filters.requirementsView}
           onViewChange={(requirementsView) => setFilters({ requirementsView })}
           onShowBlastRadius={showBlastRadius}
+        />
+      ))}
+
+      {withChain(t`Risk scenarios`, (loaded) => (
+        <PrimaryAssetScenariosSection
+          primaryAssetId={primaryAssetId}
+          organizationId={organizationId}
+          chain={loaded}
+          view={filters.scenariosView}
+          onViewChange={(scenariosView) => setFilters({ scenariosView })}
         />
       ))}
 

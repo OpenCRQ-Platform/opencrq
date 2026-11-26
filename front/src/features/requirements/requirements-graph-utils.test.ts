@@ -6,12 +6,14 @@ import {
   brokenFadedIds,
   buildInterestedPartiesGraph,
   buildRequirementsGraph,
+  buildRiskScenariosGraph,
   criterionCounts,
   filterByCriteria,
   partyNodeId,
   requirementNodeId,
   requirementsGraphFocus,
   resourceNodeId,
+  scenarioNodeId,
 } from './requirements-graph-utils';
 
 const personalData = { id: 'cat-personal', code: 'personal-data', name: 'Personal data' };
@@ -217,5 +219,36 @@ describe('buildInterestedPartiesGraph', () => {
   it('should keep a party sharp with its requirements when it is selected', () => {
     const focus = requirementsGraphFocus(partiesModel, partyNodeId('customer'));
     expect([...focus.nodeIds].toSorted()).toEqual([assetNodeId('far'), partyNodeId('customer'), requirementNodeId('remote')].toSorted());
+  });
+});
+
+describe('buildRiskScenariosGraph', () => {
+  const scenario = (id: string): GraphRiskScenario => ({
+    id, name: id, attackOutcome: { id: 'outcome', name: 'Outcome' }, reachedCriteria: ['availability'], primaryAssetIds: [], brokenRequirementIds: [], annualLoss: null,
+  });
+  const scenariosModel = buildRiskScenariosGraph(
+    'stop',
+    [{ scenario: scenario('outage'), targetAssetId: 'stop' }, { scenario: scenario('breach'), targetAssetId: 'cloud' }],
+    [asset('stop', []), asset('hosting', []), asset('cloud', []), asset('elsewhere', [])],
+    new Map([['cloud', ['stop', 'hosting', 'cloud']]]),
+  );
+
+  it('should put the asset first, the providers on the way after it and the scenarios last', () => {
+    expect(scenariosModel.nodes.map((node) => [node.id, node.level])).toEqual([
+      [assetNodeId('stop'), 0],
+      [assetNodeId('hosting'), 1],
+      [assetNodeId('cloud'), 2],
+      [scenarioNodeId('outage'), 3],
+      [scenarioNodeId('breach'), 3],
+    ]);
+  });
+
+  it('should link each asset to the one it depends on and each target to its scenario', () => {
+    expect(scenariosModel.edges.map((edge) => [edge.source, edge.target, edge.chain ?? edge.scenarioKind])).toEqual([
+      [assetNodeId('stop'), scenarioNodeId('outage'), 'hits'],
+      [assetNodeId('stop'), assetNodeId('hosting'), 'depends-on'],
+      [assetNodeId('hosting'), assetNodeId('cloud'), 'depends-on'],
+      [assetNodeId('cloud'), scenarioNodeId('breach'), 'hits'],
+    ]);
   });
 });

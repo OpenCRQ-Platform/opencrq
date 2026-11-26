@@ -1,6 +1,7 @@
 import { Paper } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -10,10 +11,12 @@ import type { SectionView } from '../primary-asset-page-list-search';
 import { TooltipHintProvider } from '../../../components/shared';
 import { CutText } from '../../../components/ui/cut-text';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
+import { buildInterestedPartiesGraph } from '../../requirements/requirements-graph-utils';
 import { formatList } from '../../../utils/format-list';
 import { interestedPartyRows } from '../primary-asset-page-utils';
-import { InterestedPartiesGraphCard } from './interested-parties-graph-card';
+import { ChainGraphCard } from './chain-graph-card';
 import { PrimaryAssetSection } from './primary-asset-section';
 
 interface PrimaryAssetPartiesSectionProps {
@@ -36,9 +39,21 @@ export const PrimaryAssetPartiesSection: FunctionComponent<PrimaryAssetPartiesSe
   view,
   onViewChange,
 }) => {
+  const trpc = useTRPC();
   const navigate = useNavigate();
   const { tenantId } = useTenant();
+  const { data: requirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }, { enabled: view === 'graph' }));
   const parties = interestedPartyRows(rows);
+  const graphModel = requirements === undefined
+    ? null
+    : buildInterestedPartiesGraph(
+      primaryAssetId,
+      rows.map((row) => ({ requirementId: row.id, coveredAssetId: row.throughAssetId ?? primaryAssetId })),
+      requirements,
+      chain.assets.map((asset) => ({ ...asset, businessValueCategories: [...asset.businessValueCategories] })),
+      hitPaths,
+      new Map([...chain.brokenBy].map(([id, scenarios]) => [id, [...scenarios]])),
+    );
   const requirementsText = (row: InterestedPartyRow): string => formatList(row.requirementNames);
 
   const columns: Array<ColumnDefWithOptionsHeader<InterestedPartyRow, unknown>> = [
@@ -100,12 +115,11 @@ export const PrimaryAssetPartiesSection: FunctionComponent<PrimaryAssetPartiesSe
         </Paper>
       )}
       {view === 'graph' && (
-        <InterestedPartiesGraphCard
-          primaryAssetId={primaryAssetId}
+        <ChainGraphCard
           organizationId={organizationId}
-          chain={chain}
-          rows={rows.map((row) => ({ requirementId: row.id, coveredAssetId: row.throughAssetId ?? primaryAssetId }))}
-          hitPaths={hitPaths}
+          model={graphModel}
+          arrowsLegend={t`The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to.`}
+          emptyState={<p className="text-default-secondary"><Trans>No requirement at stake is owed to an interested party.</Trans></p>}
         />
       )}
     </PrimaryAssetSection>
