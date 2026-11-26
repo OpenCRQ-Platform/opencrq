@@ -1654,10 +1654,15 @@ describe('ColumnGraph link labels', () => {
     expect(texts).toEqual(['forward', 'backward']);
   });
 
-  it('leaves the labels out where they would not be readable', () => {
+  it('leaves the labels out only at a very low zoom', () => {
     renderLabelled(() => ({ text: 'depends on' }), false);
 
     graph.paintAbove?.(ctx, 0.4);
+
+    expect(texts).toEqual(['depends on']);
+
+    texts.length = 0;
+    graph.paintAbove?.(ctx, 0.1);
 
     expect(texts).toEqual([]);
   });
