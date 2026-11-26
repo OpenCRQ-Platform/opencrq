@@ -1269,6 +1269,9 @@ msgstr "{name} (this concerns you)"
 msgid "{name} could not be reached. Try again later."
 msgstr "{name} could not be reached. Try again later."
 
+msgid "{name} depends on these primary assets…"
+msgstr "{name} depends on these primary assets…"
+
 msgid "{name} depends on this asset directly, and this asset relies on it directly."
 msgstr "{name} depends on this asset directly, and this asset relies on it directly."
 
@@ -1280,9 +1283,6 @@ msgstr "{name} depends on this asset through {down}, and this asset relies on it
 
 msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 msgstr "{name} depends on this asset through {down}, and this asset relies on it through {up}."
-
-msgid "{name} depends on, and supports, these primary assets…"
-msgstr "{name} depends on, and supports, these primary assets…"
 
 msgid "{name} depends on…"
 msgstr "{name} depends on…"
@@ -5505,6 +5505,10 @@ msgstr "Depend on it"
 
 msgid "Depended on by"
 msgstr "Depended on by"
+
+#. js-lingui-explicit-id
+msgid "Depended on by · {count}"
+msgstr "Depended on by · {count}"
 
 msgid "Depended on by {named}"
 msgstr "Depended on by {named}"
@@ -10122,6 +10126,10 @@ msgctxt "an empty roles field: the asset has no link yet"
 msgid "Not linked"
 msgstr "Not linked"
 
+msgctxt "an empty strength field: the primary asset has no link yet"
+msgid "Not linked"
+msgstr "Not linked"
+
 msgid "Not listed"
 msgstr "Not listed"
 
@@ -11085,6 +11093,9 @@ msgstr "Pick a role to link a primary asset, and remove its last role to unlink 
 
 msgid "Pick a role to link a supporting asset, and remove its last role to unlink it."
 msgstr "Pick a role to link a supporting asset, and remove its last role to unlink it."
+
+msgid "Pick a strength to link a primary asset, and clear it to unlink it."
+msgstr "Pick a strength to link a primary asset, and clear it to unlink it."
 
 msgid "Pick a technique this control detects. The addition lands on detection and is kept across catalogue updates."
 msgstr "Pick a technique this control detects. The addition lands on detection and is kept across catalogue updates."
@@ -13805,6 +13816,10 @@ msgstr "Strength detached from its sources ({move})."
 msgid "Strength detached from its sources."
 msgstr "Strength detached from its sources."
 
+#. js-lingui-explicit-id
+msgid "Strength for {name}"
+msgstr "Strength for {name}"
+
 msgid "Strength mode: {strengthMode}"
 msgstr "Strength mode: {strengthMode}"
 
@@ -15166,6 +15181,9 @@ msgstr "These logs could not be read."
 msgid "These loss estimates changed since they were last loaded. Reloading the latest values — review your edits and save again."
 msgstr "These loss estimates changed since they were last loaded. Reloading the latest values — review your edits and save again."
 
+msgid "These primary assets depend on {name}…"
+msgstr "These primary assets depend on {name}…"
+
 msgid "These runs could not be read."
 msgstr "These runs could not be read."
 
@@ -16098,9 +16116,6 @@ msgstr "Unscored"
 
 msgid "Unscored: {unscored}"
 msgstr "Unscored: {unscored}"
-
-msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
-msgstr "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
 
 msgid "Up to {limit} assets can fail at once."
 msgstr "Up to {limit} assets can fail at once."

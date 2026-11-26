@@ -1269,6 +1269,9 @@ msgstr "{name} (cela vous concerne)"
 msgid "{name} could not be reached. Try again later."
 msgstr "{name} est injoignable. Réessayez plus tard."
 
+msgid "{name} depends on these primary assets…"
+msgstr "{name} dépend de ces actifs primaires…"
+
 msgid "{name} depends on this asset directly, and this asset relies on it directly."
 msgstr "{name} dépend directement de cet actif, et cet actif dépend directement de lui."
 
@@ -1280,9 +1283,6 @@ msgstr "{name} dépend de cet actif par {down}, et cet actif dépend directement
 
 msgid "{name} depends on this asset through {down}, and this asset relies on it through {up}."
 msgstr "{name} dépend de cet actif par {down}, et cet actif dépend de lui par {up}."
-
-msgid "{name} depends on, and supports, these primary assets…"
-msgstr "{name} dépend de ces actifs primaires et les soutient…"
 
 msgid "{name} depends on…"
 msgstr "{name} dépend de…"
@@ -5505,6 +5505,10 @@ msgstr "En dépendent"
 
 msgid "Depended on by"
 msgstr "Dont dépendent"
+
+#. js-lingui-explicit-id
+msgid "Depended on by · {count}"
+msgstr "Dont dépendent · {count}"
 
 msgid "Depended on by {named}"
 msgstr "Dont dépendent {named}"
@@ -10122,6 +10126,10 @@ msgctxt "an empty roles field: the asset has no link yet"
 msgid "Not linked"
 msgstr "Non lié"
 
+msgctxt "an empty strength field: the primary asset has no link yet"
+msgid "Not linked"
+msgstr "Non lié"
+
 msgid "Not listed"
 msgstr "Non répertorié"
 
@@ -11085,6 +11093,9 @@ msgstr "Choisissez un rôle pour lier un actif primaire, et retirez son dernier 
 
 msgid "Pick a role to link a supporting asset, and remove its last role to unlink it."
 msgstr "Choisissez un rôle pour lier un actif support, et retirez son dernier rôle pour le délier."
+
+msgid "Pick a strength to link a primary asset, and clear it to unlink it."
+msgstr "Choisissez un niveau de dépendance pour lier un actif primaire, et videz-le pour le délier."
 
 msgid "Pick a technique this control detects. The addition lands on detection and is kept across catalogue updates."
 msgstr "Choisissez une technique que ce contrôle détecte. L'ajout porte sur la détection et il est conservé lors des mises à jour du catalogue."
@@ -13805,6 +13816,10 @@ msgstr "Robustesse détachée de ses sources ({move})."
 msgid "Strength detached from its sources."
 msgstr "Robustesse détachée de ses sources."
 
+#. js-lingui-explicit-id
+msgid "Strength for {name}"
+msgstr "Niveau de dépendance de {name}"
+
 msgid "Strength mode: {strengthMode}"
 msgstr "Mode de la robustesse : {strengthMode}"
 
@@ -15166,6 +15181,9 @@ msgstr "Ces journaux n'ont pas pu être lus."
 msgid "These loss estimates changed since they were last loaded. Reloading the latest values — review your edits and save again."
 msgstr "Ces estimations de pertes ont changé depuis leur dernier chargement. Rechargement des dernières valeurs en cours — vérifiez vos modifications et enregistrez à nouveau."
 
+msgid "These primary assets depend on {name}…"
+msgstr "Ces actifs primaires dépendent de {name}…"
+
 msgid "These runs could not be read."
 msgstr "Ces exécutions n'ont pas pu être lues."
 
@@ -16098,9 +16116,6 @@ msgstr "Non scorée"
 
 msgid "Unscored: {unscored}"
 msgstr "Non scorées : {unscored}"
-
-msgid "Untick a dependency to remove it. A new one is declared by drawing it on the graph."
-msgstr "Décochez une dépendance pour la retirer. Une nouvelle se déclare en la dessinant sur le graphe."
 
 msgid "Up to {limit} assets can fail at once."
 msgstr "Jusqu'à {limit} actifs peuvent tomber en panne à la fois."

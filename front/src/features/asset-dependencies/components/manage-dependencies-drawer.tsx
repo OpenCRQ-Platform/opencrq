@@ -9,7 +9,6 @@ import { uuidv7 } from 'uuidv7';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { DependencyWrite, LinkDelta, PendingCounts, SaveOperation, StoredLink } from '../manage-dependencies-utils';
 import type { PrimaryCandidateRow } from './primary-asset-candidates';
-import type { PrimaryToPrimaryLinkRow } from './primary-to-primary-links-list';
 import type { SupportingCandidateRow } from './supporting-asset-candidates';
 import { useToast, useTRPC } from '../../../lib';
 import { formatList } from '../../../utils';
@@ -35,7 +34,6 @@ import {
   withoutSettled,
 } from '../manage-dependencies-utils';
 import { PrimaryAssetCandidates } from './primary-asset-candidates';
-import { PrimaryToPrimaryLinksList } from './primary-to-primary-links-list';
 import { SupportingAssetCandidates } from './supporting-asset-candidates';
 
 /**
@@ -86,6 +84,8 @@ const useDependencyWrites = () => {
   const deletePrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions(WRITE_OPTIONS));
   const createSupportLinks = useMutation(trpc.assetDependencies.createSupportToSupportLinks.mutationOptions(WRITE_OPTIONS));
   const deleteSupportLinks = useMutation(trpc.assetDependencies.deleteSupportToSupportLinks.mutationOptions(WRITE_OPTIONS));
+  const createPrimaryToPrimaryLinks = useMutation(trpc.assetDependencies.createPrimaryToPrimaryLinks.mutationOptions(WRITE_OPTIONS));
+  const updatePrimaryToPrimaryLinks = useMutation(trpc.assetDependencies.updatePrimaryToPrimaryLinks.mutationOptions(WRITE_OPTIONS));
   const deletePrimaryToPrimaryLinks = useMutation(trpc.assetDependencies.deletePrimaryToPrimaryLinks.mutationOptions(WRITE_OPTIONS));
   return <List extends string>(list: List, writes: ReadonlyArray<DependencyWrite>): Array<SaveOperation<List>> =>
     writes.map((write) => ({
@@ -107,6 +107,12 @@ const useDependencyWrites = () => {
           case 'deleteSupport':
             await deleteSupportLinks.mutateAsync(write.linkIds);
             return NOTHING_LEFT_OUT;
+          case 'createPrimaryToPrimary': {
+            const { skippedIds, goneIds } = await createPrimaryToPrimaryLinks.mutateAsync(write.links);
+            return { skipped: keysOfLinks(write, skippedIds), gone: keysOfLinks(write, goneIds) };
+          }
+          case 'updatePrimaryToPrimary':
+            return { skipped: keysOfLinks(write, (await updatePrimaryToPrimaryLinks.mutateAsync(write.links)).skippedIds), gone: [] };
           case 'deletePrimaryToPrimary':
             await deletePrimaryToPrimaryLinks.mutateAsync(write.linkIds);
             return NOTHING_LEFT_OUT;
@@ -293,6 +299,8 @@ const SupportingAssetDependenciesForm: FunctionComponent<SupportingAssetDependen
           <>
             <TabsContent value="primary">
               <PrimaryAssetCandidates
+                tableId="manageDependencies-primary"
+                valueKind="roles"
                 candidates={candidates}
                 initialScopeId={scopeId}
                 isLoading={primaryCandidates.isLoading}
@@ -380,45 +388,66 @@ interface PrimaryAssetDependenciesFormProps {
   primaryAssetName: string,
 }
 
-type PrimaryAssetDependencyTab = 'supportedBy' | 'primaryLinks';
-const isPrimaryTab = (value: string): value is PrimaryAssetDependencyTab => value === 'supportedBy' || value === 'primaryLinks';
+type PrimaryAssetDependencyTab = 'supportedBy' | 'dependsOn' | 'providesTo';
+const isPrimaryTab = (value: string): value is PrimaryAssetDependencyTab =>
+  value === 'supportedBy' || value === 'dependsOn' || value === 'providesTo';
 
 interface PrimaryDeltas {
   supportedBy: LinkDelta<SupportingCandidateRow>,
-  primaryLinks: LinkDelta<PrimaryToPrimaryLinkRow>,
+  dependsOn: LinkDelta<PrimaryCandidateRow>,
+  providesTo: LinkDelta<PrimaryCandidateRow>,
 }
-const EMPTY_PRIMARY_DELTAS: PrimaryDeltas = { supportedBy: {}, primaryLinks: {} };
+const EMPTY_PRIMARY_DELTAS: PrimaryDeltas = { supportedBy: {}, dependsOn: {}, providesTo: {} };
 
 const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFormProps> = ({ primaryAssetId, primaryAssetName }) => {
   const trpc = useTRPC();
   const [tab, setTab] = useState<PrimaryAssetDependencyTab>('supportedBy');
   const [stagedDeltas, setDeltas] = useState(EMPTY_PRIMARY_DELTAS);
+  const bodyRef = useRef<HTMLFormElement>(null);
   const links = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId.queryOptions({ primaryAssetId }));
   const primaryLinks = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinks.queryOptions({ primaryAssetId }));
+  const primaryCandidates = useQuery(trpc.primaryAssets.getPrimaryAssetsWithScope.queryOptions());
   const toOperations = useDependencyWrites();
   const { isSaving, save } = useSaveChanges<keyof PrimaryDeltas>((settled) => setDeltas((current) => ({
     supportedBy: withoutSettled(current.supportedBy, settled.get('supportedBy') ?? new Set()),
-    primaryLinks: withoutSettled(current.primaryLinks, settled.get('primaryLinks') ?? new Set()),
+    dependsOn: withoutSettled(current.dependsOn, settled.get('dependsOn') ?? new Set()),
+    providesTo: withoutSettled(current.providesTo, settled.get('providesTo') ?? new Set()),
   })));
 
   const stored = new Map<string, StoredLink>((links.data ?? []).map((link) => [link.supportingAssetId, { linkId: link.id, roles: link.roles }]));
-  const storedPrimaryLinks = new Map<string, StoredLink>((primaryLinks.data ?? []).map((link) => [link.id, { linkId: link.id, roles: null }]));
+  const storedPrimary = (direction: 'depends' | 'provides') => new Map<string, StoredLink>((primaryLinks.data ?? [])
+    .filter((link) => link.direction === direction)
+    .map((link) => [link.relatedAssetId, { linkId: link.id, roles: null, strength: link.strength }]));
+  const storedDependsOn = storedPrimary('depends');
+  const storedProvidesTo = storedPrimary('provides');
   const delta: PrimaryDeltas = {
     supportedBy: links.data === undefined ? stagedDeltas.supportedBy : reconcileDelta(stagedDeltas.supportedBy, storedOfIn(stored)),
-    primaryLinks: primaryLinks.data === undefined ? stagedDeltas.primaryLinks : reconcileDelta(stagedDeltas.primaryLinks, storedOfIn(storedPrimaryLinks)),
+    dependsOn: primaryLinks.data === undefined ? stagedDeltas.dependsOn : reconcileDelta(stagedDeltas.dependsOn, storedOfIn(storedDependsOn)),
+    providesTo: primaryLinks.data === undefined ? stagedDeltas.providesTo : reconcileDelta(stagedDeltas.providesTo, storedOfIn(storedProvidesTo)),
   };
-  const total = pendingTotal([delta.supportedBy, delta.primaryLinks]);
+  const total = pendingTotal([delta.supportedBy, delta.dependsOn, delta.providesTo]);
   useFormDrawerDirtyState(total > 0);
-  const counts = { supportedBy: pendingCounts(delta.supportedBy), primaryLinks: pendingCounts(delta.primaryLinks) };
+  const counts = {
+    supportedBy: pendingCounts(delta.supportedBy),
+    dependsOn: pendingCounts(delta.dependsOn),
+    providesTo: pendingCounts(delta.providesTo),
+  };
+
+  // A primary asset depends only on a primary asset of its own risk scope, which the server enforces.
+  const allPrimaryAssets = primaryCandidates.data ?? [];
+  const scopeId = allPrimaryAssets.find((row) => row.id === primaryAssetId)?.organization.id;
+  const sameScope = allPrimaryAssets.filter((row) => row.id !== primaryAssetId && row.organization.id === scopeId);
 
   const onSave = () => {
     void save([
       ...toOperations('supportedBy', primaryLinkWrites(delta.supportedBy, (supportingAssetId) => ({ supportingAssetId, primaryAssetId }), uuidv7)),
-      ...toOperations('primaryLinks', primaryToPrimaryLinkWrites(delta.primaryLinks)),
+      ...toOperations('dependsOn', primaryToPrimaryLinkWrites(delta.dependsOn, primaryAssetId, 'dependsOn', uuidv7)),
+      ...toOperations('providesTo', primaryToPrimaryLinkWrites(delta.providesTo, primaryAssetId, 'providesTo', uuidv7)),
     ], total);
   };
 
   const name = <strong>{primaryAssetName}</strong>;
+  const primaryReady = primaryLinks.isSuccess && primaryCandidates.isSuccess;
   const trigger = (value: PrimaryAssetDependencyTab, label: string) => {
     const marker = pendingMarker(counts[value]);
     return (
@@ -431,18 +460,21 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
     <DrawerTabs
       value={tab}
       onValueChange={(value) => {
-        if (isPrimaryTab(value)) {
+        if (isPrimaryTab(value) && value !== tab) {
           setTab(value);
+          // The three panels share one scroller, which would carry the previous tab's offset over.
+          bodyRef.current?.scrollTo({ top: 0 });
         }
       }}
     >
       <DrawerSubHeader>
         <TabsList>
           {trigger('supportedBy', i18n._({ id: 'Supporting assets · {count}', message: 'Supporting assets · {count}', values: { count: stored.size } }))}
-          {trigger('primaryLinks', i18n._({ id: 'Primary assets · {count}', message: 'Primary assets · {count}', values: { count: storedPrimaryLinks.size } }))}
+          {trigger('dependsOn', i18n._({ id: 'Depends on · {count}', message: 'Depends on · {count}', values: { count: storedDependsOn.size } }))}
+          {trigger('providesTo', i18n._({ id: 'Depended on by · {count}', message: 'Depended on by · {count}', values: { count: storedProvidesTo.size } }))}
         </TabsList>
       </DrawerSubHeader>
-      <DrawerFormBody inert={isSaving} onSubmit={preventSubmit}>
+      <DrawerFormBody ref={bodyRef} inert={isSaving} onSubmit={preventSubmit}>
         <TabsContent value="supportedBy">
           {!links.isSuccess && <LinksLoading isError={links.isError} />}
           {links.isSuccess && (
@@ -457,14 +489,35 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
             />
           )}
         </TabsContent>
-        <TabsContent value="primaryLinks">
-          {!primaryLinks.isSuccess && <LinksLoading isError={primaryLinks.isError} />}
-          {primaryLinks.isSuccess && (
-            <PrimaryToPrimaryLinksList
-              sentence={<Trans>{name} depends on, and supports, these primary assets…</Trans>}
-              links={primaryLinks.data}
-              delta={delta.primaryLinks}
-              onDeltaChange={(primaryLinksDelta) => setDeltas((current) => ({ ...current, primaryLinks: primaryLinksDelta }))}
+        <TabsContent value="dependsOn">
+          {!primaryReady && <LinksLoading isError={primaryLinks.isError || primaryCandidates.isError} />}
+          {primaryReady && (
+            <PrimaryAssetCandidates
+              tableId="manageDependencies-primaryDependsOn"
+              valueKind="strength"
+              candidates={sameScope}
+              initialScopeId={null}
+              isLoading={false}
+              sentence={<Trans>{name} depends on these primary assets…</Trans>}
+              storedLinks={storedDependsOn}
+              delta={delta.dependsOn}
+              onDeltaChange={(dependsOn) => setDeltas((current) => ({ ...current, dependsOn }))}
+            />
+          )}
+        </TabsContent>
+        <TabsContent value="providesTo">
+          {!primaryReady && <LinksLoading isError={primaryLinks.isError || primaryCandidates.isError} />}
+          {primaryReady && (
+            <PrimaryAssetCandidates
+              tableId="manageDependencies-primaryProvidesTo"
+              valueKind="strength"
+              candidates={sameScope}
+              initialScopeId={null}
+              isLoading={false}
+              sentence={<Trans>These primary assets depend on {name}…</Trans>}
+              storedLinks={storedProvidesTo}
+              delta={delta.providesTo}
+              onDeltaChange={(providesTo) => setDeltas((current) => ({ ...current, providesTo }))}
             />
           )}
         </TabsContent>
@@ -474,7 +527,7 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
           isPending={isSaving}
           disabled={total === 0}
           submitLabel={saveLabel(total)}
-          summary={<PendingSummary counts={addAll(counts.supportedBy, counts.primaryLinks)} />}
+          summary={<PendingSummary counts={addAll(addAll(counts.supportedBy, counts.dependsOn), counts.providesTo)} />}
         />
       </DrawerFormBody>
     </DrawerTabs>

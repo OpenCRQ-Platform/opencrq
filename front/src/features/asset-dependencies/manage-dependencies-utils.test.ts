@@ -14,6 +14,7 @@ import {
   reconcileDelta,
   sameLinkState,
   setLinkRoles,
+  setLinkStrength,
   setPageLinked,
   settleOperations,
   supportLinkWrites,
@@ -411,36 +412,72 @@ describe('supportLinkWrites', () => {
   });
 });
 
-describe('primaryToPrimaryLinkWrites', () => {
-  it('should send the removals of the list, keyed by link id', () => {
-    const delta: LinkDelta<Row> = {
-      'link-a': { kind: 'remove', row: row('link-a'), linkId: 'link-a' },
-      'link-b': { kind: 'remove', row: row('link-b'), linkId: 'link-b' },
-    };
+describe('setLinkStrength', () => {
+  const storedStrength: StoredLink = { linkId: 'link-a', roles: null, strength: 'important' };
 
-    expect(primaryToPrimaryLinkWrites(delta)).toEqual([
-      { kind: 'deletePrimaryToPrimary', ids: ['link-a', 'link-b'], linkIds: ['link-a', 'link-b'] },
+  it('should stage an addition with its strength, and drop it once the strength is cleared', () => {
+    const added = setLinkStrength(EMPTY, row('a'), null, 'critical');
+    expect(added.a).toEqual({ kind: 'add', row: row('a'), roles: null, strength: 'critical' });
+    expect(linkStateOf(added, 'a', null)).toEqual({ linked: true, roles: null, strength: 'critical', pending: 'add' });
+    expect(setLinkStrength(added, row('a'), null, null)).toEqual({});
+  });
+
+  it('should stage an edit of a stored strength, and leave the delta once it is back', () => {
+    const edited = setLinkStrength(EMPTY, row('a'), storedStrength, 'minor');
+    expect(edited.a).toEqual({ kind: 'edit', row: row('a'), linkId: 'link-a', roles: null, strength: 'minor' });
+    expect(setLinkStrength(edited, row('a'), storedStrength, 'important')).toEqual({});
+  });
+
+  it('should stage a removal when the strength of a stored link is cleared', () => {
+    expect(setLinkStrength(EMPTY, row('a'), storedStrength, null).a).toEqual({ kind: 'remove', row: row('a'), linkId: 'link-a' });
+  });
+
+  it('should reconcile an addition with a link stored since, by its strength', () => {
+    const added = setLinkStrength(EMPTY, row('a'), null, 'critical');
+    expect(reconcileDelta(added, () => ({ ...storedStrength, strength: 'critical' }))).toEqual({});
+    expect(reconcileDelta(added, () => storedStrength).a).toEqual({ kind: 'edit', row: row('a'), linkId: 'link-a', roles: null, strength: 'critical' });
+  });
+
+  it('should turn an edit of a link gone since into an addition', () => {
+    const edited = setLinkStrength(EMPTY, row('a'), storedStrength, 'minor');
+    expect(reconcileDelta(edited, () => null).a).toEqual({ kind: 'add', row: row('a'), roles: null, strength: 'minor' });
+  });
+});
+
+describe('primaryToPrimaryLinkWrites', () => {
+  const delta: LinkDelta<Row> = {
+    a: { kind: 'add', row: row('a'), roles: null, strength: 'critical' },
+    b: { kind: 'edit', row: row('b'), linkId: 'link-b', roles: null, strength: 'minor' },
+    c: { kind: 'remove', row: row('c'), linkId: 'link-c' },
+  };
+  const fixedId = () => 'new';
+
+  it('should make the other asset the provider of the edited one on dependsOn', () => {
+    expect(primaryToPrimaryLinkWrites(delta, 'edited', 'dependsOn', fixedId)).toEqual([
+      { kind: 'createPrimaryToPrimary', ids: ['a'], links: [{ id: 'new', dependentAssetId: 'edited', providerAssetId: 'a', strength: 'critical' }] },
+      { kind: 'updatePrimaryToPrimary', ids: ['b'], links: [{ id: 'link-b', strength: 'minor' }] },
+      { kind: 'deletePrimaryToPrimary', ids: ['c'], linkIds: ['link-c'] },
     ]);
   });
 
-  it('should send nothing for a change that is not a removal, nor for an empty delta', () => {
-    expect(primaryToPrimaryLinkWrites({ a: { kind: 'add', row: row('a'), roles: null } })).toEqual([]);
-    expect(primaryToPrimaryLinkWrites(EMPTY)).toEqual([]);
+  it('should make the edited asset the provider of the other one on providesTo', () => {
+    expect(primaryToPrimaryLinkWrites(delta, 'edited', 'providesTo', fixedId)[0]).toEqual({
+      kind: 'createPrimaryToPrimary',
+      ids: ['a'],
+      links: [{ id: 'new', dependentAssetId: 'a', providerAssetId: 'edited', strength: 'critical' }],
+    });
+  });
+
+  it('should send nothing for an empty delta', () => {
+    expect(primaryToPrimaryLinkWrites(EMPTY, 'edited', 'dependsOn', fixedId)).toEqual([]);
   });
 
   it('should split the removals into requests of as many links as one call takes', () => {
-    const delta: LinkDelta<Row> = Object.fromEntries(Array.from({ length: 501 }, (_, index) => {
-      const key = `link-${String(index)}`;
-      return [key, { kind: 'remove', row: row(key), linkId: key }];
+    const removals: LinkDelta<Row> = Object.fromEntries(Array.from({ length: 501 }, (_, index) => {
+      const key = `asset-${String(index)}`;
+      return [key, { kind: 'remove', row: row(key), linkId: `link-${String(index)}` }];
     }));
 
-    expect(primaryToPrimaryLinkWrites(delta).map((write) => write.ids.length)).toEqual([500, 1]);
-  });
-
-  it('should leave a removal pending until the list stores the link as removed or gone', () => {
-    const removed = toggleLink(EMPTY, row('link-a'), { linkId: 'link-a', roles: null });
-    expect(removed['link-a']).toEqual({ kind: 'remove', row: row('link-a'), linkId: 'link-a' });
-    expect(toggleLink(removed, row('link-a'), { linkId: 'link-a', roles: null })).toEqual({});
-    expect(reconcileDelta(removed, () => null)).toEqual({});
+    expect(primaryToPrimaryLinkWrites(removals, 'edited', 'dependsOn', fixedId).map((write) => write.ids.length)).toEqual([500, 1]);
   });
 });
