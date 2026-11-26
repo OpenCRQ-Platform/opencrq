@@ -53,7 +53,7 @@ export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraph
       className={cn(
         'flex shrink-0 items-center justify-center border-2',
         size === 'md' ? 'size-8' : 'size-[26px]',
-        primary || node.kind === 'group' ? 'rounded-[7px]' : 'rounded-full',
+        primary || (node.kind === 'group' && grouped === undefined) ? 'rounded-[7px]' : 'rounded-full',
       )}
       style={inventoried
         ? { borderColor: ring, color: ring, backgroundColor: `color-mix(in srgb, ${ring} ${tintPercent}%, transparent)` }
