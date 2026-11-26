@@ -37,7 +37,7 @@ export const Panel: FunctionComponent<{ label: string, preview?: SelectionPrevie
   <aside
     {...columnGraphPanel}
     aria-label={label}
-    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[400px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+    className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto overflow-x-hidden @[1100px]:w-[400px] rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
   >
     {preview !== undefined && <SelectionPreview {...preview} />}
     {children}

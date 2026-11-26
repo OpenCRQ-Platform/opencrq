@@ -3564,14 +3564,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       run: 'select-neighbours',
       label: t`Select the neighbours`,
       icon: <Network className="size-4" />,
-      shortcut: actsOnSelection ? 'selectNeighbours' : undefined,
+      shortcut: 'selectNeighbours',
     },
     {
       id: 'hide',
       run: 'hide',
       label: menuNodeInPicked ? t`Hide the selection (${pickedCount})` : t`Hide`,
       icon: <EyeOff className="size-4" />,
-      shortcut: actsOnSelection ? 'hide' : undefined,
+      shortcut: 'hide',
     },
     ...(actsOnSelection ? selectionActionEntries : []),
   ];
