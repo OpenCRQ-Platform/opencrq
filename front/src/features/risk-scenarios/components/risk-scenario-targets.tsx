@@ -2,7 +2,7 @@ import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';
+import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';
 import type { ScenarioSupportingAssetSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -26,7 +26,8 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
-import { DependencyGraphCard, DependencyGraphDepthSelect, LinkRoleChips } from '../../asset-dependencies';
+import { DependencyGraphCard, LinkRoleChips } from '../../asset-dependencies';
+import { depthFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
@@ -279,6 +280,10 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
           : undefined}
         depth={graphDepth}
         onDepthChange={setGraphDepth}
+        filters={{
+          sections: [depthFilter(graphDepth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setGraphDepth)],
+          onClear: () => setGraphDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
+        }}
         emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
         impactExplanations={impactExplanations}
       />
@@ -288,7 +293,6 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <DependencyGraphDepthSelect depth={graphDepth} onDepthChange={setGraphDepth} />}
       </div>
 
       {view === 'list' ? <TargetsList riskScenarioId={riskScenarioId} /> : graphView}
