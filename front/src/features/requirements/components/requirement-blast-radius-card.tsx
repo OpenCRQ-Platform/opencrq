@@ -166,7 +166,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
 
   const openAsset = (assetId: string): void => {
     void navigate({
-      to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+      to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
       params: { tenantId, organizationId, primaryAssetId: assetId },
     });
   };

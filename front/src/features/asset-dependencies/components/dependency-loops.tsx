@@ -33,7 +33,7 @@ const ClosingLinkItem: FunctionComponent<{ link: ClosingLink, nameOf: (assetId: 
   return (
     <li>
       <Link
-        to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+        to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
         params={{ tenantId, organizationId, primaryAssetId: link.dependentId }}
         className="text-primary hover:underline"
       >

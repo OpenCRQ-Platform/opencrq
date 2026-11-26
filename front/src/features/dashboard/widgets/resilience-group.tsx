@@ -51,7 +51,7 @@ const PrimaryAssetLink: FunctionComponent<{ assetId: string, name: string, organ
   const { tenantId } = useTenant();
   return (
     <Link
-      to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+      to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
       params={{ tenantId, organizationId, primaryAssetId: assetId }}
       className={ROW_LINK}
     >
@@ -272,7 +272,7 @@ const ClosingLinkRow: FunctionComponent<{ link: ClosingLink, nameOf: (assetId: s
     <Row
       link={(
         <Link
-          to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+          to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
           params={{ tenantId, organizationId, primaryAssetId: link.dependentId }}
           className={ROW_LINK}
         >

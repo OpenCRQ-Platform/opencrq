@@ -247,7 +247,7 @@ describe('RiskScenarioTargets', () => {
 
     expect(await screen.findByText('No dependency is declared for Ledger.')).toBeTruthy();
     const open = screen.getByText('Open Ledger').closest('a');
-    expect(open?.dataset.to).toBe('/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies');
+    expect(open?.dataset.to).toBe('/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId');
     expect(JSON.parse(open?.dataset.params ?? '{}')).toEqual({
       tenantId: TENANT_ID, organizationId: ORGANIZATION_ID, primaryAssetId: LEDGER.id,
     });

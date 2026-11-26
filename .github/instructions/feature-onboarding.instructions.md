@@ -591,7 +591,7 @@ to make first. Protect is done on the data alone, a primary asset on the scope (
 - **One graph draws every primary asset of the scope.** `ProtectAssetsGraph` reads
   `getPrimaryAssetDependencyGraph` for each primary asset (`useQueries`, one read each, hidden or not, so a
   filter never waits on a read), merges the graphs of the shown ones (`mergeDependencyGraphs`) and builds the
-  model the way `PrimaryAssetDependenciesTab` does it, drawn by `DependencyGraphCard` with a depth select. The
+  model the way `PrimaryAssetSupportsSection` does it, drawn by `DependencyGraphCard` with a depth select. The
   memo is kept for the same reason: the graph's simulation owns the node objects, and the reads are combined
   so that an unchanged read keeps its identity.
 - **The merge rule**: a supporting asset or a link met in several graphs is drawn once, by id. A fold of an asset's

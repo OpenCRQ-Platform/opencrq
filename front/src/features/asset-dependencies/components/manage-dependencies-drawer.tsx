@@ -386,9 +386,10 @@ export const ManageSupportingAssetDependenciesDrawer: FunctionComponent<ManageSu
 interface PrimaryAssetDependenciesFormProps {
   primaryAssetId: string,
   primaryAssetName: string,
+  initialTab?: PrimaryAssetDependencyTab,
 }
 
-type PrimaryAssetDependencyTab = 'supportedBy' | 'dependsOn' | 'providesTo';
+export type PrimaryAssetDependencyTab = 'supportedBy' | 'dependsOn' | 'providesTo';
 const isPrimaryTab = (value: string): value is PrimaryAssetDependencyTab =>
   value === 'supportedBy' || value === 'dependsOn' || value === 'providesTo';
 
@@ -399,9 +400,9 @@ interface PrimaryDeltas {
 }
 const EMPTY_PRIMARY_DELTAS: PrimaryDeltas = { supportedBy: {}, dependsOn: {}, providesTo: {} };
 
-const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFormProps> = ({ primaryAssetId, primaryAssetName }) => {
+const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFormProps> = ({ primaryAssetId, primaryAssetName, initialTab }) => {
   const trpc = useTRPC();
-  const [tab, setTab] = useState<PrimaryAssetDependencyTab>('supportedBy');
+  const [tab, setTab] = useState<PrimaryAssetDependencyTab>(initialTab ?? 'supportedBy');
   const [stagedDeltas, setDeltas] = useState(EMPTY_PRIMARY_DELTAS);
   const bodyRef = useRef<HTMLFormElement>(null);
   const links = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId.queryOptions({ primaryAssetId }));
@@ -539,6 +540,7 @@ interface ManagePrimaryAssetDependenciesDrawerProps {
   onClose: () => void,
   primaryAssetId: string,
   primaryAssetName: string,
+  initialTab?: PrimaryAssetDependencyTab,
 }
 
 /** The supporting assets of a primary asset with their roles, and its links to other primary assets, saved together. */
@@ -547,6 +549,7 @@ export const ManagePrimaryAssetDependenciesDrawer: FunctionComponent<ManagePrima
   onClose,
   primaryAssetId,
   primaryAssetName,
+  initialTab,
 }) => (
   <FormDrawer
     open={open}
@@ -558,6 +561,6 @@ export const ManagePrimaryAssetDependenciesDrawer: FunctionComponent<ManagePrima
     })}
     size="xl"
   >
-    {open && <PrimaryAssetDependenciesForm primaryAssetId={primaryAssetId} primaryAssetName={primaryAssetName} />}
+    {open && <PrimaryAssetDependenciesForm primaryAssetId={primaryAssetId} primaryAssetName={primaryAssetName} initialTab={initialTab} />}
   </FormDrawer>
 );

@@ -347,7 +347,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
 
   const openAsset = (assetId: string): void => {
     void navigate({
-      to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+      to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
       params: { tenantId, organizationId, primaryAssetId: assetId },
     });
   };

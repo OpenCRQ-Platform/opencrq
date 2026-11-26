@@ -43,5 +43,7 @@ export const primaryAssetsListSearchSchema = z.object({
   failing: z.array(z.uuid()).catch([]).default([]),
   hops: focusHopsSchema(),
   reach: focusHopsSchema('all'),
+  /** The asset the graph view opens centred on, sent from that asset's page. */
+  focus: z.uuid().optional().catch(undefined),
   ...BLAST_THRESHOLD_SEARCH_SHAPE,
 });
