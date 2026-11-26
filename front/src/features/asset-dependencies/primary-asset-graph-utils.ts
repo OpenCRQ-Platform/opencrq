@@ -3,8 +3,10 @@ import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
 import type { ResourceTypedLink } from './primary-to-primary-links-utils';
+import type { DrawnScenario, GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import { overallSecurityNeed } from '../primary-assets/primary-asset-fields-utils';
 import { protectedCriteria } from '../requirements/requirements-utils';
+import { scenarioBreakLinkId, scenarioHitLinkId, scenariosToDraw } from '../risk-scenarios/graph/scenario-graph-utils';
 import { layoutColumns } from './dependency-graph-utils';
 import { filterLinksByResourceType } from './primary-to-primary-links-utils';
 
@@ -91,12 +93,35 @@ export interface RequirementGraphLink {
   resources: Array<GraphBusinessResource>,
 }
 
+/** In the rightmost column: an outage starts at the scenario and travels left to the assets and the requirements. */
+export interface ScenarioGraphNode {
+  id: string,
+  level: number,
+  pinnedY?: number,
+  scenario: GraphRiskScenario,
+}
+
+/**
+ * A scenario and one primary asset it targets, or one requirement it breaks. `source` is the asset or
+ * the requirement, where the head points, and `target` the scenario.
+ */
+export interface ScenarioGraphLink {
+  id: string,
+  source: string,
+  target: string,
+  scenarioId: string,
+  kind: 'hits' | 'breaks',
+}
+
 export interface PrimaryGraphModel {
   nodes: Array<PrimaryGraphNode>,
   edges: Array<PrimaryGraphEdge>,
   /** Empty with the requirements layer off. */
   requirements: Array<RequirementGraphNode>,
   requirementLinks: Array<RequirementGraphLink>,
+  /** Empty with the risk scenarios layer off. */
+  scenarios: Array<ScenarioGraphNode>,
+  scenarioLinks: Array<ScenarioGraphLink>,
   /** The kept assets neither linked to another primary asset nor kept by a drawn requirement, which are never drawn. */
   unlinkedCount: number,
 }
@@ -112,6 +137,12 @@ export interface RequirementLayer {
   requirements: ReadonlyArray<GraphRequirement>,
   brokenIds: ReadonlySet<string>,
   hiddenCriteria: ReadonlySet<RequirementCriterion>,
+}
+
+export interface ScenarioLayer {
+  scenarios: ReadonlyArray<GraphRiskScenario>,
+  /** Adds only the scenarios breaking one of these requirements. */
+  onlyBreaking?: ReadonlySet<string>,
 }
 
 export const linksOfKeptAssets = <Link extends PrimaryGraphLink>(links: ReadonlyArray<Link>, keptIds: ReadonlySet<string>): Array<Link> =>
@@ -201,17 +232,42 @@ export const criterionCounts = (requirements: ReadonlyArray<GraphRequirement>): 
   return counts;
 };
 
+const scenarioDrawing = (
+  layer: ScenarioLayer | undefined,
+  assetIds: ReadonlySet<string>,
+  requirementIds: ReadonlySet<string>,
+  level: number,
+): { nodes: Array<ScenarioGraphNode>, links: Array<ScenarioGraphLink> } => {
+  const drawn: Array<DrawnScenario> = layer === undefined
+    ? []
+    : scenariosToDraw(layer.scenarios, { assetIds, requirementIds, onlyBreaking: layer.onlyBreaking });
+  return {
+    nodes: drawn.map(({ scenario }) => ({ id: scenario.id, level, scenario })),
+    links: drawn.flatMap(({ scenario, hitAssetIds, brokenRequirementIds }) => [
+      ...hitAssetIds.map((assetId): ScenarioGraphLink => ({
+        id: scenarioHitLinkId(scenario.id, assetId), source: assetId, target: scenario.id, scenarioId: scenario.id, kind: 'hits',
+      })),
+      ...brokenRequirementIds.map((requirementId): ScenarioGraphLink => ({
+        id: scenarioBreakLinkId(scenario.id, requirementId), source: requirementId, target: scenario.id, scenarioId: scenario.id, kind: 'breaks',
+      })),
+    ]),
+  };
+};
+
 /**
  * Every link touching a kept asset and passing the strength and resource type filters, and both of
  * its ends: an end the list's filters leave out is drawn as context, one step away and no further.
  * With the requirements layer, each requirement protecting a shown criterion is linked to every
  * asset it covers among those drawn and those the list's filters keep, and keeps them drawn.
+ * With the scenario layer, each scenario targeting a drawn asset is added, linked to the assets it
+ * targets and to the drawn requirements it breaks; it never keeps an asset drawn.
  */
 export const buildPrimaryAssetGraph = (
   assets: ReadonlyArray<PrimaryGraphAsset>,
   links: ReadonlyArray<PrimaryGraphLink>,
   filters: PrimaryGraphFilters,
   layer?: RequirementLayer,
+  scenarioLayer?: ScenarioLayer,
 ): PrimaryGraphModel => {
   const assetIds = new Set(assets.map((asset) => asset.id));
   const linkedIds = new Set(links.flatMap((link) => [link.dependentAssetId, link.providerAssetId]));
@@ -261,18 +317,27 @@ export const buildPrimaryAssetGraph = (
     drawn.map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId })),
   );
   const assetColumnShift = requirementNodes.length > 0 ? 1 : 0;
+  const assetNodes = drawnAssets.map((asset) => ({
+    id: asset.id,
+    level: (columns.get(asset.id) ?? 0) + assetColumnShift,
+    asset,
+    overallLevel: overallSecurityNeed(asset),
+    outsideFilters: !filters.keptIds.has(asset.id),
+  }));
+  const { nodes: scenarioNodes, links: scenarioLinks } = scenarioDrawing(
+    scenarioLayer,
+    new Set(drawnAssets.map((asset) => asset.id)),
+    new Set(requirementNodes.map((node) => node.id)),
+    Math.max(-1, ...assetNodes.map((node) => node.level)) + 1,
+  );
 
   return {
-    nodes: drawnAssets.map((asset) => ({
-      id: asset.id,
-      level: (columns.get(asset.id) ?? 0) + assetColumnShift,
-      asset,
-      overallLevel: overallSecurityNeed(asset),
-      outsideFilters: !filters.keptIds.has(asset.id),
-    })),
+    nodes: assetNodes,
     edges: mergeMutualLinks(drawn),
     requirements: requirementNodes,
     requirementLinks,
+    scenarios: scenarioNodes,
+    scenarioLinks,
     unlinkedCount,
   };
 };
@@ -283,15 +348,15 @@ export const buildPrimaryAssetGraph = (
  * it merges is kept, a link whose end fades with it.
  */
 export const fadedIdsOfPrimary = (drawn: PrimaryGraphModel, kept: PrimaryGraphModel): Set<string> => {
-  const keptNodeIds = new Set([...kept.nodes, ...kept.requirements].map((node) => node.id));
-  const keptLinkIds = new Set([...kept.edges.flatMap((edge) => edge.links), ...kept.requirementLinks].map((link) => link.id));
-  const faded = new Set([...drawn.nodes, ...drawn.requirements].filter((node) => !keptNodeIds.has(node.id)).map((node) => node.id));
+  const keptNodeIds = new Set([...kept.nodes, ...kept.requirements, ...kept.scenarios].map((node) => node.id));
+  const keptLinkIds = new Set([...kept.edges.flatMap((edge) => edge.links), ...kept.requirementLinks, ...kept.scenarioLinks].map((link) => link.id));
+  const faded = new Set([...drawn.nodes, ...drawn.requirements, ...drawn.scenarios].filter((node) => !keptNodeIds.has(node.id)).map((node) => node.id));
   for (const edge of drawn.edges) {
     if (faded.has(edge.source) || faded.has(edge.target) || edge.links.every((link) => !keptLinkIds.has(link.id))) {
       faded.add(edge.id);
     }
   }
-  for (const link of drawn.requirementLinks) {
+  for (const link of [...drawn.requirementLinks, ...drawn.scenarioLinks]) {
     if (faded.has(link.source) || faded.has(link.target) || !keptLinkIds.has(link.id)) {
       faded.add(link.id);
     }
@@ -300,12 +365,15 @@ export const fadedIdsOfPrimary = (drawn: PrimaryGraphModel, kept: PrimaryGraphMo
 };
 
 /** What the legend counts and fades the nodes by: an overall level, a requirement, a broken requirement. */
-export type PrimaryNodeCategory = `level:${SecurityNeedLevel | 'none'}` | 'requirement' | 'broken';
+export type PrimaryNodeCategory = `level:${SecurityNeedLevel | 'none'}` | 'requirement' | 'broken' | 'scenario';
 
 export const levelCategory = (level: SecurityNeedLevel | null): PrimaryNodeCategory => `level:${level ?? 'none'}`;
 
 /** A broken requirement belongs to both of its categories. */
-const categoriesOf = (node: PrimaryGraphNode | RequirementGraphNode): Array<PrimaryNodeCategory> => {
+const categoriesOf = (node: PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode): Array<PrimaryNodeCategory> => {
+  if ('scenario' in node) {
+    return ['scenario'];
+  }
   if ('requirement' in node) {
     return node.broken ? ['requirement', 'broken'] : ['requirement'];
   }
@@ -315,7 +383,7 @@ const categoriesOf = (node: PrimaryGraphNode | RequirementGraphNode): Array<Prim
 /** How many of the drawn nodes each category holds, a category with none being absent. */
 export const categoryCounts = (model: PrimaryGraphModel): Map<PrimaryNodeCategory, number> => {
   const counts = new Map<PrimaryNodeCategory, number>();
-  for (const node of [...model.nodes, ...model.requirements]) {
+  for (const node of [...model.nodes, ...model.requirements, ...model.scenarios]) {
     for (const category of categoriesOf(node)) {
       counts.set(category, (counts.get(category) ?? 0) + 1);
     }
@@ -325,7 +393,7 @@ export const categoryCounts = (model: PrimaryGraphModel): Map<PrimaryNodeCategor
 
 /** The nodes of the categories the legend faded, and every link touching one of them. */
 export const categoryFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<PrimaryNodeCategory>): Set<string> => {
-  const ids = new Set([...model.nodes, ...model.requirements]
+  const ids = new Set([...model.nodes, ...model.requirements, ...model.scenarios]
     .filter((node) => categoriesOf(node).some((category) => faded.has(category)))
     .map((node) => node.id));
   for (const edge of model.edges) {
@@ -333,7 +401,7 @@ export const categoryFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<Pr
       ids.add(edge.id);
     }
   }
-  for (const link of model.requirementLinks) {
+  for (const link of [...model.requirementLinks, ...model.scenarioLinks]) {
     if (ids.has(link.source) || ids.has(link.target)) {
       ids.add(link.id);
     }
@@ -348,6 +416,8 @@ export const withoutFaded = (model: PrimaryGraphModel, fadedIds: ReadonlySet<str
   edges: model.edges.filter((edge) => !fadedIds.has(edge.id)),
   requirements: model.requirements.filter((node) => !fadedIds.has(node.id)),
   requirementLinks: model.requirementLinks.filter((link) => !fadedIds.has(link.id)),
+  scenarios: model.scenarios.filter((node) => !fadedIds.has(node.id)),
+  scenarioLinks: model.scenarioLinks.filter((link) => !fadedIds.has(link.id)),
 });
 
 /**
@@ -362,6 +432,7 @@ export const graphFocusLinks = (model: PrimaryGraphModel): Array<{ id: string, s
     target: link.providerAssetId,
   }))),
   ...model.requirementLinks.map(({ id, source, target }) => ({ id, source, target })),
+  ...model.scenarioLinks.map(({ id, source, target }) => ({ id, source, target })),
 ];
 
 export type RequirementReach =
@@ -453,13 +524,14 @@ export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidt
   const names = new Map<string, string>([
     ...model.nodes.map((node): [string, string] => [node.id, node.asset.name]),
     ...model.requirements.map((node): [string, string] => [node.id, node.requirement.name]),
+    ...model.scenarios.map((node): [string, string] => [node.id, node.scenario.name]),
   ]);
   const levels = new Map<number, Array<string>>();
-  for (const node of [...model.requirements, ...model.nodes]) {
+  for (const node of [...model.requirements, ...model.nodes, ...model.scenarios]) {
     levels.set(node.level, [...(levels.get(node.level) ?? []), node.id]);
   }
   const neighbours = new Map<string, Array<string>>();
-  for (const { source, target } of [...model.edges, ...model.requirementLinks]) {
+  for (const { source, target } of [...model.edges, ...model.requirementLinks, ...model.scenarioLinks]) {
     neighbours.set(source, [...(neighbours.get(source) ?? []), target]);
     neighbours.set(target, [...(neighbours.get(target) ?? []), source]);
   }
@@ -499,7 +571,7 @@ export const packColumns = (model: PrimaryGraphModel, rowGap: number, columnWidt
     column += split;
   }
   const placed = <T extends { id: string, level: number }>(node: T): T => ({ ...node, ...cells.get(node.id) });
-  return { ...model, nodes: model.nodes.map(placed), requirements: model.requirements.map(placed) };
+  return { ...model, nodes: model.nodes.map(placed), requirements: model.requirements.map(placed), scenarios: model.scenarios.map(placed) };
 };
 
 /**

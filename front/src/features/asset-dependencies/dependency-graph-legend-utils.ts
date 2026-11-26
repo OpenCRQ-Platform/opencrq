@@ -3,7 +3,7 @@ import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } f
 import { drawnEdges, isStoredLinkKind } from './dependency-graph-utils';
 
 /** What the legend counts, fades and groups a node by: its class, and a supporting asset's category. */
-export type NodeTypeKey = 'primary' | 'internet' | `category:${AssetCategory}`;
+export type NodeTypeKey = 'primary' | 'internet' | 'scenario' | `category:${AssetCategory}`;
 
 const TYPE_GROUP_PREFIX = 'type-group:';
 
@@ -20,6 +20,9 @@ export const nodeTypeKey = (node: DependencyGraphNode): NodeTypeKey | null => {
   }
   if (node.kind === 'internet') {
     return 'internet';
+  }
+  if (node.kind === 'scenario') {
+    return 'scenario';
   }
   if (node.kind === 'asset' && node.asset !== null) {
     return categoryTypeKey(node.asset.categoryId);
@@ -76,6 +79,7 @@ export type LinkKindKey =
   | { by: 'between_supporting' }
   | { by: 'strength', strength: PrimaryToPrimaryLinkStrength }
   | { by: 'relation', kind: AssetRelationKind }
+  | { by: 'scenario' }
   | { by: 'undeclared' };
 
 export interface LinkKindCount {
@@ -89,6 +93,7 @@ const linkKindKeyId = (key: LinkKindKey): string => {
     case 'strength': return `strength:${key.strength}`;
     case 'relation': return `relation:${key.kind}`;
     case 'between_supporting':
+    case 'scenario':
     case 'undeclared': return key.by;
   }
 };
@@ -107,6 +112,8 @@ export const linkKindCounts = (model: DependencyGraphModel): Array<LinkKindCount
     const weight = link.mergedCount ?? 1;
     if (link.kind === 'internet_exposure') {
       add({ by: 'undeclared' }, weight);
+    } else if (link.kind === 'scenario_target') {
+      add({ by: 'scenario' }, weight);
     } else if (link.kind === 'primary_dependency') {
       if (link.strength !== undefined) {
         add({ by: 'strength', strength: link.strength }, weight);

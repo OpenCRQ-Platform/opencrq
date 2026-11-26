@@ -7,6 +7,7 @@ import type { ColumnGraphFailure } from '../../../components/shared/column-graph
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { AssetCategory } from '@app/module/client';
+import type { GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
 import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -35,6 +36,8 @@ import {
   isMutualEdge,
   presentDomains,
 } from '../dependency-graph-utils';
+import { addScenarioLayer, fadedScenarioIds } from '../dependency-graph-scenario-utils';
+import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import {
   fadedTypeIds,
   groupTypes,
@@ -118,6 +121,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   blastRadius?: { show: (assetIds: Array<string>) => void },
   /** Keeps what the reader centred on and picked, for a return from another view of the page. */
   keepsStateAs?: string,
+  /** The risk scenarios to draw beside the primary assets they target. Left out, no scenario is drawn. */
+  scenarioLayer?: { scenarios: ReadonlyArray<GraphRiskScenario>, organizationId: string, onOpen: (scenarioId: string) => void },
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -184,6 +189,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   filters,
   blastRadius,
   keepsStateAs,
+  scenarioLayer,
 }) => {
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
   const trpc = useTRPC();
@@ -263,13 +269,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const selectedId = selection?.kind === 'node' ? selection.id : null;
   const isEmpty = model !== null && (drawsUnlinkedNodes === true ? model.nodes.length === 0 : model.links.length === 0);
   const selectedNode = isEmpty ? null : (model?.nodes.find((node) => node.id === selectedId) ?? null);
-  const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
-    ? {
-      options: pickedIds.map((id) => ({ id, label: model?.nodes.find((node) => node.id === id)?.label ?? '' })),
-      value: previewId,
-      onChange: (id) => setSelection({ kind: 'node', id }),
-    }
-    : undefined;
   const edges = model === null ? [] : drawnEdges(model);
   const selectedEdge = selection?.kind === 'edge' ? edges.find((edge) => edge.id === selection.id) : undefined;
   const exposedAssetCount = model?.links.filter((link) => link.kind === 'internet_exposure').length ?? 0;
@@ -297,13 +296,26 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       expansion.openExpand(groupId);
     }
   };
+  const scenarioRows = scenarioLayer?.scenarios;
+  // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
+  const withScenarios = useMemo(() => addScenarioLayer(drawn ?? model, scenarioRows), [drawn, model, scenarioRows]);
+  const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
+    ? {
+      options: pickedIds.map((id) => ({ id, label: withScenarios?.nodes.find((node) => node.id === id)?.label ?? '' })),
+      value: previewId,
+      onChange: (id) => setSelection({ kind: 'node', id }),
+    }
+    : undefined;
+  const selectedScenarioNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'scenario');
   const filteredIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
-  const typeFadedIds = drawn === null ? new Set<string>() : fadedTypeIds(drawn, fadedTypes);
-  const fadedIds = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
+  const typeFadedIds = withScenarios === null ? new Set<string>() : fadedTypeIds(withScenarios, fadedTypes);
+  const fadedBeforeScenarios = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
+  const scenarioFadedIds = fadedScenarioIds(withScenarios, fadedBeforeScenarios);
+  const fadedIds = scenarioFadedIds.size === 0 ? fadedBeforeScenarios : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds]);
   const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
 
-  const labelOf = (id: string): string => model?.nodes.find((node) => node.id === id)?.label ?? '';
+  const labelOf = (id: string): string => withScenarios?.nodes.find((node) => node.id === id)?.label ?? '';
   const editLink = (link: DependencyGraphEdge): void => {
     if (link.roles !== null) {
       setEditedLink({
@@ -414,6 +426,14 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     if (node.kind === 'internet') {
       return [];
     }
+    if (node.kind === 'scenario') {
+      return scenarioLayer === undefined ? [] : [{
+        id: 'open',
+        label: t`Open the risk scenario`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => scenarioLayer.onOpen(node.id),
+      }];
+    }
     const kind: AssetPageKind = node.kind === 'primary' ? 'primary' : 'supporting';
     const regroupId = expandedGroupOf(node.id);
     const drawnOutOfItsGroup = grouping?.expanded.has(node.id) === true;
@@ -484,12 +504,12 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const legend = model === null || isEmpty
     ? undefined
     : dependencyGraphLegend({
-      types: legendTypes(drawn ?? model),
+      types: legendTypes(withScenarios ?? model),
       fadedTypes,
       onToggleFaded: toggleFaded,
       groupedCategories,
       onToggleGrouped: toggleGrouped,
-      linkKinds: linkKindCounts(drawn ?? model),
+      linkKinds: linkKindCounts(withScenarios ?? model),
       sharedOnly: grammar === 'access_relations' ? undefined : { checked: sharedOnly, count: sharedAssetCount(model), onChange: setSharedOnly },
       domains: presentDomains(model),
       tintPercent: TINT_ALPHA[effectiveTheme] * 100,
@@ -520,7 +540,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       onSelect: () => grouping.onExpandedChange(new Set()),
     }];
 
-  const drawnModel = isEmpty || model === null ? EMPTY_MODEL : (drawn ?? model);
+  const drawnModel = isEmpty || model === null ? EMPTY_MODEL : (withScenarios ?? model);
   const graphCard = model === null ? <DependencyGraphPlaceholder isFullScreen={isFullScreen} height={graphHeight} grammar={grammar ?? 'dependencies'} /> : (
     <>
       <div ref={graphAreaRef} className="@container relative flex min-h-0 flex-1 flex-col">
@@ -558,7 +578,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           holdPlacesSignal={holdPlacesSignal}
           readings={readings}
           toolbar={{ ...toolbar, legend, filters, actions: toolbarActions }}
-          imageCaption={() => dependencyGraphImageCaption(drawn ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
+          imageCaption={() => dependencyGraphImageCaption(withScenarios ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (
           <div {...columnGraphPanel} className="absolute right-3 top-3">
@@ -595,6 +615,25 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             impactExplanation={impactExplanations?.asset}
             grammar={grammar}
             preview={preview}
+          />
+        )}
+        {selectedScenarioNode?.scenario !== undefined && scenarioLayer !== undefined && withScenarios !== null && (
+          <ScenarioPanel
+            key={selectedScenarioNode.id}
+            scenario={selectedScenarioNode.scenario}
+            linked={{
+              assets: withScenarios.links
+                .filter((link) => link.kind === 'scenario_target' && link.target === selectedScenarioNode.id)
+                .map((link) => ({ id: link.source, name: labelOf(link.source) })),
+              requirements: [],
+            }}
+            organizationId={scenarioLayer.organizationId}
+            onSelectNode={(id) => setSelection({ kind: 'node', id })}
+            preview={preview}
+            onClose={() => {
+              setSelection(null);
+              setDismissedPick(pickKey);
+            }}
           />
         )}
         {selectedEdge !== undefined && (

@@ -226,6 +226,7 @@ msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# requirement} other {# requirements}}"
 
+#. placeholder {0}: model.scenarios.length
 #. placeholder {0}: scenarios.length
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
 msgstr "{0, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -2188,6 +2189,9 @@ msgstr "A platform administrator enables OpenAEV for this tenant: set the variab
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 
+msgid "A red line joins a risk scenario to what it targets and to the requirements it breaks."
+msgstr "A red line joins a risk scenario to what it targets and to the requirements it breaks."
+
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "A restore time that has never been tested is not evidence. A blank is treated as tested."
 
@@ -3671,8 +3675,14 @@ msgstr "Breadcrumb"
 msgid "breadth"
 msgstr "breadth"
 
+msgid "breaks"
+msgstr "breaks"
+
 msgid "Breaks"
 msgstr "Breaks"
+
+msgid "Breaks {breaks}"
+msgstr "Breaks {breaks}"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
@@ -8975,6 +8985,9 @@ msgstr "no country targeted by an individual threat actor"
 msgid "no country targeted by an intrusion set"
 msgstr "no country targeted by an intrusion set"
 
+msgid "No criterion"
+msgstr "No criterion"
+
 msgid "No CVE matches."
 msgstr "No CVE matches."
 
@@ -10173,6 +10186,9 @@ msgstr "Open the OpenAEV scenario of {threatName}"
 msgid "Open the requirement"
 msgstr "Open the requirement"
 
+msgid "Open the risk scenario"
+msgstr "Open the risk scenario"
+
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
 
@@ -11241,6 +11257,9 @@ msgstr "Reached from"
 msgid "Reached from: {named}"
 msgstr "Reached from: {named}"
 
+msgid "Reaches"
+msgstr "Reaches"
+
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."
 msgstr "Read as {low} to {high}. Specify the number beyond that."
@@ -11857,11 +11876,17 @@ msgstr "Risk over the period"
 msgid "Risk scenario"
 msgstr "Risk scenario"
 
+msgid "Risk scenario {name}"
+msgstr "Risk scenario {name}"
+
 msgid "Risk scenario created successfully."
 msgstr "Risk scenario created successfully."
 
 msgid "Risk scenario deleted successfully."
 msgstr "Risk scenario deleted successfully."
+
+msgid "risk scenario targets"
+msgstr "risk scenario targets"
 
 msgid "Risk scenario unavailable"
 msgstr "Risk scenario unavailable"
@@ -11877,6 +11902,9 @@ msgstr "Risk Scenarios"
 
 msgid "Risk scenarios by gap to tolerance, largest first"
 msgstr "Risk scenarios by gap to tolerance, largest first"
+
+msgid "Risk scenarios layer"
+msgstr "Risk scenarios layer"
 
 msgid "Risk scope"
 msgstr "Risk scope"
@@ -12717,6 +12745,9 @@ msgstr "Selected requirement"
 
 msgid "Selected requirement link"
 msgstr "Selected requirement link"
+
+msgid "Selected risk scenario"
+msgstr "Selected risk scenario"
 
 msgid "Selection"
 msgstr "Selection"
@@ -13633,6 +13664,9 @@ msgstr "Target strength for {controlName}"
 msgid "Targeted"
 msgstr "Targeted"
 
+msgid "Targeted by {scenarios}"
+msgstr "Targeted by {scenarios}"
+
 msgid "Targeted countries"
 msgstr "Targeted countries"
 
@@ -13654,8 +13688,14 @@ msgstr "Targeted through {resources}"
 msgid "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 msgstr "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 
+msgid "targets"
+msgstr "targets"
+
 msgid "Targets"
 msgstr "Targets"
+
+msgid "Targets {hits}"
+msgstr "Targets {hits}"
 
 msgid "Targets {targets}"
 msgstr "Targets {targets}"

@@ -3,7 +3,7 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import { Building2, ScrollText } from 'lucide-react';
+import { Building2, ScrollText, TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
@@ -17,9 +17,13 @@ import type {
   PrimaryGraphNode,
   RequirementGraphLink,
   RequirementGraphNode,
+  ScenarioGraphLink,
+  ScenarioGraphNode,
 } from '../primary-asset-graph-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import { traceRoute } from '../../../components/shared/graph-layered-layout';
+import { paintScenarioNode, SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH, SCENARIO_REACH } from '../../risk-scenarios/graph/scenario-graph-paint';
+import { scenarioCardFacts } from '../../risk-scenarios/graph/scenario-graph-labels';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
@@ -94,11 +98,15 @@ const SELECTED_LINK_WIDTH = 2.8;
 export const REQUIREMENT_INK_PROPERTY = { light: '--fds-purple-500', dark: '--fds-purple-300' } as const;
 const REQUIREMENT_INK_FALLBACK = { light: '#651fe5', dark: '#a47af0' } as const;
 
-type GraphNode = PrimaryGraphNode | RequirementGraphNode;
-type GraphLink = PrimaryGraphEdge | RequirementGraphLink;
+type GraphNode = PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode;
+type GraphLink = PrimaryGraphEdge | RequirementGraphLink | ScenarioGraphLink;
 
 const isRequirementNode = (node: GraphNode): node is RequirementGraphNode => 'requirement' in node;
+const isScenarioNode = (node: GraphNode): node is ScenarioGraphNode => 'scenario' in node;
+const isAssetNode = (node: GraphNode): node is PrimaryGraphNode => 'asset' in node;
 const isRequirementLink = (link: GraphLink): link is RequirementGraphLink => 'requirementId' in link;
+const isScenarioLink = (link: GraphLink): link is ScenarioGraphLink => 'scenarioId' in link;
+const isAssetEdge = (link: GraphLink): link is PrimaryGraphEdge => 'links' in link;
 
 interface PrimaryAssetGraphProps {
   /** Everything drawn, the part `fadedIds` holds included: what a filter leaves out stays in place. */
@@ -120,7 +128,7 @@ interface PrimaryAssetGraphProps {
   /** The canvas's width over its height, which the grid takes the shape of. */
   aspect: number,
   /** What a node's context menu offers past copying its name and pinning it. */
-  nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode) => Array<ColumnGraphNodeAction>,
+  nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode) => Array<ColumnGraphNodeAction>,
   /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
   selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   /** Every link between the primary assets of the scope, whatever the filters keep, which a hover card counts on. */
@@ -154,17 +162,22 @@ const graphSignature = (model: PrimaryGraphModel, fallCounts: ReadonlyMap<string
   ...model.edges.map((edge) => [edge.id, ...edge.links.map((link) => `${link.id}:${link.strength}:${link.dependencyResourceTypeName ?? ''}`)].join(':')),
   ...model.requirements.map((node) => [node.id, node.level, node.pinnedY ?? '', node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
   ...model.requirementLinks.map((link) => [link.id, link.direct, ...link.resources.map((resource) => resource.id)].join(':')),
+  ...model.scenarios.map((node) => [node.id, node.level, node.pinnedY ?? '', node.scenario.name].join(':')),
+  ...model.scenarioLinks.map((link) => link.id),
 ].sort().join('|');
 
 const shapeSignature = (model: PrimaryGraphModel): string => [
-  [...model.nodes, ...model.requirements].map((node) => node.id).sort().join(),
-  [...model.edges, ...model.requirementLinks].map((edge) => edge.id).sort().join(),
+  [...model.nodes, ...model.requirements, ...model.scenarios].map((node) => node.id).sort().join(),
+  [...model.edges, ...model.requirementLinks, ...model.scenarioLinks].map((edge) => edge.id).sort().join(),
 ].join('|');
 
-const isMutual = (edge: GraphLink): boolean => !isRequirementLink(edge) && edge.links.length > 1;
+const isMutual = (edge: GraphLink): boolean => isAssetEdge(edge) && edge.links.length > 1;
 
 const nameIn = (model: PrimaryGraphModel, id: string): string =>
-  model.nodes.find((node) => node.id === id)?.asset.name ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
+  model.nodes.find((node) => node.id === id)?.asset.name
+  ?? model.requirements.find((node) => node.id === id)?.requirement.name
+  ?? model.scenarios.find((node) => node.id === id)?.scenario.name
+  ?? '';
 
 /** A canvas has no nodes to focus, so the same selection is offered from a list only a keyboard or a reader reaches. */
 const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode, takesDown: string): string => {
@@ -206,6 +219,17 @@ const edgeSentence = (model: PrimaryGraphModel, edge: PrimaryGraphEdge): string 
   return t`${dependent} depends on ${provider}: ${strength}, runs through ${resource}.`;
 }).join(' ');
 
+const scenarioSentence = (model: PrimaryGraphModel, node: ScenarioGraphNode): string => {
+  const { name } = node.scenario;
+  const targets = model.scenarioLinks.filter((link) => link.scenarioId === node.id && link.kind === 'hits').map((link) => nameIn(model, link.source)).join(', ');
+  const breaks = model.scenarioLinks.filter((link) => link.scenarioId === node.id && link.kind === 'breaks').map((link) => nameIn(model, link.source)).join(', ');
+  const said = [t`Risk scenario ${name}`, t`Targets ${targets}`];
+  if (breaks !== '') {
+    said.push(t`Breaks ${breaks}`);
+  }
+  return `${said.join('. ')}.`;
+};
+
 const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGraphLink): string => {
   const requirement = nameIn(model, link.source);
   const asset = nameIn(model, link.target);
@@ -215,6 +239,9 @@ const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGrap
 
 /** Counted on `allLinks`, so a link the filters fade still counts. */
 const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyArray<PrimaryGraphLink>, takesDown: string, look: GraphNodeLook): ReactNode => {
+  if (isScenarioNode(node)) {
+    return <GraphNodeCard title={node.scenario.name} subtitle={t`Risk scenario`} look={look} facts={scenarioCardFacts(node.scenario)} />;
+  }
   if (isRequirementNode(node)) {
     const targetCount = model.requirementLinks.filter((link) => link.source === node.id).length;
     const facts = requirementCardFacts(node.requirement.interestedParty, node.criteria, node.broken, targetCount);
@@ -272,12 +299,18 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const largestCount = Math.max(0, ...model.nodes.map((node) => fallCounts.get(node.id) ?? 0));
   const countOf = (node: PrimaryGraphNode): number => fallCounts.get(node.id) ?? 0;
   const stepOf = (node: PrimaryGraphNode): number => concentrationStep(countOf(node), largestCount);
-  const halfSizeOf = (node: GraphNode): number => (isRequirementNode(node) ? HALF_SIZE : STEP_HALF_SIZES[stepOf(node)] ?? HALF_SIZE);
+  const halfSizeOf = (node: GraphNode): number => {
+    if (isScenarioNode(node)) {
+      return SCENARIO_REACH;
+    }
+    return isRequirementNode(node) ? HALF_SIZE : STEP_HALF_SIZES[stepOf(node)] ?? HALF_SIZE;
+  };
   const takesDownOf = (node: PrimaryGraphNode): string => takesDownLabel(countOf(node), threshold);
   const columnGap = model.requirements.length > 0 ? LAYER_COLUMN_GAP : COLUMN_GAP;
+  const hasLayers = model.requirements.length + model.scenarios.length > 0;
   const packed = packColumns(model, columnGap + ROW_GAP_MARGIN, LEVEL_DISTANCE, aspect);
-  const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes];
-  const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks];
+  const nodes: Array<GraphNode> = [...packed.requirements, ...packed.nodes, ...packed.scenarios];
+  const links: Array<GraphLink> = [...model.edges, ...model.requirementLinks, ...model.scenarioLinks];
   const nodeIds = new Set(nodes.map((node) => node.id));
   /** What the filters keep, which the focus, the hover cards and the accessible list read. */
   const live = fadedIds === undefined ? model : withoutFaded(model, fadedIds);
@@ -292,6 +325,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     border: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
     requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY[effectiveTheme], REQUIREMENT_INK_FALLBACK[effectiveTheme]),
     broken: readCanvasColor('--fds-color-feedback-error-primary', '#e51e10'),
+    scenario: readCanvasColor(SCENARIO_INK_PROPERTY, '#e51e10'),
     level: {
       very_high: readCanvasColor(overallLevelColorProperty('very_high'), '#e51e10'),
       high: readCanvasColor(overallLevelColorProperty('high'), '#e6700f'),
@@ -302,12 +336,17 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   };
   const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
 
-  const lookOf = (node: GraphNode): GraphNodeLook => (isRequirementNode(node)
-    ? { icon: ScrollText, color: palette.requirement }
-    : { icon: Building2, color: levelInk(node.overallLevel) });
+  const lookOf = (node: GraphNode): GraphNodeLook => {
+    if (isScenarioNode(node)) {
+      return { icon: TriangleAlert, color: palette.scenario };
+    }
+    return isRequirementNode(node)
+      ? { icon: ScrollText, color: palette.requirement }
+      : { icon: Building2, color: levelInk(node.overallLevel) };
+  };
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
-  const selectedEdge = selection?.kind === 'edge' ? [...live.edges, ...live.requirementLinks].find((edge) => edge.id === selection.id) : undefined;
+  const selectedEdge = selection?.kind === 'edge' ? [...live.edges, ...live.requirementLinks, ...live.scenarioLinks].find((edge) => edge.id === selection.id) : undefined;
   const focus = selectedNodeId !== null && nodeIds.has(selectedNodeId) ? focusOnNode({ links: graphFocusLinks(live) }, selectedNodeId) : null;
   /** The assets a search or a filter kept, when it kept few enough of them for each to be pointed out. */
   const keptAssetIds = live.nodes.filter((node) => !node.outsideFilters).map((node) => node.id);
@@ -318,7 +357,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   const neighbours = neighbourIndex(links);
   /** With nothing selected, a node whose card is open keeps its neighbours and its own links lit and fades the rest. */
   const nodeAlpha = (node: GraphNode, hoveredNodeId: string | null): number => {
-    const base = !isRequirementNode(node) && node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
+    const base = isAssetNode(node) && node.outsideFilters ? OUTSIDE_FILTERS_ALPHA : 1;
     if (selectedEdge !== undefined) {
       return node.id === selectedEdge.source || node.id === selectedEdge.target ? base : ringAlpha(undefined);
     }
@@ -335,7 +374,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     if (focus === null) {
       return hoveredNodeId === null || edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 1 : ringAlpha(undefined);
     }
-    const reached = isRequirementLink(edge) ? focus.linkRings.has(edge.id) : edge.links.some((link) => focus.linkRings.has(link.id));
+    const reached = isAssetEdge(edge) ? edge.links.some((link) => focus.linkRings.has(link.id)) : focus.linkRings.has(edge.id);
     return ringAlpha(reached ? 1 : undefined);
   };
 
@@ -425,15 +464,34 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     ctx.restore();
   };
 
+  const paintScenario = (node: PlacedNode<ScenarioGraphNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    ctx.save();
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
+    if (selectedNodeId === node.id) {
+      paintHalo(ctx, x, y, SCENARIO_REACH, null, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+    }
+    paintScenarioNode(ctx, x, y, { ink: palette.scenario, surface: palette.surface, tint: TINT_ALPHA[effectiveTheme] });
+    ctx.restore();
+  };
+
   const paintNode = (node: PlacedNode<GraphNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
-    if (isRequirementNode(node)) {
+    if (isScenarioNode(node)) {
+      paintScenario(node, ctx, hoveredNodeId);
+    } else if (isRequirementNode(node)) {
       paintRequirement(node, ctx, hoveredNodeId);
     } else {
       paintAsset(node, ctx, hoveredNodeId);
     }
   };
 
-  const nameOf = (node: GraphNode): string => (isRequirementNode(node) ? node.requirement.name : node.asset.name);
+  const nameOf = (node: GraphNode): string => {
+    if (isScenarioNode(node)) {
+      return node.scenario.name;
+    }
+    return isRequirementNode(node) ? node.requirement.name : node.asset.name;
+  };
 
   const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
 
@@ -448,8 +506,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     pinned: node.id === selectedNodeId || node.id === hoveredNodeId || centreIds.has(node.id),
     ring: chainRings?.get(node.id),
     matched: matchedIds?.has(node.id) === true,
-    step: isRequirementNode(node) ? null : stepOf(node),
-    levelRank: isRequirementNode(node) ? 0 : LEVEL_RANK[node.overallLevel ?? 'none'],
+    step: isAssetNode(node) ? stepOf(node) : null,
+    levelRank: isAssetNode(node) ? LEVEL_RANK[node.overallLevel ?? 'none'] : 0,
   }, STEP_HALF_SIZES.length - 1);
 
   /**
@@ -466,9 +524,14 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const top = (node.y ?? 0) + nodeReach(node) + 7;
       const selected = node.id === selectedNodeId;
       const unit = captionUnit(globalScale, selected || node.id === view.hoveredNodeId);
-      const caption = isRequirementNode(node)
-        ? { name: node.requirement.name, type: node.requirement.interestedParty }
-        : { name: node.asset.name, type: assetCaptionType(node, stepOf(node), countOf(node)) };
+      let caption: { name: string, type: string };
+      if (isScenarioNode(node)) {
+        caption = { name: node.scenario.name, type: t`Risk scenario` };
+      } else if (isRequirementNode(node)) {
+        caption = { name: node.requirement.name, type: node.requirement.interestedParty };
+      } else {
+        caption = { name: node.asset.name, type: assetCaptionType(node, stepOf(node), countOf(node)) };
+      }
       const weight = selected ? '600' : '500';
       const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });
       const criteriaHeight = isRequirementNode(node) ? (SUBLABEL_TEXT + 4 + CRITERION_BOX) * unit : 0;
@@ -510,11 +573,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     pointed = false,
   ): void => {
     const mutual = isMutual(edge) && direction === undefined;
-    const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
+    const strength = isAssetEdge(edge) ? edgeStrength(edge) : null;
     const selectedLink = selectedEdge?.id === edge.id;
     const touchesLit = [selectedNodeId, hoveredNodeId].some((id) => id !== null && (edge.source === id || edge.target === id));
     const ink = linkInk(
-      { width: selectedLink ? SELECTED_LINK_WIDTH : LINK_WIDTH, alpha: edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]) },
+      { width: selectedLink ? SELECTED_LINK_WIDTH : (isScenarioLink(edge) ? SCENARIO_LINK_WIDTH : LINK_WIDTH), alpha: edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]) },
       globalScale,
       { emphasised: selectedLink || touchesLit, pointed },
     );
@@ -522,7 +585,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const line = trimCurve(curve, headLength, mutual ? headLength : 0);
     ctx.save();
     ctx.globalAlpha *= ink.alpha;
-    if (strength === null) {
+    if (isScenarioLink(edge)) {
+      ctx.strokeStyle = palette.scenario;
+    } else if (strength === null) {
       ctx.strokeStyle = palette.requirement;
     } else {
       ctx.strokeStyle = strength === 'unknown' ? palette.unknown : palette.edge;
@@ -557,6 +622,9 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     packed.requirements.find((node) => node.id === requirementId)?.criteria ?? [];
 
   const linkText = (edge: GraphLink, direction: LinkDirection | undefined): string | null => {
+    if (isScenarioLink(edge)) {
+      return edge.kind === 'breaks' ? t`breaks` : t`targets`;
+    }
     if (isRequirementLink(edge)) {
       const criteria = criteriaOfRequirement(edge.source);
       return criteria.length === 0 ? null : criteriaText(criteria);
@@ -594,8 +662,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       nodeReach={nodeReach}
       captionDepth={captionDepth}
       denseForces={{
-        group: (node) => (isRequirementNode(node) ? undefined : node.asset.businessFunction ?? undefined),
-        tightness: (link) => (isRequirementLink(link) ? 0.5 : linkTightness(edgeStrength(link))),
+        group: (node) => (isAssetNode(node) ? node.asset.businessFunction ?? undefined : undefined),
+        tightness: (link) => (isAssetEdge(link) ? linkTightness(edgeStrength(link)) : 0.5),
       }}
       nodeName={nameOf}
       paintNode={paintNode}
@@ -606,11 +674,11 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       }}
       linkLabel={linkLabel}
       mirroredLink={isMutual}
-      isSelectableLink={() => true}
+      isSelectableLink={(link) => !isScenarioLink(link)}
       fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeCard={(node) => nodeCard(live, node, allLinks, isRequirementNode(node) ? '' : takesDownOf(node), lookOf(node))}
+      nodeCard={(node) => nodeCard(live, node, allLinks, isAssetNode(node) ? takesDownOf(node) : '', lookOf(node))}
       nodeHalo={(node) => ({ color: lookOf(node).color, corner: CORNER })}
       nodeMenu={nodeActions === undefined
         ? undefined
@@ -622,10 +690,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       viewKey={viewKey}
       selection={{
         current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },
-        labels: model.requirements.length > 0 ? elementGraphSelectionLabels() : assetGraphSelectionLabels(),
+        labels: hasLayers ? elementGraphSelectionLabels() : assetGraphSelectionLabels(),
         actions: selectionActions,
         onPick,
         nodeType: (node) => {
+          if (isScenarioNode(node)) {
+            return { id: 'scenario', label: t`Risk scenario` };
+          }
           if (isRequirementNode(node)) {
             return { id: 'requirement', label: t`Requirement` };
           }
@@ -651,6 +722,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
             <li key={node.id}>
               <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
                 {requirementSentence(live, node)}
+              </button>
+            </li>
+          ))}
+          {live.scenarios.map((node) => (
+            <li key={node.id}>
+              <button type="button" aria-pressed={selectedNodeId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
+                {scenarioSentence(live, node)}
               </button>
             </li>
           ))}

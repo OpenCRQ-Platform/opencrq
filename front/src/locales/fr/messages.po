@@ -226,6 +226,7 @@ msgstr "{0, plural, one {# question sans réponse} other {# questions sans répo
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# exigence} other {# exigences}}"
 
+#. placeholder {0}: model.scenarios.length
 #. placeholder {0}: scenarios.length
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
 msgstr "{0, plural, one {# scénario de risque} other {# scénarios de risque}}"
@@ -2188,6 +2189,9 @@ msgstr "Un administrateur de la plateforme active OpenAEV pour ce tenant : défi
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "Un administrateur de la plateforme active OpenCTI pour ce tenant : définissez les variables ci-dessous dans l'environnement de la plateforme, puis redémarrez-la."
 
+msgid "A red line joins a risk scenario to what it targets and to the requirements it breaks."
+msgstr "Une ligne rouge relie un scénario de risque à ce qu'il cible et aux exigences qu'il enfreint."
+
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "Un délai de restauration jamais testé n'est pas une preuve. Une réponse vierge est traitée comme testée."
 
@@ -3671,8 +3675,14 @@ msgstr "Fil d'Ariane"
 msgid "breadth"
 msgstr "largeur"
 
+msgid "breaks"
+msgstr "enfreint"
+
 msgid "Breaks"
 msgstr "Enfreint"
+
+msgid "Breaks {breaks}"
+msgstr "Enfreint {breaks}"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Relie des équipements IoT ou OT à un réseau"
@@ -8975,6 +8985,9 @@ msgstr "les pays ciblés par un acteur individuel"
 msgid "no country targeted by an intrusion set"
 msgstr "les pays ciblés par un mode opératoire"
 
+msgid "No criterion"
+msgstr "Aucun critère"
+
 msgid "No CVE matches."
 msgstr "Aucune CVE ne correspond."
 
@@ -10173,6 +10186,9 @@ msgstr "Ouvrir le scénario OpenAEV de {threatName}"
 msgid "Open the requirement"
 msgstr "Ouvrir l'exigence"
 
+msgid "Open the risk scenario"
+msgstr "Ouvrir le scénario de risque"
+
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"
 
@@ -11241,6 +11257,9 @@ msgstr "Atteint depuis"
 msgid "Reached from: {named}"
 msgstr "Atteint depuis : {named}"
 
+msgid "Reaches"
+msgstr "Atteint"
+
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."
 msgstr "Lu comme {low} à {high}. Au-delà, précisez le nombre."
@@ -11857,11 +11876,17 @@ msgstr "Risque sur la période"
 msgid "Risk scenario"
 msgstr "Scénario de risque"
 
+msgid "Risk scenario {name}"
+msgstr "Scénario de risque {name}"
+
 msgid "Risk scenario created successfully."
 msgstr "Scénario de risque créé avec succès."
 
 msgid "Risk scenario deleted successfully."
 msgstr "Scénario de risque supprimé avec succès."
+
+msgid "risk scenario targets"
+msgstr "cibles du scénario de risque"
 
 msgid "Risk scenario unavailable"
 msgstr "Scénario de risque indisponible"
@@ -11877,6 +11902,9 @@ msgstr "Scénarios de risque"
 
 msgid "Risk scenarios by gap to tolerance, largest first"
 msgstr "Scénarios de risque par écart à la tolérance, le plus grand en premier"
+
+msgid "Risk scenarios layer"
+msgstr "Couche des scénarios de risque"
 
 msgid "Risk scope"
 msgstr "Périmètre de risque"
@@ -12717,6 +12745,9 @@ msgstr "Exigence sélectionnée"
 
 msgid "Selected requirement link"
 msgstr "Lien d'exigence sélectionné"
+
+msgid "Selected risk scenario"
+msgstr "Scénario de risque sélectionné"
 
 msgid "Selection"
 msgstr "Sélection"
@@ -13633,6 +13664,9 @@ msgstr "Robustesse cible pour {controlName}"
 msgid "Targeted"
 msgstr "Visé"
 
+msgid "Targeted by {scenarios}"
+msgstr "Ciblé par {scenarios}"
+
 msgid "Targeted countries"
 msgstr "Pays cibles"
 
@@ -13654,8 +13688,14 @@ msgstr "Visé via {resources}"
 msgid "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 msgstr "Le ciblage la multiplie par {countryFactorLabel} pour une concordance de pays et par {sectorFactorLabel} pour une concordance de secteur, soit {maxFactorLabel} pour les deux, puis le produit est divisé par {maxFactorLabel}. Seules les allégations de ciblage d'une confiance {gateLabel} ou supérieure sont lues."
 
+msgid "targets"
+msgstr "cible"
+
 msgid "Targets"
 msgstr "Cibles"
+
+msgid "Targets {hits}"
+msgstr "Cible {hits}"
 
 msgid "Targets {targets}"
 msgstr "Vise {targets}"

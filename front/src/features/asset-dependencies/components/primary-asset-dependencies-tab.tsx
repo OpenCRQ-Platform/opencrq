@@ -6,6 +6,7 @@ import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_
 import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
@@ -14,11 +15,15 @@ import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { useOptionalTenant } from '../../../providers/tenant-provider';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
+import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
+import { SCENARIO_INK_PROPERTY } from '../../risk-scenarios/graph/scenario-graph-paint';
+import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { scenarioFailing } from '../blast-scenario-utils';
@@ -44,6 +49,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   organizationId,
 }) => {
   const trpc = useTRPC();
+  const navigate = useNavigate();
+  const tenantId = useOptionalTenant()?.tenantId ?? '';
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const arrangement = useGraphArrangement('dependencies', primaryAssetId);
@@ -59,6 +66,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const drawsChain = layout !== 'blast';
   const [manageOpen, setManageOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
+  const [scenariosLayer, setScenariosLayer] = useState(false);
+  const { data: scopeScenarios } = useScopeScenarios(organizationId, scenariosLayer && view === 'graph' && drawsChain);
 
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
@@ -128,8 +137,10 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           onToggle: toggleStrength,
         })]
         : []),
+      scenariosLayerFilter(scopeScenarios?.length ?? 0, scenariosLayer, `var(${SCENARIO_INK_PROPERTY})`, () => setScenariosLayer(!scenariosLayer)),
     ],
     onClear: () => {
+      setScenariosLayer(false);
       setFilters({ direction: 'both', depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH, role: ANY_LINK_ROLE, hiddenStrengths: [] });
       resetThreshold();
     },
@@ -192,6 +203,15 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           declaresDependencies
           blastRadius={{ show: scenario.show }}
           keepsStateAs={`dependencies:${primaryAssetId}`}
+          scenarioLayer={scenariosLayer
+            ? {
+              scenarios: scopeScenarios ?? [],
+              organizationId,
+              onOpen: (riskScenarioId) => {
+                void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId } });
+              },
+            }
+            : undefined}
           toolbar={toolbar}
           filters={graphFilters}
           emptyState={(
