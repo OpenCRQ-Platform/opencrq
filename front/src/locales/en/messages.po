@@ -219,7 +219,7 @@ msgstr "{0, plural, one {# primary asset depends on this one, directly or throug
 msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
 msgstr "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
 
-#. placeholder {0}: atStake.length
+#. placeholder {0}: rows.length
 msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 msgstr "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 
@@ -818,6 +818,9 @@ msgstr "{directCount, plural, one {# supported directly, always shown} other {# 
 
 msgid "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 msgstr "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
+
+msgid "{distance, plural, one {# link} other {# links}}"
+msgstr "{distance, plural, one {# link} other {# links}}"
 
 msgid "{distance}, not qualified"
 msgstr "{distance}, not qualified"
@@ -1496,9 +1499,6 @@ msgstr "{rateValue, plural, one {# object/s} other {# objects/s}}"
 msgid "{ratio} the threshold"
 msgstr "{ratio} the threshold"
 
-msgid "{reach} · {distance}, weakest {weakest}"
-msgstr "{reach} · {distance}, weakest {weakest}"
-
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 
@@ -1522,10 +1522,6 @@ msgstr "{removedCount, plural, one {# asset removed} other {# assets removed}}"
 
 msgid "{requirement} covers {asset}: {targeting}."
 msgstr "{requirement} covers {asset}: {targeting}."
-
-#. js-lingui-explicit-id
-msgid "{requirement}, owed to {party}"
-msgstr "{requirement}, owed to {party}"
 
 msgid "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
 msgstr "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
@@ -3755,9 +3751,6 @@ msgstr "Breadcrumb"
 
 msgid "breadth"
 msgstr "breadth"
-
-msgid "Breaks"
-msgstr "Breaks"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
@@ -9229,6 +9222,9 @@ msgstr "No dependency rules yet"
 msgid "No dependency runs through this type."
 msgstr "No dependency runs through this type."
 
+msgid "No dependency yet."
+msgstr "No dependency yet."
+
 msgid "No description has been ingested for this CVE."
 msgstr "No description has been ingested for this CVE."
 
@@ -10725,9 +10721,6 @@ msgctxt "remediation pace dashboard group"
 msgid "Overview"
 msgstr "Overview"
 
-msgid "Owed to {interestedParty}"
-msgstr "Owed to {interestedParty}"
-
 msgid "Own funds and payment authority"
 msgstr "Own funds and payment authority"
 
@@ -11879,6 +11872,9 @@ msgstr "Requirements at stake"
 msgid "Requirements at stake, in {name}"
 msgstr "Requirements at stake, in {name}"
 
+msgid "Requirements it breaks"
+msgstr "Requirements it breaks"
+
 msgid "Requirements layer"
 msgstr "Requirements layer"
 
@@ -12492,6 +12488,9 @@ msgstr "Search CVE..."
 msgid "Search dashboards..."
 msgstr "Search dashboards..."
 
+msgid "Search dependencies..."
+msgstr "Search dependencies..."
+
 msgid "Search files..."
 msgstr "Search files..."
 
@@ -12530,6 +12529,9 @@ msgstr "Search mitigations..."
 
 msgid "Search primary assets..."
 msgstr "Search primary assets..."
+
+msgid "Search relations..."
+msgstr "Search relations..."
 
 msgid "Search requirements..."
 msgstr "Search requirements..."

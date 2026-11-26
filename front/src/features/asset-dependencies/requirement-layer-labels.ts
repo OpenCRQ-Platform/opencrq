@@ -72,7 +72,17 @@ export const requirementCardFacts = (
   { label: t`State`, value: broken ? t`Broken by at least one scenario` : t`Broken by no scenario` },
 ];
 
-export const coveringRequirementsText = (count: number, broken: number): string => {
+export const distanceText = (distance: number): string => (distance === 0 ? '' : plural(distance, { one: '# link', other: '# links' }));
+
+/** The weakest link of a chain by name: empty on the stopped asset itself, "not qualified" when no link of the chain carries a strength. */
+export const weakestText = (entry: Pick<ChainedRequirement, 'distance' | 'weakest'>): string => {
+  if (entry.distance === 0) {
+    return '';
+  }
+  return entry.weakest === null ? t`Not qualified` : getLinkStrengthLabel(entry.weakest);
+};
+
+export const coveringRequirementsText =(count: number, broken: number): string => {
   const total = formatNumber(count);
   return broken === 0 ? total : plural(broken, { one: `${total}, # broken`, other: `${total}, # broken` });
 };

@@ -1,13 +1,14 @@
-import { Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationSource, AssetSubcategory, DerivedCriticality } from '@app/module/client';
-import type { FunctionComponent } from 'react';
-import { Text } from '@filigran/design-system';
+import type { FunctionComponent, ReactElement } from 'react';
 import type { AssetRelationDirection } from '../asset-relations-utils';
-import { CardField } from '../../../components/shared';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatDate, getAssetCategoryLabel, getAssetSubcategoryLabel } from '../../../utils';
+import { assetNameText } from '../../../utils/asset-name-utils';
 import { assetRelationGroupLabel, assetRelationSourceLabel } from '../asset-relation-labels';
 import { groupAssetRelations } from '../asset-relations-utils';
 import { ShownCriticality } from './asset-chips';
@@ -29,48 +30,78 @@ export interface AssetRelationEntry {
   },
 }
 
-const RelationRow: FunctionComponent<{ relation: AssetRelationEntry, isLast: boolean }> = ({ relation, isLast }) => {
-  const { tenantId } = useTenant();
-  const { otherAsset } = relation;
-  const family = [getAssetCategoryLabel(otherAsset.categoryId), otherAsset.subcategoryId === null ? null : getAssetSubcategoryLabel(otherAsset.subcategoryId)]
-    .filter((label): label is string => label !== null)
-    .join(' · ');
-  const source = assetRelationSourceLabel(relation.source);
-  const lastSeen = formatDate(relation.lastReportedAt);
+const groupKey = (relation: Pick<AssetRelationEntry, 'kind' | 'direction'>): string => `${relation.kind}:${relation.direction}`;
 
-  return (
-    <div
-      className="flex items-center justify-between gap-4 py-3"
-      style={{ borderBottom: isLast ? undefined : '1px solid var(--fds-border-elevation-subtle-soft)' }}
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
+const familyOf = ({ otherAsset }: AssetRelationEntry): string => [
+  getAssetCategoryLabel(otherAsset.categoryId),
+  otherAsset.subcategoryId === null ? null : getAssetSubcategoryLabel(otherAsset.subcategoryId),
+].filter((label): label is string => label !== null).join(' · ');
+
+const unnamedAsset = (): string => t`Unnamed asset`;
+
+export const AssetRelationsCard: FunctionComponent<{ relations: ReadonlyArray<AssetRelationEntry> }> = ({ relations }) => {
+  const { tenantId } = useTenant();
+  const groups = groupAssetRelations(relations);
+  const nameOf = ({ otherAsset }: AssetRelationEntry): string => assetNameText({ name: otherAsset.name, derivedName: otherAsset.derivedName }, unnamedAsset());
+
+  const columns: Array<ColumnDefWithOptionsHeader<AssetRelationEntry, unknown>> = [
+    {
+      id: 'asset',
+      header: t`Asset`,
+      accessorFn: nameOf,
+      cell: ({ row }): ReactElement => (
         <Link
           to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
-          params={{ tenantId, supportingAssetId: otherAsset.id }}
-          className="break-words text-primary underline-offset-4 hover:underline"
+          params={{ tenantId, supportingAssetId: row.original.otherAsset.id }}
+          className="break-words font-medium text-primary underline-offset-4 hover:underline"
         >
-          <Text as="span" variant="content-base-medium"><AssetName name={otherAsset.name} derivedName={otherAsset.derivedName} /></Text>
+          <AssetName name={row.original.otherAsset.name} derivedName={row.original.otherAsset.derivedName} />
         </Link>
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{family}</Text>
-        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{source}, last seen {lastSeen}</Trans></Text>
-      </span>
-      <span className="shrink-0">
-        <ShownCriticality criticality={otherAsset.criticality} derived={otherAsset.derivedCriticality} />
-      </span>
-    </div>
+      ),
+    },
+    {
+      id: 'family',
+      header: t`Category`,
+      accessorFn: familyOf,
+    },
+    {
+      id: 'source',
+      header: t`Source`,
+      accessorFn: (relation) => assetRelationSourceLabel(relation.source),
+    },
+    {
+      id: 'lastSeen',
+      header: t`Last seen`,
+      accessorFn: (relation) => new Date(relation.lastReportedAt).getTime(),
+      cell: ({ row }): ReactElement => <span>{formatDate(row.original.lastReportedAt)}</span>,
+    },
+    {
+      id: 'criticality',
+      header: t`Criticality`,
+      accessorFn: (relation) => relation.otherAsset.criticality,
+      cell: ({ row }): ReactElement => (
+        <ShownCriticality criticality={row.original.otherAsset.criticality} derived={row.original.otherAsset.derivedCriticality} />
+      ),
+    },
+  ];
+
+  return (
+    <DataPageLayout
+      data={[...relations]}
+      columns={columns}
+      storageKey="asset-relations"
+      search={{
+        placeholder: t`Search relations...`,
+        texts: (relation) => [nameOf(relation), familyOf(relation), assetRelationSourceLabel(relation.source), assetRelationGroupLabel(relation.kind, relation.direction)],
+      }}
+      rowGroups={{
+        groupOf: groupKey,
+        order: groups.map(groupKey),
+        renderHeader: (key) => {
+          const group = groups.find((candidate) => groupKey(candidate) === key);
+          return <span className="txt-container-title text-muted-foreground">{group === undefined ? '' : assetRelationGroupLabel(group.kind, group.direction)}</span>;
+        },
+      }}
+    />
   );
 };
-
-export const AssetRelationsCard: FunctionComponent<{ relations: ReadonlyArray<AssetRelationEntry> }> = ({ relations }) => (
-  <div className="flex flex-col gap-5">
-    {groupAssetRelations(relations).map((group) => (
-      <CardField key={`${group.kind}:${group.direction}`} title={assetRelationGroupLabel(group.kind, group.direction)}>
-        <div className="flex flex-col">
-          {group.relations.map((relation, index) => (
-            <RelationRow key={relation.id} relation={relation} isLast={index === group.relations.length - 1} />
-          ))}
-        </div>
-      </CardField>
-    ))}
-  </div>
-);

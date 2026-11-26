@@ -1,17 +1,19 @@
 import type { AssetCategory, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
+import { includesFolded } from '@app/utils/text-fold';
 import { Chip, Icon, Text } from '@filigran/design-system';
-import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { getSortedRowModel } from '@tanstack/react-table/legacy';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
-import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-ui';
+import { DebouncedSearchField } from '../../../components/shared';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { AssetName } from '../../../components/shared/asset-name';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
@@ -21,9 +23,8 @@ import { SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { getAssetCategoryLabel, resolveOptionFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
-import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { useTenant } from '../../../providers/tenant-provider';
-import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
+import { getLinkRoleLabel } from '../link-role-labels';
 import { ANY_LINK_ROLE, linkRoleSortKey, linkRolesPresent } from '../link-roles-utils';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips } from './link-role-display';
@@ -41,6 +42,7 @@ interface LinkRow {
   supportingAssetCategoryId?: AssetCategory | null,
   primaryAssetId?: string,
   primaryAssetName?: string | null,
+  organizationId?: string | null,
   organizationName?: string | null,
 }
 
@@ -56,10 +58,9 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
   assetName,
 }) => {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const { tenantId } = useTenant();
   const [editedLink, setEditedLink] = useState<EditedSupportToPrimaryLink | null>(null);
-  const navigate = useNavigate();
+  const [localSearch, setLocalSearch] = useState('');
   const confirmationDialog = useConfirmationDialog();
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
 
@@ -87,7 +88,10 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
   const roleOptions = links === undefined ? undefined : linkRolesPresent(links);
   // Only a primary asset's page carries the role in its address.
   const role = primaryAssetId === undefined ? ANY_LINK_ROLE : resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
-  const rows = role === ANY_LINK_ROLE ? links ?? [] : (links ?? []).filter((link) => link.roles.some((candidate) => candidate === role));
+  // Only a primary asset's page carries the search in its address too.
+  const search = primaryAssetId === undefined ? localSearch : filters.supportLinksSearch;
+  const setSearch = (next: string): void => (primaryAssetId === undefined ? setLocalSearch(next) : setFilters({ supportLinksSearch: next }));
+  const roleRows = role === ANY_LINK_ROLE ? links ?? [] : (links ?? []).filter((link) => link.roles.some((candidate) => candidate === role));
   const pendingLink = links?.find((link) => link.id === confirmationDialog.pendingId);
   const pendingRuleName = pendingLink?.source === 'rule' ? pendingLink.ruleName : null;
 
@@ -96,6 +100,15 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     ? { name: row.supportingAssetName ?? null, derivedName: row.supportingAssetDerivedName ?? null }
     : { name: row.primaryAssetName ?? null, derivedName: null });
   const relatedAssetName = (row: LinkRow): string => assetNameText(relatedAssetParts(row), unnamedAsset);
+
+  const rowTexts = (row: LinkRow): Array<string | null | undefined> => [
+    relatedAssetName(row),
+    row.supportingAssetCategoryId == null ? null : getAssetCategoryLabel(row.supportingAssetCategoryId),
+    ...row.roles.map(getLinkRoleLabel),
+    row.source === 'rule' ? row.ruleName : null,
+    row.organizationName,
+  ];
+  const rows = search === '' ? roleRows : roleRows.filter((row) => rowTexts(row).some((text) => includesFolded(text, search)));
 
   const openEdit = (row: LinkRow) => {
     const related = relatedAssetName(row);
@@ -111,13 +124,22 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     {
       id: 'relatedAsset',
       header: t`Related Asset`,
+      size: 320,
       accessorFn: relatedAssetName,
       cell: ({ row }): ReactElement => {
         const { supportingAssetCategoryId } = row.original;
         const { name, derivedName } = relatedAssetParts(row.original);
+        const { supportingAssetId: supportingId, primaryAssetId: primaryId, organizationId } = row.original;
+        const nameNode = <AssetName name={name} derivedName={derivedName} />;
+        let related = nameNode;
+        if (primaryAssetId !== undefined && supportingId !== undefined) {
+          related = <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId" params={{ tenantId, supportingAssetId: supportingId }} className="font-medium text-primary hover:underline">{nameNode}</Link>;
+        } else if (primaryId !== undefined && organizationId != null) {
+          related = <Link to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId" params={{ tenantId, organizationId, primaryAssetId: primaryId }} className="font-medium text-primary hover:underline">{nameNode}</Link>;
+        }
         return (
           <span className="flex flex-col">
-            <AssetName name={name} derivedName={derivedName} />
+            {related}
             {supportingAssetCategoryId != null && (
               <Text as="span" variant="content-compact" className="text-muted-foreground">
                 {getAssetCategoryLabel(supportingAssetCategoryId)}
@@ -189,46 +211,33 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     },
   ];
 
-  const handleClickRow = async (row: { original: LinkRow }) => {
-    if (primaryAssetId && row.original.supportingAssetId) {
-      void navigate({
-        to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
-        params: { tenantId, supportingAssetId: row.original.supportingAssetId },
-      });
-    } else if (supportingAssetId && row.original.primaryAssetId) {
-      try {
-        const primaryAsset = await queryClient.query(trpc.primaryAssets.getPrimaryAsset.queryOptions({ id: row.original.primaryAssetId }));
-        if (primaryAsset) {
-          void navigate({
-            to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
-            params: { tenantId, organizationId: primaryAsset.organizationId, primaryAssetId: row.original.primaryAssetId },
-          });
-        }
-      } catch {
-        // Navigation failure is non-critical
-      }
-    }
-  };
-
   return (
     <>
       <SectionCard title={t`Support-to-Primary Dependencies`}>
-        <DataTable
-          i18nKey={getDataTableI18nKey()}
+        <DataPageLayout
           data={rows}
-          columns={withTextAwareSorting(columns)}
-          toolbar={(
-            <div className="flex items-center justify-between gap-2">
-              {primaryAssetId === undefined ? <span /> : (
+          columns={columns}
+          storageKey={primaryAssetId === undefined ? 'supporting-asset-primary-links' : 'primary-asset-support-links'}
+          isLoading={links === undefined}
+          emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency yet.</Trans></p>}
+          leftHeaderContent={(
+            <>
+              <DebouncedSearchField
+                placeholder={t`Search dependencies...`}
+                value={search}
+                onCommit={setSearch}
+                clearLabel={t`Clear search`}
+                className="w-80"
+              />
+              {primaryAssetId !== undefined && (
                 <LinkRoleFilter roles={roleOptions ?? []} role={role} onChange={(next) => setFilters({ role: next })} />
               )}
-              <DataTableHeadBarOptions />
-            </div>
+            </>
           )}
-          tableOptions={{
-            getSortedRowModel: getSortedRowModel(),
+          callerFilters={{
+            active: search !== '' || role !== ANY_LINK_ROLE,
+            onClearAll: () => (primaryAssetId === undefined ? setLocalSearch('') : setFilters({ supportLinksSearch: '', role: ANY_LINK_ROLE })),
           }}
-          onClickRow={handleClickRow}
         />
       </SectionCard>
       <SupportToPrimaryLinkEditSheet link={editedLink} onClose={() => setEditedLink(null)} />
