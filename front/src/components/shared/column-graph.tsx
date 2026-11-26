@@ -72,6 +72,7 @@ import {
   readHiddenIds,
   rectangleOf,
   sameElement,
+  selectionHighlight,
   selectionOf,
   selectionSize,
   toggleInSelection,
@@ -506,6 +507,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   hoveredNodeId: string | null,
   /** Whether the node or link of this id is among `fadedIds`. */
   isFaded: (id: string) => boolean,
+  /** Whether the selection, with nothing hovered, leaves the node or link of this id out of what it lights: its name is faded as its ink is. */
+  isOutsideSelection: (id: string) => boolean,
   /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
   bounds: { left: number, top: number, right: number, bottom: number } | null,
   /** The panels laid over the canvas, in graph units, that a name must not run under: read per paint, absent where the drawing has none. */
@@ -2405,11 +2408,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const hoveredNodeId = card?.id ?? cursorNodeId;
   const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
   const fadesRest = fadingSelection !== null && fadingSelection === picked;
-  const isLeftOut = (id: string): boolean => (fadesRest && !picked.nodeIds.has(id)) || focused?.fadedIds.has(id) === true;
+  // A hovered node previews its own neighbourhood, which the painters light; the selection's comes back once the pointer leaves.
+  const lit = fadesRest || hoveredNodeId !== null
+    ? null
+    : selectionHighlight(drawnPicked, drawnData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) })));
+  const isLeftOut = (id: string): boolean => (fadesRest && !picked.nodeIds.has(id)) || (lit !== null && !lit.nodeIds.has(id)) || focused?.fadedIds.has(id) === true;
   const isLinkLeftOut = (placed: PlacedLink<N, L>): boolean => {
     const sourceId = typeof placed.source === 'string' ? placed.source : placed.source.id;
     const targetId = typeof placed.target === 'string' ? placed.target : placed.target.id;
-    return (fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId))) || focused?.fadedIds.has(placed.id) === true;
+    return (fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId)))
+      || (lit !== null && !lit.linkIds.has(placed.id))
+      || focused?.fadedIds.has(placed.id) === true;
   };
   const paintFadedIf = (faded: boolean, ctx: CanvasRenderingContext2D, paint: () => void): void => {
     if (!faded) {
@@ -2638,6 +2647,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
+        isOutsideSelection: (id) => lit !== null && !lit.nodeIds.has(id) && !lit.linkIds.has(id),
         labels: labelDetail(globalScale, drawnData.nodes.length),
         reportCaption: (nodeId, box) => {
           captions.push({ nodeId, box });
@@ -2703,6 +2713,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           centreIds: new Set(),
           hoveredNodeId: null,
           isFaded: () => false,
+          isOutsideSelection: () => false,
           labels: fullDetail,
           reportCaption: (_nodeId, box) => {
             names.push(box);
@@ -3621,12 +3632,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }
           return true;
         }
-        if (focusMemoryRef.current !== null) {
-          leaveFocus();
-          return true;
-        }
+        // The selection's highlight is what the reader sees fade first, so it goes before the focus.
         if (selection !== undefined && (hasPicked || callerSelection !== null)) {
           pick(EMPTY_SELECTION);
+          // A caller listening to `onPick` keeps its own selection, and its panel, unless told as a click on the background tells it.
+          if (callerSelection !== null && selection.onPick !== undefined) {
+            onNodeClick(undefined);
+          }
+          return true;
+        }
+        if (focusMemoryRef.current !== null) {
+          leaveFocus();
           return true;
         }
         return false;

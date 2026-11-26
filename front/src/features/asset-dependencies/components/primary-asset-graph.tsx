@@ -34,6 +34,7 @@ import { detailsPanelInset } from '../../../components/shared/column-graph-frami
 import {
   CAPTION_HEIGHT,
   captionUnit,
+  fadedAlpha,
   GLYPH_SIZE,
   HALO_ALPHA,
   LABEL_OFFSET,
@@ -556,7 +557,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       placed.push(box);
       view.reportCaption(node.id, box);
       ctx.save();
-      ctx.globalAlpha = nodeAlpha(node, view.hoveredNodeId);
+      ctx.globalAlpha = nodeAlpha(node, view.hoveredNodeId) * (view.isOutsideSelection(node.id) ? fadedAlpha() : 1);
       const typeTop = paintNodeCaption(ctx, x, top, unit, {
         ...caption,
         weight,
