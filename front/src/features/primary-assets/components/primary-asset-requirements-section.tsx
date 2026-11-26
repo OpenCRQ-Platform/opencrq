@@ -24,7 +24,6 @@ import { criteriaText } from '../../asset-dependencies/requirement-layer-labels'
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
-import { RequirementDrawer } from '../../requirements/components/requirement-drawer';
 import { securityCriterionLabel } from '../primary-asset-fields-labels';
 import { alongRequirementPaths, directRequirementIds, reachedAssetIds } from '../primary-asset-page-utils';
 import { LinkRequirementsDrawer } from './link-requirements-drawer';
@@ -70,7 +69,6 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const [linkOpen, setLinkOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
   const [hiddenStrengths, setHiddenStrengths] = useState<Array<PrimaryToPrimaryLinkStrength>>([]);
   const [hiddenCriteria, setHiddenCriteria] = useState<Array<RequirementCriterion>>([]);
   const [resourceType, setResourceType] = useState(ANY_RESOURCE_TYPE);
@@ -181,12 +179,7 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
       title={t`Requirements at stake`}
       view={view}
       onViewChange={onViewChange}
-      actions={(
-        <>
-          <Button priority="secondary" onClick={() => setLinkOpen(true)}><Trans>Link requirements</Trans></Button>
-          <Button priority="secondary" onClick={() => setCreateOpen(true)}><Trans>New requirement</Trans></Button>
-        </>
-      )}
+      actions={<Button priority="secondary" onClick={() => setLinkOpen(true)}><Trans>Link requirements</Trans></Button>}
     >
       {view === 'list' && (
         <Paper>
@@ -250,11 +243,11 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
       <LinkRequirementsDrawer
         open={linkOpen}
         onClose={() => setLinkOpen(false)}
+        organizationId={organizationId}
         primaryAssetId={primaryAssetId}
         primaryAssetName={primaryAssetName}
         candidates={candidates}
       />
-      <RequirementDrawer organizationId={organizationId} primaryAssetIds={[primaryAssetId]} open={createOpen} onClose={() => setCreateOpen(false)} />
     </PrimaryAssetSection>
   );
 };
