@@ -11,6 +11,7 @@ import {
   pointInRectangle,
   previewedNodeId,
   rectangleOf,
+  selectionHighlight,
   selectionOf,
   toggleInSelection,
   withNeighbours,
@@ -162,5 +163,30 @@ describe('pinWhereTheyStand', () => {
     pinWhereTheyStand(nodes, new Set(['a']));
 
     expect(nodes).toEqual([{ id: 'a', x: 3, y: 4, fx: 3, fy: 4 }, { id: 'b', x: 1, y: 1 }]);
+  });
+});
+
+describe('selectionHighlight', () => {
+  const links = [
+    { id: 'ab', source: 'a', target: 'b' },
+    { id: 'bc', source: 'b', target: 'c' },
+    { id: 'cd', source: 'c', target: 'd' },
+    { id: 'de', source: 'd', target: 'e' },
+  ];
+
+  it('should light nothing apart for an empty selection', () => {
+    expect(selectionHighlight(EMPTY_SELECTION, links)).toBeNull();
+  });
+
+  it('should light the selected nodes, their links and their direct neighbours, the union for several', () => {
+    const lit = selectionHighlight({ nodeIds: new Set(['b', 'e']), linkIds: new Set() }, links);
+    expect([...(lit?.nodeIds ?? [])].sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect([...(lit?.linkIds ?? [])].sort()).toEqual(['ab', 'bc', 'de']);
+  });
+
+  it('should light a selected link and its two ends', () => {
+    const lit = selectionHighlight({ nodeIds: new Set(), linkIds: new Set(['cd']) }, links);
+    expect([...(lit?.nodeIds ?? [])].sort()).toEqual(['c', 'd']);
+    expect([...(lit?.linkIds ?? [])]).toEqual(['cd']);
   });
 });

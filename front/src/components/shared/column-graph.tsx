@@ -72,6 +72,7 @@ import {
   readHiddenIds,
   rectangleOf,
   sameElement,
+  selectionHighlight,
   selectionOf,
   selectionSize,
   toggleInSelection,
@@ -506,6 +507,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   hoveredNodeId: string | null,
   /** Whether the node or link of this id is among `fadedIds`. */
   isFaded: (id: string) => boolean,
+  /** Whether the selection, with nothing hovered, leaves the node or link of this id out of what it lights: its name is faded as its ink is. */
+  isOutsideSelection: (id: string) => boolean,
   /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
   bounds: { left: number, top: number, right: number, bottom: number } | null,
   /** The panels laid over the canvas, in graph units, that a name must not run under: read per paint, absent where the drawing has none. */
@@ -2010,7 +2013,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * pins every node there: the saved arrangement is neither read nor written, and what was drawn
    * before is remembered for `leaveFocus`. Asking again moves the centres without forgetting it.
    */
-  const startFocus = (ids: ReadonlyArray<string>, depth: FocusHops = hops, givenExtraIds: ReadonlySet<string> = NO_IDS): boolean => {
+  const startFocus = (askedIds: ReadonlyArray<string>, depth: FocusHops = hops, givenExtraIds: ReadonlySet<string> = NO_IDS): boolean => {
+    // A focus has one centre: the node asked last, so centring another one replaces it.
+    const ids = askedIds.slice(-1);
     const everyNode = graphData.nodes;
     const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
     const depthReach = focusReach(everyNode.map((node) => node.id), linkEnds, ids, depth, focusHops?.passesThrough);
@@ -2405,11 +2410,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const hoveredNodeId = card?.id ?? cursorNodeId;
   const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
   const fadesRest = fadingSelection !== null && fadingSelection === picked;
-  const isLeftOut = (id: string): boolean => (fadesRest && !picked.nodeIds.has(id)) || focused?.fadedIds.has(id) === true;
+  // A hovered node previews its own neighbourhood, which the painters light; the selection's comes back once the pointer leaves.
+  const lit = fadesRest || hoveredNodeId !== null
+    ? null
+    : selectionHighlight(drawnPicked, drawnData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) })));
+  const isLeftOut = (id: string): boolean => (fadesRest && !picked.nodeIds.has(id)) || (lit !== null && !lit.nodeIds.has(id)) || focused?.fadedIds.has(id) === true;
   const isLinkLeftOut = (placed: PlacedLink<N, L>): boolean => {
     const sourceId = typeof placed.source === 'string' ? placed.source : placed.source.id;
     const targetId = typeof placed.target === 'string' ? placed.target : placed.target.id;
-    return (fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId))) || focused?.fadedIds.has(placed.id) === true;
+    return (fadesRest && !(picked.nodeIds.has(sourceId) && picked.nodeIds.has(targetId)))
+      || (lit !== null && !lit.linkIds.has(placed.id))
+      || focused?.fadedIds.has(placed.id) === true;
   };
   const paintFadedIf = (faded: boolean, ctx: CanvasRenderingContext2D, paint: () => void): void => {
     if (!faded) {
@@ -2638,6 +2649,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
+        isOutsideSelection: (id) => lit !== null && !lit.nodeIds.has(id) && !lit.linkIds.has(id),
         labels: labelDetail(globalScale, drawnData.nodes.length),
         reportCaption: (nodeId, box) => {
           captions.push({ nodeId, box });
@@ -2703,6 +2715,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           centreIds: new Set(),
           hoveredNodeId: null,
           isFaded: () => false,
+          isOutsideSelection: () => false,
           labels: fullDetail,
           reportCaption: (_nodeId, box) => {
             names.push(box);
@@ -3621,12 +3634,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }
           return true;
         }
-        if (focusMemoryRef.current !== null) {
-          leaveFocus();
-          return true;
-        }
+        // The selection's highlight is what the reader sees fade first, so it goes before the focus.
         if (selection !== undefined && (hasPicked || callerSelection !== null)) {
           pick(EMPTY_SELECTION);
+          // A caller listening to `onPick` keeps its own selection, and its panel, unless told as a click on the background tells it.
+          if (callerSelection !== null && selection.onPick !== undefined) {
+            onNodeClick(undefined);
+          }
+          return true;
+        }
+        if (focusMemoryRef.current !== null) {
+          leaveFocus();
           return true;
         }
         return false;
@@ -3904,7 +3922,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
   };
   const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
-    ...(pickedCount === 0
+    ...(drawnPicked.nodeIds.size !== 1
       ? []
       : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Focus className="size-4" />, shortcut: 'focus' as const }]),
     ...selectionActionEntries,
@@ -3931,9 +3949,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         key: 'element',
         entries: [
           ...nodeMenuShown.actions.map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
-          ...(menuNodeInPicked
-            ? []
-            : [{ id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Focus className="size-4" /> }]),
+          { id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Focus className="size-4" /> },
           ...(focused === null
             ? []
             : [{
@@ -3958,9 +3974,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const ofSelection: MenuSection = {
         key: 'selection',
         entries: [
-          ...(menuNodeInPicked
-            ? [{ id: 'focus', run: 'focus' as const, label: t`Bring the selection to the centre (${pickedCount})`, icon: <Focus className="size-4" />, shortcut: 'focus' as const }]
-            : []),
           ...nodeSelectionEntries,
           ...(actsOnSelection ? [selectByTypeEntry] : []),
         ],
@@ -4059,7 +4072,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else if (action === 'show-hidden') {
       showHidden();
     } else if (action === 'focus' && menuNode !== undefined) {
-      startFocus(menuNodeInPicked ? [...drawnPicked.nodeIds] : [menuNode.id]);
+      startFocus([menuNode.id]);
     } else if (action === 'focus-selection') {
       startFocus(focusCandidates());
     } else if (action === 'focus-leave') {
@@ -4268,7 +4281,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(selection === undefined
       ? []
       : [
-        ...(drawnPicked.nodeIds.size === 0
+        ...(drawnPicked.nodeIds.size !== 1
           ? []
           : [{
             id: 'focus-selection',
@@ -4398,14 +4411,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const hopsOptions = typeof givenHopsOptions === 'function'
     ? givenHopsOptions(focused?.centreIds ?? [])
     : (givenHopsOptions ?? defaultFocusHopsOptions());
-  const centreCount = centreNames.length;
   const focusChip = focused === null
     ? null
     : (form: FocusForm): ReactNode => (
       <>
-        <TooltipHint hint={<span className="flex flex-col gap-0.5">{centreNames.map((name, index) => <span key={focused.centreIds[index]}>{name}</span>)}</span>}>
+        <TooltipHint hint={t`Centred on ${centreText}`}>
           <Chip
-            label={form === 'full' ? t`Centred on ${centreText}` : (form === 'compact' ? t`Centred on ${centreCount}` : String(centreCount))}
+            label={centreText}
             startIcon={<Focus className="size-3.5" aria-hidden />}
             onDelete={leaveFocus}
             deleteLabel={t`Leave the centred view`}

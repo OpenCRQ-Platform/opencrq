@@ -3863,9 +3863,6 @@ msgstr "Bring back {label}"
 msgid "Bring the selection to the centre"
 msgstr "Bring the selection to the centre"
 
-msgid "Bring the selection to the centre ({pickedCount})"
-msgstr "Bring the selection to the centre ({pickedCount})"
-
 msgid "Bring the selection to the centre, or leave the centred view"
 msgstr "Bring the selection to the centre, or leave the centred view"
 
@@ -4142,9 +4139,6 @@ msgstr "Centre on this asset"
 msgid "Centre on this threat"
 msgstr "Centre on this threat"
 
-msgid "Centred on {centreCount}"
-msgstr "Centred on {centreCount}"
-
 msgid "Centred on {centreText}"
 msgstr "Centred on {centreText}"
 
@@ -4315,6 +4309,9 @@ msgstr "Clear the search"
 
 msgid "Clear the selection"
 msgstr "Clear the selection"
+
+msgid "Clear the selection, leave the centred view, then leave full screen"
+msgstr "Clear the selection, leave the centred view, then leave full screen"
 
 msgid "Clear the technique filter"
 msgstr "Clear the technique filter"
@@ -8148,9 +8145,6 @@ msgstr "Leave the centred view"
 
 msgid "Leave the centred view first"
 msgstr "Leave the centred view first"
-
-msgid "Leave the centred view, clear the selection, then leave full screen"
-msgstr "Leave the centred view, clear the selection, then leave full screen"
 
 msgid "Leave without saving"
 msgstr "Leave without saving"

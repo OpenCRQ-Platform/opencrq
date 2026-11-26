@@ -1054,7 +1054,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       }
       ctx.save();
       ctx.globalAlpha *= inkAlpha(node, view.hoveredNodeId);
-      if (view.isFaded(node.id)) {
+      if (view.isFaded(node.id) || view.isOutsideSelection(node.id)) {
         ctx.globalAlpha *= fadedAlpha();
       }
       paintName(node, ctx, unit, detail);

@@ -11,7 +11,7 @@ export const changeReplaces = (change: GraphChange): boolean => change === 'sele
 
 export const graphWrite = (change: GraphChange): { replace: boolean } => ({ replace: changeReplaces(change) });
 
-export const MAX_CENTRES = 12;
+export const MAX_CENTRES = 1;
 
 /** The toolbar action that steps back through the address's history. */
 export const PREVIOUS_VIEW_ACTION_ID = 'previous-view';
@@ -39,7 +39,7 @@ export const addressCentres = ({ centres, unfocused }: AddressedFocus, pageFocus
   if (unfocused) {
     return [];
   }
-  return centres.length > 0 ? centres.slice(0, MAX_CENTRES) : [...pageFocus];
+  return centres.length > 0 ? centres.slice(-MAX_CENTRES) : [...pageFocus];
 };
 
 /** What the address must say for a focus on `centres`, `null` when it says it already. */
@@ -53,7 +53,7 @@ export const focusPatch = (
   }
   return centres.length === 0
     ? { centres: [], unfocused: pageFocus.length > 0 }
-    : { centres: centres.slice(0, MAX_CENTRES), unfocused: false };
+    : { centres: centres.slice(-MAX_CENTRES), unfocused: false };
 };
 
 /**

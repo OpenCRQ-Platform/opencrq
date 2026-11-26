@@ -668,7 +668,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       painted.push(box);
       view.reportName(box);
       ctx.save();
-      ctx.globalAlpha = lit !== null && !lit(node.id) ? fadedAlpha() : (node.hit?.isContext === true ? CONTEXT_ALPHA : 1);
+      ctx.globalAlpha = (lit !== null && !lit(node.id) ? fadedAlpha() : (node.hit?.isContext === true ? CONTEXT_ALPHA : 1)) * (view.isOutsideSelection(node.id) ? fadedAlpha() : 1);
       if (emphasised) {
         ctx.beginPath();
         ctx.roundRect(box.x - box.halfWidth - 4 * unit, box.y - box.halfHeight - 2 * unit, (box.halfWidth + 4 * unit) * 2, (box.halfHeight + 2 * unit) * 2, 4 * unit);

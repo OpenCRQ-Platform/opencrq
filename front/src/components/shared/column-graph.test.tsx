@@ -1567,6 +1567,9 @@ describe('ColumnGraph focus', () => {
     reduceMotion(true);
   });
 
+  /** The centre's name the focus chip shows, `null` out of a focus. */
+  const centreChip = (): string | null => screen.queryByRole('button', { name: 'Leave the centred view' })?.parentElement?.textContent ?? null;
+
   afterEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
@@ -1581,21 +1584,18 @@ describe('ColumnGraph focus', () => {
     expect(drawn('left')).toMatchObject({ x: 0, y: 0, fx: 0, fy: 0 });
     expect(distanceOf('middle')).toBeCloseTo(focusSpacing([22]).ringGap);
     expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
-    expect(screen.getByText('Centred on left')).toBeTruthy();
+    expect(centreChip()).toBe('left');
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('puts several selected nodes on an inner ring around the centre of the drawing', () => {
+  it('centres on the node picked last when several are selected, one centre at a time', () => {
     render(focusGraph());
     pick('left', 'right');
 
     press('c');
 
-    expect(distanceOf('left')).toBeGreaterThan(0);
-    expect(distanceOf('right')).toBeGreaterThan(0);
-    expect(distanceOf('left')).toBeCloseTo(distanceOf('right'));
-    expect(distanceOf('middle')).toBeGreaterThan(distanceOf('left'));
-    expect(screen.getByText('Centred on left, right')).toBeTruthy();
+    expect(drawn('right')).toMatchObject({ x: 0, y: 0 });
+    expect(centreChip()).toBe('right');
   });
 
   it('gives back the exact places and pins on Escape, the toggle and the chip', () => {
@@ -1606,13 +1606,17 @@ describe('ColumnGraph focus', () => {
     press('c');
     expect(placesOf()).not.toEqual(before);
     press('Escape');
+    expect(screen.queryByRole('button', { name: '1 of 3 selected' })).toBeNull();
+    expect(centreChip()).toBe('left');
+    press('Escape');
     expect(placesOf()).toEqual(before);
-    expect(screen.queryByText('Centred on left')).toBeNull();
+    expect(centreChip()).toBeNull();
+    pick('left');
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
-    expect(screen.getByText('Centred on left')).toBeTruthy();
+    expect(centreChip()).toBe('left');
     fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
     expect(placesOf()).toEqual(before);
 
@@ -1742,15 +1746,15 @@ describe('ColumnGraph focus', () => {
       vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
       try {
         render(chainGraph({ focusOn: ['b'] }));
-        await waitFor(() => expect(screen.getByText('Centred on b')).toBeTruthy());
+        await waitFor(() => expect(centreChip()).toBe('b'));
         expect(drawnIds()).toEqual(['a', 'b', 'c', 'd']);
 
         press('Escape');
-        expect(screen.queryByText('Centred on b')).toBeNull();
+        expect(centreChip()).toBeNull();
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 50));
         });
-        expect(screen.queryByText('Centred on b')).toBeNull();
+        expect(centreChip()).toBeNull();
         expect(drawnIds()).toEqual(['a', 'b', 'c', 'd', 'e']);
       } finally {
         vi.stubGlobal('requestAnimationFrame', () => 0);
@@ -1793,7 +1797,7 @@ describe('ColumnGraph focus', () => {
 
       const text = screen.getByRole('menu').textContent ?? '';
       expect(text.indexOf('Selection')).toBeLessThan(text.indexOf('Copy the name'));
-      expect(screen.getByRole('menuitem', { name: /Bring the selection to the centre \(2\)/ })).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: /Bring to the centre/ })).toBeTruthy();
     });
 
     it('gives the canvas menu a Selection section then a Graph section', () => {
@@ -1847,14 +1851,14 @@ describe('ColumnGraph focus', () => {
     }
   });
 
-  it('offers what falls if the centres fail on the chip once a surface can draw it', () => {
+  it('offers what falls if the centre fails on the chip once a surface can draw it', () => {
     render(focusGraph());
     pick('left', 'right');
     press('c');
 
     fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
 
-    expect(onFocusBlastRadius).toHaveBeenCalledWith(['left', 'right'], 2);
+    expect(onFocusBlastRadius).toHaveBeenCalledWith(['right'], 2);
   });
 
   it('centres on the same nodes again when a graph with the same key is mounted after one that was left centred', async () => {
@@ -1862,14 +1866,14 @@ describe('ColumnGraph focus', () => {
     const { unmount } = render(kept);
     pick('left', 'right');
     press('c');
-    expect(screen.getByText('Centred on left, right')).not.toBeNull();
+    expect(centreChip()).toBe('right');
 
     unmount();
     // The framing reveals the drawing on its first animation frame, which the suite's no-op stub never runs.
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
     try {
       render(kept);
-      await waitFor(() => expect(screen.getByText('Centred on left, right')).not.toBeNull());
+      await waitFor(() => expect(centreChip()).toBe('right'));
     } finally {
       vi.stubGlobal('requestAnimationFrame', () => 0);
     }
@@ -1882,7 +1886,7 @@ describe('ColumnGraph focus', () => {
     unmount();
     render(focusGraph());
 
-    expect(screen.queryByText(/Centred on/)).toBeNull();
+    expect(centreChip()).toBeNull();
   });
 
   it('hands the selection back to a graph mounted again after a selection action emptied it', () => {
