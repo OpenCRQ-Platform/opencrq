@@ -21,6 +21,7 @@ import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-
 import type { DeclaredDependency } from './declare-dependency-drawer';
 import type { DrawnDependency } from '../drawn-dependency-utils';
 import { isFoldGroupId, nextPageSize } from '../supporting-asset-folds-utils';
+import { withoutPreviousView } from '../graph-view-address-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
@@ -127,6 +128,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   keepsStateAs?: string,
   /** Where the page keeps the selection, in its address: the card keeps its own when left out. */
   selected?: { value: DependencyGraphSelection | null, onChange: (selection: DependencyGraphSelection | null) => void },
+  /** `false` for a card sharing its page with others: `selected` and the focus's centres given by the page are ignored, and the toolbar offers no "Previous view". */
+  keepsViewInAddress?: boolean,
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -195,11 +198,14 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   focusHops,
   focusOn,
   keepsStateAs,
-  selected: addressedSelection,
+  selected: givenSelection,
+  keepsViewInAddress: givenKeepsViewInAddress,
 }) => {
+  const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
+  const addressedSelection = keepsViewInAddress ? givenSelection : undefined;
   const [localSelection, setLocalSelection] = useState<DependencyGraphSelection | null>(null);
   const ownSelection = addressedSelection === undefined ? localSelection : addressedSelection.value;
   const setSelection = addressedSelection === undefined ? setLocalSelection : addressedSelection.onChange;
@@ -338,7 +344,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
   const followFocus = (scope: FocusScope | null, dropped?: boolean): void => {
     setCentreIds(scope?.centreIds ?? []);
-    focusHops?.onFocusChange?.(scope, dropped);
+    if (keepsViewInAddress) {
+      focusHops?.onFocusChange?.(scope, dropped);
+    }
   };
 
   const labelOf = (id: string): string => model?.nodes.find((node) => node.id === id)?.label ?? '';
@@ -575,7 +583,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           nodeActions={nodeActions}
           extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
           onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
-          focusHops={{ ...focusHops, onFocusChange: followFocus }}
+          focusHops={{ ...focusHops, centres: keepsViewInAddress ? focusHops?.centres : undefined, onFocusChange: followFocus }}
           focusOn={focusOn}
           keepsStateAs={keepsStateAs}
           status={{ emptyState, failure: loadedModel === null ? failure : undefined, refreshing: isRefreshing }}
@@ -586,7 +594,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
           readings={readings}
-          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: toolbarActions }}
+          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: [...((keepsViewInAddress ? toolbar?.actions : withoutPreviousView(toolbar?.actions)) ?? []), ...toolbarActions] }}
           imageCaption={() => dependencyGraphImageCaption(drawn ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (

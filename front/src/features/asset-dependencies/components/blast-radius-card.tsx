@@ -23,6 +23,7 @@ import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useTRPC } from '../../../lib';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
+import { withoutPreviousView } from '../graph-view-address-utils';
 import { useGraphSelection } from '../use-graph-view';
 import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
 import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, failSelectionBlock, hitsWithin, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
@@ -77,6 +78,8 @@ interface BlastRadiusCardProps {
   /** The supporting asset a page is about, whose name the supporting assets read below may not hold. */
   supportingPageAsset?: { id: string, name: string },
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  /** `false` for a card sharing its page with others: the selection stays in the card, and the toolbar offers no "Previous view". */
+  keepsViewInAddress?: boolean,
 }
 
 interface FallenGroup {
@@ -98,7 +101,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   reach: givenReach,
   supportingPageAsset,
   toolbar,
+  keepsViewInAddress: givenKeepsViewInAddress,
 }) => {
+  const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const reach = givenReach ?? 'all';
   const trpc = useTRPC();
   const { chain, failed: chainFailed, retry: retryChain } = usePrimaryAssetChainState(organizationId);
@@ -106,7 +111,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const openAssetActions = useOpenAssetActions();
   const openRequirementActions = useOpenRequirementActions();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const { selection, setSelection } = useGraphSelection();
+  const { selection, setSelection } = useGraphSelection({ inAddress: keepsViewInAddress });
   const selectedId = selection?.kind === 'node' ? selection.id : null;
   const selectedLinkId = selection?.kind === 'edge' ? selection.id : null;
   const setSelectedId = (id: string | null): void => setSelection(id === null ? null : { kind: 'node', id });
@@ -604,7 +609,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               requirementEnds={requirementEnds}
               nodeActions={nodeActions}
               selectionActions={failSelection}
-              toolbar={{ ...toolbar, legend, filters, actions: [addAction] }}
+              toolbar={{ ...toolbar, legend, filters, actions: [...((keepsViewInAddress ? toolbar?.actions : withoutPreviousView(toolbar?.actions)) ?? []), addAction] }}
               onFocusBlastRadius={failFocus}
               imageCaption={() => blastRadiusImageCaption({
                 sources: drawnSources,

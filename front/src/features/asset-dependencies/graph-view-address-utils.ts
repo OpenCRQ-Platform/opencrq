@@ -13,6 +13,13 @@ export const graphWrite = (change: GraphChange): { replace: boolean } => ({ repl
 
 export const MAX_CENTRES = 12;
 
+/** The toolbar action that steps back through the address's history. */
+export const PREVIOUS_VIEW_ACTION_ID = 'previous-view';
+
+/** The actions a card whose state is not in the address offers: none of them goes back through a history it does not write. */
+export const withoutPreviousView = <A extends { id: string }>(actions: ReadonlyArray<A> | undefined): Array<A> | undefined =>
+  actions?.filter((action) => action.id !== PREVIOUS_VIEW_ACTION_ID);
+
 export const encodeSelection = (selection: DependencyGraphSelection | null): string => (selection === null ? '' : `${selection.kind}:${selection.id}`);
 
 export const decodeSelection = (text: string): DependencyGraphSelection | null => {

@@ -86,6 +86,8 @@ interface PrimaryAssetGraphCardProps {
   extraFilters?: ReadonlyArray<ColumnGraphFilterSection>,
   /** Puts back every filter of the card and of `extraFilters`, in one write to the address. */
   onClearFilters: () => void,
+  /** `false` for a card sharing its page with others: its view, focus and selection stay in the card, and the address is left alone. */
+  keepsViewInAddress?: boolean,
 }
 
 const chipClassName = (shown: boolean): string => cn(
@@ -135,7 +137,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   appliedFilters,
   extraFilters,
   onClearFilters,
+  keepsViewInAddress: givenKeepsViewInAddress,
 }) => {
+  const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
   const graphKey = focusRequirementId === undefined ? organizationId : `${organizationId}:${focusRequirementId}`;
@@ -145,6 +149,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   );
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const graphView = useGraphView({
+    inAddress: keepsViewInAddress,
     pageFocus: focusOn,
     views: views === undefined ? undefined : ['columns'],
     remembered: views === undefined ? persistedLayout : 'columns',

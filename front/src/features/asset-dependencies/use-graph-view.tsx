@@ -8,9 +8,10 @@ import type { FocusHops, FocusScope } from '../../components/shared/column-graph
 import type { DependencyGraphSelection } from './dependency-graph-utils';
 import type { GraphChange, GraphEntry, GraphEntryLog } from './graph-view-address-utils';
 import type { DependencyGraphView } from './graph-view-options';
+import type { UrlWriteOptions } from '../../hooks/utils/use-url-list-filters';
 import { useUrlListFilters } from '../../hooks/utils/use-url-list-filters';
 import { viewAfterLeaving } from './blast-scenario-utils';
-import { addressCentres, afterHistoryStep, changeReplaces, decodeSelection, encodeSelection, focusPatch, graphWrite, previousGraphEntry, recordGraphEntry, resolveGraphView, viewBeforeBlast } from './graph-view-address-utils';
+import { addressCentres, afterHistoryStep, changeReplaces, decodeSelection, encodeSelection, focusPatch, graphWrite, PREVIOUS_VIEW_ACTION_ID, previousGraphEntry, recordGraphEntry, resolveGraphView, viewBeforeBlast } from './graph-view-address-utils';
 import { graphViewAddressSchema } from './graph-view-search';
 import { DEPENDENCY_GRAPH_VIEWS } from './graph-view-options';
 
@@ -44,6 +45,8 @@ const trackHistory = (history: { subscribe: (callback: (event: { location: Track
 };
 
 interface GraphViewOptions {
+  /** `false` keeps the state in React state of this hook: no address read or write, no history entry, no "Previous view". */
+  inAddress?: boolean,
   pageFocus?: ReadonlyArray<string>,
   views?: ReadonlyArray<DependencyGraphView>,
   remembered?: DependencyGraphView,
@@ -69,12 +72,29 @@ interface GraphView {
   centres: Array<string>,
   /** The graph's own focus, written to the address when it is not already there: an end the drawing caused (`dropped`) is not the reader's. */
   onFocusChange: (focus: FocusScope | null, dropped?: boolean) => void,
-  toolbarAction: ToolbarAction,
+  /** `null` where the state is not in the address: there is no history to go back through. */
+  toolbarAction: ToolbarAction | null,
+}
+
+type GraphViewFilters = z.infer<typeof graphViewAddressSchema>;
+
+/** The graph's state, in the address or, for a card that shares its page with others, in this component. */
+const useGraphViewFilters = (inAddress: boolean): { filters: GraphViewFilters, setFilters: (patch: AddressPatch, options?: UrlWriteOptions) => void } => {
+  const address = useUrlListFilters(graphViewAddressSchema);
+  const [local, setLocal] = useState<GraphViewFilters>(() => graphViewAddressSchema.parse({}));
+  if (inAddress) {
+    return address;
+  }
+  return { filters: local, setFilters: (patch) => setLocal((current) => ({ ...current, ...patch })) };
+};
+
+interface GraphSelectionOptions {
+  inAddress?: boolean,
 }
 
 /** What the reader picked on the canvas, kept in the address: a click replaces the entry rather than adding one. */
-export const useGraphSelection = (): { selection: DependencyGraphSelection | null, setSelection: (selection: DependencyGraphSelection | null) => void } => {
-  const { filters, setFilters } = useUrlListFilters(graphViewAddressSchema);
+export const useGraphSelection = (options?: GraphSelectionOptions): { selection: DependencyGraphSelection | null, setSelection: (selection: DependencyGraphSelection | null) => void } => {
+  const { filters, setFilters } = useGraphViewFilters(options?.inAddress ?? true);
   return {
     selection: decodeSelection(filters.selected),
     setSelection: (next) => setFilters({ selected: encodeSelection(next) }, { replace: changeReplaces('selection') }),
@@ -82,18 +102,18 @@ export const useGraphSelection = (): { selection: DependencyGraphSelection | nul
 };
 
 export const useGraphView = (options?: GraphViewOptions): GraphView => {
+  const inAddress = options?.inAddress ?? true;
   const pageFocus = options?.pageFocus;
   const views = options?.views ?? DEPENDENCY_GRAPH_VIEWS;
   const remembered = options?.remembered ?? 'columns';
   const rememberView = options?.rememberView;
-  const { filters, setFilters } = useUrlListFilters(graphViewAddressSchema);
-  const selection = useGraphSelection();
+  const { filters, setFilters } = useGraphViewFilters(inAddress);
   const router = useRouter();
   const navigate = useNavigate();
   const index = useRouterState({ select: (state) => state.location.state.__TSR_index });
   const graph = useRouterState({ select: (state) => state.location.pathname });
   const initialSearch = useRouterState({ select: (state) => state.location.searchStr });
-  const [hadView] = useState(() => new URLSearchParams(initialSearch).has('view'));
+  const [hadView] = useState(() => inAddress && new URLSearchParams(initialSearch).has('view'));
   // Set once the address holds a view of the reader's choosing, or the page wrote the remembered one: the remembered view may arrive after the first render.
   const decidedRef = useRef(hadView);
   // A step that changes what the graph draws drops the selection, which may not be in the new drawing, and a new view ends the focus.
@@ -110,16 +130,23 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
       return;
     }
     decidedRef.current = true;
-    void navigate({ to: '.', search: (previous: Record<string, unknown>) => ({ ...previous, view: seedView }), replace: true });
-  }, [navigate, remembered, views]);
+    if (inAddress) {
+      void navigate({ to: '.', search: (previous: Record<string, unknown>) => ({ ...previous, view: seedView }), replace: true });
+    } else {
+      setFilters({ view: seedView });
+    }
+  }, [navigate, remembered, views, inAddress, setFilters]);
 
   const addressView = filters.view ?? 'columns';
   const layout = resolveGraphView(addressView, filters.failing, views);
   useEffect(() => {
+    if (!inAddress) {
+      return;
+    }
     trackHistory(router.history);
     entryLog = recordGraphEntry(entryLog, index, { graph, view: layout });
-  }, [router, index, graph, layout]);
-  const previous: GraphEntry | null = previousGraphEntry(entryLog, index, graph);
+  }, [router, index, graph, layout, inAddress]);
+  const previous: GraphEntry | null = inAddress ? previousGraphEntry(entryLog, index, graph) : null;
 
   const goBack = (): void => router.history.back();
   const leaveTo = viewBeforeBlast(addressView, remembered);
@@ -152,7 +179,8 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
       write({ view: next, failing: [], reach: 'all' }, 'view');
     },
     write,
-    ...selection,
+    selection: decodeSelection(filters.selected),
+    setSelection: (next) => setFilters({ selected: encodeSelection(next) }, { replace: changeReplaces('selection') }),
     centres: addressCentres(filters, pageFocus),
     onFocusChange: (focus, dropped) => {
       if (focus === null && dropped === true) {
@@ -163,19 +191,20 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
         write(patch, 'focus');
       }
     },
-    toolbarAction: {
-      id: 'previous-view',
-      group: 'arrange',
-      priority: 66,
-      label: t`Previous view`,
-      icon: <Undo2 className="size-4" aria-hidden />,
-      disabledReason: previous === null ? t`No previous view of this graph` : undefined,
-      onSelect: goBack,
-    },
+    toolbarAction: inAddress
+      ? {
+        id: PREVIOUS_VIEW_ACTION_ID,
+        group: 'arrange',
+        priority: 66,
+        label: t`Previous view`,
+        icon: <Undo2 className="size-4" aria-hidden />,
+        disabledReason: previous === null ? t`No previous view of this graph` : undefined,
+        onSelect: goBack,
+      }
+      : null,
   };
 };
 
-export const withPreviousView = <V extends string>(toolbar: ColumnGraphToolbarSlots<V>, action: ToolbarAction): ColumnGraphToolbarSlots<V> => ({
-  ...toolbar,
-  actions: [...(toolbar.actions ?? []), action],
-});
+export const withPreviousView = <V extends string>(toolbar: ColumnGraphToolbarSlots<V>, action: ToolbarAction | null): ColumnGraphToolbarSlots<V> => (
+  action === null ? toolbar : { ...toolbar, actions: [...(toolbar.actions ?? []), action] }
+);
