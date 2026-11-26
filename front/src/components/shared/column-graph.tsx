@@ -2066,7 +2066,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const arrangementKey = arrangement?.key;
   // The node set and a fit request are part of the drawing: a layer toggled on keeps the same keys but hands the view a new drawing to check.
-  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}:${fitSignal}`;
+  // A canvas resized is one too, unless it holds its frame: the panels reflow after the resize's own frame, which fits a stale room.
+  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}:${fitSignal}:${holdsFrame === true ? '' : `${size.width}x${size.height}`}`;
   const checkedDrawingRef = useRef<string | undefined>(undefined);
   const frameUnseenRef = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -2098,6 +2099,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       if (quietFrames >= SETTLED_QUIET_FRAMES || framesLeft === 0) {
         frameUnseenRef.current();
         return;
+      }
+      // The nodes may still be moving when the first frame is fitted, which a slow frame rate leaves on their earlier places.
+      const graph = graphRef.current;
+      const tracked = zoomedByHandRef.current || framingStoppedRef.current || focusMoveRef.current !== null || glideRef.current.frame !== 0 ? null : frameRef.current();
+      if (graph !== undefined && tracked !== null) {
+        applyFrame(graph, tracked, 0);
       }
       frame = requestAnimationFrame(watch);
     };
