@@ -856,9 +856,6 @@ msgstr "{drawable, plural, one {Draw # asset} other {Draw # assets}}"
 msgid "{drawn, plural, one {# match} other {# matches}}"
 msgstr "{drawn, plural, one {# match} other {# matches}}"
 
-msgid "{drawnCount} of {total} already drawn"
-msgstr "{drawnCount} of {total} already drawn"
-
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# edited} other {# edited}}"
 
@@ -2898,6 +2895,9 @@ msgstr "Already at maximum"
 msgid "Already configured"
 msgstr "Already configured"
 
+msgid "Already drawn"
+msgstr "Already drawn"
+
 msgid "Already in this plan: these targets replace the ones it holds."
 msgstr "Already in this plan: these targets replace the ones it holds."
 
@@ -3835,6 +3835,9 @@ msgstr "Both values are needed to save the tolerance."
 
 msgid "Bounds the likely population; the max still reads the whole estate."
 msgstr "Bounds the likely population; the max still reads the whole estate."
+
+msgid "Box selection"
+msgstr "Box selection"
 
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
@@ -6905,6 +6908,9 @@ msgstr "Fiscal year {label}"
 msgid "Fiscal year start"
 msgstr "Fiscal year start"
 
+msgid "Fit the selection"
+msgstr "Fit the selection"
+
 msgid "Fit the whole graph"
 msgstr "Fit the whole graph"
 
@@ -7023,6 +7029,9 @@ msgstr "Full"
 
 msgid "Full name"
 msgstr "Full name"
+
+msgid "Full screen"
+msgstr "Full screen"
 
 msgid "Function"
 msgstr "Function"
@@ -8039,6 +8048,9 @@ msgstr "Larger and better resourced than a team — typically a company or crime
 msgid "Largest single repository"
 msgstr "Largest single repository"
 
+msgid "Lasso selection"
+msgstr "Lasso selection"
+
 msgid "Last 12 months"
 msgstr "Last 12 months"
 
@@ -8136,9 +8148,6 @@ msgstr "Leads to: {named}"
 
 msgid "Leave empty to let a result count however old it is."
 msgstr "Leave empty to let a result count however old it is."
-
-msgid "Leave full screen"
-msgstr "Leave full screen"
 
 msgid "Leave the centred view"
 msgstr "Leave the centred view"
@@ -11224,8 +11233,8 @@ msgstr "Pick the day the campaign was measured."
 msgid "Pick the strictest that applies."
 msgstr "Pick the strictest that applies."
 
-msgid "Pin"
-msgstr "Pin"
+msgid "Pin in place"
+msgstr "Pin in place"
 
 msgid "Pin to the bar"
 msgstr "Pin to the bar"
@@ -13205,12 +13214,6 @@ msgstr "Select exposure"
 msgid "Select groups"
 msgstr "Select groups"
 
-msgid "Select in a box"
-msgstr "Select in a box"
-
-msgid "Select in a free outline"
-msgstr "Select in a free outline"
-
 msgid "Select interested parties"
 msgstr "Select interested parties"
 
@@ -13522,9 +13525,6 @@ msgstr "Show one level deeper"
 
 msgid "Show the details of the link"
 msgstr "Show the details of the link"
-
-msgid "Show the graph full screen"
-msgstr "Show the graph full screen"
 
 msgid "Show the graph full screen, or leave it"
 msgstr "Show the graph full screen, or leave it"

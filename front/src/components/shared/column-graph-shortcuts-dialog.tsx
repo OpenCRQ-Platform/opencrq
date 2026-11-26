@@ -2,13 +2,13 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle } fro
 import { t } from '@lingui/core/macro';
 import type { ReactElement, ReactNode } from 'react';
 import type { GraphShortcut } from './column-graph-keyboard';
-import { shortcutKeys, wheelZoomKeys } from './column-graph-keyboard';
+import { shortcutKeys, shortcutText, wheelZoomKeys } from './column-graph-keyboard';
 import { TooltipHint } from './tooltip-hint';
 
 /** What each shortcut does, in the order the dialog lists them. */
 export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string }> => [
   { shortcut: 'fit', label: t`Fit the whole graph` },
-  { shortcut: 'fitSelection', label: t`Frame the selection` },
+  { shortcut: 'fitSelection', label: t`Fit the selection` },
   { shortcut: 'zoomIn', label: t`Zoom in` },
   { shortcut: 'zoomOut', label: t`Zoom out` },
   { shortcut: 'locate', label: t`Locate the selection` },
@@ -91,13 +91,11 @@ interface ToolHintProps {
 /** A tool's name, its key and, when it is off, why: inside a `TooltipHintProvider`. */
 export const ToolHint = ({ label, shortcut, note, reason, children }: ToolHintProps): ReactElement => (
   <TooltipHint
+    side="top"
     keepOpenOnPress={reason !== undefined}
     hint={(
       <span className="flex flex-col gap-0.5">
-        <span className="flex items-center gap-2">
-          {label}
-          {shortcut !== undefined && <KeyCaps keys={shortcutKeys(shortcut)} />}
-        </span>
+        <span>{shortcut === undefined ? label : `${label} (${shortcutText(shortcut)})`}</span>
         {note !== undefined && <span className="text-default-secondary">{note}</span>}
         {reason !== undefined && <span className="text-default-secondary">{reason}</span>}
       </span>

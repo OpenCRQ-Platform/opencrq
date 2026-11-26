@@ -169,7 +169,7 @@ export const ColumnGraphSearch = ({ collapsed, onEngagedChange, candidates, onSe
             active={hasText}
             aria-expanded={open}
             aria-label={t`Search the graph`}
-            icon={<Search className="size-4" aria-hidden />}
+            icon={<Search className="size-6" aria-hidden />}
             onClick={() => setOpen((current) => !current)}
           />
         </ToolHint>

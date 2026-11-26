@@ -4,7 +4,7 @@ import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, EyeOff, Plus, Radar, Unplug } from 'lucide-react';
+import { Eye, EyeOff, Plus, Unplug, Zap } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
@@ -383,7 +383,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       {
         id: 'blast-radius',
         label: t`Show what falls if it fails (blast radius)`,
-        icon: <Radar className="size-4" />,
+        icon: <Zap className="size-4" />,
         onSelect: () => {
           if (views === undefined) {
             graphView.show([node.id], focusScope?.hops);

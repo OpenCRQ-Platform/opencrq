@@ -7,7 +7,7 @@ import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Circle, Plus, Radar, Repeat, Unplug, X } from 'lucide-react';
+import { Circle, Plus, Repeat, Unplug, X, Zap } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
@@ -446,7 +446,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     const showFallout: ColumnGraphNodeAction = {
       id: 'blast-radius',
       label: t`Show what falls if it fails (blast radius)`,
-      icon: <Radar className="size-4" />,
+      icon: <Zap className="size-4" />,
       onSelect: () => setFailing([node.id]),
       disabledReason: source !== undefined && chosen.length === 1 ? t`This blast radius is already shown` : undefined,
     };

@@ -8,7 +8,7 @@ import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components
 import type { DependencyGraphView } from '../graph-view-options';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { ArrowUpRight, FoldVertical, Link2, Radar, Search, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
+import { ArrowUpRight, ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -466,12 +466,12 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const nodeActions = (node: DependencyGraphNode): Array<ColumnGraphNodeAction> => {
     if (node.kind === 'group') {
       if (isTypeGroupId(node.id)) {
-        return [{ id: 'expand-group', label: t`Unfold this group`, icon: <UnfoldVertical className="size-4" />, onSelect: () => expandGroupAt(node.id) }];
+        return [{ id: 'expand-group', label: t`Unfold this group`, icon: <ChevronsUpDown className="size-4" />, onSelect: () => expandGroupAt(node.id) }];
       }
       const size = nextPageSize(node.hiddenProviderCount);
       return [
-        { id: 'expand-page', label: t`Draw the next ${size}`, icon: <UnfoldVertical className="size-4" />, onSelect: () => expandGroupAt(node.id) },
-        { id: 'search-group', label: t`Find an asset in this group…`, icon: <Search className="size-4" />, onSelect: () => setSelection({ kind: 'node', id: node.id }) },
+        { id: 'expand-page', label: t`Draw the next ${size}`, icon: <ChevronsUpDown className="size-4" />, onSelect: () => expandGroupAt(node.id) },
+        { id: 'search-group', label: t`Find an asset in this group…`, icon: <TextSearch className="size-4" />, onSelect: () => setSelection({ kind: 'node', id: node.id }) },
       ];
     }
     if (node.kind === 'aggregate') {
@@ -521,7 +521,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       {
         id: 'blast-radius',
         label: t`Show what falls if it fails (blast radius)`,
-        icon: <Radar className="size-4" />,
+        icon: <Zap className="size-4" />,
         onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id], 'all')),
       },
       ...openAssetActions(kind, node.id, isCurrent ? t`This page is the asset's own` : undefined),
@@ -534,7 +534,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       ...(regroupId === undefined ? [] : [{
         id: 'regroup',
         label: t`Group these assets again`,
-        icon: <FoldVertical className="size-4" />,
+        icon: <ChevronsDownUp className="size-4" />,
         onSelect: () => expansion.regroup(regroupId),
       }]),
     ];
@@ -602,7 +602,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       group: 'arrange',
       priority: 0,
       label: t`Group the assets again`,
-      icon: <FoldVertical className="size-4" aria-hidden />,
+      icon: <ChevronsDownUp className="size-4" aria-hidden />,
       disabledReason: expansion.canRegroup ? undefined : t`No group is expanded`,
       onSelect: expansion.regroupAll,
     }];

@@ -19,6 +19,7 @@ interface TooltipHintProps {
    * only answer the press can get; never for a trigger with an action of its own.
    */
   keepOpenOnPress?: boolean,
+  side?: 'top' | 'right' | 'bottom' | 'left',
 }
 
 /** Marks the press as handled, so the tooltip's own close-on-press and skip-focus-open steps do not run. */
@@ -33,7 +34,7 @@ const keepOpen = (event: SyntheticEvent) => event.preventDefault();
  * same information must therefore reach assistive technology another way, through the element's own
  * accessible name or its container's.
  */
-export const TooltipHint: FunctionComponent<TooltipHintProps> = ({ hint, children, keepOpenOnPress }) => {
+export const TooltipHint: FunctionComponent<TooltipHintProps> = ({ hint, children, keepOpenOnPress, side }) => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   /** The open hint treats a press on its own trigger as a press outside it: keep it open for that one. */
   const keepOpenOnTriggerPress = (event: Event) => {
@@ -51,7 +52,7 @@ export const TooltipHint: FunctionComponent<TooltipHintProps> = ({ hint, childre
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent onPointerDownOutside={keepOpenOnPress ? keepOpenOnTriggerPress : undefined}>{hint}</TooltipContent>
+      <TooltipContent side={side} onPointerDownOutside={keepOpenOnPress ? keepOpenOnTriggerPress : undefined}>{hint}</TooltipContent>
     </Tooltip>
   );
 };

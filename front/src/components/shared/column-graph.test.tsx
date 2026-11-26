@@ -506,7 +506,7 @@ describe('ColumnGraph', () => {
       const canvas = canvasOf();
 
       rightClick(canvas, pointAt(drawnNode('middle')));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin in place' }));
       expect([drawnNode('middle').fx, drawnNode('middle').fy]).toEqual([drawnNode('middle').x, drawnNode('middle').y]);
 
       rightClick(canvas, pointAt(drawnNode('middle')));
@@ -514,7 +514,7 @@ describe('ColumnGraph', () => {
       expect(drawnNode('middle').fx).toBeUndefined();
 
       rightClick(canvas, pointAt(drawnNode('left')));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin in place' }));
       rightClick(canvas, { clientX: 500, clientY: -400 });
       fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
       expect(drawnNode('left').fx).toBeUndefined();
@@ -525,7 +525,7 @@ describe('ColumnGraph', () => {
       renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
       const canvas = canvasOf();
       rightClick(canvas, pointAt(drawnNode('left')));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Pin in place' }));
       const { x, y } = drawnNode('left');
 
       rightClick(canvas, { clientX: 500, clientY: -400 });
@@ -894,7 +894,7 @@ describe('ColumnGraph selection', () => {
 
   it('selects the nodes inside a box drawn with the box tool', () => {
     render(graphWith(() => undefined));
-    fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Box selection' }));
     const layer = screen.getByTestId('column-graph-selection-gesture');
     const middle = drawnAt('middle');
     const right = drawnAt('right');
@@ -909,7 +909,7 @@ describe('ColumnGraph selection', () => {
   it('spends the first Escape on the selection a box made, and the next on the box tool', () => {
     render(graphWith(() => undefined));
     fireEvent.pointerEnter(canvasOf());
-    fireEvent.click(screen.getByRole('button', { name: 'Select in a box' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Box selection' }));
     const layer = screen.getByTestId('column-graph-selection-gesture');
     const middle = drawnAt('middle');
     const right = drawnAt('right');
@@ -1293,7 +1293,7 @@ describe('ColumnGraph toolbar', () => {
   it('gives the reason in the hint of an action that cannot run, and keeps its stop', () => {
     renderToolbar();
 
-    const frame = screen.getByRole('button', { name: 'Frame the selection' });
+    const frame = screen.getByRole('button', { name: 'Fit the selection' });
 
     expect(frame.getAttribute('aria-disabled')).toBe('true');
     expect(frame.hasAttribute('disabled')).toBe(false);

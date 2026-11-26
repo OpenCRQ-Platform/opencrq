@@ -1,15 +1,15 @@
 import { IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Ellipsis, Info } from 'lucide-react';
+import { EllipsisVertical, Info } from 'lucide-react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { cloneElement, Fragment, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ColumnGraphFilters } from './column-graph-filters-utils';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphLegendContent } from './column-graph-legend';
 import type { FocusForm, ToolbarGroupId } from './column-graph-toolbar-utils';
 import { ColumnGraphFiltersMenu } from './column-graph-filters';
-import { shortcutAria, shortcutKeys } from './column-graph-keyboard';
-import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
+import { shortcutAria, shortcutText } from './column-graph-keyboard';
+import { ToolHint } from './column-graph-shortcuts-dialog';
 import { GRAPH_TOOLBAR_HEIGHT, planFocusForm, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { useRovingToolbar } from './use-roving-toolbar';
@@ -89,6 +89,9 @@ export interface ColumnGraphToolbarSlots<V extends string = string> {
   legend?: ColumnGraphLegendContent,
 }
 
+/** OpenCTI sets the filters between the creation tools and the export. */
+const FILTERS_FOLLOW: ReadonlySet<ToolbarGroupId> = new Set(['export', 'help']);
+
 const groupLabels = (): Record<ToolbarGroupId, string> => ({
   view: t`View`,
   views: t`Views`,
@@ -98,6 +101,17 @@ const groupLabels = (): Record<ToolbarGroupId, string> => ({
   export: t`Export`,
   help: t`Help`,
 });
+
+/** OpenCTI's graph draws its toolbar icons at 24 px, its context menu's at 20 px and those of "More actions" at 18 px, whatever size a caller gave. */
+const TOOLBAR_ICON = 'size-6';
+const MENU_ICON = 'size-5';
+const MORE_ACTIONS_ICON = 'size-[18px]';
+
+const sized = (icon: ReactNode, className: string): ReactNode => (isValidElement<{ className?: string }>(icon) ? cloneElement(icon, { className }) : icon);
+
+const ShortcutCaption = ({ shortcut }: { shortcut: GraphShortcut }): ReactElement => (
+  <kbd className="font-[family-name:inherit] text-content-caption leading-content-caption">{shortcutText(shortcut)}</kbd>
+);
 
 /** Room between two controls of the row, and its padding on each side. */
 const GAP_PX = 4;
@@ -110,13 +124,13 @@ const ICON_WIDTH_PX = 40;
  * outside the area Radix grants for the crossing and hands the parent menu the focus, which closes
  * the submenu under the pointer. The point the pointer left the trigger at tells it landed there.
  */
-const SubMenuEntry = ({ entry, entries }: { entry: ToolbarMenuEntry, entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => {
+const SubMenuEntry = ({ entry, entries, iconSize }: { entry: ToolbarMenuEntry, entries: ReadonlyArray<ToolbarMenuEntry>, iconSize: string }): ReactElement => {
   const contentRef = useRef<HTMLDivElement>(null);
   const exitRef = useRef<{ x: number, y: number } | null>(null);
   return (
     <MenuSub>
       <MenuSubTrigger
-        startIcon={entry.icon}
+        startIcon={sized(entry.icon, iconSize)}
         disabled={entries.length === 0}
         onPointerEnter={() => {
           exitRef.current = null;
@@ -138,13 +152,13 @@ const SubMenuEntry = ({ entry, entries }: { entry: ToolbarMenuEntry, entries: Re
           }
         }}
       >
-        <MenuEntries entries={entries} />
+        <MenuEntries entries={entries} iconSize={iconSize} />
       </MenuSubContent>
     </MenuSub>
   );
 };
 
-export const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
+export const MenuEntries = ({ entries, iconSize }: { entries: ReadonlyArray<ToolbarMenuEntry>, iconSize?: string }): ReactElement => (
   <>
     {entries.map((entry) => (
       <Fragment key={entry.id}>
@@ -152,14 +166,14 @@ export const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEnt
         {entry.entries === undefined
           ? (
             <MenuItem
-              startIcon={entry.icon}
+              startIcon={sized(entry.icon, iconSize ?? MENU_ICON)}
               disabled={entry.disabledReason !== undefined}
               {...(entry.checked === undefined ? {} : { role: 'menuitemradio', 'aria-checked': entry.checked, selected: entry.checked })}
               onSelect={entry.onSelect}
               aria-keyshortcuts={entry.shortcut === undefined ? undefined : shortcutAria(entry.shortcut)}
               endIcon={entry.shortcut === undefined
                 ? (entry.count === undefined ? undefined : <span className="text-default-secondary">{entry.count}</span>)
-                : <KeyCaps keys={shortcutKeys(entry.shortcut)} />}
+                : <ShortcutCaption shortcut={entry.shortcut} />}
             >
               {entry.label}
               {(entry.disabledReason ?? entry.caption) !== undefined && (
@@ -167,7 +181,7 @@ export const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEnt
               )}
             </MenuItem>
           )
-          : <SubMenuEntry entry={entry} entries={entry.entries} />}
+          : <SubMenuEntry entry={entry} entries={entry.entries} iconSize={iconSize ?? MENU_ICON} />}
       </Fragment>
     ))}
   </>
@@ -182,7 +196,7 @@ const ToolbarButton = ({ action }: { action: ToolbarAction }): ReactElement => {
       aria-pressed={action.pressed}
       aria-disabled={isDisabled}
       aria-label={action.label}
-      icon={action.icon}
+      icon={sized(action.icon, TOOLBAR_ICON)}
       onClick={action.menu === undefined ? () => action.onSelect?.() : undefined}
     />
   );
@@ -210,7 +224,7 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
     <Menu modal={false}>
       <ToolHint label={t`More actions`}>
         <MenuTrigger asChild>
-          <IconButton priority="tertiary" aria-label={t`More actions`} icon={<Ellipsis className="size-4" aria-hidden />} />
+          <IconButton priority="tertiary" aria-label={t`More actions`} icon={<EllipsisVertical className={TOOLBAR_ICON} aria-hidden />} />
         </MenuTrigger>
       </ToolHint>
       <MenuContent side="top" align="end">
@@ -223,12 +237,12 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
                 ? (
                   <MenuItem
                     key={action.id}
-                    startIcon={action.icon}
+                    startIcon={sized(action.icon, MORE_ACTIONS_ICON)}
                     selected={action.pressed === true}
                     disabled={action.disabledReason !== undefined}
                     onSelect={action.onSelect}
                     aria-keyshortcuts={action.shortcut === undefined ? undefined : shortcutAria(action.shortcut)}
-                    endIcon={action.shortcut === undefined ? undefined : <KeyCaps keys={shortcutKeys(action.shortcut)} />}
+                    endIcon={action.shortcut === undefined ? undefined : <ShortcutCaption shortcut={action.shortcut} />}
                   >
                     {action.label}
                     {(action.disabledReason ?? action.caption) !== undefined && (
@@ -239,6 +253,7 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
                 : (
                   <MenuEntries
                     key={action.id}
+                    iconSize={MORE_ACTIONS_ICON}
                     entries={[{ id: action.id, label: action.label, icon: action.icon, caption: action.caption, entries: action.menu }]}
                   />
                 )
@@ -352,6 +367,19 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, focusHopsActio
   const labels = groupLabels();
   const shownGroups = TOOLBAR_GROUPS.filter((group) => (hasChip && group === 'arrange') || actions.some((action) => action.group === group && plan.shown.has(action.id)));
   const hasLeading = leading !== null;
+  const groupsBeforeFilters = shownGroups.filter((group) => !FILTERS_FOLLOW.has(group));
+  const groupsAfterFilters = shownGroups.filter((group) => FILTERS_FOLLOW.has(group));
+  const renderGroup = (group: ToolbarGroupId, divided: boolean): ReactNode => (
+    <Fragment key={group}>
+      {divided && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
+      <div role="group" aria-label={labels[group]} className="flex shrink-0 items-center gap-1">
+        {actions.filter((action) => action.group === group && plan.shown.has(action.id)).map((action) => (
+          <ToolbarButton key={action.id} action={action} />
+        ))}
+        {hasChip && group === 'arrange' && renderChip(chipForm)}
+      </div>
+    </Fragment>
+  );
 
   return (
     <div
@@ -392,9 +420,9 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, focusHopsActio
           {hasCounters && (
             <div className="relative flex h-6 min-w-0 shrink items-center overflow-hidden text-content-caption leading-content-caption text-default-secondary">
               <div ref={countersTextRef} aria-hidden={countersFold} className={countersFold ? 'invisible absolute flex whitespace-nowrap' : 'flex items-center gap-x-2 whitespace-nowrap'}>
-                {counters.map((counter) => (
+                {counters.map((counter, index) => (
                   <span key={counter.id} className="inline-flex h-6 items-center gap-x-2 whitespace-nowrap">
-                    <span aria-hidden>·</span>
+                    {index > 0 && <span aria-hidden>·</span>}
                     {counter.label}
                   </span>
                 ))}
@@ -410,29 +438,20 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, focusHopsActio
                   <IconButton
                     priority="tertiary"
                     aria-label={counters.map((counter) => counter.label).join(', ')}
-                    icon={<Info className="size-4" aria-hidden />}
+                    icon={<Info className={TOOLBAR_ICON} aria-hidden />}
                   />
                 </TooltipHint>
               )}
             </div>
           )}
-          {shownGroups.map((group, index) => (
-            <Fragment key={group}>
-              {(index > 0 || hasLeading || hasCounters) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
-              <div role="group" aria-label={labels[group]} className="flex shrink-0 items-center gap-1">
-                {actions.filter((action) => action.group === group && plan.shown.has(action.id)).map((action) => (
-                  <ToolbarButton key={action.id} action={action} />
-                ))}
-                {hasChip && group === 'arrange' && renderChip(chipForm)}
-              </div>
-            </Fragment>
-          ))}
+          {groupsBeforeFilters.map((group, index) => renderGroup(group, index > 0 || hasLeading || hasCounters))}
           {filters !== undefined && (
             <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">
-              {(shownGroups.length > 0 || hasLeading || hasCounters) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
+              {(groupsBeforeFilters.length > 0 || hasLeading || hasCounters) && <span aria-hidden className="mx-1.5 h-6 shrink-0 border-l border-elevation-subtle-soft" />}
               <ColumnGraphFiltersMenu filters={filters} />
             </div>
           )}
+          {groupsAfterFilters.map((group, index) => renderGroup(group, index > 0 || groupsBeforeFilters.length > 0 || filters !== undefined || hasLeading || hasCounters))}
           <span className="min-w-0 flex-1" />
           {searchSlot !== undefined && searchSlot(searchMode === 'icon', setSearchEngaged)}
           {overflowed.length > 0 && <MoreActions actions={overflowed} />}
