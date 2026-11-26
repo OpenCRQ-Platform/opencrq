@@ -121,22 +121,6 @@ export const clusterForce = <N extends MovingNode>(groupOf: (node: N) => string 
   return force;
 };
 
-/**
- * What a link's tightness, from 0 (loose) to 1 (tight), makes of its pull and of its rest length:
- * each is a multiplier, and 0.5 leaves both as they are.
- */
-export const linkTie = (tightness: number): { pull: number, slack: number } => ({
-  pull: 2 ** (2 * (tightness - 0.5)),
-  slack: 2 ** (0.5 - tightness),
-});
-
-/**
- * The repulsion of a node among `degree` links where the average node has `averageDegree`: a hub
- * pushes harder than a leaf, which `base` (negative, as d3 takes it) gives at the average.
- */
-export const degreeCharge = (base: number, degree: number, averageDegree: number): number =>
-  (averageDegree === 0 ? base : base * (0.5 + (0.5 * degree) / averageDegree));
-
 /** The room a node and the name drawn under it keep clear: the box round both, `margin` past the widest of the two. */
 export const nameFootprint = (reach: number, captionDepth: number, nameHalfWidth: number, margin: number): Footprint => ({
   halfWidth: Math.max(reach + margin, nameHalfWidth) + margin,
