@@ -16,7 +16,7 @@ import { BadgeGroup } from '../../../components/ui/badge-group';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { DataPageToolbar } from '../../../components/ui/data-page-toolbar';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
+import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { useConfirmationDialog, useEditSelection, usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -171,15 +171,19 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
     />
   );
   const partyFilter = (
-    <Select value={partyFilterValue} onValueChange={(next) => setFilters({ party: next })}>
-      <SelectTrigger className="w-52" aria-label={t`Interested party`}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ANY_INTERESTED_PARTY}><Trans>All interested parties</Trans></SelectItem>
-        {(parties ?? []).map((option) => <SelectItem key={option.id} value={option.id}>{option.name}</SelectItem>)}
-      </SelectContent>
-    </Select>
+    <FilterPill
+      label={t`Interested party`}
+      valueLabel={partyFilterValue === ANY_INTERESTED_PARTY ? undefined : parties?.find((option) => option.id === partyFilterValue)?.name}
+    >
+      <FilterPillItem selected={partyFilterValue === ANY_INTERESTED_PARTY} onSelect={() => setFilters({ party: ANY_INTERESTED_PARTY })}>
+        <Trans>All interested parties</Trans>
+      </FilterPillItem>
+      {(parties ?? []).map((option) => (
+        <FilterPillItem key={option.id} selected={partyFilterValue === option.id} onSelect={() => setFilters({ party: option.id })}>
+          {option.name}
+        </FilterPillItem>
+      ))}
+    </FilterPill>
   );
   const filtersField = <>{searchField}{partyFilter}</>;
 
