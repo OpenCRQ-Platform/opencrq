@@ -8,7 +8,7 @@ import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphLegendContent } from './column-graph-legend';
 import type { ToolbarGroupId } from './column-graph-toolbar-utils';
 import { ColumnGraphFiltersMenu } from './column-graph-filters';
-import { shortcutKeys } from './column-graph-keyboard';
+import { shortcutAria, shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
 import { GRAPH_TOOLBAR_HEIGHT, planFocusChip, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
@@ -136,7 +136,7 @@ const SubMenuEntry = ({ entry, entries }: { entry: ToolbarMenuEntry, entries: Re
   );
 };
 
-const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
+export const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }): ReactElement => (
   <>
     {entries.map((entry) => (
       <Fragment key={entry.id}>
@@ -147,6 +147,7 @@ const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEntry> }):
               startIcon={entry.icon}
               disabled={entry.disabledReason !== undefined}
               onSelect={entry.onSelect}
+              aria-keyshortcuts={entry.shortcut === undefined ? undefined : shortcutAria(entry.shortcut)}
               endIcon={entry.shortcut === undefined
                 ? (entry.count === undefined ? undefined : <span className="text-default-secondary">{entry.count}</span>)
                 : <KeyCaps keys={shortcutKeys(entry.shortcut)} />}
@@ -217,6 +218,7 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
                     selected={action.pressed === true}
                     disabled={action.disabledReason !== undefined}
                     onSelect={action.onSelect}
+                    aria-keyshortcuts={action.shortcut === undefined ? undefined : shortcutAria(action.shortcut)}
                     endIcon={action.shortcut === undefined ? undefined : <KeyCaps keys={shortcutKeys(action.shortcut)} />}
                   >
                     {action.label}

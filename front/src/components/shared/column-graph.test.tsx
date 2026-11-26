@@ -493,7 +493,7 @@ describe('ColumnGraph', () => {
 
       rightClick(canvasOf(), { clientX: 500, clientY: -400 });
       expect(screen.getByRole('menuitem', { name: /Release the pinned nodes/ }).getAttribute('aria-disabled')).toBe('true');
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Recentre the graph' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Recentre the graph/ }));
 
       expect(centerAt).toHaveBeenCalled();
       centerAt.mockRestore();
@@ -1563,6 +1563,74 @@ describe('ColumnGraph focus', () => {
 
     expect(drawn('middle')).toMatchObject({ x: 0, y: 0 });
     expect(distanceOf('left')).toBeCloseTo(focusSpacing([22]).ringGap);
+  });
+
+  describe('context menu sections', () => {
+    const openMenuOn = (id: string): void => {
+      const canvas = canvasOf().appendChild(document.createElement('canvas'));
+      const at = { clientX: drawn(id).x ?? 0, clientY: drawn(id).y ?? 0 };
+      fireEvent.pointerDown(canvas, { button: 2, ...at });
+      fireEvent.pointerUp(canvas, { button: 2, ...at });
+      fireEvent.contextMenu(canvas, { button: 2, ...at });
+    };
+    const openCanvasMenu = (): void => {
+      const canvas = canvasOf().appendChild(document.createElement('canvas'));
+      const at = { clientX: -400, clientY: -400 };
+      fireEvent.pointerDown(canvas, { button: 2, ...at });
+      fireEvent.pointerUp(canvas, { button: 2, ...at });
+      fireEvent.contextMenu(canvas, { button: 2, ...at });
+    };
+
+    it('titles a node menu by the node, then the selection', () => {
+      render(focusGraph());
+
+      openMenuOn('middle');
+
+      const text = screen.getByRole('menu').textContent ?? '';
+      expect(text.indexOf('middle')).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf('Selection')).toBeGreaterThan(text.indexOf('middle'));
+      expect(text).not.toContain('Graph');
+    });
+
+    it('puts the selection first on a node inside a wider selection', () => {
+      render(focusGraph());
+      pick('left', 'middle');
+
+      openMenuOn('middle');
+
+      const text = screen.getByRole('menu').textContent ?? '';
+      expect(text.indexOf('Selection')).toBeLessThan(text.indexOf('Copy the name'));
+      expect(screen.getByRole('menuitem', { name: /Bring the selection to the centre \(2\)/ })).toBeTruthy();
+    });
+
+    it('gives the canvas menu a Selection section then a Graph section', () => {
+      render(focusGraph());
+
+      openCanvasMenu();
+
+      const text = screen.getByRole('menu').textContent ?? '';
+      expect(text.indexOf('Selection')).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf('Graph')).toBeGreaterThan(text.indexOf('Selection'));
+    });
+
+    it('shows a shortcut as a key cap and declares it on the entry', () => {
+      render(focusGraph());
+
+      openCanvasMenu();
+
+      const recentre = screen.getByRole('menuitem', { name: /Recentre the graph/ });
+      expect(recentre.getAttribute('aria-keyshortcuts')).toBe('F');
+      expect(recentre.querySelector('kbd')?.textContent).toBe('F');
+      expect(screen.getByRole('menuitem', { name: /Select all/ }).getAttribute('aria-keyshortcuts')).toBe('Control+A');
+    });
+
+    it('offers Select by type as a submenu', () => {
+      render(focusGraph());
+
+      openCanvasMenu();
+
+      expect(screen.getByRole('menuitem', { name: /Select by type/ }).getAttribute('aria-haspopup')).toBe('menu');
+    });
   });
 
   it('keeps the nodes draggable and writes nothing to the saved arrangement, in the focus or on leaving it', () => {

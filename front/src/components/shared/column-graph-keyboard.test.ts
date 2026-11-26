@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { listIndexAfter, shortcutKeys, shortcutOf, toolbarIndexAfter, toolbarTabStop, wheelZoomKeys } from './column-graph-keyboard';
+import { listIndexAfter, shortcutAria, shortcutKeys, shortcutOf, toolbarIndexAfter, toolbarTabStop, wheelZoomKeys } from './column-graph-keyboard';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -48,6 +48,16 @@ describe('shortcutOf', () => {
     expect(shortcutOf(press('G', { shiftKey: true }))).toBeNull();
     expect(shortcutOf(press('F10'))).toBeNull();
     expect(shortcutOf(press('x'))).toBeNull();
+  });
+});
+
+describe('shortcutAria', () => {
+  it('writes the modifiers and the keys as aria-keyshortcuts does', () => {
+    expect(shortcutAria('selectAll', false)).toBe('Control+A');
+    expect(shortcutAria('selectAll', true)).toBe('Meta+A');
+    expect(shortcutAria('showHidden', false)).toBe('Shift+H');
+    expect(shortcutAria('escape', false)).toBe('Escape');
+    expect(shortcutAria('fit', false)).toBe('F');
   });
 });
 

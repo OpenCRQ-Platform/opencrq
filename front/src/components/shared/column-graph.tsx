@@ -1,4 +1,4 @@
-import { Button, Chip, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
+import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -47,7 +47,7 @@ import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './col
 import { ColumnGraphSearch } from './column-graph-search';
 import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
-import { ColumnGraphToolbar } from './column-graph-toolbar';
+import { ColumnGraphToolbar, MenuEntries } from './column-graph-toolbar';
 import { GRAPH_TOOLBAR_HEIGHT } from './column-graph-toolbar-utils';
 import { ConfirmDialog } from './confirm-dialog';
 import {
@@ -248,7 +248,19 @@ type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'recentre' 
  * The entries every node, link or graph has touch the graph's refs, which the React Compiler allows only
  * in a handler written in the JSX: each is named here and run from there.
  */
-type MenuEntry = Omit<ColumnGraphNodeAction, 'onSelect'> & { run: (() => void) | GenericAction };
+type MenuEntry = Omit<ColumnGraphNodeAction, 'onSelect'> & {
+  run: (() => void) | GenericAction,
+  /** Shown as a key cap, for an entry the key does the same as. */
+  shortcut?: GraphShortcut,
+  /** A submenu, in place of `run`. */
+  entries?: ReadonlyArray<ToolbarMenuEntry>,
+};
+
+/** What a context menu is titled by: the element under the pointer, the selection, the graph. */
+interface MenuSection {
+  key: 'element' | 'selection' | 'graph',
+  entries: ReadonlyArray<MenuEntry>,
+}
 
 type MenuTarget = { kind: 'node', nodeId: string, pinned: boolean } | { kind: 'link', linkId: string } | { kind: 'canvas' };
 
@@ -3423,86 +3435,128 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const pickedCount = drawnPicked.nodeIds.size;
   const selectionActions = selection?.actions?.([...drawnPicked.nodeIds]) ?? [];
   const selectionActionEntries = selectionActions.map(({ id, label, icon, disabledReason }): MenuEntry => ({ id, label, icon, disabledReason, run: `selection:${id}` }));
+  const actsOnSelection = menuNode !== undefined && drawnPicked.nodeIds.has(menuNode.id);
   const nodeSelectionEntries: Array<MenuEntry> = selection === undefined || menuNode === undefined || !isPickable(menuNode) ? [] : [
     {
       id: 'toggle-picked',
       run: 'toggle-picked',
-      label: drawnPicked.nodeIds.has(menuNode.id) ? t`Remove from the selection` : t`Add to the selection`,
+      label: actsOnSelection ? t`Remove from the selection` : t`Add to the selection`,
       icon: <ListChecks className="size-4" />,
     },
-    { id: 'select-neighbours', run: 'select-neighbours', label: t`Select the neighbours`, icon: <Network className="size-4" /> },
+    {
+      id: 'select-neighbours',
+      run: 'select-neighbours',
+      label: t`Select the neighbours`,
+      icon: <Network className="size-4" />,
+      shortcut: actsOnSelection ? 'selectNeighbours' : undefined,
+    },
     {
       id: 'hide',
       run: 'hide',
       label: menuNodeInPicked ? t`Hide the selection (${pickedCount})` : t`Hide`,
       icon: <EyeOff className="size-4" />,
+      shortcut: actsOnSelection ? 'hide' : undefined,
     },
-    ...(drawnPicked.nodeIds.has(menuNode.id) ? selectionActionEntries : []),
+    ...(actsOnSelection ? selectionActionEntries : []),
   ];
+  const selectByTypeEntry: MenuEntry = {
+    id: 'by-type',
+    run: () => undefined,
+    label: t`Select by type`,
+    icon: <Tags className="size-4" />,
+    entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
+  };
   const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
-    { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <ListChecks className="size-4" /> },
+    ...(pickedCount === 0
+      ? []
+      : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Focus className="size-4" />, shortcut: 'focus' as const }]),
+    ...selectionActionEntries,
+    { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <ListChecks className="size-4" />, shortcut: 'selectAll' },
     { id: 'invert', run: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" /> },
+    selectByTypeEntry,
     {
       id: 'clear-selection',
       run: 'clear-selection',
       label: t`Clear the selection`,
       icon: <X className="size-4" />,
+      shortcut: 'escape',
       disabledReason: selectionSize(drawnPicked) === 0 ? t`Nothing is selected` : undefined,
     },
-    {
-      id: 'show-hidden',
-      run: 'show-hidden',
-      label: hiddenCount === 0 ? t`Show the hidden nodes` : selection.labels.showHidden(hiddenCount),
-      icon: <Eye className="size-4" />,
-      disabledReason: hiddenCount === 0 ? t`Nothing is hidden` : undefined,
-    },
   ];
-  const menuActions = ((): Array<MenuEntry> | null => {
+  /** The selection comes first for a node inside a wider selection and on the empty canvas, else the element does. */
+  const menuSections = ((): Array<MenuSection> | null => {
     if (menuTarget?.kind === 'node') {
       if (nodeMenuShown === null) {
         return null;
       }
       const { pinned } = menuTarget;
-      return [
-        ...nodeMenuShown.actions.map(({ onSelect, ...action }) => ({ ...action, run: onSelect })),
-        {
-          id: 'focus',
-          run: 'focus' as const,
-          label: menuNodeInPicked ? t`Bring the selection to the centre (${pickedCount})` : t`Bring to the centre`,
-          icon: <Focus className="size-4" />,
-        },
-        ...(draggable && focused === null
-          ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
-          : []),
-        ...nodeSelectionEntries,
-        { id: 'copy-name', run: 'copy-name' as const, label: t`Copy the name`, icon: <Copy className="size-4" /> },
-      ];
+      const element: MenuSection = {
+        key: 'element',
+        entries: [
+          ...nodeMenuShown.actions.map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
+          ...(menuNodeInPicked
+            ? []
+            : [{ id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Focus className="size-4" /> }]),
+          ...(draggable && focused === null
+            ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
+            : []),
+          { id: 'copy-name', run: 'copy-name' as const, label: t`Copy the name`, icon: <Copy className="size-4" /> },
+        ],
+      };
+      const ofSelection: MenuSection = {
+        key: 'selection',
+        entries: [
+          ...(menuNodeInPicked
+            ? [{ id: 'focus', run: 'focus' as const, label: t`Bring the selection to the centre (${pickedCount})`, icon: <Focus className="size-4" />, shortcut: 'focus' as const }]
+            : []),
+          ...nodeSelectionEntries,
+          ...(actsOnSelection ? [selectByTypeEntry] : []),
+        ],
+      };
+      if (ofSelection.entries.length === 0) {
+        return [element];
+      }
+      return menuNodeInPicked ? [ofSelection, element] : [element, ofSelection];
     }
     if (menuTarget?.kind === 'link') {
       return menuLink === undefined || onLinkClick === undefined
         ? null
-        : [
-          { id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Spline className="size-4" /> },
-          ...(linkMenu?.(menuLink) ?? []).map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
-        ];
+        : [{
+          key: 'element',
+          entries: [
+            { id: 'show-link', run: 'show-link' as const, label: t`Show the details of the link`, icon: <Spline className="size-4" /> },
+            ...(linkMenu?.(menuLink) ?? []).map(({ onSelect, ...action }): MenuEntry => ({ ...action, run: onSelect })),
+          ],
+        }];
     }
     if (menuTarget?.kind === 'canvas') {
-      return [
-        ...(draggable
-          ? [{
-            id: 'release',
-            run: 'release' as const,
-            label: t`Release the pinned nodes`,
-            icon: <PinOff className="size-4" />,
-            disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
-          }]
-          : []),
-        { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" /> },
-        ...(focused === null ? [] : [{ id: 'focus-leave', run: 'focus-leave' as const, label: t`Leave the centred view`, icon: <X className="size-4" /> }]),
-        ...(pickedCount === 0 ? [] : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Focus className="size-4" /> }]),
-        ...selectionActionEntries,
-        ...canvasSelectionEntries,
-      ];
+      const ofGraph: MenuSection = {
+        key: 'graph',
+        entries: [
+          ...(draggable
+            ? [{
+              id: 'release',
+              run: 'release' as const,
+              label: t`Release the pinned nodes`,
+              icon: <PinOff className="size-4" />,
+              disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
+            }]
+            : []),
+          { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" />, shortcut: 'fit' as const },
+          ...(focused === null ? [] : [{ id: 'focus-leave', run: 'focus-leave' as const, label: t`Leave the centred view`, icon: <X className="size-4" /> }]),
+          ...(selection === undefined
+            ? []
+            : [{
+              id: 'show-hidden',
+              run: 'show-hidden' as const,
+              label: hiddenCount === 0 ? t`Show the hidden nodes` : selection.labels.showHidden(hiddenCount),
+              icon: <Eye className="size-4" />,
+              shortcut: 'showHidden' as const,
+              disabledReason: hiddenCount === 0 ? t`Nothing is hidden` : undefined,
+            }]),
+        ],
+      };
+      return canvasSelectionEntries.length === 0 ? [ofGraph] : [{ key: 'selection', entries: canvasSelectionEntries }, ofGraph];
     }
     return null;
   })();
@@ -3554,7 +3608,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
   const menuName = nodeMenuShown?.name ?? '';
   const menuLabel = menuTarget?.kind === 'node' ? t`Actions on ${menuName}` : menuTarget?.kind === 'link' ? t`Actions on the link` : t`Graph actions`;
-  const callerActionCount = menuTarget?.kind === 'node' ? (nodeMenuShown?.actions.length ?? 0) : menuTarget?.kind === 'link' ? 1 : 0;
+  const menuPlacedLink = menuTarget?.kind === 'link' ? graphData.links.find((placed) => placed.id === menuTarget.linkId) : undefined;
+  const menuLinkFrom = menuPlacedLink === undefined ? null : endName(menuPlacedLink.source);
+  const menuLinkTo = menuPlacedLink === undefined ? null : endName(menuPlacedLink.target);
+  const menuTitle = menuTarget?.kind === 'node' ? menuName : (menuLinkFrom !== null && menuLinkTo !== null ? t`${menuLinkFrom} to ${menuLinkTo}` : t`Link`);
+  const menuEntryOf = (entry: MenuEntry): ToolbarMenuEntry => ({
+    id: entry.id,
+    label: entry.label,
+    icon: entry.icon,
+    shortcut: entry.shortcut,
+    disabledReason: entry.disabledReason,
+    entries: entry.entries,
+    onSelect: () => (typeof entry.run === 'string' ? runGeneric(entry.run) : entry.run()),
+  });
 
   const hasPicked = selectionSize(drawnPicked) > 0;
   const nothingSelected = t`Nothing is selected`;
@@ -4049,7 +4115,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           </div>
         )}
         <Menu
-          open={menuActions !== null}
+          open={menuSections !== null}
           modal={false}
           onOpenChange={(open) => {
             if (!open) {
@@ -4068,7 +4134,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               style={{ left: openMenu?.x ?? 0, top: openMenu?.y ?? 0 }}
             />
           </MenuTrigger>
-          {menuActions !== null && openMenu !== null && (
+          {menuSections !== null && openMenu !== null && (
             <MenuContent
               key={`${openMenu.x}:${openMenu.y}`}
               side="bottom"
@@ -4080,28 +4146,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 openMenu.returnFocus?.focus();
               }}
             >
-              {menuTarget?.kind === 'node' && (
-                <MenuLabel>
-                  <TooltipHintProvider>
-                    <TooltipHint hint={menuName}>
-                      <span className="min-w-0 truncate">{menuName}</span>
-                    </TooltipHint>
-                  </TooltipHintProvider>
-                </MenuLabel>
-              )}
-              {menuActions.map((action, index) => (
-                <Fragment key={action.id}>
-                  {index > 0 && index === callerActionCount && <MenuSeparator />}
-                  <MenuItem
-                    startIcon={action.icon}
-                    disabled={action.disabledReason !== undefined}
-                    onSelect={() => (typeof action.run === 'string' ? runGeneric(action.run) : action.run())}
-                  >
-                    {action.label}
-                    {action.disabledReason !== undefined && (
-                      <span className="block text-content-caption leading-content-caption">{action.disabledReason}</span>
-                    )}
-                  </MenuItem>
+              {menuSections.map((section, index) => (
+                <Fragment key={section.key}>
+                  {index > 0 && <MenuSeparator />}
+                  <MenuLabel>
+                    {section.key === 'element'
+                      ? (
+                        <TooltipHintProvider>
+                          <TooltipHint hint={menuTitle}>
+                            <span className="min-w-0 truncate">{menuTitle}</span>
+                          </TooltipHint>
+                        </TooltipHintProvider>
+                      )
+                      : (section.key === 'selection' ? t`Selection` : t`Graph`)}
+                  </MenuLabel>
+                  <MenuEntries entries={section.entries.map(menuEntryOf)} />
                 </Fragment>
               ))}
             </MenuContent>
