@@ -1,8 +1,7 @@
 import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ArrowRightLeft, ArrowUp, Crown, Group, Rss, Shield, Ungroup } from 'lucide-react';
+import { ArrowRightLeft, ArrowUp, Crown, Eye, EyeOff, Group, Rss, Shield, Ungroup } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
-import type { AssetCategory } from '@app/module/client';
 import { ASSET_CRITICALITY_VALUES, POSTURE_BANDS, postureSeverityBand, SEVERITY_BANDS } from '@app/module/client';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow, ColumnGraphLegendSection } from '../../../components/shared/column-graph-legend';
 import type { LegendType, LinkKindCount, LinkKindKey, NodeTypeKey } from '../dependency-graph-legend-utils';
@@ -102,8 +101,10 @@ interface DependencyGraphLegendInput {
   types: ReadonlyArray<LegendType>,
   fadedTypes: ReadonlySet<NodeTypeKey>,
   onToggleFaded: (key: NodeTypeKey) => void,
-  groupedCategories: ReadonlySet<AssetCategory>,
-  onToggleGrouped: (categoryId: AssetCategory) => void,
+  groupedTypes: ReadonlySet<NodeTypeKey>,
+  onToggleGrouped: (key: NodeTypeKey) => void,
+  hiddenTypes: ReadonlySet<NodeTypeKey>,
+  onToggleHidden: (key: NodeTypeKey) => void,
   linkKinds: ReadonlyArray<LinkKindCount>,
   /** Left out where no asset serves a primary asset, as on the access relations. */
   sharedOnly?: { checked: boolean, count: number, onChange: (checked: boolean) => void },
@@ -120,8 +121,8 @@ interface DependencyGraphLegendInput {
 
 const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGraphLegendRow => {
   const label = typeLabel(type);
-  const { categoryId } = type;
-  const grouped = categoryId !== null && input.groupedCategories.has(categoryId);
+  const grouped = input.groupedTypes.has(type.key);
+  const hidden = input.hiddenTypes.has(type.key);
   return {
     id: type.key,
     label,
@@ -129,14 +130,25 @@ const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGra
     count: type.count,
     faded: input.fadedTypes.has(type.key),
     onToggleFaded: () => input.onToggleFaded(type.key),
-    action: categoryId !== null && (grouped || type.count >= 2)
-      ? {
-        label: grouped ? t`Show each ${label} again` : t`Group every ${label} into one node`,
-        icon: grouped ? <Ungroup className="size-3.5" aria-hidden /> : <Group className="size-3.5" aria-hidden />,
-        pressed: grouped,
-        onSelect: () => input.onToggleGrouped(categoryId),
-      }
-      : undefined,
+    hidden,
+    actions: [
+      ...(type.groupable && (grouped || type.count >= 2)
+        ? [{
+          id: 'group',
+          label: grouped ? t`Show each ${label} again` : t`Group every ${label} into one node`,
+          icon: grouped ? <Ungroup className="size-3.5" aria-hidden /> : <Group className="size-3.5" aria-hidden />,
+          pressed: grouped,
+          onSelect: () => input.onToggleGrouped(type.key),
+        }]
+        : []),
+      {
+        id: 'hide',
+        label: hidden ? t`Show every ${label} again` : t`Hide every ${label}`,
+        icon: hidden ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />,
+        pressed: hidden,
+        onSelect: () => input.onToggleHidden(type.key),
+      },
+    ],
   };
 };
 

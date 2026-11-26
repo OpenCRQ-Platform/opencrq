@@ -5,7 +5,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, Plus, Radar, Unplug } from 'lucide-react';
+import { ArrowUpRight, Eye, EyeOff, Plus, Radar, Unplug } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
@@ -17,7 +17,7 @@ import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, Requirem
 import type { FailingOption } from '../blast-scenario-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
-import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
+import type { ColumnGraphLegendContent, ColumnGraphLegendRow } from '../../../components/shared/column-graph-legend';
 import type { ColumnGraphToolbarSlots, ColumnGraphViews, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
@@ -30,7 +30,7 @@ import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-u
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
-import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, categoryHiddenIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { failSelectionBlock, fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
@@ -171,6 +171,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     setDismissedPick(pickKey);
   };
   const [fadedCategories, setFadedCategories] = useState<ReadonlySet<PrimaryNodeCategory>>(new Set());
+  const [hiddenCategories, setHiddenCategories] = useState<ReadonlySet<PrimaryNodeCategory>>(new Set());
   const [focusScope, setFocusScope] = useState<FocusScope | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -265,9 +266,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ? model
     : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
   const strengthFadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
-  const categoryFaded = fadedCategories.size === 0 ? undefined : categoryFadedIds(drawnModel, fadedCategories);
+  const centres = new Set(focusScope?.centreIds ?? []);
+  const categoryFaded = fadedCategories.size === 0 ? undefined : categoryFadedIds(drawnModel, fadedCategories, centres);
+  const legendHiddenIds = categoryHiddenIds(drawnModel, hiddenCategories, centres);
   const fadedIds = categoryFaded === undefined ? strengthFadedIds : new Set([...(strengthFadedIds ?? []), ...categoryFaded]);
-  const categoryTotals = categoryCounts(drawnModel);
+  const categoryTotals = categoryCounts(drawnModel, centres);
   const toggleCategory = (category: PrimaryNodeCategory): void => {
     const next = new Set(fadedCategories);
     if (!next.delete(category)) {
@@ -275,11 +278,29 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     }
     setFadedCategories(next);
   };
-  const categoryRow = (category: PrimaryNodeCategory): { count: number, faded: boolean, onToggleFaded: () => void } => ({
-    count: categoryTotals.get(category) ?? 0,
-    faded: fadedCategories.has(category),
-    onToggleFaded: () => toggleCategory(category),
-  });
+  const toggleHiddenCategory = (category: PrimaryNodeCategory): void => {
+    const next = new Set(hiddenCategories);
+    if (!next.delete(category)) {
+      next.add(category);
+    }
+    setHiddenCategories(next);
+  };
+  const categoryRow = (category: PrimaryNodeCategory, label: string): Pick<ColumnGraphLegendRow, 'count' | 'faded' | 'hidden' | 'onToggleFaded' | 'actions'> => {
+    const isHidden = hiddenCategories.has(category);
+    return {
+      count: categoryTotals.get(category) ?? 0,
+      faded: fadedCategories.has(category),
+      hidden: isHidden,
+      onToggleFaded: () => toggleCategory(category),
+      actions: [{
+        id: 'hide',
+        label: isHidden ? t`Show every ${label} again` : t`Hide every ${label}`,
+        icon: isHidden ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />,
+        pressed: isHidden,
+        onSelect: () => toggleHiddenCategory(category),
+      }],
+    };
+  };
   const pickedFailing = pickedPrimaryAssets(pickedIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
   const pickedBlock = failSelectionBlock(pickedFailing.length);
   const focusedFailing = pickedPrimaryAssets(focusScope?.centreIds ?? [], new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
@@ -446,9 +467,10 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         ? [criteriaFilter({ counts: criteria, hidden: hiddenCriteria, onToggle: toggleCriterion })]
         : []),
     ],
-    alsoActive: fadedCategories.size,
+    alsoActive: fadedCategories.size + hiddenCategories.size,
     onClear: () => {
       setFadedCategories(new Set());
+      setHiddenCategories(new Set());
       onClearFilters();
     },
   };
@@ -467,6 +489,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   );
 
   const legend: ColumnGraphLegendContent = {
+    hiddenIds: legendHiddenIds,
+    onShowHidden: () => setHiddenCategories(new Set()),
     sections: [
       {
         id: 'levels',
@@ -476,7 +500,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             id: level ?? 'none',
             label: overallLevelLabel(level),
             swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ backgroundColor: `var(${overallLevelColorProperty(level)})` }} />,
-            ...categoryRow(levelCategory(level)),
+            ...categoryRow(levelCategory(level), overallLevelLabel(level)),
           })),
           ...(threshold.length === 0
             ? []
@@ -503,13 +527,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
               id: 'requirement',
               label: t`Requirement`,
               swatch: <span aria-hidden className="size-2.5 rounded-[3px] border" style={{ borderColor: requirementInk }} />,
-              ...categoryRow('requirement'),
+              ...categoryRow('requirement', t`Requirement`),
             },
             {
               id: 'broken',
               label: t`Broken by a scenario of the scope`,
               swatch: <span aria-hidden className="size-2.5 rounded-[3px] border outline outline-1 outline-offset-1" style={{ borderColor: BROKEN_INK, outlineColor: BROKEN_INK }} />,
-              ...categoryRow('broken'),
+              ...categoryRow('broken', t`Broken by a scenario of the scope`),
             },
           ],
         }]),

@@ -1310,6 +1310,7 @@ describe('ColumnGraph toolbar', () => {
 describe('ColumnGraph legend', () => {
   const onFade = vi.fn<() => void>();
   const onGroup = vi.fn<() => void>();
+  const onHide = vi.fn<() => void>();
   const onSelectGraph = vi.fn<(node: { id: string } | undefined) => void>();
   const LEGEND = {
     sections: [
@@ -1321,7 +1322,10 @@ describe('ColumnGraph legend', () => {
           label: 'Host',
           count: 4,
           onToggleFaded: onFade,
-          action: { label: 'Group every Host into one node', icon: null, onSelect: onGroup },
+          actions: [
+            { id: 'group', label: 'Group every Host into one node', icon: null, onSelect: onGroup },
+            { id: 'hide', label: 'Hide every Host', icon: null, onSelect: onHide },
+          ],
         }],
       },
       { id: 'links', title: 'Links', rows: [{ id: 'ink', label: 'Ink is the strength' }] },
@@ -1402,6 +1406,18 @@ describe('ColumnGraph legend', () => {
 
     expect(onFade).toHaveBeenCalledOnce();
     expect(onGroup).toHaveBeenCalledOnce();
+    expect(onSelectGraph).not.toHaveBeenCalled();
+  });
+
+  it('hides a type from its row, without selecting on the canvas', () => {
+    renderLegend();
+    if (legendOf() === null) {
+      fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide every Host' }));
+
+    expect(onHide).toHaveBeenCalledOnce();
     expect(onSelectGraph).not.toHaveBeenCalled();
   });
 

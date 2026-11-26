@@ -7011,6 +7011,9 @@ msgstr "Les nœuds masqués font toujours partie du graphe."
 msgid "Hide"
 msgstr "Masquer"
 
+msgid "Hide every {label}"
+msgstr "Masquer chaque {label}"
+
 msgid "Hide the selection"
 msgstr "Masquer la sélection"
 
@@ -12973,6 +12976,9 @@ msgid "Show all the failing assets"
 msgstr "Afficher tous les actifs en panne"
 
 msgid "Show each {label} again"
+msgstr "Réafficher chaque {label}"
+
+msgid "Show every {label} again"
 msgstr "Réafficher chaque {label}"
 
 msgid "Show fewer categories"

@@ -7011,6 +7011,9 @@ msgstr "Hidden nodes are still part of the graph."
 msgid "Hide"
 msgstr "Hide"
 
+msgid "Hide every {label}"
+msgstr "Hide every {label}"
+
 msgid "Hide the selection"
 msgstr "Hide the selection"
 
@@ -12974,6 +12977,9 @@ msgstr "Show all the failing assets"
 
 msgid "Show each {label} again"
 msgstr "Show each {label} again"
+
+msgid "Show every {label} again"
+msgstr "Show every {label} again"
 
 msgid "Show fewer categories"
 msgstr "Show fewer categories"

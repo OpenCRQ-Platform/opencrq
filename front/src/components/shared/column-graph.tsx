@@ -1017,10 +1017,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const viewKey = givenViewKey ?? arrangement?.key;
   const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
-  const hiddenIds = hidden.key === hiddenKey ? hidden.ids : readHiddenIds(hiddenKey);
+  const ownHiddenIds = hidden.key === hiddenKey ? hidden.ids : readHiddenIds(hiddenKey);
   if (hidden.key !== hiddenKey) {
-    setHidden({ key: hiddenKey, ids: hiddenIds });
+    setHidden({ key: hiddenKey, ids: ownHiddenIds });
   }
+  const legendHiddenIds = toolbar?.legend?.hiddenIds;
+  const hiddenIds = legendHiddenIds === undefined || legendHiddenIds.size === 0 ? ownHiddenIds : new Set([...ownHiddenIds, ...legendHiddenIds]);
   const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
   const notHidden = hiddenIds.size === 0 ? givenNodes : givenNodes.filter((node) => !hiddenIds.has(node.id));
   const hiddenCount = givenNodes.length - notHidden.length;
@@ -1326,6 +1328,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const [focus, setFocus] = useState<FocusState<typeof graphData> | null>(null);
   const focused = focus !== null && focus.data === graphData && focus.layoutName === layout && focus.inColumns === inColumns ? focus : null;
+  /** The centres of a focus a new drawing ended, until it starts again on them: the legend keeps sparing them meanwhile. */
+  const [staleFocus, setStaleFocus] = useState<{ centreIds: ReadonlyArray<string>, hops: FocusHops } | null>(null);
+  if (focus !== null && focused === null && focus.data !== graphData && focus.layoutName === layout && focus.inColumns === inColumns && staleFocus === null) {
+    setStaleFocus({ centreIds: focus.centreIds, hops: focus.hops });
+  }
+  if (staleFocus !== null && (focused !== null || !staleFocus.centreIds.some((id) => graphData.nodes.some((node) => node.id === id)))) {
+    setStaleFocus(null);
+  }
   /** What is on screen: the whole drawing, or the part of it a focus draws. Nothing is hit, framed or listed outside it. */
   const drawnData = focused === null ? graphData : focused.shown;
   const [ownHops, setOwnHops] = useState<FocusHops>(DEFAULT_FOCUS_HOPS);
@@ -2032,6 +2042,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const remembered = focusMemoryRef.current;
     focusMemoryRef.current = null;
     leftFocusOnRef.current = focusOnKey;
+    setStaleFocus(null);
     setFocus(null);
     if (remembered === null || remembered.data !== graphData) {
       return;
@@ -2089,6 +2100,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }, [isRevealed, graphData]);
 
+  useEffect(() => {
+    if (staleFocus === null || focused !== null || !isRevealed) {
+      return;
+    }
+    const drawnCentres = staleFocus.centreIds.filter((id) => graphData.nodes.some((node) => node.id === id));
+    if (drawnCentres.length > 0) {
+      startFocusRef.current(drawnCentres, staleFocus.hops);
+    }
+  }, [staleFocus, focused, isRevealed, graphData]);
+
   const changeHops = (next: FocusHops): void => {
     setOwnHops(next);
     focusHops?.onChange?.(next);
@@ -2097,8 +2118,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   useEffect(() => {
     onFocusChangeRef.current = focusHops?.onFocusChange;
   });
-  const focusedHops = focused?.hops ?? null;
-  const focusedCentres = focused === null ? '' : focused.centreIds.join('\n');
+  const reportedFocus = focused ?? staleFocus;
+  const focusedHops = reportedFocus?.hops ?? null;
+  const focusedCentres = reportedFocus === null ? '' : reportedFocus.centreIds.join('\n');
   useEffect(() => {
     onFocusChangeRef.current?.(focusedHops === null ? null : { centreIds: focusedCentres.split('\n'), hops: focusedHops });
   }, [focusedHops, focusedCentres]);
@@ -3156,13 +3178,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (ids.size === 0) {
       return;
     }
-    writeHidden(new Set([...hiddenIds, ...ids]));
+    writeHidden(new Set([...ownHiddenIds, ...ids]));
     pick(EMPTY_SELECTION);
   };
 
   const hideSelection = (): void => hideNodes(drawnPicked.nodeIds);
 
-  const showHidden = (): void => writeHidden(new Set());
+  const showHidden = (): void => {
+    writeHidden(new Set());
+    toolbar?.legend?.onShowHidden?.();
+  };
 
   /** Shapes are drawn on the screen, so each node is tested where it is painted. */
   const selectInShape = (drawn: SelectionShape, modifiers: Modifiers): void => {
