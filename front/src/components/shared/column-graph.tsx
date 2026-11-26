@@ -204,6 +204,8 @@ export interface ColumnGraphNodeAction {
   onSelect: () => void,
   /** Why the action cannot run on this node: it stays in the menu, greyed out, with this under its label. */
   disabledReason?: string,
+  /** A line under the label in the menu, for what the label leaves out. */
+  caption?: string,
 }
 
 /** A node's context menu: its name, which titles the menu and which the menu copies, and the caller's actions. */
@@ -3766,7 +3768,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             ? []
             : [{ id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Focus className="size-4" /> }]),
           ...(draggable && focused === null
-            ? [{ id: 'pin', run: 'pin' as const, label: pinned ? t`Unpin` : t`Pin`, icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" /> }]
+            ? [{
+              id: 'pin',
+              run: 'pin' as const,
+              label: pinned ? t`Unpin` : t`Pin`,
+              caption: arrangement === undefined ? undefined : t`Pins are shared with everyone`,
+              icon: pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />,
+            }]
             : []),
           { id: 'copy-name', run: 'copy-name' as const, label: t`Copy the name`, icon: <Copy className="size-4" /> },
         ],
@@ -3886,6 +3894,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     icon: entry.icon,
     shortcut: entry.shortcut,
     disabledReason: entry.disabledReason,
+    caption: entry.caption,
     entries: entry.entries,
     onSelect: () => (typeof entry.run === 'string' ? runGeneric(entry.run) : entry.run()),
   });

@@ -10754,6 +10754,9 @@ msgstr "Épingler"
 msgid "Pin to the bar"
 msgstr "Épingler dans la barre"
 
+msgid "Pins are shared with everyone"
+msgstr "Les épingles sont partagées avec tout le monde"
+
 msgid "Platform"
 msgstr "Plateforme"
 

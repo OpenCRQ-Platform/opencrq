@@ -10754,6 +10754,9 @@ msgstr "Pin"
 msgid "Pin to the bar"
 msgstr "Pin to the bar"
 
+msgid "Pins are shared with everyone"
+msgstr "Pins are shared with everyone"
+
 msgid "Platform"
 msgstr "Platform"
 
