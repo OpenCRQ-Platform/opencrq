@@ -2013,10 +2013,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const startFocus = (ids: ReadonlyArray<string>, depth: FocusHops = hops, givenExtraIds: ReadonlySet<string> = NO_IDS): boolean => {
     const everyNode = graphData.nodes;
     const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
-    const reach = focusReach(everyNode.map((node) => node.id), linkEnds, ids, depth, focusHops?.passesThrough);
-    const extraIds = new Set(everyNode.filter((node) => givenExtraIds.has(node.id) && !reach.within.has(node.id)).map((node) => node.id));
-    const within = extraIds.size === 0 ? reach.within : new Set([...reach.within, ...extraIds]);
-    const beyond = reach.beyond - extraIds.size;
+    const depthReach = focusReach(everyNode.map((node) => node.id), linkEnds, ids, depth, focusHops?.passesThrough);
+    const extraIds = new Set(everyNode.filter((node) => givenExtraIds.has(node.id) && !depthReach.within.has(node.id)).map((node) => node.id));
+    const within = extraIds.size === 0 ? depthReach.within : new Set([...depthReach.within, ...extraIds]);
+    const beyond = depthReach.beyond - extraIds.size;
     const drawn = everyNode.filter((node) => within.has(node.id));
     const boxes = new Map(drawn.filter((node) => ids.includes(node.id)).map((node): [string, SourceBox] => {
       const box = nodeBox?.(node);
