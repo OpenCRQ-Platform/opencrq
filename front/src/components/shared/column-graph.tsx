@@ -1444,6 +1444,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
   /** Read by the framing effect, which must not run again for every panel measure the render closes over. */
   const clearRef = useRef({ panels: panelsOver, boxOf: fitBoxFor });
+  /** Run once a focus is left: the fit the nodes glide back under cannot keep a selected name clear when the whole drawing does not fit. */
+  const followSelectionRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     clearRef.current = { panels: panelsOver, boxOf: fitBoxFor };
   });
@@ -1941,7 +1943,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       at.set(node.id, to);
       return [{ node, from: { x: node.x ?? to.x, y: node.y ?? to.y }, to }];
     });
-    glideNodes(moves, at, () => recallNodes(graphData.nodes, remembered.memory));
+    glideNodes(moves, at, () => {
+      recallNodes(graphData.nodes, remembered.memory);
+      followSelectionRef.current();
+    });
   };
 
   /** The nodes a focus is asked for: the selection in the order it was picked, else the node the caller shows. */
@@ -2077,7 +2082,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * The view follows the node of a selection whose name does not stand whole in the room the panels
    * leave: one chosen from outside the canvas, panned out of view, or a click at the edge.
    */
-  useEffect(() => {
+  const followSelection = (): void => {
     const graph = graphRef.current;
     const container = containerRef.current;
     const node = graphData.nodes.find((candidate) => candidate.id === followedNodeId);
@@ -2095,6 +2100,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       restoredViewRef.current = undefined;
       graph.centerAt(target?.x ?? node.x ?? 0, target?.y ?? node.y ?? 0, zoomMs);
     }
+  };
+  useEffect(() => {
+    followSelectionRef.current = followSelection;
+  });
+  useEffect(() => {
+    followSelectionRef.current();
   }, [followedNodeId, graphData, zoomMs, isRevealed]);
 
   const currentLinks = new Map(links.map((link) => [link.id, link]));
