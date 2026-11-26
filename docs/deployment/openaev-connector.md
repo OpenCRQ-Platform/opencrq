@@ -338,6 +338,25 @@ define it — and it is normally invisible, since an asset created in OpenAEV be
 is picked up by the inventory a run triggers itself. It stops being invisible above the pagination
 cap: a truncated inventory also loses every observation sitting on the assets it did not return.
 
+## Markings
+
+On a run that builds an inventory (see [A run and its phases](#a-run-and-its-phases)), the
+connector reads `GET /api/settings/public` once, before the first inventory, to learn
+whether OpenAEV enforces markings: its `MARKING` preview feature is on when `enabled_dev_features`
+names `MARKING`, or `FEATURE_FLAG_ALL` for every preview feature. On, the run mirrors the marking
+definitions the account may assign, and each asset keeps its markings, so a member reads it only
+when their clearance covers them all. Off, OpenAEV shows every asset to everyone, so the run syncs
+every asset unmarked.
+
+Only an answer from OpenAEV turns markings off: a `404` (an OpenAEV without the route), a body
+without `enabled_dev_features`, or a list that names neither feature. Any other failure, a `5xx`, a
+`401`, `403` or `400` (a proxy or a WAF in front of OpenAEV included), a timeout or a body that is
+not JSON, **fails the run before it writes any asset**, since reading it as off would show every
+marked asset to every member. A `4xx` is not retried within the run, a `5xx` or a timeout is retried
+like any other call; either way, the next run reads the settings again, since the inventory the
+failed run did not complete is still due. The run's error
+gives the status and the start of OpenAEV's answer.
+
 ## Resetting the connector
 
 **Reset state**, in the connector's menu, makes the next run start over as on a first install: it

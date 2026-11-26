@@ -48,9 +48,16 @@ describe('ReaderAccessNotice', () => {
     expect(screen.getByText(/could not read OpenCTI with the connector's access/)).toBeTruthy();
     expect(screen.queryByText(/XTM One|your email|account/)).toBeNull();
   });
+
+  it('tells a tenant that lost its OpenCTI connection to ask an administrator to connect it again', () => {
+    render(<ReaderAccessNotice issue="no_connection" />, { wrapper });
+
+    expect(screen.getByText('Some threats are hidden because OpenCTI is no longer connected.')).toBeTruthy();
+    expect(screen.getByText(/Ask an administrator to connect OpenCTI again/)).toBeTruthy();
+  });
 });
 
-const access = (threats: 'not_linked' | 'no_account' | 'unavailable' | 'connector_unavailable' | null) => ({
+const access = (threats: 'not_linked' | 'no_account' | 'unavailable' | 'connector_unavailable' | 'no_connection' | null) => ({
   'xtm.readerAccess': { threats, counterparts: { opencti: null, openaev: null } },
 });
 
