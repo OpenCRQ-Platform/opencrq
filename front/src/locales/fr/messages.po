@@ -1816,6 +1816,9 @@ msgstr "+{count} de plus : {labels}"
 msgid "+{points} pts"
 msgstr "+{points} pts"
 
+msgid "+1"
+msgstr "+1"
+
 msgid "+1 hop"
 msgstr "+1 saut"
 
@@ -3709,6 +3712,9 @@ msgstr "Enfreint"
 
 msgid "Breaks {breaks}"
 msgstr "Enfreint {breaks}"
+
+msgid "Breaks {broken}"
+msgstr "Enfreint {broken}"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Relie des équipements IoT ou OT à un réseau"
@@ -7459,6 +7465,9 @@ msgstr "Propriété intellectuelle"
 
 msgid "Interested party"
 msgstr "Partie intéressée"
+
+msgid "Interested party {party}"
+msgstr "Partie intéressée {party}"
 
 msgid "Intermediate"
 msgstr "Intermédiaire"
@@ -11676,6 +11685,9 @@ msgstr "Exigence"
 msgid "Requirement {code}"
 msgstr "Exigence {code}"
 
+msgid "Requirement {name}"
+msgstr "Exigence {name}"
+
 msgid "Requirement {name}, owed to {interestedParty}"
 msgstr "Exigence {name}, envers {interestedParty}"
 
@@ -13731,6 +13743,9 @@ msgstr "Cible {hits}"
 
 msgid "Targets {targets}"
 msgstr "Vise {targets}"
+
+msgid "Targets only"
+msgstr "Cibles seulement"
 
 msgid "Taxonomies"
 msgstr "Taxonomies"

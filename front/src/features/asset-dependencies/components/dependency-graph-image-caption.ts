@@ -16,6 +16,7 @@ import {
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
+import { REQUIREMENT_INK_PROPERTY } from '../../requirements/components/requirements-graph';
 
 export const assetDomainLabel = (domain: AssetDomain): string => {
   switch (domain) {
@@ -80,6 +81,8 @@ export const dependencyGraphImageCaption = (
   }));
   const scenarioInk = readCanvasColor(SCENARIO_INK_PROPERTY, '#e51e10');
   const scenarioCount = model.nodes.filter((node) => node.kind === 'scenario').length;
+  const requirementInk = readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5');
+  const requirementCount = model.nodes.filter((node) => node.kind === 'requirement').length;
   const edgeInk = readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8');
   const undeclaredInk = readCanvasColor('--fds-text-default-secondary', '#52514e');
   const countOf = (kind: string): number => model.links.filter((link) => link.kind === kind).length;
@@ -104,6 +107,9 @@ export const dependencyGraphImageCaption = (
     ...(countOf('scenario_target') > 0
       ? [{ label: t`risk scenario targets`, swatch: { kind: 'line', color: scenarioInk, width: SCENARIO_LINK_WIDTH }, count: countOf('scenario_target') } satisfies GraphImageLegendEntry]
       : []),
+    ...(countOf('scenario_break') > 0
+      ? [{ label: t`breaks`, swatch: { kind: 'line', color: scenarioInk, width: SCENARIO_LINK_WIDTH }, count: countOf('scenario_break') } satisfies GraphImageLegendEntry]
+      : []),
   ];
   const primaryLinks = model.links.filter((link) => link.kind === 'primary_dependency');
   const strengths: Array<GraphImageLegendEntry> = PRIMARY_TO_PRIMARY_LINK_STRENGTHS.flatMap((strength) => {
@@ -124,6 +130,7 @@ export const dependencyGraphImageCaption = (
   const legend: Array<GraphImageLegendSection> = [
     ...(primary.length + domains.length > 0 ? [{ title: t`Domains`, entries: [...primary, ...domains] }] : []),
     ...(scenarioCount > 0 ? [{ title: t`Risk scenarios`, entries: [{ label: t`Risk scenario`, swatch: { kind: 'square', color: scenarioInk }, count: scenarioCount } satisfies GraphImageLegendEntry] }] : []),
+    ...(requirementCount > 0 ? [{ title: t`Requirements`, entries: [{ label: t`Requirement`, swatch: { kind: 'square', color: requirementInk }, count: requirementCount } satisfies GraphImageLegendEntry] }] : []),
     ...(links.length > 0 ? [{ title: t`Links`, entries: links }] : []),
     ...(strengths.length > 0 ? [{ title: t`Between primary assets`, entries: strengths }] : []),
   ];

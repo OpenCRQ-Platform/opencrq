@@ -12,6 +12,13 @@ export interface GraphRiskScenario {
   annualLoss: number | null,
 }
 
+/** A requirement a scenario breaks, as `requirements.getBrokenRequirements` names it. */
+export interface GraphRequirement {
+  id: string,
+  name: string,
+  interestedParty: string,
+}
+
 /**
  * A scenario to draw and the drawn nodes it is linked to. A link runs from what the scenario hits to
  * the scenario, as a requirement link runs from the requirement: the arrow head sits on the first end,

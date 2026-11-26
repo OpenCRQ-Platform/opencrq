@@ -62,6 +62,9 @@ const typeLabel = (type: LegendType): string => {
   if (type.key === 'scenario') {
     return t`Risk scenario`;
   }
+  if (type.key === 'requirement') {
+    return t`Requirement`;
+  }
   return type.categoryId === null ? '' : getAssetCategoryLabel(type.categoryId);
 };
 
@@ -75,6 +78,7 @@ const linkKindLabel = (key: LinkKindKey): string => {
     }
     case 'relation': return assetRelationLegendLabel(key.kind);
     case 'scenario': return t`risk scenario targets`;
+    case 'break': return t`breaks`;
     case 'undeclared': return t`not declared`;
   }
 };
@@ -90,7 +94,7 @@ const linkKindSample = (key: LinkKindKey): ReactNode => {
       />
     );
   }
-  if (key.by === 'scenario') {
+  if (key.by === 'scenario' || key.by === 'break') {
     return <LineSample color={`var(${SCENARIO_INK_PROPERTY})`} width={SCENARIO_LINK_WIDTH} />;
   }
   return key.by === 'undeclared' ? <LineSample color={UNDECLARED_INK} dashed /> : <LineSample color={LINK_INK} />;
@@ -103,6 +107,7 @@ const linkKindId = (key: LinkKindKey): string => {
     case 'relation': return `relation:${key.kind}`;
     case 'between_supporting':
     case 'scenario':
+    case 'break':
     case 'undeclared': return key.by;
   }
 };

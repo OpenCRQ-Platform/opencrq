@@ -2,7 +2,7 @@ import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';
+import { resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';
 import type { ScenarioSupportingAssetSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -11,6 +11,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { DependencyGraphEdge, PrimaryAssetHeader } from '../../asset-dependencies/dependency-graph-utils';
 import type { ImpactScenarioContext } from './impact/impact-explanation';
@@ -27,8 +28,9 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { formatNumber } from '../../../utils/format-number';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
 import { DependencyGraphCard, LinkRoleChips } from '../../asset-dependencies';
-import { depthFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
+import { useScopeScenarios } from '../graph/use-scope-scenarios';
+import { SCENARIO_DEFAULT_HOPS, scenarioGraphDepth, scenarioHopOptions, scenarioHopsFromDepth } from '../scenario-hop-options';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
 import { useOpenRiskScenarioEdit } from './risk-scenario-edit-context';
@@ -221,13 +223,23 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
 
 export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
+  const navigate = useNavigate();
+  const { tenantId } = useTenant();
   const { view, setView } = usePersistedView<'graph' | 'list'>('risk-scenario-targets', 'graph', ['graph', 'list']);
-  const [graphDepth, setGraphDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const [hops, setHops] = useState<FocusHops>(SCENARIO_DEFAULT_HOPS);
+  const depth = scenarioGraphDepth(hops);
+  const isGraphView = view === 'graph';
 
   const { data: graph, isError: isGraphError, isPlaceholderData: isGraphPlaceholder, refetch: refetchGraph } = useQuery(trpc.riskScenarios.getDependencyGraph.queryOptions(
-    { riskScenarioId, depth: graphDepth },
-    { enabled: view === 'graph', placeholderData: keepPreviousData },
+    { riskScenarioId, depth },
+    { enabled: isGraphView, placeholderData: keepPreviousData },
   ));
+  const { data: riskScenario } = useQuery(trpc.riskScenarios.getRiskScenario.queryOptions({ id: riskScenarioId }, { enabled: isGraphView }));
+  const organizationId = riskScenario?.organizationId;
+  const { data: scopeScenarios } = useScopeScenarios(organizationId ?? '', isGraphView && organizationId !== undefined);
+  const { data: brokenRequirements } = useQuery(trpc.requirements.getBrokenRequirements.queryOptions({ riskScenarioId }, { enabled: isGraphView }));
+  // eslint-disable-next-line no-restricted-syntax -- the graph card needs the scenario rows' identity kept across renders.
+  const scenarios = useMemo(() => scopeScenarios?.filter((row) => row.id === riskScenarioId), [scopeScenarios, riskScenarioId]);
 
   const unnamedAsset = t`Unnamed asset`;
   const internet = t`Internet`;
@@ -278,12 +290,24 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
             onRetry: () => void refetchGraph(),
           }
           : undefined}
-        depth={graphDepth}
-        onDepthChange={setGraphDepth}
-        filters={{
-          sections: [depthFilter(graphDepth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setGraphDepth)],
-          onClear: () => setGraphDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
-        }}
+        depth={depth}
+        onDepthChange={(next) => setHops(scenarioHopsFromDepth(next))}
+        focusHops={{ value: hops, onChange: setHops, options: scenarioHopOptions() }}
+        focusOn={[riskScenarioId]}
+        keepsStateAs={`risk-scenario-targets:${riskScenarioId}`}
+        scenarioLayer={organizationId === undefined || scenarios === undefined
+          ? undefined
+          : {
+            scenarios,
+            organizationId,
+            requirements: brokenRequirements ?? undefined,
+            onOpen: (scenarioId) => {
+              void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId: scenarioId } });
+            },
+            onOpenRequirement: (requirementId) => {
+              void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
+            },
+          }}
         emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
         impactExplanations={impactExplanations}
       />

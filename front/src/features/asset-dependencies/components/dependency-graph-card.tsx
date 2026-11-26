@@ -7,7 +7,7 @@ import type { ColumnGraphFailure } from '../../../components/shared/column-graph
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { AssetCategory } from '@app/module/client';
-import type { GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
+import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
 import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -38,6 +38,7 @@ import {
   presentDomains,
 } from '../dependency-graph-utils';
 import { addScenarioLayer, fadedScenarioIds } from '../dependency-graph-scenario-utils';
+import { RequirementPanel } from '../../risk-scenarios/graph/requirement-panel';
 import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import {
   fadedTypeIds,
@@ -124,8 +125,17 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   focusOn?: ReadonlyArray<string>,
   /** Keeps what the reader centred on and picked, for a return from another view of the page. */
   keepsStateAs?: string,
-  /** The risk scenarios to draw beside the primary assets they target. Left out, no scenario is drawn. */
-  scenarioLayer?: { scenarios: ReadonlyArray<GraphRiskScenario>, organizationId: string, onOpen: (scenarioId: string) => void },
+  /**
+   * The risk scenarios to draw beside the primary assets they target. Left out, no scenario is drawn.
+   * `requirements` are drawn once, linked from the scenarios drawn that break them.
+   */
+  scenarioLayer?: {
+    scenarios: ReadonlyArray<GraphRiskScenario>,
+    organizationId: string,
+    onOpen: (scenarioId: string) => void,
+    requirements?: ReadonlyArray<GraphRequirement>,
+    onOpenRequirement?: (requirementId: string) => void,
+  },
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -302,8 +312,12 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
   };
   const scenarioRows = scenarioLayer?.scenarios;
+  const scenarioRequirements = scenarioLayer?.requirements;
   // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
-  const withScenarios = useMemo(() => addScenarioLayer(drawn ?? model, scenarioRows), [drawn, model, scenarioRows]);
+  const withScenarios = useMemo(
+    () => addScenarioLayer(drawn ?? model, scenarioRows, scenarioRequirements),
+    [drawn, model, scenarioRows, scenarioRequirements],
+  );
   const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
     ? {
       options: pickedIds.map((id) => ({ id, label: withScenarios?.nodes.find((node) => node.id === id)?.label ?? '' })),
@@ -312,6 +326,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
     : undefined;
   const selectedScenarioNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'scenario');
+  const selectedRequirementNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'requirement');
   const filteredIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
   const typeFadedIds = withScenarios === null ? new Set<string>() : fadedTypeIds(withScenarios, fadedTypes);
   const fadedBeforeScenarios = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
@@ -437,6 +452,15 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         label: t`Open the risk scenario`,
         icon: <ArrowUpRight className="size-4" />,
         onSelect: () => scenarioLayer.onOpen(node.id),
+      }];
+    }
+    if (node.kind === 'requirement') {
+      const openRequirement = scenarioLayer?.onOpenRequirement;
+      return openRequirement === undefined ? [] : [{
+        id: 'open',
+        label: t`Open the requirement`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => openRequirement(node.id),
       }];
     }
     const kind: AssetPageKind = node.kind === 'primary' ? 'primary' : 'supporting';
@@ -632,10 +656,24 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
               assets: withScenarios.links
                 .filter((link) => link.kind === 'scenario_target' && link.target === selectedScenarioNode.id)
                 .map((link) => ({ id: link.source, name: labelOf(link.source) })),
-              requirements: [],
+              requirements: withScenarios.links
+                .filter((link) => link.kind === 'scenario_break' && link.target === selectedScenarioNode.id)
+                .map((link) => ({ id: link.source, name: labelOf(link.source) })),
             }}
             organizationId={scenarioLayer.organizationId}
             onSelectNode={(id) => setSelection({ kind: 'node', id })}
+            preview={preview}
+            onClose={() => {
+              setSelection(null);
+              setDismissedPick(pickKey);
+            }}
+          />
+        )}
+        {selectedRequirementNode?.requirement !== undefined && scenarioLayer !== undefined && (
+          <RequirementPanel
+            key={selectedRequirementNode.id}
+            requirement={selectedRequirementNode.requirement}
+            organizationId={scenarioLayer.organizationId}
             preview={preview}
             onClose={() => {
               setSelection(null);
