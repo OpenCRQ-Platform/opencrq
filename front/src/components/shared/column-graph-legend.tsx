@@ -86,18 +86,24 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
             {content}
           </button>
         )}
-      {actions?.map((action) => (
-        <span key={action.id} className={action.pressed === true ? undefined : 'opacity-[0] focus-within:opacity-[1] group-hover:opacity-[1]'}>
-          <IconButton
-            priority="tertiary"
-            size="sm"
-            aria-pressed={action.pressed}
-            aria-label={action.label}
-            icon={action.icon}
-            onClick={action.onSelect}
-          />
-        </span>
-      ))}
+      {actions !== undefined && actions.length > 0 && (
+        <TooltipHintProvider>
+          {actions.map((action) => (
+            <span key={action.id} className={action.pressed === true ? undefined : 'opacity-[0] focus-within:opacity-[1] group-hover:opacity-[1]'}>
+              <TooltipHint hint={action.label}>
+                <IconButton
+                  priority="tertiary"
+                  size="sm"
+                  aria-pressed={action.pressed}
+                  aria-label={action.label}
+                  icon={action.icon}
+                  onClick={action.onSelect}
+                />
+              </TooltipHint>
+            </span>
+          ))}
+        </TooltipHintProvider>
+      )}
     </div>
   );
 };

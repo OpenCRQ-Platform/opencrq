@@ -168,6 +168,17 @@ describe('foldSupportingAssets', () => {
     expect(folded.links.map((link) => [link.source, link.target])).toContainEqual(['primary', 'host-007']);
   });
 
+  it('keeps the group box while assets are only picked, and turns it into "+ n more" once a page is drawn', () => {
+    const ids = hosts(40);
+    const model = modelOf(ids.map((id) => asset(id)), ids.map((id) => supports(id)));
+
+    const picked = foldSupportingAssets(model, pickMembers(EMPTY_FOLD_STATE, ['host-007']), none).nodes.find((node) => node.id === HOSTS);
+    const paged = foldSupportingAssets(model, pickMembers(nextPage(EMPTY_FOLD_STATE, HOSTS), ['host-039']), none).nodes.find((node) => node.id === HOSTS);
+
+    expect(picked !== undefined && isMoreNode(picked)).toBe(false);
+    expect(paged !== undefined && isMoreNode(paged)).toBe(true);
+  });
+
   it('does not depend on the order the payload came in', () => {
     const ids = hosts(8);
     const model = modelOf(ids.map((id) => asset(id)), ids.map((id) => supports(id)));

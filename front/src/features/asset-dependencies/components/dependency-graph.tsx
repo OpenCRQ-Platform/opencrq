@@ -143,6 +143,10 @@ const GROUP_PREVIEW_SIZE = 5;
 /** A group is a box, drawn at this half size and corner. */
 const GROUP_HALF_SIZE = 21;
 const GROUP_CORNER = 8;
+/** The "+ n more" rest of a group is a box as tall as an asset node and wide enough for its count. */
+const MORE_HALF_WIDTH = 30;
+const MORE_HALF_HEIGHT = NODE_RADIUS;
+const MORE_TEXT = 10;
 /** Past every ring a selection reaches, so a node outside its chain claims its name's room last. */
 const NO_RING_RANK = 100;
 
@@ -392,7 +396,7 @@ const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined):
     return INTERNET_RADIUS;
   }
   if (node.kind === 'group') {
-    return GROUP_HALF_SIZE;
+    return isMoreNode(node) ? MORE_HALF_WIDTH : GROUP_HALF_SIZE;
   }
   return node.id === markedNodeId ? MARKED_REACH : NODE_RADIUS;
 };
@@ -790,11 +794,14 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       paintGlyph(ctx, INTERNET_GLYPH, x, y, GLYPH_SIZE + 14, palette.glyph);
     } else if (node.kind === 'group') {
       const color = node.group?.by === 'type' ? assetDomainColor(assetDomain(node.group.categoryId)) : palette.accent;
+      const more = isMoreNode(node);
+      const halfWidth = more ? MORE_HALF_WIDTH : GROUP_HALF_SIZE;
+      const halfHeight = more ? MORE_HALF_HEIGHT : GROUP_HALF_SIZE;
       if (selected) {
-        paintSelectionHalo(ctx, x, y, GROUP_HALF_SIZE, true);
+        paintSelectionHalo(ctx, x, y, halfWidth, true);
       }
       ctx.beginPath();
-      ctx.roundRect(x - GROUP_HALF_SIZE, y - GROUP_HALF_SIZE, GROUP_HALF_SIZE * 2, GROUP_HALF_SIZE * 2, GROUP_CORNER);
+      ctx.roundRect(x - halfWidth, y - halfHeight, halfWidth * 2, halfHeight * 2, GROUP_CORNER);
       ctx.fillStyle = palette.surface;
       ctx.fill();
       const opacity = ctx.globalAlpha;
@@ -802,14 +809,23 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
       ctx.fill();
       ctx.globalAlpha = opacity;
-      if (isMoreNode(node)) {
+      if (more) {
         ctx.setLineDash([4, 3]);
       }
       ctx.lineWidth = 2;
       ctx.strokeStyle = color;
       ctx.stroke();
       ctx.setLineDash([]);
-      paintGlyph(ctx, node.group?.by === 'type' ? categoryGlyph(node.group.categoryId) : PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE, color);
+      if (more) {
+        // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
+        ctx.font = `700 ${MORE_TEXT}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = color;
+        ctx.fillText(nodeName(node), x, y);
+      } else {
+        paintGlyph(ctx, node.group?.by === 'type' ? categoryGlyph(node.group.categoryId) : PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE, color);
+      }
     } else if (node.kind === 'aggregate') {
       ctx.beginPath();
       ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);

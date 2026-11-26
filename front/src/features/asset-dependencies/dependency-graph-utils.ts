@@ -257,6 +257,8 @@ export interface DependencyGraphNode {
   /** On a group a fold drew alone: the node its assets hang from, and how many assets it stood for before any was drawn. */
   groupCarrierId?: string,
   groupTotal?: number,
+  /** True once a page of the group is drawn, so its node is the "+ n more" rest and no longer the group box. */
+  groupPaged?: boolean,
   /** On a node an expansion drew: the node it was expanded from, where it first appears. */
   bornNear?: string,
 }

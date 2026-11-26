@@ -154,6 +154,7 @@ export const foldSupportingAssets = (
       groupMemberIds: remaining.map((node) => node.id),
       groupCarrierId: carrierId,
       groupTotal: ordered.length,
+      groupPaged: (state.pages.get(id) ?? 0) > 0,
     };
     groups.push(group);
     for (const node of remaining) {
@@ -191,9 +192,9 @@ export const foldSupportingAssets = (
   return { ...model, nodes: [...model.nodes.filter((node) => !groupOf.has(node.id)), ...groups], links };
 };
 
-/** A group once something of it is drawn: the node left stands for the rest, "+ n more". */
-export const isMoreNode = (node: Pick<DependencyGraphNode, 'kind' | 'hiddenProviderCount' | 'groupTotal' | 'id'>): boolean =>
-  node.kind === 'group' && isFoldGroupId(node.id) && node.groupTotal !== undefined && node.hiddenProviderCount < node.groupTotal;
+/** A group once a page of it is drawn: the node left stands for the rest, "+ n more". Assets picked one by one leave the group box itself. */
+export const isMoreNode = (node: Pick<DependencyGraphNode, 'kind' | 'groupPaged' | 'id'>): boolean =>
+  node.kind === 'group' && isFoldGroupId(node.id) && node.groupPaged === true;
 
 /** How many assets the next page of a group draws. */
 export const nextPageSize = (remaining: number): number => Math.min(FOLD_PAGE_SIZE, remaining);
