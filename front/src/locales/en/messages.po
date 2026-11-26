@@ -3860,9 +3860,6 @@ msgstr "Breaks {broken}"
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
 
-msgid "Bring back {label}"
-msgstr "Bring back {label}"
-
 msgid "Bring the selection to the centre"
 msgstr "Bring the selection to the centre"
 
@@ -6553,9 +6550,6 @@ msgstr "Extortion payment will be recorded as zero across the board, rather than
 msgid "F · Funds and IP"
 msgstr "F · Funds and IP"
 
-msgid "Fade {label}"
-msgstr "Fade {label}"
-
 msgid "Faded: directly linked, outside the filters."
 msgstr "Faded: directly linked, outside the filters."
 
@@ -7207,14 +7201,14 @@ msgstr "Gross margin"
 msgid "Group"
 msgstr "Group"
 
+msgid "Group by type"
+msgstr "Group by type"
+
 msgid "Group created successfully."
 msgstr "Group created successfully."
 
 msgid "Group deleted successfully."
 msgstr "Group deleted successfully."
-
-msgid "Group every {label} into one node"
-msgstr "Group every {label} into one node"
 
 msgid "Group name"
 msgstr "Group name"
@@ -7227,6 +7221,9 @@ msgstr "Group these assets again"
 
 msgid "Group updated successfully."
 msgstr "Group updated successfully."
+
+msgid "Group: {label}"
+msgstr "Group: {label}"
 
 msgid "Groups"
 msgstr "Groups"
@@ -7291,9 +7288,6 @@ msgstr "Hidden nodes are still part of the graph."
 
 msgid "Hide"
 msgstr "Hide"
-
-msgid "Hide every {label}"
-msgstr "Hide every {label}"
 
 msgid "Hide the selection"
 msgstr "Hide the selection"
@@ -8214,6 +8208,9 @@ msgstr "Likelihood over time"
 
 msgid "Likely (events/year)"
 msgstr "Likely (events/year)"
+
+msgid "Line styles"
+msgstr "Line styles"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Line: strength of the link the outage travels"
@@ -12149,6 +12146,9 @@ msgstr "Requirement details"
 msgid "Requirement on a primary asset"
 msgstr "Requirement on a primary asset"
 
+msgid "requirement targets"
+msgstr "requirement targets"
+
 msgid "Requirement unlinked successfully."
 msgstr "Requirement unlinked successfully."
 
@@ -13501,12 +13501,6 @@ msgstr "Show all categories"
 
 msgid "Show all techniques"
 msgstr "Show all techniques"
-
-msgid "Show each {label} again"
-msgstr "Show each {label} again"
-
-msgid "Show every {label} again"
-msgstr "Show every {label} again"
 
 msgid "Show fewer categories"
 msgstr "Show fewer categories"
@@ -16206,6 +16200,9 @@ msgstr "Undo the last expansion"
 
 msgid "Unfold this group"
 msgstr "Unfold this group"
+
+msgid "Ungroup"
+msgstr "Ungroup"
 
 msgid "Unique CVE finding"
 msgstr "Unique CVE finding"

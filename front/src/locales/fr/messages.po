@@ -3860,9 +3860,6 @@ msgstr "Enfreint {broken}"
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Relie des équipements IoT ou OT à un réseau"
 
-msgid "Bring back {label}"
-msgstr "Réafficher {label}"
-
 msgid "Bring the selection to the centre"
 msgstr "Mettre la sélection au centre"
 
@@ -6553,9 +6550,6 @@ msgstr "Le paiement d'extorsion sera systématiquement enregistré à zéro, plu
 msgid "F · Funds and IP"
 msgstr "F · Fonds et propriété intellectuelle"
 
-msgid "Fade {label}"
-msgstr "Estomper {label}"
-
 msgid "Faded: directly linked, outside the filters."
 msgstr "Estompé : relié directement, hors filtre."
 
@@ -7207,14 +7201,14 @@ msgstr "Marge brute"
 msgid "Group"
 msgstr "Groupe"
 
+msgid "Group by type"
+msgstr "Grouper par type"
+
 msgid "Group created successfully."
 msgstr "Groupe créé avec succès."
 
 msgid "Group deleted successfully."
 msgstr "Groupe supprimé avec succès."
-
-msgid "Group every {label} into one node"
-msgstr "Regrouper chaque {label} en un seul nœud"
 
 msgid "Group name"
 msgstr "Nom du groupe"
@@ -7227,6 +7221,9 @@ msgstr "Regrouper ces actifs"
 
 msgid "Group updated successfully."
 msgstr "Groupe mis à jour avec succès."
+
+msgid "Group: {label}"
+msgstr "Groupe : {label}"
 
 msgid "Groups"
 msgstr "Groupes"
@@ -7291,9 +7288,6 @@ msgstr "Les nœuds masqués font toujours partie du graphe."
 
 msgid "Hide"
 msgstr "Masquer"
-
-msgid "Hide every {label}"
-msgstr "Masquer chaque {label}"
 
 msgid "Hide the selection"
 msgstr "Masquer la sélection"
@@ -8214,6 +8208,9 @@ msgstr "Vraisemblance dans le temps"
 
 msgid "Likely (events/year)"
 msgstr "Probable (événements/an)"
+
+msgid "Line styles"
+msgstr "Styles de ligne"
 
 msgid "Line: strength of the link the outage travels"
 msgstr "Trait : force du lien que suit la panne"
@@ -12149,6 +12146,9 @@ msgstr "Détails de l'exigence"
 msgid "Requirement on a primary asset"
 msgstr "Exigence sur un actif primaire"
 
+msgid "requirement targets"
+msgstr "cibles de l'exigence"
+
 msgid "Requirement unlinked successfully."
 msgstr "Exigence déliée avec succès."
 
@@ -13501,12 +13501,6 @@ msgstr "Afficher toutes les catégories"
 
 msgid "Show all techniques"
 msgstr "Afficher toutes les techniques"
-
-msgid "Show each {label} again"
-msgstr "Réafficher chaque {label}"
-
-msgid "Show every {label} again"
-msgstr "Réafficher chaque {label}"
 
 msgid "Show fewer categories"
 msgstr "Afficher moins de catégories"
@@ -16206,6 +16200,9 @@ msgstr "Annuler le dernier dépliage"
 
 msgid "Unfold this group"
 msgstr "Déplier ce groupe"
+
+msgid "Ungroup"
+msgstr "Dégrouper"
 
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"

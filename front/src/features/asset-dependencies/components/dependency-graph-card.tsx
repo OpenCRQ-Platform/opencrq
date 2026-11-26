@@ -41,6 +41,7 @@ import { addScenarioLayer, fadedScenarioIds } from '../dependency-graph-scenario
 import { RequirementPanel } from '../../risk-scenarios/graph/requirement-panel';
 import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import {
+  fadedLinkKindIds,
   fadedTypeIds,
   groupTypes,
   hiddenTypeIds,
@@ -248,6 +249,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   /** A dependency just declared, until the graph draws it or is found not to. */
   const [awaited, setAwaited] = useState<DrawnDependency | null>(null);
   const [fadedTypes, setFadedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
+  const [fadedLinkKinds, setFadedLinkKinds] = useState<ReadonlySet<string>>(new Set());
   const [groupedTypes, setGroupedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
   /** The nodes the graph is centred on: the legend's gestures spare them. */
@@ -375,7 +377,10 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const legendHiddenIds = withScenarios === null ? new Set<string>() : hiddenTypeIds(withScenarios, hiddenTypes, centres);
   const fadedBeforeScenarios = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
   const scenarioFadedIds = fadedScenarioIds(withScenarios, fadedBeforeScenarios);
-  const fadedIds = scenarioFadedIds.size === 0 ? fadedBeforeScenarios : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds]);
+  const linkFadedIds = withScenarios === null ? new Set<string>() : fadedLinkKindIds(withScenarios, fadedLinkKinds);
+  const fadedIds = scenarioFadedIds.size === 0 && linkFadedIds.size === 0
+    ? fadedBeforeScenarios
+    : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds, ...linkFadedIds]);
   const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
   const followFocus = (scope: FocusScope | null, dropped?: boolean): void => {
@@ -566,6 +571,13 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
     setFadedTypes(next);
   };
+  const toggleLinkKind = (id: string): void => {
+    const next = new Set(fadedLinkKinds);
+    if (!next.delete(id)) {
+      next.add(id);
+    }
+    setFadedLinkKinds(next);
+  };
   const legend = model === null || isEmpty
     ? undefined
     : dependencyGraphLegend({
@@ -577,6 +589,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       hiddenTypes,
       onToggleHidden: toggleHidden,
       linkKinds: linkKindCounts(withScenarios ?? model),
+      fadedLinkKinds,
+      onToggleLinkKind: toggleLinkKind,
       sharedOnly: grammar === 'access_relations' ? undefined : { checked: sharedOnly, count: sharedAssetCount(model), onChange: setSharedOnly },
       domains: presentDomains(model),
       tintPercent: TINT_ALPHA[effectiveTheme] * 100,

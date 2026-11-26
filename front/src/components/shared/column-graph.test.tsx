@@ -1434,7 +1434,7 @@ describe('ColumnGraph legend', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fade Host' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Host: 4' }));
     fireEvent.click(screen.getByRole('button', { name: 'Group every Host into one node' }));
 
     expect(onFade).toHaveBeenCalledOnce();

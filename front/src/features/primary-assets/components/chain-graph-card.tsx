@@ -6,7 +6,9 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
-import type { RequirementsGraphModel, RequirementsGraphNode } from '../../requirements/requirements-graph-utils';
+import type { RequirementsGraphModel, RequirementsGraphNode, RequirementsLinkKind } from '../../requirements/requirements-graph-utils';
+import { requirementsLinkKindFadedIds } from '../../requirements/requirements-graph-utils';
+import { requirementsLinkRows } from '../../requirements/components/requirements-link-legend';
 import { useTenant } from '../../../providers/tenant-provider';
 import { RequirementsGraph } from '../../requirements/components/requirements-graph';
 import { useSectionGraphGrowth } from './primary-asset-section';
@@ -33,6 +35,7 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [hops, setHops] = useState<FocusHops>('all');
+  const [fadedLinkKinds, setFadedLinkKinds] = useState<ReadonlySet<RequirementsLinkKind>>(new Set());
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -51,6 +54,15 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
   if (model === null) {
     return <Paper className="flex justify-center p-10"><Spinner /></Paper>;
   }
+
+  const toggleLinkKind = (kind: RequirementsLinkKind): void => {
+    const next = new Set(fadedLinkKinds);
+    if (!next.delete(kind)) {
+      next.add(kind);
+    }
+    setFadedLinkKinds(next);
+  };
+  const fadedIds = requirementsLinkKindFadedIds(model, fadedLinkKinds);
 
   const nodeActions = (node: RequirementsGraphNode): Array<ColumnGraphNodeAction> => {
     switch (node.kind) {
@@ -113,7 +125,8 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
           nodeActions={nodeActions}
           hops={hops}
           onHopsChange={setHops}
-          toolbar={{ legend: { sections: [{ id: 'links', title: t`Links`, rows: [{ id: 'arrow', label: arrowsLegend }] }] } }}
+          fadedIds={fadedIds.size === 0 ? undefined : fadedIds}
+          toolbar={{ legend: { sections: [{ id: 'links', title: t`Links`, rows: [...requirementsLinkRows(model, fadedLinkKinds, toggleLinkKind), { id: 'arrow', label: arrowsLegend }] }] } }}
           status={{ emptyState }}
         />
       </div>

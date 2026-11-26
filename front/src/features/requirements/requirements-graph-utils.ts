@@ -351,3 +351,18 @@ export const buildRiskScenariosGraph = (
     edges: [...edges.values()],
   };
 };
+
+export type RequirementsLinkKind = 'targets' | 'hits' | 'breaks' | 'owed-to' | 'depends-on';
+
+const REQUIREMENTS_LINK_KINDS: ReadonlyArray<RequirementsLinkKind> = ['targets', 'depends-on', 'owed-to', 'hits', 'breaks'];
+
+const linkKindOf = (edge: RequirementsGraphEdge): RequirementsLinkKind => edge.scenarioKind ?? edge.chain ?? 'targets';
+
+/** Each kind of link drawn, with how many links it counts. */
+export const requirementsLinkKindCounts = (model: RequirementsGraphModel): Array<{ kind: RequirementsLinkKind, count: number }> => REQUIREMENTS_LINK_KINDS
+  .map((kind) => ({ kind, count: model.edges.filter((edge) => linkKindOf(edge) === kind).length }))
+  .filter(({ count }) => count > 0);
+
+/** The links of the kinds the legend faded; their nodes are left as they are. */
+export const requirementsLinkKindFadedIds = (model: RequirementsGraphModel, faded: ReadonlySet<RequirementsLinkKind>): Set<string> =>
+  new Set(faded.size === 0 ? [] : model.edges.filter((edge) => faded.has(linkKindOf(edge))).map((edge) => edge.id));
