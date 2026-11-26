@@ -7,7 +7,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RadialLayout, SourceBox } from '../../../components/shared/radial-layout-utils';
@@ -592,6 +592,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         continue;
       }
       painted.push(box);
+      view.reportName(box);
       ctx.save();
       ctx.globalAlpha = lit !== null && !lit(node.id) ? FADED_ALPHA : (node.hit?.isContext === true ? CONTEXT_ALPHA : 1);
       if (emphasised) {
@@ -607,6 +608,16 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       ctx.restore();
     }
     return [];
+  };
+
+  const linkLabel = (link: BlastRadiusLink, _direction: unknown, hoveredNodeId: string | null): ColumnGraphLinkLabel | null => {
+    const lit = litOf(hoveredNodeId);
+    if (lit !== null && !(lit(link.source) && lit(link.target))) {
+      return null;
+    }
+    const focusId = selectedId ?? pointedId ?? hoveredNodeId;
+    const text = link.toRequirement === true ? t`protects` : link.strength === null ? t`supports` : getLinkStrengthLabel(link.strength);
+    return { text, onPath: focusId !== null && (link.source === focusId || link.target === focusId) };
   };
 
   const fitBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => {
@@ -739,6 +750,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       paintLink={paintLink}
       paintUnderlay={paintUnderlay}
       paintOverlay={paintNames}
+      linkLabel={linkLabel}
       onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
       nodeCard={nodeCard}
       nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.requirement === undefined ? CORNER : null })}

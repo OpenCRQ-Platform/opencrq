@@ -6,7 +6,7 @@ import { Building2, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphNodeAction, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
@@ -23,7 +23,7 @@ import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
-import { boxesClearOf, boxesOverlap, curveMidpoint, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { boxesOverlap, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   CAPTION_HEIGHT,
@@ -48,7 +48,7 @@ import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependenc
 import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
 import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, edgeStrength, graphFocusLinks, isPinnedCaption, packColumns, withoutFaded } from '../primary-asset-graph-utils';
-import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, resourcesText, targetingText } from '../requirement-layer-labels';
+import { coveringRequirementsText, criteriaText, criterionInitial, requirementCardFacts, targetingText } from '../requirement-layer-labels';
 
 /** Graph units, the same square the dependency graph draws a primary asset as. */
 const HALF_SIZE = 23;
@@ -85,11 +85,6 @@ export const STRENGTH_INK_ALPHA: Record<PrimaryToPrimaryLinkStrength, number> = 
   unknown: 0.7,
 };
 const SELECTED_LINK_WIDTH = 2.8;
-/** In screen pixels, so a pill stays a click target at any zoom. */
-const PILL_TEXT_PX = 10;
-const PILL_HEIGHT_PX = 18;
-const PILL_PADDING_PX = 8;
-const PILL_GAP_PX = 4;
 
 /**
  * The palette step of a requirement's ink, by theme: no semantic token names a hue apart from the
@@ -164,7 +159,8 @@ const shapeSignature = (model: PrimaryGraphModel): string => [
 
 const isMutual = (edge: GraphLink): boolean => !isRequirementLink(edge) && edge.links.length > 1;
 
-const lineOf = (curve: Curve, edge: GraphLink): Curve => trimCurve(curve, ARROW_LENGTH, isMutual(edge) ? ARROW_LENGTH : 0);
+const lineOf = (curve: Curve, edge: GraphLink, direction?: LinkDirection): Curve =>
+  trimCurve(curve, ARROW_LENGTH, isMutual(edge) && direction === undefined ? ARROW_LENGTH : 0);
 
 const nameIn = (model: PrimaryGraphModel, id: string): string =>
   model.nodes.find((node) => node.id === id)?.asset.name ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
@@ -507,8 +503,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     _globalScale: number,
     hoveredNodeId: string | null,
     route?: LinkRoute,
+    direction?: LinkDirection,
   ): void => {
-    const line = lineOf(curve, edge);
+    const mutual = isMutual(edge) && direction === undefined;
+    const line = lineOf(curve, edge, direction);
     const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
     ctx.save();
     ctx.globalAlpha *= edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
@@ -530,86 +528,37 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       ctx.moveTo(line.start.x, line.start.y);
       ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
     } else {
-      traceRoute(ctx, segments, ARROW_LENGTH, isMutual(edge) ? ARROW_LENGTH : 0);
+      traceRoute(ctx, segments, ARROW_LENGTH, mutual ? ARROW_LENGTH : 0);
     }
     ctx.stroke();
     ctx.setLineDash([]);
     paintArrowHead(ctx, first.start, startTangent(first));
-    if (isMutual(edge)) {
+    if (mutual) {
       paintArrowHead(ctx, last.end, endTangent(last));
     }
     ctx.restore();
   };
 
-  /** A requirement aimed at the asset itself has nothing to say on its link. */
-  const pillText = (edge: GraphLink): string | null => {
+  const criteriaOfRequirement = (requirementId: string): RequirementGraphNode['criteria'] =>
+    packed.requirements.find((node) => node.id === requirementId)?.criteria ?? [];
+
+  const linkText = (edge: GraphLink, direction: LinkDirection | undefined): string | null => {
     if (isRequirementLink(edge)) {
-      return edge.resources.length === 0 ? null : resourcesText(edge.resources);
+      const criteria = criteriaOfRequirement(edge.source);
+      return criteria.length === 0 ? null : criteriaText(criteria);
     }
-    return [...new Set(edge.links.map(resourceTypeLabel))].join(', ');
+    const ofDirection = direction === undefined ? edge.links : [direction === 'backward' ? edge.links[1] : edge.links[0]];
+    return [...new Set(ofDirection.map((link) => link.dependencyResourceTypeName ?? t`depends on`))].join(', ');
   };
 
-  /**
-   * The resource types are named on the links of the selection only: written on every line of a
-   * graph this size, they would cover it. A pill touching one already placed or a node is left out,
-   * the selected link's excepted.
-   */
-  const paintPills = (
-    ctx: CanvasRenderingContext2D,
-    globalScale: number,
-    view: ColumnGraphView<GraphNode, GraphLink>,
-  ): Array<ColumnGraphLinkTarget> => {
-    if (selectedNodeId === null && selectedEdge === undefined) {
-      return [];
+  const linkLabel = (edge: GraphLink, direction: LinkDirection | undefined, hoveredNodeId: string | null): ColumnGraphLinkLabel | null => {
+    if (edgeAlpha(edge, hoveredNodeId) < 1) {
+      return null;
     }
-    const screenPx = 1 / globalScale;
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
-    ctx.font = `500 ${PILL_TEXT_PX * screenPx}px sans-serif`;
-    const pills: Array<ColumnGraphLinkTarget & { text: string, selected: boolean }> = [];
-    for (const { link: edge, curve } of view.links) {
-      const touches = selectedEdge === undefined
-        ? edge.source === selectedNodeId || edge.target === selectedNodeId
-        : selectedEdge.id === edge.id;
-      const text = pillText(edge);
-      if (curve === null || !touches || text === null || fadedIds?.has(edge.id) === true) {
-        continue;
-      }
-      const box: Box = {
-        ...curveMidpoint(lineOf(curve, edge)),
-        halfWidth: (ctx.measureText(text).width + PILL_PADDING_PX * 2 * screenPx) / 2,
-        halfHeight: (PILL_HEIGHT_PX * screenPx) / 2,
-      };
-      pills.push({ linkId: edge.id, box, text, selected: selectedEdge?.id === edge.id });
-    }
-    const margin = (PILL_GAP_PX / 2) * screenPx;
-    const squares = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) }));
-    const placed = boxesClearOf(
-      pills.map((pill) => ({
-        pill,
-        box: { ...pill.box, halfWidth: pill.box.halfWidth + margin, halfHeight: pill.box.halfHeight + margin },
-      })),
-      squares,
-      ({ pill }) => pill.selected,
-    ).map(({ pill }) => pill);
-
-    for (const { box, text, selected } of placed) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(box.x - box.halfWidth, box.y - box.halfHeight, box.halfWidth * 2, box.halfHeight * 2, box.halfHeight);
-      ctx.fillStyle = selected ? palette.accent : palette.surface;
-      ctx.fill();
-      if (!selected) {
-        ctx.lineWidth = screenPx;
-        ctx.strokeStyle = palette.border;
-        ctx.stroke();
-      }
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = selected ? palette.surface : palette.label;
-      ctx.fillText(text, box.x, box.y);
-      ctx.restore();
-    }
-    return placed.map(({ linkId, box }) => ({ linkId, box }));
+    const text = linkText(edge, direction);
+    return text === null
+      ? null
+      : { text, onPath: selectedNodeId !== null && (edge.source === selectedNodeId || edge.target === selectedNodeId), heads: isMutual(edge) && direction === undefined ? 'both' : 'start' };
   };
 
   const activate = (node: GraphNode | undefined): void => {
@@ -635,8 +584,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       paintLink={paintLink}
       paintOverlay={(ctx, globalScale, view) => {
         paintCaptions(ctx, globalScale, view);
-        return paintPills(ctx, globalScale, view);
+        return [];
       }}
+      linkLabel={linkLabel}
+      mirroredLink={isMutual}
       isSelectableLink={() => true}
       fadedIds={fadedIds}
       onNodeClick={activate}

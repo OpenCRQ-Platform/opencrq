@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bowedCurve,
   boxContains,
   boxesClearOf,
   boxesClearOfEachOther,
@@ -26,6 +27,37 @@ describe('straightCurve', () => {
 
   it('draws nothing between two nodes whose outlines touch', () => {
     expect(straightCurve({ x: 0, y: 0, reach: 10 }, { x: 15, y: 0, reach: 10 })).toBeNull();
+  });
+});
+
+describe('bowedCurve', () => {
+  const from = { x: 0, y: 0, reach: 10 };
+  const to = { x: 200, y: 0, reach: 10 };
+
+  it('bows the same pair to opposite sides when read the other way', () => {
+    const forward = bowedCurve(from, to);
+    const backward = bowedCurve(to, from);
+
+    expect(forward === null ? 0 : curveMidpoint(forward).y).toBeLessThan(0);
+    expect(backward === null ? 0 : curveMidpoint(backward).y).toBeGreaterThan(0);
+    expect(Math.abs(forward === null ? 0 : curveMidpoint(forward).y)).toBeCloseTo(Math.abs(backward === null ? 0 : curveMidpoint(backward).y));
+  });
+
+  it('ends on each outline with a head pointing at the node centre', () => {
+    const curve = bowedCurve(from, to);
+    if (curve === null) {
+      throw new Error('expected a curve');
+    }
+    const head = endTangent(curve);
+    const towardsCentre = { x: (to.x - curve.end.x) / 10, y: (to.y - curve.end.y) / 10 };
+
+    expect(Math.hypot(curve.end.x - to.x, curve.end.y - to.y)).toBeCloseTo(10);
+    expect(head.x).toBeCloseTo(towardsCentre.x);
+    expect(head.y).toBeCloseTo(towardsCentre.y);
+  });
+
+  it('draws nothing between two nodes whose outlines touch', () => {
+    expect(bowedCurve(from, { x: 15, y: 0, reach: 10 })).toBeNull();
   });
 });
 

@@ -7,7 +7,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
@@ -37,7 +37,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { overallLevelColorProperty, overallLevelLabel } from '../../asset-dependencies/components/primary-asset-graph';
 import { GLYPHS, paintGlyph, PRIMARY_ASSET_GLYPH } from '../../asset-dependencies/dependency-graph-painter';
 import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
-import { requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
+import { criteriaText, requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
 import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
@@ -347,6 +347,18 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     ctx.restore();
   };
 
+  const linkLabel = (edge: RequirementsGraphEdge, _direction: unknown, hoveredNodeId: string | null): ColumnGraphLinkLabel | null => {
+    if (edgeAlpha(edge, hoveredNodeId) < 1) {
+      return null;
+    }
+    const source = model.nodes.find((node) => node.id === edge.source);
+    if (source?.kind === 'requirement') {
+      const criteria = protectedCriteria(source.requirement);
+      return criteria.length === 0 ? null : { text: criteriaText(criteria), onPath: edge.source === selectedId || edge.target === selectedId };
+    }
+    return { text: t`carried by`, onPath: edge.source === selectedId || edge.target === selectedId };
+  };
+
   const nodeReach = (node: RequirementsGraphNode): number => {
     if (node.kind === 'resource') {
       return RESOURCE_RADIUS;
@@ -379,6 +391,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       minZoom={LOWEST_ZOOM}
       paintNode={paintNode}
       paintLink={paintLink}
+      linkLabel={linkLabel}
       onNodeClick={activate}
       nodeCard={(node) => nodeCard(model, node, lookOf(node))}
       nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.kind === 'resource' ? null : CORNER })}

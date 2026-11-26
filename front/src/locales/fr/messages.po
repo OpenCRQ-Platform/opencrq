@@ -3905,6 +3905,9 @@ msgstr "Vue cartes"
 
 msgid "carried by the category, no finding and no test here"
 msgstr "portées par la catégorie, sans finding ni test ici"
+msgid "carried by"
+msgstr "porté par"
+
 msgid "Carried by no primary asset"
 msgstr "Portée par aucun actif primaire"
 
@@ -11027,6 +11030,9 @@ msgstr "Familles d'actifs protégées"
 
 msgid "Protected by"
 msgstr "Protégé par"
+
+msgid "protects"
+msgstr "protège"
 
 msgid "Protects"
 msgstr "Protège"

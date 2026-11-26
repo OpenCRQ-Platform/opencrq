@@ -3905,6 +3905,9 @@ msgstr "Cards view"
 
 msgid "carried by the category, no finding and no test here"
 msgstr "carried by the category, no finding and no test here"
+msgid "carried by"
+msgstr "carried by"
+
 msgid "Carried by no primary asset"
 msgstr "Carried by no primary asset"
 
@@ -11027,6 +11030,9 @@ msgstr "Protected asset families"
 
 msgid "Protected by"
 msgstr "Protected by"
+
+msgid "protects"
+msgstr "protects"
 
 msgid "Protects"
 msgstr "Protects"

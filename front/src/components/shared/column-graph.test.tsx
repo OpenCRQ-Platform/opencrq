@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { cloneElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Curve } from './column-graph-geometry';
 import { focusSpacing } from './column-graph-focus-utils';
 
 interface DrawnNode {
@@ -1571,5 +1572,93 @@ describe('ColumnGraph focus', () => {
     render(acting);
 
     expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
+  });
+});
+
+describe('ColumnGraph link labels', () => {
+  type PaintLink = (link: unknown, curve: Curve, ctx: unknown, scale: number, hovered: unknown, route: unknown, direction: unknown) => void;
+  type LabelFn = (link: unknown, direction: 'forward' | 'backward' | undefined, hoveredNodeId: string | null) => { text: string } | null;
+  const texts: Array<string> = [];
+  const ctx = {
+    save: () => undefined,
+    restore: () => undefined,
+    translate: () => undefined,
+    rotate: () => undefined,
+    strokeText: () => undefined,
+    fillText: (text: string) => texts.push(text),
+    measureText: (text: string) => ({ width: text.length * 5 }),
+  };
+
+  afterEach(() => {
+    graph.resolveLinks = false;
+    texts.length = 0;
+  });
+
+  const renderLabelled = (linkLabel: LabelFn, mirrored: boolean, paintLink: PaintLink = () => undefined): void => {
+    graph.resolveLinks = true;
+    render(
+      <ColumnGraph
+        nodes={[{ id: 'left', level: 0 }, { id: 'middle', level: 1 }]}
+        links={[{ id: 'l1', source: 'left', target: 'middle' }]}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={paintLink}
+        linkLabel={linkLabel}
+        mirroredLink={() => mirrored}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+      />,
+    );
+    const [left, middle] = graph.drawn.nodes;
+    Object.assign(left, { x: 0, y: 0 });
+    Object.assign(middle, { x: 400, y: 0 });
+  };
+
+  it('paints a mirrored link as two curves, one per direction, bowing to opposite sides', () => {
+    const curves: Array<{ direction: unknown, midY: number }> = [];
+    const paintLink: PaintLink = (_link, curve, _ctx, _scale, _hovered, _route, direction) => {
+      curves.push({ direction, midY: (curve.c1.y + curve.c2.y) / 2 });
+    };
+    renderLabelled(() => null, true, paintLink);
+    const [left, middle] = graph.drawn.nodes;
+
+    graph.paintLink?.({ id: 'l1', source: left, target: middle }, ctx, 1);
+
+    expect(curves.map(({ direction }) => direction)).toEqual(['forward', 'backward']);
+    expect(Math.sign(curves[0].midY)).toBe(-Math.sign(curves[1].midY));
+  });
+
+  it('paints one curve for a link that is not mirrored', () => {
+    const paintLink = vi.fn<PaintLink>();
+    renderLabelled(() => null, false, paintLink);
+    const [left, middle] = graph.drawn.nodes;
+
+    graph.paintLink?.({ id: 'l1', source: left, target: middle }, ctx, 1);
+
+    expect(paintLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the label of each curve of a mirrored link once the graph is zoomed to where it reads', () => {
+    renderLabelled((_link, direction) => ({ text: direction ?? 'both' }), true);
+
+    graph.paintAbove?.(ctx, 1);
+
+    expect(texts).toEqual(['forward', 'backward']);
+  });
+
+  it('leaves the labels out where they would not be readable', () => {
+    renderLabelled(() => ({ text: 'depends on' }), false);
+
+    graph.paintAbove?.(ctx, 0.4);
+
+    expect(texts).toEqual([]);
   });
 });

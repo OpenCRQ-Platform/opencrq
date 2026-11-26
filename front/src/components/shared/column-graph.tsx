@@ -17,6 +17,7 @@ import type { ColumnGraphSearchHandle } from './column-graph-search';
 import type { SearchCandidate } from './column-graph-search-utils';
 import type { ScreenDisc } from './column-graph-link-draw';
 import type { Footprint, Home } from './column-graph-forces';
+import type { LinkLabelRequest } from './column-graph-link-labels-utils';
 import type { LabelDetail } from './column-graph-paint';
 import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphImageCaption } from './graph-image-export';
@@ -27,7 +28,9 @@ import type { KeptGraphState } from './column-graph-kept-state';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
 import { formatDate } from '../../utils/date-utils';
 import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSignature } from './column-graph-arrangement';
-import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
+import { bowedCurve, boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
+import { paintLinkLabels } from './column-graph-link-labels';
+import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
 import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
@@ -36,7 +39,7 @@ import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendFoldedByPanel, isLegendVisible } from './column-graph-legend-utils';
@@ -446,6 +449,20 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   labels: LabelDetail,
   /** Called with each name the painter paints, so that a click on it acts on its node. */
   reportCaption: (nodeId: string, box: Box) => void,
+  /** Called with each name the painter paints that a click does not reach, so that no link label is laid over it. */
+  reportName: (box: Box) => void,
+}
+
+/** The half of a link drawn as two mirrored curves that a curve stands for: the one running from its source, or the one back. */
+export type LinkDirection = 'forward' | 'backward';
+
+/** What a link says on its line. */
+export interface ColumnGraphLinkLabel {
+  text: string,
+  /** The link lies on a path the reader follows, which ranks its label above the others. */
+  onPath?: boolean,
+  /** Where the link carries a head: at its start only by default, at both ends for a link standing for two. */
+  heads?: 'start' | 'both',
 }
 
 /**
@@ -515,8 +532,21 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
   nodeName?: (node: PlacedNode<N>) => string,
   /** `labels` says which lines of its caption are worth drawing at this zoom, fewer on a crowded graph. */
   paintNode: (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, labels: LabelDetail) => void,
-  /** `curve` is the middle segment of `route` when the layered layout routes the link in several. */
-  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, route?: LinkRoute) => void,
+  /**
+   * `curve` is the middle segment of `route` when the layered layout routes the link in several. With a
+   * `direction`, the link is one of the two curves of a `mirroredLink` and `curve` runs from its own start.
+   */
+  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, route?: LinkRoute, direction?: LinkDirection) => void,
+  /**
+   * What a link says along its line, `null` for nothing. Placed and painted by the graph after the nodes:
+   * by priority (selected, on a path, pointed at), at the middle, then a third, then two thirds, and left
+   * out where it would cover a node, a name or a label already placed unless it has some priority.
+   * Called once for each of the two curves of a `mirroredLink`, with the `direction` of the one, and the
+   * node whose card is open, which dims the links it does not touch.
+   */
+  linkLabel?: (link: L, direction: LinkDirection | undefined, hoveredNodeId: string | null) => ColumnGraphLinkLabel | null,
+  /** A link standing for two opposite ones, drawn in a straight layout as two mirrored curves, one per direction. */
+  mirroredLink?: (link: L) => boolean,
   /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
   paintUnderlay?: (ctx: CanvasRenderingContext2D, globalScale: number) => void,
   /** Painted after the nodes; returns the boxes a click on selects their link. */
@@ -844,6 +874,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   nodeName,
   paintNode,
   paintLink,
+  linkLabel,
+  mirroredLink,
   paintOverlay,
   paintUnderlay,
   isSelectableLink,
@@ -927,6 +959,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const gripRef = useRef<'drag' | 'pan' | null>(null);
   /** The node the pointer is on, which wears its halo before any card opens. */
   const [pointedNodeId, setPointedNodeId] = useState<string | null>(null);
+  const [pointedLinkId, setPointedLinkId] = useState<string | null>(null);
   const refreshCursorRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardHeight, setCardHeight] = useState(CARD_ESTIMATED_HEIGHT);
@@ -1998,18 +2031,31 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const captionsRef = useRef<Array<CaptionBox>>([]);
   const loopTagsRef = useRef<Array<LoopTag>>([]);
 
-  const curveOf = (placed: PlacedLink<N, L>): Curve | null => {
+  const isStraight = isFree || focused !== null;
+
+  const curveOf = (placed: PlacedLink<N, L>, direction?: LinkDirection): Curve | null => {
     const { source, target } = placed;
     if (typeof source === 'string' || typeof target === 'string') {
       return null;
     }
     const from = { x: source.x ?? 0, y: source.y ?? 0, reach: nodeReach(source) + LINK_GAP };
     const to = { x: target.x ?? 0, y: target.y ?? 0, reach: nodeReach(target) + LINK_GAP };
+    if (direction !== undefined) {
+      return direction === 'forward' ? bowedCurve(from, to) : bowedCurve(to, from);
+    }
     const route = routeOf(placed);
     if (route !== null) {
       return route.segments[Math.floor(route.segments.length / 2)];
     }
-    return isFree || focused !== null ? straightCurve(from, to) : edgeCurve(from, to, COLUMN_TOLERANCE);
+    return isStraight ? straightCurve(from, to) : edgeCurve(from, to, COLUMN_TOLERANCE);
+  };
+
+  const curvesOf = (placed: PlacedLink<N, L>): Array<{ curve: Curve, direction?: LinkDirection }> => {
+    const directions: Array<LinkDirection | undefined> = isStraight && mirroredLink?.(linkOf(placed)) === true ? ['forward', 'backward'] : [undefined];
+    return directions.flatMap((direction) => {
+      const curve = curveOf(placed, direction);
+      return curve === null ? [] : [{ curve, direction }];
+    });
   };
 
   /** Several segments for a link the layered layout sends back along a lane or through the columns it skips. */
@@ -2056,12 +2102,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.restore();
   };
   const paintPlacedLink = (placed: PlacedLink<N, L>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
-    const curve = curveOf(placed);
-    if (curve !== null) {
-      const route = routeOf(placed);
-      paintFadedIf(isFaded(placed.id) || isLinkLeftOut(placed), ctx, () => (route === null
-        ? paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId)
-        : paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, route)));
+    const route = routeOf(placed);
+    for (const { curve, direction } of curvesOf(placed)) {
+      paintFadedIf(isFaded(placed.id) || isLinkLeftOut(placed), ctx, () => {
+        if (route !== null) {
+          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, route);
+        } else if (direction === undefined) {
+          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId);
+        } else {
+          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, undefined, direction);
+        }
+      });
     }
   };
 
@@ -2150,24 +2201,87 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.setLineDash([4 / globalScale, 3 / globalScale]);
     const node = cursor.kind === 'node' ? graphData.nodes.find((candidate) => candidate.id === cursor.id) : undefined;
     const placed = cursor.kind === 'link' ? graphData.links.find((candidate) => candidate.id === cursor.id) : undefined;
-    const curve = placed === undefined ? null : curveOf(placed);
     if (node !== undefined) {
       ctx.beginPath();
       ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node) + HALO_GAP + HALO_WIDTH + CURSOR_GAP / globalScale, 0, Math.PI * 2);
       ctx.stroke();
-    } else if (curve !== null) {
+    } else if (placed !== undefined) {
       ctx.lineWidth = 3 / globalScale;
-      ctx.beginPath();
-      ctx.moveTo(curve.start.x, curve.start.y);
-      ctx.bezierCurveTo(curve.c1.x, curve.c1.y, curve.c2.x, curve.c2.y, curve.end.x, curve.end.y);
-      ctx.stroke();
+      for (const { curve } of curvesOf(placed)) {
+        ctx.beginPath();
+        ctx.moveTo(curve.start.x, curve.start.y);
+        ctx.bezierCurveTo(curve.c1.x, curve.c1.y, curve.c2.x, curve.c2.y, curve.end.x, curve.end.y);
+        ctx.stroke();
+      }
     }
     ctx.restore();
+  };
+
+  /**
+   * `exporting` draws every label, none of them selected or pointed at.
+   */
+  const paintLinkLabelLayer = (
+    ctx: CanvasRenderingContext2D,
+    globalScale: number,
+    drawnNodes: ReadonlyArray<PlacedNode<N>>,
+    drawnLinks: ReadonlyArray<PlacedLink<N, L>>,
+    names: ReadonlyArray<Box>,
+    exporting: boolean,
+  ): void => {
+    if (linkLabel === undefined) {
+      return;
+    }
+    const readable = exporting || linkLabelsReadable(globalScale, drawnNodes.length);
+    const requests: Array<LinkLabelRequest> = [];
+    for (const placed of drawnLinks) {
+      if (!exporting && (isFaded(placed.id) || isLinkLeftOut(placed))) {
+        continue;
+      }
+      const link = linkOf(placed);
+      const sourceId = typeof placed.source === 'string' ? placed.source : placed.source.id;
+      const targetId = typeof placed.target === 'string' ? placed.target : placed.target.id;
+      const selected = !exporting && (isElement(callerSelection, 'link', placed.id) || drawnPicked.linkIds.has(placed.id));
+      const pointed = !exporting && placed.id === pointedLinkId;
+      const touchesHovered = !exporting && hoveredNodeId !== null && (sourceId === hoveredNodeId || targetId === hoveredNodeId);
+      const route = routeOf(placed);
+      for (const { curve, direction } of curvesOf(placed)) {
+        const label = linkLabel(link, direction, exporting ? null : hoveredNodeId);
+        if (label === null || (!readable && !selected && !pointed)) {
+          continue;
+        }
+        let priority = 0;
+        if (selected) {
+          priority = 3;
+        } else if (label.onPath === true) {
+          priority = 2;
+        } else if (pointed || touchesHovered) {
+          priority = 1;
+        }
+        const segments = strokedSegments(route?.segments ?? [curve], ARROW_LENGTH, label.heads === 'both' ? ARROW_LENGTH : 0);
+        requests.push({ linkId: placed.id, text: label.text, priority, spots: labelSpots(segments) });
+      }
+    }
+    const nameless = paintOverlay === undefined;
+    const obstacles = [
+      ...drawnNodes.map((node): Box => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) })),
+      ...(nameless
+        ? drawnNodes.map((node): Box => {
+          const depth = captionDepth?.(node) ?? CAPTION_REACH;
+          return { x: node.x ?? 0, y: (node.y ?? 0) + nodeReach(node) + depth / 2, halfWidth: MAX_LABEL_WIDTH / 2, halfHeight: depth / 2 };
+        })
+        : names),
+    ];
+    paintLinkLabels(ctx, requests, linkLabelSize(globalScale), obstacles, {
+      background: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
+      emphasised: readCanvasColor('--fds-text-default-primary', '#0b0b0b'),
+      plain: readCanvasColor('--fds-text-default-secondary', '#52514e'),
+    });
   };
 
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
     loopTagsRef.current = isLayered ? paintLoopTags(ctx, globalScale) : [];
+    const names: Array<Box> = [];
     if (paintOverlay !== undefined) {
       const captions: Array<CaptionBox> = [];
       captionsRef.current = captions;
@@ -2180,9 +2294,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         labels: labelDetail(globalScale, graphData.nodes.length),
         reportCaption: (nodeId, box) => {
           captions.push({ nodeId, box });
+          names.push(box);
+        },
+        reportName: (box) => {
+          names.push(box);
         },
       });
     }
+    paintLinkLabelLayer(ctx, globalScale, graphData.nodes, graphData.links, names, false);
     paintCursor(ctx, globalScale);
   };
 
@@ -2216,11 +2335,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       paint: (ctx, globalScale, toGraph) => {
         paintUnderlay?.(ctx, globalScale);
         for (const link of drawnLinks) {
-          const curve = curveOf(link);
           const route = routeOf(link);
-          if (curve !== null) {
+          for (const { curve, direction } of curvesOf(link)) {
             if (route === null) {
-              paintLink(linkOf(link), curve, ctx, globalScale, null);
+              paintLink(linkOf(link), curve, ctx, globalScale, null, undefined, direction);
             } else {
               paintLink(linkOf(link), curve, ctx, globalScale, null, route);
             }
@@ -2229,6 +2347,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         for (const node of placed) {
           paintNode(node, ctx, globalScale, null, fullDetail);
         }
+        const names: Array<Box> = [];
         paintOverlay?.(ctx, globalScale, {
           nodes: placed,
           links: drawnLinks.map((link) => ({ link: linkOf(link), curve: curveOf(link), route: routeOf(link) ?? undefined })),
@@ -2236,8 +2355,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           hoveredNodeId: null,
           isFaded: () => false,
           labels: fullDetail,
-          reportCaption: () => undefined,
+          reportCaption: (_nodeId, box) => {
+            names.push(box);
+          },
+          reportName: (box) => {
+            names.push(box);
+          },
         });
+        paintLinkLabelLayer(ctx, globalScale, placed, drawnLinks, names, true);
       },
     }, caption, formatDate(now), readImagePalette());
     if (canvas === null) {
@@ -2405,8 +2530,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     let nearest: { link: L, distance: number } | null = null;
     for (const placed of graphData.links) {
       const link = linkOf(placed);
-      const curve = isSelectableLink(link) && !isFaded(placed.id) ? curveOf(placed) : null;
-      const segments = curve === null ? [] : routeOf(placed)?.segments ?? [curve];
+      const curves = isSelectableLink(link) && !isFaded(placed.id) ? curvesOf(placed).map(({ curve }) => curve) : [];
+      const segments = curves.length === 1 ? routeOf(placed)?.segments ?? curves : curves;
       const distance = Math.min(Number.POSITIVE_INFINITY, ...segments.map((segment) => distanceToCurve(segment, point)));
       if (distance <= reach && (nearest === null || distance < nearest.distance)) {
         nearest = { link, distance };
@@ -2519,6 +2644,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     canvas.style.cursor = cursorOver(hit);
     const pointed = hit?.kind === 'node' ? hit.node.id : null;
     setPointedNodeId((previous) => (previous === pointed ? previous : pointed));
+    const pointedLink = hit?.kind === 'link' ? hit.link.id : null;
+    setPointedLinkId((previous) => (previous === pointedLink ? previous : pointedLink));
     if (pressingRef.current || event.buttons !== 0 || openMenu !== null) {
       return;
     }
@@ -2824,8 +2951,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.globalAlpha = PICKED_LINK_ALPHA;
     ctx.lineWidth = Math.max(PICKED_LINK_WIDTH, PICKED_LINK_WIDTH / globalScale);
     for (const placed of graphData.links) {
-      const curve = drawnPicked.linkIds.has(placed.id) && !isElement(callerSelection, 'link', placed.id) ? curveOf(placed) : null;
-      if (curve !== null) {
+      const curves = drawnPicked.linkIds.has(placed.id) && !isElement(callerSelection, 'link', placed.id) ? curvesOf(placed) : [];
+      for (const { curve } of curves) {
         ctx.beginPath();
         ctx.moveTo(curve.start.x, curve.start.y);
         ctx.bezierCurveTo(curve.c1.x, curve.c1.y, curve.c2.x, curve.c2.y, curve.end.x, curve.end.y);
@@ -3756,6 +3883,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onPointerLeave={() => {
           pointerInsideRef.current = false;
           setPointedNodeId(null);
+          setPointedLinkId(null);
           setLoopHint(null);
           leaveCard();
         }}
