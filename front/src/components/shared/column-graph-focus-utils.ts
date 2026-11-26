@@ -81,7 +81,8 @@ export const focusChipNames = (names: ReadonlyArray<string>, shown = 2): { shown
   more: Math.max(0, names.length - shown),
 });
 
-const CHIP_NAME_CHARS = 14;
+/** The design system's chip cuts its label at 250 px: two names this long and the count still fit before it. */
+const CHIP_NAME_CHARS = 9;
 
 /** Up to two names, each cut to a fixed length so both stay readable, then how many more there are: "A, B +1". */
 export const focusChipText = (names: ReadonlyArray<string>): string => {

@@ -80,6 +80,6 @@ describe('focusChipText', () => {
   });
 
   it('cuts a long name so the second one stays in sight', () => {
-    expect(focusChipText(['A very long asset name indeed', 'Second'])).toBe('A very long a…, Second');
+    expect(focusChipText(['A very long asset name indeed', 'Second'])).toBe('A very l…, Second');
   });
 });

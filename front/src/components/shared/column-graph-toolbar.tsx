@@ -10,7 +10,7 @@ import type { ToolbarGroupId } from './column-graph-toolbar-utils';
 import { ColumnGraphFiltersMenu } from './column-graph-filters';
 import { shortcutKeys } from './column-graph-keyboard';
 import { KeyCaps, ToolHint } from './column-graph-shortcuts-dialog';
-import { GRAPH_TOOLBAR_HEIGHT, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
+import { GRAPH_TOOLBAR_HEIGHT, planFocusChip, planToolbarOverflow, planToolbarSearch, TOOLBAR_GROUPS, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { useRovingToolbar } from './use-roving-toolbar';
 
@@ -243,8 +243,8 @@ interface ColumnGraphToolbarProps {
   actions: ReadonlyArray<ToolbarAction>,
   /** The counters and what acts on the selection: pinned on the left, they give way to the icon groups last. */
   leading: ReactNode,
-  /** The chip of a focus on some nodes, with what it offers, after the leading part: it truncates its own text. */
-  focusChip?: ReactNode,
+  /** The chip of a focus on some nodes, after the leading part: drawn with its names, or compact when the toolbar has no room for them. */
+  focusChip?: ((compact: boolean) => ReactNode) | null,
   /** Secondary counters, in the room left once the groups are placed. */
   counters?: ReadonlyArray<ToolbarCounter>,
   /** After the groups, behind a Filters button. */
@@ -272,6 +272,9 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
   const [searchEngaged, setSearchEngaged] = useState(false);
   const [countersWidth, setCountersWidth] = useState(0);
   const countersTextRef = useRef<HTMLDivElement>(null);
+  const [chipWidths, setChipWidths] = useState({ full: 0, compact: 0 });
+  const fullChipRef = useRef<HTMLDivElement>(null);
+  const compactChipRef = useRef<HTMLDivElement>(null);
   const roving = useRovingToolbar(rowRef, 'horizontal');
 
   const measure = (): void => {
@@ -289,6 +292,9 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
       const natural = Math.ceil(text.scrollWidth);
       setCountersWidth((current) => (current === natural ? current : natural));
     }
+    const full = Math.ceil(fullChipRef.current?.scrollWidth ?? 0);
+    const compact = Math.ceil(compactChipRef.current?.scrollWidth ?? 0);
+    setChipWidths((current) => (current.full === full && current.compact === compact ? current : { full, compact }));
   };
   // After every render, since what the pinned parts hold changes with the selection.
   useLayoutEffect(measure);
@@ -302,11 +308,16 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
     return () => observer.disconnect();
   }, []);
 
-  const roomBeforeSearch = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth : Number.POSITIVE_INFINITY;
+  const hasChip = focusChip !== undefined && focusChip !== null;
+  const renderChip = (compact: boolean): ReactNode => (hasChip ? focusChip(compact) : null);
+  const compactChipRoom = hasChip ? chipWidths.compact + GAP_PX : 0;
+  const roomBeforeSearch = rowWidth > 0 ? rowWidth - PADDING_PX * 2 - pinnedWidth - compactChipRoom : Number.POSITIVE_INFINITY;
   const searchMode = searchSlot === undefined ? null : (searchEngaged ? 'field' : planToolbarSearch(actions, roomBeforeSearch));
   const searchWidth = searchMode === 'field' ? TOOLBAR_SEARCH_FIELD_WIDTH : (searchMode === 'icon' ? ICON_WIDTH_PX : 0);
   // The flexible gap between the groups and the search keeps its own gap on either side, whatever its width.
-  const roomForActions = roomBeforeSearch - searchWidth - GAP_PX;
+  const roomAfterSearch = roomBeforeSearch - searchWidth - GAP_PX;
+  const chipForm = hasChip ? planFocusChip(actions, roomAfterSearch, chipWidths.full - chipWidths.compact, 0) : 'full';
+  const roomForActions = roomAfterSearch - (chipForm === 'full' && hasChip ? chipWidths.full - chipWidths.compact : 0);
   const planned = planToolbarOverflow(actions, roomForActions);
   // The counters fold into their info button when the room the actions leave cannot hold their text, and the button then takes room of its own.
   const hasCounters = counters.length > 0;
@@ -326,6 +337,14 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
+      {hasChip && rowWidth > 0 && (
+        <TooltipHintProvider>
+          <div inert aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex">
+            <div ref={fullChipRef} className="flex shrink-0 items-center">{renderChip(false)}</div>
+            <div ref={compactChipRef} className="flex shrink-0 items-center">{renderChip(true)}</div>
+          </div>
+        </TooltipHintProvider>
+      )}
       <div
         ref={rowRef}
         role="toolbar"
@@ -339,9 +358,7 @@ export const ColumnGraphToolbar = ({ actions, leading, focusChip, counters: give
           {hasLeading && (
             <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{leading}</div>
           )}
-          {focusChip !== undefined && focusChip !== null && (
-            <div data-toolbar-pinned="" className="flex shrink-0 items-center gap-1">{focusChip}</div>
-          )}
+          {hasChip && <div className="flex shrink-0 items-center gap-1">{renderChip(chipForm === 'compact')}</div>}
           {hasCounters && (
             <div className="relative flex h-6 min-w-0 shrink items-center overflow-hidden text-content-caption leading-content-caption text-default-secondary">
               <div ref={countersTextRef} aria-hidden={countersFold} className={countersFold ? 'invisible absolute flex whitespace-nowrap' : 'flex items-center gap-x-2 whitespace-nowrap'}>

@@ -118,3 +118,23 @@ export const planToolbarSearch = (
   }
   return pinnedWidth + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
 };
+
+/**
+ * The form of the chip of a focus: its names while the toolbar still holds every action it would
+ * hold with the count, the count of its centres as soon as the names would cost one or overflow it.
+ * The widths are what the names take beyond the count, and what the count takes.
+ */
+export const planFocusChip = (
+  candidates: ReadonlyArray<ToolbarCandidate>,
+  room: number,
+  fullWidth: number,
+  compactWidth: number,
+  metrics: ToolbarMetrics = TOOLBAR_METRICS,
+): 'full' | 'compact' => {
+  if (!Number.isFinite(room) || fullWidth <= compactWidth) {
+    return 'full';
+  }
+  const withNames = planToolbarOverflow(candidates, room - fullWidth, metrics);
+  const withCount = planToolbarOverflow(candidates, room - compactWidth, metrics);
+  return withNames.shown.size === withCount.shown.size && withNames.used + fullWidth <= room ? 'full' : 'compact';
+};
