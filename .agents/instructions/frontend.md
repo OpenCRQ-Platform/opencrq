@@ -187,6 +187,21 @@ sort, filter or search: after 250 ms the layout dims them, makes them inert and 
 the pager. Never pass `isFetching` to either, since it is also true on a background
 refetch.
 
+A section listing records is a `DataPageLayout` with search, never a `<ul>`, a stack of cards or a
+raw table: the same on a detail page, inside a `SectionCard`, as on a list page. Tags stay chips (a
+criterion, a category, a label), and so does a list that only names them. The shape of one:
+
+- `search={{ placeholder, texts }}` for the texts a row is found by (`includesFolded` underneath),
+  and the sentence that explains the list stays above it in the card;
+- sortable columns, a row name that is a `Link` to the record's page (no `onClickRow` navigating
+  beside it), the facts that let a reader judge the row in their own columns, as chips where they
+  are tags, and an `emptyState` in a line of text rather than an empty table;
+- a distinct `storageKey` per table, and `rowGroups` for a list that reads in groups;
+- when the page already keeps its filters in the address, the search goes there too: a
+  `DebouncedSearchField` in `leftHeaderContent` over rows narrowed before they are passed, with
+  `callerFilters` so the no-results card shows, and the search declared in the route's own
+  `-list-search` schema. Otherwise the layout's own `search` keeps it local.
+
 ## Frontend tests
 
 Where a test file goes, how to activate Lingui in one, and the three setups (pure util, hook,

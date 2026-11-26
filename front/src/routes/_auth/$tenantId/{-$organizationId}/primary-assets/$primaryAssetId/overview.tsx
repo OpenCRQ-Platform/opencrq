@@ -83,7 +83,9 @@ const PrimaryAssetOverviewPage = () => {
           <CardField title={t`MTPD`}><DurationValue minutes={primaryAsset.mtpdMinutes} /></CardField>
         </div>
       </SectionCard>
-      <RequirementsAtStakeCard primaryAssetId={primaryAsset.id} organizationId={primaryAsset.organizationId} />
+      <div className="col-span-2">
+        <RequirementsAtStakeCard primaryAssetId={primaryAsset.id} organizationId={primaryAsset.organizationId} />
+      </div>
     </div>
   );
 };

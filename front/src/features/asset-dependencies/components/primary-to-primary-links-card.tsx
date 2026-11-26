@@ -1,21 +1,20 @@
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { DataTable, DataTableHeadBarOptions } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import { includesFolded } from '@app/utils/text-fold';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { getSortedRowModel } from '@tanstack/react-table';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { SectionCard } from '../../../components';
+import { DebouncedSearchField } from '../../../components/shared';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
-import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { resolveOptionFilter } from '../../../utils';
-import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
@@ -34,15 +33,20 @@ const STRENGTH_ORDER: Record<PrimaryToPrimaryLinkStrength, number> = { critical:
 
 export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: string }> = ({ primaryAssetId }) => {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { tenantId } = useTenant();
+  const { organizationId } = useParams({ strict: false });
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
 
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinks.queryOptions({ primaryAssetId }));
   const options = links === undefined ? undefined : resourceTypeOptions(links);
   const resourceType = resolveOptionFilter(filters.resourceType, options?.map((option) => option.value), ANY_RESOURCE_TYPE);
-  const rows = filterLinksByResourceType(links ?? [], resourceType);
+  const search = filters.primaryLinksSearch;
+  const rows = filterLinksByResourceType(links ?? [], resourceType).filter((link) => search === '' || [
+    link.relatedAssetName,
+    link.direction === 'depends' ? t`Depends on` : t`Supports`,
+    getLinkStrengthLabel(link.strength),
+    link.dependencyResourceTypeName,
+  ].some((text) => includesFolded(text, search)));
 
   const noType = t`No type`;
   const optionLabel = (name: string | null) => name ?? noType;
@@ -64,8 +68,17 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
     {
       id: 'relatedAsset',
       header: t`Primary asset`,
+      size: 320,
       accessorFn: (link) => link.relatedAssetName,
-      cell: ({ row }): ReactElement => <span>{row.original.relatedAssetName}</span>,
+      cell: ({ row }): ReactElement => (
+        <Link
+          to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+          params={{ tenantId, organizationId, primaryAssetId: row.original.relatedAssetId }}
+          className="font-medium text-primary hover:underline"
+        >
+          {row.original.relatedAssetName}
+        </Link>
+      ),
     },
     {
       id: 'strength',
@@ -85,28 +98,23 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
     },
   ];
 
-  const openRelatedAsset = async ({ original }: { original: PrimaryToPrimaryLinkRow }) => {
-    try {
-      const related = await queryClient.query(trpc.primaryAssets.getPrimaryAsset.queryOptions({ id: original.relatedAssetId }));
-      if (related) {
-        void navigate({
-          to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
-          params: { tenantId, organizationId: related.organizationId, primaryAssetId: original.relatedAssetId },
-        });
-      }
-    } catch {
-      // The row stays where it is: the list names the asset already.
-    }
-  };
-
   return (
     <SectionCard title={t`Primary-to-Primary Dependencies`}>
-      <DataTable
-        i18nKey={getDataTableI18nKey()}
+      <DataPageLayout
         data={rows}
-        columns={withTextAwareSorting(columns)}
-        toolbar={(
-          <div className="flex items-center justify-between gap-2">
+        columns={columns}
+        storageKey="primary-to-primary-links"
+        isLoading={links === undefined}
+        emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency between primary assets.</Trans></p>}
+        leftHeaderContent={(
+          <>
+            <DebouncedSearchField
+              placeholder={t`Search dependencies...`}
+              value={search}
+              onCommit={(next) => setFilters({ primaryLinksSearch: next })}
+              clearLabel={t`Clear search`}
+              className="w-80"
+            />
             <FilterPill
               label={t`Runs through`}
               valueLabel={resourceType === ANY_RESOURCE_TYPE ? undefined : optionLabel(pickedLabel ?? null)}
@@ -124,13 +132,12 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
                 </FilterPillItem>
               ))}
             </FilterPill>
-            <DataTableHeadBarOptions />
-          </div>
+          </>
         )}
-        tableOptions={{
-          getSortedRowModel: getSortedRowModel(),
+        callerFilters={{
+          active: search !== '' || resourceType !== ANY_RESOURCE_TYPE,
+          onClearAll: () => setFilters({ primaryLinksSearch: '', resourceType: ANY_RESOURCE_TYPE }),
         }}
-        onClickRow={openRelatedAsset}
       />
     </SectionCard>
   );

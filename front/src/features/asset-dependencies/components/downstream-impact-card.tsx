@@ -1,20 +1,17 @@
 import { Spinner } from '@filigran/design-system';
-import { DataTable } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
-import { useNavigate } from '@tanstack/react-router';
-import { getPaginationRowModel, getSortedRowModel } from '@tanstack/react-table';
+import { Link } from '@tanstack/react-router';
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ChainStrength, FlaggedHit } from '../downstream-impact-utils';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { SectionCard } from '../../../components';
-import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useTenant } from '../../../providers/tenant-provider';
-import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { chainStrength, compareHits, downstreamImpact, flagLoops, NOT_QUALIFIED, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -51,7 +48,6 @@ const CHIP_ORDER: Array<ChainStrength> = [...PRIMARY_TO_PRIMARY_LINK_STRENGTHS, 
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
 export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle, requirementsTitle: givenRequirementsTitle }) => {
-  const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
   const [shown, setShown] = useState<ReadonlyArray<ChainStrength>>(SHOWN_BY_DEFAULT);
@@ -99,13 +95,22 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       size: 190,
       cell: ({ row }): ReactElement => {
         const { loopPath } = row.original;
+        const name = (
+          <Link
+            to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+            params={{ tenantId, organizationId, primaryAssetId: row.original.assetId }}
+            className="font-medium text-primary hover:underline"
+          >
+            {row.original.name}
+          </Link>
+        );
         if (loopPath === null) {
-          return <span className="font-medium">{row.original.name}</span>;
+          return name;
         }
         const through = loopPath.slice(1, -1).map(nameOf).join(' → ');
         return (
           <span className="flex flex-col items-start gap-0.5">
-            <span className="font-medium">{row.original.name}</span>
+            {name}
             <span className="txt-sub-content text-default-secondary" title={through === '' ? undefined : through}>
               {directPrimaryAssetIds === undefined
                 ? <Trans>Loop: also upstream of this asset</Trans>
@@ -198,18 +203,12 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
               )}
             </div>
           )}
-          {rows.length > 0 && (
-            <DataTable
-              i18nKey={getDataTableI18nKey()}
+          {allRows.length > 0 && (
+            <DataPageLayout
               data={rows}
-              columns={withTextAwareSorting(columns)}
-              tableOptions={{ getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel() }}
-              onClickRow={({ original }) => {
-                void navigate({
-                  to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
-                  params: { tenantId, organizationId, primaryAssetId: original.assetId },
-                });
-              }}
+              columns={columns}
+              storageKey="downstream-impact"
+              search={{ placeholder: t`Search primary assets...`, texts: (row) => [row.name, row.trail] }}
             />
           )}
         </div>

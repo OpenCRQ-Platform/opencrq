@@ -1,12 +1,11 @@
-import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { useNavigate } from '@tanstack/react-router';
-import { getSortedRowModel } from '@tanstack/react-table/legacy';
+import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { Icon, Text } from '@filigran/design-system';
-import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks';
@@ -14,9 +13,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { SectionCard } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
-import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { assetNameText } from '../../../utils/asset-name-utils';
-import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 
 interface UnifiedLink {
   id: string,
@@ -33,7 +30,6 @@ interface SupportToSupportLinksCardProps {
 export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksCardProps> = ({ assetId }) => {
   const trpc = useTRPC();
   const { tenantId } = useTenant();
-  const navigate = useNavigate();
   const confirmationDialog = useConfirmationDialog();
 
   const { data: links } = useQuery(trpc.assetDependencies.getSupportToSupportLinks.queryOptions({ assetId }));
@@ -54,6 +50,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
     {
       id: 'relationship',
       header: t`Relationship`,
+      accessorFn: (link) => (link.direction === 'provides' ? t`Provides` : t`Depends on`),
       cell: ({ row }): ReactElement => {
         const arrow = row.original.direction === 'provides' ? '→' : '←';
         const label = row.original.direction === 'provides' ? t`Provides` : t`Depends on`;
@@ -70,7 +67,13 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
       header: t`Related Asset`,
       accessorFn: (link) => assetNameText({ name: link.relatedAssetName, derivedName: link.relatedAssetDerivedName }, unnamedAsset),
       cell: ({ row }): ReactElement => (
-        <AssetName name={row.original.relatedAssetName} derivedName={row.original.relatedAssetDerivedName} />
+        <Link
+          to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
+          params={{ tenantId, supportingAssetId: row.original.relatedAssetId }}
+          className="font-medium text-primary hover:underline"
+        >
+          <AssetName name={row.original.relatedAssetName} derivedName={row.original.relatedAssetDerivedName} />
+        </Link>
       ),
     },
     {
@@ -92,29 +95,22 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
     },
   ];
 
-  const handleClickRow = (row: { original: UnifiedLink }) => {
-    void navigate({
-      to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
-      params: { tenantId, supportingAssetId: row.original.relatedAssetId },
-    });
-  };
-
   return (
     <>
       <SectionCard title={t`Support-to-Support Dependencies`}>
-        <DataTable
-          i18nKey={getDataTableI18nKey()}
+        <DataPageLayout
           data={links ?? []}
-          columns={withTextAwareSorting(columns)}
-          toolbar={(
-            <div className="flex items-center justify-end gap-2">
-              <DataTableHeadBarOptions />
-            </div>
-          )}
-          tableOptions={{
-            getSortedRowModel: getSortedRowModel(),
+          columns={columns}
+          storageKey="support-to-support-links"
+          isLoading={links === undefined}
+          search={{
+            placeholder: t`Search dependencies...`,
+            texts: (link) => [
+              assetNameText({ name: link.relatedAssetName, derivedName: link.relatedAssetDerivedName }, unnamedAsset),
+              link.direction === 'provides' ? t`Provides` : t`Depends on`,
+            ],
           }}
-          onClickRow={handleClickRow}
+          emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency yet.</Trans></p>}
         />
       </SectionCard>
 

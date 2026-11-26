@@ -219,7 +219,7 @@ msgstr "{0, plural, one {# actif primaire dépend de celui-ci, directement ou pa
 msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
 msgstr "{0, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}"
 
-#. placeholder {0}: atStake.length
+#. placeholder {0}: rows.length
 msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
 msgstr "{0, plural, one {# actif primaire la met en jeu en s'arrêtant : une cible, ou un actif primaire dont une cible dépend.} other {# actifs primaires la mettent en jeu en s'arrêtant : ses cibles, et les actifs primaires dont elles dépendent.}}"
 
@@ -818,6 +818,9 @@ msgstr "{directCount, plural, one {# soutenu directement, toujours affiché} oth
 
 msgid "{directCount} direct and {transitiveCount} transitive supporting assets derived from dependency chains."
 msgstr "{directCount} actifs supports directs et {transitiveCount} transitifs dérivés des chaînes de dépendances."
+
+msgid "{distance, plural, one {# link} other {# links}}"
+msgstr "{distance, plural, one {# lien} other {# liens}}"
 
 msgid "{distance}, not qualified"
 msgstr "{distance}, non qualifié"
@@ -1496,9 +1499,6 @@ msgstr "{rateValue, plural, one {# objet/s} other {# objets/s}}"
 msgid "{ratio} the threshold"
 msgstr "{ratio} le seuil"
 
-msgid "{reach} · {distance}, weakest {weakest}"
-msgstr "{reach} · {distance}, maillon le plus faible {weakest}"
-
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Son seul actif primaire} other {Somme de ses # actifs primaires}}"
 
@@ -1522,10 +1522,6 @@ msgstr "{removedCount, plural, one {# actif retiré} other {# actifs retirés}}"
 
 msgid "{requirement} covers {asset}: {targeting}."
 msgstr "{requirement} couvre {asset} : {targeting}."
-
-#. js-lingui-explicit-id
-msgid "{requirement}, owed to {party}"
-msgstr "{requirement}, envers {party}"
 
 msgid "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
 msgstr "{requirementCount, plural, one {# exigence en jeu} other {# exigences en jeu}}"
@@ -3746,9 +3742,6 @@ msgstr "Fil d'Ariane"
 
 msgid "breadth"
 msgstr "largeur"
-
-msgid "Breaks"
-msgstr "Enfreint"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Relie des équipements IoT ou OT à un réseau"
@@ -9178,6 +9171,9 @@ msgstr "Aucune règle de dépendance pour l'instant"
 msgid "No dependency runs through this type."
 msgstr "Aucune dépendance ne passe par ce type."
 
+msgid "No dependency yet."
+msgstr "Aucune dépendance pour le moment."
+
 msgid "No description has been ingested for this CVE."
 msgstr "Aucune description n'a été ingérée pour cette CVE."
 
@@ -10671,9 +10667,6 @@ msgctxt "remediation pace dashboard group"
 msgid "Overview"
 msgstr "Vue d'ensemble"
 
-msgid "Owed to {interestedParty}"
-msgstr "Envers {interestedParty}"
-
 msgid "Own funds and payment authority"
 msgstr "Fonds propres et pouvoir de paiement"
 
@@ -11816,6 +11809,9 @@ msgstr "Exigences en jeu"
 msgid "Requirements at stake, in {name}"
 msgstr "Exigences en jeu, dans {name}"
 
+msgid "Requirements it breaks"
+msgstr "Exigences enfreintes"
+
 msgid "Requirements layer"
 msgstr "Couche des exigences"
 
@@ -12429,6 +12425,9 @@ msgstr "Rechercher une CVE..."
 msgid "Search dashboards..."
 msgstr "Rechercher des tableaux de bord..."
 
+msgid "Search dependencies..."
+msgstr "Rechercher des dépendances..."
+
 msgid "Search files..."
 msgstr "Rechercher des fichiers..."
 
@@ -12464,6 +12463,9 @@ msgstr "Rechercher une mesure d'atténuation..."
 
 msgid "Search primary assets..."
 msgstr "Rechercher des actifs primaires..."
+
+msgid "Search relations..."
+msgstr "Rechercher des relations..."
 
 msgid "Search requirements..."
 msgstr "Rechercher des exigences..."
