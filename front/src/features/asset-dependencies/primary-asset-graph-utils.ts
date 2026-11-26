@@ -24,7 +24,7 @@ export type PrimaryGraphAsset = Record<SecurityNeedCriterion, SecurityNeedLevel 
 export interface GraphRequirement {
   id: string,
   name: string,
-  interestedParty: string,
+  interestedParties: ReadonlyArray<{ id: string, name: string }>,
   protectsConfidentiality: boolean,
   protectsIntegrity: boolean,
   protectsAvailability: boolean,

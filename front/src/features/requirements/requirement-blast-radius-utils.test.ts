@@ -22,7 +22,7 @@ const link = (dependentAssetId: string, providerAssetId: string, strength: Prima
 const requirement = (assetIds: Array<string>): GraphRequirement => ({
   id: 'sla',
   name: 'sla',
-  interestedParty: 'customer',
+  interestedParties: [{ id: 'party', name: 'Party' }],
   protectsConfidentiality: false,
   protectsIntegrity: false,
   protectsAvailability: true,

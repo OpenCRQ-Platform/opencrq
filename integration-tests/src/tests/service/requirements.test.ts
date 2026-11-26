@@ -29,6 +29,7 @@ describe('Requirements', () => {
 
   beforeEach(async () => {
     await truncateAllTables(db);
+    partyOfScope.clear();
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
     adminUserId = setup.userId;
@@ -50,14 +51,25 @@ describe('Requirements', () => {
     return id;
   };
 
+  const partyOfScope = new Map<string, string>();
+
+  const createParty = async (name: string, scopeId = organizationId) => {
+    const id = uuidv7();
+    await services.withOrigin(adminOrigin).interestedParties.createInterestedParty({ id, organizationId: scopeId, name, description: null, kind: 'customer' });
+    return id;
+  };
+
   const createRequirement = async (values: Partial<RequirementWriteValues>, scopeId = organizationId) => {
     const id = uuidv7();
+    if (values.interestedPartyIds === undefined && !partyOfScope.has(scopeId)) {
+      partyOfScope.set(scopeId, await createParty('Acme Corp', scopeId));
+    }
     await services.withOrigin(adminOrigin).requirements.createRequirement({
       id,
       organizationId: scopeId,
       name: 'Hosting availability commitment',
       description: null,
-      interestedParty: 'Acme Corp',
+      interestedPartyIds: [partyOfScope.get(scopeId)!],
       protectsConfidentiality: false,
       protectsIntegrity: false,
       protectsAvailability: true,
@@ -99,10 +111,10 @@ describe('Requirements', () => {
       expect(requirement).toMatchObject({
         name: 'Hosting availability commitment',
         description: '99.9% availability',
-        interestedParty: 'Acme Corp',
         protectsAvailability: true,
         protectsConfidentiality: false,
       });
+      expect(requirement!.interestedParties).toEqual([{ id: partyOfScope.get(organizationId), name: 'Acme Corp', kind: 'customer' }]);
       expect(requirement!.primaryAssets).toEqual([{ id: assetId, name: 'Hosting platform' }]);
       expect(requirement!.businessValueCategories.map((category) => category.code)).toEqual(['services-under-commitments']);
       expect(requirement!.lossDrivers.map((driver) => driver.id).toSorted())

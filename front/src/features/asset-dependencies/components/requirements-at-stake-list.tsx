@@ -5,6 +5,7 @@ import type { BreakingScenario } from '../../requirements/requirements-graph-uti
 import type { DownstreamHit } from '../downstream-impact-utils';
 import type { RequirementAtStake } from '../primary-asset-graph-utils';
 import { chainRequirements } from '../downstream-impact-utils';
+import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { chainText, criteriaText, reachText } from '../requirement-layer-labels';
 import { BrokenBy } from './broken-by';
 import { BrokenTag } from './primary-asset-graph-panels';
@@ -32,7 +33,8 @@ export const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListP
     <ul aria-label={t`Requirements at stake`} className="m-0 flex list-none flex-col gap-2 p-0">
       {chainRequirements(entries, hits).map((entry) => {
         const { node, reach } = entry;
-        const { name, interestedParty } = node.requirement;
+        const { name } = node.requirement;
+        const interestedParty = interestedPartiesText(node.requirement.interestedParties);
         const chain = chainText(entry);
         return (
           <li key={node.id} className="flex flex-col gap-0.5">

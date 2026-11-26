@@ -143,7 +143,7 @@ const requirement = (
 ): GraphRequirement => ({
   id,
   name: id,
-  interestedParty: 'party',
+  interestedParties: [{ id: 'party', name: 'Party' }],
   protectsConfidentiality: criteria.c ?? false,
   protectsIntegrity: criteria.i ?? false,
   protectsAvailability: criteria.a ?? false,

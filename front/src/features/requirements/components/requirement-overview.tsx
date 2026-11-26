@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetPuttingAtStake } from '../requirement-reach-utils';
-import { CardField, DescriptionField, InfoField, SectionCard } from '../../../components/shared';
+import { CardField, DescriptionField, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTenant } from '../../../providers/tenant-provider';
 import { BrokenBy } from '../../asset-dependencies/components/broken-by';
@@ -64,7 +64,11 @@ export const RequirementOverview: FunctionComponent<{ requirement: RequirementRo
   return (
     <div className="grid grid-cols-2 items-start gap-6">
       <SectionCard title={t`Requirement`}>
-        <InfoField title={t`Interested party`} value={requirement.interestedParty} />
+        <CardField title={t`Interested parties`}>
+          <div className="flex flex-wrap gap-2">
+            {requirement.interestedParties.map((party) => <Chip key={party.id} label={party.name} />)}
+          </div>
+        </CardField>
         <CardField title={t`Protects`}>
           <div className="flex flex-wrap gap-2">
             {protectedCriteria(requirement).map((criterion) => <Chip key={criterion} label={securityCriterionLabel(criterion)} />)}

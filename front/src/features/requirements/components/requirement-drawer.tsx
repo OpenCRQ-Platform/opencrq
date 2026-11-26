@@ -43,7 +43,7 @@ const RequirementCreateForm: FunctionComponent<{ organizationId: string }> = ({ 
       onSubmit={(values) => createRequirement.mutate({ id: uuidv7(), organizationId, ...values })}
       footer={<DrawerFormActions isPending={createRequirement.isPending} submitLabel={t`Create`} pendingLabel={t`Creating...`} />}
     >
-      <RequirementFormFields control={form.control} {...options} />
+      <RequirementFormFields control={form.control} organizationId={organizationId} {...options} />
     </DrawerForm>
   );
 };
@@ -76,7 +76,7 @@ const RequirementUpdateFormFields: FunctionComponent<{ requirementId: string, or
       onSubmit={(values) => updateRequirement.mutate({ id: requirementId, ...values })}
       footer={<DrawerFormActions isPending={updateRequirement.isPending} />}
     >
-      <RequirementFormFields control={form.control} {...options} />
+      <RequirementFormFields control={form.control} organizationId={organizationId} {...options} />
     </DrawerForm>
   );
 };

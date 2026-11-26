@@ -6513,6 +6513,130 @@
       }
     },
     {
+      "path": "interestedParties.createInterestedParty",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "prospect",
+              "regulator",
+              "partner",
+              "supplier",
+              "shareholder",
+              "employee",
+              "insurer",
+              "other"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "kind",
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "path": "interestedParties.deleteInterestedParties",
+      "type": "mutation",
+      "input": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      }
+    },
+    {
+      "path": "interestedParties.getInterestedParties",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "path": "interestedParties.updateInterestedParty",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "prospect",
+              "regulator",
+              "partner",
+              "supplier",
+              "shareholder",
+              "employee",
+              "insurer",
+              "other"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "kind",
+          "id"
+        ]
+      }
+    },
+    {
       "path": "isLoggedIn",
       "type": "query",
       "input": null
@@ -8966,9 +9090,14 @@
               "null"
             ]
           },
-          "interestedParty": {
-            "type": "string",
-            "minLength": 1
+          "interestedPartyIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           },
           "protectsConfidentiality": {
             "type": "boolean"
@@ -9018,7 +9147,7 @@
         "required": [
           "name",
           "description",
-          "interestedParty",
+          "interestedPartyIds",
           "protectsConfidentiality",
           "protectsIntegrity",
           "protectsAvailability",
@@ -9126,9 +9255,14 @@
               "null"
             ]
           },
-          "interestedParty": {
-            "type": "string",
-            "minLength": 1
+          "interestedPartyIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           },
           "protectsConfidentiality": {
             "type": "boolean"
@@ -9173,7 +9307,7 @@
         "required": [
           "name",
           "description",
-          "interestedParty",
+          "interestedPartyIds",
           "protectsConfidentiality",
           "protectsIntegrity",
           "protectsAvailability",

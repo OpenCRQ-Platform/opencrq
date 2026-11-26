@@ -60,6 +60,7 @@ import { workersService } from './workers';
 import { jobLogsService } from './job-logs';
 import { treatmentPlansService } from './treatment-plans';
 import { requirementsService } from './requirements';
+import { interestedPartiesService } from './interested-parties';
 import { budgetReviewsService } from './budget-reviews';
 import { complianceAssessmentsService } from './compliance-assessments';
 import { globalSearchService } from './global-search';
@@ -125,6 +126,7 @@ export * from './workers';
 export * from './job-logs';
 export * from './treatment-plans';
 export * from './requirements';
+export * from './interested-parties';
 export * from './budget-reviews';
 export * from './compliance-assessments';
 export * from './global-search';
@@ -190,6 +192,7 @@ export const allServiceDefinitions = [
   jobLogsService,
   treatmentPlansService,
   requirementsService,
+  interestedPartiesService,
   budgetReviewsService,
   complianceAssessmentsService,
   globalSearchService,

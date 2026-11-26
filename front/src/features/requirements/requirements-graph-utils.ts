@@ -13,7 +13,7 @@ export interface GraphCategory {
 export interface GraphRequirement {
   id: string,
   name: string,
-  interestedParty: string,
+  interestedParties: Array<{ id: string, name: string }>,
   description: string | null,
   protectsConfidentiality: boolean,
   protectsIntegrity: boolean,

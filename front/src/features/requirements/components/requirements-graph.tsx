@@ -41,6 +41,7 @@ import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
 import { criteriaText, requirementCardFacts } from '../../asset-dependencies/requirement-layer-labels';
 import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
+import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
 import { protectedCriteria, REQUIREMENT_CRITERIA } from '../requirements-utils';
@@ -103,7 +104,7 @@ const graphSignature = (model: RequirementsGraphModel): string => [
   ...model.nodes.map((node) => {
     switch (node.kind) {
       case 'requirement':
-        return [node.id, node.level, node.requirement.name, node.requirement.interestedParty, protectedCriteria(node.requirement).join(), node.breakingScenarios.length].join(':');
+        return [node.id, node.level, node.requirement.name, interestedPartiesText(node.requirement.interestedParties), protectedCriteria(node.requirement).join(), node.breakingScenarios.length].join(':');
       case 'resource':
         return [node.id, node.level, node.category.name].join(':');
       case 'asset':
@@ -118,7 +119,7 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
   const names = (ids: ReadonlyArray<string>): string => model.nodes.filter((other) => ids.includes(other.id)).map(nodeName).join(', ');
   const name = nodeName(node);
   if (node.kind === 'requirement') {
-    const party = node.requirement.interestedParty;
+    const party = interestedPartiesText(node.requirement.interestedParties);
     const criteria = protectedCriteria(node.requirement).map(securityCriterionLabel).join(', ');
     const targets = names(model.edges.filter((edge) => edge.source === node.id).map((edge) => edge.target));
     const said = [t`Requirement ${name}, owed to ${party}`, t`Protects ${criteria}`, t`Targets ${targets}`];
@@ -142,7 +143,7 @@ const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode, lo
   switch (node.kind) {
     case 'requirement': {
       const targetCount = model.edges.filter((edge) => edge.source === node.id).length;
-      const facts = requirementCardFacts(node.requirement.interestedParty, protectedCriteria(node.requirement), isBroken(node), targetCount);
+      const facts = requirementCardFacts(interestedPartiesText(node.requirement.interestedParties), protectedCriteria(node.requirement), isBroken(node), targetCount);
       return <GraphNodeCard title={name} subtitle={t`Requirement`} look={look} facts={facts} />;
     }
     case 'resource':
@@ -299,7 +300,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       }
       paintSquare(ctx, x, y, palette.requirement);
       paintGlyphPrimitives(ctx, REQUIREMENT_GLYPH, x, y, GLYPH_SIZE, palette.requirement);
-      caption = node.requirement.interestedParty;
+      caption = interestedPartiesText(node.requirement.interestedParties);
     } else if (node.kind === 'resource') {
       paintTintedDisc(ctx, x, y, RESOURCE_RADIUS, palette.accent, palette.surface, tint);
       paintGlyphPrimitives(ctx, GLYPHS.layers, x, y, GLYPH_SIZE - 2, palette.accent);

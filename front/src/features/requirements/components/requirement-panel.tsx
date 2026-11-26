@@ -88,7 +88,11 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
         </div>
       )}
       <dl className="m-0 flex flex-col px-3.5 pb-3">
-        <PropertyRow label={t`Interested party`}>{requirement.interestedParty}</PropertyRow>
+        <PropertyRow label={t`Interested parties`}>
+          <span className="inline-flex flex-wrap justify-end gap-1">
+            {requirement.interestedParties.map((party) => <Chip key={party.id} label={party.name} />)}
+          </span>
+        </PropertyRow>
         <PropertyRow label={t`Protects`}>
           <span className="inline-flex flex-wrap justify-end gap-1">
             {protectedCriteria(requirement).map((criterion) => <Chip key={criterion} label={securityCriterionLabel(criterion)} />)}

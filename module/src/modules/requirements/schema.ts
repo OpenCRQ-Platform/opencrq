@@ -7,7 +7,7 @@ import { organizations } from '../organizations/schema';
 import { primaryAssets } from '../primary-assets/schema';
 import { tenants } from '../tenants';
 
-/** An obligation owed to an interested party. Which scenarios break it is computed when read, never stored. */
+/** An obligation owed to one or several interested parties. Which scenarios break it is computed when read, never stored. */
 export const requirements = pgTable('requirements', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
@@ -15,7 +15,6 @@ export const requirements = pgTable('requirements', {
   name: text('name').notNull(),
   nameFolded: text('name_folded').generatedAlwaysAs(sql`fold_text(name)`),
   description: text('description'),
-  interestedParty: text('interested_party').notNull(),
   protectsConfidentiality: boolean('protects_confidentiality').notNull().default(false),
   protectsIntegrity: boolean('protects_integrity').notNull().default(false),
   protectsAvailability: boolean('protects_availability').notNull().default(false),

@@ -2252,6 +2252,9 @@ msgstr "Un administrateur de la plateforme active OpenCTI pour ce tenant : défi
 msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 msgstr "Une exigence est en jeu quand elle couvre l'actif arrêté ou un actif primaire qui en dépend, à toute distance, directement ou par une ressource métier. Chacune nomme l'actif très élevé le plus proche dont la panne l'atteint."
 
+msgid "A requirement is owed to nobody but this party. Give it another interested party first."
+msgstr "Une exigence n'est due qu'à cette partie intéressée. Donnez-lui d'abord une autre partie intéressée."
+
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "Un délai de restauration jamais testé n'est pas une preuve. Une réponse vierge est traitée comme testée."
 
@@ -2742,6 +2745,9 @@ msgstr "Tous les groupes"
 msgid "All history"
 msgstr "Tout l'historique"
 
+msgid "All interested parties"
+msgstr "Toutes les parties intéressées"
+
 msgid "All levels"
 msgstr "Tous les niveaux"
 
@@ -2888,6 +2894,9 @@ msgstr "une identité"
 
 msgid "an identity no longer in the inventory, which gave {band}"
 msgstr "une identité qui n'est plus dans l'inventaire, qui a donné {band}"
+
+msgid "An interested party with this name already exists in the risk scope."
+msgstr "Une partie intéressée de ce nom existe déjà dans le périmètre de risque."
 
 msgid "an unnamed producer"
 msgstr "un producteur sans nom"
@@ -4107,6 +4116,9 @@ msgstr "Choisir un niveau de dépendance"
 msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 msgstr "Choisissez un actif, ou sélectionnez-en un dans le graphe, pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
 
+msgid "Choose at least one interested party"
+msgstr "Choisissez au moins une partie intéressée"
+
 msgid "Choose at least one loss driver"
 msgstr "Choisissez au moins un inducteur de pertes"
 
@@ -4818,6 +4830,9 @@ msgstr "Créer une règle de dépendance"
 msgid "Create a new group"
 msgstr "Créer un nouveau groupe"
 
+msgid "Create a new interested party"
+msgstr "Créer une partie intéressée"
+
 msgid "Create a new platform group"
 msgstr "Créer un nouveau groupe de plateforme"
 
@@ -4853,6 +4868,9 @@ msgstr "Créer un périmètre de risque"
 
 msgid "Create a risk treatment plan"
 msgstr "Créer un plan de traitement du risque"
+
+msgid "Create an interested party"
+msgstr "Créer une partie intéressée"
 
 msgid "Create and compute"
 msgstr "Créer et calculer"
@@ -5047,6 +5065,9 @@ msgstr "Curseur"
 
 msgid "Custom HTTP"
 msgstr "HTTP personnalisé"
+
+msgid "Customer"
+msgstr "Client"
 
 msgid "Customer base and B2C mix"
 msgstr "Base clients et part B2C"
@@ -5289,6 +5310,9 @@ msgstr "Supprimer le finding"
 
 msgid "Delete group"
 msgstr "Supprimer le groupe"
+
+msgid "Delete interested party"
+msgstr "Supprimer la partie intéressée"
 
 msgid "Delete platform group"
 msgstr "Supprimer le groupe plateforme"
@@ -5721,9 +5745,6 @@ msgstr "ex. 2.0"
 msgid "e.g. 5.0"
 msgstr "ex. 5.0"
 
-msgid "e.g. a customer, a partner, a regulator"
-msgstr "ex. un client, un partenaire, un régulateur"
-
 msgid "e.g. AA:BB:CC:DD:EE:FF"
 msgstr "ex. AA:BB:CC:DD:EE:FF"
 
@@ -5741,6 +5762,12 @@ msgstr "ex. Global Administrator, Security Reader"
 
 msgid "e.g. Hosting availability commitment"
 msgstr "ex. Engagement de disponibilité de l'hébergement"
+
+msgid "e.g. key customers"
+msgstr "p. ex. les clients clés"
+
+msgid "e.g. key customers, the data protection authority"
+msgstr "p. ex. les clients clés, l'autorité de protection des données"
 
 msgid "Each amount is a ceiling measured on that technique alone. Amounts overlap, so they do not add up across techniques and none of them is a share of the scenario's exposure."
 msgstr "Chaque montant est un plafond mesuré sur cette seule technique. Les montants se recouvrent : ils ne s'additionnent pas d'une technique à l'autre, et aucun n'est une part de la perte annuelle attendue du scénario."
@@ -5930,6 +5957,9 @@ msgstr "Messagerie et SaaS"
 
 msgid "Email security"
 msgstr "Sécurité de la messagerie"
+
+msgid "Employee"
+msgstr "Collaborateur"
 
 msgid "Employee Count"
 msgstr "Nombre d'employés"
@@ -7546,6 +7576,9 @@ msgstr "Identifiant d'instance"
 msgid "Insufficient data"
 msgstr "Données insuffisantes"
 
+msgid "Insurer"
+msgstr "Assureur"
+
 msgid "Integration configured successfully."
 msgstr "Intégration configurée avec succès."
 
@@ -7558,8 +7591,23 @@ msgstr "Intégrité"
 msgid "Intellectual property"
 msgstr "Propriété intellectuelle"
 
+msgid "Interested parties"
+msgstr "Parties intéressées"
+
+msgid "Interested Parties"
+msgstr "Parties intéressées"
+
 msgid "Interested party"
 msgstr "Partie intéressée"
+
+msgid "Interested party created successfully."
+msgstr "Partie intéressée créée avec succès."
+
+msgid "Interested party deleted successfully."
+msgstr "Partie intéressée supprimée avec succès."
+
+msgid "Interested party updated successfully."
+msgstr "Partie intéressée mise à jour avec succès."
 
 msgid "Intermediate"
 msgstr "Intermédiaire"
@@ -8899,6 +8947,9 @@ msgstr "Nouveaux et fermés par mois"
 msgid "New assessment"
 msgstr "Nouvelle évaluation"
 
+msgid "New interested party"
+msgstr "Nouvelle partie intéressée"
+
 msgid "New plan"
 msgstr "Nouveau plan"
 
@@ -9306,6 +9357,9 @@ msgstr "Aucune menace ingérée ne cite cette CVE."
 
 msgid "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 msgstr "Aucune menace ingérée ne cite cette CVE. C'est ce qui a été ingéré qui le décide, pas la faille elle-même."
+
+msgid "No interested parties found"
+msgstr "Aucune partie intéressée trouvée"
 
 msgid "No known category"
 msgstr "Sans catégorie connue"
@@ -10764,6 +10818,9 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "atteinte en partie"
 
+msgid "Partner"
+msgstr "Partenaire"
+
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Les simulations passées gardent le nom des menaces qu'elles ont utilisées. Réactiver le connecteur recharge les menaces."
 
@@ -11231,6 +11288,9 @@ msgstr "Couverture de preuve {readout}"
 msgid "Proprietary information"
 msgstr "Information propriétaire"
 
+msgid "Prospect"
+msgstr "Prospect"
+
 msgid "Protect"
 msgstr "Protéger"
 
@@ -11612,6 +11672,9 @@ msgstr "Fonction ou donnée réglementée"
 
 msgid "Regulated revenue"
 msgstr "Chiffre d'affaires réglementé"
+
+msgid "Regulator or authority"
+msgstr "Régulateur ou autorité"
 
 msgid "Regulatory regime"
 msgstr "Régime réglementaire"
@@ -12447,6 +12510,9 @@ msgstr "Rechercher une issue d'attaque"
 msgid "Search groups..."
 msgstr "Rechercher des groupes..."
 
+msgid "Search interested parties..."
+msgstr "Rechercher une partie intéressée..."
+
 msgid "Search job kinds..."
 msgstr "Rechercher des types de tâches..."
 
@@ -12824,6 +12890,9 @@ msgstr "Sélectionner dans un rectangle"
 msgid "Select in a free outline"
 msgstr "Sélectionner dans un tracé libre"
 
+msgid "Select interested parties"
+msgstr "Sélectionner des parties intéressées"
+
 msgid "Select loss drivers"
 msgstr "Sélectionner des inducteurs de pertes"
 
@@ -13090,6 +13159,9 @@ msgstr "Boîte aux lettres partagée"
 
 msgid "Shared TTP"
 msgstr "TTP partagée"
+
+msgid "Shareholder or investor"
+msgstr "Actionnaire ou investisseur"
 
 msgid "Shift"
 msgstr "Maj"
@@ -13657,6 +13729,9 @@ msgstr "Super administrateur"
 
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "La supervision augmente à la fois l'exposition aux amendes et l'effort juridique d'un incident."
+
+msgid "Supplier"
+msgstr "Fournisseur"
 
 msgid "support each other"
 msgstr "se supportent mutuellement"
@@ -15314,6 +15389,9 @@ msgstr "Cela supprimera définitivement ce groupe et toutes les associations de 
 
 msgid "This will permanently delete this imported threat with its CVEs, techniques, locations and sectors. The scores it contributes to are recomputed. This action cannot be undone."
 msgstr "Cette menace importée sera définitivement supprimée, avec ses CVE, ses techniques, ses localisations et ses secteurs. Les scores auxquels elle contribue seront recalculés. Cette action est irréversible."
+
+msgid "This will permanently delete this interested party and remove it from the requirements it is owed. It cannot be deleted while it is the only one of a requirement. This action cannot be undone."
+msgstr "Cette partie intéressée sera supprimée définitivement et retirée des exigences qui lui sont dues. Elle ne peut pas être supprimée tant qu'elle est la seule d'une exigence. Cette action est irréversible."
 
 msgid "This will permanently delete this platform group and remove all member associations. This action cannot be undone."
 msgstr "Cela supprimera définitivement ce groupe plateforme et toutes les associations de membres. Cette action est irréversible."

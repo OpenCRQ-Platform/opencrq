@@ -28,7 +28,7 @@ const asset = (id: string, categoryIds: Array<string>, confidentiality: GraphReq
 const requirement = (id: string, values: Partial<GraphRequirement>): GraphRequirement => ({
   id,
   name: id,
-  interestedParty: 'Party',
+  interestedParties: [{ id: 'party', name: 'Party' }],
   description: null,
   protectsConfidentiality: false,
   protectsIntegrity: false,

@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useTRPC } from '../../../lib';
+import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 
 /** Renders nothing when the scenario breaks no requirement. */
 export const BrokenRequirements: FunctionComponent<{ riskScenarioId: string }> = ({ riskScenarioId }) => {
@@ -24,7 +25,7 @@ export const BrokenRequirements: FunctionComponent<{ riskScenarioId: string }> =
             label={i18n._({
               id: '{requirement}, owed to {party}',
               message: '{requirement}, owed to {party}',
-              values: { requirement: requirement.name, party: requirement.interestedParty },
+              values: { requirement: requirement.name, party: interestedPartiesText(requirement.interestedParties) },
             })}
           />
         ))}

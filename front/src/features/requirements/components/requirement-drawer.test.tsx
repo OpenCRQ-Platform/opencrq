@@ -8,6 +8,7 @@ import { RequirementDrawer } from './requirement-drawer';
 
 const ORGANIZATION_ID = '00000000-0000-0000-0000-0000000000o1';
 const ASSET = { id: '00000000-0000-0000-0000-0000000000a1', name: 'Securities Trading Process' };
+const PARTY = { id: '00000000-0000-0000-0000-0000000000p1', name: 'Northwind', kind: 'customer' as const };
 const DRIVER = { id: '00000000-0000-0000-0000-0000000000d1', name: 'Contractual penalties' };
 
 const REQUIREMENT = {
@@ -15,7 +16,7 @@ const REQUIREMENT = {
   organizationId: ORGANIZATION_ID,
   name: 'Trading platform availability commitment',
   description: null,
-  interestedParty: 'Northwind',
+  interestedParties: [PARTY],
   protectsConfidentiality: false,
   protectsIntegrity: false,
   protectsAvailability: true,
@@ -49,6 +50,7 @@ const renderDrawer = (getRequirement: () => typeof REQUIREMENT) => renderWithTrp
       'primaryAssets.getPrimaryAssets': [ASSET],
       'businessValueCategories.getBusinessValueCategories': [],
       'lossDrivers.getLossDrivers': [DRIVER],
+      'interestedParties.getInterestedParties': [{ ...PARTY, organizationId: ORGANIZATION_ID, description: null, requirementCount: 1, createdAt: '2026-11-24T10:00:00.000Z', updatedAt: '2026-11-24T10:00:00.000Z' }],
     },
   },
 );
@@ -58,7 +60,7 @@ describe('RequirementDrawer', () => {
     renderDrawer(() => REQUIREMENT);
 
     expect((await screen.findByDisplayValue('Trading platform availability commitment')).tagName).toBe('INPUT');
-    expect(screen.getByDisplayValue('Northwind')).toBeTruthy();
+    expect(await screen.findByText('Northwind')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Availability' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('checkbox', { name: 'Integrity' }).getAttribute('aria-checked')).toBe('false');
     expect(await screen.findByText('Securities Trading Process')).toBeTruthy();
@@ -68,15 +70,15 @@ describe('RequirementDrawer', () => {
   it('should take a refetched version of the requirement it opened from a stale copy', async () => {
     let stored = REQUIREMENT;
     renderDrawer(() => stored);
-    await screen.findByDisplayValue('Northwind');
+    await screen.findByDisplayValue('Trading platform availability commitment');
 
-    stored = { ...REQUIREMENT, interestedParty: 'Northwind (key customer)' };
+    stored = { ...REQUIREMENT, name: 'Trading platform availability commitment (key customer)' };
     // A window focus refetches every stale active query, as the doorbell does after a save.
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
 
-    expect(await screen.findByDisplayValue('Northwind (key customer)')).toBeTruthy();
+    expect(await screen.findByDisplayValue('Trading platform availability commitment (key customer)')).toBeTruthy();
   });
 });
