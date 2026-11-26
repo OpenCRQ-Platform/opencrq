@@ -3936,6 +3936,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
       : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' }))
     : (arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement`);
+  const relayoutNote = arrangement === undefined ? t`The pinned nodes are released` : t`The shared arrangement is kept`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
@@ -4039,7 +4040,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         group: 'layout' as const,
         priority: 64,
         label: t`Re-layout this view`,
-        note: arrangement === undefined ? t`The pinned nodes are released` : t`The shared arrangement is kept`,
+        note: relayoutNote,
+        caption: relayoutNote,
         shortcut: 'relayout' as const,
         icon: <Orbit className="size-4" aria-hidden />,
         disabledReason: focused !== null ? t`Leave the centred view first` : undefined,
