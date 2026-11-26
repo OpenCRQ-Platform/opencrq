@@ -33,6 +33,9 @@ const LABEL_PILL_HEIGHT = 16;
 export const MAX_LABEL_WIDTH = 150;
 export const HALO_GAP = 6;
 export const HALO_WIDTH = 4;
+/** The ring of the node under the pointer, thinner than the selection's and in the node's own colour. */
+export const HOVER_HALO_WIDTH = 2;
+export const HOVER_HALO_ALPHA = 0.55;
 /** Read against the card behind it, like the tint, which is why it is not one value. */
 export const HALO_ALPHA = { light: 0.3, dark: 0.7 };
 export const ARROW_LENGTH = 8;
@@ -151,6 +154,7 @@ export const paintHalo = (
   radius: number,
   corner: number | null,
   ink: HaloInk,
+  width = HALO_WIDTH,
 ): void => {
   const opacity = ctx.globalAlpha;
   const reach = radius + HALO_GAP;
@@ -160,7 +164,7 @@ export const paintHalo = (
   } else {
     ctx.roundRect(x - reach, y - reach, reach * 2, reach * 2, corner + HALO_GAP);
   }
-  ctx.lineWidth = HALO_WIDTH;
+  ctx.lineWidth = width;
   ctx.strokeStyle = ink.color;
   ctx.globalAlpha = opacity * ink.alpha;
   ctx.stroke();

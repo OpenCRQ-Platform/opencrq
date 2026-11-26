@@ -2,7 +2,9 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
+import { Building2, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
@@ -215,11 +217,11 @@ const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGrap
 };
 
 /** Counted on `allLinks`, so a link the filters fade still counts. */
-const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyArray<PrimaryGraphLink>, takesDown: string): ReactNode => {
+const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyArray<PrimaryGraphLink>, takesDown: string, look: GraphNodeLook): ReactNode => {
   if (isRequirementNode(node)) {
     const targetCount = model.requirementLinks.filter((link) => link.source === node.id).length;
     const facts = requirementCardFacts(node.requirement.interestedParty, node.criteria, node.broken, targetCount);
-    return <GraphNodeCard title={node.requirement.name} subtitle={t`Requirement`} facts={facts} />;
+    return <GraphNodeCard title={node.requirement.name} subtitle={t`Requirement`} look={look} facts={facts} />;
   }
   const links = allLinks.map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId, strength: link.strength }));
   const { upstream, downstream } = strengthCountsOf(links, node.id);
@@ -233,7 +235,7 @@ const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyA
     facts.push({ label: t`Requirements`, value: coveringRequirementsText(count, broken) });
   }
   return (
-    <GraphNodeCard title={node.asset.name} subtitle={t`Primary asset`} facts={facts}>
+    <GraphNodeCard title={node.asset.name} subtitle={t`Primary asset`} look={look} facts={facts}>
       <div>{takesDown}</div>
     </GraphNodeCard>
   );
@@ -300,6 +302,10 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     },
   };
   const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
+
+  const lookOf = (node: GraphNode): GraphNodeLook => (isRequirementNode(node)
+    ? { icon: ScrollText, color: palette.requirement }
+    : { icon: Building2, color: levelInk(node.overallLevel) });
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
   const selectedEdge = selection?.kind === 'edge' ? [...live.edges, ...live.requirementLinks].find((edge) => edge.id === selection.id) : undefined;
@@ -635,7 +641,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}
-      nodeCard={(node) => nodeCard(live, node, allLinks, isRequirementNode(node) ? '' : takesDownOf(node))}
+      nodeCard={(node) => nodeCard(live, node, allLinks, isRequirementNode(node) ? '' : takesDownOf(node), lookOf(node))}
+      nodeHalo={(node) => ({ color: lookOf(node).color, corner: CORNER })}
       nodeMenu={nodeActions === undefined
         ? undefined
         : (node) => ({ name: nameOf(node), actions: nodeActions(node) })}

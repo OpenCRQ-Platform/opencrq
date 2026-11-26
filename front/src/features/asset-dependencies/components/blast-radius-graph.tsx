@@ -2,7 +2,9 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
+import { Building2, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphArrangement, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
@@ -410,6 +412,24 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ctx.restore();
   };
 
+  const inkOf = (node: PlacedNode<BlastRadiusNode>): string => {
+    const centreSource = sourceById.get(node.id);
+    if (centreSource === undefined) {
+      return levelInk(node.overallLevel);
+    }
+    if (centreSource.isRequirement) {
+      return palette.requirement;
+    }
+    return isMulti ? centreSource.color ?? palette.failing : palette.failing;
+  };
+
+  const lookOf = (node: PlacedNode<BlastRadiusNode>): GraphNodeLook => {
+    if (node.requirement !== undefined || sourceById.get(node.id)?.isRequirement === true) {
+      return { icon: ScrollText, color: palette.requirement };
+    }
+    return { icon: Building2, color: inkOf(node) };
+  };
+
   const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
     if (node.requirement !== undefined) {
       paintRequirement(node, ctx, hoveredNodeId);
@@ -422,9 +442,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const sizeScale = half / (isCentre ? CENTRE_HALF_SIZE : HALF_SIZE);
     const lit = litOf(hoveredNodeId);
     const centreSource = sourceById.get(node.id);
-    const ink = centreSource?.isRequirement === true
-      ? palette.requirement
-      : isCentre ? (isMulti ? centreSource?.color ?? palette.failing : palette.failing) : levelInk(node.overallLevel);
+    const ink = inkOf(node);
     const hit = node.hit;
     ctx.save();
     ctx.globalAlpha = (lit !== null && !lit(node.id) ? FADED_ALPHA : 1)
@@ -667,7 +685,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     if (node.requirement !== undefined) {
       const state = node.requirement.broken ? t`At stake, and broken by a scenario of the scope` : t`At stake`;
       return (
-        <GraphNodeCard title={name} subtitle={t`Requirement`} facts={[{ label: t`State`, value: state }]}>
+        <GraphNodeCard title={name} subtitle={t`Requirement`} look={lookOf(node)} facts={[{ label: t`State`, value: state }]}>
           <span className="text-default-secondary">
             {node.requirement.broken
               ? t`Broken: a risk scenario of the scope breaks it today, outage or not. At stake: this outage would also put it at risk.`
@@ -683,6 +701,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         <GraphNodeCard
           title={name}
           subtitle={isRequirement ? t`Requirement` : t`Failing asset`}
+          look={lookOf(node)}
           facts={isRequirement ? [] : [{ label: t`Overall level`, value: level }]}
         />
       );
@@ -696,7 +715,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       facts.push({ label: t`Reached by`, value: hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ') });
     }
     return (
-      <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={facts}>
+      <GraphNodeCard title={name} subtitle={t`Primary asset`} look={lookOf(node)} facts={facts}>
         {hit.loopPath !== null && (
           <span>{loopSentence(hit.loopPath)}</span>
         )}
@@ -722,6 +741,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       paintOverlay={paintNames}
       onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
       nodeCard={nodeCard}
+      nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.requirement === undefined ? CORNER : null })}
       nodeName={(node) => node.name}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
       followedNodeId={selectedId}

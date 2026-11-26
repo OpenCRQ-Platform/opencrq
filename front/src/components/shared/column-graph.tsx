@@ -36,7 +36,8 @@ import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
+import { HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { pointerCursor } from './column-graph-cursor-utils';
 import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendFoldedByPanel, isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
@@ -528,6 +529,11 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * opacity relative to the one it is handed (`ctx.globalAlpha *= …`), or the fade is lost.
    */
   fadedIds?: ReadonlySet<string>,
+  /**
+   * The ring under the node the pointer is on, in the node's own colour, `corner` its roundness when
+   * it is a square and `null` when it is a disc. `null` leaves the node without one.
+   */
+  nodeHalo?: (node: PlacedNode<N>) => { color: string, corner: number | null } | null,
   /** Whether the pointer over the node shows it can be clicked and hovers it; every node by default. */
   isInteractiveNode?: (node: PlacedNode<N>) => boolean,
   /** `undefined` for a click on the background. */
@@ -847,6 +853,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onNodeDoubleClick,
   onLinkClick,
   nodeCard,
+  nodeHalo,
   nodeMenu,
   linkMenu,
   followedNodeId,
@@ -916,6 +923,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const pointerRef = useRef<Point>({ x: 0, y: 0 });
   /** Raised from a press on the canvas to its release, during which no card opens: a drag or a pan is under way. */
   const pressingRef = useRef(false);
+  /** What a press on the canvas started: the drag of a node or the pan of the background, until the release. */
+  const gripRef = useRef<'drag' | 'pan' | null>(null);
+  /** The node the pointer is on, which wears its halo before any card opens. */
+  const [pointedNodeId, setPointedNodeId] = useState<string | null>(null);
+  const refreshCursorRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardHeight, setCardHeight] = useState(CARD_ESTIMATED_HEIGHT);
 
@@ -965,8 +977,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   useEffect(() => {
     const timers = hoverTimersRef.current;
-    const release = (): void => {
+    const release = (event: globalThis.PointerEvent): void => {
       pressingRef.current = false;
+      if (gripRef.current !== null) {
+        gripRef.current = null;
+        refreshCursorRef.current(event.clientX, event.clientY);
+      }
     };
     window.addEventListener('pointerup', release, true);
     window.addEventListener('pointercancel', release, true);
@@ -2086,7 +2102,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
-    paintFadedIf(isFaded(node.id) || isLeftOut(node.id), ctx, () => paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, graphData.nodes.length)));
+    paintFadedIf(isFaded(node.id) || isLeftOut(node.id), ctx, () => {
+      const halo = node.id === pointedNodeId ? nodeHalo?.(node) : null;
+      if (halo !== null && halo !== undefined) {
+        paintHalo(ctx, node.x ?? 0, node.y ?? 0, nodeReach(node), halo.corner, { color: halo.color, alpha: HOVER_HALO_ALPHA }, HOVER_HALO_WIDTH);
+      }
+      paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, graphData.nodes.length));
+    });
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
 
@@ -2447,6 +2469,31 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
+  /** The hit a pointer can act on: a node the caller keeps out of reach counts as nothing. */
+  const reachableHit = (clientX: number, clientY: number): CanvasHit<N, L> | null => {
+    const anyHit = hitAtPoint(clientX, clientY);
+    return anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
+  };
+
+  const cursorOver = (hit: CanvasHit<N, L> | null): string => pointerCursor({
+    hit: hit?.kind ?? null,
+    draggable: canDrag,
+    dragging: gripRef.current === 'drag',
+    panning: gripRef.current === 'pan',
+    drawsLink: linkDraft !== null || (drawsLinksByHand && hit?.kind === 'node' && linkDrawing.canStartAt(hit.node)),
+    gesture: tool,
+  });
+
+  const refreshCursor = (clientX: number, clientY: number): void => {
+    const canvas = containerRef.current?.querySelector('canvas');
+    if (canvas !== null && canvas !== undefined) {
+      canvas.style.cursor = cursorOver(reachableHit(clientX, clientY));
+    }
+  };
+  useEffect(() => {
+    refreshCursorRef.current = refreshCursor;
+  });
+
   /** On the canvas itself, whose own cursor rule an ancestor's would not override. */
   const pointAt = (event: PointerEvent<HTMLDivElement>): void => {
     const press = pressRef.current;
@@ -2468,10 +2515,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const spot = graph.graph2ScreenCoords(tag.box.x, tag.box.y);
       setLoopHint((previous) => (previous?.linkId === tag.linkId ? previous : { linkId: tag.linkId, ...spot }));
     }
-    const anyHit = hitAt(event);
-    const hit = anyHit?.kind === 'node' && isInteractiveNode?.(anyHit.node) === false ? null : anyHit;
-    const startsLink = drawsLinksByHand && hit?.kind === 'node' && linkDrawing.canStartAt(hit.node);
-    canvas.style.cursor = linkDraft !== null || startsLink ? 'crosshair' : (hit === null ? '' : (canDrag && hit.kind === 'node' ? 'grab' : 'pointer'));
+    const hit = reachableHit(event.clientX, event.clientY);
+    canvas.style.cursor = cursorOver(hit);
+    const pointed = hit?.kind === 'node' ? hit.node.id : null;
+    setPointedNodeId((previous) => (previous === pointed ? previous : pointed));
     if (pressingRef.current || event.buttons !== 0 || openMenu !== null) {
       return;
     }
@@ -3708,6 +3755,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         }}
         onPointerLeave={() => {
           pointerInsideRef.current = false;
+          setPointedNodeId(null);
           setLoopHint(null);
           leaveCard();
         }}
@@ -3734,6 +3782,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           restoredViewRef.current = undefined;
           draggedRef.current = false;
           pressRef.current = canDrag && hitAt(event)?.kind === 'node' ? null : { x: event.clientX, y: event.clientY };
+          const grabbed = reachableHit(event.clientX, event.clientY);
+          if (tool === null) {
+            gripRef.current = grabbed === null ? 'pan' : (canDrag && !drawsLinksByHand && grabbed.kind === 'node' ? 'drag' : null);
+            refreshCursor(event.clientX, event.clientY);
+          }
         }}
       >
         {size.width > 0 && size.height > 0 && !awaitingArrangement && (

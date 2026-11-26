@@ -329,7 +329,7 @@ describe('ColumnGraph', () => {
 
       fireEvent.pointerMove(container, pointAt(drawnNode('middle')));
       wait(300);
-      expect(canvas.style.cursor).toBe('');
+      expect(canvas.style.cursor).toBe('default');
       expect(cardOf()).toBeNull();
 
       fireEvent.pointerMove(container, pointAt(drawnNode('right')));

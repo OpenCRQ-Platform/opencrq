@@ -2,7 +2,9 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
+import { Building2, Layers, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphArrangement, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
@@ -134,18 +136,18 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
   return t`${name}, overall level ${level}. Targeted by ${owed}.`;
 };
 
-const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode): ReactNode => {
+const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode, look: GraphNodeLook): ReactNode => {
   const name = nodeName(node);
   switch (node.kind) {
     case 'requirement': {
       const targetCount = model.edges.filter((edge) => edge.source === node.id).length;
       const facts = requirementCardFacts(node.requirement.interestedParty, protectedCriteria(node.requirement), isBroken(node), targetCount);
-      return <GraphNodeCard title={name} subtitle={t`Requirement`} facts={facts} />;
+      return <GraphNodeCard title={name} subtitle={t`Requirement`} look={look} facts={facts} />;
     }
     case 'resource':
-      return <GraphNodeCard title={name} subtitle={t`Business resource`} facts={[]} />;
+      return <GraphNodeCard title={name} subtitle={t`Business resource`} look={look} facts={[]} />;
     case 'asset':
-      return <GraphNodeCard title={name} subtitle={t`Primary asset`} facts={[{ label: t`Overall level`, value: overallLevelLabel(node.overallLevel) }]} />;
+      return <GraphNodeCard title={name} subtitle={t`Primary asset`} look={look} facts={[{ label: t`Overall level`, value: overallLevelLabel(node.overallLevel) }]} />;
   }
 };
 
@@ -200,6 +202,16 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   const levelInk = (level: SecurityNeedLevel | null): string =>
     (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
   const tint = TINT_ALPHA[effectiveTheme];
+  const lookOf = (node: RequirementsGraphNode): GraphNodeLook => {
+    switch (node.kind) {
+      case 'requirement':
+        return { icon: ScrollText, color: palette.requirement };
+      case 'resource':
+        return { icon: Layers, color: palette.accent };
+      case 'asset':
+        return { icon: Building2, color: levelInk(node.overallLevel) };
+    }
+  };
 
   const focus = selectedId !== null && model.nodes.some((node) => node.id === selectedId) ? requirementsGraphFocus(model, selectedId) : null;
   const neighbours = neighbourIndex(model.edges);
@@ -368,7 +380,8 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       paintNode={paintNode}
       paintLink={paintLink}
       onNodeClick={activate}
-      nodeCard={(node) => nodeCard(model, node)}
+      nodeCard={(node) => nodeCard(model, node, lookOf(node))}
+      nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.kind === 'resource' ? null : CORNER })}
       nodeName={nodeName}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}

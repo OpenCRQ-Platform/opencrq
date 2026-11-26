@@ -1,5 +1,5 @@
 import { plural, t } from '@lingui/core/macro';
-import { PencilLine } from 'lucide-react';
+import { Building2, Earth, Layers, PencilLine, Shapes } from 'lucide-react';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -8,6 +8,7 @@ import type { Box, Curve } from '../../../components/shared/column-graph-geometr
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
 import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphReading, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
+import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
   CategoryGlyph,
@@ -92,6 +93,7 @@ import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-l
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
 import { assetRelationGroupLine, assetRelationKindLabel, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
 import { hiddenCountLabel } from '../graph-expand-utils';
+import { GLYPH_ICON } from './dependency-graph-node-badge';
 import { nodeGroupLabel } from './node-group-labels';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 
@@ -323,10 +325,10 @@ const edgeSentence = (edge: DrawnEdge, model: DependencyGraphModel): string => {
   }).join(' ');
 };
 
-const groupCard = (node: DependencyGraphNode, groupedNodes: ReadonlyArray<DependencyGraphNode>): ReactNode => {
+const groupCard = (node: DependencyGraphNode, groupedNodes: ReadonlyArray<DependencyGraphNode>, look: GraphNodeLook): ReactNode => {
   const { shown, more } = mostCriticalMembers(groupedNodes, node.groupMemberIds ?? [], GROUP_PREVIEW_SIZE);
   return (
-    <GraphNodeCard title={nodeName(node)} subtitle={plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })} facts={[]}>
+    <GraphNodeCard title={nodeName(node)} subtitle={plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })} look={look} facts={[]}>
       <ul className="flex flex-col gap-0.5">
         {shown.map((member) => (
           <li key={member.id} className="flex justify-between gap-3">
@@ -1015,19 +1017,40 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     onSelect(selectedEdge?.id === edge.id ? null : { kind: 'edge', id: edge.id });
   };
 
+  /** The node's own glyph and colour, as its canvas drawing wears them. */
+  const lookOf = (node: DependencyGraphNode): GraphNodeLook & { corner: number | null } => {
+    if (node.kind === 'primary') {
+      return { icon: Building2, color: palette.accent, corner: PRIMARY_CORNER };
+    }
+    if (node.kind === 'internet') {
+      return { icon: Earth, color: palette.glyph, corner: null };
+    }
+    if (node.kind === 'group') {
+      return { icon: Layers, color: palette.accent, corner: null };
+    }
+    if (node.kind === 'aggregate') {
+      return { icon: Layers, color: palette.glyph, corner: null };
+    }
+    return {
+      icon: node.asset === null ? Shapes : GLYPH_ICON[categoryGlyph(node.asset.categoryId)],
+      color: assetDomainColor(node.asset === null ? 'to_classify' : assetDomain(node.asset.categoryId)),
+      corner: null,
+    };
+  };
+
   const nodeCard = (node: DependencyGraphNode): ReactNode => {
     const hint = nodeHint?.(node);
     const folded = hint === undefined || hint === null ? null : <div className="text-default-secondary">{hint}</div>;
     if (node.kind === 'group') {
       return (
         <div className="flex flex-col gap-2">
-          {groupCard(node, groupedNodes ?? model.nodes)}
+          {groupCard(node, groupedNodes ?? model.nodes, lookOf(node))}
           {folded}
         </div>
       );
     }
     const subtitle = node.kind === 'asset' ? t`Supporting asset` : nodeTypeLabel(node);
-    return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} facts={nodeCardFacts(node, model)}>{folded}</GraphNodeCard>;
+    return <GraphNodeCard title={nodeName(node)} subtitle={subtitle} look={lookOf(node)} facts={nodeCardFacts(node, model)}>{folded}</GraphNodeCard>;
   };
   const linkDrawing: ColumnGraphLinkDrawing<DependencyGraphNode> | undefined = onDrawDependency === undefined || drawsCriticality
     ? undefined
@@ -1090,6 +1113,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       }}
       onLinkClick={activateEdge}
       nodeCard={nodeCard}
+      nodeHalo={(node) => {
+        const { color, corner } = lookOf(node);
+        return { color, corner };
+      }}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       linkMenu={linkActions}
       followedNodeId={selectedId}
