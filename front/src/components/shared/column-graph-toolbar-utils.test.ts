@@ -56,10 +56,21 @@ describe('planToolbarOverflow', () => {
     expect(planToolbarOverflow(toggles(true), room, METRICS)).toEqual(planToolbarOverflow(toggles(false), room, METRICS));
   });
 
-  it('keeps a pinned action before more important ones, and even with no room', () => {
+  it('keeps a pinned action before more important ones', () => {
     const candidates = [candidate('zoom-in', 'view', 90), candidate('mode', 'views', 95, true)];
     expect([...planToolbarOverflow(candidates, 40 + 20 + 40, METRICS).shown]).toEqual(['mode']);
-    expect([...planToolbarOverflow(candidates, 10, METRICS).shown]).toEqual(['mode']);
+  });
+
+  it('sends the pinned actions to More actions together once they do not all fit', () => {
+    const views = [candidate('view-a', 'views', 95, true), candidate('view-b', 'views', 95, true), candidate('view-c', 'views', 95, true)];
+    const candidates = [...views, candidate('zoom-in', 'view', 90)];
+    // 3 buttons and 1 divider hold the views, with 40 for "More actions"
+    const holds = 3 * 40 + 20 + 40;
+
+    expect([...planToolbarOverflow(candidates, holds, METRICS).shown].sort()).toEqual(['view-a', 'view-b', 'view-c']);
+    const plan = planToolbarOverflow(candidates, holds - 1, METRICS);
+    expect([...plan.shown]).toEqual(['zoom-in']);
+    expect(plan.overflowed).toEqual(['view-a', 'view-b', 'view-c']);
   });
 
   it('keeps a pinned action of priority zero', () => {
@@ -171,13 +182,12 @@ describe('planFocusForm', () => {
     expect(planFocusForm(CANDIDATES, ALL + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
   });
 
-  it('leaves the depth to the overflow where its button does not fit beside the pinned actions', () => {
+  it('keeps the depth in the toolbar where the pinned actions give way to the overflow instead', () => {
     const pinned = [candidate('view-a', 'views', 95, true), candidate('view-b', 'views', 95, true)];
     // 2 buttons and 1 divider
     const room = 2 * 40 + 20;
 
-    expect(planFocusForm(pinned, room + HOPS, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
-    expect(planFocusForm(pinned, room + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('overflow');
+    expect(planFocusForm(pinned, room + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
   });
 
   it('keeps everything for an unmeasured toolbar', () => {
