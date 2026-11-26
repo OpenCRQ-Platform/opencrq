@@ -182,15 +182,20 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   const [graphAspect, setGraphAspect] = useState(2);
+  const showsBlastRadius = layout === 'blast' && failingIds.length > 0;
   // Measured rather than summed. The resize this causes measures again,
-  // to the same value, so it settles.
+  // to the same value, so it settles. The blast radius card replaces the area: measuring
+  // the detached one reads an empty box and grows the graph past the screen.
   useEffect(() => {
     const area = graphAreaRef.current;
     const card = area?.parentElement;
-    if (!isLoaded || isFullScreen || area === null || card === null || card === undefined) {
+    if (!isLoaded || isFullScreen || showsBlastRadius || area === null || card === null || card === undefined) {
       return;
     }
     const fit = (): void => {
+      if (!area.isConnected) {
+        return;
+      }
       const areaBox = area.getBoundingClientRect();
       const below = card.getBoundingClientRect().bottom - areaBox.bottom;
       const height = measureFitHeight(area, below, PAGE_BOTTOM_GAP, GRAPH_HEIGHT);
@@ -205,7 +210,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       observer.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [isLoaded, isFullScreen]);
+  }, [isLoaded, isFullScreen, showsBlastRadius]);
 
   const keptLinks = linksOfKeptAssets(links ?? [], keptIds);
   const options = links === undefined ? undefined : resourceTypeOptions(keptLinks);
@@ -545,7 +550,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     );
   })();
 
-  if (layout === 'blast' && failingIds.length > 0) {
+  if (showsBlastRadius) {
     return (
       <BlastRadiusCard
         organizationId={organizationId}
