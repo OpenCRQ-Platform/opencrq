@@ -9,6 +9,7 @@ import type { FocusHops } from '../../../components/shared/column-graph-focus-ho
 import type { RequirementsGraphModel, RequirementsGraphNode } from '../../requirements/requirements-graph-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { RequirementsGraph } from '../../requirements/components/requirements-graph';
+import { useSectionGraphGrowth } from './primary-asset-section';
 
 const GRAPH_HEIGHT = 520;
 
@@ -26,6 +27,7 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const growth = useSectionGraphGrowth();
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [hops, setHops] = useState<FocusHops>('all');
@@ -104,7 +106,7 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
             setIsFullScreen((current) => !current);
             setFitSignal((signal) => signal + 1);
           }}
-          height={isFullScreen ? undefined : GRAPH_HEIGHT}
+          height={isFullScreen ? undefined : GRAPH_HEIGHT + growth}
           nodeActions={nodeActions}
           hops={hops}
           onHopsChange={setHops}

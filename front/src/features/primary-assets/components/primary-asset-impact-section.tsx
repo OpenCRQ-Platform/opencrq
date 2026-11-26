@@ -5,7 +5,7 @@ import type { SectionView } from '../primary-asset-page-list-search';
 import { BlastRadiusCard } from '../../asset-dependencies/components/blast-radius-card';
 import { DownstreamImpactCard } from '../../asset-dependencies/components/downstream-impact-card';
 import { scenarioFailing } from '../../asset-dependencies/blast-scenario-utils';
-import { PrimaryAssetSection } from './primary-asset-section';
+import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
 interface PrimaryAssetImpactSectionProps {
   primaryAssetId: string,
@@ -31,14 +31,20 @@ export const PrimaryAssetImpactSection: FunctionComponent<PrimaryAssetImpactSect
   <PrimaryAssetSection title={t`If this asset stops`} view={view} onViewChange={onViewChange}>
     {view === 'list' && <DownstreamImpactCard assetId={primaryAssetId} organizationId={organizationId} bare />}
     {view === 'graph' && (
-      <BlastRadiusCard
-        organizationId={organizationId}
-        failingIds={scenarioFailing(failing, primaryAssetId)}
-        reach={reach}
-        onFailingIdsChange={onFailingChange}
-        onLeave={() => onViewChange('list')}
-        previousViewLabel={t`List view`}
-      />
+      <SectionGraphGrowth>
+        {(growth) => (
+          <BlastRadiusCard
+            extraHeight={growth}
+            organizationId={organizationId}
+            keepsViewInAddress={false}
+            failingIds={scenarioFailing(failing, primaryAssetId)}
+            reach={reach}
+            onFailingIdsChange={onFailingChange}
+            onLeave={() => onViewChange('list')}
+            previousViewLabel={t`List view`}
+          />
+        )}
+      </SectionGraphGrowth>
     )}
   </PrimaryAssetSection>
 );

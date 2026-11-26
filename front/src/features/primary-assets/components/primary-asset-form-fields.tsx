@@ -15,7 +15,7 @@ import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
-import type { Control } from 'react-hook-form';
+import type { Control, FieldErrors, Resolver } from 'react-hook-form';
 import {
   PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH,
   PRIMARY_ASSET_DURATION_MAX_MINUTES,
@@ -24,6 +24,7 @@ import {
   SECURITY_NEED_LEVELS,
 } from '@app/module/client';
 import { Controller, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ComboboxPanel, MultiSelectField, NullableInput, NullableNumberInput, NullableTextarea, OwnerSelect, SingleSelectField } from '../../../components/shared';
 import { filterOptionsByLabel } from '../../../utils';
@@ -130,6 +131,47 @@ export const primaryAssetInputFrom = ({ rto, rpo, mtpd, ...values }: PrimaryAsse
   mtpdMinutes: durationMinutes(mtpd),
 });
 
+/** A group of the form's fields, matching a card of the primary asset page. */
+export type PrimaryAssetFormPart = 'details' | 'securityNeeds' | 'recoveryObjectives';
+
+const PART_FIELDS: Record<PrimaryAssetFormPart, ReadonlyArray<keyof PrimaryAssetFormValues>> = {
+  details: ['name', 'reference', 'ownerId', 'businessFunction', 'description', 'businessValueCategoryIds'],
+  securityNeeds: ['availability', 'integrity', 'confidentiality', 'traceability'],
+  recoveryObjectives: ['rto', 'rpo', 'mtpd'],
+};
+
+/** What the update procedure takes for one part: its fields alone, the procedure leaving the others as stored. */
+export const primaryAssetPartInputFrom = (values: PrimaryAssetFormValues, part: PrimaryAssetFormPart) => {
+  const input = primaryAssetInputFrom(values);
+  switch (part) {
+    case 'details': {
+      const { name, reference, ownerId, businessFunction, description, businessValueCategoryIds } = input;
+      return { name, reference, ownerId, businessFunction, description, businessValueCategoryIds };
+    }
+    case 'securityNeeds': {
+      const { availability, integrity, confidentiality, traceability } = input;
+      return { availability, integrity, confidentiality, traceability };
+    }
+    case 'recoveryObjectives': {
+      const { rtoMinutes, rpoMinutes, mtpdMinutes } = input;
+      return { rtoMinutes, rpoMinutes, mtpdMinutes };
+    }
+  }
+};
+
+/**
+ * The form's validation narrowed to one part: a stored value the part does not show, such as an
+ * asset with no business resource yet, would otherwise block the save with an error nobody sees.
+ */
+export const primaryAssetPartResolver = (part: PrimaryAssetFormPart): Resolver<PrimaryAssetFormValues> => {
+  const full = zodResolver(primaryAssetFormSchema);
+  return async (values, context, options) => {
+    const result = await full(values, context, options);
+    const errors: FieldErrors<PrimaryAssetFormValues> = Object.fromEntries(Object.entries(result.errors).filter(([name]) => PART_FIELDS[part].some((field) => field === name)));
+    return Object.keys(errors).length === 0 ? { values, errors: {} } : { values: {}, errors };
+  };
+};
+
 const levelOptions = () => SECURITY_NEED_LEVELS.map((level) => ({ value: level, label: securityNeedLabel(level) }));
 const unitOptions = () => DURATION_UNITS.map((unit) => ({ value: unit, label: durationUnitLabel(unit) }));
 
@@ -147,6 +189,8 @@ interface PrimaryAssetFormFieldsProps {
   control: Control<PrimaryAssetFormValues>,
   businessResourceOptions: Array<{ label: string, value: string }>,
   businessFunctionSuggestions: Array<string>,
+  /** Only that group's fields, with no group heading, when given. */
+  part?: PrimaryAssetFormPart,
 }
 
 const SecurityNeedField: FunctionComponent<{ control: Control<PrimaryAssetFormValues>, criterion: SecurityNeedCriterion }> = ({ control, criterion }) => (
@@ -209,125 +253,140 @@ export const PrimaryAssetFormFields: FunctionComponent<PrimaryAssetFormFieldsPro
   control,
   businessResourceOptions,
   businessFunctionSuggestions,
+  part,
 }) => {
   const [rto, mtpd] = useWatch({ control, name: ['rto', 'mtpd'] });
   const rtoWarning = isRtoAboveMtpd(durationMinutes(rto), durationMinutes(mtpd))
     ? t`The RTO is longer than the MTPD.`
     : undefined;
 
+  const shows = (group: PrimaryAssetFormPart) => part === undefined || part === group;
+
   return (
     <>
-      <div className="grid grid-cols-3 gap-4">
-        <div className="col-span-2">
+      {shows('details') && (
+        <>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="col-span-2">
+              <Controller
+                control={control}
+                name="name"
+                render={({ field, fieldState }) => (
+                  <Input {...field} label={t`Name`} required error={fieldState.error?.message} />
+                )}
+              />
+            </div>
+            <Controller
+              control={control}
+              name="reference"
+              render={({ field, fieldState }) => (
+                <NullableInput
+                  ref={field.ref}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  label={t`Reference`}
+                  placeholder={t`e.g. FIN-03`}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Controller
+              control={control}
+              name="ownerId"
+              render={({ field, fieldState }) => (
+                <OwnerSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  inputRef={field.ref}
+                  label={t`Owner`}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="businessFunction"
+              render={({ field, fieldState }) => (
+                <Combobox
+                  options={businessFunctionSuggestions}
+                  value={field.value}
+                  onValueChange={(next) => field.onChange(next)}
+                  getOptionLabel={(option) => option}
+                  filterOptions={filterOptionsByLabel((option) => option)}
+                  allowCustomValue
+                  createValueFromInput={(input) => input.trim()}
+                  createOptionLabel={(input) => t`Use “${input}”`}
+                  createHintLabel={(input) => t`Press Enter to use “${input}”`}
+                  error={fieldState.invalid}
+                >
+                  <ComboboxLabel>{t`Business function`}</ComboboxLabel>
+                  <ComboboxField>
+                    <ComboboxInput ref={field.ref} onBlur={field.onBlur} placeholder={t`e.g. Finance`} />
+                    <ComboboxControls>
+                      <ComboboxClear aria-label={t`Clear the selection`} />
+                      <ComboboxTrigger aria-label={t`Toggle the options`} />
+                    </ComboboxControls>
+                  </ComboboxField>
+                  <ComboboxPanel emptyMessage={t`No matching business function`} listAriaLabel={t`Suggestions`} />
+                  {fieldState.error?.message !== undefined && <ComboboxHelperText>{fieldState.error.message}</ComboboxHelperText>}
+                </Combobox>
+              )}
+            />
+          </div>
           <Controller
             control={control}
-            name="name"
+            name="description"
             render={({ field, fieldState }) => (
-              <Input {...field} label={t`Name`} required error={fieldState.error?.message} />
+              <NullableTextarea
+                value={field.value}
+                onChange={field.onChange}
+                label={t`Description`}
+                error={fieldState.error?.message}
+              />
             )}
           />
-        </div>
-        <Controller
-          control={control}
-          name="reference"
-          render={({ field, fieldState }) => (
-            <NullableInput
-              ref={field.ref}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              label={t`Reference`}
-              placeholder={t`e.g. FIN-03`}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <Controller
-          control={control}
-          name="ownerId"
-          render={({ field, fieldState }) => (
-            <OwnerSelect
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              inputRef={field.ref}
-              label={t`Owner`}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="businessFunction"
-          render={({ field, fieldState }) => (
-            <Combobox
-              options={businessFunctionSuggestions}
-              value={field.value}
-              onValueChange={(next) => field.onChange(next)}
-              getOptionLabel={(option) => option}
-              filterOptions={filterOptionsByLabel((option) => option)}
-              allowCustomValue
-              createValueFromInput={(input) => input.trim()}
-              createOptionLabel={(input) => t`Use “${input}”`}
-              createHintLabel={(input) => t`Press Enter to use “${input}”`}
-              error={fieldState.invalid}
-            >
-              <ComboboxLabel>{t`Business function`}</ComboboxLabel>
-              <ComboboxField>
-                <ComboboxInput ref={field.ref} onBlur={field.onBlur} placeholder={t`e.g. Finance`} />
-                <ComboboxControls>
-                  <ComboboxClear aria-label={t`Clear the selection`} />
-                  <ComboboxTrigger aria-label={t`Toggle the options`} />
-                </ComboboxControls>
-              </ComboboxField>
-              <ComboboxPanel emptyMessage={t`No matching business function`} listAriaLabel={t`Suggestions`} />
-              {fieldState.error?.message !== undefined && <ComboboxHelperText>{fieldState.error.message}</ComboboxHelperText>}
-            </Combobox>
-          )}
-        />
-      </div>
-      <Controller
-        control={control}
-        name="description"
-        render={({ field, fieldState }) => (
-          <NullableTextarea
-            value={field.value}
-            onChange={field.onChange}
-            label={t`Description`}
-            error={fieldState.error?.message}
+          <Controller
+            control={control}
+            name="businessValueCategoryIds"
+            render={({ field, fieldState }) => (
+              <MultiSelectField
+                options={businessResourceOptions}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                required
+                label={t`Business resources`}
+                placeholder={t`Select business resources`}
+                emptyMessage={t`No business resources found`}
+                error={fieldState.error?.message}
+              />
+            )}
           />
-        )}
-      />
-      <Controller
-        control={control}
-        name="businessValueCategoryIds"
-        render={({ field, fieldState }) => (
-          <MultiSelectField
-            options={businessResourceOptions}
-            value={field.value}
-            onChange={field.onChange}
-            onBlur={field.onBlur}
-            inputRef={field.ref}
-            required
-            label={t`Business resources`}
-            placeholder={t`Select business resources`}
-            emptyMessage={t`No business resources found`}
-            error={fieldState.error?.message}
-          />
-        )}
-      />
-      <Text as="h3" variant="content-compact-bold"><Trans>Security needs</Trans></Text>
-      <div className="grid grid-cols-2 gap-4">
-        {SECURITY_NEED_CRITERIA.map((criterion) => (
-          <SecurityNeedField key={criterion} control={control} criterion={criterion} />
-        ))}
-      </div>
-      <Text as="h3" variant="content-compact-bold"><Trans>Recovery objectives</Trans></Text>
-      {DURATION_FIELDS.map((field) => (
-        <DurationFields key={field} control={control} field={field} warning={field === 'rto' ? rtoWarning : undefined} />
-      ))}
+        </>
+      )}
+      {shows('securityNeeds') && (
+        <>
+          {part === undefined && <Text as="h3" variant="content-compact-bold"><Trans>Security needs</Trans></Text>}
+          <div className="grid grid-cols-2 gap-4">
+            {SECURITY_NEED_CRITERIA.map((criterion) => (
+              <SecurityNeedField key={criterion} control={control} criterion={criterion} />
+            ))}
+          </div>
+        </>
+      )}
+      {shows('recoveryObjectives') && (
+        <>
+          {part === undefined && <Text as="h3" variant="content-compact-bold"><Trans>Recovery objectives</Trans></Text>}
+          {DURATION_FIELDS.map((field) => (
+            <DurationFields key={field} control={control} field={field} warning={field === 'rto' ? rtoWarning : undefined} />
+          ))}
+        </>
+      )}
     </>
   );
 };

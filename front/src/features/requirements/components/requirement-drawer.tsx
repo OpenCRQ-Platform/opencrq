@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { i18n } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { uuidv7 } from 'uuidv7';
 import type { RequirementFormValues } from './requirement-form-fields';
@@ -23,7 +23,16 @@ const useRequirementOptions = (organizationId: string) => {
   };
 };
 
-const RequirementCreateForm: FunctionComponent<{ organizationId: string, primaryAssetIds: Array<string> }> = ({ organizationId, primaryAssetIds }) => {
+interface RequirementCreateFormProps {
+  organizationId: string,
+  /** The targets the new requirement starts with. */
+  primaryAssetIds: Array<string>,
+  /** Set above the fields. */
+  lead?: ReactNode,
+}
+
+/** Must be mounted inside a `FormDrawer`, which it closes once the requirement is created. */
+export const RequirementCreateForm: FunctionComponent<RequirementCreateFormProps> = ({ organizationId, primaryAssetIds, lead }) => {
   const trpc = useTRPC();
   const { closeDrawer } = useFormDrawerContext();
   const options = useRequirementOptions(organizationId);
@@ -43,6 +52,7 @@ const RequirementCreateForm: FunctionComponent<{ organizationId: string, primary
       onSubmit={(values) => createRequirement.mutate({ id: uuidv7(), organizationId, ...values })}
       footer={<DrawerFormActions isPending={createRequirement.isPending} submitLabel={t`Create`} pendingLabel={t`Creating...`} />}
     >
+      {lead}
       <RequirementFormFields control={form.control} organizationId={organizationId} {...options} />
     </DrawerForm>
   );
@@ -102,13 +112,11 @@ interface RequirementDrawerProps {
   organizationId: string,
   /** Absent to create one. */
   requirement?: { id: string, name: string },
-  /** The targets a new requirement starts with. */
-  primaryAssetIds?: Array<string>,
   open: boolean,
   onClose: () => void,
 }
 
-export const RequirementDrawer: FunctionComponent<RequirementDrawerProps> = ({ organizationId, requirement, primaryAssetIds, open, onClose }) => (
+export const RequirementDrawer: FunctionComponent<RequirementDrawerProps> = ({ organizationId, requirement, open, onClose }) => (
   <FormDrawer
     open={open}
     onClose={onClose}
@@ -117,7 +125,7 @@ export const RequirementDrawer: FunctionComponent<RequirementDrawerProps> = ({ o
       : i18n._({ id: 'Edit {name}', message: 'Edit {name}', values: { name: requirement.name } })}
   >
     {requirement === undefined
-      ? <RequirementCreateForm organizationId={organizationId} primaryAssetIds={primaryAssetIds ?? NO_PRIMARY_ASSETS} />
+      ? <RequirementCreateForm organizationId={organizationId} primaryAssetIds={NO_PRIMARY_ASSETS} />
       : <RequirementUpdateForm requirementId={requirement.id} organizationId={organizationId} />}
   </FormDrawer>
 );
