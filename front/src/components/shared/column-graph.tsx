@@ -322,6 +322,9 @@ const LOOP_TAG_TEXT_PX = 9;
 const LOOP_TAG_HEIGHT_PX = 14;
 const LOOP_TAG_PADDING_PX = 5;
 const LOOP_TAG_GAP_PX = 4;
+/** What a loop's tag takes about its lane in a fit, in graph units at the text scale. */
+const LOOP_TAG_FIT_HALF_WIDTH = 36;
+const LOOP_TAG_FIT_HALF_HEIGHT = 12;
 /** Screen pixels between a loop pill and the text that names its link. */
 const LOOP_HINT_OFFSET = 14;
 const LOOP_HINT_MAX_WIDTH = 280;
@@ -1406,6 +1409,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * outlive the render that started them.
    */
   const frameRef = useRef<(at?: ReadonlyMap<string, Point>) => Frame | null>(() => null);
+  /** The lanes the loops of a layered drawing run along, which a fit keeps whole with their tags. */
+  const loopBoxesRef = useRef<() => Array<FitBox>>(() => []);
   /** What covers the canvas: the panels the page lays over it and the insets. */
   const panelsOver = (container: HTMLElement): Array<ScreenRect> => [
     ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
@@ -1444,7 +1449,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), true));
+      const boxes = [...graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), true)), ...loopBoxesRef.current()];
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -2138,6 +2143,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const segments = waypoints === undefined ? null : passRoute(from, to, waypoints);
     return segments === null ? null : { segments, closesLoop: false };
   };
+
+  useEffect(() => {
+    loopBoxesRef.current = () => graphData.links.flatMap((placed): Array<FitBox> => {
+      const route = routeOf(placed);
+      const lane = route?.closesLoop === true ? route.segments[1] : undefined;
+      return lane === undefined ? [] : [lane.start, lane.c1, lane.c2, lane.end].map((point) => ({ ...point, halfWidth: LOOP_TAG_FIT_HALF_WIDTH, halfHeight: LOOP_TAG_FIT_HALF_HEIGHT }));
+    });
+  });
 
   /**
    * Drawn here rather than by the library's own link renderer, which runs a line from centre to
