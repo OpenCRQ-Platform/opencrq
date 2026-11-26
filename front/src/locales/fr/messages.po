@@ -4316,6 +4316,9 @@ msgstr "Effacer la recherche"
 msgid "Clear the selection"
 msgstr "Effacer la sélection"
 
+msgid "Clear the selection, leave the centred view, then leave full screen"
+msgstr "Vider la sélection, quitter la vue centrée, puis sortir du plein écran"
+
 msgid "Clear the technique filter"
 msgstr "Retirer le filtre de technique"
 
@@ -8148,9 +8151,6 @@ msgstr "Quitter la vue centrée"
 
 msgid "Leave the centred view first"
 msgstr "Quittez d'abord la vue centrée"
-
-msgid "Leave the centred view, clear the selection, then leave full screen"
-msgstr "Quitter la vue centrée, vider la sélection, puis sortir du plein écran"
 
 msgid "Leave without saving"
 msgstr "Quitter sans enregistrer"

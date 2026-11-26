@@ -177,3 +177,27 @@ export const previewedNodeId = (pickedIds: ReadonlyArray<string>, currentId: str
   }
   return currentId !== null && pickedIds.includes(currentId) ? currentId : pickedIds[0];
 };
+
+/**
+ * What a selection lights while nothing is hovered, as hovering one node does: the selected nodes,
+ * their links and their direct neighbours, and a selected link with its two ends. `null` for an
+ * empty selection, which lights everything.
+ */
+export const selectionHighlight = (
+  selection: GraphSelection,
+  links: ReadonlyArray<{ id: string, source: string, target: string }>,
+): { nodeIds: ReadonlySet<string>, linkIds: ReadonlySet<string> } | null => {
+  if (selectionSize(selection) === 0) {
+    return null;
+  }
+  const nodeIds = new Set(selection.nodeIds);
+  const linkIds = new Set(selection.linkIds);
+  for (const { id, source, target } of links) {
+    if (selection.nodeIds.has(source) || selection.nodeIds.has(target) || selection.linkIds.has(id)) {
+      linkIds.add(id);
+      nodeIds.add(source);
+      nodeIds.add(target);
+    }
+  }
+  return { nodeIds, linkIds };
+};

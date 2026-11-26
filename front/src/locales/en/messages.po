@@ -4316,6 +4316,9 @@ msgstr "Clear the search"
 msgid "Clear the selection"
 msgstr "Clear the selection"
 
+msgid "Clear the selection, leave the centred view, then leave full screen"
+msgstr "Clear the selection, leave the centred view, then leave full screen"
+
 msgid "Clear the technique filter"
 msgstr "Clear the technique filter"
 
@@ -8148,9 +8151,6 @@ msgstr "Leave the centred view"
 
 msgid "Leave the centred view first"
 msgstr "Leave the centred view first"
-
-msgid "Leave the centred view, clear the selection, then leave full screen"
-msgstr "Leave the centred view, clear the selection, then leave full screen"
 
 msgid "Leave without saving"
 msgstr "Leave without saving"

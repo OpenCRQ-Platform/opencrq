@@ -1606,8 +1606,12 @@ describe('ColumnGraph focus', () => {
     press('c');
     expect(placesOf()).not.toEqual(before);
     press('Escape');
+    expect(screen.queryByRole('button', { name: '1 of 3 selected' })).toBeNull();
+    expect(screen.getByText('Centred on left')).toBeTruthy();
+    press('Escape');
     expect(placesOf()).toEqual(before);
     expect(screen.queryByText('Centred on left')).toBeNull();
+    pick('left');
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
 
