@@ -28,7 +28,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
-import { GraphPanelPlacementContext } from './graph-panel-placement';
+import { GraphPanelPlacementContext, OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { BrokenBy } from './broken-by';
 import { RequirementLink, RequirementOpenLink } from './requirement-link';
 import { DependencyLoops, isLoop } from './dependency-loops';
@@ -51,7 +51,7 @@ export const Panel: FunctionComponent<{ label: string, preview?: SelectionPrevie
     <aside
       {...columnGraphPanel}
       aria-label={label}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto overflow-x-hidden @[1100px]:w-[400px] rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className={`${OVER_CANVAS_PANEL_CLASS} overflow-y-auto overflow-x-hidden`}
     >
       {preview !== undefined && <SelectionPreview {...preview} />}
       {children}

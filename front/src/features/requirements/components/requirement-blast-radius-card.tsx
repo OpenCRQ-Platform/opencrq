@@ -259,7 +259,8 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
           )}
         </div>
       </div>
-      <div className={`grid grid-cols-[minmax(0,1fr)] @[880px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
+      {/* 1140 px is the widest column (340) beside the 800 px the canvas keeps: narrower, the list stacks below. */}
+      <div className={`grid grid-cols-[minmax(0,1fr)] @[1140px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
         <div ref={areaRef} className="relative flex min-w-0 flex-col">
           {(isFullScreen || measuredHeight !== null) && (
             <BlastRadiusGraph
@@ -306,7 +307,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside
           aria-label={t`What can put the requirement at stake, ring by ring`}
-          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[880px]:[border-top:0] @[880px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
+          className="flex min-w-0 flex-col overflow-y-auto [border-top:1px_solid_var(--fds-border-elevation-subtle-soft)] @[1140px]:[border-top:0] @[1140px]:[border-left:1px_solid_var(--fds-border-elevation-subtle-soft)]"
           style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >

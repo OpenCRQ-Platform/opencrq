@@ -17,6 +17,7 @@ import { EMPTY_VALUE, formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetRelationKindLabel, assetRelationSourceLabel } from '../../supporting-assets/asset-relation-labels';
 import { liftReading } from '../../supporting-assets/asset-resolution-copy';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { CriticalityBandPill } from './criticality-band-pill';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles } from './link-role-display';
@@ -291,7 +292,7 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
     <aside
       {...columnGraphPanel}
       aria-label={mutual ? t`Selected links` : t`Selected link`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[320px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto overflow-x-hidden @[1100px]:w-[400px] rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className={`${OVER_CANVAS_PANEL_CLASS} overflow-y-auto overflow-x-hidden`}
     >
       {edge.links.map((link, index) => (
         <div key={link.id} className="flex flex-col" style={index > 0 ? { borderTop: SECTION_RULE } : undefined}>
