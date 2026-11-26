@@ -11,7 +11,7 @@ import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
 import type { NodeMemory, NodeMove } from './column-graph-focus-utils';
 import type { CentredLayout, SourceBox } from './radial-layout-utils';
-import type { Box, Curve, Point } from './column-graph-geometry';
+import type { Box, Curve, Extent, Point } from './column-graph-geometry';
 import type { GraphShortcut } from './column-graph-keyboard';
 import type { ColumnGraphSearchHandle } from './column-graph-search';
 import type { SearchCandidate } from './column-graph-search-utils';
@@ -478,6 +478,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   isFaded: (id: string) => boolean,
   /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
   bounds: { left: number, top: number, right: number, bottom: number } | null,
+  /** The panels laid over the canvas, in graph units, that a name must not run under: read per paint, absent where the drawing has none. */
+  covered?: () => Array<Extent>,
   /** The nodes a focus is centred on, empty out of one: a painter of names gives them the first claim. */
   centreIds: ReadonlySet<string>,
   /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
@@ -2399,6 +2401,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
   };
 
+  const coveredBounds = (): Array<Extent> => {
+    const container = containerRef.current;
+    if (container === null || graphRef.current === undefined) {
+      return [];
+    }
+    return panelsOver(container).map((panel) => {
+      const topLeft = screenToGraph(panel.left, panel.top);
+      const bottomRight = screenToGraph(panel.right, panel.bottom);
+      return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
+    });
+  };
+
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
     paintFocusCentres(ctx, globalScale);
@@ -2412,6 +2426,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
         bounds: canvasBounds(),
+        covered: coveredBounds,
         centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,

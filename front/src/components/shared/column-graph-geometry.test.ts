@@ -8,6 +8,7 @@ import {
   distanceToCurve,
   edgeCurve,
   endTangent,
+  roomBeside,
   startTangent,
   straightCurve,
   trimCurve,
@@ -183,5 +184,24 @@ describe('boxesClearOf', () => {
     const kept = boxesClearOf([at('a', 0, 0), at('b', 100, 10), at('c', 105, 12)], [obstacle], (item) => item.id === 'b');
 
     expect(kept.map((item) => item.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('roomBeside', () => {
+  const legend = { left: 0, top: 100, right: 80, bottom: 200 };
+
+  it('runs to the canvas edge with nothing over the canvas', () => {
+    expect(roomBeside(300, 150, 6, 'left', 0, [])).toBe(300);
+    expect(roomBeside(300, 150, 6, 'right', 1000, [])).toBe(700);
+  });
+
+  it('stops at a panel that covers the height of the name and lies on that side', () => {
+    expect(roomBeside(300, 150, 6, 'left', 0, [legend])).toBe(220);
+    expect(roomBeside(300, 99, 6, 'left', 0, [legend])).toBe(220);
+  });
+
+  it('ignores a panel above or below the name, or on the other side', () => {
+    expect(roomBeside(300, 50, 6, 'left', 0, [legend])).toBe(300);
+    expect(roomBeside(300, 150, 6, 'right', 1000, [legend])).toBe(700);
   });
 });

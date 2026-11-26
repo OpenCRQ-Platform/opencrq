@@ -16,7 +16,7 @@ import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/col
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
-import { boxesOverlap } from '../../../components/shared/column-graph-geometry';
+import { boxesOverlap, roomBeside } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
   arrowFor,
@@ -614,6 +614,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const ordered = [...view.nodes].sort((first, second) => priority(first) - priority(second));
     const obstacles: Array<Box> = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: reachOf(node), halfHeight: reachOf(node) }));
     const painted: Array<Box> = [];
+    const covered = view.covered?.() ?? [];
     for (const node of ordered) {
       const x = node.x ?? 0;
       const y = node.y ?? 0;
@@ -627,7 +628,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const rightward = (node.x ?? 0) >= 0;
       const edgeRoom = isCentre || view.bounds === null
         ? Number.POSITIVE_INFINITY
-        : (rightward ? view.bounds.right - x : x - view.bounds.left) - reachOf(node) - LABEL_GAP;
+        : roomBeside(x, y, textHeight / 2, rightward ? 'right' : 'left', rightward ? view.bounds.right : view.bounds.left, covered) - reachOf(node) - LABEL_GAP;
       if (edgeRoom < SHORTEST_NAME_PX / globalScale && !lifted) {
         continue;
       }
