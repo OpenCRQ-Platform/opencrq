@@ -4056,7 +4056,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? null
       : emptyKindOf({
         givenCount: givenNodes.length,
-        drawnCount: nodes.length,
+        // The stubs that unfold a level cannot be picked, hence hidden: they leave nothing to read once every node is.
+        drawnCount: hiddenCount > 0 ? nodes.filter(isPickable).length : nodes.length,
         fadedCount,
         activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections),
       }))
