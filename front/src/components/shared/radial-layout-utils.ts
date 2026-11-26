@@ -74,6 +74,13 @@ export const sourceRingRadius = (angles: ReadonlyArray<number>, boxes: ReadonlyA
 };
 
 /**
+ * The radius at which centres on a ring sit side by side along its circumference, each given the
+ * width of the widest name and a margin: the ring is never tighter than the names laid end to end.
+ */
+export const namesRingRadius = (boxes: ReadonlyArray<SourceBox>): number =>
+  boxes.length < 2 ? 0 : (boxes.length * (Math.max(...boxes.map((box) => box.halfWidth)) * 2 + NAME_MARGIN)) / (Math.PI * 2);
+
+/**
  * Each entry on the ring of its distance, in a sector of its parent's proportional to the nodes
  * hanging from it and to the room each needs on its ring, so that no branch crosses another. The
  * siblings of a parent keep the order `entries` lists them in. The rings are evenly spaced, a
@@ -133,12 +140,9 @@ export const radialRings = (
   const ringSpacing = Math.min(Math.max(ringGap, ...needs.slice(1)), cap);
   const firstRing = Math.min(Math.max(ringSpacing, needs[1] ?? 0), cap * 2);
   const sources = [...angles].filter(([, entry]) => entry.ring === 0);
+  const sourceBoxes = sources.map(([id]) => boxes.get(id) ?? { halfWidth: minArc / 2, above: minArc / 2, below: minArc / 2 });
   const inner = sources.length > 1
-    ? sourceRingRadius(
-      sources.map(([, entry]) => entry.angle),
-      sources.map(([id]) => boxes.get(id) ?? { halfWidth: minArc / 2, above: minArc / 2, below: minArc / 2 }),
-      ringGap / 2,
-    )
+    ? Math.max(sourceRingRadius(sources.map(([, entry]) => entry.angle), sourceBoxes, ringGap / 2), namesRingRadius(sourceBoxes))
     : 0;
   const sourceReach = Math.max(0, ...sources.map(([id]) => boxes.get(id)?.below ?? 0));
   const radii = Array.from({ length: rings + 1 }, (_, ring) => (ring === 0 ? inner : inner + sourceReach + firstRing + (ring - 1) * ringSpacing));

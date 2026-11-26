@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freestAngle, layOutAroundCentres, radialRings, radialSpacing, sourceRingRadius } from './radial-layout-utils';
+import { freestAngle, layOutAroundCentres, namesRingRadius, radialRings, radialSpacing, sourceRingRadius } from './radial-layout-utils';
 
 const BOX = { halfWidth: 100, above: 20, below: 40 };
 const SPACING = { ringGap: 100, minArc: 50 };
@@ -24,6 +24,22 @@ describe('sourceRingRadius', () => {
   });
 });
 
+describe('namesRingRadius', () => {
+  it('lays the names end to end along the circumference, each with a margin', () => {
+    const radius = namesRingRadius(Array.from({ length: 5 }, () => BOX));
+
+    expect(radius * Math.PI * 2).toBeCloseTo(5 * (200 + 16));
+  });
+
+  it('is zero for a single centre', () => {
+    expect(namesRingRadius([BOX])).toBe(0);
+  });
+
+  it('follows the widest name', () => {
+    expect(namesRingRadius([BOX, { ...BOX, halfWidth: 300 }])).toBeGreaterThan(namesRingRadius([BOX, BOX]));
+  });
+});
+
 describe('freestAngle', () => {
   it('places a ring label at the top when it is clear, else at the next clear point clockwise', () => {
     expect(freestAngle(100, [{ x: 100, y: 0 }], 4, 50)).toBeCloseTo(-Math.PI / 2);
@@ -36,6 +52,16 @@ describe('freestAngle', () => {
 });
 
 describe('radialRings', () => {
+  it('opens the inner ring of five centres wide enough for their names', () => {
+    const boxes = new Map(['a', 'b', 'c', 'd', 'e'].map((id) => [id, BOX]));
+    const entries = [...boxes.keys()].map((id) => ({ id, parentId: 'root', ring: 0 }));
+
+    const { placements } = radialRings('root', entries, 100, 50, 200, boxes);
+
+    const radius = distanceFromOrigin(placements.get('a'));
+    expect(radius * Math.PI * 2).toBeGreaterThanOrEqual(5 * 200);
+  });
+
   it('puts the root at the origin and each entry on the ring of its distance', () => {
     const { placements, radii } = radialRings('root', [
       { id: 'a', parentId: 'root', ring: 1 },
