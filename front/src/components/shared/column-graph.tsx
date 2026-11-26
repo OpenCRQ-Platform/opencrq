@@ -4094,7 +4094,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       : []),
     ...(toolbar?.views?.choices ?? []).map((choice): ToolbarAction => ({
       id: `view:${choice.value}`,
-      group: 'layout',
+      group: 'views',
       priority: 95,
       pinned: true,
       label: choice.label,
@@ -4105,7 +4105,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(isFree && !hasRings
       ? [{
         id: 'columns',
-        group: 'layout' as const,
+        group: 'arrange' as const,
         priority: 60,
         label: t`Arrange in columns`,
         icon: <Columns3 className="size-4" aria-hidden />,
@@ -4125,7 +4125,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       }]),
     {
       id: 'focus',
-      group: 'layout',
+      group: 'arrange',
       priority: 62,
       label: t`Focus on the selection`,
       shortcut: 'focus',
@@ -4137,7 +4137,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(draggable
       ? [{
         id: 'relayout',
-        group: 'layout' as const,
+        group: 'arrange' as const,
         priority: 64,
         label: t`Re-layout this view`,
         note: relayoutNote,
@@ -4151,7 +4151,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(draggable
       ? [{
         id: 'release',
-        group: 'layout' as const,
+        group: 'arrange' as const,
         priority: 50,
         label: releaseLabel,
         note: releaseNote,
@@ -4327,7 +4327,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ? null
     : {
       id: 'focus-hops',
-      group: 'layout',
+      group: 'arrange',
       priority: 0,
       label: t`${title}: ${currentLabel}`,
       caption: focusHopsNote(focused.hops, focused.beyond) ?? undefined,

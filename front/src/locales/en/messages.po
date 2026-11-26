@@ -3150,6 +3150,9 @@ msgstr "Are you sure you want to delete this dependency? This action cannot be u
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange"
+msgstr "Arrange"
+
 msgid "Arrange in columns"
 msgstr "Arrange in columns"
 
@@ -7906,9 +7909,6 @@ msgstr "Later run"
 
 msgid "Latest run {latestAge}"
 msgstr "Latest run {latestAge}"
-
-msgid "Layout"
-msgstr "Layout"
 
 msgid "Leads to"
 msgstr "Leads to"
@@ -15993,6 +15993,9 @@ msgstr "View findings"
 
 msgid "View profile"
 msgstr "View profile"
+
+msgid "Views"
+msgstr "Views"
 
 msgid "Virtual machine"
 msgstr "Virtual machine"

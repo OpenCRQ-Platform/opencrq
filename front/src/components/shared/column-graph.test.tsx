@@ -1220,7 +1220,7 @@ describe('ColumnGraph toolbar', () => {
     renderToolbar({ views: VIEWS });
 
     expect(screen.getAllByRole('toolbar').map((toolbar) => toolbar.getAttribute('aria-label'))).toEqual(['Graph toolbar']);
-    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['View', 'Layout', 'Selection', 'Help']);
+    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['View', 'Views', 'Arrange', 'Selection', 'Help']);
     const list = screen.getByRole('list', { name: 'Graph' });
     expect(list.nextElementSibling?.nextElementSibling?.contains(screen.getByRole('toolbar'))).toBe(true);
   });

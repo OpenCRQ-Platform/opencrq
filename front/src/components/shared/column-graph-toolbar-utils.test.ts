@@ -50,20 +50,20 @@ describe('planToolbarOverflow', () => {
     const toggles = (on: boolean): Array<ToolbarCandidate & { pressed: boolean }> => [
       { ...candidate('zoom-in', 'view', 90), pressed: false },
       { ...candidate('lasso', 'selection', 10), pressed: on },
-      { ...candidate('columns', 'layout', 60), pressed: on },
+      { ...candidate('columns', 'arrange', 60), pressed: on },
     ];
     const room = 2 * 40 + 2 * 20 + 40;
     expect(planToolbarOverflow(toggles(true), room, METRICS)).toEqual(planToolbarOverflow(toggles(false), room, METRICS));
   });
 
   it('keeps a pinned action before more important ones, and even with no room', () => {
-    const candidates = [candidate('zoom-in', 'view', 90), candidate('mode', 'layout', 95, true)];
+    const candidates = [candidate('zoom-in', 'view', 90), candidate('mode', 'views', 95, true)];
     expect([...planToolbarOverflow(candidates, 40 + 20 + 40, METRICS).shown]).toEqual(['mode']);
     expect([...planToolbarOverflow(candidates, 10, METRICS).shown]).toEqual(['mode']);
   });
 
   it('keeps a pinned action of priority zero', () => {
-    const plan = planToolbarOverflow([candidate('mode', 'layout', 0, true)], 100, METRICS);
+    const plan = planToolbarOverflow([candidate('mode', 'views', 0, true)], 100, METRICS);
     expect([...plan.shown]).toEqual(['mode']);
   });
 
@@ -112,7 +112,7 @@ describe('planToolbarOverflow', () => {
 });
 
 describe('planToolbarSearch', () => {
-  const withViews = [candidate('view:a', 'layout', 95, true), candidate('view:b', 'layout', 95, true), ...CANDIDATES];
+  const withViews = [candidate('view:a', 'views', 95, true), candidate('view:b', 'views', 95, true), ...CANDIDATES];
   const viewsWidth = 2 * 40 + 20;
 
   it('is a field while the toolbar is not measured', () => {
@@ -172,7 +172,7 @@ describe('planFocusForm', () => {
   });
 
   it('leaves the depth to the overflow where its button does not fit beside the pinned actions', () => {
-    const pinned = [candidate('view-a', 'layout', 95, true), candidate('view-b', 'layout', 95, true)];
+    const pinned = [candidate('view-a', 'views', 95, true), candidate('view-b', 'views', 95, true)];
     // 2 buttons and 1 divider
     const room = 2 * 40 + 20;
 

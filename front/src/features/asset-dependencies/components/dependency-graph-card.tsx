@@ -533,7 +533,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     ? []
     : [{
       id: 'regroup-all',
-      group: 'layout',
+      group: 'arrange',
       priority: 0,
       label: t`Group the assets again`,
       icon: <FoldVertical className="size-4" aria-hidden />,

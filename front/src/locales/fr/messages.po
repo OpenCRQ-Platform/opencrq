@@ -3150,6 +3150,9 @@ msgstr "Êtes-vous sûr de vouloir supprimer cette dépendance ? Cette action es
 msgid "ARM64"
 msgstr "ARM64"
 
+msgid "Arrange"
+msgstr "Disposition"
+
 msgid "Arrange in columns"
 msgstr "Ranger en colonnes"
 
@@ -7906,9 +7909,6 @@ msgstr "Simulation d'après"
 
 msgid "Latest run {latestAge}"
 msgstr "Dernière simulation {latestAge}"
-
-msgid "Layout"
-msgstr "Disposition"
 
 msgid "Leads to"
 msgstr "Mène à"
@@ -15993,6 +15993,9 @@ msgstr "Voir les findings"
 
 msgid "View profile"
 msgstr "Voir le profil"
+
+msgid "Views"
+msgstr "Vues"
 
 msgid "Virtual machine"
 msgstr "Machine virtuelle"
