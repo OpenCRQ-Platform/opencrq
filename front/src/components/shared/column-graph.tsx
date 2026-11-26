@@ -39,7 +39,7 @@ import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { ARROW_LENGTH, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, fadedAlpha, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendFoldedByPanel, isLegendVisible } from './column-graph-legend-utils';
@@ -130,8 +130,6 @@ const COLLIDE_ALLOWANCE = 34;
 const BOX_MARGIN = 8;
 const COLLIDE_STRENGTH = 0.7;
 const PIN_MARK_RADIUS = 4;
-/** What is left of the ink of a node or link `fadedIds` holds. */
-export const FADED_ALPHA = 0.18;
 /** Between a node's outline and the line touching it, so neither runs under the other's ink. */
 const LINK_GAP = 3;
 /** Screen pixels either side of a curve a click still lands on, for a link whose pill is hidden. */
@@ -535,16 +533,18 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
   /**
    * `curve` is the middle segment of `route` when the layered layout routes the link in several. With a
    * `direction`, the link is one of the two curves of a `mirroredLink` and `curve` runs from its own start.
+   * `pointed` is the link under the pointer, which is drawn wider and at full opacity.
    */
-  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, route?: LinkRoute, direction?: LinkDirection) => void,
+  paintLink: (link: L, curve: Curve, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null, route?: LinkRoute, direction?: LinkDirection, pointed?: boolean) => void,
   /**
    * What a link says along its line, `null` for nothing. Placed and painted by the graph after the nodes:
    * by priority (selected, on a path, pointed at), at the middle, then a third, then two thirds, and left
    * out where it would cover a node, a name or a label already placed unless it has some priority.
    * Called once for each of the two curves of a `mirroredLink`, with the `direction` of the one, and the
-   * node whose card is open, which dims the links it does not touch.
+   * node whose card is open, which dims the links it does not touch. The link under the pointer is
+   * `pointed`: its label is never dimmed away.
    */
-  linkLabel?: (link: L, direction: LinkDirection | undefined, hoveredNodeId: string | null) => ColumnGraphLinkLabel | null,
+  linkLabel?: (link: L, direction: LinkDirection | undefined, hoveredNodeId: string | null, pointed?: boolean) => ColumnGraphLinkLabel | null,
   /** A link standing for two opposite ones, drawn in a straight layout as two mirrored curves, one per direction. */
   mirroredLink?: (link: L) => boolean,
   /** Painted before the links, in graph units: what the drawing stands on, such as rings. */
@@ -555,7 +555,7 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
   isSelectableLink?: (link: L) => boolean,
   /**
    * Nodes and links a filter leaves out that stay in the drawing, so nothing moves when the filter
-   * changes: painted at `FADED_ALPHA` of their ink, and out of reach of the pointer. A painter sets its
+   * changes: painted at `fadedAlpha()` of their ink, and out of reach of the pointer. A painter sets its
    * opacity relative to the one it is handed (`ctx.globalAlpha *= …`), or the fade is lost.
    */
   fadedIds?: ReadonlySet<string>,
@@ -2097,20 +2097,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     ctx.save();
-    ctx.globalAlpha *= FADED_ALPHA;
+    ctx.globalAlpha *= fadedAlpha();
     paint();
     ctx.restore();
   };
   const paintPlacedLink = (placed: PlacedLink<N, L>, ctx: CanvasRenderingContext2D, globalScale: number): void => {
     const route = routeOf(placed);
+    const pointed = placed.id === pointedLinkId;
     for (const { curve, direction } of curvesOf(placed)) {
       paintFadedIf(isFaded(placed.id) || isLinkLeftOut(placed), ctx, () => {
         if (route !== null) {
-          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, route);
+          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, route, undefined, pointed);
         } else if (direction === undefined) {
-          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId);
+          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, undefined, undefined, pointed);
         } else {
-          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, undefined, direction);
+          paintLink(linkOf(placed), curve, ctx, globalScale, hoveredNodeId, undefined, direction, pointed);
         }
       });
     }
@@ -2245,7 +2246,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const touchesHovered = !exporting && hoveredNodeId !== null && (sourceId === hoveredNodeId || targetId === hoveredNodeId);
       const route = routeOf(placed);
       for (const { curve, direction } of curvesOf(placed)) {
-        const label = linkLabel(link, direction, exporting ? null : hoveredNodeId);
+        const label = linkLabel(link, direction, exporting ? null : hoveredNodeId, pointed);
         if (label === null || (!readable && !selected && !pointed)) {
           continue;
         }

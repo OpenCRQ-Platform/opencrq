@@ -25,14 +25,14 @@ import { isLitBeside, neighbourIndex } from '../../../components/shared/column-g
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesOverlap, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
-  ARROW_LENGTH,
   CAPTION_HEIGHT,
+  captionUnit,
   GLYPH_SIZE,
   HALO_ALPHA,
   LABEL_OFFSET,
   LINK_COLOR_PROPERTY,
   LINK_WIDTH,
-  MIN_TEXT_SCALE,
+  linkInk,
   nodeCaptionBox,
   paintArrowHead,
   paintHalo,
@@ -158,9 +158,6 @@ const shapeSignature = (model: PrimaryGraphModel): string => [
 ].join('|');
 
 const isMutual = (edge: GraphLink): boolean => !isRequirementLink(edge) && edge.links.length > 1;
-
-const lineOf = (curve: Curve, edge: GraphLink, direction?: LinkDirection): Curve =>
-  trimCurve(curve, ARROW_LENGTH, isMutual(edge) && direction === undefined ? ARROW_LENGTH : 0);
 
 const nameIn = (model: PrimaryGraphModel, id: string): string =>
   model.nodes.find((node) => node.id === id)?.asset.name ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
@@ -455,7 +452,6 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
    * where it would cover a name already painted or, off the chain and the biggest nodes, a node.
    */
   const paintCaptions = (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<GraphNode, GraphLink>): void => {
-    const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
     const squares = view.nodes.map((node) => ({ x: node.x ?? 0, y: node.y ?? 0, halfWidth: nodeReach(node), halfHeight: nodeReach(node) }));
     const placed: Array<Box> = [];
     const ordered = [...view.nodes].sort((first, second) => captionRank(first, view.hoveredNodeId) - captionRank(second, view.hoveredNodeId));
@@ -463,6 +459,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const x = node.x ?? 0;
       const top = (node.y ?? 0) + nodeReach(node) + 7;
       const selected = node.id === selectedNodeId;
+      const unit = captionUnit(globalScale, selected || node.id === view.hoveredNodeId);
       const caption = isRequirementNode(node)
         ? { name: node.requirement.name, type: node.requirement.interestedParty }
         : { name: node.asset.name, type: assetCaptionType(node, stepOf(node), countOf(node)) };
@@ -500,23 +497,32 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     edge: GraphLink,
     curve: Curve,
     ctx: CanvasRenderingContext2D,
-    _globalScale: number,
+    globalScale: number,
     hoveredNodeId: string | null,
     route?: LinkRoute,
     direction?: LinkDirection,
+    pointed = false,
   ): void => {
     const mutual = isMutual(edge) && direction === undefined;
-    const line = lineOf(curve, edge, direction);
     const strength = isRequirementLink(edge) ? null : edgeStrength(edge);
+    const selectedLink = selectedEdge?.id === edge.id;
+    const touchesLit = [selectedNodeId, hoveredNodeId].some((id) => id !== null && (edge.source === id || edge.target === id));
+    const ink = linkInk(
+      { width: selectedLink ? SELECTED_LINK_WIDTH : LINK_WIDTH, alpha: edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]) },
+      globalScale,
+      { emphasised: selectedLink || touchesLit, pointed },
+    );
+    const headLength = ink.arrow?.length ?? 0;
+    const line = trimCurve(curve, headLength, mutual ? headLength : 0);
     ctx.save();
-    ctx.globalAlpha *= edgeAlpha(edge, hoveredNodeId) * (strength === null ? 1 : STRENGTH_INK_ALPHA[strength]);
+    ctx.globalAlpha *= ink.alpha;
     if (strength === null) {
       ctx.strokeStyle = palette.requirement;
     } else {
       ctx.strokeStyle = strength === 'unknown' ? palette.unknown : palette.edge;
     }
     ctx.fillStyle = ctx.strokeStyle;
-    ctx.lineWidth = selectedEdge?.id === edge.id ? SELECTED_LINK_WIDTH : LINK_WIDTH;
+    ctx.lineWidth = ink.width;
     if (strength === 'unknown' || route?.closesLoop === true) {
       ctx.setLineDash([5, 4]);
     }
@@ -528,13 +534,15 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       ctx.moveTo(line.start.x, line.start.y);
       ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
     } else {
-      traceRoute(ctx, segments, ARROW_LENGTH, mutual ? ARROW_LENGTH : 0);
+      traceRoute(ctx, segments, headLength, mutual ? headLength : 0);
     }
     ctx.stroke();
     ctx.setLineDash([]);
-    paintArrowHead(ctx, first.start, startTangent(first));
-    if (mutual) {
-      paintArrowHead(ctx, last.end, endTangent(last));
+    if (ink.arrow !== null) {
+      paintArrowHead(ctx, first.start, startTangent(first), ink.arrow);
+      if (mutual) {
+        paintArrowHead(ctx, last.end, endTangent(last), ink.arrow);
+      }
     }
     ctx.restore();
   };
@@ -551,8 +559,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     return [...new Set(ofDirection.map((link) => link.dependencyResourceTypeName ?? t`depends on`))].join(', ');
   };
 
-  const linkLabel = (edge: GraphLink, direction: LinkDirection | undefined, hoveredNodeId: string | null): ColumnGraphLinkLabel | null => {
-    if (edgeAlpha(edge, hoveredNodeId) < 1) {
+  const linkLabel = (edge: GraphLink, direction: LinkDirection | undefined, hoveredNodeId: string | null, pointed = false): ColumnGraphLinkLabel | null => {
+    if (!pointed && edgeAlpha(edge, hoveredNodeId) < 1) {
       return null;
     }
     const text = linkText(edge, direction);

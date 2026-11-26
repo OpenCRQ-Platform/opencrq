@@ -14,6 +14,7 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { compareText } from '@app/utils/text-fold';
 import { ASSET_CRITICALITY_VALUES, postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
+import { fadedAlpha } from '../../components/shared/column-graph-paint';
 import { assetNameText } from '../../utils/asset-name-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -190,11 +191,8 @@ export const criticalityRingProperty = (criticality: AssetCriticality): string =
 /** Which side of the selected asset something sits on: what it depends on, or what depends on it. */
 export type DependencyDirection = 'provider' | 'dependent';
 
-/** An unreached node keeps enough ink to stay legible as context. */
-const UNREACHED_ALPHA = 0.14;
-
 /** Everything the selection reaches reads at full strength, however far from it. */
-export const ringAlpha = (ring: number | undefined): number => (ring === undefined ? UNREACHED_ALPHA : 1);
+export const ringAlpha = (ring: number | undefined): number => (ring === undefined ? fadedAlpha() : 1);
 
 /** The synthetic node every internet-facing asset is drawn as depending on. Not an asset id. */
 export const INTERNET_NODE_ID = 'internet-exposure';

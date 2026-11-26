@@ -25,13 +25,14 @@ import type { AssetRelationDirection } from '../../supporting-assets/asset-relat
 import { postureSeverityBand } from '@app/module/client';
 import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import { useTheme } from '../../../providers/theme-provider';
-import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, FADED_ALPHA } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { assetGraphSelectionLabels } from '../graph-selection-labels';
 import { boxesOverlap, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
-  ARROW_LENGTH,
+  captionUnit,
+  fadedAlpha,
   GLYPH_SIZE,
   HALO_ALPHA,
   HALO_GAP,
@@ -40,8 +41,8 @@ import {
   LINK_COLOR_PROPERTY,
   LINK_INK_ALPHA,
   LINK_WIDTH,
+  linkInk,
   MARKED_HALO_ALPHA,
-  MIN_TEXT_SCALE,
   NODE_RADIUS,
   nodeCaptionBox,
   paintArrowHead,
@@ -389,10 +390,6 @@ const captionBoxFromTop = (name: string, type: string): Box | null => {
   captionBoxes.set(key, box);
   return box;
 };
-
-/** What is stroked: the curve short of each end that carries a head. */
-const lineOf = (curve: Curve, edge: DrawnEdge, direction?: LinkDirection): Curve =>
-  trimCurve(curve, ARROW_LENGTH, isMutualEdge(edge) && direction === undefined ? ARROW_LENGTH : 0);
 
 const roleLabel = (roles: Array<SupportToPrimaryLinkRole> | null): string | null => {
   if (roles === null || roles.length === 0) {
@@ -790,30 +787,39 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     edge: DrawnEdge,
     curve: Curve,
     ctx: CanvasRenderingContext2D,
-    _globalScale: number,
+    globalScale: number,
     hoveredNodeId: string | null,
     route?: LinkRoute,
     direction?: LinkDirection,
+    pointed = false,
   ): void => {
     const mutual = isMutualEdge(edge) && direction === undefined;
     const hovering = focus === null && hoveredNodeId !== null;
     const hoverRing = touches(edge, hoveredNodeId) ? 1 : undefined;
     const ring = focus === null ? (hovering ? hoverRing : undefined) : edgeRing(focus, edge);
     const headed = isDirectedEdge(edge, grammar ?? 'dependencies');
-    const line = headed ? lineOf(curve, edge, direction) : curve;
     const undeclared = edge.kind === 'internet_exposure';
     const betweenPrimaryAssets = edge.kind === 'primary_dependency';
     const unknownStrength = betweenPrimaryAssets && isUnknownStrengthEdge(edge);
 
+    const selectedLink = selectedEdge?.id === edge.id;
+    let baseWidth = SELECTED_LINK_WIDTH;
+    if (!selectedLink) {
+      baseWidth = (ring === undefined ? LINK_WIDTH : FOCUSED_LINK_WIDTH) * (betweenPrimaryAssets ? PRIMARY_LINK_WIDTH_FACTOR : 1);
+    }
+    const ink = linkInk(
+      { width: baseWidth, alpha: (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA) },
+      globalScale,
+      { emphasised: selectedLink || ring !== undefined, pointed },
+    );
+    const headLength = ink.arrow?.length ?? 0;
+    const line = headed ? trimCurve(curve, headLength, mutual ? headLength : 0) : curve;
+
     ctx.save();
-    ctx.globalAlpha *= (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA);
+    ctx.globalAlpha *= ink.alpha;
     ctx.strokeStyle = undeclared ? palette.glyph : unknownStrength ? palette.unknownStrength : betweenPrimaryAssets ? palette.primaryEdge : palette.edge;
     ctx.fillStyle = ctx.strokeStyle;
-    if (selectedEdge?.id === edge.id) {
-      ctx.lineWidth = SELECTED_LINK_WIDTH;
-    } else {
-      ctx.lineWidth = (ring === undefined ? LINK_WIDTH : FOCUSED_LINK_WIDTH) * (betweenPrimaryAssets ? PRIMARY_LINK_WIDTH_FACTOR : 1);
-    }
+    ctx.lineWidth = ink.width;
     if (undeclared || unknownStrength || route?.closesLoop === true) {
       ctx.setLineDash([5, 4]);
     }
@@ -825,15 +831,15 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.moveTo(line.start.x, line.start.y);
       ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
     } else {
-      traceRoute(ctx, segments, headed ? ARROW_LENGTH : 0, headed && mutual ? ARROW_LENGTH : 0);
+      traceRoute(ctx, segments, headed ? headLength : 0, headed && mutual ? headLength : 0);
     }
     ctx.stroke();
     ctx.setLineDash([]);
-    if (headed) {
-      paintArrowHead(ctx, first.start, startTangent(first));
+    if (ink.arrow !== null && headed) {
+      paintArrowHead(ctx, first.start, startTangent(first), ink.arrow);
     }
-    if (mutual) {
-      paintArrowHead(ctx, last.end, endTangent(last));
+    if (ink.arrow !== null && mutual) {
+      paintArrowHead(ctx, last.end, endTangent(last), ink.arrow);
     }
     ctx.restore();
   };
@@ -847,7 +853,6 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     globalScale: number,
     view: ColumnGraphView<DependencyGraphNode, DrawnEdge>,
   ): Array<ColumnGraphLinkTarget> => {
-    const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
     const isPinned = (node: DependencyGraphNode): boolean => node.id === selectedId || node.id === markedNodeId || node.id === view.hoveredNodeId;
     const rank = (node: DependencyGraphNode): number => {
       if (isPinned(node)) {
@@ -862,6 +867,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const placed: Array<Box> = [];
     for (const node of [...view.nodes].sort((first, second) => rank(first) - rank(second))) {
       const pinned = isPinned(node);
+      const unit = captionUnit(globalScale, node.id === selectedId || node.id === view.hoveredNodeId);
       const detail: LabelDetail = node.id === view.hoveredNodeId ? { names: true, types: true } : view.labels;
       if (!hasCaption(node, view.hoveredNodeId) || (!detail.names && !pinned)) {
         continue;
@@ -879,7 +885,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.save();
       ctx.globalAlpha *= inkAlpha(node, view.hoveredNodeId);
       if (view.isFaded(node.id)) {
-        ctx.globalAlpha *= FADED_ALPHA;
+        ctx.globalAlpha *= fadedAlpha();
       }
       paintName(node, ctx, unit, detail);
       ctx.restore();
@@ -888,9 +894,9 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   };
 
   /** A link the selection or the hovered node dims says nothing, which keeps its label from competing with the lit ones. */
-  const linkLabel = (edge: DrawnEdge, direction: LinkDirection | undefined, hoveredNodeId: string | null): ColumnGraphLinkLabel | null => {
+  const linkLabel = (edge: DrawnEdge, direction: LinkDirection | undefined, hoveredNodeId: string | null, pointed = false): ColumnGraphLinkLabel | null => {
     const ring = focus === null ? undefined : edgeRing(focus, edge);
-    if (focus === null ? hoveredNodeId !== null && !touches(edge, hoveredNodeId) : ring === undefined) {
+    if (!pointed && (focus === null ? hoveredNodeId !== null && !touches(edge, hoveredNodeId) : ring === undefined)) {
       return null;
     }
     const text = linkText(direction === 'backward' ? edge.links[1] : edge.links[0], nodesById);

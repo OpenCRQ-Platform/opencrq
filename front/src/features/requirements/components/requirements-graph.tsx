@@ -16,14 +16,14 @@ import { isLitBeside, neighbourIndex } from '../../../components/shared/column-g
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
-  ARROW_LENGTH,
   CAPTION_HEIGHT,
+  captionUnit,
   GLYPH_SIZE,
   HALO_ALPHA,
   LABEL_OFFSET,
   LINK_INK_ALPHA,
   LINK_WIDTH,
-  MIN_TEXT_SCALE,
+  linkInk,
   paintArrowHead,
   paintGlyphPrimitives,
   paintHalo,
@@ -306,7 +306,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     }
 
     if (selected || hoveredNodeId === node.id || globalScale >= NAME_MIN_SCALE) {
-      const unit = Math.max(1, MIN_TEXT_SCALE / globalScale);
+      const unit = captionUnit(globalScale, selected || hoveredNodeId === node.id);
       const typeTop = paintNodeCaption(ctx, x, y + reach + (isBroken(node) ? BROKEN_RING_GAP + 7 : 7), unit, {
         name: nodeName(node),
         weight: selected ? '600' : '500',
@@ -331,24 +331,41 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     ctx.restore();
   };
 
-  const paintLink = (edge: RequirementsGraphEdge, curve: Curve, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
-    const line = trimCurve(curve, ARROW_LENGTH, 0);
+  const paintLink = (
+    edge: RequirementsGraphEdge,
+    curve: Curve,
+    ctx: CanvasRenderingContext2D,
+    globalScale: number,
+    hoveredNodeId: string | null,
+    _route?: unknown,
+    _direction?: unknown,
+    pointed = false,
+  ): void => {
     const focused = focus?.edgeIds.has(edge.id) === true;
+    const touchesHovered = hoveredNodeId !== null && (edge.source === hoveredNodeId || edge.target === hoveredNodeId);
+    const ink = linkInk(
+      { width: focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH, alpha: edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA },
+      globalScale,
+      { emphasised: focused || touchesHovered, pointed },
+    );
+    const line = trimCurve(curve, ink.arrow?.length ?? 0, 0);
     ctx.save();
-    ctx.globalAlpha *= edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA;
+    ctx.globalAlpha *= ink.alpha;
     ctx.strokeStyle = palette.requirement;
     ctx.fillStyle = palette.requirement;
-    ctx.lineWidth = focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH;
+    ctx.lineWidth = ink.width;
     ctx.beginPath();
     ctx.moveTo(line.start.x, line.start.y);
     ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
     ctx.stroke();
-    paintArrowHead(ctx, curve.start, startTangent(curve));
+    if (ink.arrow !== null) {
+      paintArrowHead(ctx, curve.start, startTangent(curve), ink.arrow);
+    }
     ctx.restore();
   };
 
-  const linkLabel = (edge: RequirementsGraphEdge, _direction: unknown, hoveredNodeId: string | null): ColumnGraphLinkLabel | null => {
-    if (edgeAlpha(edge, hoveredNodeId) < 1) {
+  const linkLabel = (edge: RequirementsGraphEdge, _direction: unknown, hoveredNodeId: string | null, pointed = false): ColumnGraphLinkLabel | null => {
+    if (!pointed && edgeAlpha(edge, hoveredNodeId) < 1) {
       return null;
     }
     const source = model.nodes.find((node) => node.id === edge.source);

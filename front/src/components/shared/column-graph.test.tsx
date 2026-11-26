@@ -360,11 +360,11 @@ describe('ColumnGraph', () => {
 
       fireEvent.pointerMove(container, pointAt(middle));
       paint();
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null, undefined, undefined, false);
       wait(300);
       paint();
 
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle', undefined, undefined, false);
     });
 
     it('hands the node the keyboard is on to the painters as hovered, until the keyboard leaves the list', () => {
@@ -378,11 +378,11 @@ describe('ColumnGraph', () => {
 
       act(() => screen.getByRole('button', { name: 'middle' }).focus());
       paint();
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle');
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, 'middle', undefined, undefined, false);
 
       act(() => screen.getByRole('button', { name: 'middle' }).blur());
       paint();
-      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null);
+      expect(paintLink).toHaveBeenLastCalledWith(LINKS[0], expect.anything(), {}, 1, null, undefined, undefined, false);
     });
   });
 
