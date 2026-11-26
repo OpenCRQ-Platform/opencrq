@@ -291,6 +291,45 @@ describe('Requirements', () => {
       expect(fromScope).toHaveLength(2);
     });
 
+    describe('getScenarioGraphInScope', () => {
+      it('should give each scenario of the scope its outcome, reached criteria, targets and broken requirements', async () => {
+        const portalId = await createAsset('Customer portal', [BusinessValueCategory_ServicesUnderCommitments]);
+        const hostingId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+        const availability = await createRequirement({ name: 'Availability', businessValueCategoryIds: [seeded(BusinessValueCategory_ServicesUnderCommitments)] });
+        await createRequirement({ name: 'Confidentiality only', protectsAvailability: false, protectsConfidentiality: true, primaryAssetIds: [hostingId] });
+        const disruption = await createScenario(AttackOutcome_ServiceDisruption, [portalId, hostingId]);
+        const espionage = await createScenario(AttackOutcome_Espionage, [hostingId]);
+
+        const graph = await services.withOrigin(adminOrigin).requirements.getScenarioGraphInScope(organizationId);
+
+        expect(graph.map((scenario) => scenario.id).toSorted()).toEqual([disruption, espionage].toSorted());
+        const byId = new Map(graph.map((scenario) => [scenario.id, scenario]));
+        expect(byId.get(disruption)).toMatchObject({
+          attackOutcome: { id: seeded(AttackOutcome_ServiceDisruption) },
+          reachedCriteria: ['availability'],
+          brokenRequirementIds: [availability],
+          annualLoss: null,
+        });
+        expect(byId.get(disruption)?.primaryAssetIds.toSorted()).toEqual([portalId, hostingId].toSorted());
+        expect(byId.get(espionage)).toMatchObject({
+          reachedCriteria: ['confidentiality'],
+          primaryAssetIds: [hostingId],
+          annualLoss: null,
+        });
+        expect(byId.get(espionage)?.brokenRequirementIds).toHaveLength(1);
+        expect(byId.get(espionage)?.brokenRequirementIds).not.toContain(availability);
+      });
+
+      it('should leave out the scenarios of another scope', async () => {
+        const otherScopeId = uuidv7();
+        await services.withOrigin(adminOrigin).organizations.createOrganizations([{ id: otherScopeId, name: 'Other scope' }]);
+        const portalId = await createAsset('Customer portal', [BusinessValueCategory_ServicesUnderCommitments]);
+        await createScenario(AttackOutcome_ServiceDisruption, [portalId]);
+
+        expect(await services.withOrigin(adminOrigin).requirements.getScenarioGraphInScope(otherScopeId)).toEqual([]);
+      });
+    });
+
     it('should propose the union of the matrix drivers and the broken requirements drivers, each once with its origin', async () => {
       const assetId = await createAsset('Customer portal', [BusinessValueCategory_ServicesUnderCommitments]);
       const scenarioId = await createScenario(AttackOutcome_ServiceDisruption, [assetId]);
