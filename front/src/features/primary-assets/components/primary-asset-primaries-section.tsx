@@ -11,7 +11,7 @@ import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/prima
 import { PrimaryToPrimaryLinksCard } from '../../asset-dependencies/components/primary-to-primary-links-card';
 import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
-import { linkedPrimaryAssetIds, touchesAsset } from '../primary-asset-page-utils';
+import { chainDistances, stepsAwayFrom } from '../primary-asset-page-utils';
 import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
 interface PrimaryAssetPrimariesSectionProps {
@@ -24,7 +24,7 @@ interface PrimaryAssetPrimariesSectionProps {
   onShowBlastRadius: (assetIds: Array<string>, reach: FocusHops) => void,
 }
 
-/** The primary assets the asset depends on and those depending on it, one link away. */
+/** The primary assets the asset depends on and those depending on it: one link away, further as the reader deepens the focus. */
 export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimariesSectionProps> = ({
   primaryAssetId,
   organizationId,
@@ -37,6 +37,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
   const [hiddenStrengths, setHiddenStrengths] = useState<Array<PrimaryToPrimaryLinkStrength>>([]);
   const [resourceType, setResourceType] = useState(ANY_RESOURCE_TYPE);
   const [hops, setHops] = useState<FocusHops>(1);
+  const distances = chainDistances(chain.links, primaryAssetId);
 
   return (
     <PrimaryAssetSection
@@ -50,11 +51,12 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
         <SectionGraphGrowth>
           {(growth) => (
             <PrimaryAssetGraphCard
+              instanceKey="primary-asset-page:primaries"
               extraHeight={growth}
               organizationId={organizationId}
               assets={chain.assets}
-              keptIds={linkedPrimaryAssetIds(chain.links, primaryAssetId)}
-              keepsLink={touchesAsset(primaryAssetId)}
+              keptIds={new Set(distances.keys())}
+              keepsLink={stepsAwayFrom(distances)}
               keepsViewInAddress={false}
               hiddenStrengths={hiddenStrengths}
               onHiddenStrengthsChange={setHiddenStrengths}

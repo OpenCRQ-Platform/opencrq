@@ -96,6 +96,11 @@ interface PrimaryAssetGraphCardProps {
   keepsViewInAddress?: boolean,
   /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
   extraHeight?: number,
+  /**
+   * Names this card among the others of its page, so that its display choices, its view and its
+   * hidden nodes are its own: required where the page holds several graphs.
+   */
+  instanceKey?: string,
 }
 
 export const chipClassName = (shown: boolean): string => cn(
@@ -148,6 +153,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   onClearFilters,
   keepsViewInAddress: givenKeepsViewInAddress,
   extraHeight,
+  instanceKey,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const trpc = useTRPC();
@@ -328,7 +334,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
   const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = withPreviousView({ views: views ?? dependencyGraphViews(layout, switchView) }, graphView.toolbarAction);
   const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
-  const { shown: threshold } = useBlastThreshold();
+  const { shown: threshold } = useBlastThreshold({ inAddress: keepsViewInAddress });
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
 
@@ -590,6 +596,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           onSelect={setSelection}
           fitSignal={fitSignal}
           arrangement={arrangement}
+          instanceKey={instanceKey}
           isFullScreen={isFullScreen}
           onToggleFullScreen={() => {
             setIsFullScreen((current) => !current);
@@ -710,6 +717,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         onLeave={graphView.leave}
         previousViewLabel={previousViewLabel}
         toolbar={toolbar}
+        keepsViewInAddress={keepsViewInAddress}
+        instanceKey={instanceKey}
       />
     );
   }

@@ -146,6 +146,7 @@ export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionP
       )}
       {view === 'graph' && rows.length > 0 && (
         <PrimaryAssetGraphCard
+          instanceKey="requirement-page:stake"
           organizationId={organizationId}
           assets={chain.assets}
           keptIds={keptIds}

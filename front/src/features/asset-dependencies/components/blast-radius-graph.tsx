@@ -171,6 +171,8 @@ interface BlastRadiusGraphProps {
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
+  /** Names this graph among the others of its page, see `ColumnGraph`. */
+  instanceKey?: string,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   height?: number,
@@ -223,6 +225,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   onSelectLink,
   fitSignal,
   arrangement,
+  instanceKey,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -868,6 +871,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       }}
       fitSignal={fitSignal}
       arrangement={arrangement}
+      instanceKey={instanceKey}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}

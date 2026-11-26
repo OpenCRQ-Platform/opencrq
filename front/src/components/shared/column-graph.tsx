@@ -2,7 +2,7 @@ import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger,
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, UnfoldHorizontal, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -37,7 +37,7 @@ import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from '
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHopsTitle } from './column-graph-focus-hops';
-import { DEFAULT_FOCUS_HOPS, focusReach, sameCentreIds } from './column-graph-focus-hops-utils';
+import { DEFAULT_FOCUS_HOPS, focusReach, hiddenNeighbours, sameCentreIds } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
@@ -256,7 +256,7 @@ const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
 /** How long after the shortcuts dialog closes its scroll lock may still be giving the page its scrollbar back. */
 const DIALOG_SETTLE_MS = 400;
 
-type GenericAction = 'pin' | 'copy-name' | 'show-link' | 'release' | 'reset-arrangement' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
+type GenericAction = 'pin' | 'copy-name' | 'expand-neighbours' | 'show-link' | 'release' | 'reset-arrangement' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
   | `selection:${string}`;
 
@@ -292,6 +292,8 @@ interface OpenMenu {
 interface FocusState<G> {
   centreIds: ReadonlyArray<string>,
   hops: FocusHops,
+  /** Nodes beyond the depth the reader added by expanding a node drawn, kept until the depth changes. */
+  extraIds: ReadonlySet<string>,
   beyond: number,
   /** The nodes and links within the depth, the very objects of the whole drawing: the simulation moves them. */
   shown: G,
@@ -347,6 +349,11 @@ const LOOP_HINT_MAX_WIDTH = 280;
 /** Graph units a node is taken to reach under its centre, its name included, when its caller measures no box. */
 const CAPTION_REACH = 40;
 const NO_NODES: ReadonlyArray<never> = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+
+const expandNeighboursLabel = (count: number): string => (count === 0
+  ? t`Expand its neighbours`
+  : plural(count, { one: 'Expand its # neighbour beyond the depth', other: 'Expand its # neighbours beyond the depth' }));
 /** Graph units an exported image keeps beside a node whose caller measures no box, for a name a painter writes beside it. */
 const EXPORT_SIDE_NAME_WIDTH = 220;
 /** Graph units between a node and the first of the nodes born next to it, each next one a little further round. */
@@ -679,6 +686,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * mounted again with the same key opens on it instead of fitting the drawing.
    */
   viewKey?: string,
+  /**
+   * Names this graph among the others of its page: its display choices (the legend and its folded
+   * sections, the columns), its view and hidden nodes in this browser and what `keepsStateAs` keeps
+   * for a return are its own. Left out, the display choices follow the reader from one graph to the next.
+   */
+  instanceKey?: string,
   /** Bumped by the caller; every new value refits the view to the whole drawing. */
   fitSignal: number,
   /** Read in a free or layered layout only. */
@@ -1003,6 +1016,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   framedNodeIds,
   rightInset: givenRightInset,
   viewKey: givenViewKey,
+  instanceKey,
   fitSignal,
   arrangement,
   isFullScreen,
@@ -1018,7 +1032,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onFocusBlastRadius,
   focusHops,
   focusOn,
-  keepsStateAs,
+  keepsStateAs: givenKeepsStateAs,
   selection,
   linkDrawing,
   holdPlacesSignal,
@@ -1026,9 +1040,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   showsLoops: givenShowsLoops,
 }: ColumnGraphProps<N, L, V>): ReactElement => {
   const { emptyState, failure, refreshing } = status ?? {};
+  const keepsStateAs = instanceKey === undefined || givenKeepsStateAs === undefined ? givenKeepsStateAs : `${instanceKey}:${givenKeepsStateAs}`;
   const showsLoops = givenShowsLoops !== false;
-  const viewKey = givenViewKey ?? arrangement?.key;
-  const hiddenKey = selection === undefined ? undefined : (viewKey ?? `${window.location.pathname}:${accessibleLabel}`);
+  const sharedViewKey = givenViewKey ?? arrangement?.key;
+  const viewKey = instanceKey === undefined || sharedViewKey === undefined ? sharedViewKey : `${instanceKey}:${sharedViewKey}`;
+  const pageKey = instanceKey === undefined ? `${window.location.pathname}:${accessibleLabel}` : `${window.location.pathname}:${instanceKey}:${accessibleLabel}`;
+  const hiddenKey = selection === undefined ? undefined : (viewKey ?? pageKey);
   const [hidden, setHidden] = useState(() => ({ key: hiddenKey, ids: readHiddenIds(hiddenKey) }));
   const ownHiddenIds = hidden.key === hiddenKey ? hidden.ids : readHiddenIds(hiddenKey);
   if (hidden.key !== hiddenKey) {
@@ -1053,7 +1070,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const rightInset = typeof givenRightInset === 'function' ? givenRightInset(size.width) : givenRightInset;
-  const { stored: storedLegendVisible, setStored: storeLegendVisible, folded: foldedLegendSections, toggleFolded: toggleLegendSection } = useStoredLegend();
+  const { stored: storedLegendVisible, setStored: storeLegendVisible, folded: foldedLegendSections, toggleFolded: toggleLegendSection } = useStoredLegend(instanceKey);
   const legendContent = toolbar?.legend;
   const hasLegend = legendContent !== undefined && legendContent.sections.some((section) => section.rows.length > 0);
   /** What an open side panel covers of the canvas, its margin included, read after each render since the panel is the page's. */
@@ -1176,7 +1193,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const isLayered = layout === 'layered';
   const draggable = isFree || isLayered;
   const hasRings = nodes.some((node) => node.ringRadius !== undefined);
-  const storedInColumns = useGraphInColumns();
+  const storedInColumns = useGraphInColumns(instanceKey);
   const inColumns = isFree && !hasRings && storedInColumns;
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
@@ -1342,9 +1359,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const [focus, setFocus] = useState<FocusState<typeof graphData> | null>(null);
   const focused = focus !== null && focus.data === graphData && focus.layoutName === layout && focus.inColumns === inColumns ? focus : null;
   /** The centres of a focus a new drawing ended, until it starts again on them: the legend keeps sparing them meanwhile. */
-  const [staleFocus, setStaleFocus] = useState<{ centreIds: ReadonlyArray<string>, hops: FocusHops } | null>(null);
+  const [staleFocus, setStaleFocus] = useState<{ centreIds: ReadonlyArray<string>, hops: FocusHops, extraIds: ReadonlySet<string> } | null>(null);
   if (focus !== null && focused === null && focus.data !== graphData && focus.layoutName === layout && focus.inColumns === inColumns && staleFocus === null) {
-    setStaleFocus({ centreIds: focus.centreIds, hops: focus.hops });
+    setStaleFocus({ centreIds: focus.centreIds, hops: focus.hops, extraIds: focus.extraIds });
   }
   if (staleFocus !== null && (focused !== null || !staleFocus.centreIds.some((id) => graphData.nodes.some((node) => node.id === id)))) {
     setStaleFocus(null);
@@ -1993,10 +2010,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * pins every node there: the saved arrangement is neither read nor written, and what was drawn
    * before is remembered for `leaveFocus`. Asking again moves the centres without forgetting it.
    */
-  const startFocus = (ids: ReadonlyArray<string>, depth: FocusHops = hops): boolean => {
+  const startFocus = (ids: ReadonlyArray<string>, depth: FocusHops = hops, givenExtraIds: ReadonlySet<string> = NO_IDS): boolean => {
     const everyNode = graphData.nodes;
     const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
-    const { within, beyond } = focusReach(everyNode.map((node) => node.id), linkEnds, ids, depth, focusHops?.passesThrough);
+    const reach = focusReach(everyNode.map((node) => node.id), linkEnds, ids, depth, focusHops?.passesThrough);
+    const extraIds = new Set(everyNode.filter((node) => givenExtraIds.has(node.id) && !reach.within.has(node.id)).map((node) => node.id));
+    const within = extraIds.size === 0 ? reach.within : new Set([...reach.within, ...extraIds]);
+    const beyond = reach.beyond - extraIds.size;
     const drawn = everyNode.filter((node) => within.has(node.id));
     const boxes = new Map(drawn.filter((node) => ids.includes(node.id)).map((node): [string, SourceBox] => {
       const box = nodeBox?.(node);
@@ -2037,6 +2057,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     setFocus({
       centreIds: laid.centreIds,
       hops: depth,
+      extraIds,
       beyond,
       shown: { ...graphData, nodes: drawn, links: graphData.links.filter((placed) => within.has(linkEndId(placed.source)) && within.has(linkEndId(placed.target))) },
       layout: laid,
@@ -2149,7 +2170,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const drawnCentres = staleFocus.centreIds.filter((id) => graphData.nodes.some((node) => node.id === id));
     if (drawnCentres.length > 0) {
-      startFocusRef.current(drawnCentres, staleFocus.hops);
+      startFocusRef.current(drawnCentres, staleFocus.hops, staleFocus.extraIds);
     }
   }, [staleFocus, focused, isRevealed, graphData]);
 
@@ -3835,6 +3856,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const menuTarget = openMenu?.target;
   const menuNode = menuTarget?.kind === 'node' ? drawnData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
+  /** What expanding the menu's node would add to the focus: its neighbours the depth leaves out. */
+  const menuNodeNeighbours = focused === null || menuNode === undefined
+    ? []
+    : hiddenNeighbours(
+      graphData.links.map((placed) => ({ source: linkEndId(placed.source), target: linkEndId(placed.target) })),
+      menuNode.id,
+      new Set(focused.shown.nodes.map((node) => node.id)),
+      focusHops?.passesThrough,
+    );
   const nodeMenuShown = menuNode === undefined || nodeMenu === undefined ? null : nodeMenu(menuNode);
   const menuLink = menuTarget?.kind === 'link' ? currentLinks.get(menuTarget.linkId) : undefined;
   /** A node inside a wider selection acts for the whole of it. */
@@ -3904,6 +3934,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           ...(menuNodeInPicked
             ? []
             : [{ id: 'focus', run: 'focus' as const, label: t`Bring to the centre`, icon: <Focus className="size-4" /> }]),
+          ...(focused === null
+            ? []
+            : [{
+              id: 'expand-neighbours',
+              run: 'expand-neighbours' as const,
+              label: expandNeighboursLabel(menuNodeNeighbours.length),
+              icon: <UnfoldHorizontal className="size-4" />,
+              disabledReason: menuNodeNeighbours.length === 0 ? t`Every neighbour is drawn` : undefined,
+            }]),
           ...(draggable && focused === null
             ? [{
               id: 'pin',
@@ -3997,6 +4036,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       togglePin(menuTarget.nodeId, menuTarget.pinned);
     } else if (action === 'copy-name') {
       copyName(nodeMenuShown?.name ?? '');
+    } else if (action === 'expand-neighbours' && focused !== null && menuNodeNeighbours.length > 0) {
+      startFocus(focused.centreIds, focused.hops, new Set([...focused.extraIds, ...menuNodeNeighbours]));
     } else if (action === 'show-link' && menuLink !== undefined) {
       onLinkClick?.(menuLink);
     } else if (action === 'release') {
@@ -4164,7 +4205,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         label: t`Arrange in columns`,
         icon: <Columns3 className="size-4" aria-hidden />,
         pressed: storedInColumns,
-        onSelect: () => setGraphInColumns(!storedInColumns),
+        onSelect: () => setGraphInColumns(!storedInColumns, instanceKey),
       }]
       : []),
     ...(focused === null || onFocusBlastRadius === undefined

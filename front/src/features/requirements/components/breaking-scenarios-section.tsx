@@ -133,6 +133,7 @@ export const BreakingScenariosSection: FunctionComponent<BreakingScenariosSectio
       )}
       {view === 'graph' && (
         <ChainGraphCard
+          instanceKey="requirement-page:scenarios"
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={arrowsLegend}

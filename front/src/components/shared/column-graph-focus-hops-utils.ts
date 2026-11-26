@@ -90,3 +90,36 @@ export const focusReach = (
   const within = new Set(distance.keys());
   return { within, beyond: present.size - within.size };
 };
+
+/**
+ * The nodes one link from `nodeId` that `shown` leaves out, the links read both ways: what expanding
+ * that node alone adds to a focus. A node `passesThrough` is a stop on the way, so what hangs from it
+ * is added with it.
+ */
+export const hiddenNeighbours = (
+  links: ReadonlyArray<{ source: string, target: string }>,
+  nodeId: string,
+  shown: ReadonlySet<string>,
+  passesThrough: (nodeId: string) => boolean = () => false,
+): Array<string> => {
+  const neighboursOf = new Map<string, Array<string>>();
+  for (const { source, target } of links) {
+    if (source !== target) {
+      neighboursOf.set(source, [...(neighboursOf.get(source) ?? []), target]);
+      neighboursOf.set(target, [...(neighboursOf.get(target) ?? []), source]);
+    }
+  }
+  const reached = new Set<string>();
+  const queue = [nodeId];
+  for (const id of queue) {
+    for (const next of neighboursOf.get(id) ?? []) {
+      if (next !== nodeId && !reached.has(next)) {
+        reached.add(next);
+        if (passesThrough(next)) {
+          queue.push(next);
+        }
+      }
+    }
+  }
+  return [...reached].filter((id) => !shown.has(id));
+};

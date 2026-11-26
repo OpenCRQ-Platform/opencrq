@@ -728,6 +728,9 @@ msgstr "{count, plural, one {Contrôles qui ont progressé · # retenu} other {C
 msgid "{count, plural, one {Derived: {criterion} of {origin} and # other primary asset.} other {Derived: {criterion} of {origin} and # other primary assets.}}"
 msgstr "{count, plural, one {Dérivée : {criterion} de {origin} et # autre actif primaire.} other {Dérivée : {criterion} de {origin} et # autres actifs primaires.}}"
 
+msgid "{count, plural, one {Expand its # neighbour beyond the depth} other {Expand its # neighbours beyond the depth}}"
+msgstr "{count, plural, one {Déplier son # voisin au-delà de la profondeur} other {Déplier ses # voisins au-delà de la profondeur}}"
+
 msgid "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgstr "{count, plural, one {Alimente # contrôle} other {Alimente # contrôles}}"
 
@@ -6405,6 +6408,9 @@ msgstr "Déplier {name}"
 
 msgid "Expand all"
 msgstr "Tout déplier"
+
+msgid "Expand its neighbours"
+msgstr "Déplier ses voisins"
 
 msgid "Expand section"
 msgstr "Déplier la section"

@@ -115,6 +115,7 @@ export const RequirementTargetsSection: FunctionComponent<RequirementTargetsSect
       )}
       {view === 'graph' && (
         <ChainGraphCard
+          instanceKey="requirement-page:targets"
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow an outage from the primary assets it covers, through the business resources they carry, to the requirement.`}

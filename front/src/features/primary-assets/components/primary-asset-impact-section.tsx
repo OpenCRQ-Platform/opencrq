@@ -34,6 +34,7 @@ export const PrimaryAssetImpactSection: FunctionComponent<PrimaryAssetImpactSect
       <SectionGraphGrowth>
         {(growth) => (
           <BlastRadiusCard
+            instanceKey="primary-asset-page:impact"
             extraHeight={growth}
             organizationId={organizationId}
             keepsViewInAddress={false}

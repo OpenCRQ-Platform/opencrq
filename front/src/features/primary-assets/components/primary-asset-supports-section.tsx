@@ -7,7 +7,7 @@ import type { FunctionComponent } from 'react';
 import { useMemo } from 'react';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SectionView } from '../primary-asset-page-list-search';
-import { hopsDepth, hopsFromDepth } from '../../../components/shared/column-graph-focus-hops-utils';
+import { hopsFromDepth } from '../../../components/shared/column-graph-focus-hops-utils';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { resolveOptionFilter } from '../../../utils';
@@ -43,11 +43,11 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
   const arrangement = useGraphArrangement('dependencies', primaryAssetId);
   const { filters, setFilters } = useUrlListFilters(primaryAssetPageListSearchSchema);
   const { hops } = filters;
-  const depth = hopsDepth(hops, DEPENDENCY_GRAPH_MAX_DEPTH);
   const setHops = (next: FocusHops): void => setFilters({ hops: next });
 
   const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
-    { primaryAssetId, depth },
+    // The whole chain whatever the depth drawn, so a node expanded beyond the depth finds its neighbours in it.
+    { primaryAssetId, depth: DEPENDENCY_GRAPH_MAX_DEPTH },
     { enabled: view === 'graph', placeholderData: keepPreviousData },
   ));
 
@@ -80,6 +80,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
         <SectionGraphGrowth>
           {(growth) => (
             <DependencyGraphCard
+              instanceKey="primary-asset-page:supports"
               extraHeight={growth}
               isRefreshing={isPlaceholderData}
               failure={isError
@@ -92,7 +93,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
               layout="free"
               model={model}
               kept={model}
-              depth={depth}
+              depth={DEPENDENCY_GRAPH_MAX_DEPTH}
               onDepthChange={(next) => setHops(hopsFromDepth(next))}
               currentAssetId={primaryAssetId}
               keepsViewInAddress={false}

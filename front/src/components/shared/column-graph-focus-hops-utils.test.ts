@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FOCUS_HOPS, focusHopsSchema, focusReach, hopsDepth, hopsFromDepth, hopsReach } from './column-graph-focus-hops-utils';
+import { DEFAULT_FOCUS_HOPS, focusHopsSchema, focusReach, hiddenNeighbours, hopsDepth, hopsFromDepth, hopsReach } from './column-graph-focus-hops-utils';
 
 const chain = ['a', 'b', 'c', 'd', 'e'];
 const links = [
@@ -76,5 +76,19 @@ describe('hops choices', () => {
     expect(schema.parse(7)).toBe(DEFAULT_FOCUS_HOPS);
     expect(schema.parse(undefined)).toBe(DEFAULT_FOCUS_HOPS);
     expect(focusHopsSchema(1).parse('nope')).toBe(1);
+  });
+});
+
+describe('hiddenNeighbours', () => {
+  it('should add only the nodes one link from the node that the focus leaves out, whichever way the links point', () => {
+    expect(hiddenNeighbours([...links, { source: 'x', target: 'c' }], 'c', new Set(['a', 'b', 'c']))).toEqual(['d', 'x']);
+  });
+
+  it('should add what hangs from a node that is a stop on the way', () => {
+    expect(hiddenNeighbours(links, 'b', new Set(['b']), (id) => id === 'c')).toEqual(['a', 'c', 'd']);
+  });
+
+  it('should add nothing once every neighbour is drawn', () => {
+    expect(hiddenNeighbours(links, 'a', new Set(['a', 'b']))).toEqual([]);
   });
 });

@@ -171,6 +171,8 @@ interface DependencyGraphProps {
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
+  /** Names this graph among the others of its page, see `ColumnGraph`. */
+  instanceKey?: string,
   isFullScreen: boolean,
   onToggleFullScreen: () => void,
   /** Left out when the container sizes the graph itself, which is what full screen does. */
@@ -531,6 +533,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   canExpand,
   fitSignal,
   arrangement,
+  instanceKey,
   isFullScreen,
   onToggleFullScreen,
   height,
@@ -1222,6 +1225,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       }}
       fitSignal={fitSignal}
       arrangement={arrangement}
+      instanceKey={instanceKey}
       isFullScreen={isFullScreen}
       onToggleFullScreen={onToggleFullScreen}
       height={height}
