@@ -490,6 +490,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         <div ref={areaRef} className="relative flex min-w-0 flex-col">
           <BlastScenarioLine
             isOverCanvas
+            onResize={() => setFitSignal((signal) => signal + 1)}
             headline={headline}
             details={details}
             chips={chosen.map((source) => ({ id: source.id, name: source.name, color: sourceColorOf(source.id) }))}

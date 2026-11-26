@@ -1480,8 +1480,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const follow = (): void => {
       // force-graph runs its warm-up in a deferred digest, which may land after this frame.
       // A free layout gives each node a start of its own, so only the velocity the engine sets on
-      // its nodes tells the warm-up ran.
-      if (graphData.nodes.some((node) => node.x === undefined || (isFree && node.vx === undefined))) {
+      // a node tells the warm-up ran, which a pinned node, already where it stays, needs not wait for.
+      const enginePending = graphData.nodes.some((node) => node.x === undefined || (isFree && node.vx === undefined && node.fx === undefined));
+      if (enginePending) {
         frame = requestAnimationFrame(follow);
         return;
       }

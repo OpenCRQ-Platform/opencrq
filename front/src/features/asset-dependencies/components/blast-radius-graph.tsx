@@ -265,6 +265,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         pinnedX: placement?.x ?? 0,
         pinnedY: placement?.y ?? 0,
         ringRadius: layout.radii[placement?.ring ?? 0] ?? 0,
+        isFixed: true,
         name: names.get(hit.assetId) ?? '',
         overallLevel: levels.get(hit.assetId) ?? null,
         hit,
@@ -274,7 +275,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   for (const end of requirementEnds) {
     const placement = layout.placements.get(end.id);
     nodes.push({
-      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, ringRadius: layout.radii[placement?.ring ?? 0] ?? 0, name: end.name, overallLevel: null,
+      id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, ringRadius: layout.radii[placement?.ring ?? 0] ?? 0, isFixed: true, name: end.name, overallLevel: null,
       hit: null, requirement: { broken: end.broken },
     });
   }
