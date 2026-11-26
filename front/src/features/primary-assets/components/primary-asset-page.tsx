@@ -6,15 +6,17 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
+import { Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SectionView } from '../primary-asset-page-list-search';
+import type { PrimaryAssetFormPart } from './primary-asset-form-fields';
+import type { PrimaryAssetLinkKinds } from '../../asset-dependencies/components/manage-dependencies-drawer';
 import { CardField, InfoField, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { persistView, useUrlListFilters } from '../../../hooks';
 import { useTenant } from '../../../providers/tenant-provider';
-import type { PrimaryAssetLinkKinds } from '../../asset-dependencies/components/manage-dependencies-drawer';
 import { ManagePrimaryAssetDependenciesDrawer } from '../../asset-dependencies/components/manage-dependencies-drawer';
 import { chainRequirements, downstreamImpact } from '../../asset-dependencies/downstream-impact-utils';
 import { requirementsAtStake } from '../../asset-dependencies/primary-asset-graph-utils';
@@ -51,11 +53,16 @@ const ChainPending: FunctionComponent<{ title: string }> = ({ title }) => (
   </section>
 );
 
+const EditCardButton: FunctionComponent<{ onClick: () => void }> = ({ onClick }) => (
+  <Button priority="tertiary" size="sm" startIcon={<Pencil className="size-4" aria-hidden />} onClick={onClick}><Trans>Edit</Trans></Button>
+);
+
 type PageAsset = NonNullable<inferRouterOutputs<TRPCRouter>['primaryAssets']['getPrimaryAsset']>;
 
 interface PrimaryAssetPageProps {
   primaryAsset: PageAsset,
-  onEdit: () => void,
+  /** Every field when no part is given. */
+  onEdit: (part?: PrimaryAssetFormPart) => void,
 }
 
 /** Everything about one primary asset on one page: what it is, what it must be protected for, then each concern as a list or a graph. */
@@ -94,12 +101,12 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
         actions={(
           <span className="flex items-center gap-2">
             <Button priority="secondary" onClick={openInPrimaryAssetsGraph}><Trans>Open in the primary assets graph</Trans></Button>
-            <Button onClick={onEdit}><Trans>Edit</Trans></Button>
+            <Button onClick={() => onEdit()}><Trans>Edit</Trans></Button>
           </span>
         )}
       />
 
-      <SectionCard title={t`Asset details`}>
+      <SectionCard title={t`Asset details`} headerAction={<EditCardButton onClick={() => onEdit('details')} />}>
         <div className="grid grid-cols-3 gap-4">
           <InfoField title={t`ID`} value={primaryAsset.reference} />
           <InfoField title={t`Business function`} value={primaryAsset.businessFunction} />
@@ -111,7 +118,7 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
       </SectionCard>
 
       <div className="grid grid-cols-2 items-start gap-6">
-        <SectionCard title={t`Security needs`}>
+        <SectionCard title={t`Security needs`} headerAction={<EditCardButton onClick={() => onEdit('securityNeeds')} />}>
           <CardField title={t`Overall level`}>
             <LevelValue level={overall} />
           </CardField>
@@ -123,7 +130,7 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
             ))}
           </div>
         </SectionCard>
-        <SectionCard title={t`Recovery objectives`}>
+        <SectionCard title={t`Recovery objectives`} headerAction={<EditCardButton onClick={() => onEdit('recoveryObjectives')} />}>
           <div className="grid grid-cols-3 gap-4">
             <CardField title={t`RTO`}><DurationValue minutes={primaryAsset.rtoMinutes} /></CardField>
             <CardField title={t`RPO`}><DurationValue minutes={primaryAsset.rpoMinutes} /></CardField>
