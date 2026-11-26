@@ -1,11 +1,10 @@
-import { Badge, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@filigran/design-system';
+import { Badge, Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { ListFilter } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Fragment } from 'react';
 import type { ColumnGraphFilterOption, ColumnGraphFilters, ColumnGraphFilterSection } from './column-graph-filters-utils';
 import { activeFilterCount } from './column-graph-filters-utils';
-import { ToolHint } from './column-graph-shortcuts-dialog';
 
 interface FilterRowProps {
   option: ColumnGraphFilterOption,
@@ -51,16 +50,16 @@ export const ColumnGraphFiltersMenu = ({ filters }: { filters: ColumnGraphFilter
   const label = active === 0 ? t`Filters` : plural(active, { one: 'Filters, # active', other: 'Filters, # active' });
   return (
     <Menu modal={false}>
-      <span className="relative inline-flex">
-        <ToolHint label={t`Filters`}>
-          <MenuTrigger asChild>
-            <IconButton priority="tertiary" aria-label={label} icon={<ListFilter className="size-4" aria-hidden />} />
-          </MenuTrigger>
-        </ToolHint>
-        {active > 0 && (
-          <Badge content={active} tone="brand" accessibleText={false} className="absolute right-0 top-0 translate-x-1/4 -translate-y-1/4" />
-        )}
-      </span>
+      <MenuTrigger asChild>
+        <Button
+          priority="tertiary"
+          aria-label={label}
+          startIcon={<ListFilter className="size-4" aria-hidden />}
+          endIcon={active > 0 ? <Badge content={active} tone="brand" accessibleText={false} /> : undefined}
+        >
+          {t`Filters`}
+        </Button>
+      </MenuTrigger>
       <MenuContent side="top" align="end">
         {filters.sections.map((section, index) => (
           <Fragment key={section.id}>
