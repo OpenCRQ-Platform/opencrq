@@ -193,9 +193,17 @@ criterion, a category, a label), and so does a list that only names them. The sh
 
 - `search={{ placeholder, texts }}` for the texts a row is found by (`includesFolded` underneath),
   and the sentence that explains the list stays above it in the card;
-- sortable columns, a row name that is a `Link` to the record's page (no `onClickRow` navigating
-  beside it), the facts that let a reader judge the row in their own columns, as chips where they
-  are tags, and an `emptyState` in a line of text rather than an empty table;
+- sortable columns, and an `emptyState` in a line of text rather than an empty table;
+- **the whole row is the link**: `onClickRow` opens the record, and no cell holds a link of its own.
+  `DataPageLayout` makes a clickable row a tab stop that Enter activates, with a pointer cursor. A
+  second record that must stay reachable (the scenario breaking a requirement) is reached from the
+  record's own page or panel, never from a cell;
+- **one line per row**: a cell is one line of text (`CutText`, cut with an ellipsis and shown whole in
+  a tooltip, under a `TooltipHintProvider`) or chips on one line, with `fixedColumnWidths` so a
+  long value never grows its column or its row;
+- **one concern per column**: a name, a state (a chip), what it is broken by and the facts that let
+  a reader judge the row each get their own column, never a name over a sub-line of qualifiers.
+  The facts are chips where they are tags;
 - a distinct `storageKey` per table, and `rowGroups` for a list that reads in groups;
 - when the page already keeps its filters in the address, the search goes there too: a
   `DebouncedSearchField` in `leftHeaderContent` over rows narrowed before they are passed, with

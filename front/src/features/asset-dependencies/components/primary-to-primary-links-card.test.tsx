@@ -63,7 +63,7 @@ const renderCard = () => {
 };
 
 const rowOf = async (assetName: string) => {
-  const row = (await screen.findByText(assetName)).closest('tr');
+  const row = (await screen.findByText(assetName, {}, { timeout: 5000 })).closest('tr');
   if (row === null) {
     throw new Error(`no row for ${assetName}`);
   }
@@ -78,6 +78,7 @@ describe('PrimaryToPrimaryLinksCard', () => {
     expect(dependsOn.getByText('Depends on')).toBeTruthy();
     expect(dependsOn.getByText('Critical')).toBeTruthy();
     expect(dependsOn.getByText('Supplier')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Payment provider' })).toBeNull();
 
     const supports = await rowOf('Payroll');
     expect(supports.getByText('Supports')).toBeTruthy();

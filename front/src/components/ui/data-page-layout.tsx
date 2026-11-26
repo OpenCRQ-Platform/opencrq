@@ -372,6 +372,26 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
     }
   }, [showPending]);
 
+  // `DataTable` wires only a click on its rows: a clickable row is made a tab stop and Enter is its click.
+  const rowsClickable = onClickRow !== undefined;
+  useLayoutEffect(() => {
+    if (!rowsClickable) {
+      return undefined;
+    }
+    const host = pendingHostRef.current;
+    host?.querySelectorAll<HTMLTableRowElement>('tbody > tr.cursor-pointer').forEach((row) => {
+      row.tabIndex = 0;
+    });
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Enter' && event.target instanceof HTMLTableRowElement && event.target.classList.contains('cursor-pointer')) {
+        event.preventDefault();
+        event.target.click();
+      }
+    };
+    host?.addEventListener('keydown', onKeyDown);
+    return () => host?.removeEventListener('keydown', onKeyDown);
+  });
+
   const [expanded, setExpanded] = useState<ExpandedState>({});
   const subRowIdPrefix = useId();
   const subRowId = (rowId: string): string => `${subRowIdPrefix}-sub-row-${rowId}`;
@@ -614,6 +634,7 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
         'data-table-pending-host',
         showPending && 'data-table-pending',
         fixedColumnWidths === true && 'data-table-fixed-columns [&_table]:table-fixed',
+        rowsClickable && '[&_tbody_tr:focus-visible]:outline-2 [&_tbody_tr:focus-visible]:-outline-offset-2',
         // The flex chain down to the table's own scroller, which `sticky` sizes to its parent.
         fillHeight === true && 'flex min-h-0 flex-1 flex-col [&_.twp]:flex [&_.twp]:min-h-0 [&_.twp]:flex-1 [&_.twp]:flex-col [&_.twp>div:last-child]:min-h-0 [&_.twp>div:last-child]:flex-1',
       )}

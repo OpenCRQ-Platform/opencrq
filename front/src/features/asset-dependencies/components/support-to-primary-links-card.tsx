@@ -5,7 +5,7 @@ import { Chip, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useNavigate, Link } from '@tanstack/react-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -61,6 +61,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
   const { tenantId } = useTenant();
   const [editedLink, setEditedLink] = useState<EditedSupportToPrimaryLink | null>(null);
   const [localSearch, setLocalSearch] = useState('');
+  const navigate = useNavigate();
   const confirmationDialog = useConfirmationDialog();
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
 
@@ -120,6 +121,20 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     });
   };
 
+  const openRelatedAsset = ({ original }: { original: LinkRow }): void => {
+    if (primaryAssetId !== undefined && original.supportingAssetId !== undefined) {
+      void navigate({
+        to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
+        params: { tenantId, supportingAssetId: original.supportingAssetId },
+      });
+    } else if (original.primaryAssetId !== undefined && original.organizationId != null) {
+      void navigate({
+        to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
+        params: { tenantId, organizationId: original.organizationId, primaryAssetId: original.primaryAssetId },
+      });
+    }
+  };
+
   const columns: Array<ColumnDefWithOptionsHeader<LinkRow, unknown>> = [
     {
       id: 'relatedAsset',
@@ -127,31 +142,22 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
       size: 320,
       accessorFn: relatedAssetName,
       cell: ({ row }): ReactElement => {
-        const { supportingAssetCategoryId } = row.original;
         const { name, derivedName } = relatedAssetParts(row.original);
-        const { supportingAssetId: supportingId, primaryAssetId: primaryId, organizationId } = row.original;
-        const nameNode = <AssetName name={name} derivedName={derivedName} />;
-        let related = nameNode;
-        if (primaryAssetId !== undefined && supportingId !== undefined) {
-          related = <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId" params={{ tenantId, supportingAssetId: supportingId }} className="font-medium text-primary hover:underline">{nameNode}</Link>;
-        } else if (primaryId !== undefined && organizationId != null) {
-          related = <Link to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId" params={{ tenantId, organizationId, primaryAssetId: primaryId }} className="font-medium text-primary hover:underline">{nameNode}</Link>;
-        }
-        return (
-          <span className="flex flex-col">
-            {related}
-            {supportingAssetCategoryId != null && (
-              <Text as="span" variant="content-compact" className="text-muted-foreground">
-                {getAssetCategoryLabel(supportingAssetCategoryId)}
-              </Text>
-            )}
-          </span>
-        );
+        return <span className="block min-w-0 truncate font-medium"><AssetName name={name} derivedName={derivedName} /></span>;
       },
     },
+    ...(primaryAssetId === undefined
+      ? []
+      : [{
+        id: 'category',
+        header: t`Category`,
+        size: 160,
+        accessorFn: (row: LinkRow) => (row.supportingAssetCategoryId == null ? '' : getAssetCategoryLabel(row.supportingAssetCategoryId)),
+      }]),
     {
       id: 'roles',
       header: t`Role`,
+      size: 260,
       accessorFn: (row) => linkRoleSortKey(row.roles),
       cell: ({ row }): ReactElement => <LinkRoleChips roles={row.original.roles} />,
     },
@@ -184,6 +190,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
       ? [{
         id: 'organization',
         header: t`Risk scope`,
+        size: 160,
         cell: ({ row }: { row: { original: LinkRow } }): ReactElement => (
           <span className="text-muted-foreground">{row.original.organizationName ?? <EmptyValue />}</span>
         ),
@@ -218,6 +225,8 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
           data={rows}
           columns={columns}
           storageKey={primaryAssetId === undefined ? 'supporting-asset-primary-links' : 'primary-asset-support-links'}
+          fixedColumnWidths
+          onClickRow={openRelatedAsset}
           isLoading={links === undefined}
           emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency yet.</Trans></p>}
           leftHeaderContent={(
