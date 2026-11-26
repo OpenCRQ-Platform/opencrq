@@ -383,13 +383,16 @@ export const ManageSupportingAssetDependenciesDrawer: FunctionComponent<ManageSu
   </FormDrawer>
 );
 
+/** Which links of a primary asset the drawer offers: its supporting assets, its links to other primary assets, or both. */
+export type PrimaryAssetLinkKinds = 'supporting' | 'primary' | 'all';
+
 interface PrimaryAssetDependenciesFormProps {
   primaryAssetId: string,
   primaryAssetName: string,
-  initialTab?: PrimaryAssetDependencyTab,
+  linkKinds: PrimaryAssetLinkKinds,
 }
 
-export type PrimaryAssetDependencyTab = 'supportedBy' | 'dependsOn' | 'providesTo';
+type PrimaryAssetDependencyTab = 'supportedBy' | 'dependsOn' | 'providesTo';
 const isPrimaryTab = (value: string): value is PrimaryAssetDependencyTab =>
   value === 'supportedBy' || value === 'dependsOn' || value === 'providesTo';
 
@@ -400,9 +403,11 @@ interface PrimaryDeltas {
 }
 const EMPTY_PRIMARY_DELTAS: PrimaryDeltas = { supportedBy: {}, dependsOn: {}, providesTo: {} };
 
-const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFormProps> = ({ primaryAssetId, primaryAssetName, initialTab }) => {
+const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFormProps> = ({ primaryAssetId, primaryAssetName, linkKinds }) => {
   const trpc = useTRPC();
-  const [tab, setTab] = useState<PrimaryAssetDependencyTab>(initialTab ?? 'supportedBy');
+  const offersSupporting = linkKinds !== 'primary';
+  const offersPrimary = linkKinds !== 'supporting';
+  const [tab, setTab] = useState<PrimaryAssetDependencyTab>(offersSupporting ? 'supportedBy' : 'dependsOn');
   const [stagedDeltas, setDeltas] = useState(EMPTY_PRIMARY_DELTAS);
   const bodyRef = useRef<HTMLFormElement>(null);
   const links = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId.queryOptions({ primaryAssetId }));
@@ -468,13 +473,15 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
         }
       }}
     >
-      <DrawerSubHeader>
-        <TabsList>
-          {trigger('supportedBy', i18n._({ id: 'Supporting assets · {count}', message: 'Supporting assets · {count}', values: { count: stored.size } }))}
-          {trigger('dependsOn', i18n._({ id: 'Depends on · {count}', message: 'Depends on · {count}', values: { count: storedDependsOn.size } }))}
-          {trigger('providesTo', i18n._({ id: 'Depended on by · {count}', message: 'Depended on by · {count}', values: { count: storedProvidesTo.size } }))}
-        </TabsList>
-      </DrawerSubHeader>
+      {offersPrimary && (
+        <DrawerSubHeader>
+          <TabsList>
+            {offersSupporting && trigger('supportedBy', i18n._({ id: 'Supporting assets · {count}', message: 'Supporting assets · {count}', values: { count: stored.size } }))}
+            {trigger('dependsOn', i18n._({ id: 'Depends on · {count}', message: 'Depends on · {count}', values: { count: storedDependsOn.size } }))}
+            {trigger('providesTo', i18n._({ id: 'Depended on by · {count}', message: 'Depended on by · {count}', values: { count: storedProvidesTo.size } }))}
+          </TabsList>
+        </DrawerSubHeader>
+      )}
       <DrawerFormBody ref={bodyRef} inert={isSaving} onSubmit={preventSubmit}>
         <TabsContent value="supportedBy">
           {!links.isSuccess && <LinksLoading isError={links.isError} />}
@@ -535,12 +542,23 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
   );
 };
 
+const primaryAssetDrawerTitle = (linkKinds: PrimaryAssetLinkKinds, name: string) => {
+  if (linkKinds === 'supporting') {
+    return i18n._({ id: 'Link supporting assets to primary asset {name}', message: 'Link supporting assets to primary asset {name}', values: { name } });
+  }
+  if (linkKinds === 'primary') {
+    return i18n._({ id: 'Link primary assets to primary asset {name}', message: 'Link primary assets to primary asset {name}', values: { name } });
+  }
+  return i18n._({ id: 'Manage dependencies of primary asset {name}', message: 'Manage dependencies of primary asset {name}', values: { name } });
+};
+
 interface ManagePrimaryAssetDependenciesDrawerProps {
   open: boolean,
   onClose: () => void,
   primaryAssetId: string,
   primaryAssetName: string,
-  initialTab?: PrimaryAssetDependencyTab,
+  /** Every kind when omitted. */
+  linkKinds?: PrimaryAssetLinkKinds,
 }
 
 /** The supporting assets of a primary asset with their roles, and its links to other primary assets, saved together. */
@@ -549,18 +567,14 @@ export const ManagePrimaryAssetDependenciesDrawer: FunctionComponent<ManagePrima
   onClose,
   primaryAssetId,
   primaryAssetName,
-  initialTab,
+  linkKinds,
 }) => (
   <FormDrawer
     open={open}
     onClose={onClose}
-    title={i18n._({
-      id: 'Manage dependencies of primary asset {name}',
-      message: 'Manage dependencies of primary asset {name}',
-      values: { name: primaryAssetName },
-    })}
+    title={primaryAssetDrawerTitle(linkKinds ?? 'all', primaryAssetName)}
     size="xl"
   >
-    {open && <PrimaryAssetDependenciesForm primaryAssetId={primaryAssetId} primaryAssetName={primaryAssetName} initialTab={initialTab} />}
+    {open && <PrimaryAssetDependenciesForm primaryAssetId={primaryAssetId} primaryAssetName={primaryAssetName} linkKinds={linkKinds ?? 'all'} />}
   </FormDrawer>
 );

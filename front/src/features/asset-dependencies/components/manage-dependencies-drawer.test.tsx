@@ -203,3 +203,25 @@ describe('ManagePrimaryAssetDependenciesDrawer, links between primary assets', (
     expect(toast).toHaveBeenCalledWith({ description: '3 dependency changes saved.' });
   });
 });
+
+describe('ManagePrimaryAssetDependenciesDrawer, one kind of link', () => {
+  const answers = {
+    'assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId': [],
+    'assetDependencies.getPrimaryToPrimaryLinks': [],
+    'primaryAssets.getPrimaryAssetsWithScope': [],
+  };
+
+  it('should offer only the supporting assets, with no tab', async () => {
+    renderWithTrpc(<ManagePrimaryAssetDependenciesDrawer open onClose={vi.fn()} primaryAssetId="primary-1" primaryAssetName="Payroll" linkKinds="supporting" />, { answers });
+
+    expect(await screen.findByRole('dialog', { name: 'Link supporting assets to primary asset Payroll' })).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('should offer only the links between primary assets, both ways', async () => {
+    renderWithTrpc(<ManagePrimaryAssetDependenciesDrawer open onClose={vi.fn()} primaryAssetId="primary-1" primaryAssetName="Payroll" linkKinds="primary" />, { answers });
+
+    expect(await screen.findByRole('dialog', { name: 'Link primary assets to primary asset Payroll' })).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Depends on · 0', 'Depended on by · 0']);
+  });
+});

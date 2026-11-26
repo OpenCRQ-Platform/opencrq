@@ -1,6 +1,7 @@
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { PrimaryAssetFormPart } from '../../../../../../features/primary-assets/components/primary-asset-form-fields';
 import { PrimaryAssetPage } from '../../../../../../features/primary-assets/components/primary-asset-page';
 import { PrimaryAssetUpdateSheet } from '../../../../../../features/primary-assets/components/primary-asset-update-sheet';
 import {
@@ -13,7 +14,7 @@ import { Route as PrimaryAssetRoute } from '../$primaryAssetId';
 const PrimaryAssetDetailPage = () => {
   const trpc = useTRPC();
   const { primaryAsset: initialData } = PrimaryAssetRoute.useLoaderData();
-  const [showUpdateSheet, setShowUpdateSheet] = useState(false);
+  const [editing, setEditing] = useState<{ part: PrimaryAssetFormPart | undefined } | null>(null);
   const { data: primaryAsset } = useQuery(trpc.primaryAssets.getPrimaryAsset.queryOptions(
     { id: initialData.id },
     { initialData },
@@ -23,9 +24,9 @@ const PrimaryAssetDetailPage = () => {
   }
   return (
     <>
-      <PrimaryAssetPage primaryAsset={primaryAsset} onEdit={() => setShowUpdateSheet(true)} />
-      {showUpdateSheet && (
-        <PrimaryAssetUpdateSheet primaryAssetId={primaryAsset.id} open={showUpdateSheet} onClose={() => setShowUpdateSheet(false)} />
+      <PrimaryAssetPage primaryAsset={primaryAsset} onEdit={(part) => setEditing({ part })} />
+      {editing !== null && (
+        <PrimaryAssetUpdateSheet primaryAssetId={primaryAsset.id} part={editing.part} open onClose={() => setEditing(null)} />
       )}
     </>
   );

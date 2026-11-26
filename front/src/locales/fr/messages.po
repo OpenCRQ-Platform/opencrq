@@ -1086,6 +1086,9 @@ msgstr "{kept, plural, one {# menace n'a pas été supprimée : elle ne provient
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} activement exploitées"
 
+msgid "{label} · {count}"
+msgstr "{label} · {count}"
+
 msgid "{label} ({count})"
 msgstr "{label} ({count})"
 
@@ -2468,6 +2471,9 @@ msgstr "À propos de l'impact si compromis"
 
 msgid "About the OpenAEV results"
 msgstr "À propos des résultats OpenAEV"
+
+msgid "About the risk scenarios counted"
+msgstr "À propos des scénarios de risque comptés"
 
 msgid "About the score"
 msgstr "À propos du score"
@@ -4936,6 +4942,13 @@ msgstr "Créer un nouvel actif support"
 msgid "Create a new tenant"
 msgstr "Créer un nouveau tenant"
 
+msgid "Create a requirement"
+msgstr "Créer une exigence"
+
+#. js-lingui-explicit-id
+msgid "Create a requirement for {name}"
+msgstr "Créer une exigence pour {name}"
+
 msgid "Create a resource type"
 msgstr "Créer un type de ressource"
 
@@ -5947,6 +5960,7 @@ msgstr "Modifier {name}"
 msgid "Edit {planName}"
 msgstr "Modifier {planName}"
 
+#. js-lingui-explicit-id
 msgid "Edit {primaryAssetName}"
 msgstr "Modifier {primaryAssetName}"
 
@@ -5992,8 +6006,16 @@ msgstr "Modifier le coût"
 msgid "Edit the dependency rule"
 msgstr "Modifier la règle de dépendance"
 
+#. js-lingui-explicit-id
+msgid "Edit the details of {name}"
+msgstr "Modifier les détails de {name}"
+
 msgid "Edit the link with {name}"
 msgstr "Modifier le lien avec {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the recovery objectives of {name}"
+msgstr "Modifier la continuité d'activité de {name}"
 
 msgid "Edit the risk scope threshold"
 msgstr "Modifier le seuil du périmètre"
@@ -6004,6 +6026,10 @@ msgstr "Modifier la tolérance au risque"
 #. js-lingui-explicit-id
 msgid "Edit the risk tolerance of {name}"
 msgstr "Modifier la tolérance au risque de {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the security needs of {name}"
+msgstr "Modifier les besoins de sécurité de {name}"
 
 msgctxt "a dependency whose roles changed"
 msgid "Edited"
@@ -8208,11 +8234,21 @@ msgstr "Lier {name}"
 msgid "Link a technique"
 msgstr "Lier une technique"
 
+msgid "Link an existing requirement"
+msgstr "Lier une exigence existante"
+
 msgid "Link assets"
 msgstr "Lier des actifs"
 
 msgid "Link every asset on this page"
 msgstr "Lier tous les actifs de cette page"
+
+msgid "Link primary assets"
+msgstr "Lier des actifs primaires"
+
+#. js-lingui-explicit-id
+msgid "Link primary assets to primary asset {name}"
+msgstr "Lier des actifs primaires à l'actif primaire {name}"
 
 msgid "Link requirements"
 msgstr "Lier des exigences"
@@ -8223,6 +8259,13 @@ msgstr "Lier des exigences à {name}"
 
 msgid "Link strength"
 msgstr "Force des liens"
+
+msgid "Link supporting assets"
+msgstr "Lier des actifs supports"
+
+#. js-lingui-explicit-id
+msgid "Link supporting assets to primary asset {name}"
+msgstr "Lier des actifs supports à l'actif primaire {name}"
 
 msgid "Linked"
 msgstr "Liée"
@@ -9116,9 +9159,6 @@ msgstr "Nouvelle partie intéressée"
 
 msgid "New plan"
 msgstr "Nouveau plan"
-
-msgid "New requirement"
-msgstr "Nouvelle exigence"
 
 msgid "New worst"
 msgstr "Nouveau pire"
@@ -12181,6 +12221,9 @@ msgstr "résistance"
 msgid "Resistance, what is left"
 msgstr "Résistance, ce qui reste"
 
+msgid "Resize the section"
+msgstr "Redimensionner la section"
+
 msgid "Resolved"
 msgstr "Résolu"
 
@@ -15008,6 +15051,9 @@ msgstr "L'enregistrement déclare ce composant affecté sans nommer de version p
 msgid "The registration answer cannot be read."
 msgstr "La réponse à l'enregistrement est illisible."
 
+msgid "The requirement does not exist yet?"
+msgstr "L'exigence n'existe pas encore ?"
+
 msgid "The requirements a scenario breaks, and those at stake when a very high primary asset stops."
 msgstr "Les exigences qu'un scénario enfreint, et celles en jeu quand un actif primaire très élevé s'arrête."
 
@@ -15019,6 +15065,9 @@ msgstr "Le retour des travaux seuls, tous périmètres confondus : la perte qu'i
 
 msgid "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
 msgstr "Le retour des travaux seuls, et non celui de tout le bilan : le fonctionnement est exclu, car son retour se mesure contre la suppression de tous les contrôles existants."
+
+msgid "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."
+msgstr "Les scénarios de risque qui ciblent cet actif primaire, ou un actif primaire dont il dépend, à toute distance."
 
 msgid "The risk scope is created, but its declared estate could not be saved."
 msgstr "Le périmètre de risque est créé, mais son parc déclaré n'a pas pu être enregistré."

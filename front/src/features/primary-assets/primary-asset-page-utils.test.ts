@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChainedRequirement } from '../asset-dependencies/downstream-impact-utils';
 import type { GraphRequirement, PrimaryGraphLink } from '../asset-dependencies/primary-asset-graph-utils';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
-import { alongRequirementPaths, directRequirementIds, interestedPartyRows, linkedPrimaryAssetIds, pageRequirementRows, scenarioRows, touchesAsset, upstreamProviders } from './primary-asset-page-utils';
+import { alongRequirementPaths, directRequirementIds, interestedPartyRows, linkedPrimaryAssetIds, pageRequirementRows, scenarioCounts, scenarioRows, touchesAsset, upstreamProviders } from './primary-asset-page-utils';
 
 const requirement = (id: string, partyIds: Array<string>, targetCount: number): GraphRequirement => ({
   id,
@@ -94,5 +94,14 @@ describe('scenarioRows', () => {
       ['outage', 'stop', 0],
       ['breach', 'cloud', 2],
     ]);
+  });
+
+  it('should count each asset its scenarios, a provider never counting those of its dependents', () => {
+    const counts = scenarioCounts(
+      [scenario('outage', ['cloud', 'stop']), scenario('breach', ['cloud']), scenario('elsewhere', ['dependent'])],
+      [link('stop', 'hosting'), link('hosting', 'cloud'), link('dependent', 'stop')],
+      ['stop', 'cloud', 'dependent'],
+    );
+    expect([...counts]).toEqual([['stop', 2], ['cloud', 2], ['dependent', 3]]);
   });
 });

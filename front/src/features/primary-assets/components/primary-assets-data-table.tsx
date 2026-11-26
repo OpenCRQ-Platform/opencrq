@@ -17,6 +17,9 @@ import { BadgeGroup } from '../../../components/ui/badge-group';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { InfoTooltip } from '../../../components/shared/info-tooltip';
 import { outageReachCounts } from '../../asset-dependencies/downstream-impact-utils';
+import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
+import { scenarioCounts } from '../primary-asset-page-utils';
+import { formatNumber } from '../../../utils/format-number';
 import { DataPageToolbar } from '../../../components/ui/data-page-toolbar';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -84,7 +87,10 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
 
   const { data, isLoading } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
   const { data: links } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
-  const outageReach = links === undefined ? undefined : outageReachCounts(links, (data ?? []).map((asset) => asset.id));
+  const { data: scenarios } = useScopeScenarios(organizationId, true);
+  const assetIds = (data ?? []).map((asset) => asset.id);
+  const outageReach = links === undefined ? undefined : outageReachCounts(links, assetIds);
+  const scenarioCount = links === undefined || scenarios === undefined ? undefined : scenarioCounts(scenarios, links, assetIds);
   const functionOptions = data === undefined ? undefined : businessFunctionSuggestions(data);
   const businessFunction = resolveBusinessFunctionFilter(filters.businessFunction, functionOptions);
   const rows = filterByNativeFields(filterPrimaryAssets(data ?? [], filters.search), { businessFunction, level: filters.level });
@@ -169,6 +175,24 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
         }
         const { count, strong } = reach;
         return <span className="tabular-nums">{t`${count} (${strong} critical)`}</span>;
+      },
+    },
+    {
+      id: 'riskScenarios',
+      accessorFn: (row) => scenarioCount?.get(row.id),
+      sortUndefined: 'last',
+      header: (): ReactElement => (
+        <span className="flex items-center gap-1.5">
+          {t`Risk scenarios`}
+          <InfoTooltip label={t`About the risk scenarios counted`}>
+            <Trans>The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance.</Trans>
+          </InfoTooltip>
+        </span>
+      ),
+      size: 130,
+      cell: ({ row }): ReactElement => {
+        const count = scenarioCount?.get(row.original.id);
+        return count === undefined ? <EmptyValue /> : <span className="tabular-nums">{formatNumber(count)}</span>;
       },
     },
     {

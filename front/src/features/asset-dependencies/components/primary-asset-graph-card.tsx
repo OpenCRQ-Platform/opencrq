@@ -94,6 +94,8 @@ interface PrimaryAssetGraphCardProps {
   onClearFilters: () => void,
   /** `false` for a card sharing its page with others: its view, focus and selection stay in the card, and the address is left alone. */
   keepsViewInAddress?: boolean,
+  /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
+  extraHeight?: number,
 }
 
 export const chipClassName = (shown: boolean): string => cn(
@@ -145,6 +147,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   extraFilters,
   onClearFilters,
   keepsViewInAddress: givenKeepsViewInAddress,
+  extraHeight,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const trpc = useTRPC();
@@ -592,7 +595,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             setIsFullScreen((current) => !current);
             setFitSignal((signal) => signal + 1);
           }}
-          height={isFullScreen ? undefined : graphHeight}
+          height={isFullScreen ? undefined : graphHeight + (extraHeight ?? 0)}
           viewKey={`primary-asset-graph:${graphKey}`}
           aspect={isFullScreen ? roundedAspect(window.innerWidth, window.innerHeight) : graphAspect}
           nodeActions={nodeActions}
