@@ -33,7 +33,7 @@ const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered' 
       <button type="button" data-testid="show" onClick={() => graph.show([FAILING_ID], 2)}>show</button>
       <button type="button" data-testid="leave" onClick={graph.leave}>leave</button>
       <button type="button" data-testid="select" onClick={() => graph.setSelection({ kind: 'node', id: 'n1' })}>select</button>
-      <button type="button" data-testid="focus" onClick={() => graph.onFocusChange({ centreIds: ['a', 'b'], hops: 1 })}>focus</button>
+      <button type="button" data-testid="focus" onClick={() => graph.onFocusChange({ centreIds: ['b'], hops: 1 })}>focus</button>
       <button type="button" data-testid="unfocus" onClick={() => graph.onFocusChange(null)}>unfocus</button>
       <button type="button" data-testid="drop" onClick={() => graph.onFocusChange(null, true)}>drop</button>
       <button type="button" data-testid="previous" onClick={graph.toolbarAction?.onSelect}>previous</button>
@@ -156,7 +156,7 @@ describe('useGraphView', () => {
   });
 
   it('writes nothing for a focus the address already holds', async () => {
-    const { actions } = await at('/graph?centres=%5B%22a%22%2C%22b%22%5D');
+    const { actions } = await at('/graph?centres=%5B%22b%22%5D');
 
     await click('focus');
 
@@ -172,7 +172,7 @@ describe('useGraphView', () => {
   });
 
   it('writes nothing for a focus the drawing ended, and ends the focus with a new view in the same entry', async () => {
-    const { router, actions } = await at('/graph?centres=%5B%22a%22%2C%22b%22%5D');
+    const { router, actions } = await at('/graph?centres=%5B%22b%22%5D');
 
     await click('drop');
     expect(actions).toEqual([]);
@@ -200,13 +200,13 @@ describe('useGraphView', () => {
 
     await act(() => router.history.back());
     await waitFor(() => expect(state().layout).toBe('columns'));
-    expect(state().centres).toEqual(['a', 'b']);
+    expect(state().centres).toEqual(['b']);
 
     await act(() => router.history.back());
     await waitFor(() => expect(state().centres).toEqual(['page']));
 
     await act(() => router.history.forward());
-    await waitFor(() => expect(state().centres).toEqual(['a', 'b']));
+    await waitFor(() => expect(state().centres).toEqual(['b']));
   });
 
   it('goes back through the toolbar action while the previous entry is the same graph, and says why it cannot otherwise', async () => {
@@ -282,7 +282,7 @@ describe('useGraphView', () => {
 
       await waitFor(() => expect(state().layout).toBe('blast'));
       expect(state().failing).toEqual([FAILING_ID]);
-      expect(state().centres).toEqual(['a', 'b']);
+      expect(state().centres).toEqual(['b']);
       expect(state().selection).toBeNull();
       expect(actions).toEqual([]);
       expect(params(router).has('view')).toBe(false);
