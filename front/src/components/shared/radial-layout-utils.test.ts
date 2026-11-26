@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { layOutAroundCentres, radialRings, sourceRingRadius } from './radial-layout-utils';
+
+const BOX = { halfWidth: 100, above: 20, below: 40 };
+const SPACING = { ringGap: 100, minArc: 50 };
+const ORIGIN = { x: 0, y: 0 };
+
+const link = (source: string, target: string) => ({ source, target });
+
+const distanceFromOrigin = (placement: { x: number, y: number } | undefined): number => Math.hypot(placement?.x ?? 0, placement?.y ?? 0);
+
+describe('sourceRingRadius', () => {
+  it('keeps two centres side by side far enough for their names', () => {
+    const radius = sourceRingRadius([0, Math.PI], [BOX, BOX], 10);
+
+    expect(radius * 2).toBeGreaterThanOrEqual(200);
+  });
+
+  it('needs only the height of a name for two centres one above the other', () => {
+    const radius = sourceRingRadius([-Math.PI / 2, Math.PI / 2], [BOX, BOX], 10);
+
+    expect(radius * 2).toBeGreaterThanOrEqual(60);
+    expect(radius * 2).toBeLessThan(200);
+  });
+});
+
+describe('radialRings', () => {
+  it('puts the root at the origin and each entry on the ring of its distance', () => {
+    const { placements, radii } = radialRings('root', [
+      { id: 'a', parentId: 'root', ring: 1 },
+      { id: 'b', parentId: 'a', ring: 2 },
+    ], 100, 50);
+
+    expect(placements.get('root')).toMatchObject({ ...ORIGIN, ring: 0 });
+    expect(distanceFromOrigin(placements.get('a'))).toBeCloseTo(radii[1]);
+    expect(distanceFromOrigin(placements.get('b'))).toBeCloseTo(radii[2]);
+    expect(radii[2]).toBeGreaterThan(radii[1]);
+  });
+
+  it('gives a branch a sector proportional to the nodes hanging from it', () => {
+    const { placements } = radialRings('root', [
+      { id: 'big', parentId: 'root', ring: 1 },
+      { id: 'big-1', parentId: 'big', ring: 2 },
+      { id: 'big-2', parentId: 'big', ring: 2 },
+      { id: 'big-3', parentId: 'big', ring: 2 },
+      { id: 'small', parentId: 'root', ring: 1 },
+    ], 100, 50);
+    const angleOf = (id: string): number => placements.get(id)?.angle ?? 0;
+
+    // A node further out needs a smaller angle: the branch of three weighs 1.5 against 1, so it takes 60% of the circle.
+    expect(angleOf('big')).toBeCloseTo(-Math.PI / 2 + (Math.PI * 2 * 0.6) / 2);
+    expect(angleOf('small')).toBeCloseTo(-Math.PI / 2 + Math.PI * 2 * 0.8);
+    expect(angleOf('big-1')).toBeLessThan(angleOf('big-2'));
+    expect(angleOf('big-3')).toBeLessThan(angleOf('small'));
+  });
+
+  it('leaves the order of the siblings as given', () => {
+    const { placements } = radialRings('root', [
+      { id: 'z', parentId: 'root', ring: 1 },
+      { id: 'a', parentId: 'root', ring: 1 },
+    ], 100, 50);
+
+    expect(placements.get('z')?.angle).toBeLessThan(placements.get('a')?.angle ?? 0);
+  });
+
+  it('seats several centres on an inner ring, the first ring past it', () => {
+    const { placements, radii } = radialRings('root', [
+      { id: 'a', parentId: 'root', ring: 0 },
+      { id: 'b', parentId: 'root', ring: 0 },
+      { id: 'x', parentId: 'a', ring: 1 },
+    ], 100, 50, 300, new Map([['a', BOX], ['b', BOX]]));
+
+    expect(radii[0]).toBeGreaterThan(0);
+    expect(distanceFromOrigin(placements.get('a'))).toBeCloseTo(radii[0]);
+    expect(radii[1]).toBeGreaterThan(radii[0]);
+  });
+});
+
+describe('layOutAroundCentres', () => {
+  const nodeIds = ['c', 'a', 'b', 'd', 'e', 'lonely'];
+  const links = [link('c', 'a'), link('b', 'a'), link('d', 'b')];
+
+  it('reads the links both ways: a node reached against the arrow still sits on its ring', () => {
+    const { placements } = layOutAroundCentres(nodeIds, links, ['c'], SPACING);
+
+    expect(placements.get('c')).toMatchObject({ ...ORIGIN, ring: 0 });
+    expect(placements.get('a')?.ring).toBe(1);
+    expect(placements.get('b')?.ring).toBe(2);
+    expect(placements.get('d')?.ring).toBe(3);
+  });
+
+  it('places nodes on their rings by distance from the nearest centre', () => {
+    const { placements, radii } = layOutAroundCentres(nodeIds, links, ['c', 'd'], SPACING);
+
+    expect(placements.get('c')?.ring).toBe(0);
+    expect(placements.get('d')?.ring).toBe(0);
+    expect(placements.get('a')?.ring).toBe(1);
+    expect(placements.get('b')?.ring).toBe(1);
+    expect(distanceFromOrigin(placements.get('a'))).toBeCloseTo(radii[1]);
+  });
+
+  it('puts several centres on an inner ring around the origin, which no node stands on', () => {
+    const { placements, radii } = layOutAroundCentres(nodeIds, links, ['c', 'd'], { ...SPACING, boxes: new Map([['c', BOX], ['d', BOX]]) });
+
+    expect(radii[0]).toBeGreaterThan(0);
+    expect(distanceFromOrigin(placements.get('c'))).toBeCloseTo(radii[0]);
+    expect([...placements.values()].every((placement) => distanceFromOrigin(placement) > 0)).toBe(true);
+  });
+
+  it('puts the nodes no link reaches on a ring outside the others', () => {
+    const { placements, radii, unreachableIds, unreachableRadius } = layOutAroundCentres(nodeIds, links, ['c'], SPACING);
+
+    expect(unreachableIds).toEqual(['e', 'lonely']);
+    expect(unreachableRadius).toBeGreaterThan(radii.at(-1) ?? 0);
+    for (const id of unreachableIds) {
+      expect(distanceFromOrigin(placements.get(id))).toBeCloseTo(unreachableRadius);
+    }
+  });
+
+  it('ignores the centres that are not among the nodes, and the links to nodes that are not', () => {
+    const layout = layOutAroundCentres(['a', 'b'], [link('a', 'ghost'), link('a', 'b')], ['ghost', 'a'], SPACING);
+
+    expect(layout.centreIds).toEqual(['a']);
+    expect(layout.placements.get('b')?.ring).toBe(1);
+    expect(layOutAroundCentres(['a'], [], ['ghost'], SPACING).placements.size).toBe(0);
+  });
+});

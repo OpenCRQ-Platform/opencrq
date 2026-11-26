@@ -14,7 +14,6 @@ import {
   radialLayout,
   requirementSlotId,
   requirementSlots,
-  sourceRingRadius,
   strengthTally,
 } from './blast-radius-utils';
 
@@ -162,23 +161,6 @@ describe('failingReachedByAnother', () => {
     const walks = new Map([['a', [{ assetId: 'b' }, { assetId: 'x' }]], ['b', [{ assetId: 'x' }]], ['c', []]]);
 
     expect(failingReachedByAnother(walks)).toEqual(['b']);
-  });
-});
-
-describe('sourceRingRadius', () => {
-  const box = { halfWidth: 100, above: 20, below: 40 };
-
-  it('keeps two failing assets side by side far enough for their names', () => {
-    const radius = sourceRingRadius([0, Math.PI], [box, box], 10);
-
-    expect(radius * 2).toBeGreaterThanOrEqual(200);
-  });
-
-  it('needs only the height of a name for two failing assets one above the other', () => {
-    const radius = sourceRingRadius([-Math.PI / 2, Math.PI / 2], [box, box], 10);
-
-    expect(radius * 2).toBeGreaterThanOrEqual(60);
-    expect(radius * 2).toBeLessThan(200);
   });
 });
 
