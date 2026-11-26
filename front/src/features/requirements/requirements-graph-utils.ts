@@ -1,6 +1,8 @@
 import type { SecurityNeedLevel } from '@app/module/client';
 import type { PrimaryGraphAsset } from '../asset-dependencies/primary-asset-graph-utils';
 import type { RequirementCriterion } from './requirements-utils';
+import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
+import { scenarioBreakLinkId, scenarioHitLinkId, scenariosToDraw } from '../risk-scenarios/graph/scenario-graph-utils';
 import { overallSecurityNeed } from '../primary-assets/primary-asset-fields-utils';
 import { protectedCriteria } from './requirements-utils';
 
@@ -33,13 +35,16 @@ export interface BreakingScenario {
 export type RequirementsGraphNode =
   | { kind: 'requirement', id: string, level: number, requirement: GraphRequirement, breakingScenarios: Array<BreakingScenario> }
   | { kind: 'resource', id: string, level: number, category: GraphCategory, assetIds: Array<string> }
-  | { kind: 'asset', id: string, level: number, asset: GraphRequirementAsset, overallLevel: SecurityNeedLevel | null };
+  | { kind: 'asset', id: string, level: number, asset: GraphRequirementAsset, overallLevel: SecurityNeedLevel | null }
+  | { kind: 'scenario', id: string, level: number, scenario: GraphRiskScenario };
 
 /** `source` is the end on the left, which the arrow points at: an outage travels from the asset to what rests on it. */
 export interface RequirementsGraphEdge {
   id: string,
   source: string,
   target: string,
+  /** On a link of the risk scenarios layer: the scenario hits `source` (an asset) or breaks it (a requirement), `target` being the scenario. */
+  scenarioKind?: 'hits' | 'breaks',
 }
 
 export interface RequirementsGraphModel {
@@ -48,9 +53,15 @@ export interface RequirementsGraphModel {
 }
 
 /** Node ids carry their kind, since a requirement, a category and an asset come from three tables. */
-export const requirementNodeId = (id: string): string => `requirement:${id}`;
-export const resourceNodeId = (id: string): string => `resource:${id}`;
-export const assetNodeId = (id: string): string => `asset:${id}`;
+const NODE_ID_PREFIXES = { requirement: 'requirement:', resource: 'resource:', asset: 'asset:', scenario: 'scenario:' } as const;
+export const requirementNodeId = (id: string): string => `${NODE_ID_PREFIXES.requirement}${id}`;
+export const resourceNodeId = (id: string): string => `${NODE_ID_PREFIXES.resource}${id}`;
+export const assetNodeId = (id: string): string => `${NODE_ID_PREFIXES.asset}${id}`;
+export const scenarioNodeId = (id: string): string => `${NODE_ID_PREFIXES.scenario}${id}`;
+export const isRequirementNodeId = (nodeId: string): boolean => nodeId.startsWith(NODE_ID_PREFIXES.requirement);
+/** The kinds a focus does not count as a link: a group stands between a requirement and its assets. */
+const PASS_THROUGH_KINDS: ReadonlyArray<keyof typeof NODE_ID_PREFIXES> = ['resource'];
+export const isPassThroughNodeId = (nodeId: string): boolean => PASS_THROUGH_KINDS.some((kind) => nodeId.startsWith(NODE_ID_PREFIXES[kind]));
 
 export const isBroken = (node: RequirementsGraphNode): boolean => node.kind === 'requirement' && node.breakingScenarios.length > 0;
 
@@ -78,6 +89,7 @@ export const buildRequirementsGraph = (
   requirements: ReadonlyArray<GraphRequirement>,
   assets: ReadonlyArray<GraphRequirementAsset>,
   broken: ReadonlyMap<string, Array<BreakingScenario>>,
+  scenarios?: ReadonlyArray<GraphRiskScenario>,
 ): RequirementsGraphModel => {
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
   const carriers = new Map<string, Array<string>>();
@@ -109,6 +121,19 @@ export const buildRequirementsGraph = (
   }
 
   const assetLevel = categories.size === 0 ? 1 : 2;
+  const drawnAssets = assets.filter((asset) => reachedAssetIds.has(asset.id));
+  const drawnScenarios = scenariosToDraw(scenarios ?? [], {
+    assetIds: new Set(drawnAssets.map((asset) => asset.id)),
+    requirementIds: new Set(requirements.map((requirement) => requirement.id)),
+  });
+  for (const { scenario, hitAssetIds, brokenRequirementIds } of drawnScenarios) {
+    for (const assetId of hitAssetIds) {
+      edges.push({ id: scenarioHitLinkId(scenario.id, assetId), source: assetNodeId(assetId), target: scenarioNodeId(scenario.id), scenarioKind: 'hits' });
+    }
+    for (const requirementId of brokenRequirementIds) {
+      edges.push({ id: scenarioBreakLinkId(scenario.id, requirementId), source: requirementNodeId(requirementId), target: scenarioNodeId(scenario.id), scenarioKind: 'breaks' });
+    }
+  }
   return {
     nodes: [
       ...requirements.map((requirement): RequirementsGraphNode => ({
@@ -125,12 +150,18 @@ export const buildRequirementsGraph = (
         category,
         assetIds: carriers.get(category.id) ?? [],
       })),
-      ...assets.filter((asset) => reachedAssetIds.has(asset.id)).map((asset): RequirementsGraphNode => ({
+      ...drawnAssets.map((asset): RequirementsGraphNode => ({
         kind: 'asset',
         id: assetNodeId(asset.id),
         level: assetLevel,
         asset,
         overallLevel: overallSecurityNeed(asset),
+      })),
+      ...drawnScenarios.map(({ scenario }): RequirementsGraphNode => ({
+        kind: 'scenario',
+        id: scenarioNodeId(scenario.id),
+        level: assetLevel + 1,
+        scenario,
       })),
     ],
     edges,
@@ -186,6 +217,9 @@ export const requirementsGraphFocus = (model: RequirementsGraphModel, nodeId: st
         into(edge.source).forEach(keep);
       }
     }
+    outOf(nodeId).filter((edge) => edge.scenarioKind !== undefined).forEach(keep);
+  } else if (kind === 'scenario') {
+    into(nodeId).forEach(keep);
   }
   return { nodeIds, edgeIds };
 };

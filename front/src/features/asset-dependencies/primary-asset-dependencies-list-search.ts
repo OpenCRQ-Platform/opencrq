@@ -1,7 +1,8 @@
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
+import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 import { z } from 'zod';
 import { urlSearchText } from '../../utils/url-search-text';
+import { focusHopsSchema } from '../../components/shared/column-graph-focus-hops-utils';
 import { BLAST_THRESHOLD_SEARCH_SHAPE } from './blast-radius-threshold-search';
 import { GRAPH_DIRECTIONS } from './dependency-graph-utils';
 import { ANY_LINK_ROLE } from './link-roles-utils';
@@ -9,6 +10,9 @@ import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
 const NO_FAILING: Array<string> = [];
+/** The page opens on its own asset and what it declares directly. */
+const PAGE_HOPS = 1;
+const ALL_REACH = 'all';
 
 export const PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS = {
   resourceType: ANY_RESOURCE_TYPE,
@@ -16,7 +20,8 @@ export const PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS = {
   supportLinksSearch: '',
   primaryLinksSearch: '',
   direction: 'both',
-  depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH,
+  hops: PAGE_HOPS,
+  reach: ALL_REACH,
   hiddenStrengths: NO_HIDDEN_STRENGTHS,
   failing: NO_FAILING,
 } as const;
@@ -28,7 +33,10 @@ export const primaryAssetDependenciesListSearchSchema = z.object({
   supportLinksSearch: urlSearchText,
   primaryLinksSearch: urlSearchText,
   direction: z.enum(GRAPH_DIRECTIONS).catch('both').default('both'),
-  depth: z.number().int().min(1).max(DEPENDENCY_GRAPH_MAX_DEPTH).catch(DEPENDENCY_GRAPH_DEFAULT_DEPTH).default(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
+  /** The links from the page's asset drawn, which also sets how far the graph is read. */
+  hops: focusHopsSchema(PAGE_HOPS),
+  /** The links from a failing asset the blast radius counts, set by the focus it was reached from. */
+  reach: focusHopsSchema(ALL_REACH),
   /** The graph's links between primary assets. */
   hiddenStrengths: z.array(z.enum(PRIMARY_TO_PRIMARY_LINK_STRENGTHS)).catch([]).default([]),
   /** The assets whose failure the blast radius shows, primary or supporting; the page's own when none is named. */

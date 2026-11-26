@@ -1,4 +1,5 @@
-import { Icon, Paper, Text } from '@filigran/design-system';
+import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
+import { Paper, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { List } from 'lucide-react';
@@ -13,8 +14,8 @@ import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { AssetRelationsCard } from '../../supporting-assets/components/asset-relations-card';
 import { buildDependencyGraph } from '../dependency-graph-utils';
-import { GapIcon } from '../../../components/ui/gap-icon';
-import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
+import { DependencyGraphCard } from './dependency-graph-card';
+import { depthFilter } from './graph-filter-sections';
 
 interface SupportingAssetAccessRelationsTabProps {
   supportingAssetId: string,
@@ -63,7 +64,6 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
-        {view === 'graph' && <DependencyGraphDepthSelect depth={depth} onDepthChange={setDepth} />}
       </div>
 
       {view === 'list' && (relations.length === 0
@@ -89,6 +89,10 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
           currentAssetId={supportingAssetId}
           marksCurrentAsset
           grammar="access_relations"
+          filters={{
+            sections: [depthFilter(depth, DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setDepth)],
+            onClear: () => setDepth(DEFAULT_DEPTH),
+          }}
           emptyState={emptyState}
         />
       )}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { FocusHops } from '../../components/shared/column-graph-focus-hops-utils';
 import type { DependencyGraphView } from './graph-view-options';
 import { viewAfterLeaving } from './blast-scenario-utils';
 
@@ -8,7 +9,8 @@ interface BlastScenarioInput {
   rememberView: (view: DependencyGraphView) => void,
   /** What the address holds as failing. */
   failing: ReadonlyArray<string>,
-  setFailing: (ids: Array<string>) => void,
+  /** `reach` is the links from a failing asset the blast radius counts: left out, the address keeps what it holds. */
+  setFailing: (ids: Array<string>, reach?: FocusHops) => void,
 }
 
 interface BlastScenario {
@@ -17,7 +19,7 @@ interface BlastScenario {
   /** The view the blast radius was reached from, while it is on screen and one is known. */
   previousView: Exclude<DependencyGraphView, 'blast'> | null,
   /** Opens the blast radius of these assets on the page, remembering the view it leaves. */
-  show: (ids: Array<string>) => void,
+  show: (ids: Array<string>, reach?: FocusHops) => void,
   /** Ends the scenario: the address forgets the failing assets and the view it was reached from comes back. */
   leave: () => void,
   /** The toolbar's choice of view. */
@@ -37,13 +39,13 @@ export const useBlastScenario = ({ remembered, rememberView, failing, setFailing
   return {
     layout,
     previousView: layout === 'blast' && previous !== null ? viewAfterLeaving(previous) : null,
-    show: (ids) => {
+    show: (ids, reach) => {
       remember();
-      setFailing(ids);
+      setFailing(ids, reach);
     },
     leave: () => {
       setIsOpened(false);
-      setFailing([]);
+      setFailing([], 'all');
       setPrevious(null);
     },
     switchView: (next) => {
@@ -55,7 +57,7 @@ export const useBlastScenario = ({ remembered, rememberView, failing, setFailing
       setIsOpened(false);
       rememberView(next);
       if (failing.length > 0) {
-        setFailing([]);
+        setFailing([], 'all');
       }
     },
   };

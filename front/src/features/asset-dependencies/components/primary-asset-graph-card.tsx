@@ -10,9 +10,10 @@ import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
-import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
-import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode } from '../primary-asset-graph-utils';
+import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode, ScenarioGraphNode } from '../primary-asset-graph-utils';
 import type { FailingOption } from '../blast-scenario-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
@@ -27,6 +28,10 @@ import { useTheme } from '../../../providers/theme-provider';
 import { cn, resolveOptionFilter } from '../../../utils';
 import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-utils';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
+import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
+import { SCENARIO_GLYPH, SCENARIO_INK_PROPERTY } from '../../risk-scenarios/graph/scenario-graph-paint';
+import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
+import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linksOfKeptAssets, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
@@ -78,9 +83,15 @@ interface PrimaryAssetGraphCardProps {
   views?: ColumnGraphViews<DependencyGraphView>,
   /** The assets failing in the blast radius view, in the order they were added; any naming one opens that view. */
   failingIds?: ReadonlyArray<string>,
-  onFailingIdsChange?: (failingIds: Array<string>) => void,
+  onFailingIdsChange?: (failingIds: Array<string>, reach?: FocusHops) => void,
+  /** The links from a failing asset the blast radius counts, when the page owns it: the card keeps its own otherwise. */
+  reach?: FocusHops,
   /** Where a page offering views of its own shows the blast radius in its own frame; left out, an action leads to the asset's page. */
-  onShowBlastRadius?: (assetIds: Array<string>) => void,
+  onShowBlastRadius?: (assetIds: Array<string>, reach: FocusHops) => void,
+  focusHops?: ColumnGraphFocusHopsProps,
+  focusOn?: ReadonlyArray<string>,
+  /** Where a page about a requirement shows what puts it at stake: asked for by a focus centred on that requirement. */
+  onShowRequirementBlastRadius?: (reach: FocusHops) => void,
   /** What else narrows the graph that the card does not hold, each said in words, for the image it exports. */
   appliedFilters?: ReadonlyArray<string>,
   /** Filters of the page's own, put first in the Filters menu. */
@@ -131,7 +142,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   views,
   failingIds: givenFailingIds,
   onFailingIdsChange,
+  reach: givenReach,
   onShowBlastRadius,
+  focusHops,
+  focusOn,
+  onShowRequirementBlastRadius,
   appliedFilters,
   extraFilters,
   onClearFilters,
@@ -164,15 +179,25 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const failingIds = givenFailingIds ?? [];
-  const setFailingIds = (next: Array<string>): void => onFailingIdsChange?.(next);
+  const [ownReach, setOwnReach] = useState<FocusHops>('all');
+  const reach = givenReach ?? ownReach;
+  const setFailingIds = (next: Array<string>, nextReach?: FocusHops): void => {
+    if (nextReach !== undefined) {
+      setOwnReach(nextReach);
+    }
+    onFailingIdsChange?.(next, nextReach);
+  };
   const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: failingIds, setFailing: setFailingIds });
   const layout = views !== undefined ? 'columns' : scenario.layout;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [scenariosLayer, setScenariosLayer] = useState(false);
+  const scenariosShown = scenariosLayer || focusRequirementId !== undefined;
 
   const { data: links, isError: isLinksError, refetch: refetchLinks } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements, isError: isRequirementsError, refetch: refetchRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
   const requirements = focusRequirementId === undefined ? scopeRequirements : scopeRequirements?.filter((row) => row.id === focusRequirementId);
   const { data: broken, isError: isBrokenError, refetch: refetchBroken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }, { enabled: requirementsLayer }));
+  const { data: scopeScenarios, isError: isScenariosError, refetch: refetchScenarios } = useScopeScenarios(organizationId, scenariosShown);
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -189,13 +214,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   }, [isFullScreen]);
 
   const isLoaded = links !== undefined && assets !== undefined
-    && (!requirementsLayer || (requirements !== undefined && broken !== undefined));
-  const hasFailed = !isLoaded && (isLinksError || isRequirementsError || (requirementsLayer && isBrokenError));
+    && (!requirementsLayer || (requirements !== undefined && broken !== undefined))
+    && (!scenariosShown || scopeScenarios !== undefined);
+  const hasFailed = !isLoaded && (isLinksError || isRequirementsError || (requirementsLayer && isBrokenError) || (scenariosShown && isScenariosError));
   const retry = (): void => {
     void refetchLinks();
     void refetchRequirements();
     if (requirementsLayer) {
       void refetchBroken();
+    }
+    if (scenariosShown) {
+      void refetchScenarios();
     }
   };
   const isFramed = isLoaded || hasFailed;
@@ -240,11 +269,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const hiddenCriterionSet = new Set(hiddenCriteria);
   const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
   const layer = requirementsLayer ? { requirements: requirements ?? [], brokenIds: new Set(brokenBy.keys()), hiddenCriteria: hiddenCriterionSet } : undefined;
-  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: hidden, resourceType }, layer);
+  const scenarioLayer = scenariosShown
+    ? { scenarios: scopeScenarios ?? [], onlyBreaking: focusRequirementId === undefined ? undefined : new Set([focusRequirementId]) }
+    : undefined;
+  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: hidden, resourceType }, layer, scenarioLayer);
   // Laid out with every strength so that a chip fades its links where they are rather than moving the drawing.
   const drawnModel = hidden.size === 0
     ? model
-    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer);
+    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, hiddenStrengths: new Set(), resourceType }, layer, scenarioLayer);
   const strengthFadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
   const categoryFaded = fadedCategories.size === 0 ? undefined : categoryFadedIds(drawnModel, fadedCategories);
   const fadedIds = categoryFaded === undefined ? strengthFadedIds : new Set([...(strengthFadedIds ?? []), ...categoryFaded]);
@@ -285,6 +317,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       { id: 'neighbours', count: neighbourCount, label: plural(neighbourCount, { one: '# neighbour outside the filters', other: '# neighbours outside the filters' }) },
       { id: 'requirements', count: requirementsLayer ? requirementCount : 0, label: plural(requirementCount, { one: '# requirement', other: '# requirements' }) },
       { id: 'broken', count: requirementsLayer ? brokenCount : 0, label: plural(brokenCount, { one: '# broken', other: '# broken' }) },
+      { id: 'scenarios', count: model.scenarios.length, label: plural(model.scenarios.length, { one: '# risk scenario', other: '# risk scenarios' }) },
       { id: 'unlinked', count: model.unlinkedCount, label: plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' }) },
     ].filter((counter) => counter.count > 0);
 
@@ -293,10 +326,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const selectedRequirement = selection?.kind === 'node' && model.requirements.some((node) => node.id === selection.id)
     ? requirements?.find((row) => row.id === selection.id)
     : undefined;
+  const selectedScenario = selection?.kind === 'node' && model.scenarios.some((node) => node.id === selection.id)
+    ? model.scenarios.find((node) => node.id === selection.id)?.scenario
+    : undefined;
   const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
   const nameOfPicked = (id: string): string => model.nodes.find((node) => node.id === id)?.asset.name
-    ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
+    ?? model.requirements.find((node) => node.id === id)?.requirement.name
+    ?? model.scenarios.find((node) => node.id === id)?.scenario.name ?? '';
   const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
     ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: previewId, onChange: selectNode }
     : undefined;
@@ -304,7 +341,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const navigate = useNavigate();
   const { tenantId } = useTenant();
   const pages = useAssetPages();
-  const nodeActions = (node: PrimaryGraphNode | RequirementGraphNode): Array<ColumnGraphNodeAction> => {
+  const nodeActions = (node: PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode): Array<ColumnGraphNodeAction> => {
+    if ('scenario' in node) {
+      return [{
+        id: 'open',
+        label: t`Open the risk scenario`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId: node.id } });
+        },
+      }];
+    }
     if ('requirement' in node) {
       return [{
         id: 'open',
@@ -326,7 +373,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           } else if (onShowBlastRadius === undefined) {
             pages.showBlastRadius('primary', node.id);
           } else {
-            onShowBlastRadius([node.id]);
+            onShowBlastRadius([node.id], 'all');
           }
         },
       },
@@ -342,7 +389,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
 
   const canFail = views === undefined || onShowBlastRadius !== undefined;
-  const showFailing = (ids: Array<string>): void => (views === undefined ? scenario.show(ids) : onShowBlastRadius?.(ids));
+  const showFailing = (ids: Array<string>, nextReach: FocusHops = 'all'): void => {
+    setOwnReach(nextReach);
+    if (views === undefined) {
+      scenario.show(ids, nextReach);
+    } else {
+      onShowBlastRadius?.(ids, nextReach);
+    }
+  };
   const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
     const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
     const block = failSelectionBlock(failing.length);
@@ -354,10 +408,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
-  const failFocus = (nodeIds: ReadonlyArray<string>): void => {
+  const failFocus = (nodeIds: ReadonlyArray<string>, hops: FocusHops): void => {
+    if (focusRequirementId !== undefined && nodeIds.includes(focusRequirementId) && onShowRequirementBlastRadius !== undefined) {
+      onShowRequirementBlastRadius(hops);
+      return;
+    }
     const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), MAX_FAILING_ASSETS);
     if (failing.length > 0) {
-      showFailing(failing);
+      showFailing(failing, hops);
     }
   };
 
@@ -390,6 +448,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const noType = t`No type`;
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
   const requirementInk = `var(${REQUIREMENT_INK_PROPERTY[effectiveTheme]})`;
+  const scenarioInk = `var(${SCENARIO_INK_PROPERTY})`;
 
   const filters = {
     sections: [
@@ -405,11 +464,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       ...(focusRequirementId === undefined
         ? [requirementsLayerFilter(requirements?.length ?? 0, requirementsLayer, requirementInk, () => onRequirementsLayerChange(!requirementsLayer))]
         : []),
+      ...(focusRequirementId === undefined
+        ? [scenariosLayerFilter(scopeScenarios?.length ?? 0, scenariosLayer, scenarioInk, () => setScenariosLayer(!scenariosLayer))]
+        : []),
       ...(requirementsLayer && focusRequirementId === undefined
         ? [criteriaFilter({ counts: criteria, hidden: hiddenCriteria, onToggle: toggleCriterion })]
         : []),
     ],
-    onClear: onClearFilters,
+    onClear: () => {
+      setScenariosLayer(false);
+      onClearFilters();
+    },
   };
 
   const blastPrompt = layout === 'blast' && (
@@ -472,11 +537,28 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             },
           ],
         }]),
+      ...(model.scenarios.length === 0
+        ? []
+        : [{
+          id: 'scenarios',
+          title: t`Risk scenarios`,
+          rows: [{
+            id: 'scenario',
+            label: t`Risk scenario`,
+            swatch: (
+              <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: scenarioInk }}>
+                {SCENARIO_GLYPH.map((primitive) => (primitive.shape === 'path' ? <path key={primitive.d} d={primitive.d} /> : null))}
+              </svg>
+            ),
+            ...categoryRow('scenario'),
+          }],
+        }]),
       {
         id: 'links',
         title: t`Links`,
         rows: [
           { id: 'arrow', label: t`The arrow points at the dependent, the way an outage travels.` },
+          ...(model.scenarios.length > 0 ? [{ id: 'scenario-links', label: t`A red line joins a risk scenario to what it targets and to the requirements it breaks.` }] : []),
           ...(neighbourCount > 0 ? [{ id: 'faded', label: t`Faded: directly linked, outside the filters.` }] : []),
         ],
       },
@@ -522,7 +604,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
           toolbar={{ ...toolbar, counters, legend, filters, actions: addFailingAction }}
-          onFocusBlastRadius={canFail ? failFocus : undefined}
+          onFocusBlastRadius={canFail || (focusRequirementId !== undefined && onShowRequirementBlastRadius !== undefined) ? failFocus : undefined}
+          focusHops={focusHops}
+          focusOn={focusOn}
           keepsStateAs={`primary-assets:${graphKey}`}
           status={{
             emptyState: (
@@ -581,6 +665,22 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             onClose={closePanel}
           />
         )}
+        {selectedScenario !== undefined && (
+          <ScenarioPanel
+            key={selectedScenario.id}
+            scenario={selectedScenario}
+            linked={{
+              assets: model.scenarioLinks.filter((link) => link.scenarioId === selectedScenario.id && link.kind === 'hits')
+                .map((link) => ({ id: link.source, name: nameOfPicked(link.source) })),
+              requirements: model.scenarioLinks.filter((link) => link.scenarioId === selectedScenario.id && link.kind === 'breaks')
+                .map((link) => ({ id: link.source, name: nameOfPicked(link.source) })),
+            }}
+            organizationId={organizationId}
+            onSelectNode={selectNode}
+            preview={preview}
+            onClose={closePanel}
+          />
+        )}
         {selectedRequirementLink !== undefined && (
           <RequirementLinkPanel
             link={selectedRequirementLink}
@@ -598,7 +698,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       <BlastRadiusCard
         organizationId={organizationId}
         failingIds={failingIds}
-        onFailingIdsChange={setFailingIds}
+        reach={reach}
+        onFailingIdsChange={(ids) => setFailingIds(ids)}
         onLeave={scenario.leave}
         previousViewLabel={previousViewLabel}
         toolbar={toolbar}

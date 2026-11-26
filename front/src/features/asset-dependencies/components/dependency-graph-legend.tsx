@@ -19,6 +19,7 @@ import {
   PRIMARY_LINK_STRENGTH_ALPHA,
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
+import { SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH } from '../../risk-scenarios/graph/scenario-graph-paint';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { assetDomainLabel } from './dependency-graph-image-caption';
@@ -58,6 +59,12 @@ const typeLabel = (type: LegendType): string => {
   if (type.key === 'internet') {
     return t`Not inventoried`;
   }
+  if (type.key === 'scenario') {
+    return t`Risk scenario`;
+  }
+  if (type.key === 'requirement') {
+    return t`Requirement`;
+  }
   return type.categoryId === null ? '' : getAssetCategoryLabel(type.categoryId);
 };
 
@@ -70,6 +77,8 @@ const linkKindLabel = (key: LinkKindKey): string => {
       return t`Between primary assets: ${strength}`;
     }
     case 'relation': return assetRelationLegendLabel(key.kind);
+    case 'scenario': return t`risk scenario targets`;
+    case 'break': return t`breaks`;
     case 'undeclared': return t`not declared`;
   }
 };
@@ -85,6 +94,9 @@ const linkKindSample = (key: LinkKindKey): ReactNode => {
       />
     );
   }
+  if (key.by === 'scenario' || key.by === 'break') {
+    return <LineSample color={`var(${SCENARIO_INK_PROPERTY})`} width={SCENARIO_LINK_WIDTH} />;
+  }
   return key.by === 'undeclared' ? <LineSample color={UNDECLARED_INK} dashed /> : <LineSample color={LINK_INK} />;
 };
 
@@ -94,6 +106,8 @@ const linkKindId = (key: LinkKindKey): string => {
     case 'strength': return `strength:${key.strength}`;
     case 'relation': return `relation:${key.kind}`;
     case 'between_supporting':
+    case 'scenario':
+    case 'break':
     case 'undeclared': return key.by;
   }
 };

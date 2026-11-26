@@ -238,6 +238,7 @@ msgstr "{0, plural, one {# question unanswered} other {# questions unanswered}}"
 msgid "{0, plural, one {# requirement} other {# requirements}}"
 msgstr "{0, plural, one {# requirement} other {# requirements}}"
 
+#. placeholder {0}: model.scenarios.length
 #. placeholder {0}: scenarios.length
 msgid "{0, plural, one {# risk scenario} other {# risk scenarios}}"
 msgstr "{0, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -285,10 +286,6 @@ msgstr "{0, plural, one {Broken by # scenario} other {Broken by # scenarios}}"
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
-
-#. placeholder {0}: filters.depth
-msgid "{0, plural, one {Depth of # level} other {Depth of # levels}}"
-msgstr "{0, plural, one {Depth of # level} other {Depth of # levels}}"
 
 #. placeholder {0}: picked.length
 msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
@@ -989,11 +986,11 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
+msgid "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
+msgstr "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
+
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
-
-msgid "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
-msgstr "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
 
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
@@ -1499,6 +1496,15 @@ msgstr "{rateValue, plural, one {# object/s} other {# objects/s}}"
 msgid "{ratio} the threshold"
 msgstr "{ratio} the threshold"
 
+msgid "{reach, plural, one {{beyond} beyond # link} other {{beyond} beyond # links}}"
+msgstr "{reach, plural, one {{beyond} beyond # link} other {{beyond} beyond # links}}"
+
+msgid "{reach, plural, one {# link} other {# links}}"
+msgstr "{reach, plural, one {# link} other {# links}}"
+
+msgid "{reach, plural, one {Within # link.} other {Within # links.}}"
+msgstr "{reach, plural, one {Within # link.} other {Within # links.}}"
+
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 
@@ -1582,6 +1588,9 @@ msgstr "{selectedCount, plural, one {# selected of {estateTotal}} other {# selec
 
 msgid "{selectedCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectedCount, plural, one {# selected} other {# selected}}"
+
+msgid "{sentence}, within {reachText}"
+msgstr "{sentence}, within {reachText}"
 
 msgid "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
 msgstr "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
@@ -1715,6 +1724,9 @@ msgstr "{threatName} targets {name}."
 
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} targets the {name} sector."
+
+msgid "{title}: {currentLabel}"
+msgstr "{title}: {currentLabel}"
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
@@ -1854,6 +1866,15 @@ msgstr "+{count} more: {labels}"
 #. js-lingui-explicit-id
 msgid "+{points} pts"
 msgstr "+{points} pts"
+
+msgid "+1"
+msgstr "+1"
+
+msgid "+1 hop"
+msgstr "+1 hop"
+
+msgid "+2"
+msgstr "+2"
 
 #. js-lingui-explicit-id
 msgid "×{ratio} the catalog"
@@ -2024,6 +2045,9 @@ msgstr "1 − e^−LEF, where LEF sums the loss event frequency of each scenario
 msgid "1 day"
 msgstr "1 day"
 
+msgid "1 link"
+msgstr "1 link"
+
 msgid "1 year"
 msgstr "1 year"
 
@@ -2057,6 +2081,9 @@ msgstr "1M – 5M"
 msgid "2 – 8% of revenue"
 msgstr "2 – 8% of revenue"
 
+msgid "2 links"
+msgstr "2 links"
+
 msgid "2. Link the assets that support it"
 msgstr "2. Link the assets that support it"
 
@@ -2071,6 +2098,9 @@ msgstr "25 – 75%"
 
 msgid "3 – 7 days"
 msgstr "3 – 7 days"
+
+msgid "3 links"
+msgstr "3 links"
 
 msgid "30 days"
 msgstr "30 days"
@@ -2244,6 +2274,9 @@ msgstr "A platform administrator enables OpenAEV for this tenant: set the variab
 
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
+
+msgid "A red line joins a risk scenario to what it targets and to the requirements it breaks."
+msgstr "A red line joins a risk scenario to what it targets and to the requirements it breaks."
 
 msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 msgstr "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
@@ -3751,6 +3784,18 @@ msgstr "Breadcrumb"
 
 msgid "breadth"
 msgstr "breadth"
+
+msgid "breaks"
+msgstr "breaks"
+
+msgid "Breaks"
+msgstr "Breaks"
+
+msgid "Breaks {breaks}"
+msgstr "Breaks {breaks}"
+
+msgid "Breaks {broken}"
+msgstr "Breaks {broken}"
 
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
@@ -7593,6 +7638,9 @@ msgstr "Interested Parties"
 msgid "Interested party"
 msgstr "Interested party"
 
+msgid "Interested party {party}"
+msgstr "Interested party {party}"
+
 msgid "Interested party created successfully."
 msgstr "Interested party created successfully."
 
@@ -8065,11 +8113,17 @@ msgstr "Link every asset on this page"
 msgid "Linked"
 msgstr "Linked"
 
+msgid "Linked assets only"
+msgstr "Linked assets only"
+
 msgid "Linked by"
 msgstr "Linked by"
 
 msgid "Links"
 msgstr "Links"
+
+msgid "Links from the centre"
+msgstr "Links from the centre"
 
 msgid "Linux"
 msgstr "Linux"
@@ -9164,6 +9218,9 @@ msgstr "no country targeted by an individual threat actor"
 
 msgid "no country targeted by an intrusion set"
 msgstr "no country targeted by an intrusion set"
+
+msgid "No criterion"
+msgstr "No criterion"
 
 msgid "No CVE matches."
 msgstr "No CVE matches."
@@ -10387,6 +10444,9 @@ msgstr "Open the OpenAEV scenario of {threatName}"
 msgid "Open the requirement"
 msgstr "Open the requirement"
 
+msgid "Open the risk scenario"
+msgstr "Open the risk scenario"
+
 msgid "Open the risk scope"
 msgstr "Open the risk scope"
 
@@ -10968,6 +11028,9 @@ msgstr "Pin"
 msgid "Pin to the bar"
 msgstr "Pin to the bar"
 
+msgid "Pins are shared with everyone"
+msgstr "Pins are shared with everyone"
+
 msgid "Platform"
 msgstr "Platform"
 
@@ -11415,8 +11478,8 @@ msgstr "Re-attached to its sources."
 msgid "Re-layout this view"
 msgstr "Re-layout this view"
 
-msgid "Re-layout this view, which lets go of the pinned nodes"
-msgstr "Re-layout this view, which lets go of the pinned nodes"
+msgid "Re-layout this view, which rearranges the free nodes and keeps the pinned ones"
+msgstr "Re-layout this view, which rearranges the free nodes and keeps the pinned ones"
 
 msgid "Re-simulate scenarios"
 msgstr "Re-simulate scenarios"
@@ -11457,6 +11520,9 @@ msgstr "Reached from"
 
 msgid "Reached from: {named}"
 msgstr "Reached from: {named}"
+
+msgid "Reaches"
+msgstr "Reaches"
 
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."
@@ -11564,6 +11630,9 @@ msgstr "Ready to simulate"
 
 msgid "Realistic pairing, driver not called"
 msgstr "Realistic pairing, driver not called"
+
+msgid "Rearrange the free nodes, pinned nodes stay"
+msgstr "Rearrange the free nodes, pinned nodes stay"
 
 msgid "Reason"
 msgstr "Reason"
@@ -11842,6 +11911,9 @@ msgstr "Requirement"
 msgid "Requirement {code}"
 msgstr "Requirement {code}"
 
+msgid "Requirement {name}"
+msgstr "Requirement {name}"
+
 msgid "Requirement {name}, owed to {interestedParty}"
 msgstr "Requirement {name}, owed to {interestedParty}"
 
@@ -11902,8 +11974,8 @@ msgstr "Reset state"
 msgid "Reset table"
 msgstr "Reset table"
 
-msgid "Reset the arrangement"
-msgstr "Reset the arrangement"
+msgid "Reset the arrangement for everyone"
+msgstr "Reset the arrangement for everyone"
 
 msgid "Reset the arrangement for everyone?"
 msgstr "Reset the arrangement for everyone?"
@@ -12080,11 +12152,17 @@ msgstr "Risk over the period"
 msgid "Risk scenario"
 msgstr "Risk scenario"
 
+msgid "Risk scenario {name}"
+msgstr "Risk scenario {name}"
+
 msgid "Risk scenario created successfully."
 msgstr "Risk scenario created successfully."
 
 msgid "Risk scenario deleted successfully."
 msgstr "Risk scenario deleted successfully."
+
+msgid "risk scenario targets"
+msgstr "risk scenario targets"
 
 msgid "Risk scenario unavailable"
 msgstr "Risk scenario unavailable"
@@ -12100,6 +12178,9 @@ msgstr "Risk Scenarios"
 
 msgid "Risk scenarios by gap to tolerance, largest first"
 msgstr "Risk scenarios by gap to tolerance, largest first"
+
+msgid "Risk scenarios layer"
+msgstr "Risk scenarios layer"
 
 msgid "Risk scope"
 msgstr "Risk scope"
@@ -12960,6 +13041,9 @@ msgstr "Selected requirement"
 
 msgid "Selected requirement link"
 msgstr "Selected requirement link"
+
+msgid "Selected risk scenario"
+msgstr "Selected risk scenario"
 
 msgid "Selection"
 msgstr "Selection"
@@ -13894,6 +13978,9 @@ msgstr "Target strength for {controlName}"
 msgid "Targeted"
 msgstr "Targeted"
 
+msgid "Targeted by {scenarios}"
+msgstr "Targeted by {scenarios}"
+
 msgid "Targeted countries"
 msgstr "Targeted countries"
 
@@ -13915,11 +14002,20 @@ msgstr "Targeted through {resources}"
 msgid "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 msgstr "Targeting multiplies it by {countryFactorLabel} for a country match and by {sectorFactorLabel} for a sector match, so {maxFactorLabel} for both, and the product is divided by {maxFactorLabel}. Only targeting claims at confidence {gateLabel} or above are read."
 
+msgid "targets"
+msgstr "targets"
+
 msgid "Targets"
 msgstr "Targets"
 
+msgid "Targets {hits}"
+msgstr "Targets {hits}"
+
 msgid "Targets {targets}"
 msgstr "Targets {targets}"
+
+msgid "Targets only"
+msgstr "Targets only"
 
 msgid "Taxonomies"
 msgstr "Taxonomies"
@@ -14597,9 +14693,6 @@ msgstr "the period's posture changes"
 msgid "The person this identity belongs to."
 msgstr "The person this identity belongs to."
 
-msgid "The pinned nodes are released"
-msgstr "The pinned nodes are released"
-
 msgid "The posture history could not be loaded."
 msgstr "The posture history could not be loaded."
 
@@ -14813,9 +14906,6 @@ msgstr "The share of the simulated years holding at least one loss event, read f
 
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
-
-msgid "The shared arrangement is kept"
-msgstr "The shared arrangement is kept"
 
 msgid "The shares are counted between the threats that weigh on the scenario. No intelligence knows every group there is: a technique at 100% is played by every threat the catalogue could name, not by the whole threat."
 msgstr "The shares are counted between the threats that weigh on the scenario. No intelligence knows every group there is: a technique at 100% is played by every threat the catalogue could name, not by the whole threat."

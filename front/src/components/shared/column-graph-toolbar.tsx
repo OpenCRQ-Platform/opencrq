@@ -21,6 +21,8 @@ export interface ToolbarMenuEntry {
   shortcut?: GraphShortcut,
   /** Why the entry does nothing now: it stays in the menu, greyed out, with this under its label. */
   disabledReason?: string,
+  /** A line under the label, where a disabled entry puts its reason instead. */
+  caption?: string,
   /** What the entry counts, shown after its label. */
   count?: number,
   onSelect?: () => void,
@@ -155,8 +157,8 @@ export const MenuEntries = ({ entries }: { entries: ReadonlyArray<ToolbarMenuEnt
                 : <KeyCaps keys={shortcutKeys(entry.shortcut)} />}
             >
               {entry.label}
-              {entry.disabledReason !== undefined && (
-                <span className="block text-content-caption leading-content-caption">{entry.disabledReason}</span>
+              {(entry.disabledReason ?? entry.caption) !== undefined && (
+                <span className="block text-content-caption leading-content-caption">{entry.disabledReason ?? entry.caption}</span>
               )}
             </MenuItem>
           )

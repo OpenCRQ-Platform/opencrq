@@ -2,23 +2,30 @@ import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
+import { DEPENDENCY_GRAPH_MAX_DEPTH, PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { GraphDirection } from '../dependency-graph-utils';
 import type { DependencyGraphView } from '../graph-view-options';
+import { hopsDepth, hopsFromDepth } from '../../../components/shared/column-graph-focus-hops-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { useOptionalTenant } from '../../../providers/tenant-provider';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepDirection, keepRole, keepStrengths, primaryLinkStrengthCounts } from '../dependency-graph-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
-import { primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
+import { PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS, primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
+import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
+import { SCENARIO_INK_PROPERTY } from '../../risk-scenarios/graph/scenario-graph-paint';
+import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { scenarioFailing } from '../blast-scenario-utils';
@@ -27,7 +34,7 @@ import { useGraphArrangement } from '../use-graph-arrangement';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard } from './dependency-graph-card';
 import { DownstreamImpactCard } from './downstream-impact-card';
-import { depthFilter, directionFilter, roleFilter, strengthFilter, strengthTitle } from './graph-filter-sections';
+import { directionFilter, roleFilter, strengthFilter, strengthTitle } from './graph-filter-sections';
 import { ManagePrimaryAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { PrimaryToPrimaryLinksCard } from './primary-to-primary-links-card';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -44,21 +51,27 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   organizationId,
 }) => {
   const trpc = useTRPC();
+  const navigate = useNavigate();
+  const tenantId = useOptionalTenant()?.tenantId ?? '';
   const { view, setView } = usePersistedView<'graph' | 'list'>('primary-asset-dependencies', 'graph', ['graph', 'list']);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>(PRIMARY_ASSET_DEPENDENCY_LAYOUT, 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const arrangement = useGraphArrangement('dependencies', primaryAssetId);
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
-  const { direction, depth } = filters;
+  const { direction, hops } = filters;
+  const depth = hopsDepth(hops, DEPENDENCY_GRAPH_MAX_DEPTH);
   const setDirection = (next: GraphDirection): void => setFilters({ direction: next });
-  const setDepth = (next: number): void => setFilters({ depth: next });
+  const setHops = (next: FocusHops): void => setFilters({ hops: next });
+  const setDepth = (next: number): void => setHops(hopsFromDepth(next));
   const { setShown: setThreshold, resetShown: resetThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const setFailing = (failing: Array<string>): void => setFilters({ failing });
+  const setFailing = (failing: Array<string>, reach?: FocusHops): void => setFilters(reach === undefined ? { failing } : { failing, reach });
   const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: filters.failing, setFailing });
   const { layout } = scenario;
   const drawsChain = layout !== 'blast';
   const [manageOpen, setManageOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
+  const [scenariosLayer, setScenariosLayer] = useState(false);
+  const { data: scopeScenarios } = useScopeScenarios(organizationId, scenariosLayer && view === 'graph' && drawsChain);
 
   // The list below runs its own query, and these cost a walk per level.
   const { data, isError, isPlaceholderData, refetch } = useQuery(trpc.assetDependencies.getPrimaryAssetDependencyGraph.queryOptions(
@@ -108,9 +121,8 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   // eslint-disable-next-line no-restricted-syntax -- a new object each render would lay the graph out again.
   const grouping = useMemo(
     () => ({ anchorId: primaryAssetId, byRole: role === ANY_LINK_ROLE, expanded: expandedGroups, onExpandedChange: setExpandedGroups }),
-    [primaryAssetId, role, expandedGroups],
+    [primaryAssetId, role, expandedGroups, setExpandedGroups],
   );
-  const linksOtherPrimaryAssets = (primaryLinkGraph?.primaryAssets.length ?? 0) > 0;
 
   const toolbar = { views: dependencyGraphViews(layout, scenario.switchView) };
   const previousViewLabel = toolbar.views.choices.find((choice) => choice.value === scenario.previousView)?.label;
@@ -118,7 +130,6 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     sections: [
       directionFilter(direction, setDirection),
       ...roleSection,
-      depthFilter(depth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setDepth),
       ...(hasPrimaryLinks
         ? [strengthFilter({
           id: 'strength',
@@ -128,9 +139,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           onToggle: toggleStrength,
         })]
         : []),
+      scenariosLayerFilter(scopeScenarios?.length ?? 0, scenariosLayer, `var(${SCENARIO_INK_PROPERTY})`, () => setScenariosLayer(!scenariosLayer)),
     ],
     onClear: () => {
-      setFilters({ direction: 'both', depth: DEPENDENCY_GRAPH_DEFAULT_DEPTH, role: ANY_LINK_ROLE, hiddenStrengths: [] });
+      setScenariosLayer(false);
+      setFilters({ direction: 'both', hops: PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE, hiddenStrengths: [] });
       resetThreshold();
     },
   };
@@ -161,6 +174,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <BlastRadiusCard
           organizationId={organizationId}
           failingIds={scenarioFailing(filters.failing, primaryAssetId)}
+          reach={filters.reach}
           onFailingIdsChange={setFailing}
           onLeave={scenario.leave}
           previousViewLabel={previousViewLabel}
@@ -188,10 +202,21 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           onDepthChange={setDepth}
           currentAssetId={primaryAssetId}
           arrangement={arrangement}
-          marksCurrentAsset={linksOtherPrimaryAssets}
+          marksCurrentAsset
+          focusHops={{ value: hops, onChange: setHops }}
+          focusOn={[primaryAssetId]}
           declaresDependencies
           blastRadius={{ show: scenario.show }}
           keepsStateAs={`dependencies:${primaryAssetId}`}
+          scenarioLayer={scenariosLayer
+            ? {
+              scenarios: scopeScenarios ?? [],
+              organizationId,
+              onOpen: (riskScenarioId) => {
+                void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId } });
+              },
+            }
+            : undefined}
           toolbar={toolbar}
           filters={graphFilters}
           emptyState={(

@@ -1,5 +1,5 @@
 import { plural, t } from '@lingui/core/macro';
-import { Building2, Earth, Layers, PencilLine, Shapes } from 'lucide-react';
+import { Building2, Earth, Layers, PencilLine, ScrollText, Shapes, TriangleAlert } from 'lucide-react';
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
@@ -7,7 +7,8 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { LabelDetail } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphReading, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphReading, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
@@ -62,6 +63,7 @@ import {
   LIFT_GLYPH,
   paintGlyph,
   PRIMARY_ASSET_GLYPH,
+  REQUIREMENT_GLYPH,
   SHIELD_GLYPH,
 } from '../dependency-graph-painter';
 import {
@@ -76,6 +78,7 @@ import {
   focusOnNode,
   isDirectedEdge,
   isMutualEdge,
+  isScenarioLinkKind,
   isSelectableEdge,
   isStoredLinkKind,
   isUnknownStrengthEdge,
@@ -90,6 +93,10 @@ import {
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
 import { canDrawDependencyAt } from '../drawn-dependency-utils';
+import { scenarioCardFacts } from '../../risk-scenarios/graph/scenario-graph-labels';
+import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
+import { REQUIREMENT_INK_PROPERTY } from '../../requirements/components/requirements-graph';
+import { paintScenarioNode, SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH, SCENARIO_REACH } from '../../risk-scenarios/graph/scenario-graph-paint';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { criticalImportantLabel, getLinkStrengthLabel } from '../link-strength-labels';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../utils';
@@ -187,7 +194,9 @@ interface DependencyGraphProps {
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   /** What else the selected nodes can be given to, after what the graph offers itself. */
   extraSelectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
+  focusHops?: ColumnGraphFocusHopsProps,
+  focusOn?: ReadonlyArray<string>,
   keepsStateAs?: string,
   status?: ColumnGraphStatus,
   /** Offered in the Select menu, each selecting the nodes it lists. */
@@ -242,6 +251,14 @@ const primaryNeighbourName = (neighbour: PrimaryNeighbour): string => {
  * so the same selection is driven from a list of buttons that only a keyboard or a reader reaches.
  */
 const nodeSentence = (node: DependencyGraphNode, model: DependencyGraphModel, grammar: GraphGrammar): string => {
+  if (node.scenario !== undefined) {
+    return scenarioSentence(model, node, node.scenario.name);
+  }
+  if (node.requirement !== undefined) {
+    const name = node.requirement.name;
+    const party = interestedPartiesText(node.requirement.interestedParties);
+    return `${t`Requirement ${name}`}. ${t`Interested party ${party}`}.`;
+  }
   const { providers, dependents } = nodeNeighbours(model, node.id);
   const name = node.kind === 'group'
     ? [nodeName(node), plural(node.hiddenProviderCount, { one: '# asset', other: '# assets' })].join(', ')
@@ -275,6 +292,33 @@ const nodeSentence = (node: DependencyGraphNode, model: DependencyGraphModel, gr
     const named = dependents.map(nodeName).join(', ');
     said.push(t`Supporting ${named}`);
   }
+  const scenarios = scenarioNames(model, 'scenario_target', (link) => (link.source === node.id ? link.target : undefined));
+  if (scenarios !== '') {
+    said.push(t`Targeted by ${scenarios}`);
+  }
+  return `${said.join('. ')}.`;
+};
+
+/** The names of the nodes at the other end of the links of `kind` that `otherEnd` picks, as a list. */
+const scenarioNames = (
+  model: DependencyGraphModel,
+  kind: 'scenario_target' | 'scenario_break',
+  otherEnd: (link: DependencyGraphEdge) => string | undefined,
+): string => {
+  const byId = new Map(model.nodes.map((candidate) => [candidate.id, candidate]));
+  return model.links
+    .filter((link) => link.kind === kind)
+    .flatMap((link) => {
+      const other = otherEnd(link);
+      return other === undefined ? [] : [byId.get(other)?.label ?? ''];
+    })
+    .join(', ');
+};
+
+const scenarioSentence = (model: DependencyGraphModel, node: DependencyGraphNode, name: string): string => {
+  const targets = scenarioNames(model, 'scenario_target', (link) => (link.target === node.id ? link.source : undefined));
+  const broken = scenarioNames(model, 'scenario_break', (link) => (link.target === node.id ? link.source : undefined));
+  const said = [t`Risk scenario ${name}`, t`Targets ${targets}`, ...(broken === '' ? [] : [t`Breaks ${broken}`])];
   return `${said.join('. ')}.`;
 };
 
@@ -342,6 +386,12 @@ const groupCard = (node: DependencyGraphNode, groupedNodes: ReadonlyArray<Depend
 
 /** A link carries a strength between two primary assets alone, so only a primary asset's card counts them. */
 const nodeCardFacts = (node: DependencyGraphNode, model: DependencyGraphModel): Array<{ label: string, value: string }> => {
+  if (node.scenario !== undefined) {
+    return scenarioCardFacts(node.scenario);
+  }
+  if (node.requirement !== undefined) {
+    return [{ label: t`Interested party`, value: interestedPartiesText(node.requirement.interestedParties) }];
+  }
   if (node.kind === 'primary') {
     const { upstream, downstream } = strengthCountsOf(model.links, node.id);
     return [
@@ -368,8 +418,14 @@ const nodeReach = (node: DependencyGraphNode, markedNodeId: string | undefined):
   if (node.kind === 'primary') {
     return node.id === markedNodeId ? PRIMARY_HALF_SIZE + HALO_GAP + HALO_WIDTH / 2 : PRIMARY_HALF_SIZE;
   }
+  if (node.kind === 'requirement') {
+    return PRIMARY_HALF_SIZE;
+  }
   if (node.kind === 'internet') {
     return INTERNET_RADIUS;
+  }
+  if (node.kind === 'scenario') {
+    return SCENARIO_REACH;
   }
   return node.id === markedNodeId ? MARKED_REACH : NODE_RADIUS;
 };
@@ -419,6 +475,12 @@ const linkText = (link: DependencyGraphEdge, nodesById: ReadonlyMap<string, Depe
   if (link.kind === 'primary_dependency') {
     return t`depends on`;
   }
+  if (link.kind === 'scenario_target') {
+    return t`targets`;
+  }
+  if (link.kind === 'scenario_break') {
+    return t`breaks`;
+  }
   if (link.kind !== 'depends_on' && isStoredLinkKind(link.kind)) {
     const kind = assetRelationKindLabel(link.kind);
     const lift = edgeLift(nodesById, link);
@@ -453,6 +515,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   nodeActions,
   extraSelectionActions,
   onFocusBlastRadius,
+  focusHops,
+  focusOn,
   keepsStateAs,
   status,
   linkActions,
@@ -485,6 +549,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     edge: readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8'),
     primaryEdge: readCanvasColor(PRIMARY_LINK_COLOR_PROPERTY, '#1fa9a9'),
     unknownStrength: readCanvasColor(UNKNOWN_STRENGTH_COLOR_PROPERTY, '#7a7c85'),
+    scenario: readCanvasColor(SCENARIO_INK_PROPERTY, '#e51e10'),
+    requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5'),
     /** The neutral chip's own wash, laid over the surface like the tint. */
     pill: readCanvasColor('--fds-color-feedback-neutral-secondary', '#62636a'),
     icon: readCanvasColor('--fds-icon-default', '#0b0b0b'),
@@ -526,6 +592,12 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
     if (node.kind === 'internet') {
       return t`Not inventoried`;
+    }
+    if (node.kind === 'scenario') {
+      return t`Risk scenario`;
+    }
+    if (node.kind === 'requirement') {
+      return t`Requirement`;
     }
     if (node.kind === 'group') {
       return plural(node.hiddenProviderCount, { one: '# asset, click to choose', other: '# assets, click to choose' });
@@ -750,6 +822,28 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       ctx.stroke();
       ctx.setLineDash([]);
       paintGlyph(ctx, INTERNET_GLYPH, x, y, GLYPH_SIZE + 14, palette.glyph);
+    } else if (node.kind === 'scenario') {
+      if (selected) {
+        paintSelectionHalo(ctx, x, y, SCENARIO_REACH, false);
+      }
+      paintScenarioNode(ctx, x, y, { ink: palette.scenario, surface: palette.surface, tint: TINT_ALPHA[effectiveTheme] });
+    } else if (node.kind === 'requirement') {
+      if (selected) {
+        paintSelectionHalo(ctx, x, y, PRIMARY_HALF_SIZE, true);
+      }
+      const opacity = ctx.globalAlpha;
+      ctx.beginPath();
+      ctx.roundRect(x - PRIMARY_HALF_SIZE, y - PRIMARY_HALF_SIZE, PRIMARY_HALF_SIZE * 2, PRIMARY_HALF_SIZE * 2, PRIMARY_CORNER);
+      ctx.fillStyle = palette.surface;
+      ctx.fill();
+      ctx.fillStyle = palette.requirement;
+      ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
+      ctx.fill();
+      ctx.globalAlpha = opacity;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = palette.requirement;
+      ctx.stroke();
+      paintGlyph(ctx, REQUIREMENT_GLYPH, x, y, GLYPH_SIZE, palette.requirement);
     } else if (node.kind === 'group') {
       ctx.beginPath();
       ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
@@ -806,12 +900,13 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     const headed = isDirectedEdge(edge, grammar ?? 'dependencies');
     const undeclared = edge.kind === 'internet_exposure';
     const betweenPrimaryAssets = edge.kind === 'primary_dependency';
+    const toScenario = isScenarioLinkKind(edge.kind);
     const unknownStrength = betweenPrimaryAssets && isUnknownStrengthEdge(edge);
 
     const selectedLink = selectedEdge?.id === edge.id;
     let baseWidth = SELECTED_LINK_WIDTH;
     if (!selectedLink) {
-      baseWidth = (ring === undefined ? LINK_WIDTH : FOCUSED_LINK_WIDTH) * (betweenPrimaryAssets ? PRIMARY_LINK_WIDTH_FACTOR : 1);
+      baseWidth = (ring === undefined ? (toScenario ? SCENARIO_LINK_WIDTH : LINK_WIDTH) : FOCUSED_LINK_WIDTH) * (betweenPrimaryAssets ? PRIMARY_LINK_WIDTH_FACTOR : 1);
     }
     const ink = linkInk(
       { width: baseWidth, alpha: (focus === null && !hovering ? 1 : ringAlpha(ring)) * (betweenPrimaryAssets ? primaryEdgeAlpha(edge) : LINK_INK_ALPHA) },
@@ -823,7 +918,11 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
 
     ctx.save();
     ctx.globalAlpha *= ink.alpha;
-    ctx.strokeStyle = undeclared ? palette.glyph : unknownStrength ? palette.unknownStrength : betweenPrimaryAssets ? palette.primaryEdge : palette.edge;
+    if (toScenario) {
+      ctx.strokeStyle = palette.scenario;
+    } else {
+      ctx.strokeStyle = undeclared ? palette.glyph : unknownStrength ? palette.unknownStrength : betweenPrimaryAssets ? palette.primaryEdge : palette.edge;
+    }
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = ink.width;
     if (undeclared || unknownStrength || route?.closesLoop === true) {
@@ -941,6 +1040,12 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
     if (node.kind === 'internet') {
       return { icon: Earth, color: palette.glyph, corner: null };
+    }
+    if (node.kind === 'scenario') {
+      return { icon: TriangleAlert, color: palette.scenario, corner: null };
+    }
+    if (node.kind === 'requirement') {
+      return { icon: ScrollText, color: palette.requirement, corner: PRIMARY_CORNER };
     }
     if (node.kind === 'group') {
       return { icon: Layers, color: palette.accent, corner: null };
@@ -1064,6 +1169,8 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       imageCaption={imageCaption}
       toolbar={toolbar}
       onFocusBlastRadius={onFocusBlastRadius}
+      focusHops={focusHops}
+      focusOn={focusOn}
       keepsStateAs={keepsStateAs}
       status={status}
       accessibleItems={(

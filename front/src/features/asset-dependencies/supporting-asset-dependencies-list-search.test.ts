@@ -3,16 +3,17 @@ import { primaryAssetDependenciesListSearchSchema } from './primary-asset-depend
 import { supportingAssetDependenciesListSearchSchema } from './supporting-asset-dependencies-list-search';
 
 describe('supportingAssetDependenciesListSearchSchema', () => {
-  it('reads a depth of the address, and the default for one out of range or not a number', () => {
-    expect(supportingAssetDependenciesListSearchSchema.parse({ depth: 4 }).depth).toBe(4);
-    expect(supportingAssetDependenciesListSearchSchema.parse({ depth: 99 }).depth).toBe(supportingAssetDependenciesListSearchSchema.parse({}).depth);
-    expect(supportingAssetDependenciesListSearchSchema.parse({ depth: 'deep' }).depth).toBe(supportingAssetDependenciesListSearchSchema.parse({}).depth);
+  it('reads the hops of the address, and the default for one that is no choice', () => {
+    expect(supportingAssetDependenciesListSearchSchema.parse({ hops: 3 }).hops).toBe(3);
+    expect(supportingAssetDependenciesListSearchSchema.parse({ hops: 'all' }).hops).toBe('all');
+    expect(supportingAssetDependenciesListSearchSchema.parse({ hops: 99 }).hops).toBe(supportingAssetDependenciesListSearchSchema.parse({}).hops);
+    expect(supportingAssetDependenciesListSearchSchema.parse({ hops: 'deep' }).hops).toBe(1);
   });
 });
 
 describe('primaryAssetDependenciesListSearchSchema', () => {
-  it('reads the direction and the depth of the address, with defaults for a missing or invented one', () => {
-    expect(primaryAssetDependenciesListSearchSchema.parse({ direction: 'providers', depth: 2 })).toMatchObject({ direction: 'providers', depth: 2 });
+  it('reads the direction and the hops of the address, with defaults for a missing or invented one', () => {
+    expect(primaryAssetDependenciesListSearchSchema.parse({ direction: 'providers', hops: 2 })).toMatchObject({ direction: 'providers', hops: 2 });
     expect(primaryAssetDependenciesListSearchSchema.parse({ direction: 'sideways' }).direction).toBe('both');
     expect(primaryAssetDependenciesListSearchSchema.parse({}).direction).toBe('both');
   });

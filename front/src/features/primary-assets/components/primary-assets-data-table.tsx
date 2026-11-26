@@ -2,7 +2,6 @@ import type { SecurityNeedLevel } from '@app/module/client';
 import { SECURITY_NEED_LEVELS } from '@app/module/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { OverallLevelFilter } from '../primary-asset-fields-utils';
 import { List, Network } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -33,6 +32,7 @@ import { useBlastThreshold } from '../../asset-dependencies/blast-radius-thresho
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { PrimaryAssetCreateSheet } from './primary-asset-create-sheet';
 import { SecurityNeedChip } from './security-need-chip';
+import { ALL_BUSINESS_FUNCTIONS, businessFunctionFilter, OVERALL_LEVEL_FILTERS, overallLevelFilter } from './primary-assets-graph-filters';
 
 interface PrimaryAsset {
   id: string,
@@ -48,11 +48,6 @@ interface PrimaryAsset {
   owner: { name: string | null } | null,
   businessValueCategories: Array<{ id: string, code: string, name: string }>,
 }
-
-/** A business function is free text, so the "every function" option needs a value no function takes. */
-const ALL_BUSINESS_FUNCTIONS = '__all_business_functions__';
-
-const OVERALL_LEVEL_FILTERS: ReadonlyArray<OverallLevelFilter> = ['all', 'not_set', ...SECURITY_NEED_LEVELS];
 
 interface PrimaryAssetsDataTableProps {
   organizationId: string,
@@ -236,15 +231,18 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
     },
   ];
 
+  const searchField = (
+    <DebouncedSearchField
+      placeholder={t`Search primary assets...`}
+      value={filters.search}
+      onCommit={(search) => setFilters({ search })}
+      clearLabel={t`Clear search`}
+      className="w-80"
+    />
+  );
   const filterControls = (
     <>
-      <DebouncedSearchField
-        placeholder={t`Search primary assets...`}
-        value={filters.search}
-        onCommit={(search) => setFilters({ search })}
-        clearLabel={t`Clear search`}
-        className="w-80"
-      />
+      {searchField}
       <Select
         value={businessFunction === '' ? ALL_BUSINESS_FUNCTIONS : businessFunction}
         onValueChange={(value) => setFilters({ businessFunction: value === ALL_BUSINESS_FUNCTIONS ? '' : value })}
@@ -287,7 +285,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
     <>
       {view === 'graph' ? (
         <div className="flex flex-col gap-4">
-          <DataPageToolbar leftHeaderContent={filterControls} viewToggle={viewToggle} onCreate={() => setCreateSheetOpen(true)} />
+          <DataPageToolbar leftHeaderContent={searchField} viewToggle={viewToggle} onCreate={() => setCreateSheetOpen(true)} />
           <PrimaryAssetGraphCard
             organizationId={organizationId}
             assets={data}
@@ -302,8 +300,12 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
             failingIds={filters.failing}
             onFailingIdsChange={(failing) => setFilters({ failing })}
+            extraFilters={[
+              businessFunctionFilter(functionOptions ?? [], businessFunction, (next) => setFilters({ businessFunction: next })),
+              overallLevelFilter(filters.level, (level) => setFilters({ level })),
+            ]}
             onClearFilters={() => {
-              setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [] });
+              setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [], businessFunction: '', level: 'all' });
               resetBlastThreshold();
             }}
           />

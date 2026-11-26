@@ -3,8 +3,10 @@ import { newError } from '@app/utils';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { SecuredSchema } from '../../security';
 import { orderByFolded } from '../../db/fold-text';
+import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { requirementInterestedParties } from '../interested-parties/schema';
+import { latestRunOf } from '../crq-indicators/latest-run';
 import { requirementLossDriverActivations, requirements, requirementTargets } from './schema';
 
 export type RequirementUpdate = Partial<Pick<typeof requirements.$inferInsert,
@@ -247,4 +249,34 @@ export const requirementsRepository = defineRepository({
         ),
       ))
       .orderBy(...orderByFolded(views.riskScenarios.nameFolded, views.riskScenarios.name, false)),
+
+  /** Every scenario of the risk scope with its attack outcome and the mean annual loss of its latest run, null until it has been simulated. */
+  findScenariosOfScope: ({ db, views }, organizationId: string) => {
+    const latestRun = latestRunOf({ db, views }, { aleMean: views.crqIndicatorRuns.aleMean });
+    return db.select({
+      id: views.riskScenarios.id,
+      name: views.riskScenarios.name,
+      attackOutcomeId: views.attackOutcomes.id,
+      attackOutcomeName: views.attackOutcomes.name,
+      reachesConfidentiality: views.attackOutcomes.reachesConfidentiality,
+      reachesIntegrity: views.attackOutcomes.reachesIntegrity,
+      reachesAvailability: views.attackOutcomes.reachesAvailability,
+      annualLoss: latestRun.aleMean,
+    })
+      .from(views.riskScenarios)
+      .innerJoin(views.attackOutcomes, eq(views.attackOutcomes.id, views.riskScenarios.attackOutcomeId))
+      .leftJoinLateral(latestRun, LATERAL_ON)
+      .where(eq(views.riskScenarios.organizationId, organizationId))
+      .orderBy(...orderByFolded(views.riskScenarios.nameFolded, views.riskScenarios.name, false));
+  },
+
+  /** The primary assets each scenario of the risk scope targets. */
+  findScenarioTargetsOfScope: ({ db, views }, organizationId: string) =>
+    db.select({
+      riskScenarioId: views.riskScenarioPrimaryAssets.riskScenarioId,
+      primaryAssetId: views.riskScenarioPrimaryAssets.primaryAssetId,
+    })
+      .from(views.riskScenarioPrimaryAssets)
+      .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
+      .where(eq(views.riskScenarios.organizationId, organizationId)),
 });

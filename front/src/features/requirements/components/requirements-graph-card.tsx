@@ -17,6 +17,10 @@ import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsG
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
+import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
+import { SCENARIO_GLYPH, SCENARIO_INK_PROPERTY } from '../../risk-scenarios/graph/scenario-graph-paint';
+import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
+import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { RequirementPanel } from './requirement-panel';
@@ -52,6 +56,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const pickKey = pickedIds.join('\n');
   const selectedId = pickedIds.length > 1 && dismissedPick === pickKey ? null : previewedNodeId(pickedIds, ownSelectedId);
   const [brokenFaded, setBrokenFaded] = useState(false);
+  const [scenariosLayer, setScenariosLayer] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const navigate = useNavigate();
@@ -66,6 +71,17 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
         icon: <ArrowUpRight className="size-4" />,
         onSelect: () => {
           void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
+        },
+      }];
+    }
+    if (node.kind === 'scenario') {
+      const riskScenarioId = node.scenario.id;
+      return [{
+        id: 'open',
+        label: t`Open the risk scenario`,
+        icon: <ArrowUpRight className="size-4" />,
+        onSelect: () => {
+          void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId } });
         },
       }];
     }
@@ -85,6 +101,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 
   const { data: assets, isError: isAssetsError, refetch: refetchAssets } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
   const { data: broken, isError: isBrokenError, refetch: refetchBroken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
+  const { data: scopeScenarios, isError: isScenariosError, refetch: refetchScenarios } = useScopeScenarios(organizationId, scenariosLayer);
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -100,8 +117,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     return () => window.removeEventListener('keydown', leave);
   }, [isFullScreen]);
 
-  const isLoaded = requirements !== undefined && assets !== undefined && broken !== undefined;
-  const hasFailed = !isLoaded && (isAssetsError || isBrokenError);
+  const isLoaded = requirements !== undefined && assets !== undefined && broken !== undefined && (!scenariosLayer || scopeScenarios !== undefined);
+  const hasFailed = !isLoaded && (isAssetsError || isBrokenError || (scenariosLayer && isScenariosError));
   const isFramed = isLoaded || hasFailed;
   const graphAreaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
@@ -130,7 +147,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const searched = requirements ?? [];
   const counts = criterionCounts(searched);
   const hidden = new Set(hiddenCriteria);
-  const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []));
+  const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []), scenariosLayer ? scopeScenarios : undefined);
   const selected = model.nodes.find((node) => node.id === selectedId);
   const nameOfPicked = (id: string): string => {
     const node = model.nodes.find((candidate) => candidate.id === id);
@@ -140,6 +157,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: selected.id, onChange: setSelectedId }
     : undefined;
   const brokenCount = model.nodes.filter(isBroken).length;
+  const scenarioCount = model.nodes.filter((node) => node.kind === 'scenario').length;
+  const scenarioInk = `var(${SCENARIO_INK_PROPERTY})`;
   const fadedIds = brokenFaded ? brokenFadedIds(model) : undefined;
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hidden.has(criterion)
@@ -147,8 +166,14 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     : REQUIREMENT_CRITERIA.filter((candidate) => candidate === criterion || hidden.has(candidate)));
 
   const filters = {
-    sections: [criteriaFilter({ counts, hidden: hiddenCriteria, onToggle: toggleCriterion, tintProperty: REQUIREMENT_INK_PROPERTY })],
-    onClear: () => onHiddenCriteriaChange([]),
+    sections: [
+      criteriaFilter({ counts, hidden: hiddenCriteria, onToggle: toggleCriterion, tintProperty: REQUIREMENT_INK_PROPERTY }),
+      scenariosLayerFilter(scopeScenarios?.length ?? 0, scenariosLayer, scenarioInk, () => setScenariosLayer(!scenariosLayer)),
+    ],
+    onClear: () => {
+      setScenariosLayer(false);
+      onHiddenCriteriaChange([]);
+    },
   };
 
   const legend: ColumnGraphLegendContent = {
@@ -166,12 +191,27 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             onToggleFaded: () => setBrokenFaded(!brokenFaded),
           },
           { id: 'untargeted', label: t`Primary assets targeted by no requirement are not drawn.` },
+          ...(scenarioCount === 0
+            ? []
+            : [{
+              id: 'scenario',
+              label: t`Risk scenario`,
+              count: scenarioCount,
+              swatch: (
+                <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: scenarioInk }}>
+                  {SCENARIO_GLYPH.map((primitive) => (primitive.shape === 'path' ? <path key={primitive.d} d={primitive.d} /> : null))}
+                </svg>
+              ),
+            }]),
         ],
       },
       {
         id: 'links',
         title: t`Links`,
-        rows: [{ id: 'arrow', label: t`The arrow points at the requirement, the way an outage travels.` }],
+        rows: [
+          { id: 'arrow', label: t`The arrow points at the requirement, the way an outage travels.` },
+          ...(scenarioCount === 0 ? [] : [{ id: 'scenario-links', label: t`A red line joins a risk scenario to what it targets and to the requirements it breaks.` }]),
+        ],
       },
     ],
   };
@@ -217,12 +257,34 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
                 onRetry: () => {
                   void refetchAssets();
                   void refetchBroken();
+                  if (scenariosLayer) {
+                    void refetchScenarios();
+                  }
                 },
               }
               : undefined,
           }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
         />
+        {selected?.kind === 'scenario' && (
+          <ScenarioPanel
+            key={selected.id}
+            scenario={selected.scenario}
+            linked={{
+              assets: model.edges.filter((edge) => edge.target === selected.id && edge.scenarioKind === 'hits')
+                .map((edge) => ({ id: edge.source, name: nameOfPicked(edge.source) })),
+              requirements: model.edges.filter((edge) => edge.target === selected.id && edge.scenarioKind === 'breaks')
+                .map((edge) => ({ id: edge.source, name: nameOfPicked(edge.source) })),
+            }}
+            organizationId={organizationId}
+            onSelectNode={setSelectedId}
+            preview={preview}
+            onClose={() => {
+              setSelectedId(null);
+              setDismissedPick(pickKey);
+            }}
+          />
+        )}
         {selected?.kind === 'requirement' && (
           <RequirementPanel
             key={selected.id}

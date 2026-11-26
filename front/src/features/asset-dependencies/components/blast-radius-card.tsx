@@ -1,6 +1,7 @@
 import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
@@ -25,7 +26,7 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
-import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, failSelectionBlock, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
+import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, failSelectionBlock, hitsWithin, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { failingWith, failingWithout, resolveFailingSources } from '../blast-scenario-utils';
 import { requirementsAtStakeThrough } from '../downstream-impact-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -68,6 +69,8 @@ interface BlastRadiusCardProps {
   onFailingIdsChange: (ids: Array<string>) => void,
   onLeave: () => void,
   previousViewLabel?: string,
+  /** The links from a failing asset the scenario counts, as the focus it was reached from set them: every link when left out. */
+  reach?: FocusHops,
   /** The supporting asset a page is about, whose name the supporting assets read below may not hold. */
   supportingPageAsset?: { id: string, name: string },
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
@@ -89,9 +92,11 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   onFailingIdsChange,
   onLeave,
   previousViewLabel,
+  reach: givenReach,
   supportingPageAsset,
   toolbar,
 }) => {
+  const reach = givenReach ?? 'all';
   const trpc = useTRPC();
   const { chain, failed: chainFailed, retry: retryChain } = usePrimaryAssetChainState(organizationId);
   const arrangement = useGraphArrangement('blast-radius', failingIds[0] ?? organizationId);
@@ -245,9 +250,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   };
 
   const walks = new Map(failing.map((source) => [source.id, blastWalk(chain.links, source.id, source.directIds)]));
-  const tally = strengthTally([...walks.values()], new Set(chosen.map((source) => source.id)));
+  const tally = strengthTally([...walks.values()].map((walk) => hitsWithin(walk, reach)), new Set(chosen.map((source) => source.id)));
   const reachedFailingCount = isMulti ? failingReachedByAnother(walks).length : 0;
-  const radius = combinedBlastRadius(chain.links, failing, new Set(shown));
+  const wholeRadius = combinedBlastRadius(chain.links, failing, new Set(shown));
+  const radius = { ...wholeRadius, hits: hitsWithin(wholeRadius.hits, reach) };
   const rootId = isMulti ? SEVERAL_FAILING_ROOT : chosen[0].id;
   const sourceSlots: Array<BlastRadiusHit> = isMulti
     ? chosen.map((source) => ({
@@ -466,12 +472,14 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const fallingText = plural(fallingCount, { one: '# asset falls', other: '# assets fall' });
   const failingText = plural(chosen.length, { one: '# asset failing', other: '# assets failing' });
   const thresholdText = shown.map(getLinkStrengthLabel).join(' + ');
-  const headline = (() => {
+  const sentence = (() => {
     if (shown.length === 0) {
       return t`${failingText}: ${fallingText}`;
     }
     return fallingCount === 0 ? t`${failingText}: no asset falls at ${thresholdText}` : t`${failingText}: ${fallingText} at ${thresholdText}`;
   })();
+  const reachText = reach === 'all' ? '' : plural(reach, { one: '# link', other: '# links' });
+  const headline = reach === 'all' ? sentence : t`${sentence}, within ${reachText}`;
   const requirementText = plural(requirementCount, { one: '# requirement at stake', other: '# requirements at stake' });
   const details = [
     ...(directCount > 0 ? [plural(directCount, { one: '# supported directly, always shown', other: '# supported directly, always shown' })] : []),

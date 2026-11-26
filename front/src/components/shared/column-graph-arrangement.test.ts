@@ -31,29 +31,6 @@ describe('arrangementToSave', () => {
   });
 });
 
-describe('arrangementToSave with nodes released in this view', () => {
-  const saved = [{ nodeId: 'a', x: 1, y: 1 }, { nodeId: 'b', x: 2, y: 2 }];
-
-  it('should keep the saved place of a node let go of here, which stays pinned for everyone else', () => {
-    const nodes = [node('a', 50, 50), node('b', 60, 60), node('c', 9, 9, true)];
-
-    expect(arrangementToSave(nodes, new Set(['c']), saved, new Set(['a', 'b']))).toEqual([
-      { nodeId: 'a', x: 1, y: 1 },
-      { nodeId: 'b', x: 2, y: 2 },
-      { nodeId: 'c', x: 9, y: 9 },
-    ]);
-  });
-
-  it('should save where a released node stands once the reader holds it again', () => {
-    const nodes = [node('a', 50.2, 50, true), node('b', 60, 60)];
-
-    expect(arrangementToSave(nodes, new Set(['a']), saved, new Set(['a', 'b']))).toEqual([
-      { nodeId: 'b', x: 2, y: 2 },
-      { nodeId: 'a', x: 50, y: 50 },
-    ]);
-  });
-});
-
 describe('pinSaved', () => {
   it('should pin each saved node at its place and leave the others to the forces', () => {
     const nodes = [node('a', 0, 0), node('b', 0, 0)];

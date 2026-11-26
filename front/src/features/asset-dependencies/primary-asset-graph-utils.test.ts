@@ -1,6 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
+import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, linkTightness, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
@@ -450,5 +451,65 @@ describe('coveringRequirements', () => {
 describe('linkTightness', () => {
   it('ranks the strengths from the loosest to the tightest, with an unknown one between minor and important', () => {
     expect([linkTightness('minor'), linkTightness('unknown'), linkTightness('important'), linkTightness('critical')]).toEqual([0, 0.25, 0.5, 1]);
+  });
+});
+
+describe('buildPrimaryAssetGraph with the risk scenarios layer', () => {
+  const scenario = (id: string, primaryAssetIds: Array<string>, brokenRequirementIds: Array<string> = []): GraphRiskScenario => ({
+    id,
+    name: id,
+    attackOutcome: { id: 'outcome', name: 'Service disruption' },
+    reachedCriteria: ['availability'],
+    primaryAssetIds,
+    brokenRequirementIds,
+    annualLoss: 1200,
+  });
+
+  it('should add a scenario linked to the drawn assets it targets, to the right of the assets', () => {
+    const model = buildPrimaryAssetGraph(assets, links, everything(), undefined, { scenarios: [scenario('outage', ['payroll', 'archiving', 'nowhere'])] });
+
+    expect(model.scenarios.map((node) => node.id)).toEqual(['outage']);
+    expect(model.scenarioLinks.map((drawn) => [drawn.source, drawn.target, drawn.kind])).toEqual([['payroll', 'outage', 'hits']]);
+    expect(model.scenarios[0].level).toBeGreaterThan(Math.max(...model.nodes.map((node) => node.level)));
+  });
+
+  it('should leave out a scenario whose assets are not drawn and never draw an asset for it', () => {
+    const model = buildPrimaryAssetGraph(assets, links, everything(), undefined, { scenarios: [scenario('lonely', ['archiving'])] });
+
+    expect(model.scenarios).toEqual([]);
+    expect(model.nodes.map((node) => node.id)).not.toContain('archiving');
+  });
+
+  it('should link a scenario to the drawn requirement it breaks and draw only the breaking ones when asked', () => {
+    const requirementLayer: RequirementLayer = {
+      requirements: [{
+        id: 'uptime',
+        name: 'uptime',
+        interestedParties: [{ id: 'party', name: 'Party' }],
+        protectsConfidentiality: false,
+        protectsIntegrity: false,
+        protectsAvailability: true,
+        primaryAssets: [{ id: 'payroll' }],
+        businessValueCategories: [],
+      }],
+      brokenIds: new Set(['uptime']),
+      hiddenCriteria: new Set(),
+    };
+    const model = buildPrimaryAssetGraph(assets, links, everything(), requirementLayer, {
+      scenarios: [scenario('outage', ['payroll'], ['uptime']), scenario('other', ['ledger'])],
+      onlyBreaking: new Set(['uptime']),
+    });
+
+    expect(model.scenarios.map((node) => node.id)).toEqual(['outage']);
+    expect(model.scenarioLinks.map((drawn) => [drawn.source, drawn.kind]).toSorted()).toEqual([['payroll', 'hits'], ['uptime', 'breaks']]);
+  });
+
+  it('should count, fade and fold scenarios like any other node', () => {
+    const model = buildPrimaryAssetGraph(assets, links, everything(), undefined, { scenarios: [scenario('outage', ['payroll'])] });
+
+    expect(categoryCounts(model).get('scenario')).toBe(1);
+    const faded = categoryFadedIds(model, new Set(['scenario']));
+    expect(faded.has('outage')).toBe(true);
+    expect(withoutFaded(model, faded).scenarioLinks).toEqual([]);
   });
 });

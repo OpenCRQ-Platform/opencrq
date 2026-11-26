@@ -3,6 +3,7 @@ import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { AssetDomain, DependencyGraphModel, GraphGrammar } from '../dependency-graph-utils';
 import type { GraphImageCaption, GraphImageLegendEntry, GraphImageLegendSection } from '../../../components/shared/graph-image-export';
 import { LINK_COLOR_PROPERTY, LINK_INK_ALPHA, LINK_WIDTH, readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH } from '../../risk-scenarios/graph/scenario-graph-paint';
 import { assetRelationLegendLabel } from '../../supporting-assets/asset-relation-labels';
 import {
   assetDomain,
@@ -15,6 +16,7 @@ import {
   UNKNOWN_STRENGTH_COLOR_PROPERTY,
 } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
+import { REQUIREMENT_INK_PROPERTY } from '../../requirements/components/requirements-graph';
 
 export const assetDomainLabel = (domain: AssetDomain): string => {
   switch (domain) {
@@ -77,6 +79,10 @@ export const dependencyGraphImageCaption = (
     swatch: { kind: 'disc', color: assetDomainColor(domain) },
     count: model.nodes.filter((node) => node.kind === 'asset' && node.asset !== null && assetDomain(node.asset.categoryId) === domain).length,
   }));
+  const scenarioInk = readCanvasColor(SCENARIO_INK_PROPERTY, '#e51e10');
+  const scenarioCount = model.nodes.filter((node) => node.kind === 'scenario').length;
+  const requirementInk = readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5');
+  const requirementCount = model.nodes.filter((node) => node.kind === 'requirement').length;
   const edgeInk = readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8');
   const undeclaredInk = readCanvasColor('--fds-text-default-secondary', '#52514e');
   const countOf = (kind: string): number => model.links.filter((link) => link.kind === kind).length;
@@ -98,6 +104,12 @@ export const dependencyGraphImageCaption = (
     ...(countOf('internet_exposure') > 0
       ? [{ label: t`not declared`, swatch: { kind: 'line', color: undeclaredInk, dashed: true, width: LINK_WIDTH }, count: countOf('internet_exposure') } satisfies GraphImageLegendEntry]
       : []),
+    ...(countOf('scenario_target') > 0
+      ? [{ label: t`risk scenario targets`, swatch: { kind: 'line', color: scenarioInk, width: SCENARIO_LINK_WIDTH }, count: countOf('scenario_target') } satisfies GraphImageLegendEntry]
+      : []),
+    ...(countOf('scenario_break') > 0
+      ? [{ label: t`breaks`, swatch: { kind: 'line', color: scenarioInk, width: SCENARIO_LINK_WIDTH }, count: countOf('scenario_break') } satisfies GraphImageLegendEntry]
+      : []),
   ];
   const primaryLinks = model.links.filter((link) => link.kind === 'primary_dependency');
   const strengths: Array<GraphImageLegendEntry> = PRIMARY_TO_PRIMARY_LINK_STRENGTHS.flatMap((strength) => {
@@ -117,6 +129,8 @@ export const dependencyGraphImageCaption = (
 
   const legend: Array<GraphImageLegendSection> = [
     ...(primary.length + domains.length > 0 ? [{ title: t`Domains`, entries: [...primary, ...domains] }] : []),
+    ...(scenarioCount > 0 ? [{ title: t`Risk scenarios`, entries: [{ label: t`Risk scenario`, swatch: { kind: 'square', color: scenarioInk }, count: scenarioCount } satisfies GraphImageLegendEntry] }] : []),
+    ...(requirementCount > 0 ? [{ title: t`Requirements`, entries: [{ label: t`Requirement`, swatch: { kind: 'square', color: requirementInk }, count: requirementCount } satisfies GraphImageLegendEntry] }] : []),
     ...(links.length > 0 ? [{ title: t`Links`, entries: links }] : []),
     ...(strengths.length > 0 ? [{ title: t`Between primary assets`, entries: strengths }] : []),
   ];

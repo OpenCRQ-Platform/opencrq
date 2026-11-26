@@ -14,6 +14,7 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { compareText } from '@app/utils/text-fold';
 import { ASSET_CRITICALITY_VALUES, postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
+import type { GraphRequirement, GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import { fadedAlpha } from '../../components/shared/column-graph-paint';
 import { assetNameText } from '../../utils/asset-name-utils';
 
@@ -215,7 +216,7 @@ export type PrimaryFoldSide = 'provider' | 'dependent';
 
 export const primaryAggregateNodeId = (assetId: string, side: PrimaryFoldSide): string => `aggregate:${side}:${assetId}`;
 
-export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate' | 'group';
+export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate' | 'group' | 'scenario' | 'requirement';
 
 /** What the supporting assets a group node stands for share: the roles of their links to the anchor, or their type. */
 export type NodeGroup = { by: 'role', roles: Array<SupportToPrimaryLinkRole> } | { by: 'type', categoryId: AssetCategory };
@@ -224,12 +225,15 @@ export type NodeGroup = { by: 'role', roles: Array<SupportToPrimaryLinkRole> } |
  * `internet_exposure` is inferred from an asset's exposure and `beyond_depth` stands for the links the
  * walk left undrawn, past the depth or past what one asset draws. `primary_dependency` is a stored
  * link between two primary assets, selectable but read only on the canvas, the primary asset's list
- * being where it is edited. The other kinds are the stored links the reader can select and act on.
+ * being where it is edited. `scenario_target` runs from a primary asset to the risk scenario targeting
+ * it and `scenario_break` from a requirement to the scenario breaking it, both read only. The other kinds are the stored links the reader can select and act on.
  */
-export type DependencyEdgeKind = DependencyLinkKind | AssetRelationKind | 'primary_dependency' | 'internet_exposure' | 'beyond_depth';
+export type DependencyEdgeKind = DependencyLinkKind | AssetRelationKind | 'primary_dependency' | 'internet_exposure' | 'beyond_depth' | 'scenario_target' | 'scenario_break';
+
+export const isScenarioLinkKind = (kind: DependencyEdgeKind): boolean => kind === 'scenario_target' || kind === 'scenario_break';
 
 export const isStoredLinkKind = (kind: DependencyEdgeKind): kind is DependencyLinkKind | AssetRelationKind =>
-  kind !== 'internet_exposure' && kind !== 'beyond_depth' && kind !== 'primary_dependency';
+  kind !== 'internet_exposure' && kind !== 'beyond_depth' && kind !== 'primary_dependency' && !isScenarioLinkKind(kind);
 
 export interface DependencyGraphNode {
   id: string,
@@ -256,6 +260,10 @@ export interface DependencyGraphNode {
   groupMemberIds?: Array<string>,
   /** On a node an expansion drew: the node it was expanded from, where it first appears. */
   bornNear?: string,
+  /** On a scenario node alone. */
+  scenario?: GraphRiskScenario,
+  /** On a requirement node alone. */
+  requirement?: GraphRequirement,
 }
 
 export interface DependencyGraphEdge {
@@ -361,7 +369,7 @@ export const nodeNeighbours = (model: DependencyGraphModel, nodeId: string): {
   const byId = new Map(model.nodes.map((node) => [node.id, node]));
   const providers: Array<DependencyGraphNode> = [];
   const dependents: Array<DependencyGraphNode> = [];
-  for (const link of model.links.filter((candidate) => !joinsPrimaryAssets(candidate, byId))) {
+  for (const link of model.links.filter((candidate) => !isScenarioLinkKind(candidate.kind) && !joinsPrimaryAssets(candidate, byId))) {
     const provider = link.source === nodeId ? byId.get(link.target) : undefined;
     if (provider !== undefined) {
       providers.push(provider);

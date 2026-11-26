@@ -1,8 +1,10 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { compareText } from '@app/utils/text-fold';
+import type { FocusHops } from '../../components/shared/column-graph-focus-hops-utils';
 import type { RadialLayout, SourceBox } from '../../components/shared/radial-layout-utils';
 import type { FlaggedHit } from './downstream-impact-utils';
 import type { PrimaryGraphLink } from './primary-asset-graph-utils';
+import { hopsReach } from '../../components/shared/column-graph-focus-hops-utils';
 import { radialRings } from '../../components/shared/radial-layout-utils';
 import { downstreamImpact, flagLoops } from './downstream-impact-utils';
 
@@ -133,6 +135,10 @@ export const combinedBlastRadius = (
   const hits = [...merged.values()].map((hit) => ({ ...hit, isContext: hit.reachedBy.length === 0 }));
   return { hits, hiddenCount: walked.size - hits.filter((hit) => !hit.isContext).length };
 };
+
+/** The hits at most `reach` links from a failing asset: a hit lies further than the one it hangs from, so none is left without its parent. */
+export const hitsWithin = <H extends { distance: number }>(hits: ReadonlyArray<H>, reach: FocusHops): Array<H> =>
+  hits.filter((hit) => hit.distance <= hopsReach(reach));
 
 export type StrengthTally = Record<PrimaryToPrimaryLinkStrength | 'direct', number>;
 

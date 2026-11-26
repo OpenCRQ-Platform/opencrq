@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MovingNode } from './column-graph-forces';
-import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
+import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
 
 type TestNode = MovingNode & { id: string };
 
@@ -276,5 +276,29 @@ describe('unheldIds', () => {
     letGo(nodes, unheldIds(nodes, new Set(['b'])));
 
     expect(nodes.map((each) => each.fx)).toEqual([undefined, 1, undefined]);
+  });
+});
+
+describe('a re-layout of the free nodes', () => {
+  const OPTIONS = { alphaMin: 0.002, alphaDecay: 0.0228, velocityDecay: 0.35, maxTicks: 1000 };
+
+  it('should name only the nodes pinned on neither axis', () => {
+    const nodes: Array<TestNode> = [node('free', 0, 0), node('held', 1, 1, true), { id: 'half', x: 2, y: 2, fx: 2 }];
+
+    expect(freeIds(nodes)).toEqual(new Set(['free']));
+  });
+
+  it('should move the free nodes and leave every pinned node where it stands', () => {
+    const nodes = [node('free', 300, -200), node('reader', 50, 50, true), node('saved', -80, 20, true)];
+    const pull = homeForce<TestNode>(() => ({ x: 0, y: 0 }), 1);
+    pull.initialize(nodes);
+    const free = freeIds(nodes);
+
+    letGo(nodes, free);
+    settle(nodes, [pull], OPTIONS);
+
+    expect(Math.abs(nodes[0].x ?? 0)).toBeLessThan(1);
+    expect([nodes[1].x, nodes[1].y, nodes[1].fx, nodes[1].fy]).toEqual([50, 50, 50, 50]);
+    expect([nodes[2].x, nodes[2].y, nodes[2].fx, nodes[2].fy]).toEqual([-80, 20, -80, 20]);
   });
 });

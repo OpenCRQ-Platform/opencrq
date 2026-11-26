@@ -39,6 +39,10 @@ export const unheldIds = (nodes: ReadonlyArray<{ id: string }>, heldIds: Readonl
 
 const isHeld = (node: MovingNode): boolean => node.fx !== undefined && node.fy !== undefined;
 
+/** The nodes pinned on neither axis, whichever way they were pinned: the only ones a re-layout may move. */
+export const freeIds = (nodes: ReadonlyArray<MovingNode & { id: string }>): Set<string> =>
+  new Set(nodes.filter((node) => node.fx === undefined && node.fy === undefined).map((node) => node.id));
+
 /**
  * Draws each node towards its home by `strength` of the gap per tick, scaled by the cooling factor.
  * A node the reader dropped somewhere stays there, and a node with no home is left alone.

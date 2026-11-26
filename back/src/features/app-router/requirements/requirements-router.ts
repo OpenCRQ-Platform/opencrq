@@ -91,4 +91,18 @@ export const requirementsRouter = (procedure: TenantProcedure) => router({
     })))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .requirements.getBrokenRequirementsInScope(input.organizationId)),
+  // bounded-by: the risk scenarios of one risk scope
+  getScenarioGraphInScope: procedure
+    .input(z.object({ organizationId: z.uuid() }))
+    .output(z.array(z.object({
+      id: z.uuid(),
+      name: z.string(),
+      attackOutcome: NamedRefSchema,
+      reachedCriteria: z.array(z.enum(['confidentiality', 'integrity', 'availability'])),
+      primaryAssetIds: z.array(z.uuid()),
+      brokenRequirementIds: z.array(z.uuid()),
+      annualLoss: z.number().nullable(),
+    })))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .requirements.getScenarioGraphInScope(input.organizationId)),
 });

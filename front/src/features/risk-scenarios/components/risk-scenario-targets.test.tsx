@@ -1,10 +1,12 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ColumnGraphFocusHopsProps } from '../../../components/shared/column-graph';
 import type { DependencyGraphModel } from '../../asset-dependencies/dependency-graph-utils';
+import type { GraphRequirement, GraphRiskScenario } from '../graph/scenario-graph-utils';
 import { NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { RiskScenarioTargets } from './risk-scenario-targets';
 
@@ -56,14 +58,34 @@ vi.mock('./risk-scenario-edit-context', () => ({
   useOpenRiskScenarioEdit: () => openEdit,
 }));
 
+interface CardProps {
+  model: DependencyGraphModel | null,
+  emptyState: ReactNode,
+  depth: number,
+  focusOn?: ReadonlyArray<string>,
+  focusHops?: ColumnGraphFocusHopsProps,
+  scenarioLayer?: { scenarios: ReadonlyArray<GraphRiskScenario>, organizationId: string, requirements?: ReadonlyArray<GraphRequirement> },
+  filters?: unknown,
+}
+
+const card = vi.hoisted(() => ({ last: null as CardProps | null }));
+const cardProps = (): CardProps => {
+  if (card.last === null) {
+    throw new Error('the graph card was not rendered');
+  }
+  return card.last;
+};
+
 vi.mock('../../asset-dependencies', () => ({
   LinkRoleChips: ({ roles }: { roles: Array<string> }) => <span>{roles.join(',')}</span>,
   DependencyGraphDepthSelect: () => null,
-  DependencyGraphCard: ({ model, emptyState }: { model: DependencyGraphModel | null, emptyState: ReactNode }) => (
-    model !== null && model.links.length === 0
+  DependencyGraphCard: (props: CardProps) => {
+    card.last = props;
+    const { model, emptyState } = props;
+    return model !== null && model.links.length === 0
       ? <div>{emptyState}</div>
-      : <div data-testid="graph">{model?.nodes.filter((node) => node.kind === 'primary').map((node) => node.label).join(',')}</div>
-  ),
+      : <div data-testid="graph">{model?.nodes.filter((node) => node.kind === 'primary').map((node) => node.label).join(',')}</div>;
+  },
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -156,13 +178,28 @@ const listOf = (primaryAssets: Array<{ id: string, name: string }>, items: Array
   limit: 50,
 });
 
+const SCENARIO_ID = '00000000-0000-0000-0000-0000000000c1';
+const UPTIME = { id: '00000000-0000-0000-0000-0000000000e1', name: 'Uptime', interestedParties: [{ id: '00000000-0000-0000-0000-0000000000e2', name: 'Customers' }], lossDrivers: [] };
+
+const scenarioRow = (id: string) => ({
+  id,
+  name: `Scenario ${id.slice(-2)}`,
+  attackOutcome: { id: '00000000-0000-0000-0000-0000000000d1', name: 'Ransomware' },
+  reachedCriteria: ['availability'],
+  primaryAssetIds: [LEDGER.id],
+  brokenRequirementIds: [UPTIME.id],
+  annualLoss: null,
+});
+
 const renderWith = (
   graph: ReturnType<typeof graphOf>,
   list: unknown = listOf([LEDGER], [targetRow(STORE_ID, 'db-core-prod', 0.359)]),
-) => renderWithTrpc(<RiskScenarioTargets riskScenarioId="00000000-0000-0000-0000-0000000000c1" />, {
+  extra: Record<string, unknown> = {},
+) => renderWithTrpc(<RiskScenarioTargets riskScenarioId={SCENARIO_ID} />, {
   answers: {
     'riskScenarios.getDependencyGraph': graph,
     'riskScenarios.listDerivedSupportingAssets': list,
+    ...extra,
   },
 });
 
@@ -293,5 +330,51 @@ describe('RiskScenarioTargets', () => {
     const rowNames = () => screen.getAllByRole('row').slice(1).map((row) => row.querySelector('td')?.textContent);
     await waitFor(() => expect(rowNames()).toEqual(['Zulu', 'Alpha', 'BravoOut of scope', 'db-core-prod']));
     expect(screen.getByRole('img', { name: 'Impact if compromised: 35% of the scenario\'s loss, Low' })).toBeTruthy();
+  });
+
+  describe('graph centred on the scenario', () => {
+    const scoped = {
+      'riskScenarios.getRiskScenario': { id: SCENARIO_ID, organizationId: ORGANIZATION_ID },
+      'requirements.getScenarioGraphInScope': [scenarioRow(SCENARIO_ID), scenarioRow('00000000-0000-0000-0000-0000000000c2')],
+      'requirements.getBrokenRequirements': [UPTIME],
+    };
+    const depthsAsked = (calls: Array<{ path: string, input: unknown }>) => calls
+      .filter((call) => call.path === 'riskScenarios.getDependencyGraph')
+      .flatMap(({ input }) => (typeof input === 'object' && input !== null && 'depth' in input && typeof input.depth === 'number' ? [input.depth] : []));
+
+    it('should open on the targets alone, centred on the scenario, with no separate depth filter', async () => {
+      const { calls } = renderWith(graphOf([LEDGER], true), undefined, scoped);
+      await screen.findByTestId('graph');
+
+      expect(cardProps().focusOn).toEqual([SCENARIO_ID]);
+      expect(cardProps().focusHops?.value).toBe(1);
+      expect(cardProps().filters).toBeUndefined();
+      expect(depthsAsked(calls)).toEqual([1]);
+    });
+
+    it('should fetch a deeper walk when the hops grow, and the deepest one for all', async () => {
+      const { calls } = renderWith(graphOf([LEDGER], true), undefined, scoped);
+      await screen.findByTestId('graph');
+
+      act(() => cardProps().focusHops?.onChange?.(3));
+      await waitFor(() => expect(depthsAsked(calls)).toContain(2));
+      act(() => cardProps().focusHops?.onChange?.('all'));
+      await waitFor(() => expect(depthsAsked(calls)).toContain(6));
+    });
+
+    it('should hand the card only this scenario, with the requirements it breaks', async () => {
+      renderWith(graphOf([LEDGER], true), undefined, scoped);
+
+      await waitFor(() => expect(cardProps().scenarioLayer?.scenarios.map((row) => row.id)).toEqual([SCENARIO_ID]));
+      expect(cardProps().scenarioLayer?.organizationId).toBe(ORGANIZATION_ID);
+      expect(cardProps().scenarioLayer?.requirements?.map((requirement) => requirement.name)).toEqual(['Uptime']);
+    });
+
+    it('should draw the graph without the scenario while its row loads', async () => {
+      renderWith(graphOf([LEDGER], true), undefined, { ...scoped, 'riskScenarios.getRiskScenario': NEVER });
+      await screen.findByTestId('graph');
+
+      expect(cardProps().scenarioLayer).toBeUndefined();
+    });
   });
 });

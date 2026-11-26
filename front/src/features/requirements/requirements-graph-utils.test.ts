@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import type { GraphRequirement, GraphRequirementAsset } from './requirements-graph-utils';
 import {
   assetNodeId,
@@ -140,5 +141,40 @@ describe('criteria', () => {
   it('should keep a requirement protecting at least one shown criterion', () => {
     expect(filterByCriteria([gdpr, closing, both], new Set(['availability'] as const)).map((row) => row.id)).toEqual(['gdpr', 'both']);
     expect(filterByCriteria([gdpr, closing, both], new Set(['confidentiality', 'availability'] as const))).toEqual([]);
+  });
+});
+
+describe('buildRequirementsGraph with the risk scenarios layer', () => {
+  const scenario = (id: string, primaryAssetIds: Array<string>, brokenRequirementIds: Array<string>): GraphRiskScenario => ({
+    id,
+    name: id,
+    attackOutcome: { id: 'outcome', name: 'Espionage' },
+    reachedCriteria: ['confidentiality'],
+    primaryAssetIds,
+    brokenRequirementIds,
+    annualLoss: null,
+  });
+  const withScenarios = buildRequirementsGraph([gdpr, closing], assets, new Map(), [scenario('breach', ['accounts', 'untargeted'], ['gdpr'])]);
+
+  it('should add a scenario node in the last column, linked to the drawn assets it targets and the requirements it breaks', () => {
+    const node = withScenarios.nodes.find((candidate) => candidate.kind === 'scenario');
+
+    expect(node?.id).toBe('scenario:breach');
+    expect(node?.level).toBe(3);
+    const edges = withScenarios.edges.filter((edge) => edge.scenarioKind !== undefined);
+    expect(edges.map((edge) => [edge.source, edge.target, edge.scenarioKind])).toEqual([
+      [assetNodeId('accounts'), 'scenario:breach', 'hits'],
+      [requirementNodeId('gdpr'), 'scenario:breach', 'breaks'],
+    ]);
+  });
+
+  it('should keep a requirement focus on its breaking scenario and an asset focus on the scenarios hitting it', () => {
+    expect(requirementsGraphFocus(withScenarios, requirementNodeId('gdpr')).nodeIds.has('scenario:breach')).toBe(true);
+    expect(requirementsGraphFocus(withScenarios, assetNodeId('accounts')).nodeIds.has('scenario:breach')).toBe(true);
+    expect(requirementsGraphFocus(withScenarios, requirementNodeId('closing')).nodeIds.has('scenario:breach')).toBe(false);
+  });
+
+  it('should draw no scenario without the layer', () => {
+    expect(model.nodes.some((node) => node.kind === 'scenario')).toBe(false);
   });
 });

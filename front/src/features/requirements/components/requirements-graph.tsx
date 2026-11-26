@@ -3,12 +3,12 @@ import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import { Building2, Layers, ScrollText } from 'lucide-react';
+import { Building2, Layers, ScrollText, TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
@@ -35,6 +35,8 @@ import {
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
+import { scenarioCardFacts } from '../../risk-scenarios/graph/scenario-graph-labels';
+import { paintScenarioNode, SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH, SCENARIO_REACH } from '../../risk-scenarios/graph/scenario-graph-paint';
 import { overallLevelColorProperty, overallLevelLabel } from '../../asset-dependencies/components/primary-asset-graph';
 import { GLYPHS, paintGlyph, PRIMARY_ASSET_GLYPH } from '../../asset-dependencies/dependency-graph-painter';
 import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
@@ -43,7 +45,9 @@ import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-sele
 import { businessResourceName } from '../../business-value-categories';
 import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
+import { isBroken, isPassThroughNodeId, isRequirementNodeId, requirementsGraphFocus } from '../requirements-graph-utils';
+import { requirementHopOptions } from '../requirement-hop-options';
+import { defaultFocusHopsOptions } from '../../../components/shared/column-graph-focus-hops';
 import { protectedCriteria, REQUIREMENT_CRITERIA } from '../requirements-utils';
 
 /** Graph units, the square the dependency graphs draw a primary asset as. */
@@ -97,6 +101,8 @@ export const nodeName = (node: RequirementsGraphNode): string => {
       return businessResourceName(node.category);
     case 'asset':
       return node.asset.name;
+    case 'scenario':
+      return node.scenario.name;
   }
 };
 
@@ -109,6 +115,8 @@ const graphSignature = (model: RequirementsGraphModel): string => [
         return [node.id, node.level, node.category.name].join(':');
       case 'asset':
         return [node.id, node.level, node.asset.name, node.overallLevel ?? ''].join(':');
+      case 'scenario':
+        return [node.id, node.level, node.scenario.name].join(':');
     }
   }),
   ...model.edges.map((edge) => edge.id),
@@ -121,11 +129,20 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
   if (node.kind === 'requirement') {
     const party = interestedPartiesText(node.requirement.interestedParties);
     const criteria = protectedCriteria(node.requirement).map(securityCriterionLabel).join(', ');
-    const targets = names(model.edges.filter((edge) => edge.source === node.id).map((edge) => edge.target));
+    const targets = names(model.edges.filter((edge) => edge.source === node.id && edge.scenarioKind === undefined).map((edge) => edge.target));
     const said = [t`Requirement ${name}, owed to ${party}`, t`Protects ${criteria}`, t`Targets ${targets}`];
     if (isBroken(node)) {
       const scenarios = node.breakingScenarios.map((scenario) => scenario.name).join(', ');
       said.push(t`Broken by ${scenarios}`);
+    }
+    return `${said.join('. ')}.`;
+  }
+  if (node.kind === 'scenario') {
+    const hits = names(model.edges.filter((edge) => edge.target === node.id && edge.scenarioKind === 'hits').map((edge) => edge.source));
+    const breaks = names(model.edges.filter((edge) => edge.target === node.id && edge.scenarioKind === 'breaks').map((edge) => edge.source));
+    const said = [t`Risk scenario ${name}`, t`Targets ${hits}`];
+    if (breaks !== '') {
+      said.push(t`Breaks ${breaks}`);
     }
     return `${said.join('. ')}.`;
   }
@@ -134,7 +151,7 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
     return carriers === '' ? t`Business resource ${name}, carried by no primary asset.` : t`Business resource ${name}, carried by ${carriers}.`;
   }
   const level = overallLevelLabel(node.overallLevel);
-  const owed = names([...requirementsGraphFocus(model, node.id).nodeIds].filter((id) => id !== node.id));
+  const owed = names([...requirementsGraphFocus(model, node.id).nodeIds].filter((id) => id !== node.id && !id.startsWith('scenario:')));
   return t`${name}, overall level ${level}. Targeted by ${owed}.`;
 };
 
@@ -142,7 +159,7 @@ const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode, lo
   const name = nodeName(node);
   switch (node.kind) {
     case 'requirement': {
-      const targetCount = model.edges.filter((edge) => edge.source === node.id).length;
+      const targetCount = model.edges.filter((edge) => edge.source === node.id && edge.scenarioKind === undefined).length;
       const facts = requirementCardFacts(interestedPartiesText(node.requirement.interestedParties), protectedCriteria(node.requirement), isBroken(node), targetCount);
       return <GraphNodeCard title={name} subtitle={t`Requirement`} look={look} facts={facts} />;
     }
@@ -150,6 +167,8 @@ const nodeCard = (model: RequirementsGraphModel, node: RequirementsGraphNode, lo
       return <GraphNodeCard title={name} subtitle={t`Business resource`} look={look} facts={[]} />;
     case 'asset':
       return <GraphNodeCard title={name} subtitle={t`Primary asset`} look={look} facts={[{ label: t`Overall level`, value: overallLevelLabel(node.overallLevel) }]} />;
+    case 'scenario':
+      return <GraphNodeCard title={name} subtitle={t`Risk scenario`} look={look} facts={scenarioCardFacts(node.scenario)} />;
   }
 };
 
@@ -198,6 +217,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
     requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5'),
     broken: readCanvasColor(BROKEN_INK_PROPERTY, '#e51e10'),
+    scenario: readCanvasColor(SCENARIO_INK_PROPERTY, '#e51e10'),
     level: {
       very_high: readCanvasColor(overallLevelColorProperty('very_high'), '#e51e10'),
       high: readCanvasColor(overallLevelColorProperty('high'), '#e6700f'),
@@ -217,6 +237,8 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
         return { icon: Layers, color: palette.accent };
       case 'asset':
         return { icon: Building2, color: levelInk(node.overallLevel) };
+      case 'scenario':
+        return { icon: TriangleAlert, color: palette.scenario };
     }
   };
 
@@ -281,10 +303,15 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const selected = selectedId === node.id;
-    const reach = node.kind === 'resource' ? RESOURCE_RADIUS : HALF_SIZE;
+    const reach = node.kind === 'resource' ? RESOURCE_RADIUS : (node.kind === 'scenario' ? SCENARIO_REACH : HALF_SIZE);
     ctx.save();
     ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
-    if (selected) {
+    if (node.kind === 'scenario') {
+      if (selected) {
+        paintHalo(ctx, x, y, SCENARIO_REACH, null, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+      }
+      paintScenarioNode(ctx, x, y, { ink: palette.scenario, surface: palette.surface, tint });
+    } else if (selected) {
       const gap = isBroken(node) ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0;
       paintHalo(ctx, x, y, reach + gap, node.kind === 'resource' ? null : CORNER + gap, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
@@ -305,11 +332,13 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       paintTintedDisc(ctx, x, y, RESOURCE_RADIUS, palette.accent, palette.surface, tint);
       paintGlyphPrimitives(ctx, GLYPHS.layers, x, y, GLYPH_SIZE - 2, palette.accent);
       caption = t`Business resource`;
-    } else {
+    } else if (node.kind === 'asset') {
       const ink = levelInk(node.overallLevel);
       paintSquare(ctx, x, y, ink);
       paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2, ink);
       caption = overallLevelLabel(node.overallLevel);
+    } else {
+      caption = t`Risk scenario`;
     }
 
     if (selected || hoveredNodeId === node.id || globalScale >= NAME_MIN_SCALE) {
@@ -351,15 +380,16 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     const focused = focus?.edgeIds.has(edge.id) === true;
     const touchesHovered = hoveredNodeId !== null && (edge.source === hoveredNodeId || edge.target === hoveredNodeId);
     const ink = linkInk(
-      { width: focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH, alpha: edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA },
+      { width: focused ? FOCUSED_LINK_WIDTH : (edge.scenarioKind === undefined ? LINK_WIDTH : SCENARIO_LINK_WIDTH), alpha: edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA },
       globalScale,
       { emphasised: focused || touchesHovered, pointed },
     );
     const line = trimCurve(curve, ink.arrow?.length ?? 0, 0);
     ctx.save();
     ctx.globalAlpha *= ink.alpha;
-    ctx.strokeStyle = palette.requirement;
-    ctx.fillStyle = palette.requirement;
+    const lineInk = edge.scenarioKind === undefined ? palette.requirement : palette.scenario;
+    ctx.strokeStyle = lineInk;
+    ctx.fillStyle = lineInk;
     ctx.lineWidth = ink.width;
     ctx.beginPath();
     ctx.moveTo(line.start.x, line.start.y);
@@ -375,6 +405,9 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     if (!pointed && edgeAlpha(edge, hoveredNodeId) < 1) {
       return null;
     }
+    if (edge.scenarioKind !== undefined) {
+      return { text: edge.scenarioKind === 'breaks' ? t`breaks` : t`targets`, onPath: edge.source === selectedId || edge.target === selectedId };
+    }
     const source = model.nodes.find((node) => node.id === edge.source);
     if (source?.kind === 'requirement') {
       const criteria = protectedCriteria(source.requirement);
@@ -386,6 +419,9 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   const nodeReach = (node: RequirementsGraphNode): number => {
     if (node.kind === 'resource') {
       return RESOURCE_RADIUS;
+    }
+    if (node.kind === 'scenario') {
+      return SCENARIO_REACH;
     }
     return isBroken(node) ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE;
   };
@@ -403,6 +439,11 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     onSelect(node === undefined || selectedId === node.id ? null : node.id);
   };
 
+  const focusHops: ColumnGraphFocusHopsProps = {
+    options: (centreIds) => (centreIds.length > 0 && centreIds.every(isRequirementNodeId) ? requirementHopOptions() : defaultFocusHopsOptions()),
+    passesThrough: isPassThroughNodeId,
+  };
+
   return (
     <ColumnGraph
       nodes={model.nodes}
@@ -410,6 +451,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       signature={graphSignature(model)}
       columnGap={COLUMN_GAP}
       layout="free"
+      focusHops={focusHops}
       nodeReach={nodeReach}
       captionDepth={captionDepth}
       minZoom={LOWEST_ZOOM}
@@ -418,7 +460,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       linkLabel={linkLabel}
       onNodeClick={activate}
       nodeCard={(node) => nodeCard(model, node, lookOf(node))}
-      nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.kind === 'resource' ? null : CORNER })}
+      nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.kind === 'resource' || node.kind === 'scenario' ? null : CORNER })}
       nodeName={nodeName}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: nodeName(node), actions: nodeActions(node) })}
       followedNodeId={selectedId}
@@ -429,6 +471,9 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
         nodeType: (node) => {
           if (node.kind === 'requirement') {
             return { id: 'requirement', label: t`Requirement` };
+          }
+          if (node.kind === 'scenario') {
+            return { id: 'scenario', label: t`Risk scenario` };
           }
           return node.kind === 'resource' ? { id: 'resource', label: t`Business resource` } : { id: 'asset', label: t`Primary asset` };
         },

@@ -177,4 +177,39 @@ export const requirementsService = defineService(
     }
     return [...byRequirement].map(([requirementId, scenarios]) => ({ requirementId, riskScenarios: [...scenarios.values()] }));
   },
+
+  /**
+   * The risk scope's scenarios as the graphs draw them: outcome and the criteria it reaches, the
+   * primary assets targeted, the requirements broken (by the rule of `getBrokenRequirementsInScope`)
+   * and the latest annual loss.
+   */
+  getScenarioGraphInScope: async ({ repo }, organizationId: string) => {
+    const [scenarios, targets, pairs] = await Promise.all([
+      repo.findScenariosOfScope(organizationId),
+      repo.findScenarioTargetsOfScope(organizationId),
+      repo.findBrokenRequirementsForScope(organizationId),
+    ]);
+    const group = <T>(rows: ReadonlyArray<T>, keyOf: (row: T) => string, valueOf: (row: T) => string): Map<string, Array<string>> => {
+      const grouped = new Map<string, Set<string>>();
+      for (const row of rows) {
+        grouped.set(keyOf(row), (grouped.get(keyOf(row)) ?? new Set<string>()).add(valueOf(row)));
+      }
+      return new Map([...grouped].map(([key, values]) => [key, [...values]]));
+    };
+    const targetsOf = group(targets, (row) => row.riskScenarioId, (row) => row.primaryAssetId);
+    const brokenOf = group(pairs, (row) => row.riskScenarioId, (row) => row.requirementId);
+    return scenarios.map((scenario) => ({
+      id: scenario.id,
+      name: scenario.name,
+      attackOutcome: { id: scenario.attackOutcomeId, name: scenario.attackOutcomeName },
+      reachedCriteria: ([
+        ['confidentiality', scenario.reachesConfidentiality],
+        ['integrity', scenario.reachesIntegrity],
+        ['availability', scenario.reachesAvailability],
+      ] as const).filter(([, reach]) => reach !== 'none').map(([criterion]) => criterion),
+      primaryAssetIds: targetsOf.get(scenario.id) ?? [],
+      brokenRequirementIds: brokenOf.get(scenario.id) ?? [],
+      annualLoss: scenario.annualLoss,
+    }));
+  },
 });

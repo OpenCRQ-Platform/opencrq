@@ -9,7 +9,7 @@ beforeAll(() => {
   i18n.activate('en');
 });
 
-const empty: PrimaryGraphModel = { nodes: [], edges: [], requirements: [], requirementLinks: [], unlinkedCount: 0 };
+const empty: PrimaryGraphModel = { nodes: [], edges: [], requirements: [], requirementLinks: [], scenarios: [], scenarioLinks: [], unlinkedCount: 0 };
 const unfiltered = { hiddenStrengths: [], resourceTypeName: null, hiddenCriteria: [] };
 
 describe('primaryAssetGraphFilterLines', () => {
