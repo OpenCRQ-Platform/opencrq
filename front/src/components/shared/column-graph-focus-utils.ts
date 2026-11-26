@@ -1,5 +1,8 @@
 import type { Point } from './column-graph-geometry';
+import type { RadialSpacing } from './radial-layout-utils';
 import { easeInOutCubic, mix } from './column-graph-motion';
+import { MAX_LABEL_WIDTH } from './column-graph-paint';
+import { radialSpacing } from './radial-layout-utils';
 
 /** The fields of a force-graph node that place and pin it. */
 interface PlacedNode {
@@ -57,19 +60,8 @@ export const glideAlong = (moves: ReadonlyArray<NodeMove>, progress: number): vo
   }
 };
 
-/** Graph units between two rings of a focus, before the crowding of a ring widens it. */
-const FOCUS_RING_GAP = 190;
-/** Along a ring, between two neighbours, at least: a node and a short name beside it. */
-const FOCUS_MIN_ARC = 80;
-const FOCUS_MAX_ARC = 140;
-const FOCUS_MAX_RING_GAP = 380;
-
-/** The spacing of a focus: the arc a node and its name need along a ring follows the tallest node drawn. */
-export const focusSpacing = (halfHeights: ReadonlyArray<number>): { ringGap: number, minArc: number, maxRingGap: number } => ({
-  ringGap: FOCUS_RING_GAP,
-  minArc: Math.min(FOCUS_MAX_ARC, Math.max(FOCUS_MIN_ARC, 2 * Math.max(0, ...halfHeights))),
-  maxRingGap: FOCUS_MAX_RING_GAP,
-});
+/** The spacing of a focus: the rings follow the widest node drawn and the names written beside it. */
+export const focusSpacing = (reaches: ReadonlyArray<number>): RadialSpacing => radialSpacing(Math.max(0, ...reaches), MAX_LABEL_WIDTH);
 
 /** The nodes no link reaches from a centre and the links between them, which a focus draws faded. */
 export const focusFadedIds = (
@@ -88,3 +80,12 @@ export const focusChipNames = (names: ReadonlyArray<string>, shown = 2): { shown
   shown: names.slice(0, shown),
   more: Math.max(0, names.length - shown),
 });
+
+const CHIP_NAME_CHARS = 14;
+
+/** Up to two names, each cut to a fixed length so both stay readable, then how many more there are: "A, B +1". */
+export const focusChipText = (names: ReadonlyArray<string>): string => {
+  const { shown, more } = focusChipNames(names);
+  const cut = shown.map((name) => (name.length > CHIP_NAME_CHARS ? `${name.slice(0, CHIP_NAME_CHARS - 1).trimEnd()}…` : name));
+  return more === 0 ? cut.join(', ') : `${cut.join(', ')} +${more}`;
+};

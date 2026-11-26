@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freestAngle, layOutAroundCentres, radialRings, sourceRingRadius } from './radial-layout-utils';
+import { freestAngle, layOutAroundCentres, radialRings, radialSpacing, sourceRingRadius } from './radial-layout-utils';
 
 const BOX = { halfWidth: 100, above: 20, below: 40 };
 const SPACING = { ringGap: 100, minArc: 50 };
@@ -134,5 +134,46 @@ describe('layOutAroundCentres', () => {
     expect(layout.centreIds).toEqual(['a']);
     expect(layout.placements.get('b')?.ring).toBe(1);
     expect(layOutAroundCentres(['a'], [], ['ghost'], SPACING).placements.size).toBe(0);
+  });
+});
+
+describe('radialSpacing', () => {
+  it('scales the rings and the arc with the node as the reference graphs do', () => {
+    const small = radialSpacing(6.5, 0);
+    const large = radialSpacing(22, 0);
+
+    expect(small).toMatchObject({ ringGap: 80, minArc: 48 });
+    expect(large.ringGap).toBeGreaterThan(small.ringGap * 3);
+    expect(large.maxRingGap).toBe(large.ringGap * 2);
+  });
+
+  it('never lets the arc fall below the width of a name', () => {
+    expect(radialSpacing(22, 150).minArc).toBeGreaterThanOrEqual(150);
+    expect(radialSpacing(6.5, 150).minArc).toBeGreaterThanOrEqual(150);
+  });
+
+  it('keeps neighbours of a ring a name apart', () => {
+    const spacing = radialSpacing(22, 150);
+    const ids = Array.from({ length: 12 }, (_, index) => `n${index}`);
+    const { placements } = layOutAroundCentres(['c', ...ids], ids.map((id) => link('c', id)), ['c'], spacing);
+    const ring = ids.map((id) => placements.get(id)).filter((placement) => placement !== undefined);
+    const chords = ring.map((placement, index) => {
+      const next = ring[(index + 1) % ring.length];
+      return Math.hypot(placement.x - next.x, placement.y - next.y);
+    });
+
+    expect(Math.min(...chords)).toBeGreaterThanOrEqual(spacing.minArc * 0.95);
+  });
+
+  it('spreads five centres and their neighbours over a wide area', () => {
+    const spacing = radialSpacing(22, 150);
+    const centres = ['c1', 'c2', 'c3', 'c4', 'c5'];
+    const others = Array.from({ length: 27 }, (_, index) => `o${index}`);
+    const links = others.map((id, index) => link(centres[index % centres.length], id));
+    const boxes = new Map(centres.map((id) => [id, { halfWidth: 75, above: 26, below: 70 }]));
+    const { placements } = layOutAroundCentres([...centres, ...others], links, centres, { ...spacing, boxes });
+    const xs = [...placements.values()].map((placement) => placement.x);
+
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(spacing.ringGap * 2);
   });
 });

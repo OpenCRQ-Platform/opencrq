@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { focusChipNames, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { focusChipNames, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 
 describe('rememberNodes and recallNodes', () => {
   it('give back the exact positions and pins, a node that was free staying free', () => {
@@ -47,10 +47,9 @@ describe('glideAlong', () => {
 });
 
 describe('focusSpacing', () => {
-  it('keeps the arc a node needs between a floor and a ceiling', () => {
-    expect(focusSpacing([]).minArc).toBe(80);
-    expect(focusSpacing([60]).minArc).toBe(120);
-    expect(focusSpacing([200, 10]).minArc).toBe(140);
+  it('follows the widest node drawn', () => {
+    expect(focusSpacing([10, 22, 5]).ringGap).toBe(focusSpacing([22]).ringGap);
+    expect(focusSpacing([44]).ringGap).toBeGreaterThan(focusSpacing([22]).ringGap);
   });
 });
 
@@ -70,5 +69,17 @@ describe('focusChipNames', () => {
     expect(focusChipNames(['A', 'B', 'C', 'D'])).toEqual({ shown: ['A', 'B'], more: 2 });
     expect(focusChipNames(['A', 'B'])).toEqual({ shown: ['A', 'B'], more: 0 });
     expect(focusChipNames(['A'])).toEqual({ shown: ['A'], more: 0 });
+  });
+});
+
+describe('focusChipText', () => {
+  it('lists up to two names and counts the rest', () => {
+    expect(focusChipText(['A', 'B', 'C'])).toBe('A, B +1');
+    expect(focusChipText(['A', 'B'])).toBe('A, B');
+    expect(focusChipText(['A'])).toBe('A');
+  });
+
+  it('cuts a long name so the second one stays in sight', () => {
+    expect(focusChipText(['A very long asset name indeed', 'Second'])).toBe('A very long a…, Second');
   });
 });

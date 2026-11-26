@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { cloneElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { focusSpacing } from './column-graph-focus-utils';
 
 interface DrawnNode {
   id: string,
@@ -1419,10 +1420,10 @@ describe('ColumnGraph focus', () => {
     press('c');
 
     expect(drawn('left')).toMatchObject({ x: 0, y: 0, fx: 0, fy: 0 });
-    expect(distanceOf('middle')).toBeCloseTo(190);
+    expect(distanceOf('middle')).toBeCloseTo(focusSpacing([22]).ringGap);
     expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
     expect(distanceOf('right')).toBeGreaterThan(distanceOf('middle'));
-    expect(screen.getByText('Centred on: left')).toBeTruthy();
+    expect(screen.getByText('Centred on left')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -1436,7 +1437,7 @@ describe('ColumnGraph focus', () => {
     expect(distanceOf('right')).toBeGreaterThan(0);
     expect(distanceOf('left')).toBeCloseTo(distanceOf('right'));
     expect(distanceOf('middle')).toBeGreaterThan(distanceOf('left'));
-    expect(screen.getByText('Centred on: left, right')).toBeTruthy();
+    expect(screen.getByText('Centred on left, right')).toBeTruthy();
   });
 
   it('gives back the exact places and pins on Escape, the toggle and the chip', () => {
@@ -1448,12 +1449,12 @@ describe('ColumnGraph focus', () => {
     expect(placesOf()).not.toEqual(before);
     press('Escape');
     expect(placesOf()).toEqual(before);
-    expect(screen.queryByText('Centred on: left')).toBeNull();
+    expect(screen.queryByText('Centred on left')).toBeNull();
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
-    expect(screen.getByText('Centred on: left')).toBeTruthy();
+    expect(screen.getByText('Centred on left')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Focus on the selection' }));
     expect(placesOf()).toEqual(before);
 
@@ -1492,7 +1493,7 @@ describe('ColumnGraph focus', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Bring to the centre' }));
 
     expect(drawn('middle')).toMatchObject({ x: 0, y: 0 });
-    expect(distanceOf('left')).toBeCloseTo(190);
+    expect(distanceOf('left')).toBeCloseTo(focusSpacing([22]).ringGap);
   });
 
   it('keeps the nodes draggable and writes nothing to the saved arrangement, in the focus or on leaving it', () => {
@@ -1531,14 +1532,14 @@ describe('ColumnGraph focus', () => {
     const { unmount } = render(kept);
     pick('left', 'right');
     press('c');
-    expect(screen.getByText('Centred on: left, right')).not.toBeNull();
+    expect(screen.getByText('Centred on left, right')).not.toBeNull();
 
     unmount();
     // The framing reveals the drawing on its first animation frame, which the suite's no-op stub never runs.
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
     try {
       render(kept);
-      await waitFor(() => expect(screen.getByText('Centred on: left, right')).not.toBeNull());
+      await waitFor(() => expect(screen.getByText('Centred on left, right')).not.toBeNull());
     } finally {
       vi.stubGlobal('requestAnimationFrame', () => 0);
     }
@@ -1552,5 +1553,23 @@ describe('ColumnGraph focus', () => {
     render(focusGraph());
 
     expect(screen.queryByText(/Centred on/)).toBeNull();
+  });
+
+  it('hands the selection back to a graph mounted again after a selection action emptied it', () => {
+    const onAct = vi.fn();
+    const acting = cloneElement(focusGraph(), {
+      keepsStateAs: 'action-test',
+      selection: { current: null, labels: LABELS, actions: () => [{ id: 'act', label: 'Act on them', icon: null, onSelect: onAct }] },
+    });
+    const { unmount } = render(acting);
+    pick('left');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Act on them' }));
+    expect(onAct).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '1 of 3 selected' })).toBeNull();
+    unmount();
+    render(acting);
+
+    expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
   });
 });

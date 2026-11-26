@@ -2,7 +2,7 @@ import { Button, Chip, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, Me
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -30,7 +30,8 @@ import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSigna
 import { boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
-import { focusChipNames, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
@@ -1415,6 +1416,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (reframed) {
       zoomedByHandRef.current = false;
       viewByHandRef.current = false;
+      framingStoppedRef.current = false;
       restoredViewRef.current = undefined;
     }
     if (isFree && dataChanged && revealedRef.current) {
@@ -1759,14 +1761,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const startFocus = (ids: ReadonlyArray<string>): boolean => {
     const drawn = graphData.nodes;
-    const halfHeight = halfHeightBy(measuresRef.current);
     const boxes = new Map(drawn.filter((node) => ids.includes(node.id)).map((node): [string, SourceBox] => {
       const box = nodeBox?.(node);
       const reach = nodeReach(node);
       return [node.id, { halfWidth: box?.halfWidth ?? reach + CAPTION_REACH, above: box === undefined ? reach : box.halfHeight, below: box?.halfHeight ?? reach + CAPTION_REACH }];
     }));
     const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
-    const laid = layOutAroundCentres(drawn.map((node) => node.id), linkEnds, ids, { ...focusSpacing(drawn.map(halfHeight)), boxes });
+    const laid = layOutAroundCentres(drawn.map((node) => node.id), linkEnds, ids, { ...focusSpacing(drawn.map(nodeReach)), boxes });
     if (laid.centreIds.length === 0) {
       return false;
     }
@@ -1820,11 +1821,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const keptNowRef = useRef<KeptGraphState>({ centreIds: [], pickedNodeIds: [] });
+  /** What a selection action ran on: it empties the selection, yet a graph left for the action's sake is owed that selection on its return. */
+  const actedOnRef = useRef<ReadonlyArray<string> | null>(null);
   const startFocusRef = useRef(startFocus);
   const centresToRestoreRef = useRef<ReadonlyArray<string>>(keptOnReturn?.centreIds ?? []);
   useEffect(() => {
     startFocusRef.current = startFocus;
-    keptNowRef.current = { centreIds: focused?.centreIds ?? [], pickedNodeIds: [...drawnPicked.nodeIds] };
+    if (drawnPicked.nodeIds.size > 0) {
+      actedOnRef.current = null;
+    }
+    keptNowRef.current = { centreIds: focused?.centreIds ?? [], pickedNodeIds: actedOnRef.current ?? [...drawnPicked.nodeIds] };
   });
   useEffect(() => {
     if (keepsStateAs === undefined) {
@@ -1860,8 +1866,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * can pin a node where this window cannot show it. The saved places are left as they are.
    */
   const arrangementKey = arrangement?.key;
-  // The node set is part of the drawing: a layer toggled on keeps the same keys but hands the view a new drawing to check.
-  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}`;
+  // The node set and a fit request are part of the drawing: a layer toggled on keeps the same keys but hands the view a new drawing to check.
+  const drawingKey = `${arrangementKey ?? viewKey ?? ''}:${nodesDigest}:${fitSignal}`;
   const checkedDrawingRef = useRef<string | undefined>(undefined);
   const frameUnseenRef = useRef<() => void>(() => undefined);
   useEffect(() => {
@@ -3330,6 +3336,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const runSelectionAction = (id: string): void => {
     const action = selectionActions.find((candidate) => candidate.id === id);
     if (action !== undefined && action.disabledReason === undefined) {
+      actedOnRef.current = [...drawnPicked.nodeIds];
       action.onSelect();
       clearSelection();
     }
@@ -3498,6 +3505,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onSelect: () => setGraphInColumns(!storedInColumns),
       }]
       : []),
+    ...(focused === null || onFocusBlastRadius === undefined
+      ? []
+      : [{
+        id: 'focus-blast-radius',
+        group: 'selection' as const,
+        priority: 106,
+        label: t`What falls if they fail`,
+        icon: <Radar className="size-4" aria-hidden />,
+        onSelect: () => onFocusBlastRadius(focused.centreIds),
+      }]),
     {
       id: 'focus',
       group: 'layout',
@@ -3650,25 +3667,20 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const centre = graphData.nodes.find((node) => node.id === id);
       return centre === undefined ? id : nameOfNode(centre);
     });
+  const centreText = focusChipText(centreNames);
   const focusChip = focused === null
     ? null
-    : (() => {
-      const { shown, more } = focusChipNames(centreNames);
-      const names = more === 0 ? shown.join(', ') : `${shown.join(', ')} +${more}`;
-      return (
-        <>
-          <Chip
-            label={t`Centred on: ${names}`}
-            startIcon={<Focus className="size-3.5" aria-hidden />}
-            onDelete={leaveFocus}
-            deleteLabel={t`Leave the centred view`}
-          />
-          {onFocusBlastRadius !== undefined && (
-            <Button priority="tertiary" size="sm" onClick={() => onFocusBlastRadius(focused.centreIds)}>{t`What falls if they fail`}</Button>
-          )}
-        </>
-      );
-    })();
+    : (
+      <TooltipHint hint={centreNames.join(', ')}>
+        <Chip
+          className="max-w-[280px]"
+          label={t`Centred on ${centreText}`}
+          startIcon={<Focus className="size-3.5" aria-hidden />}
+          onDelete={leaveFocus}
+          deleteLabel={t`Leave the centred view`}
+        />
+      </TooltipHint>
+    );
 
   return (
     <>
@@ -3881,13 +3893,22 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
               key={`${openMenu.x}:${openMenu.y}`}
               side="bottom"
               collisionPadding={8}
+              className="max-w-[min(320px,calc(100vw-16px))]"
               onContextMenu={(event) => event.preventDefault()}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 openMenu.returnFocus?.focus();
               }}
             >
-              {menuTarget?.kind === 'node' && <MenuLabel className="truncate">{menuName}</MenuLabel>}
+              {menuTarget?.kind === 'node' && (
+                <MenuLabel>
+                  <TooltipHintProvider>
+                    <TooltipHint hint={menuName}>
+                      <span className="min-w-0 truncate">{menuName}</span>
+                    </TooltipHint>
+                  </TooltipHintProvider>
+                </MenuLabel>
+              )}
               {menuActions.map((action, index) => (
                 <Fragment key={action.id}>
                   {index > 0 && index === callerActionCount && <MenuSeparator />}

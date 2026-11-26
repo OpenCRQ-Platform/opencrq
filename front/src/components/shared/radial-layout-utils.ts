@@ -28,6 +28,33 @@ export interface SourceBox {
 
 const SOURCE_MARGIN = 16;
 
+/** The rings of OpenCTI's graphs, drawn for nodes of this radius: 80 apart, and 48 between neighbours along a ring. */
+const REFERENCE_NODE_RADIUS = 6.5;
+const REFERENCE_RING_GAP = 80;
+const REFERENCE_ARC = 48;
+/** Graph units kept between two names side by side on a ring. */
+const NAME_MARGIN = 16;
+
+export interface RadialSpacing {
+  ringGap: number,
+  minArc: number,
+  maxRingGap: number,
+}
+
+/**
+ * The spacing of the rings for nodes of `nodeRadius` whose names run up to `labelWidth` wide: the
+ * rings and the arc between neighbours scale with the node as OpenCTI's do, and the arc never falls
+ * below a name's width, since two neighbours at the top or bottom of a ring sit side by side.
+ */
+export const radialSpacing = (nodeRadius: number, labelWidth: number): RadialSpacing => {
+  const ringGap = Math.round((nodeRadius * REFERENCE_RING_GAP) / REFERENCE_NODE_RADIUS);
+  return {
+    ringGap,
+    minArc: Math.max(Math.round((nodeRadius * REFERENCE_ARC) / REFERENCE_NODE_RADIUS), Math.ceil(labelWidth + NAME_MARGIN)),
+    maxRingGap: ringGap * 2,
+  };
+};
+
 const sourceBoxesOverlap = (first: { x: number, y: number, box: SourceBox }, second: { x: number, y: number, box: SourceBox }): boolean =>
   Math.abs(first.x - second.x) < first.box.halfWidth + second.box.halfWidth + SOURCE_MARGIN
   && first.y - first.box.above < second.y + second.box.below + SOURCE_MARGIN
