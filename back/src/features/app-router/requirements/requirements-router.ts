@@ -1,6 +1,8 @@
+import { RequirementWithoutTargetError } from '@app/module';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
+import { withConflictOn } from '../structured-error-conflict';
 
 const NamedRefSchema = z.object({ id: z.uuid(), name: z.string() });
 
@@ -53,6 +55,14 @@ export const requirementsRouter = (procedure: TenantProcedure) => router({
       const { id, ...values } = input;
       return services.withOrigin(origin).requirements.updateRequirement(id, values);
     }),
+  linkPrimaryAsset: procedure
+    .input(z.object({ primaryAssetId: z.uuid(), requirementIds: z.array(z.uuid()).min(1) }))
+    .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .requirements.linkPrimaryAsset(input.primaryAssetId, input.requirementIds)),
+  unlinkPrimaryAsset: procedure
+    .input(z.object({ primaryAssetId: z.uuid(), requirementId: z.uuid() }))
+    .mutation(async ({ input, ctx: { services, origin } }) => withConflictOn(RequirementWithoutTargetError, async () => services.withOrigin(origin)
+      .requirements.unlinkPrimaryAsset(input.primaryAssetId, input.requirementId))),
   deleteRequirements: procedure
     .input(z.array(z.uuid()))
     .mutation(async ({ input, ctx: { services, origin } }) => services.withOrigin(origin)
