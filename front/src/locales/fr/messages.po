@@ -98,10 +98,6 @@ msgid "{0, plural, one {# asset failing} other {# assets failing}}"
 msgstr "{0, plural, one {# actif en panne} other {# actifs en panne}}"
 
 #. placeholder {0}: node.hiddenProviderCount
-msgid "{0, plural, one {# asset, click to choose} other {# assets, click to choose}}"
-msgstr "{0, plural, one {# actif, cliquer pour choisir} other {# actifs, cliquer pour choisir}}"
-
-#. placeholder {0}: node.hiddenProviderCount
 #. placeholder {0}: organization.mappedAssetCount
 #. placeholder {0}: target?.assetCount ?? 0
 msgid "{0, plural, one {# asset} other {# assets}}"
@@ -286,10 +282,6 @@ msgstr "{0, plural, one {Enfreinte par # scénario} other {Enfreinte par # scén
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
-
-#. placeholder {0}: picked.length
-msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
-msgstr "{0, plural, one {Dessiner # actif} other {Dessiner # actifs}}"
 
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -548,6 +540,9 @@ msgstr "{count, plural, one {{named} et # autre} other {{named} et # autres}}"
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# filtre actif} other {# filtres actifs}}"
 
+msgid "{count, plural, one {# AI target} other {# AI targets}}"
+msgstr "{count, plural, one {# cible d'IA} other {# cibles d'IA}}"
+
 msgid "{count, plural, one {# applicable finding} other {# applicable findings}}"
 msgstr "{count, plural, one {# finding applicable} other {# findings applicables}}"
 
@@ -571,6 +566,12 @@ msgstr "{count, plural, one {# capacité évaluée à la main} other {# capacit�
 
 msgid "{count, plural, one {# capability} other {# capabilities}}"
 msgstr "{count, plural, one {# capacité} other {# capacités}}"
+
+msgid "{count, plural, one {# cloud resource} other {# cloud resources}}"
+msgstr "{count, plural, one {# ressource cloud} other {# ressources cloud}}"
+
+msgid "{count, plural, one {# container / workload} other {# containers / workloads}}"
+msgstr "{count, plural, one {# conteneur / workload} other {# conteneurs / workloads}}"
 
 msgid "{count, plural, one {# critical} other {# critical}}"
 msgstr "{count, plural, one {# critique} other {# critiques}}"
@@ -610,6 +611,9 @@ msgstr "{count, plural, one {# de {fromLabel} à aucune posture} other {# de {fr
 msgid "{count, plural, one {# from no posture to {toLabel}} other {# from no posture to {toLabel}}}"
 msgstr "{count, plural, one {# d'aucune posture à {toLabel}} other {# d'aucune posture à {toLabel}}}"
 
+msgid "{count, plural, one {# generic asset} other {# generic assets}}"
+msgstr "{count, plural, one {# actif générique} other {# actifs génériques}}"
+
 msgid "{count, plural, one {# high} other {# high}}"
 msgstr "{count, plural, one {# élevé} other {# élevés}}"
 
@@ -621,8 +625,17 @@ msgctxt "CVEs in a band"
 msgid "{count, plural, one {# high} other {# high}}"
 msgstr "{count, plural, one {# élevée} other {# élevées}}"
 
+msgid "{count, plural, one {# host} other {# hosts}}"
+msgstr "{count, plural, one {# hôte} other {# hôtes}}"
+
+msgid "{count, plural, one {# identity} other {# identities}}"
+msgstr "{count, plural, one {# identité} other {# identités}}"
+
 msgid "{count, plural, one {# intrusion set} other {# intrusion sets}}"
 msgstr "{count, plural, one {# mode opératoire} other {# modes opératoires}}"
+
+msgid "{count, plural, one {# IoT / OT device} other {# IoT / OT devices}}"
+msgstr "{count, plural, one {# équipement IoT / OT} other {# équipements IoT / OT}}"
 
 msgid "{count, plural, one {# low} other {# low}}"
 msgstr "{count, plural, one {# faible} other {# faibles}}"
@@ -652,11 +665,20 @@ msgstr "{count, plural, one {# moyenne} other {# moyennes}}"
 msgid "{count, plural, one {# member} other {# members}}"
 msgstr "{count, plural, one {# membre} other {# membres}}"
 
+msgid "{count, plural, one {# mobile device} other {# mobile devices}}"
+msgstr "{count, plural, one {# appareil mobile} other {# appareils mobiles}}"
+
 msgid "{count, plural, one {# neighbour not drawn} other {# neighbours not drawn}}"
 msgstr "{count, plural, one {# voisin non dessiné} other {# voisins non dessinés}}"
 
+msgid "{count, plural, one {# network device} other {# network devices}}"
+msgstr "{count, plural, one {# équipement réseau} other {# équipements réseau}}"
+
 msgid "{count, plural, one {# primary asset in this scope} other {# primary assets in this scope}}"
 msgstr "{count, plural, one {# actif primaire dans ce périmètre} other {# actifs primaires dans ce périmètre}}"
+
+msgid "{count, plural, one {# primary asset} other {# primary assets}}"
+msgstr "{count, plural, one {# actif primaire} other {# actifs primaires}}"
 
 msgid "{count, plural, one {# primary impact} other {# primary impacts}}"
 msgstr "{count, plural, one {# impact principal} other {# impacts principaux}}"
@@ -664,17 +686,26 @@ msgstr "{count, plural, one {# impact principal} other {# impacts principaux}}"
 msgid "{count, plural, one {# risk scenario computed} other {# risk scenarios computed}}"
 msgstr "{count, plural, one {# scénario de risque calculé} other {# scénarios de risque calculés}}"
 
+msgid "{count, plural, one {# SaaS application} other {# SaaS applications}}"
+msgstr "{count, plural, one {# application SaaS} other {# applications SaaS}}"
+
 msgid "{count, plural, one {# scenario} other {# scenarios}}"
 msgstr "{count, plural, one {# scénario} other {# scénarios}}"
 
 msgid "{count, plural, one {# secondary impact} other {# secondary impacts}}"
 msgstr "{count, plural, one {# impact secondaire} other {# impacts secondaires}}"
 
+msgid "{count, plural, one {# security platform} other {# security platforms}}"
+msgstr "{count, plural, one {# plateforme de sécurité} other {# plateformes de sécurité}}"
+
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# sélectionné} other {# sélectionnés}}"
 
 msgid "{count, plural, one {# service account} other {# service accounts}}"
 msgstr "{count, plural, one {# compte de service} other {# comptes de service}}"
+
+msgid "{count, plural, one {# source code} other {# source codes}}"
+msgstr "{count, plural, one {# code source} other {# codes source}}"
 
 msgid "{count, plural, one {# technique} other {# techniques}}"
 msgstr "{count, plural, one {# technique} other {# techniques}}"
@@ -687,6 +718,9 @@ msgstr "{count, plural, one {# menace dans ce tenant} other {# menaces dans ce t
 
 msgid "{count, plural, one {# threat} other {# threats}}"
 msgstr "{count, plural, one {# menace} other {# menaces}}"
+
+msgid "{count, plural, one {# web application} other {# web applications}}"
+msgstr "{count, plural, one {# application web} other {# applications web}}"
 
 msgid "{count, plural, one {# with no band} other {# with no band}}"
 msgstr "{count, plural, one {# sans tranche} other {# sans tranche}}"
@@ -825,8 +859,14 @@ msgstr "{distance}, non qualifié"
 msgid "{distance}, weakest {weakest}"
 msgstr "{distance}, maillon le plus faible {weakest}"
 
+msgid "{drawable, plural, one {Draw # asset} other {Draw # assets}}"
+msgstr "{drawable, plural, one {Dessiner # actif} other {Dessiner # actifs}}"
+
 msgid "{drawn, plural, one {# match} other {# matches}}"
 msgstr "{drawn, plural, one {# correspondance} other {# correspondances}}"
+
+msgid "{drawnCount} of {total} already drawn"
+msgstr "{drawnCount} sur {total} déjà dessinés"
 
 msgid "{edited, plural, one {# edited} other {# edited}}"
 msgstr "{edited, plural, one {# modifié} other {# modifiés}}"
@@ -884,6 +924,12 @@ msgstr "{failingText} : {fallingText} au seuil {thresholdText}"
 msgid "{failingText}: no asset falls at {thresholdText}"
 msgstr "{failingText} : aucun actif ne tombe au seuil {thresholdText}"
 
+msgid "{fallen} of {memberCount} fall"
+msgstr "{fallen} sur {memberCount} tombent"
+
+msgid "{fallen} of {total} fall"
+msgstr "{fallen} sur {total} tombent"
+
 msgid "{fallingCount, plural, one {# asset falls} other {# assets fall}}"
 msgstr "{fallingCount, plural, one {# actif tombe} other {# actifs tombent}}"
 
@@ -912,6 +958,9 @@ msgstr "{firstValue} et {secondValue}"
 
 msgid "{fleetAssetCount, plural, one {on # asset} other {on # assets}}"
 msgstr "{fleetAssetCount, plural, one {sur # actif} other {sur # actifs}}"
+
+msgid "{FOLD_PAGE_SIZE, plural, one {Only # asset is drawn at a time, expand again for the next ones.} other {Only # assets are drawn at a time, expand again for the next ones.}}"
+msgstr "{FOLD_PAGE_SIZE, plural, one {Seul # actif est dessiné à la fois, dépliez à nouveau pour les suivants.} other {Seuls # actifs sont dessinés à la fois, dépliez à nouveau pour les suivants.}}"
 
 msgid "{folded, plural, one {# asset is folded next to it. Tick the types to draw, and the roles to keep to.} other {# assets are folded next to it. Tick the types to draw, and the roles to keep to.}}"
 msgstr "{folded, plural, one {# actif est replié à côté. Cochez les types à dessiner, et les rôles auxquels vous en tenir.} other {# actifs sont repliés à côté. Cochez les types à dessiner, et les rôles auxquels vous en tenir.}}"
@@ -1411,6 +1460,9 @@ msgstr "{ownThreats, plural, one {Sa # menace est retirée de ce tenant, et vos 
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {dont # avec son propre seuil} other {dont # avec leur propre seuil}}"
 
+msgid "{pageSize, plural, one {Draw the next # asset} other {Draw the next # assets}}"
+msgstr "{pageSize, plural, one {Dessiner le # actif suivant} other {Dessiner les # actifs suivants}}"
+
 msgid "{peakPct}% seasonal peak"
 msgstr "pic saisonnier de {peakPct} %"
 
@@ -1752,6 +1804,9 @@ msgstr "{total, plural, one {# événement} other {# événements}}"
 msgid "{total, plural, one {# linked asset} other {# linked assets}}"
 msgstr "{total, plural, one {# actif lié} other {# actifs liés}}"
 
+msgid "{total, plural, one {# match} other {# matches}}"
+msgstr "{total, plural, one {# résultat} other {# résultats}}"
+
 msgid "{total, plural, one {# notification} other {# notifications}}"
 msgstr "{total, plural, one {# notification} other {# notifications}}"
 
@@ -1850,6 +1905,9 @@ msgstr "{years, plural, one {amorti sur # an} other {amorti sur # ans}}"
 
 msgid "% of the scenario's loss"
 msgstr "% de la perte du scénario"
+
+msgid "+ {count} more"
+msgstr "+ {count} de plus"
 
 #. js-lingui-explicit-id
 msgid "+ {otherCount, plural, one {# other scenario, within its tolerance} other {# other scenarios, all within their tolerance}}"
@@ -3310,6 +3368,9 @@ msgstr "Actifs créés"
 msgid "Assets of the scenario's families with no evidence on file, over every asset of those families."
 msgstr "Actifs des familles du scénario sans aucune preuve enregistrée, rapportés à tous les actifs de ces familles."
 
+msgid "Assets of this group"
+msgstr "Actifs de ce groupe"
+
 msgid "Assets per category"
 msgstr "Actifs par catégorie"
 
@@ -3762,6 +3823,9 @@ msgstr "Plus grand : fait tomber plus d'actifs primaires s'il tombe, par les dé
 
 msgid "Bind a service account with Configure."
 msgstr "Associez un compte de service via Configurer."
+
+msgid "Blast radius"
+msgstr "Rayon d'impact"
 
 msgid "Blast radius of {sourceNames}"
 msgstr "Rayon d'impact de {sourceNames}"
@@ -4283,11 +4347,17 @@ msgstr "Cliquer pour le détail du calcul"
 msgid "Click for what was tested"
 msgstr "Cliquer pour le détail des tests"
 
+msgid "Click to draw {size}"
+msgstr "Cliquer pour en dessiner {size}"
+
 msgid "Click to expand"
 msgstr "Cliquer pour déplier"
 
 msgid "Click to see the tests and link the technique"
 msgstr "Cliquez pour voir les tests et lier la technique"
+
+msgid "Click to unfold"
+msgstr "Cliquer pour déplier"
 
 msgid "Close"
 msgstr "Fermer"
@@ -5753,11 +5823,17 @@ msgstr "Preuves Drata"
 msgid "Drata maps no control to this requirement."
 msgstr "Drata n'associe aucun contrôle à cette exigence."
 
+msgid "Draw {name} next to the group"
+msgstr "Dessiner {name} à côté du groupe"
+
 msgid "Draw dependencies"
 msgstr "Tracer des dépendances"
 
 msgid "Draw one more level"
 msgstr "Dessiner un niveau de plus"
+
+msgid "Draw the next {size}"
+msgstr "Dessiner les {size} suivants"
 
 msgid "Drives every revenue-scaled loss driver. The risk scope's revenue band is derived from this amount."
 msgstr "Détermine chaque inducteur de perte indexé sur le chiffre d'affaires. La tranche de chiffre d'affaires du périmètre de risque est dérivée de ce montant."
@@ -6667,6 +6743,9 @@ msgstr "Profil financier"
 msgid "Find a person"
 msgstr "Trouver une personne"
 
+msgid "Find an asset in this group…"
+msgstr "Chercher un actif dans ce groupe…"
+
 msgid "Finding"
 msgstr "Finding"
 
@@ -6838,6 +6917,9 @@ msgstr "Parc : bloqué {held}/{total}"
 
 msgid "Focus on the selection"
 msgstr "Centrer sur la sélection"
+
+msgid "Folded in this graph"
+msgstr "Replié dans ce graphe"
 
 msgid "Folds again what the last expansion drew"
 msgstr "Replie ce que le dernier dépliage a dessiné"
@@ -9098,6 +9180,9 @@ msgstr "Aucun actif n'est encore mappé."
 
 msgid "No asset matches."
 msgstr "Aucun actif ne correspond."
+
+msgid "No asset of this group matches."
+msgstr "Aucun actif de ce groupe ne correspond."
 
 msgid "No asset stops two very high primary assets or more."
 msgstr "Aucun actif n'arrête deux actifs primaires très élevés ou plus."
@@ -12515,6 +12600,9 @@ msgstr "Rechercher un inducteur de pertes"
 msgid "Search a risk scope..."
 msgstr "Rechercher un périmètre de risque..."
 
+msgid "Search an asset"
+msgstr "Rechercher un actif"
+
 msgid "Search an asset..."
 msgstr "Rechercher un actif..."
 
@@ -12640,6 +12728,9 @@ msgstr "Rechercher une technique..."
 
 msgid "Search tenants..."
 msgstr "Rechercher des tenants…"
+
+msgid "Search the assets of this group"
+msgstr "Rechercher parmi les actifs de ce groupe"
 
 msgid "Search the assets that can fail"
 msgstr "Rechercher parmi les actifs pouvant tomber en panne"
@@ -13018,6 +13109,9 @@ msgstr "Changements sélectionnés · {total}"
 msgid "Selected dependency"
 msgstr "Dépendance sélectionnée"
 
+msgid "Selected group of assets"
+msgstr "Groupe d'actifs sélectionné"
+
 msgid "Selected link"
 msgstr "Lien sélectionné"
 
@@ -13299,6 +13393,9 @@ msgstr "Afficher les actifs primaires atteints par chaque lien le plus faible"
 
 msgid "Show what falls if it fails (blast radius)"
 msgstr "Voir ce qui tombe s'il tombe (rayon d'impact)"
+
+msgid "Showing the first {limit} matches, refine your search to narrow them."
+msgstr "Les {limit} premiers résultats sont affichés, affinez la recherche pour les réduire."
 
 msgid "Shown on Home to every user who has not chosen their own"
 msgstr "Affiché à l'accueil pour chaque utilisateur qui n'a pas choisi le sien"
@@ -15889,6 +15986,9 @@ msgstr "Annuler une fusion…"
 
 msgid "Undo the last expansion"
 msgstr "Annuler le dernier dépliage"
+
+msgid "Unfold this group"
+msgstr "Déplier ce groupe"
 
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"

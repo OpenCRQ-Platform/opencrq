@@ -19,6 +19,7 @@ import type { ExpandChoice, FoldedAsset } from '../graph-expand-utils';
 import { getAssetCategoryLabel } from '../../../utils';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { expandChoices, pickFolded } from '../graph-expand-utils';
+import { FOLD_PAGE_SIZE } from '../supporting-asset-folds-utils';
 
 /** A press that closed nothing yet: the second click of the double-click that opened the dialog lands on its overlay. */
 const OPENING_CLICK_MS = 500;
@@ -84,6 +85,7 @@ const ExpandFoldedForm: FunctionComponent<Pick<ExpandFoldedDialogProps, 'onExpan
   const choices = expandChoices(target.assets);
   const picked = pickFolded(target.assets, types, roles);
   const { name, beyondDepth } = target;
+  const drawable = Math.min(picked.length, FOLD_PAGE_SIZE);
   const folded = target.assets.length;
   return (
     <>
@@ -115,6 +117,14 @@ const ExpandFoldedForm: FunctionComponent<Pick<ExpandFoldedDialogProps, 'onExpan
             onTick={(key, on) => setRoles(toggled(roles, key, on))}
           />
         )}
+        {picked.length > FOLD_PAGE_SIZE && (
+          <Text as="p" variant="content-caption" className="text-default-secondary">
+            {plural(FOLD_PAGE_SIZE, {
+              one: 'Only # asset is drawn at a time, expand again for the next ones.',
+              other: 'Only # assets are drawn at a time, expand again for the next ones.',
+            })}
+          </Text>
+        )}
         {beyondDepth > 0 && (
           <Text as="p" variant="content-caption" className="text-default-secondary">
             {plural(beyondDepth, {
@@ -135,7 +145,7 @@ const ExpandFoldedForm: FunctionComponent<Pick<ExpandFoldedDialogProps, 'onExpan
         )}
         <DialogClose asChild>
           <Button disabled={picked.length === 0} onClick={() => onExpand(target.nodeId, picked)}>
-            {picked.length === 0 ? <Trans>Expand</Trans> : plural(picked.length, { one: 'Draw # asset', other: 'Draw # assets' })}
+            {picked.length === 0 ? <Trans>Expand</Trans> : plural(drawable, { one: 'Draw # asset', other: 'Draw # assets' })}
           </Button>
         </DialogClose>
       </DialogFooter>

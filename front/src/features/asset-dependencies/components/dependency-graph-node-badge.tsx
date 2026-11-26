@@ -41,9 +41,11 @@ export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraph
     );
   }
   const primary = node.kind === 'primary';
-  const ring = primary ? ACCENT : assetDomainColor(asset === null ? 'to_classify' : assetDomain(asset.categoryId));
-  const glyph = primary ? 'building-2' : asset === null ? 'globe' : categoryGlyph(asset.categoryId);
-  const inventoried = primary || asset !== null;
+  const grouped = node.group?.by === 'type' ? node.group.categoryId : undefined;
+  const categoryId = asset?.categoryId ?? grouped;
+  const ring = primary ? ACCENT : assetDomainColor(categoryId === undefined ? 'to_classify' : assetDomain(categoryId));
+  const glyph = primary ? 'building-2' : categoryId === undefined ? 'globe' : categoryGlyph(categoryId);
+  const inventoried = primary || categoryId !== undefined;
 
   return (
     <span
@@ -51,7 +53,7 @@ export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraph
       className={cn(
         'flex shrink-0 items-center justify-center border-2',
         size === 'md' ? 'size-8' : 'size-[26px]',
-        primary ? 'rounded-[7px]' : 'rounded-full',
+        primary || node.kind === 'group' ? 'rounded-[7px]' : 'rounded-full',
       )}
       style={inventoried
         ? { borderColor: ring, color: ring, backgroundColor: `color-mix(in srgb, ${ring} ${tintPercent}%, transparent)` }

@@ -10,6 +10,7 @@ import {
   pickFolded,
   pushExpansion,
 } from './graph-expand-utils';
+import { EMPTY_FOLD_STATE } from './supporting-asset-folds-utils';
 
 const asset = (id: string, categoryId: DependencyGraphPayloadAsset['categoryId']): DependencyGraphNode => ({
   id,
@@ -111,7 +112,7 @@ describe('pushExpansion', () => {
   it('keeps the last expansions only', () => {
     let history: Array<ExpansionSnapshot> = [];
     for (let depth = 1; depth <= MAX_EXPANSION_HISTORY + 3; depth += 1) {
-      history = pushExpansion(history, { expanded: new Set(), depth });
+      history = pushExpansion(history, { fold: EMPTY_FOLD_STATE, depth });
     }
     expect(history).toHaveLength(MAX_EXPANSION_HISTORY);
     expect(history[0].depth).toBe(4);

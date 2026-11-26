@@ -1,5 +1,6 @@
 import type { AssetCategory, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { DependencyGraphModel } from './dependency-graph-utils';
+import type { FoldState } from './supporting-asset-folds-utils';
 
 /** An asset a fold keeps out of the drawing, with what the expand dialog sorts it by. */
 export interface FoldedAsset {
@@ -21,7 +22,7 @@ export interface ExpandChoices {
 
 /** What one expansion changed, restored as a whole by an undo. */
 export interface ExpansionSnapshot {
-  expanded: ReadonlySet<string>,
+  fold: FoldState,
   depth: number,
 }
 

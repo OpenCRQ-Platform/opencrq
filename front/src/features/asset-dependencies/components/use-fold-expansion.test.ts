@@ -3,7 +3,7 @@ import { i18n } from '@lingui/core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from '../dependency-graph-utils';
-import { MAX_COLUMN_ASSETS } from '../dependency-graph-utils';
+import { foldGroupId } from '../supporting-asset-folds-utils';
 import { useFoldExpansion } from './use-fold-expansion';
 
 beforeAll(() => {
@@ -11,7 +11,8 @@ beforeAll(() => {
   i18n.activate('en');
 });
 
-const COUNT = MAX_COLUMN_ASSETS + 2;
+const COUNT = 30;
+const HOSTS = foldGroupId('primary', 'provider', 'host');
 const ids = Array.from({ length: COUNT }, (_, index) => `asset-${index}`);
 
 const asset = (id: string, index: number): DependencyGraphNode => ({
@@ -37,52 +38,69 @@ const asset = (id: string, index: number): DependencyGraphNode => ({
   },
 });
 
-/** A primary asset processing on a column too tall to draw, its first asset a cloud resource, the rest hosts. */
+/** A primary asset processing on 30 assets, the first a cloud resource that stays drawn, the other 29 hosts that fold. */
 const model: DependencyGraphModel = {
   nodes: [{ id: 'primary', label: 'Billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0 }, ...ids.map(asset)],
   links: ids.map((id): DependencyGraphEdge => ({ id: `l-${id}`, source: 'primary', target: id, kind: 'depends_on', roles: ['processes'] })),
   hiddenAssetCount: 0,
 };
+const FOLDED = COUNT - 1;
 
 const setUp = () => {
-  const onExpandedChange = vi.fn();
   const onDepthChange = vi.fn();
   const view = renderHook(
-    ({ expanded, depth }: { expanded: ReadonlySet<string>, depth: number }) => useFoldExpansion({
-      model,
-      grouping: { anchorId: 'primary', byRole: true, expanded, onExpandedChange },
-      depth,
-      onDepthChange,
-    }),
-    { initialProps: { expanded: new Set<string>(), depth: 2 } },
+    ({ depth }: { depth: number }) => useFoldExpansion({ model, foldsByType: true, exemptIds: [], depth, onDepthChange }),
+    { initialProps: { depth: 2 } },
   );
-  return { ...view, onExpandedChange, onDepthChange };
+  return { ...view, onDepthChange };
 };
 
 describe('useFoldExpansion', () => {
-  it('counts on the anchor the neighbours its group folds, and offers them by type', () => {
+  it('folds the hosts of the carrier into one group, counts them on it and offers them by type', () => {
     const { result } = setUp();
 
-    expect(result.current.hiddenCounts.get('primary')).toBe(COUNT);
+    expect(result.current.drawn?.nodes.filter((node) => node.kind === 'group').map((node) => [node.id, node.hiddenProviderCount])).toEqual([[HOSTS, FOLDED]]);
+    expect(result.current.hiddenCounts.get('primary')).toBe(FOLDED);
     act(() => result.current.openExpand('primary'));
-    expect(result.current.target?.assets.filter((folded) => folded.categoryId === 'cloud_resource').map((folded) => folded.id)).toEqual(['asset-0']);
+    expect(result.current.target?.assets.map((folded) => folded.categoryId)).toEqual(Array(FOLDED).fill('host'));
   });
 
-  it('draws the picked assets next to the node expanded from, and undoes it', () => {
-    const { result, rerender, onExpandedChange } = setUp();
+  it('draws a page of the group next to the carrier and undoes it', () => {
+    const { result } = setUp();
 
     expect(result.current.canUndo).toBe(false);
-    act(() => result.current.expand('primary', ['asset-0']));
-    expect(onExpandedChange).toHaveBeenLastCalledWith(new Set(['asset-0']));
-    rerender({ expanded: new Set(['asset-0']), depth: 2 });
+    act(() => result.current.expandPage(HOSTS));
 
-    expect(result.current.drawn?.nodes.find((node) => node.id === 'asset-0')?.bornNear).toBe('primary');
-    expect(result.current.hiddenCounts.get('primary')).toBe(COUNT - 1);
+    const drawn = result.current.drawn?.nodes ?? [];
+    expect(drawn.filter((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
+    expect(drawn.find((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')?.bornNear).toBe('primary');
+    expect(drawn.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED - 25);
     expect(result.current.canUndo).toBe(true);
+    expect(result.current.canRegroup).toBe(true);
 
     act(() => result.current.undo());
-    expect(onExpandedChange).toHaveBeenLastCalledWith(new Set());
+    expect(result.current.drawn?.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED);
     expect(result.current.canUndo).toBe(false);
+  });
+
+  it('draws one picked member alone, never more than a page from the expand choice, and folds them back', () => {
+    const { result } = setUp();
+
+    act(() => result.current.pickMember(HOSTS, 'asset-5'));
+    expect(result.current.drawn?.nodes.find((node) => node.id === 'asset-5')?.bornNear).toBe('primary');
+    expect(result.current.drawn?.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED - 1);
+
+    act(() => result.current.expand('primary', ids.slice(1)));
+    expect(result.current.drawn?.nodes.filter((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
+
+    act(() => result.current.regroup(HOSTS));
+    expect(result.current.drawn?.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED);
+  });
+
+  it('keeps every asset drawn where the fold is off', () => {
+    const { result } = renderHook(() => useFoldExpansion({ model, foldsByType: false, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));
+
+    expect(result.current.drawn).toBe(model);
   });
 
   it('counts on a node the primary assets folded past the depth beside it, and offers them as one more level', () => {
@@ -90,14 +108,9 @@ describe('useFoldExpansion', () => {
       id: 'aggregate:provider:primary', label: '', kind: 'aggregate', level: 1, asset: null, hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider',
     };
     const withFold = { ...model, nodes: [...model.nodes, fold], links: [...model.links, { id: fold.id, source: 'primary', target: fold.id, kind: 'beyond_depth' as const, roles: null }] };
-    const { result } = renderHook(() => useFoldExpansion({
-      model: withFold,
-      grouping: { anchorId: 'primary', byRole: true, expanded: new Set(), onExpandedChange: vi.fn() },
-      depth: 2,
-      onDepthChange: vi.fn(),
-    }));
+    const { result } = renderHook(() => useFoldExpansion({ model: withFold, foldsByType: true, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));
 
-    expect(result.current.hiddenCounts.get('primary')).toBe(COUNT + 2);
+    expect(result.current.hiddenCounts.get('primary')).toBe(FOLDED + 2);
     act(() => result.current.openExpand('primary'));
     expect(result.current.target?.beyondDepth).toBe(2);
   });
@@ -107,7 +120,7 @@ describe('useFoldExpansion', () => {
 
     act(() => result.current.deepen(3));
     expect(onDepthChange).toHaveBeenLastCalledWith(3);
-    rerender({ expanded: new Set(), depth: 3 });
+    rerender({ depth: 3 });
     act(() => result.current.undo());
     expect(onDepthChange).toHaveBeenLastCalledWith(2);
   });
