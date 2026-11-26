@@ -23,12 +23,14 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
   const isFull = failingIds.length >= MAX_FAILING_ASSETS;
   const limit = MAX_FAILING_ASSETS;
   const limitNote = t`Up to ${limit} assets can fail at once.`;
+  const blockedNote = t`Up to ${limit} failing assets: remove one first`;
   return (
     <>
       <DialogTitle><Trans>Choose the failing assets</Trans></DialogTitle>
       <DialogDescription>{limitNote}</DialogDescription>
       <DialogBody className="flex flex-col gap-3">
         <SearchField
+          autoFocus
           fullWidth
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -49,8 +51,7 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
                   role="checkbox"
                   aria-checked={isTicked}
                   aria-disabled={isBlocked}
-                  title={isBlocked ? limitNote : undefined}
-                  className={`flex w-full items-center gap-2 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover ${isBlocked ? 'opacity-50' : ''}`}
+                  className={`flex w-full items-center gap-2 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover ${isBlocked ? 'cursor-not-allowed' : ''}`}
                   onClick={() => {
                     if (!isBlocked) {
                       onFailingIdsChange(failingToggled(failingIds, option.id, MAX_FAILING_ASSETS));
@@ -70,7 +71,10 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
                       aria-label={level}
                     />
                   )}
-                  <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={option.name}>{option.name}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={`truncate txt-sub-content text-default-primary ${isBlocked ? 'opacity-60' : ''}`} title={option.name}>{option.name}</span>
+                    {isBlocked && <span className="truncate txt-sub-content text-default-secondary">{blockedNote}</span>}
+                  </span>
                 </button>
               </li>
             );
@@ -94,7 +98,7 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
 export const FailingAssetPicker: FunctionComponent<FailingAssetPickerProps> = ({ open, onOpenChange, ...body }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     {open && (
-      <DialogContent size="sm">
+      <DialogContent size="sm" className="top-[12vh] translate-y-0">
         <PickerBody {...body} />
       </DialogContent>
     )}

@@ -3,15 +3,17 @@ import type { DependencyGraphView } from './graph-view-options';
 import { viewAfterLeaving } from './blast-scenario-utils';
 
 interface BlastScenarioInput {
-  /** The view on screen. */
-  layout: DependencyGraphView,
-  persistLayout: (view: DependencyGraphView) => void,
+  /** The view the page remembers from one visit to the next: never the blast radius, which only an address or a click opens. */
+  remembered: DependencyGraphView,
+  rememberView: (view: DependencyGraphView) => void,
   /** What the address holds as failing. */
   failing: ReadonlyArray<string>,
   setFailing: (ids: Array<string>) => void,
 }
 
 interface BlastScenario {
+  /** The view on screen: the blast radius while the address names failing assets or the reader opened it, else the remembered view. */
+  layout: DependencyGraphView,
   /** The view the blast radius was reached from, while it is on screen and one is known. */
   previousView: Exclude<DependencyGraphView, 'blast'> | null,
   /** Opens the blast radius of these assets on the page, remembering the view it leaves. */
@@ -23,31 +25,36 @@ interface BlastScenario {
 }
 
 /** The blast radius as a view a graph enters from another and leaves for it, whatever way in. */
-export const useBlastScenario = ({ layout, persistLayout, failing, setFailing }: BlastScenarioInput): BlastScenario => {
+export const useBlastScenario = ({ remembered, rememberView, failing, setFailing }: BlastScenarioInput): BlastScenario => {
   const [previous, setPrevious] = useState<DependencyGraphView | null>(null);
+  const [isOpened, setIsOpened] = useState(false);
+  const layout: DependencyGraphView = failing.length > 0 || isOpened ? 'blast' : viewAfterLeaving(remembered);
   const remember = (): void => {
     if (layout !== 'blast') {
       setPrevious(layout);
     }
   };
   return {
+    layout,
     previousView: layout === 'blast' && previous !== null ? viewAfterLeaving(previous) : null,
     show: (ids) => {
       remember();
-      persistLayout('blast');
       setFailing(ids);
     },
     leave: () => {
-      persistLayout(viewAfterLeaving(previous));
+      setIsOpened(false);
       setFailing([]);
       setPrevious(null);
     },
     switchView: (next) => {
       if (next === 'blast') {
         remember();
+        setIsOpened(true);
+        return;
       }
-      persistLayout(next);
-      if (next !== 'blast' && failing.length > 0) {
+      setIsOpened(false);
+      rememberView(next);
+      if (failing.length > 0) {
         setFailing([]);
       }
     },

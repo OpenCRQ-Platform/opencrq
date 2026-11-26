@@ -3947,8 +3947,8 @@ msgstr "Centrer sur cet actif"
 msgid "Centre on this threat"
 msgstr "Centrer sur cette menace"
 
-msgid "Centred on: {names}"
-msgstr "Au centre : {names}"
+msgid "Centred on {centreText}"
+msgstr "Centré sur {centreText}"
 
 msgid "certificate services"
 msgstr "services de certificats"
@@ -9839,6 +9839,12 @@ msgstr "Ce n'est pas la somme des lignes de fonctionnement : retirer des contrô
 msgid "Nothing declared depends on {primaryAssetName}."
 msgstr "Rien de déclaré ne dépend de {primaryAssetName}."
 
+msgid "Nothing falls"
+msgstr "Rien ne tombe"
+
+msgid "Nothing falls at {thresholdText}"
+msgstr "Rien ne tombe au seuil {thresholdText}"
+
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Rien n'a encore été importé. Lancez une synchronisation."
 
@@ -9847,6 +9853,12 @@ msgstr "Rien dans le périmètre"
 
 msgid "Nothing in this threat's profile matches this scenario."
 msgstr "Rien dans le profil de cette menace ne correspond à ce scénario."
+
+msgid "Nothing is at stake"
+msgstr "Rien n'est en jeu"
+
+msgid "Nothing is at stake at {thresholdText}"
+msgstr "Rien n'est en jeu au seuil {thresholdText}"
 
 msgid "Nothing is folded next to it."
 msgstr "Rien n'est replié à côté."
@@ -14542,6 +14554,9 @@ msgstr "Les preuves de validation n'ont pas pu être lues. Rechargez la page pou
 msgid "The vector that destroys everything"
 msgstr "Le vecteur qui détruit tout"
 
+msgid "The Weakest link filter in the toolbar sets which links count: widen it to see more."
+msgstr "Le filtre « Lien le plus faible » de la barre d'outils choisit les liens pris en compte : élargissez-le pour en voir plus."
+
 msgid "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 msgstr "La faiblesse <0>{weakness}</0> est elle-même la voie d'entrée : elle livre un compte valide."
 
@@ -15537,6 +15552,9 @@ msgstr "Décochez une dépendance pour la retirer. Une nouvelle se déclare en l
 
 msgid "Up to {limit} assets can fail at once."
 msgstr "Jusqu'à {limit} actifs peuvent tomber en panne à la fois."
+
+msgid "Up to {limit} failing assets: remove one first"
+msgstr "Jusqu'à {limit} actifs en panne : retirez-en un d'abord"
 
 msgid "Update"
 msgstr "Modifier"

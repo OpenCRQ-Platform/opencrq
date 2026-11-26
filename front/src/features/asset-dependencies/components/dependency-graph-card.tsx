@@ -21,6 +21,7 @@ import type { DeclaredDependency } from './declare-dependency-drawer';
 import type { DrawnDependency } from '../drawn-dependency-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
+import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useTRPC } from '../../../lib';
 import { formatNumber } from '../../../utils/format-number';
 import {
@@ -227,10 +228,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       return;
     }
     const fit = (): void => {
-      const areaBox = area.getBoundingClientRect();
-      const below = card.getBoundingClientRect().bottom - areaBox.bottom;
-      const top = areaBox.top + window.scrollY;
-      setGraphHeight(Math.max(GRAPH_HEIGHT, Math.floor(window.innerHeight - top - below - PAGE_BOTTOM_GAP)));
+      const below = card.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom;
+      setGraphHeight(measureFitHeight(area, below, PAGE_BOTTOM_GAP, GRAPH_HEIGHT));
     };
     fit();
     const observer = new ResizeObserver(fit);

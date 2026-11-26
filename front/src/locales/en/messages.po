@@ -3947,8 +3947,8 @@ msgstr "Centre on this asset"
 msgid "Centre on this threat"
 msgstr "Centre on this threat"
 
-msgid "Centred on: {names}"
-msgstr "Centred on: {names}"
+msgid "Centred on {centreText}"
+msgstr "Centred on {centreText}"
 
 msgid "certificate services"
 msgstr "certificate services"
@@ -9839,6 +9839,12 @@ msgstr "Not the sum of the run lines: removing controls together costs more than
 msgid "Nothing declared depends on {primaryAssetName}."
 msgstr "Nothing declared depends on {primaryAssetName}."
 
+msgid "Nothing falls"
+msgstr "Nothing falls"
+
+msgid "Nothing falls at {thresholdText}"
+msgstr "Nothing falls at {thresholdText}"
+
 msgid "Nothing has been imported yet. Press Sync now."
 msgstr "Nothing has been imported yet. Press Sync now."
 
@@ -9847,6 +9853,12 @@ msgstr "Nothing in scope"
 
 msgid "Nothing in this threat's profile matches this scenario."
 msgstr "Nothing in this threat's profile matches this scenario."
+
+msgid "Nothing is at stake"
+msgstr "Nothing is at stake"
+
+msgid "Nothing is at stake at {thresholdText}"
+msgstr "Nothing is at stake at {thresholdText}"
 
 msgid "Nothing is folded next to it."
 msgstr "Nothing is folded next to it."
@@ -14542,6 +14554,9 @@ msgstr "The validation evidence could not be read. Reload the page to try again.
 msgid "The vector that destroys everything"
 msgstr "The vector that destroys everything"
 
+msgid "The Weakest link filter in the toolbar sets which links count: widen it to see more."
+msgstr "The Weakest link filter in the toolbar sets which links count: widen it to see more."
+
 msgid "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 msgstr "The weakness <0>{weakness}</0> is itself the way in: it hands over a valid account."
 
@@ -15537,6 +15552,9 @@ msgstr "Untick a dependency to remove it. A new one is declared by drawing it on
 
 msgid "Up to {limit} assets can fail at once."
 msgstr "Up to {limit} assets can fail at once."
+
+msgid "Up to {limit} failing assets: remove one first"
+msgstr "Up to {limit} failing assets: remove one first"
 
 msgid "Update"
 msgstr "Update"

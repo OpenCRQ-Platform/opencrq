@@ -16,7 +16,9 @@ import type { RequirementAtStake } from '../primary-asset-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { BlastRadiusNode, DrawnSource, RequirementEnd } from './blast-radius-graph';
-import { readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { MAX_LABEL_WIDTH, NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { radialSpacing } from '../../../components/shared/radial-layout-utils';
+import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatList } from '../../../utils/format-list';
@@ -41,10 +43,9 @@ import { BrokenTag } from './primary-asset-graph-panels';
 
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
-const RING_GAP = 190;
-/** Along a ring, between two neighbours: a node and a short name beside it. */
-const MIN_ARC = 80;
-const MAX_RING_GAP = 380;
+/** What the card keeps under the area measured: the toolbar's row and the gap of its border. */
+const TOOLBAR_ROOM = 44;
+const SPACING = radialSpacing(NODE_RADIUS, MAX_LABEL_WIDTH);
 /** The layout's root when several assets fail: a point the failing assets sit around, which no node stands on. */
 const SEVERAL_FAILING_ROOT = 'failing-assets';
 /** One hue per failing asset, so the dots of what each reaches tell them apart, which is why `MAX_FAILING_ASSETS` is as many. */
@@ -109,6 +110,12 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const failingKey = failingIds.join('|');
+  const [framedFor, setFramedFor] = useState(failingKey);
+  if (framedFor !== failingKey) {
+    setFramedFor(failingKey);
+    setFitSignal((signal) => signal + 1);
+  }
   const areaRef = useRef<HTMLDivElement>(null);
   const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
   const isLoaded = chain !== null;
@@ -136,8 +143,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       return;
     }
     const fit = (): void => {
-      const top = area.getBoundingClientRect().top + window.scrollY;
-      setGraphHeight(Math.max(GRAPH_HEIGHT, Math.floor(window.innerHeight - top - PAGE_BOTTOM_GAP - 44)));
+      setGraphHeight(measureFitHeight(area, TOOLBAR_ROOM, PAGE_BOTTOM_GAP, GRAPH_HEIGHT));
     };
     fit();
     window.addEventListener('resize', fit);
@@ -258,9 +264,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     rootId,
     [...assetSlots, ...requirementSlots(atStake.map((entry) => ({ requirementId: entry.node.id, parentId: entry.parentId })), assetSlots)],
     names,
-    RING_GAP,
-    MIN_ARC,
-    MAX_RING_GAP,
+    SPACING.ringGap,
+    SPACING.minArc,
+    SPACING.maxRingGap,
     levels,
     new Map(chosen.map((source) => [source.id, sourceBox(source.name)])),
   );
@@ -532,6 +538,14 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           style={{ maxHeight: isFullScreen ? '100%' : graphHeight }}
           onPointerLeave={() => setPointedId(null)}
         >
+          {fallingCount === 0 && (
+            <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
+              <span className="font-medium text-default-primary">{shown.length === 0 ? t`Nothing falls` : t`Nothing falls at ${thresholdText}`}</span>
+              <span className="txt-sub-content text-default-secondary">
+                <Trans>The Weakest link filter in the toolbar sets which links count: widen it to see more.</Trans>
+              </span>
+            </div>
+          )}
           {(notes.length > 0 || loops > 0) && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
               {notes.map((note) => <span key={note} className="txt-sub-content text-default-secondary">{note}</span>)}

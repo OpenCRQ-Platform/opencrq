@@ -46,10 +46,10 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const { filters: urlFilters, setFilters: setUrlFilters } = useUrlListFilters(supportingAssetDependenciesListSearchSchema);
   const { depth } = urlFilters;
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const layout: DependencyGraphView = urlFilters.failing.length > 0 ? 'blast' : persistedLayout;
-  const drawsChain = layout !== 'blast';
   const setFailing = (failing: Array<string>): void => setUrlFilters({ failing });
-  const scenario = useBlastScenario({ layout, persistLayout, failing: urlFilters.failing, setFailing });
+  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: urlFilters.failing, setFailing });
+  const { layout } = scenario;
+  const drawsChain = layout !== 'blast';
   const setDepth = (next: number): void => setUrlFilters({ depth: next });
   const arrangement = useGraphArrangement('dependencies', supportingAssetId);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(

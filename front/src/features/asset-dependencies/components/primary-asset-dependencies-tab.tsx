@@ -53,10 +53,10 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const setDepth = (next: number): void => setFilters({ depth: next });
   const { setShown: setThreshold, resetShown: resetThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const layout: DependencyGraphView = filters.failing.length > 0 ? 'blast' : persistedLayout;
-  const drawsChain = layout !== 'blast';
   const setFailing = (failing: Array<string>): void => setFilters({ failing });
-  const scenario = useBlastScenario({ layout, persistLayout, failing: filters.failing, setFailing });
+  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: filters.failing, setFailing });
+  const { layout } = scenario;
+  const drawsChain = layout !== 'blast';
   const [manageOpen, setManageOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
 

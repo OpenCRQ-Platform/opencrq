@@ -264,7 +264,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     const selected = selectedId === node.id;
     const reach = node.kind === 'resource' ? RESOURCE_RADIUS : HALF_SIZE;
     ctx.save();
-    ctx.globalAlpha = nodeAlpha(node, hoveredNodeId);
+    ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected) {
       const gap = isBroken(node) ? BROKEN_RING_GAP + BROKEN_RING_WIDTH : 0;
       paintHalo(ctx, x, y, reach + gap, node.kind === 'resource' ? null : CORNER + gap, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
@@ -323,7 +323,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     const line = trimCurve(curve, ARROW_LENGTH, 0);
     const focused = focus?.edgeIds.has(edge.id) === true;
     ctx.save();
-    ctx.globalAlpha = edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA;
+    ctx.globalAlpha *= edgeAlpha(edge, hoveredNodeId) * LINK_INK_ALPHA;
     ctx.strokeStyle = palette.requirement;
     ctx.fillStyle = palette.requirement;
     ctx.lineWidth = focused ? FOCUSED_LINK_WIDTH : LINK_WIDTH;
