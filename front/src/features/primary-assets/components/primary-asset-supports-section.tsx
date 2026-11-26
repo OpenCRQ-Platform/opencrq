@@ -19,14 +19,14 @@ import { dependencyGraphViews } from '../../asset-dependencies/graph-view-option
 import { ANY_LINK_ROLE, linkRolesPresent } from '../../asset-dependencies/link-roles-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS, primaryAssetPageListSearchSchema } from '../primary-asset-page-list-search';
-import { PrimaryAssetSection } from './primary-asset-section';
+import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
 interface PrimaryAssetSupportsSectionProps {
   primaryAssetId: string,
   primaryAssetName: string,
   view: SectionView,
   onViewChange: (view: SectionView) => void,
-  onManage: () => void,
+  onLink: () => void,
   onShowBlastRadius: (assetIds: Array<string>, reach: FocusHops) => void,
 }
 
@@ -36,7 +36,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
   primaryAssetName,
   view,
   onViewChange,
-  onManage,
+  onLink,
   onShowBlastRadius,
 }) => {
   const trpc = useTRPC();
@@ -73,44 +73,50 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
       title={t`Dependencies with supporting assets`}
       view={view}
       onViewChange={onViewChange}
-      actions={<Button priority="secondary" onClick={onManage}><Trans>Manage</Trans></Button>}
+      actions={<Button priority="secondary" onClick={onLink}><Trans>Link supporting assets</Trans></Button>}
     >
       {view === 'list' && <SupportToPrimaryLinksCard primaryAssetId={primaryAssetId} assetName={primaryAssetName} bare />}
       {view === 'graph' && (
-        <DependencyGraphCard
-          isRefreshing={isPlaceholderData}
-          failure={isError
-            ? {
-              title: t`Failed to load the dependency graph`,
-              description: t`An error occurred while computing the dependency chain. Please try again.`,
-              onRetry: () => void refetch(),
-            }
-            : undefined}
-          layout="free"
-          model={model}
-          kept={model}
-          depth={depth}
-          onDepthChange={(next) => setHops(hopsFromDepth(next))}
-          currentAssetId={primaryAssetId}
-          arrangement={arrangement}
-          marksCurrentAsset
-          focusHops={{ value: hops, onChange: setHops }}
-          focusOn={[primaryAssetId]}
-          declaresDependencies
-          blastRadius={{ show: onShowBlastRadius }}
-          keepsStateAs={`supports:${primaryAssetId}`}
-          toolbar={{ views: dependencyGraphViews('columns', () => undefined, { views: ['columns'] }) }}
-          filters={{
-            sections: roleSections,
-            onClear: () => setFilters({ hops: PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE }),
-          }}
-          emptyState={(
-            <>
-              <p className="text-default-secondary"><Trans>{primaryAssetName} rests on no supporting asset yet.</Trans></p>
-              <Button priority="secondary" onClick={onManage}><Trans>Manage dependencies</Trans></Button>
-            </>
+        <SectionGraphGrowth>
+          {(growth) => (
+            <DependencyGraphCard
+              extraHeight={growth}
+              isRefreshing={isPlaceholderData}
+              failure={isError
+                ? {
+                  title: t`Failed to load the dependency graph`,
+                  description: t`An error occurred while computing the dependency chain. Please try again.`,
+                  onRetry: () => void refetch(),
+                }
+                : undefined}
+              layout="free"
+              model={model}
+              kept={model}
+              depth={depth}
+              onDepthChange={(next) => setHops(hopsFromDepth(next))}
+              currentAssetId={primaryAssetId}
+              keepsViewInAddress={false}
+              arrangement={arrangement}
+              marksCurrentAsset
+              focusHops={{ value: hops, onChange: setHops }}
+              focusOn={[primaryAssetId]}
+              declaresDependencies
+              blastRadius={{ show: onShowBlastRadius }}
+              keepsStateAs={`supports:${primaryAssetId}`}
+              toolbar={{ views: dependencyGraphViews('columns', () => undefined, { views: ['columns'] }) }}
+              filters={{
+                sections: roleSections,
+                onClear: () => setFilters({ hops: PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE }),
+              }}
+              emptyState={(
+                <>
+                  <p className="text-default-secondary"><Trans>{primaryAssetName} rests on no supporting asset yet.</Trans></p>
+                  <Button priority="secondary" onClick={onLink}><Trans>Link supporting assets</Trans></Button>
+                </>
+              )}
+            />
           )}
-        />
+        </SectionGraphGrowth>
       )}
     </PrimaryAssetSection>
   );

@@ -145,6 +145,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   selected?: { value: DependencyGraphSelection | null, onChange: (selection: DependencyGraphSelection | null) => void },
   /** `false` for a card sharing its page with others: `selected` and the focus's centres given by the page are ignored, and the toolbar offers no "Previous view". */
   keepsViewInAddress?: boolean,
+  /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
+  extraHeight?: number,
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -216,6 +218,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   scenarioLayer,
   selected: givenSelection,
   keepsViewInAddress: givenKeepsViewInAddress,
+  extraHeight,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
@@ -621,7 +624,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             setIsFullScreen((current) => !current);
             setFitSignal((signal) => signal + 1);
           }}
-          height={isFullScreen ? undefined : graphHeight}
+          height={isFullScreen ? undefined : graphHeight + (extraHeight ?? 0)}
           markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
           grammar={grammar}
           nodeActions={nodeActions}

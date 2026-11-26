@@ -1086,6 +1086,9 @@ msgstr "{kept, plural, one {# threat was not deleted: it is no longer an import,
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} known exploited"
 
+msgid "{label} · {count}"
+msgstr "{label} · {count}"
+
 msgid "{label} ({count})"
 msgstr "{label} ({count})"
 
@@ -2468,6 +2471,9 @@ msgstr "About the impact if compromised"
 
 msgid "About the OpenAEV results"
 msgstr "About the OpenAEV results"
+
+msgid "About the risk scenarios counted"
+msgstr "About the risk scenarios counted"
 
 msgid "About the score"
 msgstr "About the score"
@@ -4936,6 +4942,13 @@ msgstr "Create a new supporting asset"
 msgid "Create a new tenant"
 msgstr "Create a new tenant"
 
+msgid "Create a requirement"
+msgstr "Create a requirement"
+
+#. js-lingui-explicit-id
+msgid "Create a requirement for {name}"
+msgstr "Create a requirement for {name}"
+
 msgid "Create a resource type"
 msgstr "Create a resource type"
 
@@ -5947,6 +5960,7 @@ msgstr "Edit {name}"
 msgid "Edit {planName}"
 msgstr "Edit {planName}"
 
+#. js-lingui-explicit-id
 msgid "Edit {primaryAssetName}"
 msgstr "Edit {primaryAssetName}"
 
@@ -5992,8 +6006,16 @@ msgstr "Edit the cost"
 msgid "Edit the dependency rule"
 msgstr "Edit the dependency rule"
 
+#. js-lingui-explicit-id
+msgid "Edit the details of {name}"
+msgstr "Edit the details of {name}"
+
 msgid "Edit the link with {name}"
 msgstr "Edit the link with {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the recovery objectives of {name}"
+msgstr "Edit the recovery objectives of {name}"
 
 msgid "Edit the risk scope threshold"
 msgstr "Edit the risk scope threshold"
@@ -6004,6 +6026,10 @@ msgstr "Edit the risk tolerance"
 #. js-lingui-explicit-id
 msgid "Edit the risk tolerance of {name}"
 msgstr "Edit the risk tolerance of {name}"
+
+#. js-lingui-explicit-id
+msgid "Edit the security needs of {name}"
+msgstr "Edit the security needs of {name}"
 
 msgctxt "a dependency whose roles changed"
 msgid "Edited"
@@ -8208,11 +8234,21 @@ msgstr "Link {name}"
 msgid "Link a technique"
 msgstr "Link a technique"
 
+msgid "Link an existing requirement"
+msgstr "Link an existing requirement"
+
 msgid "Link assets"
 msgstr "Link assets"
 
 msgid "Link every asset on this page"
 msgstr "Link every asset on this page"
+
+msgid "Link primary assets"
+msgstr "Link primary assets"
+
+#. js-lingui-explicit-id
+msgid "Link primary assets to primary asset {name}"
+msgstr "Link primary assets to primary asset {name}"
 
 msgid "Link requirements"
 msgstr "Link requirements"
@@ -8223,6 +8259,13 @@ msgstr "Link requirements to {name}"
 
 msgid "Link strength"
 msgstr "Link strength"
+
+msgid "Link supporting assets"
+msgstr "Link supporting assets"
+
+#. js-lingui-explicit-id
+msgid "Link supporting assets to primary asset {name}"
+msgstr "Link supporting assets to primary asset {name}"
 
 msgid "Linked"
 msgstr "Linked"
@@ -9116,9 +9159,6 @@ msgstr "New interested party"
 
 msgid "New plan"
 msgstr "New plan"
-
-msgid "New requirement"
-msgstr "New requirement"
 
 msgid "New worst"
 msgstr "New worst"
@@ -12181,6 +12221,9 @@ msgstr "resistance"
 msgid "Resistance, what is left"
 msgstr "Resistance, what is left"
 
+msgid "Resize the section"
+msgstr "Resize the section"
+
 msgid "Resolved"
 msgstr "Resolved"
 
@@ -15008,6 +15051,9 @@ msgstr "The record names this component as affected without naming a version tha
 msgid "The registration answer cannot be read."
 msgstr "The registration answer cannot be read."
 
+msgid "The requirement does not exist yet?"
+msgstr "The requirement does not exist yet?"
+
 msgid "The requirements a scenario breaks, and those at stake when a very high primary asset stops."
 msgstr "The requirements a scenario breaks, and those at stake when a very high primary asset stops."
 
@@ -15019,6 +15065,9 @@ msgstr "The return of the build work alone, across scopes: the loss it avoided m
 
 msgid "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
 msgstr "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
+
+msgid "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."
+msgstr "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."
 
 msgid "The risk scope is created, but its declared estate could not be saved."
 msgstr "The risk scope is created, but its declared estate could not be saved."

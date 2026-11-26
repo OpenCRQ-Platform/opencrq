@@ -133,3 +133,7 @@ export const scenarioRows = (scenarios: ReadonlyArray<GraphRiskScenario>, assetI
     return nearest === undefined ? [] : [{ id: scenario.id, scenario, targetAssetId: nearest, hops: distances.get(nearest) ?? 0 }];
   }).sort((first, second) => first.hops - second.hops || compareText(first.scenario.name, second.scenario.name));
 };
+
+/** How many scenarios each asset has rows for in `scenarioRows`. */
+export const scenarioCounts = (scenarios: ReadonlyArray<GraphRiskScenario>, links: ReadonlyArray<PrimaryGraphLink>, assetIds: ReadonlyArray<string>): Map<string, number> =>
+  new Map(assetIds.map((assetId) => [assetId, scenarioRows(scenarios, assetId, upstreamProviders(links, assetId)).length]));
