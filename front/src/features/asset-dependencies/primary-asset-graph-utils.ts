@@ -4,6 +4,7 @@ import { compareText } from '@app/utils/text-fold';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
 import type { ResourceTypedLink } from './primary-to-primary-links-utils';
 import type { DrawnScenario, GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
+import { legendTouchedIds, legendTypeCount } from '../../components/shared/column-graph-legend-gesture-utils';
 import { overallSecurityNeed } from '../primary-assets/primary-asset-fields-utils';
 import { protectedCriteria } from '../requirements/requirements-utils';
 import { scenarioBreakLinkId, scenarioHitLinkId, scenariosToDraw } from '../risk-scenarios/graph/scenario-graph-utils';
@@ -380,22 +381,24 @@ const categoriesOf = (node: PrimaryGraphNode | RequirementGraphNode | ScenarioGr
   return [levelCategory(node.overallLevel)];
 };
 
-/** How many of the drawn nodes each category holds, a category with none being absent. */
-export const categoryCounts = (model: PrimaryGraphModel): Map<PrimaryNodeCategory, number> => {
-  const counts = new Map<PrimaryNodeCategory, number>();
-  for (const node of [...model.nodes, ...model.requirements, ...model.scenarios]) {
-    for (const category of categoriesOf(node)) {
-      counts.set(category, (counts.get(category) ?? 0) + 1);
-    }
-  }
-  return counts;
+const NO_CENTRES: ReadonlySet<string> = new Set();
+
+const everyNode = (model: PrimaryGraphModel): Array<PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode> => [...model.nodes, ...model.requirements, ...model.scenarios];
+
+/** What each category present counts: the nodes its legend gestures touch, the centres left out. */
+export const categoryCounts = (model: PrimaryGraphModel, centreIds: ReadonlySet<string> = NO_CENTRES): Map<PrimaryNodeCategory, number> => {
+  const nodes = everyNode(model);
+  const present = new Set(nodes.flatMap(categoriesOf));
+  return new Map([...present].map((category) => [category, legendTypeCount(nodes, categoriesOf, category, centreIds)]));
 };
 
-/** The nodes of the categories the legend faded, and every link touching one of them. */
-export const categoryFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<PrimaryNodeCategory>): Set<string> => {
-  const ids = new Set([...model.nodes, ...model.requirements, ...model.scenarios]
-    .filter((node) => categoriesOf(node).some((category) => faded.has(category)))
-    .map((node) => node.id));
+/** The nodes of the categories the legend hid, but for the centres. */
+export const categoryHiddenIds = (model: PrimaryGraphModel, hidden: ReadonlySet<PrimaryNodeCategory>, centreIds: ReadonlySet<string> = NO_CENTRES): Set<string> =>
+  legendTouchedIds(everyNode(model), categoriesOf, hidden, centreIds);
+
+/** The nodes of the categories the legend faded but for the centres, and every link touching one of them. */
+export const categoryFadedIds = (model: PrimaryGraphModel, faded: ReadonlySet<PrimaryNodeCategory>, centreIds: ReadonlySet<string> = NO_CENTRES): Set<string> => {
+  const ids = legendTouchedIds(everyNode(model), categoriesOf, faded, centreIds);
   for (const edge of model.edges) {
     if (ids.has(edge.source) || ids.has(edge.target)) {
       ids.add(edge.id);

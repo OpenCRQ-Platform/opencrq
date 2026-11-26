@@ -2,7 +2,7 @@ import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/modul
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
-import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, linkTightness, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, categoryHiddenIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, linkTightness, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -271,6 +271,29 @@ describe('categoryCounts', () => {
 
     expect(counts.get('requirement')).toBe(3);
     expect(counts.get('broken')).toBe(1);
+  });
+});
+
+describe('the legend gestures with centres', () => {
+  const model = buildPrimaryAssetGraph(assets, links, everything());
+  const none = new Set([levelCategory(null)]);
+
+  it('should leave the centres out of a count', () => {
+    expect(categoryCounts(model, new Set(['ledger'])).get(levelCategory(null))).toBe(1);
+    expect(categoryCounts(model, new Set(['ledger', 'recruiting'])).get(levelCategory(null))).toBe(0);
+  });
+
+  it('should fade the nodes of a level but the centres', () => {
+    const faded = categoryFadedIds(model, none, new Set(['ledger']));
+
+    expect(faded.has('ledger')).toBe(false);
+    expect(faded.has('recruiting')).toBe(true);
+  });
+
+  it('should hide the nodes of a level but the centres', () => {
+    expect([...categoryHiddenIds(model, none)].sort()).toEqual(['ledger', 'recruiting']);
+    expect([...categoryHiddenIds(model, none, new Set(['ledger']))]).toEqual(['recruiting']);
+    expect(categoryHiddenIds(model, none, new Set(['ledger', 'recruiting'])).size).toBe(0);
   });
 });
 

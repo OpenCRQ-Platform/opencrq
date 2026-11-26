@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { LEGEND_EDGE_OFFSET_PX } from './column-graph-legend-utils';
+import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 
 export interface ColumnGraphLegendRow {
   id: string,
@@ -14,9 +15,11 @@ export interface ColumnGraphLegendRow {
   faded?: boolean,
   /** Makes the row a button that fades what it stands for, or brings it back. */
   onToggleFaded?: () => void,
-  /** An icon button shown while the pointer or the focus is on the row, and kept once `pressed`. */
-  action?: { label: string, icon: ReactNode, pressed?: boolean, onSelect: () => void },
-  toggle?: { checked: boolean, disabled?: boolean, onChange: (checked: boolean) => void },
+  /** Struck through like a faded row: what the row stands for is not drawn. */
+  hidden?: boolean,
+  /** Icon buttons shown while the pointer or the focus is on the row, and kept once `pressed`. */
+  actions?: ReadonlyArray<{ id: string, label: string, icon: ReactNode, pressed?: boolean, onSelect: () => void }>,
+  toggle?: { checked: boolean, disabled?: boolean, onChange: (checked: boolean) => void, hint?: string },
 }
 
 export interface ColumnGraphLegendSection {
@@ -28,6 +31,10 @@ export interface ColumnGraphLegendSection {
 /** What a card puts in its graph's legend. */
 export interface ColumnGraphLegendContent {
   sections: ReadonlyArray<ColumnGraphLegendSection>,
+  /** The nodes the legend hides, which the graph leaves out and counts with the ones its reader hid. */
+  hiddenIds?: ReadonlySet<string>,
+  /** Told when the graph's "Show hidden" brings every hidden node back. */
+  onShowHidden?: () => void,
 }
 
 const stopPropagation = (event: { stopPropagation: () => void }): void => event.stopPropagation();
@@ -37,24 +44,30 @@ const Count: FunctionComponent<{ count?: number }> = ({ count }) => (
 );
 
 const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
-  const { label, swatch, count, faded, onToggleFaded, action, toggle } = row;
+  const { label, swatch, count, faded, hidden, onToggleFaded, actions, toggle } = row;
+  const struck = faded === true || hidden === true;
   if (toggle !== undefined) {
+    const switchControl = (
+      <Switch
+        label={label}
+        checked={toggle.checked}
+        disabled={!toggle.checked && toggle.disabled === true}
+        onCheckedChange={toggle.onChange}
+      />
+    );
     return (
       <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <Switch
-          label={label}
-          checked={toggle.checked}
-          disabled={!toggle.checked && toggle.disabled === true}
-          onCheckedChange={toggle.onChange}
-        />
+        <TooltipHintProvider>
+          {toggle.hint === undefined ? switchControl : <TooltipHint hint={toggle.hint}><span>{switchControl}</span></TooltipHint>}
+        </TooltipHintProvider>
         <Count count={count} />
       </div>
     );
   }
   const content = (
     <>
-      {swatch !== undefined && <span className={`flex shrink-0 items-center ${faded === true ? 'opacity-40' : ''}`}>{swatch}</span>}
-      <span className={`min-w-0 flex-1 break-words ${faded === true ? 'line-through' : ''}`}>{label}</span>
+      {swatch !== undefined && <span className={`flex shrink-0 items-center ${struck ? 'opacity-40' : ''}`}>{swatch}</span>}
+      <span className={`min-w-0 flex-1 break-words ${struck ? 'line-through' : ''}`}>{label}</span>
       <Count count={count} />
     </>
   );
@@ -68,13 +81,13 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
             aria-pressed={faded !== true}
             aria-label={faded === true ? t`Bring back ${label}` : t`Fade ${label}`}
             onClick={onToggleFaded}
-            className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-0.5 text-left text-content-caption hover:bg-hover ${faded === true ? 'text-default-secondary' : 'text-default-primary'}`}
+            className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-0.5 text-left text-content-caption hover:bg-hover ${struck ? 'text-default-secondary' : 'text-default-primary'}`}
           >
             {content}
           </button>
         )}
-      {action !== undefined && (
-        <span className={action.pressed === true ? undefined : 'opacity-[0] focus-within:opacity-[1] group-hover:opacity-[1]'}>
+      {actions?.map((action) => (
+        <span key={action.id} className={action.pressed === true ? undefined : 'opacity-[0] focus-within:opacity-[1] group-hover:opacity-[1]'}>
           <IconButton
             priority="tertiary"
             size="sm"
@@ -84,7 +97,7 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
             onClick={action.onSelect}
           />
         </span>
-      )}
+      ))}
     </div>
   );
 };

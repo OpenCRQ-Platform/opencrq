@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AssetCategory } from '@app/module/client';
+import type { NodeTypeKey } from './dependency-graph-legend-utils';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphPayloadAsset } from './dependency-graph-utils';
 import {
   fadedTypeIds,
   groupTypes,
+  hiddenTypeIds,
   isTypeGroupId,
   keepSharedAssets,
   legendTypes,
@@ -71,9 +73,19 @@ describe('legendTypes', () => {
   });
 
   it('counts the assets a type group stands for', () => {
-    const grouped = groupTypes(MODEL, new Set<AssetCategory>(['host']));
+    const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['category:host']));
 
     expect(legendTypes(grouped).find((type) => type.key === 'category:host')?.count).toBe(3);
+  });
+});
+
+describe('legendTypes with centres', () => {
+  it('leaves the centres out of the counts and keeps a type whose nodes are all centres', () => {
+    expect(legendTypes(MODEL, new Set(['billing', 'router'])).map(({ key, count }) => [key, count])).toEqual([
+      ['category:host', 3],
+      ['primary', 1],
+      ['category:network_device', 0],
+    ]);
   });
 });
 
@@ -83,9 +95,49 @@ describe('fadedTypeIds', () => {
   });
 
   it('names a group of a faded type in place of its members', () => {
-    const grouped = groupTypes(MODEL, new Set<AssetCategory>(['host']));
+    const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['category:host']));
 
-    expect([...fadedTypeIds(grouped, new Set(['category:host']))].filter((id) => !id.includes('>'))).toEqual([typeGroupId('host')]);
+    expect([...fadedTypeIds(grouped, new Set(['category:host']))].filter((id) => !id.includes('>'))).toEqual([typeGroupId('category:host')]);
+  });
+});
+
+describe('the gestures of a type with centres', () => {
+  const centres = new Set(['billing', 'shared-host']);
+
+  it('fades every node of the type but the centres', () => {
+    const ids = fadedTypeIds(MODEL, new Set<NodeTypeKey>(['primary', 'category:host']), centres);
+
+    expect(ids.has('billing')).toBe(false);
+    expect(ids.has('shared-host')).toBe(false);
+    expect(ids.has('payments')).toBe(true);
+    expect(ids.has('billing-host')).toBe(true);
+  });
+
+  it('hides every node of the type but the centres', () => {
+    expect([...hiddenTypeIds(MODEL, new Set<NodeTypeKey>(['primary', 'category:host']), centres)].sort()).toEqual(['billing-host', 'payments', 'payments-host']);
+    expect([...hiddenTypeIds(MODEL, new Set<NodeTypeKey>(['primary']), new Set(['billing', 'payments']))]).toEqual([]);
+  });
+
+  it('groups the nodes of the type but the centres, which stay drawn on their own', () => {
+    const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['category:host']), centres);
+    const group = grouped.nodes.find((node) => isTypeGroupId(node.id));
+
+    expect(grouped.nodes.map((node) => node.id)).toContain('shared-host');
+    expect(group?.groupMemberIds?.sort()).toEqual(['billing-host', 'payments-host']);
+    expect(group?.hiddenProviderCount).toBe(2);
+  });
+
+  it('leaves a type as it is when a single node is left to group', () => {
+    expect(groupTypes(MODEL, new Set<NodeTypeKey>(['primary']), new Set(['billing']))).toBe(MODEL);
+  });
+
+  it('groups the primary assets into one node of their own', () => {
+    const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['primary']));
+    const group = grouped.nodes.find((node) => node.id === typeGroupId('primary'));
+
+    expect(group?.group).toEqual({ by: 'primary' });
+    expect(group?.groupMemberIds?.sort()).toEqual(['billing', 'payments']);
+    expect(legendTypes(grouped).find((type) => type.key === 'primary')?.count).toBe(2);
   });
 });
 
@@ -101,7 +153,7 @@ describe('linkKindCounts', () => {
 });
 
 describe('groupTypes', () => {
-  const grouped = groupTypes(MODEL, new Set<AssetCategory>(['host']));
+  const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['category:host']));
 
   it('folds every asset of the type into one node standing for them', () => {
     const group = grouped.nodes.find((node) => isTypeGroupId(node.id));
@@ -112,17 +164,17 @@ describe('groupTypes', () => {
   });
 
   it('merges the links per end and per kind, counting what each stands for', () => {
-    const fromBilling = grouped.links.find((link) => link.source === 'billing' && link.target === typeGroupId('host'));
-    const toRouter = grouped.links.find((link) => link.source === typeGroupId('host') && link.target === 'router');
+    const fromBilling = grouped.links.find((link) => link.source === 'billing' && link.target === typeGroupId('category:host'));
+    const toRouter = grouped.links.find((link) => link.source === typeGroupId('category:host') && link.target === 'router');
 
     expect(fromBilling?.mergedCount).toBe(2);
     expect(toRouter?.mergedCount).toBe(2);
-    expect(grouped.links.find((link) => link.source === 'payments' && link.target === typeGroupId('host'))?.roles).toEqual(['processes', 'stores']);
-    expect(grouped.links.find((link) => link.source === 'billing' && link.target === typeGroupId('host'))?.roles).toEqual(['processes']);
+    expect(grouped.links.find((link) => link.source === 'payments' && link.target === typeGroupId('category:host'))?.roles).toEqual(['processes', 'stores']);
+    expect(grouped.links.find((link) => link.source === 'billing' && link.target === typeGroupId('category:host'))?.roles).toEqual(['processes']);
   });
 
   it('leaves a type with a single asset drawn as it is', () => {
-    expect(groupTypes(MODEL, new Set<AssetCategory>(['network_device']))).toBe(MODEL);
+    expect(groupTypes(MODEL, new Set<NodeTypeKey>(['category:network_device']))).toBe(MODEL);
   });
 
   it('keeps the counts of the links it merged in the legend', () => {

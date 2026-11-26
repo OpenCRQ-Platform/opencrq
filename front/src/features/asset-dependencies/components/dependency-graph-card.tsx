@@ -6,7 +6,6 @@ import type { ColumnGraphFilters } from '../../../components/shared/column-graph
 import type { ColumnGraphFailure } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../graph-view-options';
-import type { AssetCategory } from '@app/module/client';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
 import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug } from 'lucide-react';
@@ -14,7 +13,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
-import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
+import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
@@ -43,10 +42,12 @@ import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import {
   fadedTypeIds,
   groupTypes,
+  hiddenTypeIds,
   isTypeGroupId,
   keepSharedAssets,
   legendTypes,
   linkKindCounts,
+  nodeTypeKey,
   sharedAssetCount,
 } from '../dependency-graph-legend-utils';
 import { TINT_ALPHA } from '../../../components/shared/column-graph-paint';
@@ -223,7 +224,10 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   /** A dependency just declared, until the graph draws it or is found not to. */
   const [awaited, setAwaited] = useState<DrawnDependency | null>(null);
   const [fadedTypes, setFadedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
-  const [groupedCategories, setGroupedCategories] = useState<ReadonlySet<AssetCategory>>(new Set());
+  const [groupedTypes, setGroupedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
+  const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
+  /** The nodes the graph is centred on: the legend's gestures spare them. */
+  const [centreIds, setCentreIds] = useState<ReadonlyArray<string>>([]);
   const [sharedOnly, setSharedOnly] = useState(false);
 
   const deleteSupportToPrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
@@ -290,23 +294,32 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 
   // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
   const shaped = useMemo(
-    () => (model === null ? model : groupTypes(sharedOnly ? keepSharedAssets(model) : model, groupedCategories)),
-    [model, sharedOnly, groupedCategories],
+    () => (model === null ? model : groupTypes(sharedOnly ? keepSharedAssets(model) : model, groupedTypes, new Set(centreIds))),
+    [model, sharedOnly, groupedTypes, centreIds],
   );
+  const centres = new Set(centreIds);
   const expansion = useFoldExpansion({ model: shaped, grouping, depth, onDepthChange });
   const { drawn } = expansion;
-  const toggleGrouped = (categoryId: AssetCategory): void => {
-    const next = new Set(groupedCategories);
-    if (!next.delete(categoryId)) {
-      next.add(categoryId);
+  const toggleGrouped = (key: NodeTypeKey): void => {
+    const next = new Set(groupedTypes);
+    if (!next.delete(key)) {
+      next.add(key);
     }
-    setGroupedCategories(next);
+    setGroupedTypes(next);
+  };
+  const toggleHidden = (key: NodeTypeKey): void => {
+    const next = new Set(hiddenTypes);
+    if (!next.delete(key)) {
+      next.add(key);
+    }
+    setHiddenTypes(next);
   };
   /** A type group the legend folded unfolds whole; any other opens the choice of what to draw. */
   const expandGroupAt = (groupId: string): void => {
-    const group = drawn?.nodes.find((node) => node.id === groupId)?.group;
-    if (isTypeGroupId(groupId) && group?.by === 'type') {
-      toggleGrouped(group.categoryId);
+    const groupNode = drawn?.nodes.find((node) => node.id === groupId);
+    const groupedType = groupNode === undefined ? null : nodeTypeKey(groupNode);
+    if (isTypeGroupId(groupId) && groupedType !== null) {
+      toggleGrouped(groupedType);
     } else {
       expansion.openExpand(groupId);
     }
@@ -328,12 +341,17 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const selectedScenarioNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'scenario');
   const selectedRequirementNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'requirement');
   const filteredIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
-  const typeFadedIds = withScenarios === null ? new Set<string>() : fadedTypeIds(withScenarios, fadedTypes);
+  const typeFadedIds = withScenarios === null ? new Set<string>() : fadedTypeIds(withScenarios, fadedTypes, centres);
+  const legendHiddenIds = withScenarios === null ? new Set<string>() : hiddenTypeIds(withScenarios, hiddenTypes, centres);
   const fadedBeforeScenarios = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
   const scenarioFadedIds = fadedScenarioIds(withScenarios, fadedBeforeScenarios);
   const fadedIds = scenarioFadedIds.size === 0 ? fadedBeforeScenarios : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds]);
   const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
+  const followFocus = (scope: FocusScope | null): void => {
+    setCentreIds(scope?.centreIds ?? []);
+    focusHops?.onFocusChange?.(scope);
+  };
 
   const labelOf = (id: string): string => withScenarios?.nodes.find((node) => node.id === id)?.label ?? '';
   const editLink = (link: DependencyGraphEdge): void => {
@@ -533,11 +551,13 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const legend = model === null || isEmpty
     ? undefined
     : dependencyGraphLegend({
-      types: legendTypes(withScenarios ?? model),
+      types: legendTypes(withScenarios ?? model, centres),
       fadedTypes,
       onToggleFaded: toggleFaded,
-      groupedCategories,
+      groupedTypes,
       onToggleGrouped: toggleGrouped,
+      hiddenTypes,
+      onToggleHidden: toggleHidden,
       linkKinds: linkKindCounts(withScenarios ?? model),
       sharedOnly: grammar === 'access_relations' ? undefined : { checked: sharedOnly, count: sharedAssetCount(model), onChange: setSharedOnly },
       domains: presentDomains(model),
@@ -598,7 +618,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           nodeActions={nodeActions}
           extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
           onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
-          focusHops={focusHops}
+          focusHops={{ ...focusHops, onFocusChange: followFocus }}
           focusOn={focusOn}
           keepsStateAs={keepsStateAs}
           status={{ emptyState, failure: loadedModel === null ? failure : undefined, refreshing: isRefreshing }}
@@ -608,7 +628,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
           readings={readings}
-          toolbar={{ ...toolbar, legend, filters, actions: toolbarActions }}
+          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: toolbarActions }}
           imageCaption={() => dependencyGraphImageCaption(withScenarios ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
         {hasFolds && (

@@ -3325,6 +3325,9 @@ msgstr "Assets read"
 msgid "Assets removed"
 msgstr "Assets removed"
 
+msgid "Assets shared by several primary assets"
+msgstr "Assets shared by several primary assets"
+
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
@@ -7184,6 +7187,9 @@ msgstr "Hidden nodes are still part of the graph."
 msgid "Hide"
 msgstr "Hide"
 
+msgid "Hide every {label}"
+msgstr "Hide every {label}"
+
 msgid "Hide the selection"
 msgstr "Hide the selection"
 
@@ -7845,6 +7851,9 @@ msgstr "Justification"
 msgctxt "a supporting asset ... a primary asset"
 msgid "keeps available"
 msgstr "keeps available"
+
+msgid "Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure."
+msgstr "Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure."
 
 msgid "KEV"
 msgstr "KEV"
@@ -13219,9 +13228,6 @@ msgstr "Share of the threat"
 msgid "Share of turnover that stops when IT stops"
 msgstr "Share of turnover that stops when IT stops"
 
-msgid "Shared assets only"
-msgstr "Shared assets only"
-
 msgid "Shared mailbox"
 msgstr "Shared mailbox"
 
@@ -13248,6 +13254,9 @@ msgstr "Show all the failing assets"
 
 msgid "Show each {label} again"
 msgstr "Show each {label} again"
+
+msgid "Show every {label} again"
+msgstr "Show every {label} again"
 
 msgid "Show fewer categories"
 msgstr "Show fewer categories"

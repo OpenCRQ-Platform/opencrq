@@ -218,8 +218,8 @@ export const primaryAggregateNodeId = (assetId: string, side: PrimaryFoldSide): 
 
 export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate' | 'group' | 'scenario' | 'requirement';
 
-/** What the supporting assets a group node stands for share: the roles of their links to the anchor, or their type. */
-export type NodeGroup = { by: 'role', roles: Array<SupportToPrimaryLinkRole> } | { by: 'type', categoryId: AssetCategory };
+/** What the assets a group node stands for share: the roles of their links to the anchor, their type, or being primary assets. */
+export type NodeGroup = { by: 'role', roles: Array<SupportToPrimaryLinkRole> } | { by: 'type', categoryId: AssetCategory } | { by: 'primary' };
 
 /**
  * `internet_exposure` is inferred from an asset's exposure and `beyond_depth` stands for the links the
@@ -632,7 +632,13 @@ export const primaryLinkStrengthCounts = (model: DependencyGraphModel): Record<P
 /** More supporting assets than this in one column and they are drawn as groups: a column of 40 names reads as noise. */
 export const MAX_COLUMN_ASSETS = 12;
 
-const groupKey = (group: NodeGroup): string => (group.by === 'role' ? `role:${group.roles.join('+')}` : `type:${group.categoryId}`);
+const groupKey = (group: NodeGroup): string => {
+  switch (group.by) {
+    case 'role': return `role:${group.roles.join('+')}`;
+    case 'type': return `type:${group.categoryId}`;
+    case 'primary': return 'primary';
+  }
+};
 
 /**
  * Folds the supporting assets of a column holding more than `MAX_COLUMN_ASSETS` into one group node
