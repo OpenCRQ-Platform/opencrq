@@ -26,7 +26,7 @@ interface PrimaryAssetSupportsSectionProps {
   primaryAssetName: string,
   view: SectionView,
   onViewChange: (view: SectionView) => void,
-  onManage: () => void,
+  onLink: () => void,
   onShowBlastRadius: (assetIds: Array<string>, reach: FocusHops) => void,
 }
 
@@ -36,7 +36,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
   primaryAssetName,
   view,
   onViewChange,
-  onManage,
+  onLink,
   onShowBlastRadius,
 }) => {
   const trpc = useTRPC();
@@ -73,7 +73,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
       title={t`Dependencies with supporting assets`}
       view={view}
       onViewChange={onViewChange}
-      actions={<Button priority="secondary" onClick={onManage}><Trans>Manage</Trans></Button>}
+      actions={<Button priority="secondary" onClick={onLink}><Trans>Link supporting assets</Trans></Button>}
     >
       {view === 'list' && <SupportToPrimaryLinksCard primaryAssetId={primaryAssetId} assetName={primaryAssetName} bare />}
       {view === 'graph' && (
@@ -111,7 +111,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
               emptyState={(
                 <>
                   <p className="text-default-secondary"><Trans>{primaryAssetName} rests on no supporting asset yet.</Trans></p>
-                  <Button priority="secondary" onClick={onManage}><Trans>Manage dependencies</Trans></Button>
+                  <Button priority="secondary" onClick={onLink}><Trans>Link supporting assets</Trans></Button>
                 </>
               )}
             />

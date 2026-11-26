@@ -14,6 +14,7 @@ import { CardField, InfoField, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { persistView, useUrlListFilters } from '../../../hooks';
 import { useTenant } from '../../../providers/tenant-provider';
+import type { PrimaryAssetLinkKinds } from '../../asset-dependencies/components/manage-dependencies-drawer';
 import { ManagePrimaryAssetDependenciesDrawer } from '../../asset-dependencies/components/manage-dependencies-drawer';
 import { chainRequirements, downstreamImpact } from '../../asset-dependencies/downstream-impact-utils';
 import { requirementsAtStake } from '../../asset-dependencies/primary-asset-graph-utils';
@@ -63,7 +64,7 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
   const { tenantId } = useTenant();
   const { filters, setFilters } = useUrlListFilters(primaryAssetPageListSearchSchema);
   const chain = usePrimaryAssetChain(primaryAsset.organizationId);
-  const [manageTab, setManageTab] = useState<'supportedBy' | 'dependsOn' | null>(null);
+  const [linking, setLinking] = useState<Exclude<PrimaryAssetLinkKinds, 'all'> | null>(null);
   const impactRef = useRef<HTMLDivElement>(null);
   const { id: primaryAssetId, organizationId, name } = primaryAsset;
   const overall = overallSecurityNeed(primaryAsset);
@@ -160,7 +161,7 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
         primaryAssetName={name}
         view={filters.supportsView}
         onViewChange={(supportsView) => setFilters({ supportsView })}
-        onManage={() => setManageTab('supportedBy')}
+        onLink={() => setLinking('supporting')}
         onShowBlastRadius={showBlastRadius}
       />
 
@@ -171,7 +172,7 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
           chain={loaded}
           view={filters.primariesView}
           onViewChange={(primariesView) => setFilters({ primariesView })}
-          onManage={() => setManageTab('dependsOn')}
+          onLink={() => setLinking('primary')}
           onShowBlastRadius={showBlastRadius}
         />
       ))}
@@ -201,11 +202,11 @@ export const PrimaryAssetPage: FunctionComponent<PrimaryAssetPageProps> = ({ pri
       ))}
 
       <ManagePrimaryAssetDependenciesDrawer
-        open={manageTab !== null}
-        onClose={() => setManageTab(null)}
+        open={linking !== null}
+        onClose={() => setLinking(null)}
         primaryAssetId={primaryAssetId}
         primaryAssetName={name}
-        initialTab={manageTab ?? undefined}
+        linkKinds={linking ?? 'all'}
       />
     </div>
   );

@@ -20,7 +20,7 @@ interface PrimaryAssetPrimariesSectionProps {
   chain: PrimaryAssetChain,
   view: SectionView,
   onViewChange: (view: SectionView) => void,
-  onManage: () => void,
+  onLink: () => void,
   onShowBlastRadius: (assetIds: Array<string>, reach: FocusHops) => void,
 }
 
@@ -31,7 +31,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
   chain,
   view,
   onViewChange,
-  onManage,
+  onLink,
   onShowBlastRadius,
 }) => {
   const [hiddenStrengths, setHiddenStrengths] = useState<Array<PrimaryToPrimaryLinkStrength>>([]);
@@ -43,7 +43,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
       title={t`Dependencies with other primary assets`}
       view={view}
       onViewChange={onViewChange}
-      actions={<Button priority="secondary" onClick={onManage}><Trans>Manage</Trans></Button>}
+      actions={<Button priority="secondary" onClick={onLink}><Trans>Link primary assets</Trans></Button>}
     >
       {view === 'list' && <PrimaryToPrimaryLinksCard primaryAssetId={primaryAssetId} bare />}
       {view === 'graph' && (
