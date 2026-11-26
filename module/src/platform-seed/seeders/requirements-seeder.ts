@@ -13,9 +13,6 @@ import { interestedParties, requirementInterestedParties } from '../../modules/i
 import { requirementLossDriverActivations, requirements, requirementTargets } from '../../modules/requirements/schema';
 import { deriveSeedId } from '../../seed-ids';
 import {
-  Organization_AcmeAsia,
-  Organization_AcmeCorp,
-  Organization_AcmeEurope,
   InterestedParty_AcmeAsiaCustomsAuthority,
   InterestedParty_AcmeCorpClients,
   InterestedParty_AcmeCorpCompetentAuthority,
@@ -27,6 +24,9 @@ import {
   InterestedParty_AcmeEuropeDataSubjects,
   InterestedParty_AcmeEuropeSupervisoryAuthority,
   InterestedParty_TarnwickB2bCustomers,
+  Organization_AcmeAsia,
+  Organization_AcmeCorp,
+  Organization_AcmeEurope,
   Organization_Tarnwick,
   PrimaryAsset_CreditDecisionProcess,
   PrimaryAsset_CustomerAccountData,

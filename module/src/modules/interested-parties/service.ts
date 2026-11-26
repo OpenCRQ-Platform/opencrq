@@ -83,8 +83,6 @@ export const interestedPartiesService = defineService(
     });
   },
 
-  getInterestedParty: async ({ repo }, id: string) => await repo.findInterestedPartyById(id),
-
   getInterestedParties: async ({ repo }, organizationId: string) => {
     const [parties, counts] = await Promise.all([
       repo.findInterestedParties(organizationId),

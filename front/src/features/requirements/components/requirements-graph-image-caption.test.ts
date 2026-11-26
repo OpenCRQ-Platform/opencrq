@@ -26,7 +26,7 @@ const asset = (id: string, confidentiality: GraphRequirementAsset['confidentiali
 const requirement = (id: string, values: Partial<GraphRequirement>): GraphRequirement => ({
   id,
   name: id,
-  interestedParty: 'Party',
+  interestedParties: [{ id: 'party', name: 'Party' }],
   description: null,
   protectsConfidentiality: false,
   protectsIntegrity: false,

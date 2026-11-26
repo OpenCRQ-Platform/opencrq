@@ -16,7 +16,7 @@ const link = (id: string, dependentAssetId: string, providerAssetId: string, str
 const requirement = (id: string, assetId: string): GraphRequirement => ({
   id,
   name: id,
-  interestedParty: 'party',
+  interestedParties: [{ id: 'party', name: 'Party' }],
   protectsConfidentiality: false,
   protectsIntegrity: false,
   protectsAvailability: true,

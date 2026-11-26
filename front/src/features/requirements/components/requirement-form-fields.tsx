@@ -6,13 +6,14 @@ import type { Control } from 'react-hook-form';
 import { Controller, useFormState } from 'react-hook-form';
 import { z } from 'zod';
 import { MultiSelectField, NullableTextarea } from '../../../components/shared';
+import { InterestedPartiesField } from '../../interested-parties/components/interested-parties-field';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { protectsField, REQUIREMENT_CRITERIA, requirementFormErrors } from '../requirements-utils';
 
 export const requirementFormSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().nullable(),
-  interestedParty: z.string().trim().min(1),
+  interestedPartyIds: z.array(z.string()),
   protectsConfidentiality: z.boolean(),
   protectsIntegrity: z.boolean(),
   protectsAvailability: z.boolean(),
@@ -22,6 +23,9 @@ export const requirementFormSchema = z.object({
 }).superRefine((data, ctx) => {
   // Translated at validation time: a schema built at module load would freeze the locale.
   const errors = requirementFormErrors(data);
+  if (errors.noInterestedParty) {
+    ctx.addIssue({ code: 'custom', message: t`Choose at least one interested party`, path: ['interestedPartyIds'] });
+  }
   if (errors.noCriterion) {
     ctx.addIssue({ code: 'custom', message: t`Tick at least one criterion`, path: ['protectsAvailability'] });
   }
@@ -38,7 +42,7 @@ export type RequirementFormValues = z.infer<typeof requirementFormSchema>;
 export const emptyRequirementFormValues = (): RequirementFormValues => ({
   name: '',
   description: null,
-  interestedParty: '',
+  interestedPartyIds: [],
   protectsConfidentiality: false,
   protectsIntegrity: false,
   protectsAvailability: false,
@@ -50,7 +54,7 @@ export const emptyRequirementFormValues = (): RequirementFormValues => ({
 interface StoredRequirement {
   name: string,
   description: string | null,
-  interestedParty: string,
+  interestedParties: Array<{ id: string }>,
   protectsConfidentiality: boolean,
   protectsIntegrity: boolean,
   protectsAvailability: boolean,
@@ -62,7 +66,7 @@ interface StoredRequirement {
 export const requirementFormValuesFrom = (requirement: StoredRequirement): RequirementFormValues => ({
   name: requirement.name,
   description: requirement.description,
-  interestedParty: requirement.interestedParty,
+  interestedPartyIds: requirement.interestedParties.map((party) => party.id),
   protectsConfidentiality: requirement.protectsConfidentiality,
   protectsIntegrity: requirement.protectsIntegrity,
   protectsAvailability: requirement.protectsAvailability,
@@ -78,6 +82,7 @@ interface RequirementFormFieldsProps {
   primaryAssetOptions: Options,
   businessResourceOptions: Options,
   lossDriverOptions: Options,
+  organizationId: string,
 }
 
 export const RequirementFormFields: FunctionComponent<RequirementFormFieldsProps> = ({
@@ -85,6 +90,7 @@ export const RequirementFormFields: FunctionComponent<RequirementFormFieldsProps
   primaryAssetOptions,
   businessResourceOptions,
   lossDriverOptions,
+  organizationId,
 }) => {
   const { errors } = useFormState({ control, name: 'protectsAvailability' });
   const criterionError = errors.protectsAvailability?.message;
@@ -99,9 +105,16 @@ export const RequirementFormFields: FunctionComponent<RequirementFormFieldsProps
       />
       <Controller
         control={control}
-        name="interestedParty"
+        name="interestedPartyIds"
         render={({ field, fieldState }) => (
-          <Input {...field} label={t`Interested party`} placeholder={t`e.g. a customer, a partner, a regulator`} required error={fieldState.error?.message} />
+          <InterestedPartiesField
+            organizationId={organizationId}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            inputRef={field.ref}
+            error={fieldState.error?.message}
+          />
         )}
       />
       <Controller

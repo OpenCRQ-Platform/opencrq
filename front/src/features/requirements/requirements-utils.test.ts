@@ -15,8 +15,8 @@ describe('protectedCriteria', () => {
 
 describe('filterRequirements', () => {
   const rows = [
-    { name: 'Hosting SLA', description: null, interestedParty: 'Acme Corp' },
-    { name: 'PCI DSS', description: 'Card data rules', interestedParty: 'Card schemes' },
+    { name: 'Hosting SLA', description: null, interestedParties: [{ id: 'p1', name: 'Acme Corp' }] },
+    { name: 'PCI DSS', description: 'Card data rules', interestedParties: [{ id: 'p2', name: 'Card schemes' }, { id: 'p3', name: 'Issuers' }] },
   ];
 
   it('should match the name, the description and the interested party, ignoring accents and case', () => {
@@ -27,16 +27,22 @@ describe('filterRequirements', () => {
   it('should keep every row for an empty search', () => {
     expect(filterRequirements(rows, '')).toHaveLength(2);
   });
+
+  it('should keep the rows owed to the chosen party, among several', () => {
+    expect(filterRequirements(rows, '', 'p1').map((row) => row.name)).toEqual(['Hosting SLA']);
+    expect(filterRequirements(rows, '', 'p3').map((row) => row.name)).toEqual(['PCI DSS']);
+    expect(filterRequirements(rows, 'hosting', 'p3')).toEqual([]);
+  });
 });
 
 describe('requirementFormErrors', () => {
   it('should flag a requirement that protects, targets and opens nothing', () => {
-    expect(requirementFormErrors({ ...none, primaryAssetIds: [], businessValueCategoryIds: [], lossDriverIds: [] }))
-      .toEqual({ noCriterion: true, noTarget: true, noLossDriver: true });
+    expect(requirementFormErrors({ ...none, interestedPartyIds: [], primaryAssetIds: [], businessValueCategoryIds: [], lossDriverIds: [] }))
+      .toEqual({ noInterestedParty: true, noCriterion: true, noTarget: true, noLossDriver: true });
   });
 
   it('should accept a category alone as the target', () => {
-    expect(requirementFormErrors({ ...none, protectsAvailability: true, primaryAssetIds: [], businessValueCategoryIds: ['c'], lossDriverIds: ['d'] }))
-      .toEqual({ noCriterion: false, noTarget: false, noLossDriver: false });
+    expect(requirementFormErrors({ ...none, protectsAvailability: true, interestedPartyIds: ['p'], primaryAssetIds: [], businessValueCategoryIds: ['c'], lossDriverIds: ['d'] }))
+      .toEqual({ noInterestedParty: false, noCriterion: false, noTarget: false, noLossDriver: false });
   });
 });

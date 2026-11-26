@@ -161,7 +161,7 @@ describe('requirementsAtStakeThrough', () => {
   const requirementOn = (id: string, assetId: string): GraphRequirement => ({
     id,
     name: id,
-    interestedParty: 'party',
+    interestedParties: [{ id: 'party', name: 'Party' }],
     protectsConfidentiality: false,
     protectsIntegrity: false,
     protectsAvailability: true,
@@ -191,7 +191,7 @@ describe('chainRequirements', () => {
     criteria: ['availability'],
     broken: false,
     requirement: {
-      id, name: id, interestedParty: 'party', protectsConfidentiality: false, protectsIntegrity: false, protectsAvailability: true, primaryAssets: [], businessValueCategories: [],
+      id, name: id, interestedParties: [{ id: 'party', name: 'Party' }], protectsConfidentiality: false, protectsIntegrity: false, protectsAvailability: true, primaryAssets: [], businessValueCategories: [],
     },
   });
   const hits = downstreamImpact([

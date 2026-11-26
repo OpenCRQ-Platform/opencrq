@@ -2252,6 +2252,9 @@ msgstr "A platform administrator enables OpenCTI for this tenant: set the variab
 msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 msgstr "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 
+msgid "A requirement is owed to nobody but this party. Give it another interested party first."
+msgstr "A requirement is owed to nobody but this party. Give it another interested party first."
+
 msgid "A restore time that has never been tested is not evidence. A blank is treated as tested."
 msgstr "A restore time that has never been tested is not evidence. A blank is treated as tested."
 
@@ -2742,6 +2745,9 @@ msgstr "All groups"
 msgid "All history"
 msgstr "All history"
 
+msgid "All interested parties"
+msgstr "All interested parties"
+
 msgid "All levels"
 msgstr "All levels"
 
@@ -2888,6 +2894,9 @@ msgstr "an identity"
 
 msgid "an identity no longer in the inventory, which gave {band}"
 msgstr "an identity no longer in the inventory, which gave {band}"
+
+msgid "An interested party with this name already exists in the risk scope."
+msgstr "An interested party with this name already exists in the risk scope."
 
 msgid "an unnamed producer"
 msgstr "an unnamed producer"
@@ -4107,6 +4116,9 @@ msgstr "Choose a strength"
 msgid "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 msgstr "Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops."
 
+msgid "Choose at least one interested party"
+msgstr "Choose at least one interested party"
+
 msgid "Choose at least one loss driver"
 msgstr "Choose at least one loss driver"
 
@@ -4818,6 +4830,9 @@ msgstr "Create a dependency rule"
 msgid "Create a new group"
 msgstr "Create a new group"
 
+msgid "Create a new interested party"
+msgstr "Create a new interested party"
+
 msgid "Create a new platform group"
 msgstr "Create a new platform group"
 
@@ -4853,6 +4868,9 @@ msgstr "Create a risk scope"
 
 msgid "Create a risk treatment plan"
 msgstr "Create a risk treatment plan"
+
+msgid "Create an interested party"
+msgstr "Create an interested party"
 
 msgid "Create and compute"
 msgstr "Create and compute"
@@ -5047,6 +5065,9 @@ msgstr "Cursor"
 
 msgid "Custom HTTP"
 msgstr "Custom HTTP"
+
+msgid "Customer"
+msgstr "Customer"
 
 msgid "Customer base and B2C mix"
 msgstr "Customer base and B2C mix"
@@ -5289,6 +5310,9 @@ msgstr "Delete finding"
 
 msgid "Delete group"
 msgstr "Delete group"
+
+msgid "Delete interested party"
+msgstr "Delete interested party"
 
 msgid "Delete platform group"
 msgstr "Delete platform group"
@@ -5721,9 +5745,6 @@ msgstr "e.g. 2.0"
 msgid "e.g. 5.0"
 msgstr "e.g. 5.0"
 
-msgid "e.g. a customer, a partner, a regulator"
-msgstr "e.g. a customer, a partner, a regulator"
-
 msgid "e.g. AA:BB:CC:DD:EE:FF"
 msgstr "e.g. AA:BB:CC:DD:EE:FF"
 
@@ -5741,6 +5762,12 @@ msgstr "e.g. Global Administrator, Security Reader"
 
 msgid "e.g. Hosting availability commitment"
 msgstr "e.g. Hosting availability commitment"
+
+msgid "e.g. key customers"
+msgstr "e.g. key customers"
+
+msgid "e.g. key customers, the data protection authority"
+msgstr "e.g. key customers, the data protection authority"
 
 msgid "Each amount is a ceiling measured on that technique alone. Amounts overlap, so they do not add up across techniques and none of them is a share of the scenario's exposure."
 msgstr "Each amount is a ceiling measured on that technique alone. Amounts overlap, so they do not add up across techniques and none of them is a share of the scenario's exposure."
@@ -5930,6 +5957,9 @@ msgstr "Email and SaaS"
 
 msgid "Email security"
 msgstr "Email security"
+
+msgid "Employee"
+msgstr "Employee"
 
 msgid "Employee Count"
 msgstr "Employee Count"
@@ -7546,6 +7576,9 @@ msgstr "Instance identifier"
 msgid "Insufficient data"
 msgstr "Insufficient data"
 
+msgid "Insurer"
+msgstr "Insurer"
+
 msgid "Integration configured successfully."
 msgstr "Integration configured successfully."
 
@@ -7558,8 +7591,23 @@ msgstr "Integrity"
 msgid "Intellectual property"
 msgstr "Intellectual property"
 
+msgid "Interested parties"
+msgstr "Interested parties"
+
+msgid "Interested Parties"
+msgstr "Interested Parties"
+
 msgid "Interested party"
 msgstr "Interested party"
+
+msgid "Interested party created successfully."
+msgstr "Interested party created successfully."
+
+msgid "Interested party deleted successfully."
+msgstr "Interested party deleted successfully."
+
+msgid "Interested party updated successfully."
+msgstr "Interested party updated successfully."
 
 msgid "Intermediate"
 msgstr "Intermediate"
@@ -8899,6 +8947,9 @@ msgstr "New and closed per month"
 msgid "New assessment"
 msgstr "New assessment"
 
+msgid "New interested party"
+msgstr "New interested party"
+
 msgid "New plan"
 msgstr "New plan"
 
@@ -9306,6 +9357,9 @@ msgstr "No ingested threat cites this CVE."
 
 msgid "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 msgstr "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
+
+msgid "No interested parties found"
+msgstr "No interested parties found"
 
 msgid "No known category"
 msgstr "No known category"
@@ -10764,6 +10818,9 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "partly reached"
 
+msgid "Partner"
+msgstr "Partner"
+
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 
@@ -11231,6 +11288,9 @@ msgstr "Proof coverage {readout}"
 msgid "Proprietary information"
 msgstr "Proprietary information"
 
+msgid "Prospect"
+msgstr "Prospect"
+
 msgid "Protect"
 msgstr "Protect"
 
@@ -11612,6 +11672,9 @@ msgstr "Regulated function or data"
 
 msgid "Regulated revenue"
 msgstr "Regulated revenue"
+
+msgid "Regulator or authority"
+msgstr "Regulator or authority"
 
 msgid "Regulatory regime"
 msgstr "Regulatory regime"
@@ -12447,6 +12510,9 @@ msgstr "Search for an attack outcome"
 msgid "Search groups..."
 msgstr "Search groups..."
 
+msgid "Search interested parties..."
+msgstr "Search interested parties..."
+
 msgid "Search job kinds..."
 msgstr "Search job kinds..."
 
@@ -12824,6 +12890,9 @@ msgstr "Select in a box"
 msgid "Select in a free outline"
 msgstr "Select in a free outline"
 
+msgid "Select interested parties"
+msgstr "Select interested parties"
+
 msgid "Select loss drivers"
 msgstr "Select loss drivers"
 
@@ -13090,6 +13159,9 @@ msgstr "Shared mailbox"
 
 msgid "Shared TTP"
 msgstr "Shared TTP"
+
+msgid "Shareholder or investor"
+msgstr "Shareholder or investor"
 
 msgid "Shift"
 msgstr "Shift"
@@ -13657,6 +13729,9 @@ msgstr "Super Administrator"
 
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "Supervision raises both fine exposure and the legal effort of an incident."
+
+msgid "Supplier"
+msgstr "Supplier"
 
 msgid "support each other"
 msgstr "support each other"
@@ -15314,6 +15389,9 @@ msgstr "This will permanently delete this group and remove all member associatio
 
 msgid "This will permanently delete this imported threat with its CVEs, techniques, locations and sectors. The scores it contributes to are recomputed. This action cannot be undone."
 msgstr "This will permanently delete this imported threat with its CVEs, techniques, locations and sectors. The scores it contributes to are recomputed. This action cannot be undone."
+
+msgid "This will permanently delete this interested party and remove it from the requirements it is owed. It cannot be deleted while it is the only one of a requirement. This action cannot be undone."
+msgstr "This will permanently delete this interested party and remove it from the requirements it is owed. It cannot be deleted while it is the only one of a requirement. This action cannot be undone."
 
 msgid "This will permanently delete this platform group and remove all member associations. This action cannot be undone."
 msgstr "This will permanently delete this platform group and remove all member associations. This action cannot be undone."

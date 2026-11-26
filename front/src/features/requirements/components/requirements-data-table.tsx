@@ -16,11 +16,14 @@ import { BadgeGroup } from '../../../components/ui/badge-group';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { DataPageToolbar } from '../../../components/ui/data-page-toolbar';
 import { EmptyValue } from '../../../components/ui/empty-value';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { useConfirmationDialog, useEditSelection, usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { resolveOptionFilter } from '../../../utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { businessResourceName } from '../../business-value-categories';
+import { ANY_INTERESTED_PARTY } from '../../interested-parties/interested-parties-utils';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { requirementsListSearchSchema } from '../requirements-list-search';
 import { filterRequirements, protectedCriteria } from '../requirements-utils';
@@ -47,7 +50,9 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
   const { data, isLoading } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
   const { data: broken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
   const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
-  const rows = filterRequirements(data ?? [], filters.search);
+  const { data: parties } = useQuery(trpc.interestedParties.getInterestedParties.queryOptions({ organizationId }));
+  const partyFilterValue = resolveOptionFilter(filters.party, parties?.map((option) => option.id), ANY_INTERESTED_PARTY);
+  const rows = filterRequirements(data ?? [], filters.search, partyFilterValue);
   const editing = editId === undefined ? undefined : data?.find((row) => row.id === editId);
 
   const deleteRequirements = useMutation(trpc.requirements.deleteRequirements.mutationOptions({
@@ -63,10 +68,10 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
       cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
     },
     {
-      id: 'interestedParty',
-      accessorKey: 'interestedParty',
-      header: t`Interested party`,
-      size: 180,
+      id: 'interestedParties',
+      header: t`Interested parties`,
+      size: 240,
+      cell: ({ row }): ReactElement => <Chips titles={row.original.interestedParties.map((party) => party.name)} />,
     },
     {
       id: 'protects',
@@ -165,6 +170,18 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
       className="w-80"
     />
   );
+  const partyFilter = (
+    <Select value={partyFilterValue} onValueChange={(next) => setFilters({ party: next })}>
+      <SelectTrigger className="w-52" aria-label={t`Interested party`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ANY_INTERESTED_PARTY}><Trans>All interested parties</Trans></SelectItem>
+        {(parties ?? []).map((option) => <SelectItem key={option.id} value={option.id}>{option.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+  const filtersField = <>{searchField}{partyFilter}</>;
 
   const viewItems: Array<IconButtonGroupItem<'list' | 'graph'>> = [
     { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
@@ -176,7 +193,7 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
     <>
       {view === 'graph' ? (
         <div className="flex flex-col gap-4">
-          <DataPageToolbar leftHeaderContent={searchField} viewToggle={viewToggle} onCreate={() => setCreateOpen(true)} />
+          <DataPageToolbar leftHeaderContent={filtersField} viewToggle={viewToggle} onCreate={() => setCreateOpen(true)} />
           <RequirementsGraphCard
             organizationId={organizationId}
             requirements={data === undefined ? undefined : rows}
@@ -192,7 +209,7 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
           isLoading={isLoading}
           storageKey="requirements"
           initialColumnVisibility={{ description: false }}
-          leftHeaderContent={searchField}
+          leftHeaderContent={filtersField}
           viewToggle={viewToggle}
           onCreate={() => setCreateOpen(true)}
           onClickRow={(row) => {

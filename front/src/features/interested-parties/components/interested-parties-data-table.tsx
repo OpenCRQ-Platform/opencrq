@@ -1,0 +1,151 @@
+import type { TRPCRouter } from '@app/back/src/types/trpc-router';
+import { includesFolded } from '@app/utils/text-fold';
+import { useToast } from '@filigran/ui';
+import { msg, t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import type { inferRouterOutputs } from '@trpc/server';
+import { EllipsisVertical } from 'lucide-react';
+import type { FunctionComponent, ReactElement } from 'react';
+import { useState } from 'react';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { DebouncedSearchField } from '../../../components/shared';
+import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
+import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { EmptyValue } from '../../../components/ui/empty-value';
+import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
+import { useTRPC } from '../../../lib';
+import { interestedPartiesListSearchSchema } from '../interested-parties-list-search';
+import { interestedPartyKindLabel } from '../interested-party-kind-labels';
+import { InterestedPartyDrawer } from './interested-party-drawer';
+
+type InterestedPartyRow = inferRouterOutputs<TRPCRouter>['interestedParties']['getInterestedParties'][number];
+
+export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: string }> = ({ organizationId }) => {
+  const trpc = useTRPC();
+  const { toast } = useToast();
+  const [createOpen, setCreateOpen] = useState(false);
+  const { editId, openEdit, closeEdit } = useEditSelection();
+  const confirmationDialog = useConfirmationDialog();
+  const { confirm, requestConfirmation } = confirmationDialog;
+  const { filters, setFilters } = useUrlListFilters(interestedPartiesListSearchSchema);
+
+  const { data, isLoading } = useQuery(trpc.interestedParties.getInterestedParties.queryOptions({ organizationId }));
+  const rows = (data ?? []).filter((row) => includesFolded(row.name, filters.search) || includesFolded(row.description, filters.search));
+  const editing = editId === undefined ? undefined : data?.find((row) => row.id === editId);
+
+  const deleteParties = useMutation(trpc.interestedParties.deleteInterestedParties.mutationOptions({
+    meta: { successMessage: msg`Interested party deleted successfully.`, skipErrorToast: true },
+    onError: (error) => {
+      toast({
+        title: t`Error`,
+        description: error.data?.reason === 'INTERESTED_PARTY_IS_ONLY_PARTY'
+          ? t`A requirement is owed to nobody but this party. Give it another interested party first.`
+          : error.message,
+        variant: 'destructive',
+        duration: 4000,
+      });
+    },
+  }));
+
+  const columns: Array<ColumnDefWithOptionsHeader<InterestedPartyRow, unknown>> = [
+    {
+      id: 'name',
+      accessorKey: 'name',
+      header: t`Name`,
+      size: 280,
+      cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
+    },
+    {
+      id: 'kind',
+      accessorFn: (row) => interestedPartyKindLabel(row.kind),
+      header: t`Kind`,
+      size: 200,
+    },
+    {
+      id: 'requirementCount',
+      accessorKey: 'requirementCount',
+      header: t`Requirements`,
+      size: 140,
+    },
+    {
+      id: 'description',
+      header: t`Description`,
+      cell: ({ row }): ReactElement => (
+        <span className="text-default-secondary">{row.original.description ?? <EmptyValue />}</span>
+      ),
+    },
+    {
+      id: 'actions',
+      enableHiding: false,
+      enableResizing: false,
+      cell: ({ row }): ReactElement => (
+        <div className="flex items-center justify-end">
+          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+            <IconActionsItem
+              onClick={(e) => {
+                e.stopPropagation();
+                openEdit(row.original.id);
+              }}
+            >
+              {t`Edit`}
+            </IconActionsItem>
+            <IconActionsItem
+              onClick={(e) => {
+                e.stopPropagation();
+                requestConfirmation(row.original.id);
+              }}
+            >
+              {t`Delete`}
+            </IconActionsItem>
+          </IconActions>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <DataPageLayout
+        data={rows}
+        columns={columns}
+        isLoading={isLoading}
+        storageKey="interested-parties"
+        leftHeaderContent={(
+          <DebouncedSearchField
+            placeholder={t`Search interested parties...`}
+            value={filters.search}
+            onCommit={(search) => setFilters({ search })}
+            clearLabel={t`Clear search`}
+            className="w-80"
+          />
+        )}
+        onCreate={() => setCreateOpen(true)}
+        onDeleteItems={(ids) => deleteParties.mutate(ids)}
+      />
+
+      <DeleteConfirmDialog
+        open={confirmationDialog.isOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            confirmationDialog.cancel();
+          }
+        }}
+        onConfirm={() => {
+          const id = confirm();
+          if (id) {
+            deleteParties.mutate([id]);
+          }
+        }}
+        title={<Trans>Delete interested party</Trans>}
+        description={<Trans>This will permanently delete this interested party and remove it from the requirements it is owed. It cannot be deleted while it is the only one of a requirement. This action cannot be undone.</Trans>}
+      />
+
+      <InterestedPartyDrawer organizationId={organizationId} open={createOpen} onClose={() => setCreateOpen(false)} />
+      {editing !== undefined && (
+        <InterestedPartyDrawer organizationId={organizationId} interestedParty={editing} open onClose={closeEdit} />
+      )}
+    </>
+  );
+};

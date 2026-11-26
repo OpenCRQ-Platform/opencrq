@@ -46,6 +46,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
+import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { criticalImportantLabel, getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
 import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, edgeStrength, graphFocusLinks, isPinnedCaption, linkTightness, packColumns, withoutFaded } from '../primary-asset-graph-utils';
@@ -152,7 +153,7 @@ const graphSignature = (model: PrimaryGraphModel, fallCounts: ReadonlyMap<string
     node.id, node.level, node.pinnedY ?? '', node.asset.name, node.overallLevel ?? '', node.outsideFilters, fallCounts.get(node.id) ?? 0,
   ].join(':')),
   ...model.edges.map((edge) => [edge.id, ...edge.links.map((link) => `${link.id}:${link.strength}:${link.dependencyResourceTypeName ?? ''}`)].join(':')),
-  ...model.requirements.map((node) => [node.id, node.level, node.pinnedY ?? '', node.requirement.name, node.requirement.interestedParty, ...node.criteria, node.broken].join(':')),
+  ...model.requirements.map((node) => [node.id, node.level, node.pinnedY ?? '', node.requirement.name, interestedPartiesText(node.requirement.interestedParties), ...node.criteria, node.broken].join(':')),
   ...model.requirementLinks.map((link) => [link.id, link.direct, ...link.resources.map((resource) => resource.id)].join(':')),
 ].sort().join('|');
 
@@ -188,7 +189,8 @@ const nodeSentence = (model: PrimaryGraphModel, node: PrimaryGraphNode, takesDow
 };
 
 const requirementSentence = (model: PrimaryGraphModel, node: RequirementGraphNode): string => {
-  const { name, interestedParty } = node.requirement;
+  const { name } = node.requirement;
+  const interestedParty = interestedPartiesText(node.requirement.interestedParties);
   const criteria = criteriaText(node.criteria);
   const covers = model.requirementLinks.filter((link) => link.requirementId === node.id).map((link) => nameIn(model, link.target)).join(', ');
   const said = [t`Requirement ${name}, owed to ${interestedParty}`, t`Protects ${criteria}`, t`Covers ${covers}`];
@@ -217,7 +219,7 @@ const requirementLinkSentence = (model: PrimaryGraphModel, link: RequirementGrap
 const nodeCard = (model: PrimaryGraphModel, node: GraphNode, allLinks: ReadonlyArray<PrimaryGraphLink>, takesDown: string, look: GraphNodeLook): ReactNode => {
   if (isRequirementNode(node)) {
     const targetCount = model.requirementLinks.filter((link) => link.source === node.id).length;
-    const facts = requirementCardFacts(node.requirement.interestedParty, node.criteria, node.broken, targetCount);
+    const facts = requirementCardFacts(interestedPartiesText(node.requirement.interestedParties), node.criteria, node.broken, targetCount);
     return <GraphNodeCard title={node.requirement.name} subtitle={t`Requirement`} look={look} facts={facts} />;
   }
   const links = allLinks.map((link) => ({ source: link.dependentAssetId, target: link.providerAssetId, strength: link.strength }));
@@ -467,7 +469,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       const selected = node.id === selectedNodeId;
       const unit = captionUnit(globalScale, selected || node.id === view.hoveredNodeId);
       const caption = isRequirementNode(node)
-        ? { name: node.requirement.name, type: node.requirement.interestedParty }
+        ? { name: node.requirement.name, type: interestedPartiesText(node.requirement.interestedParties) }
         : { name: node.asset.name, type: assetCaptionType(node, stepOf(node), countOf(node)) };
       const weight = selected ? '600' : '500';
       const textBox = nodeCaptionBox(ctx, x, top, unit, { ...caption, weight });

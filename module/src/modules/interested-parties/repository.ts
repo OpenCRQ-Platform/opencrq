@@ -43,11 +43,6 @@ export const interestedPartiesRepository = defineRepository({
       .limit(1)
       .then((rows) => rows.at(0)),
 
-  findInterestedPartiesByIds: ({ db, views }, ids: Array<string>) =>
-    db.select({ id: views.interestedParties.id, name: views.interestedParties.name })
-      .from(views.interestedParties)
-      .where(inArray(views.interestedParties.id, ids)),
-
   /** How many requirements each party is linked to. A party with no requirement has no row. */
   countRequirementsPerParty: ({ db, views }, organizationId: string) =>
     db.select({

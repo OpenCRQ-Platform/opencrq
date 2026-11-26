@@ -36,11 +36,6 @@ export const interestedPartiesRouter = (procedure: TenantProcedure) => router({
     .input(z.array(z.uuid()).min(1))
     .mutation(({ input, ctx: { services, origin } }) => withConflictOn(InterestedPartyIsOnlyPartyError, () =>
       services.withOrigin(origin).interestedParties.deleteInterestedParties(input))),
-  getInterestedParty: procedure
-    .input(z.object({ id: z.uuid() }))
-    .output(InterestedPartySchema.nullable())
-    .query(async ({ input, ctx: { services, origin } }) => await services.withOrigin(origin)
-      .interestedParties.getInterestedParty(input.id) ?? null),
   // eslint-disable-next-line app/no-unbounded-list-query -- grows with the parties users name in the risk scope
   getInterestedParties: procedure
     .input(z.object({ organizationId: z.uuid() }))
