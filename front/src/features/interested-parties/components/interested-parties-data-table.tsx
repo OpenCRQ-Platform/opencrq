@@ -17,7 +17,6 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { interestedPartiesListSearchSchema } from '../interested-parties-list-search';
-import { interestedPartyKindLabel } from '../interested-party-kind-labels';
 import { InterestedPartyDrawer } from './interested-party-drawer';
 
 type InterestedPartyRow = inferRouterOutputs<TRPCRouter>['interestedParties']['getInterestedParties'][number];
@@ -56,12 +55,6 @@ export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: str
       header: t`Name`,
       size: 280,
       cell: ({ row }): ReactElement => <span className="font-medium">{row.original.name}</span>,
-    },
-    {
-      id: 'kind',
-      accessorFn: (row) => interestedPartyKindLabel(row.kind),
-      header: t`Kind`,
-      size: 200,
     },
     {
       id: 'requirementCount',

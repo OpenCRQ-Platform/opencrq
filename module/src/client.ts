@@ -358,5 +358,3 @@ export type {
   ToleranceGap,
   ToleranceSource,
 } from './modules/dashboard/loss-exceedance';
-export { INTERESTED_PARTY_KINDS } from './modules/interested-parties/constants';
-export type { InterestedPartyKind } from './modules/interested-parties/constants';

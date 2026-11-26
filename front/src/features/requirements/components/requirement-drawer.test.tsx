@@ -8,7 +8,7 @@ import { RequirementDrawer } from './requirement-drawer';
 
 const ORGANIZATION_ID = '00000000-0000-0000-0000-0000000000o1';
 const ASSET = { id: '00000000-0000-0000-0000-0000000000a1', name: 'Securities Trading Process' };
-const PARTY = { id: '00000000-0000-0000-0000-0000000000p1', name: 'Northwind', kind: 'customer' as const };
+const PARTY = { id: '00000000-0000-0000-0000-0000000000p1', name: 'Northwind' };
 const DRIVER = { id: '00000000-0000-0000-0000-0000000000d1', name: 'Contractual penalties' };
 
 const REQUIREMENT = {

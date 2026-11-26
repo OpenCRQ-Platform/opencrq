@@ -37,7 +37,7 @@ const withRelations = async <T extends { id: string }>(repo: RequirementsRepo, r
   const [targets, drivers, parties] = await Promise.all([repo.findTargets(ids), repo.findLossDrivers(ids), repo.findInterestedParties(ids)]);
   return rows.map((row) => ({
     ...row,
-    interestedParties: parties.filter((party) => party.requirementId === row.id).map(({ id, name, kind }) => ({ id, name, kind })),
+    interestedParties: parties.filter((party) => party.requirementId === row.id).map(({ id, name }) => ({ id, name })),
     primaryAssets: targets.flatMap((target) => (target.requirementId === row.id && target.primaryAsset ? [target.primaryAsset] : [])),
     businessValueCategories: targets.flatMap((target) => (target.requirementId === row.id && target.businessValueCategory ? [target.businessValueCategory] : [])),
     lossDrivers: drivers.filter((driver) => driver.requirementId === row.id).map(({ id, name }) => ({ id, name })),
@@ -161,7 +161,7 @@ export const requirementsService = defineService(
     const [drivers, parties] = await Promise.all([repo.findLossDrivers(ids), repo.findInterestedParties(ids)]);
     return broken.map((row) => ({
       ...row,
-      interestedParties: parties.filter((party) => party.requirementId === row.id).map(({ id, name, kind }) => ({ id, name, kind })),
+      interestedParties: parties.filter((party) => party.requirementId === row.id).map(({ id, name }) => ({ id, name })),
       lossDrivers: drivers.filter((driver) => driver.requirementId === row.id).map(({ id, name }) => ({ id, name })),
     }));
   },

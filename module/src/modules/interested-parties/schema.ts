@@ -1,13 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import type { InterestedPartyKind } from './constants';
+import { foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { organizations } from '../organizations/schema';
 import { requirements } from '../requirements/schema';
 import { tenants } from '../tenants';
-import { INTERESTED_PARTY_KINDS } from './constants';
-
-const KIND_LITERALS = sql.raw(INTERESTED_PARTY_KINDS.map((kind) => `'${kind}'`).join(', '));
 
 export const INTERESTED_PARTY_NAME_UNIQUE = 'interested_parties_organization_name_uq';
 
@@ -19,7 +15,6 @@ export const interestedParties = pgTable('interested_parties', {
   name: text('name').notNull(),
   nameFolded: text('name_folded').generatedAlwaysAs(sql`fold_text(name)`),
   description: text('description'),
-  kind: text('kind').$type<InterestedPartyKind>().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -31,7 +26,6 @@ export const interestedParties = pgTable('interested_parties', {
     foreignColumns: [organizations.id, organizations.tenantId],
   }).onDelete('cascade'),
   index('interested_parties_organization_tenant_idx').on(table.organizationId, table.tenantId),
-  check('interested_parties_kind_ck', sql`${table.kind} IN (${KIND_LITERALS})`),
 ]);
 
 defineSecurityPolicies(interestedParties, tenantIsolationPolicy);

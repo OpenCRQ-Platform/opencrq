@@ -5104,9 +5104,6 @@ msgstr "Curseur"
 msgid "Custom HTTP"
 msgstr "HTTP personnalisé"
 
-msgid "Customer"
-msgstr "Client"
-
 msgid "Customer base and B2C mix"
 msgstr "Base clients et part B2C"
 
@@ -5995,9 +5992,6 @@ msgstr "Messagerie et SaaS"
 
 msgid "Email security"
 msgstr "Sécurité de la messagerie"
-
-msgid "Employee"
-msgstr "Collaborateur"
 
 msgid "Employee Count"
 msgstr "Nombre d'employés"
@@ -7613,9 +7607,6 @@ msgstr "Identifiant d'instance"
 
 msgid "Insufficient data"
 msgstr "Données insuffisantes"
-
-msgid "Insurer"
-msgstr "Assureur"
 
 msgid "Integration configured successfully."
 msgstr "Intégration configurée avec succès."
@@ -10871,9 +10862,6 @@ msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "atteinte en partie"
 
-msgid "Partner"
-msgstr "Partenaire"
-
 msgid "Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back."
 msgstr "Les simulations passées gardent le nom des menaces qu'elles ont utilisées. Réactiver le connecteur recharge les menaces."
 
@@ -11344,9 +11332,6 @@ msgstr "Couverture de preuve {readout}"
 msgid "Proprietary information"
 msgstr "Information propriétaire"
 
-msgid "Prospect"
-msgstr "Prospect"
-
 msgid "Protect"
 msgstr "Protéger"
 
@@ -11734,9 +11719,6 @@ msgstr "Fonction ou donnée réglementée"
 
 msgid "Regulated revenue"
 msgstr "Chiffre d'affaires réglementé"
-
-msgid "Regulator or authority"
-msgstr "Régulateur ou autorité"
 
 msgid "Regulatory regime"
 msgstr "Régime réglementaire"
@@ -13246,9 +13228,6 @@ msgstr "Boîte aux lettres partagée"
 msgid "Shared TTP"
 msgstr "TTP partagée"
 
-msgid "Shareholder or investor"
-msgstr "Actionnaire ou investisseur"
-
 msgid "Shift"
 msgstr "Maj"
 
@@ -13815,9 +13794,6 @@ msgstr "Super administrateur"
 
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "La supervision augmente à la fois l'exposition aux amendes et l'effort juridique d'un incident."
-
-msgid "Supplier"
-msgstr "Fournisseur"
 
 msgid "support each other"
 msgstr "se supportent mutuellement"

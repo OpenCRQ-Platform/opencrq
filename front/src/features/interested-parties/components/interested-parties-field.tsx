@@ -5,10 +5,8 @@ import { Plus } from 'lucide-react';
 import type { FunctionComponent, Ref } from 'react';
 import { useState } from 'react';
 import { uuidv7 } from 'uuidv7';
-import type { InterestedPartyKind } from '@app/module/client';
-import { MultiSelectField, SingleSelectField } from '../../../components/shared';
+import { MultiSelectField } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
-import { interestedPartyKindOptions } from '../interested-party-kind-labels';
 
 interface InterestedPartiesFieldProps {
   organizationId: string,
@@ -28,7 +26,6 @@ export const InterestedPartiesField: FunctionComponent<InterestedPartiesFieldPro
   const [created, setCreated] = useState<Array<{ label: string, value: string }>>([]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<InterestedPartyKind>('customer');
 
   const stored = (parties ?? []).map((party) => ({ label: party.name, value: party.id }));
   const options = [...stored, ...created.filter((option) => !stored.some((known) => known.value === option.value))];
@@ -43,7 +40,7 @@ export const InterestedPartiesField: FunctionComponent<InterestedPartiesFieldPro
       return;
     }
     const id = uuidv7();
-    createParty.mutate({ id, organizationId, name: trimmed, description: null, kind }, {
+    createParty.mutate({ id, organizationId, name: trimmed, description: null }, {
       onSuccess: () => {
         setCreated([...created, { label: trimmed, value: id }]);
         onChange([...value, id]);
@@ -81,13 +78,6 @@ export const InterestedPartiesField: FunctionComponent<InterestedPartiesFieldPro
                   submit();
                 }
               }}
-            />
-            <SingleSelectField
-              options={interestedPartyKindOptions()}
-              value={kind}
-              onChange={(next) => setKind(interestedPartyKindOptions().find((option) => option.value === next)?.value ?? 'customer')}
-              clearable={false}
-              label={t`Kind`}
             />
             <div className="flex justify-end gap-2">
               <Button type="button" priority="tertiary" size="sm" onClick={() => setCreating(false)}>{t`Cancel`}</Button>

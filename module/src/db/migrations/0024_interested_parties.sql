@@ -5,12 +5,10 @@ CREATE TABLE "interested_parties" (
 	"name" text NOT NULL,
 	"name_folded" text GENERATED ALWAYS AS (fold_text(name)) STORED,
 	"description" text,
-	"kind" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "interested_parties_id_tenant_id_uq" UNIQUE("id","tenant_id"),
-	CONSTRAINT "interested_parties_organization_name_uq" UNIQUE("organization_id","name_folded"),
-	CONSTRAINT "interested_parties_kind_ck" CHECK ("interested_parties"."kind" IN ('customer', 'prospect', 'regulator', 'partner', 'supplier', 'shareholder', 'employee', 'insurer', 'other'))
+	CONSTRAINT "interested_parties_organization_name_uq" UNIQUE("organization_id","name_folded")
 );
 --> statement-breakpoint
 CREATE TABLE "requirement_interested_parties" (
@@ -27,10 +25,9 @@ ALTER TABLE "requirement_interested_parties" ADD CONSTRAINT "requirement_interes
 ALTER TABLE "requirement_interested_parties" ADD CONSTRAINT "requirement_interested_parties_party_fk" FOREIGN KEY ("interested_party_id","tenant_id") REFERENCES "public"."interested_parties"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "interested_parties_organization_tenant_idx" ON "interested_parties" USING btree ("organization_id","tenant_id");--> statement-breakpoint
 CREATE INDEX "requirement_interested_parties_party_idx" ON "requirement_interested_parties" USING btree ("interested_party_id");--> statement-breakpoint
-INSERT INTO "interested_parties" ("id", "tenant_id", "organization_id", "name", "kind")
+INSERT INTO "interested_parties" ("id", "tenant_id", "organization_id", "name")
 SELECT gen_random_uuid(), "tenant_id", "organization_id",
-	(array_agg(coalesce(nullif(btrim("interested_party"), ''), 'Unspecified') ORDER BY "created_at", "id"))[1],
-	'other'
+	(array_agg(coalesce(nullif(btrim("interested_party"), ''), 'Unspecified') ORDER BY "created_at", "id"))[1]
 FROM "requirements"
 GROUP BY "tenant_id", "organization_id", fold_text(coalesce(nullif(btrim("interested_party"), ''), 'Unspecified'));--> statement-breakpoint
 INSERT INTO "requirement_interested_parties" ("tenant_id", "requirement_id", "interested_party_id")

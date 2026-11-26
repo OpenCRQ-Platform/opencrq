@@ -1,4 +1,4 @@
-import { INTERESTED_PARTY_KINDS, InterestedPartyIsOnlyPartyError, InterestedPartyNameTakenError } from '@app/module';
+import { InterestedPartyIsOnlyPartyError, InterestedPartyNameTakenError } from '@app/module';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
@@ -9,7 +9,6 @@ const InterestedPartySchema = z.object({
   organizationId: z.uuid(),
   name: z.string(),
   description: z.string().nullable(),
-  kind: z.enum(INTERESTED_PARTY_KINDS),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
@@ -17,7 +16,6 @@ const InterestedPartySchema = z.object({
 const InterestedPartyValuesSchema = z.object({
   name: z.string().trim().min(1),
   description: z.string().trim().nullable().transform((value) => (value === '' ? null : value)),
-  kind: z.enum(INTERESTED_PARTY_KINDS),
 });
 
 export const interestedPartiesRouter = (procedure: TenantProcedure) => router({

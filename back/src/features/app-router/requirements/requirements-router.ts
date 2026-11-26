@@ -1,11 +1,8 @@
 import { z } from 'zod';
-import { INTERESTED_PARTY_KINDS } from '@app/module';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 
 const NamedRefSchema = z.object({ id: z.uuid(), name: z.string() });
-
-const InterestedPartyRefSchema = NamedRefSchema.extend({ kind: z.enum(INTERESTED_PARTY_KINDS) });
 
 const RequirementSchema = z.object({
   id: z.uuid(),
@@ -20,7 +17,7 @@ const RequirementSchema = z.object({
   primaryAssets: z.array(NamedRefSchema),
   businessValueCategories: z.array(NamedRefSchema.extend({ code: z.string() })),
   lossDrivers: z.array(NamedRefSchema),
-  interestedParties: z.array(InterestedPartyRefSchema),
+  interestedParties: z.array(NamedRefSchema),
 });
 
 /** A requirement that protects nothing, targets nothing or opens nothing could never be broken, and one owed to nobody is not a requirement. */
@@ -77,7 +74,7 @@ export const requirementsRouter = (procedure: TenantProcedure) => router({
     .output(z.array(z.object({
       id: z.uuid(),
       name: z.string(),
-      interestedParties: z.array(InterestedPartyRefSchema),
+      interestedParties: z.array(NamedRefSchema),
       lossDrivers: z.array(NamedRefSchema),
     })))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
