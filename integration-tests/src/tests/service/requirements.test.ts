@@ -147,6 +147,19 @@ describe('Requirements', () => {
       expect(stillThere).toHaveLength(1);
     });
 
+    it('should change who it is owed to alone, leaving its other values and loss drivers as they are', async () => {
+      const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
+      const id = await createRequirement({ primaryAssetIds: [assetId], lossDriverIds: [] });
+      const regulatorId = await createParty('Regulator');
+
+      await services.withOrigin(adminOrigin).requirements.updateRequirement(id, { interestedPartyIds: [regulatorId] });
+
+      const requirement = await services.withOrigin(adminOrigin).requirements.getRequirement(id);
+      expect(requirement!.interestedParties.map((party) => party.name)).toEqual(['Regulator']);
+      expect(requirement!.primaryAssets.map((asset) => asset.id)).toEqual([assetId]);
+      expect(requirement!.lossDrivers).toEqual([]);
+    });
+
     it('should delete a requirement with its targets and loss driver rows', async () => {
       const assetId = await createAsset('Hosting platform', [BusinessValueCategory_OperationsAndServices]);
       const id = await createRequirement({ primaryAssetIds: [assetId] });

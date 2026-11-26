@@ -4,6 +4,7 @@ import { useToast } from '@filigran/ui';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -16,6 +17,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
+import { useTenant } from '../../../providers/tenant-provider';
 import { interestedPartiesListSearchSchema } from '../interested-parties-list-search';
 import { InterestedPartyDrawer } from './interested-party-drawer';
 
@@ -23,6 +25,8 @@ type InterestedPartyRow = inferRouterOutputs<TRPCRouter>['interestedParties']['g
 
 export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: string }> = ({ organizationId }) => {
   const trpc = useTRPC();
+  const navigate = useNavigate();
+  const { tenantId } = useTenant();
   const { toast } = useToast();
   const [createOpen, setCreateOpen] = useState(false);
   const { editId, openEdit, closeEdit } = useEditSelection();
@@ -114,6 +118,12 @@ export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: str
             className="w-80"
           />
         )}
+        onClickRow={({ original }) => {
+          void navigate({
+            to: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId',
+            params: { tenantId, organizationId, interestedPartyId: original.id },
+          });
+        }}
         onCreate={() => setCreateOpen(true)}
         onDeleteItems={(ids) => deleteParties.mutate(ids)}
       />

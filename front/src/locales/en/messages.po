@@ -215,10 +215,6 @@ msgstr "{0, plural, one {# primary asset depends on this one, directly or throug
 msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
 msgstr "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
 
-#. placeholder {0}: rows.length
-msgid "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
-msgstr "{0, plural, one {# primary asset puts it at stake by stopping: a target, or a primary asset a target depends on.} other {# primary assets put it at stake by stopping: its targets, and the primary assets they depend on.}}"
-
 #. placeholder {0}: model.nodes.length
 #. placeholder {0}: node.asset.supportedPrimaryAssetCount
 #. placeholder {0}: node.hiddenProviderCount
@@ -455,12 +451,6 @@ msgstr "{assetsWalked, plural, one {Whole estate (# asset)} other {Whole estate 
 
 msgid "{assignedCount} of {totalCount} assigned"
 msgstr "{assignedCount} of {totalCount} assigned"
-
-msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
-msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}"
-
-msgid "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
-msgstr "{atStakeCount, plural, one {# primary asset can put this requirement at stake} other {# primary assets can put this requirement at stake}}, {directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}."
 
 msgid "{band} ({rule})"
 msgstr "{band} ({rule})"
@@ -842,9 +832,6 @@ msgstr "{derivedName} today"
 msgid "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 msgstr "{directAssetName} {roles}, share of the attack transmitted {share}%, 1 primary asset out of {n}"
 
-msgid "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
-msgstr "{directCount, plural, one {# directly, as an asset it covers} other {# directly, as assets it covers}}"
-
 msgid "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
 msgstr "{directCount, plural, one {# supported directly, always shown} other {# supported directly, always shown}}"
 
@@ -1154,9 +1141,6 @@ msgstr "{linksText} selected"
 
 msgid "{loadedDailyLabourCost} USD / day"
 msgstr "{loadedDailyLabourCost} USD / day"
-
-msgid "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
-msgstr "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
 
 msgid "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
 msgstr "{loopedCount, plural, one {Through # primary asset} other {Through # primary assets}}"
@@ -1557,9 +1541,6 @@ msgstr "{reach, plural, one {{beyond} beyond # link} other {{beyond} beyond # li
 
 msgid "{reach, plural, one {# link} other {# links}}"
 msgstr "{reach, plural, one {# link} other {# links}}"
-
-msgid "{reach, plural, one {Within # link.} other {Within # links.}}"
-msgstr "{reach, plural, one {Within # link.} other {Within # links.}}"
 
 msgid "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
 msgstr "{reached, plural, one {Its only primary asset} other {Sum of its # primary assets}}"
@@ -2295,9 +2276,6 @@ msgstr "a loop: a failing asset, or an asset on its path, also needs it"
 msgid "A loop: it also needs {needed}, which its outage takes down"
 msgstr "A loop: it also needs {needed}, which its outage takes down"
 
-msgid "A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same."
-msgstr "A loop: it also needs {selectedNeeded}, which its outage takes down. It puts the requirement at stake all the same."
-
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 
@@ -2925,12 +2903,6 @@ msgstr "Also booked once a day, even when nothing changed."
 
 msgid "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Also cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
-
-msgid "Also needs {needed}"
-msgstr "Also needs {needed}"
-
-msgid "also needs an asset its outage takes down: a loop"
-msgstr "also needs an asset its outage takes down: a loop"
 
 msgid "Also upstream of this asset"
 msgstr "Also upstream of this asset"
@@ -4904,10 +4876,6 @@ msgstr "Coverage says how much of the concerned perimeter the control is deploye
 msgid "Covered"
 msgstr "Covered"
 
-msgctxt "a primary asset the requirement covers"
-msgid "Covered"
-msgstr "Covered"
-
 msgid "Covered · confirmed by the tests"
 msgstr "Covered · confirmed by the tests"
 
@@ -5705,6 +5673,10 @@ msgstr "Dimension"
 msgid "Diminishing returns factor (γ)"
 msgstr "Diminishing returns factor (γ)"
 
+msgid "Direct"
+msgstr "Direct"
+
+msgctxt "a primary asset a requirement targets"
 msgid "Direct"
 msgstr "Direct"
 
@@ -7739,6 +7711,13 @@ msgstr "Interested parties"
 msgid "Interested Parties"
 msgstr "Interested Parties"
 
+#. js-lingui-explicit-id
+msgid "Interested parties of {name}"
+msgstr "Interested parties of {name}"
+
+msgid "Interested parties updated successfully."
+msgstr "Interested parties updated successfully."
+
 msgid "Interested party"
 msgstr "Interested party"
 
@@ -7753,6 +7732,12 @@ msgstr "Interested party created successfully."
 
 msgid "Interested party deleted successfully."
 msgstr "Interested party deleted successfully."
+
+msgid "Interested party details"
+msgstr "Interested party details"
+
+msgid "Interested party unlinked successfully."
+msgstr "Interested party unlinked successfully."
 
 msgid "Interested party updated successfully."
 msgstr "Interested party updated successfully."
@@ -7889,11 +7874,11 @@ msgstr "It is neither a probability nor a frequency. It is a prioritisation tool
 msgid "It is neither a probability nor an amount. It is a prioritisation tool, made to decide what to start with."
 msgstr "It is neither a probability nor an amount. It is a prioritisation tool, made to decide what to start with."
 
+msgid "It is owed to no interested party."
+msgstr "It is owed to no interested party."
+
 msgid "It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason."
 msgstr "It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason."
-
-msgid "It needs it through {selectedLoopVia}"
-msgstr "It needs it through {selectedLoopVia}"
 
 msgid "It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked."
 msgstr "It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked."
@@ -8201,6 +8186,10 @@ msgstr "Line: strength of the link the outage travels"
 msgid "Lines view"
 msgstr "Lines view"
 
+msgid "Link"
+msgstr "Link"
+
+msgctxt "how a primary asset puts a requirement at stake"
 msgid "Link"
 msgstr "Link"
 
@@ -8548,6 +8537,9 @@ msgstr "Manage dependencies of supporting asset {name}"
 msgid "Manage in XTM One"
 msgstr "Manage in XTM One"
 
+msgid "Manage interested parties"
+msgstr "Manage interested parties"
+
 msgid "Manage its dependencies"
 msgstr "Manage its dependencies"
 
@@ -8556,6 +8548,9 @@ msgstr "Manage Security"
 
 msgid "Manage service account - {name}"
 msgstr "Manage service account - {name}"
+
+msgid "Manage targets"
+msgstr "Manage targets"
 
 msgid "Manage user - {email}"
 msgstr "Manage user - {email}"
@@ -9680,6 +9675,12 @@ msgstr "No primary asset has a very high overall level."
 msgid "No primary asset matches."
 msgstr "No primary asset matches."
 
+msgid "No primary asset of the risk scope puts it at stake."
+msgstr "No primary asset of the risk scope puts it at stake."
+
+msgid "No primary asset puts a requirement owed to this interested party at stake."
+msgstr "No primary asset puts a requirement owed to this interested party at stake."
+
 msgid "No primary asset."
 msgstr "No primary asset."
 
@@ -9721,6 +9722,9 @@ msgstr "No requirement covers this asset or the assets depending on it."
 
 msgid "No requirement is broken by a scenario or at stake through a very high primary asset."
 msgstr "No requirement is broken by a scenario or at stake through a very high primary asset."
+
+msgid "No requirement is owed to this interested party."
+msgstr "No requirement is owed to this interested party."
 
 msgid "No requirement left to link"
 msgstr "No requirement left to link"
@@ -9784,6 +9788,9 @@ msgstr "No run has priced these techniques yet"
 
 msgid "No run has priced this technique"
 msgstr "No run has priced this technique"
+
+msgid "No scenario of the risk scope breaks a requirement owed to this interested party."
+msgstr "No scenario of the risk scope breaks a requirement owed to this interested party."
 
 msgid "No scenario of the risk scope breaks it."
 msgstr "No scenario of the risk scope breaks it."
@@ -10076,6 +10083,8 @@ msgstr "Not assessed"
 
 msgid "Not assessed ({categoryLabel} category)"
 msgstr "Not assessed ({categoryLabel} category)"
+msgid "Not broken"
+msgstr "Not broken"
 
 msgid "Not computed"
 msgstr "Not computed"
@@ -10304,12 +10313,6 @@ msgstr "Nothing in scope"
 
 msgid "Nothing in this threat's profile matches this scenario."
 msgstr "Nothing in this threat's profile matches this scenario."
-
-msgid "Nothing is at stake"
-msgstr "Nothing is at stake"
-
-msgid "Nothing is at stake at {thresholdText}"
-msgstr "Nothing is at stake at {thresholdText}"
 
 msgid "Nothing is folded next to it."
 msgstr "Nothing is folded next to it."
@@ -11166,6 +11169,9 @@ msgstr "Pick a technique this weakness makes possible."
 msgid "Pick a type"
 msgstr "Pick a type"
 
+msgid "Pick at least one interested party"
+msgstr "Pick at least one interested party"
+
 msgid "Pick at least one requirement"
 msgstr "Pick at least one requirement"
 
@@ -11374,6 +11380,9 @@ msgstr "Primary asset deleted successfully."
 msgid "Primary asset to link assets to"
 msgstr "Primary asset to link assets to"
 
+msgid "Primary asset unlinked successfully."
+msgstr "Primary asset unlinked successfully."
+
 msgid "Primary asset updated successfully."
 msgstr "Primary asset updated successfully."
 
@@ -11389,6 +11398,9 @@ msgstr "Primary assets · {count}"
 
 msgid "Primary assets an outage stops while the stopped asset also relies on them, counted on each outage card."
 msgstr "Primary assets an outage stops while the stopped asset also relies on them, counted on each outage card."
+
+msgid "Primary assets at stake"
+msgstr "Primary assets at stake"
 
 msgid "Primary assets hit"
 msgstr "Primary assets hit"
@@ -12079,6 +12091,9 @@ msgstr "Requirement created successfully."
 msgid "Requirement deleted successfully."
 msgstr "Requirement deleted successfully."
 
+msgid "Requirement details"
+msgstr "Requirement details"
+
 msgid "Requirement on a primary asset"
 msgstr "Requirement on a primary asset"
 
@@ -12108,6 +12123,12 @@ msgstr "Requirements layer"
 
 msgid "Requirements linked successfully."
 msgstr "Requirements linked successfully."
+
+msgid "Requirements owed"
+msgstr "Requirements owed"
+
+msgid "Requirements owed to it"
+msgstr "Requirements owed to it"
 
 msgid "Requirements protecting: {criteria}"
 msgstr "Requirements protecting: {criteria}"
@@ -12296,9 +12317,6 @@ msgstr "Right-click for its actions"
 msgid "Rings: links away from the failing asset"
 msgstr "Rings: links away from the failing asset"
 
-msgid "Rings: links away from the requirement"
-msgstr "Rings: links away from the requirement"
-
 msgid "Risk (Sankey)"
 msgstr "Risk (Sankey)"
 
@@ -12340,6 +12358,12 @@ msgstr "Risk scenarios by gap to tolerance, largest first"
 
 msgid "Risk scenarios layer"
 msgstr "Risk scenarios layer"
+
+msgid "Risk scenarios that break it"
+msgstr "Risk scenarios that break it"
+
+msgid "Risk scenarios that break those requirements"
+msgstr "Risk scenarios that break those requirements"
 
 msgid "Risk scope"
 msgstr "Risk scope"
@@ -14192,8 +14216,15 @@ msgstr "Targets {hits}"
 msgid "Targets {targets}"
 msgstr "Targets {targets}"
 
+#. js-lingui-explicit-id
+msgid "Targets of {name}"
+msgstr "Targets of {name}"
+
 msgid "Targets only"
 msgstr "Targets only"
+
+msgid "Targets updated successfully."
+msgstr "Targets updated successfully."
 
 msgid "Taxonomies"
 msgstr "Taxonomies"
@@ -14427,8 +14458,26 @@ msgstr "The arrow points at the requirement, the way an outage travels."
 msgid "The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset."
 msgstr "The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset."
 
+msgid "The arrows follow a risk scenario from the primary asset it targets to the requirement it breaks and the interested party it is owed to."
+msgstr "The arrows follow a risk scenario from the primary asset it targets to the requirement it breaks and the interested party it is owed to."
+
+msgid "The arrows follow a risk scenario from the primary asset it targets to the requirement it breaks."
+msgstr "The arrows follow a risk scenario from the primary asset it targets to the requirement it breaks."
+
+msgid "The arrows follow an outage from a primary asset, through the assets depending on it, to the requirements owed to this interested party."
+msgstr "The arrows follow an outage from a primary asset, through the assets depending on it, to the requirements owed to this interested party."
+
+msgid "The arrows follow an outage from the primary assets it covers, through the business resources they carry, to the requirement."
+msgstr "The arrows follow an outage from the primary assets it covers, through the business resources they carry, to the requirement."
+
+msgid "The arrows follow an outage from the primary assets the requirements cover to the interested party they are owed to."
+msgstr "The arrows follow an outage from the primary assets the requirements cover to the interested party they are owed to."
+
 msgid "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."
 msgstr "The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to."
+
+msgid "The arrows follow the requirement to the interested parties it is owed to."
+msgstr "The arrows follow the requirement to the interested parties it is owed to."
 
 msgid "The asset's display name."
 msgstr "The asset's display name."
@@ -15306,6 +15355,9 @@ msgstr "This asset has been deleted or is no longer accessible."
 msgid "This asset is the requirement's only target: edit the requirement to give it another one first"
 msgstr "This asset is the requirement's only target: edit the requirement to give it another one first"
 
+msgid "This asset is the requirement's only target: give it another one first"
+msgstr "This asset is the requirement's only target: give it another one first"
+
 msgid "This asset was created by hand."
 msgstr "This asset was created by hand."
 
@@ -15425,6 +15477,9 @@ msgstr "This framework has been deleted or is no longer accessible."
 msgid "This instance cannot verify it as signed by Filigran. The backend log gives the reason."
 msgstr "This instance cannot verify it as signed by Filigran. The backend log gives the reason."
 
+msgid "This is the requirement's only interested party: give it another one first"
+msgstr "This is the requirement's only interested party: give it another one first"
+
 msgid "This is your gap, and the one you can close: a control from the catalogue exists for each of these pairs."
 msgstr "This is your gap, and the one you can close: a control from the catalogue exists for each of these pairs."
 
@@ -15505,9 +15560,6 @@ msgstr "This recovery time objective is more than four times the stated maximum 
 
 msgid "This regular expression cannot be read"
 msgstr "This regular expression cannot be read"
-
-msgid "This requirement covers no primary asset: no outage puts it at stake."
-msgstr "This requirement covers no primary asset: no outage puts it at stake."
 
 msgid "This requirement feeds no OpenCRQ control."
 msgstr "This requirement feeds no OpenCRQ control."
@@ -16175,6 +16227,12 @@ msgstr "Unlink every asset on this page"
 msgid "Unlink from this asset"
 msgstr "Unlink from this asset"
 
+msgid "Unlink from this interested party"
+msgstr "Unlink from this interested party"
+
+msgid "Unlink from this requirement"
+msgstr "Unlink from this requirement"
+
 msgid "Unlinked"
 msgstr "Unlinked"
 
@@ -16553,12 +16611,6 @@ msgstr "what breaks if it works"
 
 msgid "What can put {sourceNames} at stake"
 msgstr "What can put {sourceNames} at stake"
-
-msgid "What can put it at stake (blast radius)"
-msgstr "What can put it at stake (blast radius)"
-
-msgid "What can put the requirement at stake, ring by ring"
-msgstr "What can put the requirement at stake, ring by ring"
 
 msgid "What changed"
 msgstr "What changed"

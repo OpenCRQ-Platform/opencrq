@@ -79,6 +79,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsAvailableR
 import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/integrations/connectors/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsDeployedRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/integrations/deployed'
 import { Route as AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/interested-parties/index'
+import { Route as AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId'
 import { Route as AuthTenantIdChar123OrganizationIdChar125NotificationsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/notifications/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/primary-assets/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId'
@@ -142,6 +143,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScor
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId'
 import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/integrations/connectors/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/route'
+import { Route as AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdDependenciesRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies'
 import { Route as AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/overview'
@@ -743,6 +745,15 @@ const AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRoute =
         AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRoute,
     } as any,
   )
+const AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRoute =
+  AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteImport.update(
+    {
+      id: '/$interestedPartyId',
+      path: '/$interestedPartyId',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRoute,
+    } as any,
+  )
 const AuthTenantIdChar123OrganizationIdChar125NotificationsIndexRoute =
   AuthTenantIdChar123OrganizationIdChar125NotificationsIndexRouteImport.update({
     id: '/',
@@ -1271,6 +1282,15 @@ const AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlu
       path: '/$connectorSlug',
       getParentRoute: () =>
         AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute =
+  AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRouteImport.update(
+    {
+      id: '/',
+      path: '/',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRoute,
     } as any,
   )
 const AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdIndexRoute =
@@ -2380,6 +2400,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/get-started/tolerance': typeof AuthTenantIdChar123OrganizationIdChar125GetStartedToleranceRoute
   '/$tenantId/{-$organizationId}/integrations/available': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsAvailableRoute
   '/$tenantId/{-$organizationId}/integrations/deployed': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsDeployedRoute
+  '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId': typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteWithChildren
   '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId': typeof AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdRouteWithChildren
   '/$tenantId/{-$organizationId}/requirements/$requirementId': typeof AuthTenantIdChar123OrganizationIdChar125RequirementsRequirementIdRouteWithChildren
   '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdRouteWithChildren
@@ -2480,6 +2501,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/details/loss-driver/': typeof AuthTenantIdChar123OrganizationIdChar125DetailsLossDriverIndexRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId/': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdIndexRoute
   '/$tenantId/{-$organizationId}/integrations/connectors/': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsIndexRoute
+  '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/': typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute
   '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/': typeof AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdIndexRoute
   '/$tenantId/{-$organizationId}/requirements/$requirementId/': typeof AuthTenantIdChar123OrganizationIdChar125RequirementsRequirementIdIndexRoute
   '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdIndexRoute
@@ -2666,6 +2688,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/details/loss-driver': typeof AuthTenantIdChar123OrganizationIdChar125DetailsLossDriverIndexRoute
   '/$tenantId/{-$organizationId}/findings/$evidenceId': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdIndexRoute
   '/$tenantId/{-$organizationId}/integrations/connectors': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsIndexRoute
+  '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId': typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute
   '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId': typeof AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdIndexRoute
   '/$tenantId/{-$organizationId}/requirements/$requirementId': typeof AuthTenantIdChar123OrganizationIdChar125RequirementsRequirementIdIndexRoute
   '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdIndexRoute
@@ -2810,6 +2833,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/get-started/tolerance': typeof AuthTenantIdChar123OrganizationIdChar125GetStartedToleranceRoute
   '/_auth/$tenantId/{-$organizationId}/integrations/available': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsAvailableRoute
   '/_auth/$tenantId/{-$organizationId}/integrations/deployed': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsDeployedRoute
+  '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId': typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId': typeof AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/requirements/$requirementId': typeof AuthTenantIdChar123OrganizationIdChar125RequirementsRequirementIdRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdRouteWithChildren
@@ -2910,6 +2934,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/details/loss-driver/': typeof AuthTenantIdChar123OrganizationIdChar125DetailsLossDriverIndexRoute
   '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/': typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/integrations/connectors/': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsIndexRoute
+  '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/': typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/': typeof AuthTenantIdChar123OrganizationIdChar125PrimaryAssetsPrimaryAssetIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/requirements/$requirementId/': typeof AuthTenantIdChar123OrganizationIdChar125RequirementsRequirementIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdIndexRoute
@@ -3062,6 +3087,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/get-started/tolerance'
     | '/$tenantId/{-$organizationId}/integrations/available'
     | '/$tenantId/{-$organizationId}/integrations/deployed'
+    | '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId'
     | '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId'
     | '/$tenantId/{-$organizationId}/requirements/$requirementId'
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId'
@@ -3162,6 +3188,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/details/loss-driver/'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId/'
     | '/$tenantId/{-$organizationId}/integrations/connectors/'
+    | '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/'
     | '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/'
     | '/$tenantId/{-$organizationId}/requirements/$requirementId/'
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/'
@@ -3348,6 +3375,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/details/loss-driver'
     | '/$tenantId/{-$organizationId}/findings/$evidenceId'
     | '/$tenantId/{-$organizationId}/integrations/connectors'
+    | '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId'
     | '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId'
     | '/$tenantId/{-$organizationId}/requirements/$requirementId'
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId'
@@ -3491,6 +3519,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/get-started/tolerance'
     | '/_auth/$tenantId/{-$organizationId}/integrations/available'
     | '/_auth/$tenantId/{-$organizationId}/integrations/deployed'
+    | '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId'
     | '/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId'
     | '/_auth/$tenantId/{-$organizationId}/requirements/$requirementId'
     | '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId'
@@ -3591,6 +3620,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/details/loss-driver/'
     | '/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/'
     | '/_auth/$tenantId/{-$organizationId}/integrations/connectors/'
+    | '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/'
     | '/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/'
     | '/_auth/$tenantId/{-$organizationId}/requirements/$requirementId/'
     | '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/'
@@ -4174,6 +4204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRoute
     }
+    '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId': {
+      id: '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId'
+      path: '/$interestedPartyId'
+      fullPath: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRoute
+    }
     '/_auth/$tenantId/{-$organizationId}/notifications/': {
       id: '/_auth/$tenantId/{-$organizationId}/notifications/'
       path: '/'
@@ -4614,6 +4651,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugRouteRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/': {
+      id: '/_auth/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/'
+      path: '/'
+      fullPath: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId/'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRoute
     }
     '/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/': {
       id: '/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/'
@@ -5964,12 +6008,30 @@ const AuthTenantIdChar123OrganizationIdChar125IntegrationsRouteRouteWithChildren
     AuthTenantIdChar123OrganizationIdChar125IntegrationsRouteRouteChildren,
   )
 
+interface AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteChildren {
+  AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute
+}
+
+const AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteChildren: AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteChildren =
+  {
+    AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute:
+      AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdIndexRoute,
+  }
+
+const AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteWithChildren =
+  AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRoute._addFileChildren(
+    AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteChildren,
+  )
+
 interface AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRouteChildren {
+  AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRoute
 }
 
 const AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRouteChildren: AuthTenantIdChar123OrganizationIdChar125InterestedPartiesRouteRouteChildren =
   {
+    AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRoute:
+      AuthTenantIdChar123OrganizationIdChar125InterestedPartiesInterestedPartyIdRouteWithChildren,
     AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRoute:
       AuthTenantIdChar123OrganizationIdChar125InterestedPartiesIndexRoute,
   }
