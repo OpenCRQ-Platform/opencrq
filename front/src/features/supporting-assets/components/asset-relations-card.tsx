@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationSource, AssetSubcategory, DerivedCriticality } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { AssetRelationDirection } from '../asset-relations-utils';
@@ -40,6 +40,7 @@ const familyOf = ({ otherAsset }: AssetRelationEntry): string => [
 const unnamedAsset = (): string => t`Unnamed asset`;
 
 export const AssetRelationsCard: FunctionComponent<{ relations: ReadonlyArray<AssetRelationEntry> }> = ({ relations }) => {
+  const navigate = useNavigate();
   const { tenantId } = useTenant();
   const groups = groupAssetRelations(relations);
   const nameOf = ({ otherAsset }: AssetRelationEntry): string => assetNameText({ name: otherAsset.name, derivedName: otherAsset.derivedName }, unnamedAsset());
@@ -50,13 +51,9 @@ export const AssetRelationsCard: FunctionComponent<{ relations: ReadonlyArray<As
       header: t`Asset`,
       accessorFn: nameOf,
       cell: ({ row }): ReactElement => (
-        <Link
-          to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
-          params={{ tenantId, supportingAssetId: row.original.otherAsset.id }}
-          className="break-words font-medium text-primary underline-offset-4 hover:underline"
-        >
+        <span className="block min-w-0 truncate font-medium">
           <AssetName name={row.original.otherAsset.name} derivedName={row.original.otherAsset.derivedName} />
-        </Link>
+        </span>
       ),
     },
     {
@@ -90,6 +87,12 @@ export const AssetRelationsCard: FunctionComponent<{ relations: ReadonlyArray<As
       data={[...relations]}
       columns={columns}
       storageKey="asset-relations"
+      onClickRow={({ original }) => {
+        void navigate({
+          to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
+          params: { tenantId, supportingAssetId: original.otherAsset.id },
+        });
+      }}
       search={{
         placeholder: t`Search relations...`,
         texts: (relation) => [nameOf(relation), familyOf(relation), assetRelationSourceLabel(relation.source), assetRelationGroupLabel(relation.kind, relation.direction)],

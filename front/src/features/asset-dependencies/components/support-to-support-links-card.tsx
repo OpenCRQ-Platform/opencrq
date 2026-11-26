@@ -1,6 +1,6 @@
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -29,6 +29,7 @@ interface SupportToSupportLinksCardProps {
 
 export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksCardProps> = ({ assetId }) => {
   const trpc = useTRPC();
+  const navigate = useNavigate();
   const { tenantId } = useTenant();
   const confirmationDialog = useConfirmationDialog();
 
@@ -50,6 +51,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
     {
       id: 'relationship',
       header: t`Relationship`,
+      size: 200,
       accessorFn: (link) => (link.direction === 'provides' ? t`Provides` : t`Depends on`),
       cell: ({ row }): ReactElement => {
         const arrow = row.original.direction === 'provides' ? '→' : '←';
@@ -65,15 +67,12 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
     {
       id: 'relatedAsset',
       header: t`Related Asset`,
+      size: 480,
       accessorFn: (link) => assetNameText({ name: link.relatedAssetName, derivedName: link.relatedAssetDerivedName }, unnamedAsset),
       cell: ({ row }): ReactElement => (
-        <Link
-          to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
-          params={{ tenantId, supportingAssetId: row.original.relatedAssetId }}
-          className="font-medium text-primary hover:underline"
-        >
+        <span className="block min-w-0 truncate font-medium">
           <AssetName name={row.original.relatedAssetName} derivedName={row.original.relatedAssetDerivedName} />
-        </Link>
+        </span>
       ),
     },
     {
@@ -102,6 +101,13 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
           data={links ?? []}
           columns={columns}
           storageKey="support-to-support-links"
+          fixedColumnWidths
+          onClickRow={({ original }) => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
+              params: { tenantId, supportingAssetId: original.relatedAssetId },
+            });
+          }}
           isLoading={links === undefined}
           search={{
             placeholder: t`Search dependencies...`,

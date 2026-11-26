@@ -1,15 +1,17 @@
-import { Spinner } from '@filigran/design-system';
+import { Chip, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ChainStrength, FlaggedHit } from '../downstream-impact-utils';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { SectionCard } from '../../../components';
+import { SectionCard, TooltipHint, TooltipHintProvider } from '../../../components';
+import { CutText } from '../../../components/ui/cut-text';
+import { EmptyValue } from '../../../components/ui/empty-value';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useTenant } from '../../../providers/tenant-provider';
 import { chainStrength, compareHits, downstreamImpact, flagLoops, NOT_QUALIFIED, pathLabel, requirementsAtStakeThrough } from '../downstream-impact-utils';
@@ -48,6 +50,7 @@ const CHIP_ORDER: Array<ChainStrength> = [...PRIMARY_TO_PRIMARY_LINK_STRENGTHS, 
 
 /** Answers "if this asset stops, what is hit": the primary assets depending on it at any distance, and the requirements on them. */
 export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> = ({ assetId, organizationId, directPrimaryAssetIds, directRoles, title: givenTitle, requirementsTitle: givenRequirementsTitle }) => {
+  const navigate = useNavigate();
   const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
   const [shown, setShown] = useState<ReadonlyArray<ChainStrength>>(SHOWN_BY_DEFAULT);
@@ -82,41 +85,37 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     ? shown.filter((candidate) => candidate !== strength)
     : CHIP_ORDER.filter((candidate) => candidate === strength || shown.includes(candidate)));
   const notQualifiedCount = allRows.filter((row) => row.strength === NOT_QUALIFIED).length;
+  const roleTexts = (row: HitRow): string => formatList((directRoles?.get(row.assetId) ?? []).map(getLinkRoleLabel));
   const atStake = directPrimaryAssetIds === undefined
     ? requirementsAtStake(chain.model, assetId)
     : requirementsAtStakeThrough(chain.model, directPrimaryAssetIds);
 
-  // Sized for an 800 px window, which the table widens in proportion on a wider one.
   const columns: Array<ColumnDefWithOptionsHeader<HitRow, unknown>> = [
     {
       id: 'asset',
       header: t`Primary asset`,
       accessorFn: (row) => row.name,
-      size: 190,
+      size: 280,
+      cell: ({ row }): ReactElement => <CutText value={row.original.name} className="font-medium" />,
+    },
+    {
+      id: 'loop',
+      header: t`Loop`,
+      accessorFn: (row) => (row.loopPath === null ? 1 : 0),
+      size: 90,
       cell: ({ row }): ReactElement => {
         const { loopPath } = row.original;
-        const name = (
-          <Link
-            to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
-            params={{ tenantId, organizationId, primaryAssetId: row.original.assetId }}
-            className="font-medium text-primary hover:underline"
-          >
-            {row.original.name}
-          </Link>
-        );
         if (loopPath === null) {
-          return name;
+          return <EmptyValue />;
         }
         const through = loopPath.slice(1, -1).map(nameOf).join(' → ');
+        const meaning = directPrimaryAssetIds === undefined
+          ? t`Also upstream of this asset`
+          : t`A primary asset it supports depends on it`;
         return (
-          <span className="flex flex-col items-start gap-0.5">
-            {name}
-            <span className="txt-sub-content text-default-secondary" title={through === '' ? undefined : through}>
-              {directPrimaryAssetIds === undefined
-                ? <Trans>Loop: also upstream of this asset</Trans>
-                : <Trans>Loop: a primary asset it supports depends on it</Trans>}
-            </span>
-          </span>
+          <TooltipHint hint={through === '' ? meaning : `${meaning}: ${through}`}>
+            <span className="inline-flex"><Chip label={t`Loop`} severity="medium" /></span>
+          </TooltipHint>
         );
       },
     },
@@ -124,43 +123,54 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
       id: 'distance',
       header: t`Distance`,
       accessorFn: (row) => row.distance,
-      size: 80,
+      size: 90,
       cell: ({ row }): ReactElement => <span>{plural(row.original.distance, { one: '# link', other: '# links' })}</span>,
     },
     {
       id: 'path',
       header: t`Through`,
       accessorFn: (row) => row.trail,
-      size: 180,
+      size: 240,
       enableSorting: false,
       cell: ({ row }): ReactElement => (row.original.distance === 1
         ? <span className="text-default-secondary">{t`Direct`}</span>
         : (
           // Right to left, so a long chain is cut at its start and keeps the end nearest the asset hit.
-          <span title={row.original.trail} dir="rtl" className="block max-w-[380px] truncate text-left text-default-secondary">
-            <bdi dir="ltr">{row.original.trail}</bdi>
-          </span>
+          <TooltipHint hint={row.original.trail}>
+            <span dir="rtl" className="block min-w-0 truncate text-left text-default-secondary">
+              <bdi dir="ltr">{row.original.trail}</bdi>
+            </span>
+          </TooltipHint>
         )),
     },
     {
       id: 'weakest',
       header: t`Weakest link`,
       accessorFn: (row) => STRENGTH_ORDER[row.strength],
-      size: 110,
+      size: 120,
       cell: ({ row }): ReactElement => {
         const { strength } = row.original;
         if (strength !== NOT_QUALIFIED) {
           return <span>{getLinkStrengthLabel(strength)}</span>;
         }
-        const roles = directRoles?.get(row.original.assetId) ?? [];
         return (
-          <span className="flex flex-col" title={t`A supporting asset's link has a role, not a strength`}>
+          <TooltipHint hint={t`A supporting asset's link has a role, not a strength`}>
             <span>{t`Not qualified`}</span>
-            {roles.length > 0 && <span className="txt-sub-content text-default-secondary">{formatList(roles.map(getLinkRoleLabel))}</span>}
-          </span>
+          </TooltipHint>
         );
       },
     },
+    ...(directRoles === undefined
+      ? []
+      : [{
+        id: 'role',
+        header: t`Role`,
+        accessorFn: (row: HitRow) => roleTexts(row),
+        size: 160,
+        cell: ({ row }: { row: { original: HitRow } }): ReactElement => (
+          roleTexts(row.original) === '' ? <EmptyValue /> : <CutText value={roleTexts(row.original)} />
+        ),
+      }]),
   ];
 
   return (
@@ -204,12 +214,21 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
             </div>
           )}
           {allRows.length > 0 && (
-            <DataPageLayout
-              data={rows}
-              columns={columns}
-              storageKey="downstream-impact"
-              search={{ placeholder: t`Search primary assets...`, texts: (row) => [row.name, row.trail] }}
-            />
+            <TooltipHintProvider>
+              <DataPageLayout
+                data={rows}
+                columns={columns}
+                storageKey="downstream-impact"
+                fixedColumnWidths
+                onClickRow={({ original }) => {
+                  void navigate({
+                    to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+                    params: { tenantId, organizationId, primaryAssetId: original.assetId },
+                  });
+                }}
+                search={{ placeholder: t`Search primary assets...`, texts: (row) => [row.name, row.trail, roleTexts(row)] }}
+              />
+            </TooltipHintProvider>
           )}
         </div>
       </SectionCard>

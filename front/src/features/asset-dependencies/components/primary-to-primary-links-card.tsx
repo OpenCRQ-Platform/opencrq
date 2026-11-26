@@ -3,11 +3,12 @@ import { includesFolded } from '@app/utils/text-fold';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { SectionCard } from '../../../components';
-import { DebouncedSearchField } from '../../../components/shared';
+import { DebouncedSearchField, TooltipHintProvider } from '../../../components/shared';
+import { CutText } from '../../../components/ui/cut-text';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
@@ -34,6 +35,7 @@ const STRENGTH_ORDER: Record<PrimaryToPrimaryLinkStrength, number> = { critical:
 export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: string }> = ({ primaryAssetId }) => {
   const trpc = useTRPC();
   const { tenantId } = useTenant();
+  const navigate = useNavigate();
   const { organizationId } = useParams({ strict: false });
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
 
@@ -57,7 +59,7 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
       id: 'relationship',
       header: t`Relationship`,
       accessorFn: (link) => link.direction,
-      size: 150,
+      size: 180,
       cell: ({ row }): ReactElement => (
         <span className="flex items-center gap-1.5">
           <span className="text-muted-foreground">{row.original.direction === 'depends' ? '←' : '→'}</span>
@@ -68,77 +70,78 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<{ primaryAssetId: stri
     {
       id: 'relatedAsset',
       header: t`Primary asset`,
-      size: 320,
+      size: 380,
       accessorFn: (link) => link.relatedAssetName,
-      cell: ({ row }): ReactElement => (
-        <Link
-          to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
-          params={{ tenantId, organizationId, primaryAssetId: row.original.relatedAssetId }}
-          className="font-medium text-primary hover:underline"
-        >
-          {row.original.relatedAssetName}
-        </Link>
-      ),
+      cell: ({ row }): ReactElement => <CutText value={row.original.relatedAssetName} className="font-medium" />,
     },
     {
       id: 'strength',
       header: t({ message: 'Strength', context: 'of a dependency' }),
       accessorFn: (link) => STRENGTH_ORDER[link.strength],
-      size: 130,
+      size: 140,
       cell: ({ row }): ReactElement => <span>{getLinkStrengthLabel(row.original.strength)}</span>,
     },
     {
       id: 'resourceType',
       header: t`Runs through`,
       accessorFn: (link) => link.dependencyResourceTypeName ?? '',
-      size: 170,
+      size: 220,
       cell: ({ row }): ReactElement => (row.original.dependencyResourceTypeName === null
         ? <EmptyValue />
-        : <span>{row.original.dependencyResourceTypeName}</span>),
+        : <CutText value={row.original.dependencyResourceTypeName} />),
     },
   ];
 
   return (
     <SectionCard title={t`Primary-to-Primary Dependencies`}>
-      <DataPageLayout
-        data={rows}
-        columns={columns}
-        storageKey="primary-to-primary-links"
-        isLoading={links === undefined}
-        emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency between primary assets.</Trans></p>}
-        leftHeaderContent={(
-          <>
-            <DebouncedSearchField
-              placeholder={t`Search dependencies...`}
-              value={search}
-              onCommit={(next) => setFilters({ primaryLinksSearch: next })}
-              clearLabel={t`Clear search`}
-              className="w-80"
-            />
-            <FilterPill
-              label={t`Runs through`}
-              valueLabel={resourceType === ANY_RESOURCE_TYPE ? undefined : optionLabel(pickedLabel ?? null)}
-            >
-              <FilterPillItem selected={resourceType === ANY_RESOURCE_TYPE} onSelect={() => setFilters({ resourceType: ANY_RESOURCE_TYPE })}>
-                <Trans>All resource types</Trans>
-              </FilterPillItem>
-              {(options ?? []).map((option) => (
-                <FilterPillItem
-                  key={option.value}
-                  selected={resourceType === option.value}
-                  onSelect={() => setFilters({ resourceType: option.value })}
-                >
-                  {optionLabel(option.name)}
+      <TooltipHintProvider>
+        <DataPageLayout
+          data={rows}
+          columns={columns}
+          storageKey="primary-to-primary-links"
+          fixedColumnWidths
+          onClickRow={({ original }) => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies',
+              params: { tenantId, organizationId, primaryAssetId: original.relatedAssetId },
+            });
+          }}
+          isLoading={links === undefined}
+          emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency between primary assets.</Trans></p>}
+          leftHeaderContent={(
+            <>
+              <DebouncedSearchField
+                placeholder={t`Search dependencies...`}
+                value={search}
+                onCommit={(next) => setFilters({ primaryLinksSearch: next })}
+                clearLabel={t`Clear search`}
+                className="w-80"
+              />
+              <FilterPill
+                label={t`Runs through`}
+                valueLabel={resourceType === ANY_RESOURCE_TYPE ? undefined : optionLabel(pickedLabel ?? null)}
+              >
+                <FilterPillItem selected={resourceType === ANY_RESOURCE_TYPE} onSelect={() => setFilters({ resourceType: ANY_RESOURCE_TYPE })}>
+                  <Trans>All resource types</Trans>
                 </FilterPillItem>
-              ))}
-            </FilterPill>
-          </>
-        )}
-        callerFilters={{
-          active: search !== '' || resourceType !== ANY_RESOURCE_TYPE,
-          onClearAll: () => setFilters({ primaryLinksSearch: '', resourceType: ANY_RESOURCE_TYPE }),
-        }}
-      />
+                {(options ?? []).map((option) => (
+                  <FilterPillItem
+                    key={option.value}
+                    selected={resourceType === option.value}
+                    onSelect={() => setFilters({ resourceType: option.value })}
+                  >
+                    {optionLabel(option.name)}
+                  </FilterPillItem>
+                ))}
+              </FilterPill>
+            </>
+          )}
+          callerFilters={{
+            active: search !== '' || resourceType !== ANY_RESOURCE_TYPE,
+            onClearAll: () => setFilters({ primaryLinksSearch: '', resourceType: ANY_RESOURCE_TYPE }),
+          }}
+        />
+      </TooltipHintProvider>
     </SectionCard>
   );
 };

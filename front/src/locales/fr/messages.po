@@ -2245,6 +2245,9 @@ msgstr "Un administrateur de la plateforme active OpenAEV pour ce tenant : défi
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "Un administrateur de la plateforme active OpenCTI pour ce tenant : définissez les variables ci-dessous dans l'environnement de la plateforme, puis redémarrez-la."
 
+msgid "A primary asset it supports depends on it"
+msgstr "Un actif primaire qu'il soutient dépend de lui"
+
 msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 msgstr "Une exigence est en jeu quand elle couvre l'actif arrêté ou un actif primaire qui en dépend, à toute distance, directement ou par une ressource métier. Chacune nomme l'actif très élevé le plus proche dont la panne l'atteint."
 
@@ -2827,6 +2830,9 @@ msgstr "Dépend aussi de {needed}"
 
 msgid "also needs an asset its outage takes down: a loop"
 msgstr "dépend aussi d'un actif que sa panne fait tomber : une boucle"
+
+msgid "Also upstream of this asset"
+msgstr "Aussi en amont de cet actif"
 
 msgid "amortized {percent}"
 msgstr "amorti {percent}"
@@ -8124,12 +8130,6 @@ msgstr "Journalise / supervise"
 
 msgid "Loop"
 msgstr "Boucle"
-
-msgid "Loop: a primary asset it supports depends on it"
-msgstr "Boucle : un actif primaire qu'il soutient en dépend"
-
-msgid "Loop: also upstream of this asset"
-msgstr "Boucle : aussi en amont de cet actif"
 
 msgid "Loops close through:"
 msgstr "Les boucles se referment par :"

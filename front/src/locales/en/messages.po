@@ -2245,6 +2245,9 @@ msgstr "A platform administrator enables OpenAEV for this tenant: set the variab
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 
+msgid "A primary asset it supports depends on it"
+msgstr "A primary asset it supports depends on it"
+
 msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 msgstr "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 
@@ -2827,6 +2830,9 @@ msgstr "Also needs {needed}"
 
 msgid "also needs an asset its outage takes down: a loop"
 msgstr "also needs an asset its outage takes down: a loop"
+
+msgid "Also upstream of this asset"
+msgstr "Also upstream of this asset"
 
 msgid "amortized {percent}"
 msgstr "amortized {percent}"
@@ -8124,12 +8130,6 @@ msgstr "Logs / monitors"
 
 msgid "Loop"
 msgstr "Loop"
-
-msgid "Loop: a primary asset it supports depends on it"
-msgstr "Loop: a primary asset it supports depends on it"
-
-msgid "Loop: also upstream of this asset"
-msgstr "Loop: also upstream of this asset"
 
 msgid "Loops close through:"
 msgstr "Loops close through:"
