@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Frame } from './column-graph-framing';
-import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { boxesClearAt, detailsPanelInset, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 
 const SIZE = { width: 800, height: 400 };
 const OPTIONS = { padding: 10, minZoom: 0.1, maxZoom: 2, boxScale: (zoom: number) => zoom };
@@ -215,5 +215,16 @@ describe('boxesClearAt', () => {
 
   it('is false for a box cut by the edge of the canvas', () => {
     expect(boxesClearAt(boxes, { zoom: 1, x: 380, y: 0 }, SIZE, [], OPTIONS)).toBe(false);
+  });
+});
+
+describe('detailsPanelInset', () => {
+  it('reserves a 320 px panel and its edge gap on a canvas under 1100 px', () => {
+    expect(detailsPanelInset(1099)).toBe(336);
+    expect(detailsPanelInset(770)).toBe(336);
+  });
+
+  it('reserves a 400 px panel from 1100 px', () => {
+    expect(detailsPanelInset(1100)).toBe(416);
   });
 });

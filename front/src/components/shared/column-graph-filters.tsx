@@ -46,7 +46,7 @@ const SectionRows = ({ section }: { section: ColumnGraphFilterSection }): ReactE
  * holding one titled section per filter. Inside a `TooltipHintProvider`.
  */
 export const ColumnGraphFiltersMenu = ({ filters }: { filters: ColumnGraphFilters }): ReactElement => {
-  const active = activeFilterCount(filters.sections);
+  const active = activeFilterCount(filters.sections, filters.alsoActive);
   const label = active === 0 ? t`Filters` : plural(active, { one: 'Filters, # active', other: 'Filters, # active' });
   return (
     <Menu modal={false}>

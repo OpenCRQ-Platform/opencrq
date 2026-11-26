@@ -47,4 +47,8 @@ describe('activeFilterCount', () => {
     expect(activeFilterCount([multi(['a']), single('x')])).toBe(3);
     expect(activeFilterCount([])).toBe(0);
   });
+
+  it('adds the narrowings that no section holds', () => {
+    expect(activeFilterCount([single('x')], 3)).toBe(4);
+  });
 });

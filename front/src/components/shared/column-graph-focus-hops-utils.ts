@@ -7,6 +7,12 @@ export const FOCUS_HOPS: ReadonlyArray<FocusHops> = [1, 2, 3, 'all'];
 
 export const DEFAULT_FOCUS_HOPS: FocusHops = 2;
 
+/** A focus on screen: the nodes it is centred on and how far it draws from them. */
+export interface FocusScope {
+  centreIds: ReadonlyArray<string>,
+  hops: FocusHops,
+}
+
 /** A choice of the control: `label` names it in the menu, `short` is all the button shows of the current one. */
 export interface FocusHopsOption {
   value: FocusHops,

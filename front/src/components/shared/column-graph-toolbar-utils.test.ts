@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolbarCandidate, ToolbarMetrics } from './column-graph-toolbar-utils';
-import { planFocusChip, planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
+import { planFocusChip, planFocusForm, planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 
 const METRICS: ToolbarMetrics = { action: 40, divider: 20, more: 40 };
 
@@ -150,5 +150,37 @@ describe('planFocusChip', () => {
 
   it('keeps the names for an unmeasured toolbar', () => {
     expect(planFocusChip(CANDIDATES, Number.POSITIVE_INFINITY, FULL, COMPACT, METRICS)).toBe('full');
+  });
+});
+
+describe('planFocusForm', () => {
+  const FULL_EXTRA = 120;
+  const HOPS = 50;
+  // 4 buttons and 3 dividers
+  const ALL = 4 * 40 + 3 * 20;
+
+  it('keeps the chip with its names and the depth with its note while they cost no action', () => {
+    expect(planFocusForm(CANDIDATES, ALL + HOPS + FULL_EXTRA, FULL_EXTRA, HOPS, METRICS)).toBe('full');
+  });
+
+  it('puts the note in the depth tooltip once the text would push an action out', () => {
+    expect(planFocusForm(CANDIDATES, ALL + HOPS, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
+  });
+
+  it('keeps the depth while the actions that can leave make room for its button', () => {
+    expect(planFocusForm(CANDIDATES, ALL + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
+  });
+
+  it('leaves the depth to the overflow where its button does not fit beside the pinned actions', () => {
+    const pinned = [candidate('view-a', 'layout', 95, true), candidate('view-b', 'layout', 95, true)];
+    // 2 buttons and 1 divider
+    const room = 2 * 40 + 20;
+
+    expect(planFocusForm(pinned, room + HOPS, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
+    expect(planFocusForm(pinned, room + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('overflow');
+  });
+
+  it('keeps everything for an unmeasured toolbar', () => {
+    expect(planFocusForm(CANDIDATES, Number.POSITIVE_INFINITY, FULL_EXTRA, HOPS, METRICS)).toBe('full');
   });
 });

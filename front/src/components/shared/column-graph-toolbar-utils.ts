@@ -138,3 +138,26 @@ export const planFocusChip = (
   const withCount = planToolbarOverflow(candidates, room - compactWidth, metrics);
   return withNames.shown.size === withCount.shown.size && withNames.used + fullWidth <= room ? 'full' : 'compact';
 };
+
+export type FocusForm = 'full' | 'compact' | 'overflow';
+
+/**
+ * The form of a focus's controls: names and note as text, the centres counted with the note in the
+ * depth's tooltip, or the depth left to "More actions". `room` is what the chip alone leaves,
+ * `fullExtra` what names and note take beyond the compact form, `hopsExtra` the depth's button.
+ */
+export const planFocusForm = (
+  candidates: ReadonlyArray<ToolbarCandidate>,
+  room: number,
+  fullExtra: number,
+  hopsExtra: number,
+  metrics: ToolbarMetrics = TOOLBAR_METRICS,
+): FocusForm => {
+  if (!Number.isFinite(room)) {
+    return 'full';
+  }
+  if (planToolbarOverflow(candidates, room - hopsExtra, metrics).used + hopsExtra > room) {
+    return 'overflow';
+  }
+  return planFocusChip(candidates, room - hopsExtra, fullExtra, 0, metrics);
+};

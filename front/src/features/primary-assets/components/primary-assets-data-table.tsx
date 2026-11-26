@@ -25,7 +25,7 @@ import { useTRPC } from '../../../lib';
 import { formatDuration, securityNeedLabel } from '../primary-asset-fields-labels';
 import { businessFunctionSuggestions, filterByNativeFields, overallSecurityNeed, resolveBusinessFunctionFilter, securityNeedRank } from '../primary-asset-fields-utils';
 import { businessResourceName } from '../../business-value-categories';
-import { primaryAssetsListSearchSchema } from '../primary-assets-list-search';
+import { PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS, primaryAssetsListSearchSchema } from '../primary-assets-list-search';
 import { filterPrimaryAssets } from '../primary-assets-utils';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
@@ -299,13 +299,15 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             hiddenCriteria={filters.hiddenCriteria}
             onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
             failingIds={filters.failing}
-            onFailingIdsChange={(failing) => setFilters({ failing })}
+            onFailingIdsChange={(failing, reach) => setFilters(reach === undefined ? { failing } : { failing, reach })}
+            reach={filters.reach}
+            focusHops={{ value: filters.hops, onChange: (hops) => setFilters({ hops }) }}
             extraFilters={[
               businessFunctionFilter(functionOptions ?? [], businessFunction, (next) => setFilters({ businessFunction: next })),
               overallLevelFilter(filters.level, (level) => setFilters({ level })),
             ]}
             onClearFilters={() => {
-              setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [], businessFunction: '', level: 'all' });
+              setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [], businessFunction: '', level: 'all', hops: PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS.hops });
               resetBlastThreshold();
             }}
           />

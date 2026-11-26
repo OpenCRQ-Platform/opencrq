@@ -2,6 +2,7 @@ import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
 import { z } from 'zod';
 import type { RequirementCriterion } from '../requirements/requirements-utils';
+import { DEFAULT_FOCUS_HOPS, focusHopsSchema } from '../../components/shared/column-graph-focus-hops-utils';
 import { urlSearchText } from '../../utils';
 import { urlBoolean } from '../../utils/url-boolean';
 import { BLAST_THRESHOLD_SEARCH_SHAPE } from '../asset-dependencies/blast-radius-threshold-search';
@@ -21,12 +22,14 @@ export const PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS = {
   requirements: false,
   hiddenCriteria: NO_HIDDEN_CRITERIA,
   failing: NO_FAILING,
+  hops: DEFAULT_FOCUS_HOPS,
+  reach: 'all',
 } as const;
 
 /**
  * `resourceType`, `hiddenStrengths`, `requirements` and `hiddenCriteria` filter the graph view alone.
- * `failing` is the graph's blast radius: the assets failing together, and
- * `threshold` the strengths that radius counts.
+ * `failing` is the graph's blast radius: the assets failing together, `reach` the links from each
+ * the radius counts and `threshold` the strengths it counts. `hops` is the links a focus draws.
  */
 export const primaryAssetsListSearchSchema = z.object({
   search: urlSearchText,
@@ -38,5 +41,7 @@ export const primaryAssetsListSearchSchema = z.object({
   requirements: urlBoolean(false),
   hiddenCriteria: z.array(z.enum(REQUIREMENT_CRITERIA)).catch([]).default([]),
   failing: z.array(z.uuid()).catch([]).default([]),
+  hops: focusHopsSchema(),
+  reach: focusHopsSchema('all'),
   ...BLAST_THRESHOLD_SEARCH_SHAPE,
 });

@@ -8,6 +8,16 @@ export interface ScreenRect {
   bottom: number,
 }
 
+/** Details panels are 400 px wide from this canvas width, 320 px under it, by their own classes. */
+export const WIDE_CANVAS_PX = 1100;
+const NARROW_PANEL_PX = 320;
+const WIDE_PANEL_PX = 400;
+/** The gap between a details panel and the canvas edge. */
+const PANEL_EDGE_PX = 16;
+
+/** What a details panel covers on the right of a canvas `canvasWidth` wide. */
+export const detailsPanelInset = (canvasWidth: number): number => (canvasWidth < WIDE_CANVAS_PX ? NARROW_PANEL_PX : WIDE_PANEL_PX) + PANEL_EDGE_PX;
+
 /** A box whose centre sits `offsetY` graph units below its point, scaled as the box is, not as the points are. */
 export type FitBox = Box & { offsetY?: number };
 

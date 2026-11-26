@@ -1,4 +1,5 @@
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
@@ -187,6 +188,8 @@ interface RequirementsGraphProps {
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: RequirementsGraphNode) => Array<ColumnGraphNodeAction>,
   fadedIds?: ReadonlySet<string>,
+  hops?: FocusHops,
+  onHopsChange?: (hops: FocusHops) => void,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   status?: ColumnGraphStatus,
@@ -204,6 +207,8 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   height,
   nodeActions,
   fadedIds,
+  hops,
+  onHopsChange,
   imageCaption,
   toolbar,
   status,
@@ -440,6 +445,8 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   };
 
   const focusHops: ColumnGraphFocusHopsProps = {
+    value: hops,
+    onChange: onHopsChange,
     options: (centreIds) => (centreIds.length > 0 && centreIds.every(isRequirementNodeId) ? requirementHopOptions() : defaultFocusHopsOptions()),
     passesThrough: isPassThroughNodeId,
   };

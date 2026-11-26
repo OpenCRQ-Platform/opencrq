@@ -226,6 +226,8 @@ export interface CentredLayout extends RadialLayout {
   unreachableIds: ReadonlyArray<string>,
   /** The radius of the ring of unreachable nodes; zero when there are none. */
   unreachableRadius: number,
+  /** By ring, the links a node on it is from the centres by the count `passesThrough` gives, `null` for a ring of stops alone. */
+  ringHops: ReadonlyArray<number | null>,
 }
 
 export interface CentredSpacing {
@@ -241,18 +243,19 @@ export interface CentredSpacing {
  * both ways: one centre sits at the origin, several on an inner ring around it, and every other
  * node on the ring of its distance, in the sector of the branch that reaches it first. A node no link
  * reaches goes on an outer ring. Rings keep the radii `radialRings` gives them, ring 1 being one link
- * out.
+ * out. A node `passesThrough` is a stop on the way: it takes a ring, but no link is counted for reaching it.
  */
 export const layOutAroundCentres = (
   nodeIds: ReadonlyArray<string>,
   links: ReadonlyArray<{ source: string, target: string }>,
   centreIds: ReadonlyArray<string>,
   spacing: CentredSpacing,
+  passesThrough: (nodeId: string) => boolean = () => false,
 ): CentredLayout => {
   const present = new Set(nodeIds);
   const centres = [...new Set(centreIds)].filter((id) => present.has(id));
   if (centres.length === 0) {
-    return { placements: new Map(), radii: [], centreIds: [], unreachableIds: [], unreachableRadius: 0 };
+    return { placements: new Map(), radii: [], centreIds: [], unreachableIds: [], unreachableRadius: 0, ringHops: [] };
   }
   const neighboursOf = new Map<string, Array<string>>();
   for (const { source, target } of links) {
@@ -264,6 +267,7 @@ export const layOutAroundCentres = (
   const several = centres.length > 1;
   const rootId = several ? CENTRES_ROOT : centres[0];
   const reached = new Map<string, number>(centres.map((id) => [id, 0]));
+  const hopsTo = new Map<string, number>(centres.map((id) => [id, 0]));
   const entries: Array<RadialEntry> = several ? centres.map((id) => ({ id, parentId: rootId, ring: 0 })) : [];
   const queue = [...centres];
   // The queue grows as it is read: a for-of over an array visits what is appended meanwhile.
@@ -272,6 +276,7 @@ export const layOutAroundCentres = (
     for (const next of neighboursOf.get(id) ?? []) {
       if (!reached.has(next)) {
         reached.set(next, distance + 1);
+        hopsTo.set(next, (hopsTo.get(id) ?? 0) + (passesThrough(next) ? 0 : 1));
         entries.push({ id: next, parentId: id, ring: distance + 1 });
         queue.push(next);
       }
@@ -287,5 +292,12 @@ export const layOutAroundCentres = (
     const angle = -Math.PI / 2 + (index * Math.PI * 2) / unreachableIds.length;
     placements.set(id, { x: Math.cos(angle) * unreachableRadius, y: Math.sin(angle) * unreachableRadius, angle, ring: radii.length });
   });
-  return { placements, radii, centreIds: centres, unreachableIds, unreachableRadius };
+  const ringHops = radii.map((): number | null => null);
+  for (const { id, ring } of entries) {
+    const hops = hopsTo.get(id) ?? ring;
+    if (ring > 0 && !passesThrough(id)) {
+      ringHops[ring] = Math.min(ringHops[ring] ?? hops, hops);
+    }
+  }
+  return { placements, radii, centreIds: centres, unreachableIds, unreachableRadius, ringHops };
 };

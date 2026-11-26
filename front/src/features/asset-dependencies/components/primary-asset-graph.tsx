@@ -30,6 +30,7 @@ import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE }
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boxesOverlap, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { detailsPanelInset } from '../../../components/shared/column-graph-framing';
 import {
   CAPTION_HEIGHT,
   captionUnit,
@@ -73,8 +74,6 @@ const CRITERION_BOX = 14;
 const CRITERION_GAP = 3;
 /** A name is painted only where it overlaps nothing, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
 const LOWEST_ZOOM = 0.1;
-/** What the side panel covers on the right of the canvas: its width and its offset from the edge. */
-const PANEL_INSET = 416;
 /** What the zoom controls cover on the left of the canvas, which the first column's names would run under. */
 /** The order names claim their room in, after the selection, the hovered node and the selected chain. */
 const LEVEL_RANK: Record<SecurityNeedLevel | 'none', number> = {
@@ -693,7 +692,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       framedNodeIds={chainRings === null
         ? (matchedIds === null ? undefined : [...matchedIds])
         : [...chainRings.keys()].sort((first, second) => Number(second === selectedNodeId) - Number(first === selectedNodeId))}
-      rightInset={selection === null ? 0 : PANEL_INSET}
+      rightInset={selection === null ? 0 : detailsPanelInset}
       viewKey={viewKey}
       selection={{
         current: selection === null ? null : { kind: selection.kind === 'edge' ? 'link' : 'node', id: selection.id },

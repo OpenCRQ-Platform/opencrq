@@ -198,6 +198,19 @@ describe('layOutAroundCentres', () => {
     expect([...placements.values()].every((placement) => distanceFromOrigin(placement) > 0)).toBe(true);
   });
 
+  it('counts a link per ring, which is the ring itself', () => {
+    const { ringHops } = layOutAroundCentres(nodeIds, links, ['c'], SPACING);
+
+    expect(ringHops).toEqual([null, 1, 2, 3]);
+  });
+
+  it('counts no link for a stop on the way, and labels no ring that holds stops alone', () => {
+    const stopped = layOutAroundCentres(['r', 'g', 'a', 'x'], [link('r', 'g'), link('g', 'a'), link('a', 'x')], ['r'], SPACING, (id) => id === 'g');
+
+    expect(stopped.placements.get('a')?.ring).toBe(2);
+    expect(stopped.ringHops).toEqual([null, null, 1, 2]);
+  });
+
   it('puts the nodes no link reaches on a ring outside the others', () => {
     const { placements, radii, unreachableIds, unreachableRadius } = layOutAroundCentres(nodeIds, links, ['c'], SPACING);
 

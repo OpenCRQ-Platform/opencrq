@@ -2,14 +2,14 @@ import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger,
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, Waypoints, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
-import type { FocusHops, FocusHopsOption } from './column-graph-focus-hops-utils';
+import type { FocusHops, FocusHopsOption, FocusScope } from './column-graph-focus-hops-utils';
 import type { NodeMemory, NodeMove } from './column-graph-focus-utils';
 import type { CentredLayout, SourceBox } from './radial-layout-utils';
 import type { Box, Curve, Extent, Point } from './column-graph-geometry';
@@ -25,6 +25,7 @@ import type { GraphImageCaption } from './graph-image-export';
 import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
+import type { FocusForm } from './column-graph-toolbar-utils';
 import type { ColumnGraphNoticeKind, ColumnGraphStatus } from './column-graph-notice';
 import type { KeptGraphState } from './column-graph-kept-state';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
@@ -35,7 +36,7 @@ import { paintLinkLabels } from './column-graph-link-labels';
 import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
-import { ColumnGraphFocusHops, defaultFocusHopsOptions } from './column-graph-focus-hops';
+import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHopsTitle } from './column-graph-focus-hops';
 import { DEFAULT_FOCUS_HOPS, focusReach } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
@@ -671,8 +672,8 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * would go, so a list that would need more keeps the zoom and is centred on its first node.
    */
   framedNodeIds?: ReadonlyArray<string>,
-  /** Screen pixels on the right something laid over the canvas covers, a side panel. */
-  rightInset?: number,
+  /** Screen pixels on the right something laid over the canvas covers, a side panel: given the canvas width when its own width decides. */
+  rightInset?: number | ((canvasWidth: number) => number),
   /**
    * Names the reader's own view: one they zoomed or panned stays across a new layout, and a graph
    * mounted again with the same key opens on it instead of fitting the drawing.
@@ -744,6 +745,8 @@ export interface ColumnGraphFocusHopsProps {
   options?: ReadonlyArray<FocusHopsOption> | ((centreIds: ReadonlyArray<string>) => ReadonlyArray<FocusHopsOption>),
   /** Nodes that are a stop on the way, not a link, such as a group between a requirement and its assets. */
   passesThrough?: (nodeId: string) => boolean,
+  /** Told the focus on screen whenever its centres or its depth change, `null` once the reader leaves it. */
+  onFocusChange?: (focus: FocusScope | null) => void,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -987,7 +990,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   linkMenu,
   followedNodeId,
   framedNodeIds,
-  rightInset,
+  rightInset: givenRightInset,
   viewKey: givenViewKey,
   fitSignal,
   arrangement,
@@ -1034,6 +1037,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<GraphHandle<N, L> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const rightInset = typeof givenRightInset === 'function' ? givenRightInset(size.width) : givenRightInset;
   const { stored: storedLegendVisible, setStored: storeLegendVisible, folded: foldedLegendSections, toggleFolded: toggleLegendSection } = useStoredLegend();
   const legendContent = toolbar?.legend;
   const hasLegend = legendContent !== undefined && legendContent.sections.some((section) => section.rows.length > 0);
@@ -1982,6 +1986,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       linkEnds,
       ids,
       { ...spacing, boxes: zoom === null ? boxes : new Map([...boxes].map(([id, box]): [string, SourceBox] => [id, { ...box, halfWidth: Math.max(box.halfWidth, centreNameHalfWidth(zoom)) }])) },
+      focusHops?.passesThrough,
     );
     let laid = layOutWith(null);
     if (laid.centreIds.length === 0) {
@@ -2088,6 +2093,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     setOwnHops(next);
     focusHops?.onChange?.(next);
   };
+  const onFocusChangeRef = useRef(focusHops?.onFocusChange);
+  useEffect(() => {
+    onFocusChangeRef.current = focusHops?.onFocusChange;
+  });
+  const focusedHops = focused?.hops ?? null;
+  const focusedCentres = focused === null ? '' : focused.centreIds.join('\n');
+  useEffect(() => {
+    onFocusChangeRef.current?.(focusedHops === null ? null : { centreIds: focusedCentres.split('\n'), hops: focusedHops });
+  }, [focusedHops, focusedCentres]);
   /** A depth a surface owns reaches the graph after its own round trip, so the focus follows the depth and not the pick. */
   useEffect(() => {
     if (focused !== null && focused.hops !== hops) {
@@ -3638,7 +3652,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const paintFocusRings = (ctx: CanvasRenderingContext2D, globalScale: number, held: FocusState<typeof graphData>): void => {
     const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
     const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
-    const { radii, unreachableRadius } = held.layout;
+    const { radii, unreachableRadius, ringHops } = held.layout;
     ctx.save();
     ctx.globalAlpha = FOCUS_RING_ALPHA;
     ctx.strokeStyle = ink;
@@ -3654,13 +3668,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.font = `500 ${FOCUS_LABEL_PX / globalScale}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    radii.forEach((radius, ring) => {
-      if (ring === 0) {
+    radii.forEach((radius, index) => {
+      const ring = ringHops[index];
+      if (index === 0 || ring === null || ring === undefined) {
         return;
       }
       const text = plural(ring, { one: '# link', other: '# links' });
-      const x = Math.cos(held.labelAngles[ring] ?? 0) * radius;
-      const y = Math.sin(held.labelAngles[ring] ?? 0) * radius;
+      const x = Math.cos(held.labelAngles[index] ?? 0) * radius;
+      const y = Math.sin(held.labelAngles[index] ?? 0) * radius;
       const width = ctx.measureText(text).width + FOCUS_PILL_PADDING / globalScale;
       const pillHeight = FOCUS_PILL_HEIGHT / globalScale;
       ctx.globalAlpha = FOCUS_LABEL_ALPHA;
@@ -4255,25 +4270,46 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const centreCount = centreNames.length;
   const focusChip = focused === null
     ? null
-    : (compact: boolean): ReactNode => (
+    : (form: FocusForm): ReactNode => (
       <>
         <TooltipHint hint={<span className="flex flex-col gap-0.5">{centreNames.map((name, index) => <span key={focused.centreIds[index]}>{name}</span>)}</span>}>
           <Chip
-            label={compact ? t`Centred on ${centreCount}` : t`Centred on ${centreText}`}
+            label={form === 'full' ? t`Centred on ${centreText}` : (form === 'compact' ? t`Centred on ${centreCount}` : String(centreCount))}
             startIcon={<Focus className="size-3.5" aria-hidden />}
             onDelete={leaveFocus}
             deleteLabel={t`Leave the centred view`}
           />
         </TooltipHint>
-        <ColumnGraphFocusHops
-          options={hopsOptions}
-          value={focused.hops}
-          beyond={focused.beyond}
-          compact={compact}
-          onChange={changeHops}
-        />
+        {form !== 'overflow' && (
+          <ColumnGraphFocusHops
+            options={hopsOptions}
+            value={focused.hops}
+            beyond={focused.beyond}
+            compact={form === 'compact'}
+            onChange={changeHops}
+          />
+        )}
       </>
     );
+  const title = focusHopsTitle();
+  const hopsCurrent = focused === null ? undefined : (hopsOptions.find((option) => option.value === focused.hops) ?? hopsOptions[0]);
+  const currentLabel = hopsCurrent?.label ?? '';
+  const focusHopsAction: ToolbarAction | null = focused === null
+    ? null
+    : {
+      id: 'focus-hops',
+      group: 'layout',
+      priority: 0,
+      label: t`${title}: ${currentLabel}`,
+      caption: focusHopsNote(focused.hops, focused.beyond) ?? undefined,
+      icon: <Waypoints className="size-4" aria-hidden />,
+      menu: hopsOptions.map((option) => ({
+        id: `focus-hops:${String(option.value)}`,
+        label: option.label,
+        checked: option.value === focused.hops,
+        onSelect: () => changeHops(option.value),
+      })),
+    };
 
   const fadedCount = fadedIds === undefined ? 0 : nodes.filter((node) => fadedIds.has(node.id)).length;
   const noticeKind: ColumnGraphNoticeKind | null = failure === undefined
@@ -4283,7 +4319,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         givenCount: givenNodes.length,
         drawnCount: nodes.length,
         fadedCount,
-        activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections),
+        activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections, toolbar.filters.alsoActive),
       }))
     : 'error';
 
@@ -4548,6 +4584,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         actions={toolbarActions}
         leading={toolbarLeading}
         focusChip={focusChip}
+        focusHopsAction={focusHopsAction}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
         refreshing={refreshing}
