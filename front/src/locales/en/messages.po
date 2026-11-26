@@ -11192,6 +11192,12 @@ msgstr "Raw"
 msgid "Re-attached to its sources."
 msgstr "Re-attached to its sources."
 
+msgid "Re-layout this view"
+msgstr "Re-layout this view"
+
+msgid "Re-layout this view, which lets go of the pinned nodes"
+msgstr "Re-layout this view, which lets go of the pinned nodes"
+
 msgid "Re-simulate scenarios"
 msgstr "Re-simulate scenarios"
 
@@ -14313,6 +14319,9 @@ msgstr "the period's posture changes"
 msgid "The person this identity belongs to."
 msgstr "The person this identity belongs to."
 
+msgid "The pinned nodes are released"
+msgstr "The pinned nodes are released"
+
 msgid "The posture history could not be loaded."
 msgstr "The posture history could not be loaded."
 
@@ -14505,6 +14514,9 @@ msgstr "The share of the simulated years holding at least one loss event, read f
 
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
+
+msgid "The shared arrangement is kept"
+msgstr "The shared arrangement is kept"
 
 msgid "The shares are counted between the threats that weigh on the scenario. No intelligence knows every group there is: a technique at 100% is played by every threat the catalogue could name, not by the whole threat."
 msgstr "The shares are counted between the threats that weigh on the scenario. No intelligence knows every group there is: a technique at 100% is played by every threat the catalogue could name, not by the whole threat."

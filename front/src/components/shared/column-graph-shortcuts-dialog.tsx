@@ -13,6 +13,7 @@ export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string
   { shortcut: 'zoomOut', label: t`Zoom out` },
   { shortcut: 'locate', label: t`Locate the selection` },
   { shortcut: 'focus', label: t`Bring the selection to the centre, or leave the centred view` },
+  { shortcut: 'relayout', label: t`Re-layout this view, which lets go of the pinned nodes` },
   { shortcut: 'search', label: t`Search the graph` },
   { shortcut: 'selectNeighbours', label: t`Select the neighbours, one link further at each press` },
   { shortcut: 'selectAll', label: t`Select all` },

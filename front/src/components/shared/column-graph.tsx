@@ -2,7 +2,7 @@ import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger,
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, ImageDown, Keyboard, Lasso, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, PencilLine, Pin, PinOff, Radar, Repeat, Scan, Spline, SquareDashed, Tags, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -1135,6 +1135,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const measuresRef = useRef<Measures<N> & { columnGap: number }>({ nodeBox, reach: nodeFootprint ?? nodeReach, columnGap });
   useEffect(() => {
     measuresRef.current = { nodeBox, reach: nodeFootprint ?? nodeReach, columnGap };
+  /** The nodes a re-layout let go of in this view alone: their place in the shared arrangement is still saved. */
+  const relaidIdsRef = useRef(new Set<string>());
   });
 
   const callerSelection = selection?.current ?? null;
@@ -1343,6 +1345,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     savedRef.current = incoming;
     savedSignatureRef.current = incomingSignature;
     const savedIds = new Set(incoming.map((position) => position.nodeId));
+    relaidIdsRef.current = new Set();
     letGo(graphData.nodes, new Set([...heldIdsRef.current].filter((id) => !savedIds.has(id))));
     const pinned = pinSaved(graphData.nodes, incoming);
     heldIdsRef.current = pinned;
@@ -1360,10 +1363,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (!draggable || arrangement === undefined) {
       return;
     }
-    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current);
+    const positions = arrangementToSave(graphData.nodes, heldIdsRef.current, savedRef.current, relaidIdsRef.current);
     savedRef.current = positions;
     savedSignatureRef.current = positionsSignature(positions);
     pendingSaveRef.current = positions;
+    relaidIdsRef.current = new Set();
     if (saveTimerRef.current !== null) {
       clearTimeout(saveTimerRef.current);
     }
@@ -2609,6 +2613,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     );
   };
 
+    relaidIdsRef.current = new Set();
   /** In pixels of the container, which the canvas fills from its corner. */
   const drawableNodeAt = (point: Point, fromId: string | null): string | null => {
     const graph = graphRef.current;
@@ -2631,6 +2636,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const { x, y } = graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
     return { x, y, radius: nodeReach(node) * graph.zoom() };
+  };
+
+  /**
+   * Lets go of every pin of this drawing and lays the nodes out again by the forces, then fits the view
+   * once they rest. Local to this view: the shared arrangement is neither read nor cleared.
+   */
+  const relayout = (): void => {
+    letGo(graphData.nodes, heldIdsRef.current);
+    relaidIdsRef.current = new Set([...relaidIdsRef.current, ...heldIdsRef.current]);
+    heldIdsRef.current = new Set();
+    setHeldCount(0);
+    zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
+    restoredViewRef.current = undefined;
+    if (isLayered) {
+      setRelayoutSignal((signal) => signal + 1);
+    } else {
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
+    }
   };
 
   const linkDraft = useLinkDrawGesture({
@@ -2948,6 +2972,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const markedNode = graphData.nodes.find((node) => node.id === markedNodeId);
   const centreOnMarked = (): void => {
+    relaidIdsRef.current.delete(nodeId);
     const graph = graphRef.current;
     if (graph === undefined || markedNode === undefined) {
       return;
@@ -3378,6 +3403,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         }
         if (focusMemoryRef.current !== null) {
           leaveFocus();
+      case 'relayout':
+        if (draggable && focused === null) {
+          relayout();
+        }
+        return draggable && focused === null;
           return true;
         }
         if (selection !== undefined && (hasPicked || callerSelection !== null)) {
@@ -3493,6 +3523,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       document.removeEventListener('fullscreenchange', onChange);
       if (ownsDocumentFullScreenRef.current && document.fullscreenElement !== null) {
         ownsDocumentFullScreenRef.current = false;
+    ...(draggable ? ['relayout' as const] : []),
         document.exitFullscreen().catch(() => undefined);
       }
     };
@@ -3982,6 +4013,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             disabledReason: action.disabledReason,
             onSelect: () => runSelectionAction(action.id),
           }))
+    ...(draggable
+      ? [{
+        id: 'relayout',
+        group: 'layout' as const,
+        priority: 68,
+        label: t`Re-layout this view`,
+        note: arrangement === undefined ? t`The pinned nodes are released` : t`The shared arrangement is kept`,
+        shortcut: 'relayout' as const,
+        icon: <Orbit className="size-4" aria-hidden />,
+        disabledReason: focused !== null ? t`Leave the centred view first` : undefined,
+        onSelect: relayout,
+      }]
+      : []),
           : []),
         {
           id: 'box',
@@ -4264,6 +4308,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         )}
         {selection !== undefined && tool !== null && (
           <SelectionGesture tool={tool} clickTolerance={PAN_THRESHOLD_PX} onShape={selectInShape} onClick={selectAtPoint} />
+                relaidIdsRef.current = new Set([...relaidIdsRef.current].filter((id) => !heldIdsRef.current.has(id)));
         )}
         {cardContent !== null && cardPlacement !== null && (
           <Paper
