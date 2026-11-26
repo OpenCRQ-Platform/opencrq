@@ -171,6 +171,10 @@ msgstr "{0, plural, one {# match is hidden} other {# matches are hidden}}"
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# more} other {# more}}"
 
+#. placeholder {0}: ids.size
+msgid "{0, plural, one {# node} other {# nodes}}"
+msgstr "{0, plural, one {# node} other {# nodes}}"
+
 #. placeholder {0}: technique.sourceCount
 msgid "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
 msgstr "{0, plural, one {# of the {weighingCount} weighing threats plays it} other {# of the {weighingCount} weighing threats play it}}"
@@ -279,6 +283,10 @@ msgstr "{0, plural, one {Broken by # scenario} other {Broken by # scenarios}}"
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
+
+#. placeholder {0}: bornFor.length
+msgid "{0, plural, one {expand # asset} other {expand # assets}}"
+msgstr "{0, plural, one {expand # asset} other {expand # assets}}"
 
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -736,6 +744,9 @@ msgstr "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 
 msgid "{count, plural, one {Hide its control} other {Hide its # controls}}"
 msgstr "{count, plural, one {Hide its control} other {Hide its # controls}}"
+
+msgid "{count, plural, one {select # element} other {select # elements}}"
+msgstr "{count, plural, one {select # element} other {select # elements}}"
 
 msgid "{count, plural, one {Show its control} other {Show its # controls}}"
 msgstr "{count, plural, one {Show its control} other {Show its # controls}}"
@@ -1767,6 +1778,9 @@ msgstr "{threatName} targets the {name} sector."
 
 msgid "{title}: {currentLabel}"
 msgstr "{title}: {currentLabel}"
+
+msgid "{title}: {option}"
+msgstr "{title}: {option}"
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
@@ -3223,6 +3237,9 @@ msgstr "ARM64"
 msgid "Arrange"
 msgstr "Arrange"
 
+msgid "arrange in columns"
+msgstr "arrange in columns"
+
 msgid "Arrange in columns"
 msgstr "Arrange in columns"
 
@@ -3860,6 +3877,9 @@ msgstr "Breaks {broken}"
 msgid "Bridges IoT or OT devices to a network"
 msgstr "Bridges IoT or OT devices to a network"
 
+msgid "bring back {rowLabel}"
+msgstr "bring back {rowLabel}"
+
 msgid "Bring the selection to the centre"
 msgstr "Bring the selection to the centre"
 
@@ -4127,6 +4147,9 @@ msgstr "Category TTPs"
 msgid "Category: except {categoryLabel}"
 msgstr "Category: except {categoryLabel}"
 
+msgid "centre on {names}"
+msgstr "centre on {names}"
+
 msgid "Centre on the failing asset"
 msgstr "Centre on the failing asset"
 
@@ -4171,6 +4194,15 @@ msgstr "Change over the window"
 #. js-lingui-explicit-id
 msgid "Change since {month}"
 msgstr "Change since {month}"
+
+msgid "change the centre"
+msgstr "change the centre"
+
+msgid "change the depth"
+msgstr "change the depth"
+
+msgid "change the selection"
+msgstr "change the selection"
 
 msgid "changed"
 msgstr "changed"
@@ -4301,11 +4333,17 @@ msgstr "Clear the declaration"
 msgid "Clear the filter"
 msgstr "Clear the filter"
 
+msgid "clear the filters"
+msgstr "clear the filters"
+
 msgid "Clear the filters"
 msgstr "Clear the filters"
 
 msgid "Clear the search"
 msgstr "Clear the search"
+
+msgid "clear the selection"
+msgstr "clear the selection"
 
 msgid "Clear the selection"
 msgstr "Clear the selection"
@@ -5561,6 +5599,12 @@ msgstr "Deployment"
 msgid "Depth"
 msgstr "Depth"
 
+msgid "depth {hops}"
+msgstr "depth {hops}"
+
+msgid "depth {next}"
+msgstr "depth {next}"
+
 msgid "Derivation"
 msgstr "Derivation"
 
@@ -5826,6 +5870,9 @@ msgstr "Draw {name} next to the group"
 
 msgid "Draw dependencies"
 msgstr "Draw dependencies"
+
+msgid "draw every link"
+msgstr "draw every link"
 
 msgid "Draw one more level"
 msgstr "Draw one more level"
@@ -6412,6 +6459,9 @@ msgstr "Expand its neighbours"
 msgid "Expand section"
 msgstr "Expand section"
 
+msgid "expand the neighbours"
+msgstr "expand the neighbours"
+
 msgid "Expectation"
 msgstr "Expectation"
 
@@ -6549,6 +6599,9 @@ msgstr "Extortion payment will be recorded as zero across the board, rather than
 
 msgid "F · Funds and IP"
 msgstr "F · Funds and IP"
+
+msgid "fade {rowLabel}"
+msgstr "fade {rowLabel}"
 
 msgid "Faded: directly linked, outside the filters."
 msgstr "Faded: directly linked, outside the filters."
@@ -6720,6 +6773,9 @@ msgstr "Filter detection by result"
 
 msgid "Filter on what concerns you"
 msgstr "Filter on what concerns you"
+
+msgid "filter out {option}"
+msgstr "filter out {option}"
 
 msgid "Filter prevention by result"
 msgstr "Filter prevention by result"
@@ -6932,11 +6988,11 @@ msgstr "Fleet: prevented {held}/{total}"
 msgid "Focus on the selection"
 msgstr "Focus on the selection"
 
+msgid "fold every group again"
+msgstr "fold every group again"
+
 msgid "Folded in this graph"
 msgstr "Folded in this graph"
-
-msgid "Folds again what the last expansion drew"
-msgstr "Folds again what the last expansion drew"
 
 msgid "Follow in Integrations"
 msgstr "Follow in Integrations"
@@ -7216,6 +7272,9 @@ msgstr "Group name"
 msgid "Group the assets again"
 msgstr "Group the assets again"
 
+msgid "group these assets again"
+msgstr "group these assets again"
+
 msgid "Group these assets again"
 msgstr "Group these assets again"
 
@@ -7288,6 +7347,9 @@ msgstr "Hidden nodes are still part of the graph."
 
 msgid "Hide"
 msgstr "Hide"
+
+msgid "hide {names}"
+msgstr "hide {names}"
 
 msgid "Hide the selection"
 msgstr "Hide the selection"
@@ -8143,11 +8205,17 @@ msgstr "Leads to: {named}"
 msgid "Leave empty to let a result count however old it is."
 msgstr "Leave empty to let a result count however old it is."
 
+msgid "leave the centred view"
+msgstr "leave the centred view"
+
 msgid "Leave the centred view"
 msgstr "Leave the centred view"
 
 msgid "Leave the centred view first"
 msgstr "Leave the centred view first"
+
+msgid "leave what falls"
+msgstr "leave what falls"
 
 msgid "Leave without saving"
 msgstr "Leave without saving"
@@ -8992,6 +9060,9 @@ msgstr "Mostly deferred"
 msgid "Mostly lost"
 msgstr "Mostly lost"
 
+msgid "move {names}"
+msgstr "move {names}"
+
 msgid "Move through the elements with the arrows"
 msgstr "Move through the elements with the arrows"
 
@@ -9478,9 +9549,6 @@ msgstr "No evidence"
 msgid "No evidence line matches the filters. Clear the filters to see every line."
 msgstr "No evidence line matches the filters. Clear the filters to see every line."
 
-msgid "No expansion to undo yet"
-msgstr "No expansion to undo yet"
-
 msgid "No expiry"
 msgstr "No expiry"
 
@@ -9702,9 +9770,6 @@ msgstr "No policy"
 
 msgid "No posture"
 msgstr "No posture"
-
-msgid "No previous view of this graph"
-msgstr "No previous view of this graph"
 
 msgid "No price: the scenario declares no frequency or no loss estimate."
 msgstr "No price: the scenario declares no frequency or no loss estimate."
@@ -10387,8 +10452,14 @@ msgstr "Nothing stands on these"
 msgid "Nothing to draw yet"
 msgstr "Nothing to draw yet"
 
+msgid "Nothing to redo"
+msgstr "Nothing to redo"
+
 msgid "Nothing to select"
 msgstr "Nothing to select"
+
+msgid "Nothing to undo"
+msgstr "Nothing to undo"
 
 msgid "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
 msgstr "Nothing was dated on this CVE over the drawn window. The most recent citation dates from {latestLabel}."
@@ -11230,6 +11301,9 @@ msgstr "Pick the day the campaign was measured."
 msgid "Pick the strictest that applies."
 msgstr "Pick the strictest that applies."
 
+msgid "pin {name}"
+msgstr "pin {name}"
+
 msgid "Pin in place"
 msgstr "Pin in place"
 
@@ -11403,9 +11477,6 @@ msgstr "Previous month"
 
 msgid "Previous run"
 msgstr "Previous run"
-
-msgid "Previous view"
-msgstr "Previous view"
 
 msgid "priced as one basket, not the sum"
 msgstr "priced as one basket, not the sum"
@@ -11689,6 +11760,9 @@ msgstr "Raw"
 msgid "Re-attached to its sources."
 msgstr "Re-attached to its sources."
 
+msgid "re-layout"
+msgstr "re-layout"
+
 msgid "Re-layout this view"
 msgstr "Re-layout this view"
 
@@ -11918,6 +11992,15 @@ msgstr "Recurring revenue share"
 msgid "Recurring share"
 msgstr "Recurring share"
 
+msgid "Redo"
+msgstr "Redo"
+
+msgid "Redo the change last undone"
+msgstr "Redo the change last undone"
+
+msgid "Redo: {redoLabel}"
+msgstr "Redo: {redoLabel}"
+
 msgid "Reductions do not add up: each one is priced alone, and two controls covering the same technique remove less together than the sum of their figures."
 msgstr "Reductions do not add up: each one is priced alone, and two controls covering the same technique remove less together than the sum of their figures."
 
@@ -11978,6 +12061,9 @@ msgstr "Relationships"
 
 msgid "Relays traffic on behalf of clients"
 msgstr "Relays traffic on behalf of clients"
+
+msgid "release the pinned nodes"
+msgstr "release the pinned nodes"
 
 msgid "Release the pinned nodes"
 msgstr "Release the pinned nodes"
@@ -13121,6 +13207,12 @@ msgstr "Seen IP"
 msgid "Select"
 msgstr "Select"
 
+msgid "select {name}"
+msgstr "select {name}"
+
+msgid "select {names}"
+msgstr "select {names}"
+
 msgid "Select a confidence level."
 msgstr "Select a confidence level."
 
@@ -13129,6 +13221,9 @@ msgstr "Select a country"
 
 msgid "Select a framework"
 msgstr "Select a framework"
+
+msgid "select a link"
+msgstr "select a link"
 
 msgid "Select a Live Stream"
 msgstr "Select a Live Stream"
@@ -13493,6 +13588,9 @@ msgstr "Shift"
 msgid "Show"
 msgstr "Show"
 
+msgid "show {option}"
+msgstr "show {option}"
+
 msgid "Show all"
 msgstr "Show all"
 
@@ -13523,6 +13621,9 @@ msgstr "Show the details of the link"
 msgid "Show the graph full screen, or leave it"
 msgstr "Show the graph full screen, or leave it"
 
+msgid "show the hidden nodes"
+msgstr "show the hidden nodes"
+
 msgid "Show the hidden nodes"
 msgstr "Show the hidden nodes"
 
@@ -13540,6 +13641,9 @@ msgstr "Show the other failing assets"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
+
+msgid "show what falls"
+msgstr "show what falls"
 
 msgid "Show what falls if it fails (blast radius)"
 msgstr "Show what falls if it fails (blast radius)"
@@ -13866,6 +13970,9 @@ msgstr "STIX ID"
 msgid "STIX import"
 msgstr "STIX import"
 
+msgid "stop arranging in columns"
+msgstr "stop arranging in columns"
+
 msgid "Stop its failure"
 msgstr "Stop its failure"
 
@@ -14131,6 +14238,12 @@ msgstr "Swap the direction"
 
 msgid "Switch"
 msgstr "Switch"
+
+msgid "switch the view"
+msgstr "switch the view"
+
+msgid "switch to {view}"
+msgstr "switch to {view}"
 
 msgid "Switched off."
 msgstr "Switched off."
@@ -16132,6 +16245,12 @@ msgstr "TTP count"
 msgid "TTPs could not be loaded."
 msgstr "TTPs could not be loaded."
 
+msgid "turn off {rowLabel}"
+msgstr "turn off {rowLabel}"
+
+msgid "turn on {rowLabel}"
+msgstr "turn on {rowLabel}"
+
 msgid "Turns annual revenue into a daily rate."
 msgstr "Turns annual revenue into a daily rate."
 
@@ -16189,14 +16308,20 @@ msgstr "Uncovered"
 msgid "Under the threshold, drawn for what hangs from it"
 msgstr "Under the threshold, drawn for what hangs from it"
 
+msgid "Undo"
+msgstr "Undo"
+
 msgid "Undo a merge into “{name}”"
 msgstr "Undo a merge into “{name}”"
 
 msgid "Undo a merge…"
 msgstr "Undo a merge…"
 
-msgid "Undo the last expansion"
-msgstr "Undo the last expansion"
+msgid "Undo the last change of the view"
+msgstr "Undo the last change of the view"
+
+msgid "Undo: {undoLabel}"
+msgstr "Undo: {undoLabel}"
 
 msgid "Unfold this group"
 msgstr "Unfold this group"
@@ -16296,6 +16421,9 @@ msgstr "Unowned assets"
 
 msgid "Unpin"
 msgstr "Unpin"
+
+msgid "unpin {name}"
+msgstr "unpin {name}"
 
 msgid "Unreachable"
 msgstr "Unreachable"

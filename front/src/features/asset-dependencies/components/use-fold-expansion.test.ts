@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from '../dependency-graph-utils';
 import { foldGroupId } from '../supporting-asset-folds-utils';
+import { useGraphHistory } from '../../../components/shared/graph-history';
 import { useFoldExpansion } from './use-fold-expansion';
 
 beforeAll(() => {
@@ -46,10 +47,15 @@ const model: DependencyGraphModel = {
 };
 const FOLDED = COUNT - 1;
 
+const useExpansionWithHistory = (options: Omit<Parameters<typeof useFoldExpansion>[0], 'history'>) => {
+  const history = useGraphHistory();
+  return { ...useFoldExpansion({ ...options, history }), history };
+};
+
 const setUp = () => {
   const onDepthChange = vi.fn();
   const view = renderHook(
-    ({ depth }: { depth: number }) => useFoldExpansion({ model, foldsByType: true, exemptIds: [], depth, onDepthChange }),
+    ({ depth }: { depth: number }) => useExpansionWithHistory({ model, foldsByType: true, exemptIds: [], depth, onDepthChange }),
     { initialProps: { depth: 2 } },
   );
   return { ...view, onDepthChange };
@@ -68,19 +74,20 @@ describe('useFoldExpansion', () => {
   it('draws a page of the group next to the carrier and undoes it', () => {
     const { result } = setUp();
 
-    expect(result.current.canUndo).toBe(false);
+    expect(result.current.history.undoLabel).toBeNull();
     act(() => result.current.expandPage(HOSTS));
 
     const drawn = result.current.drawn?.nodes ?? [];
     expect(drawn.filter((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
     expect(drawn.find((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')?.bornNear).toBe('primary');
     expect(drawn.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED - 25);
-    expect(result.current.canUndo).toBe(true);
+    expect(result.current.history.undoLabel).toBe('expand 25 assets');
     expect(result.current.canRegroup).toBe(true);
 
-    act(() => result.current.undo());
+    act(() => result.current.history.undo());
     expect(result.current.drawn?.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED);
-    expect(result.current.canUndo).toBe(false);
+    expect(result.current.history.undoLabel).toBeNull();
+    expect(result.current.history.redoLabel).toBe('expand 25 assets');
   });
 
   it('draws one picked member alone, never more than a page from the expand choice, and folds them back', () => {
@@ -98,7 +105,7 @@ describe('useFoldExpansion', () => {
   });
 
   it('keeps every asset drawn where the fold is off', () => {
-    const { result } = renderHook(() => useFoldExpansion({ model, foldsByType: false, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));
+    const { result } = renderHook(() => useExpansionWithHistory({ model, foldsByType: false, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));
 
     expect(result.current.drawn).toBe(model);
   });
@@ -108,7 +115,7 @@ describe('useFoldExpansion', () => {
       id: 'aggregate:provider:primary', label: '', kind: 'aggregate', level: 1, asset: null, hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider',
     };
     const withFold = { ...model, nodes: [...model.nodes, fold], links: [...model.links, { id: fold.id, source: 'primary', target: fold.id, kind: 'beyond_depth' as const, roles: null }] };
-    const { result } = renderHook(() => useFoldExpansion({ model: withFold, foldsByType: true, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));
+    const { result } = renderHook(() => useExpansionWithHistory({ model: withFold, foldsByType: true, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));
 
     expect(result.current.hiddenCounts.get('primary')).toBe(FOLDED + 2);
     act(() => result.current.openExpand('primary'));
@@ -121,7 +128,7 @@ describe('useFoldExpansion', () => {
     act(() => result.current.deepen(3));
     expect(onDepthChange).toHaveBeenLastCalledWith(3);
     rerender({ depth: 3 });
-    act(() => result.current.undo());
+    act(() => result.current.history.undo());
     expect(onDepthChange).toHaveBeenLastCalledWith(2);
   });
 });

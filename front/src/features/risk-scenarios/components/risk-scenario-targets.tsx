@@ -30,7 +30,8 @@ import { formatNumber } from '../../../utils/format-number';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
 import { DependencyGraphCard, LinkRoleChips } from '../../asset-dependencies';
 import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
-import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
+import { useGraphView } from '../../asset-dependencies/use-graph-view';
+import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { useUrlListFilters } from '../../../hooks/utils/use-url-list-filters';
 import { riskScenarioTargetsListSearchSchema } from '../risk-scenario-targets-list-search';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
@@ -311,7 +312,6 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
           : undefined}
         depth={depth}
         onDepthChange={(next) => setHops(scenarioHopsFromDepth(next))}
-        toolbar={withPreviousView({}, viewState.toolbarAction)}
         focusHops={{
           value: hops,
           onChange: setHops,
@@ -345,7 +345,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
       </div>
 
-      {view === 'list' ? <TargetsList riskScenarioId={riskScenarioId} /> : graphView}
+      {view === 'list' ? <TargetsList riskScenarioId={riskScenarioId} /> : <GraphHistoryContext value={viewState.history}>{graphView}</GraphHistoryContext>}
     </div>
   );
 };

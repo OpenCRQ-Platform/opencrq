@@ -1,6 +1,5 @@
 import type { AssetCategory, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { DependencyGraphModel } from './dependency-graph-utils';
-import type { FoldState } from './supporting-asset-folds-utils';
 
 /** An asset a fold keeps out of the drawing, with what the expand dialog sorts it by. */
 export interface FoldedAsset {
@@ -19,15 +18,6 @@ export interface ExpandChoices {
   types: Array<ExpandChoice<AssetCategory>>,
   roles: Array<ExpandChoice<SupportToPrimaryLinkRole>>,
 }
-
-/** What one expansion changed, restored as a whole by an undo. */
-export interface ExpansionSnapshot {
-  fold: FoldState,
-  depth: number,
-}
-
-/** Undo goes this far back, as OpenCTI's investigations do. */
-export const MAX_EXPANSION_HISTORY = 20;
 
 const BUBBLE_CAP = 99;
 
@@ -98,7 +88,3 @@ export const pickFolded = (
 ): Array<string> => assets
   .filter((asset) => types.has(asset.categoryId) && (roles.size === 0 || asset.roles.some((role) => roles.has(role))))
   .map((asset) => asset.id);
-
-/** The history with `snapshot` on top, its oldest entries dropped past `MAX_EXPANSION_HISTORY`. */
-export const pushExpansion = (history: ReadonlyArray<ExpansionSnapshot>, snapshot: ExpansionSnapshot): Array<ExpansionSnapshot> =>
-  [...history, snapshot].slice(-MAX_EXPANSION_HISTORY);

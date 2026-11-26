@@ -110,9 +110,7 @@ vi.mock('../../asset-dependencies/use-graph-view', () => ({
     onFocusChange: vi.fn(),
     selection: null,
     setSelection: vi.fn(),
-    toolbarAction: { id: 'previous-view', group: 'arrange', priority: 66, label: 'Previous view', icon: null },
   }),
-  withPreviousView: (toolbar: object) => toolbar,
 }));
 
 vi.mock('../../../providers/tenant-provider', () => ({

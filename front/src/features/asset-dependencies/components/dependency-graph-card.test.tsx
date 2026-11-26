@@ -93,18 +93,12 @@ const renderCard = () => renderWithTrpc(
 );
 
 describe('DependencyGraphCard', () => {
-  const pageAction = { id: 'previous-view', group: 'arrange' as const, priority: 66, label: 'Previous view', icon: null };
+  const pageAction = { id: 'page-action', group: 'arrange' as const, priority: 66, label: 'Page action', icon: null };
 
   it('keeps the actions of the page in the toolbar beside its own', () => {
     renderWithTrpc(<DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} toolbar={{ actions: [pageAction] }} />);
 
-    expect(screen.getByTestId('toolbar-actions').textContent).toBe('previous-view,regroup-all');
-  });
-
-  it('leaves out the previous view of a card that keeps its state out of the address', () => {
-    renderWithTrpc(<DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} toolbar={{ actions: [pageAction] }} keepsViewInAddress={false} />);
-
-    expect(screen.getByTestId('toolbar-actions').textContent).toBe('regroup-all');
+    expect(screen.getByTestId('toolbar-actions').textContent).toBe('page-action,regroup-all');
   });
 
   it('hands its graph a legend of the domains present, the posture bands, internet exposure and the findings, and no criticality', () => {

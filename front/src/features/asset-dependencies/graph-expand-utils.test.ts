@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphPayloadAsset } from './dependency-graph-utils';
-import type { ExpansionSnapshot } from './graph-expand-utils';
 import {
   expandChoices,
   foldedAssets,
   foldedNeighbours,
   hiddenCountLabel,
-  MAX_EXPANSION_HISTORY,
   pickFolded,
-  pushExpansion,
 } from './graph-expand-utils';
-import { EMPTY_FOLD_STATE } from './supporting-asset-folds-utils';
 
 const asset = (id: string, categoryId: DependencyGraphPayloadAsset['categoryId']): DependencyGraphNode => ({
   id,
@@ -105,16 +101,5 @@ describe('hiddenCountLabel', () => {
   it('caps the bubble at 99', () => {
     expect(hiddenCountLabel(5)).toBe('5+');
     expect(hiddenCountLabel(120)).toBe('99+');
-  });
-});
-
-describe('pushExpansion', () => {
-  it('keeps the last expansions only', () => {
-    let history: Array<ExpansionSnapshot> = [];
-    for (let depth = 1; depth <= MAX_EXPANSION_HISTORY + 3; depth += 1) {
-      history = pushExpansion(history, { fold: EMPTY_FOLD_STATE, depth });
-    }
-    expect(history).toHaveLength(MAX_EXPANSION_HISTORY);
-    expect(history[0].depth).toBe(4);
   });
 });

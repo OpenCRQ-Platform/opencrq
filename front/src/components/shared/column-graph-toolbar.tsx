@@ -93,6 +93,7 @@ export interface ColumnGraphToolbarSlots<V extends string = string> {
 const FILTERS_FOLLOW: ReadonlySet<ToolbarGroupId> = new Set(['export', 'help']);
 
 const groupLabels = (): Record<ToolbarGroupId, string> => ({
+  history: t`History`,
   view: t`View`,
   views: t`Views`,
   arrange: t`Arrange`,

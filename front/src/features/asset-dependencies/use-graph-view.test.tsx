@@ -15,7 +15,6 @@ const rememberView = vi.fn();
 
 const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered' | 'blast', inAddress?: boolean }) => {
   const graph = useGraphView({ pageFocus: ['page'], remembered, rememberView, inAddress });
-  const previousViewReason = graph.toolbarAction === null ? 'none' : (graph.toolbarAction.disabledReason ?? '');
   return (
     <div>
       <pre data-testid="state">
@@ -25,7 +24,8 @@ const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered' 
           centres: graph.centres,
           selection: graph.selection,
           failing: graph.failing,
-          previousViewReason,
+          undo: graph.history.undoLabel,
+          redo: graph.history.redoLabel,
         })}
       </pre>
       <button type="button" data-testid="layered" onClick={() => graph.switchView('layered')}>layered</button>
@@ -36,7 +36,8 @@ const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered' 
       <button type="button" data-testid="focus" onClick={() => graph.onFocusChange({ centreIds: ['b'], hops: 1 })}>focus</button>
       <button type="button" data-testid="unfocus" onClick={() => graph.onFocusChange(null)}>unfocus</button>
       <button type="button" data-testid="drop" onClick={() => graph.onFocusChange(null, true)}>drop</button>
-      <button type="button" data-testid="previous" onClick={graph.toolbarAction?.onSelect}>previous</button>
+      <button type="button" data-testid="undo" onClick={graph.history.undo}>undo</button>
+      <button type="button" data-testid="redo" onClick={graph.history.redo}>redo</button>
     </div>
   );
 };
@@ -98,7 +99,8 @@ const stateSchema = z.object({
   centres: z.array(z.string()),
   selection: z.object({ kind: z.string(), id: z.string() }).nullable(),
   failing: z.array(z.string()),
-  previousViewReason: z.string(),
+  undo: z.string().nullable(),
+  redo: z.string().nullable(),
 });
 const state = () => stateSchema.parse(JSON.parse(screen.getByTestId('state').textContent ?? ''));
 const click = async (id: string): Promise<void> => {
@@ -119,12 +121,12 @@ afterEach(() => {
 });
 
 describe('useGraphView', () => {
-  it('opens on the columns view, centred on the focus of the page, with no previous view', async () => {
+  it('opens on the columns view, centred on the focus of the page, with nothing to undo', async () => {
     await at('/graph');
 
     await waitFor(() => expect(state().layout).toBe('columns'));
     expect(state().centres).toEqual(['page']);
-    expect(state().previousViewReason).toBe('No previous view of this graph');
+    expect(state().undo).toBeNull();
   });
 
   it('opens a visit without a view on the remembered one and writes it to the address', async () => {
@@ -209,31 +211,56 @@ describe('useGraphView', () => {
     await waitFor(() => expect(state().centres).toEqual(['b']));
   });
 
-  it('goes back through the toolbar action while the previous entry is the same graph, and says why it cannot otherwise', async () => {
+  it('undoes a step the address pushed by going back, and redoes it by going forward', async () => {
     const { router } = await at('/graph');
-    expect(state().previousViewReason).toBe('No previous view of this graph');
 
     await click('layered');
-    await waitFor(() => expect(state().previousViewReason).toBe(''));
+    await waitFor(() => expect(state().undo).toBe('switch the view'));
 
-    await click('previous');
+    await click('undo');
     await waitFor(() => expect(state().layout).toBe('columns'));
-    expect(state().previousViewReason).toBe('No previous view of this graph');
     expect(router.history.location.state.__TSR_index).toBe(0);
+    expect(state().undo).toBeNull();
+    expect(state().redo).toBe('switch the view');
+
+    await click('redo');
+    await waitFor(() => expect(state().layout).toBe('layered'));
+    expect(router.history.location.state.__TSR_index).toBe(1);
+    expect(state().redo).toBeNull();
   });
 
-  it('has no previous view when the entry before is another page', async () => {
+  it('walks the same steps with Back as with Undo, so that one never repeats the other', async () => {
+    const { router } = await at('/graph');
+
+    await click('layered');
+    await click('show');
+    await waitFor(() => expect(state().undo).toBe('show what falls'));
+
+    await click('undo');
+    await waitFor(() => expect(state().layout).toBe('layered'));
+    expect(state().undo).toBe('switch the view');
+
+    await act(() => router.history.back());
+    await waitFor(() => expect(state().layout).toBe('columns'));
+    expect(state().undo).toBeNull();
+    expect(state().redo).toBe('switch the view');
+
+    await act(() => router.history.forward());
+    await waitFor(() => expect(state().layout).toBe('layered'));
+    expect(state().redo).toBe('show what falls');
+  });
+
+  it('drops the steps a page left for another one pushed, and keeps nothing to undo past its first entry', async () => {
     const { router } = await at('/other');
 
     await act(() => router.history.push('/graph'));
     await waitFor(() => expect(screen.queryByTestId('state')).not.toBeNull());
     await click('layered');
 
-    await waitFor(() => expect(state().layout).toBe('layered'));
-    expect(state().previousViewReason).toBe('');
+    await waitFor(() => expect(state().undo).toBe('switch the view'));
     await act(() => router.history.back());
     await waitFor(() => expect(state().layout).toBe('columns'));
-    expect(state().previousViewReason).toBe('No previous view of this graph');
+    expect(state().undo).toBeNull();
   });
 
   it('leaves a blast radius opened from a view by going back to it, and names it', async () => {
@@ -301,10 +328,16 @@ describe('useGraphView', () => {
       await waitFor(() => expect(state().selection).toBeNull());
     });
 
-    it('offers no previous view', async () => {
-      await at('/local');
+    it('undoes and redoes a view switch in its own stack, writing nothing to the address', async () => {
+      const { actions } = await at('/local');
 
-      expect(state().previousViewReason).toBe('none');
+      await click('layered');
+      await waitFor(() => expect(state().undo).toBe('switch the view'));
+      await click('undo');
+      await waitFor(() => expect(state().layout).toBe('columns'));
+      await click('redo');
+      await waitFor(() => expect(state().layout).toBe('layered'));
+      expect(actions).toEqual([]);
     });
 
     it('leaves a blast radius opened from a view by writing the view it came from', async () => {

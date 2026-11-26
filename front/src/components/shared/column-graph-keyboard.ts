@@ -19,6 +19,8 @@ export type GraphShortcut =
   | 'legend'
   | 'escape'
   | 'menu'
+  | 'undo'
+  | 'redo'
   | 'help';
 
 type KeyEvent = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>;
@@ -31,6 +33,12 @@ export const shortcutOf = (event: KeyEvent): GraphShortcut | null => {
   }
   if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a') {
     return 'selectAll';
+  }
+  if (command && !event.altKey && event.key.toLowerCase() === 'z') {
+    return event.shiftKey ? 'redo' : 'undo';
+  }
+  if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'y') {
+    return 'redo';
   }
   if (command || event.altKey) {
     return null;
@@ -89,6 +97,8 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
     legend: ['G'],
     escape: [t`Esc`],
     menu: [shiftKey, 'F10'],
+    undo: [isMac ? '⌘' : t`Ctrl`, 'Z'],
+    redo: [isMac ? '⌘' : t`Ctrl`, shiftKey, 'Z'],
     help: ['?'],
   };
   return keys[shortcut];

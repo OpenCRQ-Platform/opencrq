@@ -20,7 +20,8 @@ import type { ColumnGraphLegendContent, ColumnGraphLegendRow } from '../../../co
 import type { ColumnGraphToolbarSlots, ColumnGraphViews, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
-import { useGraphView, withPreviousView } from '../use-graph-view';
+import { useGraphView } from '../use-graph-view';
+import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTheme } from '../../../providers/theme-provider';
@@ -361,7 +362,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     }
     graphView.switchView(next);
   };
-  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = withPreviousView({ views: views ?? dependencyGraphViews(layout, switchView) }, graphView.toolbarAction);
+  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = { views: views ?? dependencyGraphViews(layout, switchView) };
   const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
   const { shown: threshold } = useBlastThreshold({ inAddress: keepsViewInAddress });
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
@@ -745,7 +746,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   })();
 
   if (showsBlastRadius) {
-    return (
+    const blastRadiusCard = (
       <BlastRadiusCard
         organizationId={organizationId}
         failingIds={failingIds}
@@ -758,13 +759,15 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         instanceKey={instanceKey}
       />
     );
+    return <GraphHistoryContext value={graphView.history}>{blastRadiusCard}</GraphHistoryContext>;
   }
 
-  return (
+  const card = (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
       {blastPrompt}
       {body}
       {failingPicker}
     </Paper>
   );
+  return <GraphHistoryContext value={graphView.history}>{card}</GraphHistoryContext>;
 };

@@ -11,7 +11,8 @@ import type { GraphRequirement, RequirementsGraphNode, RequirementsLinkKind } fr
 import type { RequirementCriterion } from '../requirements-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
-import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
+import { useGraphView } from '../../asset-dependencies/use-graph-view';
+import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken, requirementsLinkKindFadedIds } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
@@ -240,7 +241,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           hops={hops}
           onHopsChange={onHopsChange}
           addressedFocus={{ centres: graphView.centres, onFocusChange: graphView.onFocusChange }}
-          toolbar={withPreviousView({ legend, filters }, graphView.toolbarAction)}
+          toolbar={{ legend, filters }}
           status={{
             emptyState: (
               <p className="text-default-secondary">
@@ -317,8 +318,10 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   })();
 
   return (
-    <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      {body}
-    </Paper>
+    <GraphHistoryContext value={graphView.history}>
+      <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
+        {body}
+      </Paper>
+    </GraphHistoryContext>
   );
 };

@@ -7,6 +7,8 @@ import { TooltipHint } from './tooltip-hint';
 
 /** What each shortcut does, in the order the dialog lists them. */
 export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string }> => [
+  { shortcut: 'undo', label: t`Undo the last change of the view` },
+  { shortcut: 'redo', label: t`Redo the change last undone` },
   { shortcut: 'fit', label: t`Fit the whole graph` },
   { shortcut: 'fitSelection', label: t`Fit the selection` },
   { shortcut: 'zoomIn', label: t`Zoom in` },

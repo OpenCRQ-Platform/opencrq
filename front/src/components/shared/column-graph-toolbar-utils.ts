@@ -1,5 +1,5 @@
 /** Left to right, each group set apart from the next by a divider. */
-export const TOOLBAR_GROUPS = ['view', 'views', 'arrange', 'selection', 'edit', 'export', 'help'] as const;
+export const TOOLBAR_GROUPS = ['history', 'view', 'views', 'arrange', 'selection', 'edit', 'export', 'help'] as const;
 export type ToolbarGroupId = typeof TOOLBAR_GROUPS[number];
 
 /** The panels a card lays over the canvas write this height in their own classes, so they stand clear of the toolbar. */

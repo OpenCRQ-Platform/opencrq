@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import type { DependencyGraphSelection } from './dependency-graph-utils';
 import type { DependencyGraphView } from './graph-view-options';
 import { sameCentreIds } from '../../components/shared/column-graph-focus-hops-utils';
@@ -13,12 +14,34 @@ export const graphWrite = (change: GraphChange): { replace: boolean } => ({ repl
 
 export const MAX_CENTRES = 1;
 
-/** The toolbar action that steps back through the address's history. */
-export const PREVIOUS_VIEW_ACTION_ID = 'previous-view';
+const sameValue = (first: unknown, second: unknown): boolean => JSON.stringify(first) === JSON.stringify(second);
 
-/** The actions a card whose state is not in the address offers: none of them goes back through a history it does not write. */
-export const withoutPreviousView = <A extends { id: string }>(actions: ReadonlyArray<A> | undefined): Array<A> | undefined =>
-  actions?.filter((action) => action.id !== PREVIOUS_VIEW_ACTION_ID);
+interface AddressedView {
+  view?: DependencyGraphView,
+  failing: ReadonlyArray<string>,
+  reach: unknown,
+  hops: unknown,
+  centres: ReadonlyArray<string>,
+  unfocused: boolean,
+  selected: string,
+}
+
+/** What a step from one address to the next did, in the words of the Undo button; `null` when the graph's view did not change. */
+export const addressStepLabel = (before: AddressedView, after: AddressedView): string | null => {
+  if (before.view !== after.view) {
+    return t`switch the view`;
+  }
+  if (!sameValue(before.failing, after.failing)) {
+    return after.failing.length === 0 ? t`leave what falls` : t`show what falls`;
+  }
+  if (!sameValue(before.centres, after.centres) || before.unfocused !== after.unfocused) {
+    return after.centres.length === 0 ? t`leave the centred view` : t`change the centre`;
+  }
+  if (!sameValue(before.hops, after.hops) || !sameValue(before.reach, after.reach)) {
+    return t`change the depth`;
+  }
+  return before.selected === after.selected ? null : t`change the selection`;
+};
 
 export const encodeSelection = (selection: DependencyGraphSelection | null): string => (selection === null ? '' : `${selection.kind}:${selection.id}`);
 

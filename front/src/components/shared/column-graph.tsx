@@ -83,6 +83,9 @@ import {
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
 import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
+import { depthStepLabel, graphHistoryActions, useGraphHistory } from './graph-history';
+import { useLatest } from './use-latest';
+import { legendRowsHidden, showLegendRowsAgain, undoableFilters, undoableLegend, undoableViews } from './column-graph-undoable';
 import { boundsOf, freestAngle, layOutAroundCentres } from './radial-layout-utils';
 import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
@@ -352,6 +355,27 @@ const LOOP_HINT_MAX_WIDTH = 280;
 const CAPTION_REACH = 40;
 const NO_NODES: ReadonlyArray<never> = [];
 const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Where the nodes stand and which ones the reader holds, which a step that moves them gives back. */
+interface Placement {
+  held: ReadonlySet<string>,
+  at: ReadonlyMap<string, { x?: number, y?: number, fx?: number, fy?: number }>,
+}
+
+/** How long a click waits for the caller's selection to answer it, past which a change is not the click's. */
+const SELECTION_ANSWER_MS = 2000;
+
+const decodeElement = (key: string): SelectedElement | null => {
+  const separator = key.indexOf(':');
+  const kind = key.slice(0, separator);
+  return kind === 'node' || kind === 'link' ? { kind, id: key.slice(separator + 1) } : null;
+};
+
+interface FocusShape {
+  centreIds: ReadonlyArray<string>,
+  hops: FocusHops,
+  extraIds: ReadonlySet<string>,
+}
 
 const expandNeighboursLabel = (count: number): string => (count === 0
   ? t`Expand its neighbours`
@@ -1025,7 +1049,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onToggleFullScreen,
   height,
   markedNodeId,
-  toolbar,
+  toolbar: givenToolbar,
   minZoom,
   centreOnMarkedLabel,
   accessibleLabel,
@@ -1044,6 +1068,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const { emptyState, failure, refreshing } = status ?? {};
   const keepsStateAs = instanceKey === undefined || givenKeepsStateAs === undefined ? givenKeepsStateAs : `${instanceKey}:${givenKeepsStateAs}`;
   const showsLoops = givenShowsLoops !== false;
+  const history = useGraphHistory();
+  const latestToolbar = useLatest(givenToolbar);
+  const toolbar: ColumnGraphToolbarSlots<V> | undefined = givenToolbar === undefined ? undefined : {
+    ...givenToolbar,
+    legend: givenToolbar.legend === undefined ? undefined : undoableLegend(givenToolbar.legend, history.record, () => latestToolbar()?.legend),
+    filters: givenToolbar.filters === undefined ? undefined : undoableFilters(givenToolbar.filters, history.record, () => latestToolbar()?.filters),
+    views: givenToolbar.views === undefined ? undefined : undoableViews(givenToolbar.views, history.record, () => latestToolbar()?.views),
+  };
   const sharedViewKey = givenViewKey ?? arrangement?.key;
   const viewKey = instanceKey === undefined || sharedViewKey === undefined ? sharedViewKey : `${instanceKey}:${sharedViewKey}`;
   const pageKey = instanceKey === undefined ? `${window.location.pathname}:${accessibleLabel}` : `${window.location.pathname}:${instanceKey}:${accessibleLabel}`;
@@ -1473,6 +1505,24 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    */
   const footprint = nodeFootprint ?? nodeReach;
   const nameOf = (node: PlacedNode<N>): string => nodeName?.(node) ?? nodeMenu?.(node)?.name ?? '';
+  const namesOf = (ids: ReadonlySet<string>): string => {
+    const [onlyId] = ids;
+    const only = ids.size === 1 ? graphData.nodes.find((node) => node.id === onlyId) : undefined;
+    const name = only === undefined ? '' : nameOf(only);
+    return name === '' ? plural(ids.size, { one: '# node', other: '# nodes' }) : name;
+  };
+  const namesOfRef = useRef(namesOf);
+  useEffect(() => {
+    namesOfRef.current = namesOf;
+  });
+  const pickLabel = (next: GraphSelection): string => {
+    const count = selectionSize(next);
+    if (count === 0) {
+      return t`clear the selection`;
+    }
+    const names = namesOf(next.nodeIds);
+    return next.linkIds.size === 0 ? t`select ${names}` : plural(count, { one: 'select # element', other: 'select # elements' });
+  };
   const forceSettingsRef = useRef({ isFree, inColumns, lastColumn: 0, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf });
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
   useEffect(() => {
@@ -2070,6 +2120,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** Gives every node back its place and its pin from before the focus, gliding there. */
   const leftByReaderRef = useRef(false);
+  const dragStartRef = useRef<Placement | null>(null);
   const leaveFocus = (): void => {
     leftByReaderRef.current = focus !== null;
     const remembered = focusMemoryRef.current;
@@ -2102,12 +2153,87 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return picks.length > 0 || callerSelection?.kind !== 'node' ? picks : [callerSelection.id];
   };
 
+  /** The caller's selection when the reader clicked: its answer, a render later, is the step recorded. */
+  const awaitedAnswerRef = useRef<{ before: SelectedElement | null } | null>(null);
+  const awaitAnswer = (): void => {
+    const awaited = { before: callerSelection };
+    awaitedAnswerRef.current = awaited;
+    // A selection that changes later on is not the click's answer.
+    setTimeout(() => {
+      if (awaitedAnswerRef.current === awaited) {
+        awaitedAnswerRef.current = null;
+      }
+    }, SELECTION_ANSWER_MS);
+  };
+  const selectToward = (target: SelectedElement | null): void => {
+    if (target === null) {
+      onNodeClick(undefined);
+    } else if (target.kind === 'node') {
+      const node = drawnData.nodes.find((candidate) => candidate.id === target.id);
+      if (node !== undefined) {
+        onNodeClick(node);
+      }
+    } else {
+      const link = givenLinks.find((candidate) => candidate.id === target.id);
+      if (link !== undefined) {
+        onLinkClick?.(link);
+      }
+    }
+  };
+  const selectTowardRef = useRef(selectToward);
+  useEffect(() => {
+    selectTowardRef.current = selectToward;
+  });
+  const callerSelectionKey = callerSelection === null ? '' : `${callerSelection.kind}:${callerSelection.id}`;
+  useEffect(() => {
+    const awaited = awaitedAnswerRef.current;
+    const answer = callerSelectionKey === '' ? null : decodeElement(callerSelectionKey);
+    if (awaited === null || sameElement(awaited.before, answer)) {
+      return;
+    }
+    awaitedAnswerRef.current = null;
+    const { before } = awaited;
+    const name = answer?.kind === 'node' ? namesOfRef.current(new Set([answer.id])) : '';
+    history.record({
+      label: answer === null ? t`clear the selection` : (answer.kind === 'node' ? t`select ${name}` : t`select a link`),
+      undo: () => selectTowardRef.current(before),
+      redo: () => selectTowardRef.current(answer),
+    });
+  }, [callerSelectionKey, history]);
+
   const keptNowRef = useRef<KeptGraphState>({ centreIds: [], pickedNodeIds: [] });
   /** What a selection action ran on: it empties the selection, yet a graph left for the action's sake is owed that selection on its return. */
   const actedOnRef = useRef<ReadonlyArray<string> | null>(null);
+  const addressedCentres = focusHops?.centres;
   const startFocusRef = useRef(startFocus);
   const leaveFocusRef = useRef(leaveFocus);
-  const addressedCentres = focusHops?.centres;
+  const focusTo = (target: FocusShape | null): void => {
+    if (target === null) {
+      leaveFocusRef.current();
+    } else {
+      startFocusRef.current(target.centreIds, target.hops, target.extraIds);
+    }
+  };
+  const focusShape = (): FocusShape | null => (focused === null ? null : { centreIds: focused.centreIds, hops: focused.hops, extraIds: focused.extraIds });
+  // A surface holding the centres in the address records the focus there.
+  const recordsFocus = addressedCentres === undefined;
+  const startFocusByReader = (ids: ReadonlyArray<string>, depth: FocusHops = hops, extraIds: ReadonlySet<string> = NO_IDS): boolean => {
+    const before = focusShape();
+    const started = startFocus(ids, depth, extraIds);
+    if (started && recordsFocus) {
+      const names = namesOf(new Set(ids));
+      const label = extraIds.size > 0 ? t`expand the neighbours` : t`centre on ${names}`;
+      history.record({ label, undo: () => focusTo(before), redo: () => focusTo({ centreIds: ids, hops: depth, extraIds }) });
+    }
+    return started;
+  };
+  const leaveFocusByReader = (): void => {
+    const before = focusShape();
+    leaveFocus();
+    if (before !== null && recordsFocus) {
+      history.record({ label: t`leave the centred view`, undo: () => focusTo(before), redo: () => focusTo(null) });
+    }
+  };
   const centresToRestoreRef = useRef<ReadonlyArray<string>>(addressedCentres === undefined ? (keptOnReturn?.centreIds ?? []) : []);
   useEffect(() => {
     startFocusRef.current = startFocus;
@@ -2172,12 +2298,22 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   }, [staleFocus, focused, isRevealed, graphData]);
 
   const changeHops = (next: FocusHops): void => {
+    const before = hops;
     setOwnHops(next);
     focusHops?.onChange?.(next);
+    if (before !== next) {
+      const depthTo = (value: FocusHops): void => {
+        setOwnHops(value);
+        focusHopsRef.current?.onChange?.(value);
+      };
+      history.record({ label: depthStepLabel(next), undo: () => depthTo(before), redo: () => depthTo(next) });
+    }
   };
   const onFocusChangeRef = useRef(focusHops?.onFocusChange);
+  const focusHopsRef = useRef(focusHops);
   useEffect(() => {
     onFocusChangeRef.current = focusHops?.onFocusChange;
+    focusHopsRef.current = focusHops;
   });
   const reportedFocus = focused ?? staleFocus;
   const focusedHops = reportedFocus?.hops ?? null;
@@ -2204,10 +2340,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const toggleFocus = (): boolean => {
     if (focusMemoryRef.current !== null) {
-      leaveFocus();
+      leaveFocusByReader();
       return true;
     }
-    return startFocus(focusCandidates());
+    return startFocusByReader(focusCandidates());
   };
 
   /**
@@ -2786,6 +2922,42 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }, COLLIDE_STRENGTH));
   };
 
+  const placementNow = (): Placement => ({
+    held: new Set(heldIdsRef.current),
+    at: new Map(graphData.nodes.map((node) => [node.id, { x: node.x, y: node.y, fx: node.fx, fy: node.fy }])),
+  });
+  const restorePlacement = (placement: Placement): void => {
+    stopGlide();
+    for (const node of graphData.nodes) {
+      const was = placement.at.get(node.id);
+      if (was !== undefined) {
+        Object.assign(node, was, { vx: 0, vy: 0 });
+      }
+    }
+    heldIdsRef.current = new Set(placement.held);
+    setHeldCount(placement.held.size);
+    if (focusMemoryRef.current === null) {
+      saveArrangement();
+    }
+    graphRef.current?.d3ReheatSimulation();
+  };
+  /** Records the move about to happen: its redo gives back the places it leaves the nodes in once they rest. */
+  const recordPlacement = (label: string, before: Placement = placementNow()): void => {
+    let after: Placement | null = null;
+    history.record({
+      label,
+      undo: () => {
+        after = placementNow();
+        restorePlacement(before);
+      },
+      redo: () => {
+        if (after !== null) {
+          restorePlacement(after);
+        }
+      },
+    });
+  };
+
   const releaseHeld = (): void => {
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
@@ -2806,6 +2978,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** Lets go of the pins of this drawing alone, which a shared arrangement then saves like any single unpin, without a dialog. */
   const releasePins = (): void => {
+    recordPlacement(t`release the pinned nodes`);
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
     setHeldCount(0);
@@ -2825,6 +2998,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * the reader's or the shared arrangement's, stays where it is, so nothing is saved.
    */
   const relayout = (): void => {
+    const before = placementNow();
+    history.record({ label: t`re-layout`, undo: () => restorePlacement(before), redo: () => relayoutRef.current() });
     zoomedByHandRef.current = false;
     viewByHandRef.current = false;
     restoredViewRef.current = undefined;
@@ -2834,6 +3009,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       glide(graphData.nodes, drawnPositions(graphData.nodes));
     }
   };
+
+  const relayoutRef = useRef(relayout);
+  useEffect(() => {
+    relayoutRef.current = relayout;
+  });
 
   const loopTagAt = (point: Point): LoopTag | undefined =>
     loopTagsRef.current.find((tag) => !isFaded(tag.linkId) && boxContains(tag.box, point));
@@ -2928,8 +3108,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   /** A selection the caller's own does not cover any more asks it to let go of its one. */
   const pick = (next: GraphSelection): void => {
+    const before = picked;
     setPicked(next);
+    if (selectionSize(next) !== selectionSize(before) || [...next.nodeIds, ...next.linkIds].some((id) => !before.nodeIds.has(id) && !before.linkIds.has(id))) {
+      history.record({ label: pickLabel(next), undo: () => setPicked(before), redo: () => setPicked(next) });
+    }
     if (callerSelection !== null && !isOnly(next, callerSelection) && selection?.onPick === undefined) {
+      awaitAnswer();
       onNodeClick(undefined);
     }
   };
@@ -2946,6 +3131,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     // Back to the caller's own selection, whose answer to the click then mirrors in.
     setPicked(selectionOf(callerSelection));
+    awaitAnswer();
     if (hit?.kind === 'link') {
       onLinkClick?.(hit.link);
     } else {
@@ -3150,6 +3336,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (node === undefined) {
       return;
     }
+    const name = namesOf(new Set([nodeId]));
+    recordPlacement(pinned ? t`unpin ${name}` : t`pin ${name}`);
     if (pinned) {
       letGo([node], new Set([nodeId]));
       heldIdsRef.current = new Set([...heldIdsRef.current].filter((id) => id !== nodeId));
@@ -3254,15 +3442,32 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (ids.size === 0) {
       return;
     }
-    writeHidden(new Set([...ownHiddenIds, ...ids]));
+    const before = ownHiddenIds;
+    const after = new Set([...ownHiddenIds, ...ids]);
+    writeHidden(after);
     pick(EMPTY_SELECTION);
+    const names = namesOf(ids);
+    history.record({ label: t`hide ${names}`, undo: () => writeHidden(before), redo: () => writeHidden(after) });
   };
 
   const hideSelection = (): void => hideNodes(drawnPicked.nodeIds);
 
   const showHidden = (): void => {
+    const before = ownHiddenIds;
+    const legendHidden = legendRowsHidden(toolbar?.legend);
     writeHidden(new Set());
     toolbar?.legend?.onShowHidden?.();
+    history.record({
+      label: t`show the hidden nodes`,
+      undo: () => {
+        writeHidden(before);
+        showLegendRowsAgain(() => latestToolbar()?.legend, legendHidden);
+      },
+      redo: () => {
+        writeHidden(new Set());
+        latestToolbar()?.legend?.onShowHidden?.();
+      },
+    });
   };
 
   /** Shapes are drawn on the screen, so each node is tested where it is painted. */
@@ -3590,6 +3795,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return draggable && focused === null;
       case 'focus':
         return toggleFocus();
+      case 'undo':
+        history.undo();
+        return true;
+      case 'redo':
+        history.redo();
+        return true;
       case 'search':
         searchRef.current?.focus();
         return true;
@@ -3631,12 +3842,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           pick(EMPTY_SELECTION);
           // A caller listening to `onPick` keeps its own selection, and its panel, unless told as a click on the background tells it.
           if (callerSelection !== null && selection.onPick !== undefined) {
+            awaitAnswer();
             onNodeClick(undefined);
           }
           return true;
         }
         if (focusMemoryRef.current !== null) {
-          leaveFocus();
+          leaveFocusByReader();
           return true;
         }
         return false;
@@ -3710,6 +3922,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     'search',
     'focus',
     'escape',
+    'undo',
+    'redo',
     ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
     ...(draggable ? ['relayout' as const] : []),
@@ -4042,7 +4256,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else if (action === 'copy-name') {
       copyName(nodeMenuShown?.name ?? '');
     } else if (action === 'expand-neighbours' && focused !== null && menuNodeNeighbours.length > 0) {
-      startFocus(focused.centreIds, focused.hops, new Set([...focused.extraIds, ...menuNodeNeighbours]));
+      startFocusByReader(focused.centreIds, focused.hops, new Set([...focused.extraIds, ...menuNodeNeighbours]));
     } else if (action === 'show-link' && menuLink !== undefined) {
       onLinkClick?.(menuLink);
     } else if (action === 'release') {
@@ -4064,11 +4278,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     } else if (action === 'show-hidden') {
       showHidden();
     } else if (action === 'focus' && menuNode !== undefined) {
-      startFocus([menuNode.id]);
+      startFocusByReader([menuNode.id]);
     } else if (action === 'focus-selection') {
-      startFocus(focusCandidates());
+      startFocusByReader(focusCandidates());
     } else if (action === 'focus-leave') {
-      leaveFocus();
+      leaveFocusByReader();
     } else if (action === 'recentre') {
       const graph = graphRef.current;
       if (graph !== undefined) {
@@ -4138,6 +4352,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
+    ...graphHistoryActions(history),
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
     { id: 'zoom-out', group: 'view', priority: 89, label: t`Zoom out`, note: wheelNote, shortcut: 'zoomOut', icon: <ZoomOut className="size-4" aria-hidden />, onSelect: () => stepZoom(1 / ZOOM_STEP) },
     {
@@ -4210,7 +4425,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         label: t`Arrange in columns`,
         icon: <Columns3 className="size-4" aria-hidden />,
         pressed: storedInColumns,
-        onSelect: () => setGraphInColumns(!storedInColumns, instanceKey),
+        onSelect: () => {
+          const before = storedInColumns;
+          setGraphInColumns(!before, instanceKey);
+          history.record({
+            label: before ? t`stop arranging in columns` : t`arrange in columns`,
+            undo: () => setGraphInColumns(before, instanceKey),
+            redo: () => setGraphInColumns(!before, instanceKey),
+          });
+        },
       }]
       : []),
     ...(focused === null || onFocusBlastRadius === undefined
@@ -4281,7 +4504,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             priority: 105,
             label: t`Bring the selection to the centre`,
             icon: <Radar className="size-4" aria-hidden />,
-            onSelect: () => startFocus(focusCandidates()),
+            onSelect: () => startFocusByReader(focusCandidates()),
           }]),
         ...(hasPicked
           ? selectionActions.map((action): ToolbarAction => ({
@@ -4411,7 +4634,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           <Chip
             label={centreText}
             startIcon={<Radar className="size-3.5" aria-hidden />}
-            onDelete={leaveFocus}
+            onDelete={leaveFocusByReader}
             deleteLabel={t`Leave the centred view`}
           />
         </TooltipHint>
@@ -4552,6 +4775,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 ctx.fill();
               }}
               onNodeDrag={(node, step) => {
+                if (dragStartRef.current === null) {
+                  dragStartRef.current = placementNow();
+                }
                 if (glideRef.current.pinned.size > 0) {
                   stopGlide();
                 }
@@ -4563,6 +4789,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 }
               }}
               onNodeDragEnd={(node) => {
+                const dragStart = dragStartRef.current;
+                dragStartRef.current = null;
+                if (dragStart !== null) {
+                  const names = namesOf(new Set([node.id, ...drawnPicked.nodeIds]));
+                  recordPlacement(t`move ${names}`, dragStart);
+                }
                 // force-graph lets go of a dragged node; the reader put it there, so it stays.
                 node.fx = node.x;
                 node.fy = node.y;

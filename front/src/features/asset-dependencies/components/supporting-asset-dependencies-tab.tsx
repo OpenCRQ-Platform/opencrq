@@ -20,7 +20,8 @@ import { buildDependencyGraph } from '../dependency-graph-utils';
 import { supportingAssetDependenciesListSearchSchema } from '../supporting-asset-dependencies-list-search';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { scenarioFailing } from '../blast-scenario-utils';
-import { useGraphView, withPreviousView } from '../use-graph-view';
+import { useGraphView } from '../use-graph-view';
+import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { graphWrite } from '../graph-view-address-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { GapIcon } from '../../../components/ui/gap-icon';
@@ -83,7 +84,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     [data, unnamedAsset, internet],
   );
 
-  const toolbar = withPreviousView({ views: dependencyGraphViews(layout, graphView.switchView) }, graphView.toolbarAction);
+  const toolbar = { views: dependencyGraphViews(layout, graphView.switchView) };
   const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
@@ -91,7 +92,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
-  return (
+  const content = (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <IconButtonGroup items={viewItems} value={view} onChange={setView} />
@@ -183,4 +184,5 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
       />
     </div>
   );
+  return <GraphHistoryContext value={graphView.history}>{content}</GraphHistoryContext>;
 };

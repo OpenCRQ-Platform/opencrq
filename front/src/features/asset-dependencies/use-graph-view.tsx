@@ -1,17 +1,16 @@
-import { t } from '@lingui/core/macro';
 import { defaultParseSearch, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Undo2 } from 'lucide-react';
 import type { z } from 'zod';
 import { useEffect, useRef, useState } from 'react';
-import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../components/shared/column-graph-toolbar';
+import type { GraphHistory } from '../../components/shared/graph-history';
 import type { FocusHops, FocusScope } from '../../components/shared/column-graph-focus-hops-utils';
 import type { DependencyGraphSelection } from './dependency-graph-utils';
 import type { GraphChange, GraphEntry, GraphEntryLog } from './graph-view-address-utils';
 import type { DependencyGraphView } from './graph-view-options';
 import type { UrlWriteOptions } from '../../hooks/utils/use-url-list-filters';
 import { useUrlListFilters } from '../../hooks/utils/use-url-list-filters';
+import { useGraphHistory } from '../../components/shared/graph-history';
 import { viewAfterLeaving } from './blast-scenario-utils';
-import { addressCentres, afterHistoryStep, changeReplaces, decodeSelection, encodeSelection, focusPatch, graphWrite, PREVIOUS_VIEW_ACTION_ID, previousGraphEntry, recordGraphEntry, resolveGraphView, viewBeforeBlast } from './graph-view-address-utils';
+import { addressCentres, addressStepLabel, afterHistoryStep, changeReplaces, decodeSelection, encodeSelection, focusPatch, graphWrite, previousGraphEntry, recordGraphEntry, resolveGraphView, viewBeforeBlast } from './graph-view-address-utils';
 import { graphViewAddressSchema } from './graph-view-search';
 import { DEPENDENCY_GRAPH_VIEWS } from './graph-view-options';
 
@@ -72,8 +71,8 @@ interface GraphView {
   centres: Array<string>,
   /** The graph's own focus, written to the address when it is not already there: an end the drawing caused (`dropped`) is not the reader's. */
   onFocusChange: (focus: FocusScope | null, dropped?: boolean) => void,
-  /** `null` where the state is not in the address: there is no history to go back through. */
-  toolbarAction: ToolbarAction | null,
+  /** The undo stack of the graph, which the caller provides to it through `GraphHistoryContext`. */
+  history: GraphHistory,
 }
 
 type GraphViewFilters = z.infer<typeof graphViewAddressSchema>;
@@ -108,6 +107,11 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
   const remembered = options?.remembered ?? 'columns';
   const rememberView = options?.rememberView;
   const { filters, setFilters } = useGraphViewFilters(inAddress);
+  const history = useGraphHistory();
+  const historyRef = useRef(history);
+  useEffect(() => {
+    historyRef.current = history;
+  });
   const router = useRouter();
   const navigate = useNavigate();
   const index = useRouterState({ select: (state) => state.location.state.__TSR_index });
@@ -120,8 +124,52 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
   const write = (patch: AddressPatch, change: GraphChange): void => {
     decidedRef.current = true;
     const reset: AddressPatch = change === 'view' ? { selected: '', centres: [], unfocused: false } : (change === 'failing' ? { selected: '' } : {});
-    setFilters({ ...reset, ...patch }, graphWrite(change));
+    const after: AddressPatch = { ...reset, ...patch };
+    setFilters(after, graphWrite(change));
+    // In the address, the history entry the write pushes is the step. A focus is the graph's own to record.
+    if (!inAddress && (change === 'view' || change === 'failing')) {
+      // Every key spelled out: one the schema left out, such as an unchosen view, has to be written back as missing.
+      const { view, failing, reach, hops, centres, unfocused, selected } = filters;
+      const before: AddressPatch = { view, failing, reach, hops, centres, unfocused, selected };
+      const label = addressStepLabel(filters, { ...filters, ...after });
+      if (label !== null) {
+        history.record({ label, undo: () => setFilters(before), redo: () => setFilters(after) });
+      }
+    }
   };
+
+  // Each history entry the graph pushes is a step, which Back and the Undo button both walk.
+  useEffect(() => {
+    if (!inAddress) {
+      return;
+    }
+    const browser = router.history;
+    const read = (location: TrackedLocation): { index: number, pathname: string, address: GraphViewFilters } => ({
+      index: location.state.__TSR_index ?? 0,
+      pathname: location.pathname,
+      address: graphViewAddressSchema.parse(defaultParseSearch(location.search)),
+    });
+    let last = read(browser.location);
+    return browser.subscribe(({ location, action }) => {
+      const previous = last;
+      last = read(location);
+      if (last.pathname !== previous.pathname || action.type === 'REPLACE') {
+        return;
+      }
+      if (action.type === 'PUSH') {
+        const label = addressStepLabel(previous.address, last.address);
+        if (label === null) {
+          historyRef.current.dropRedo();
+        } else {
+          historyRef.current.recordPush(last.index, label, { back: () => browser.back(), forward: () => browser.forward() });
+        }
+        return;
+      }
+      if (last.index !== previous.index) {
+        historyRef.current.browserMoved(last.index, last.index > previous.index);
+      }
+    });
+  }, [router, inAddress]);
 
   // A visit without a view of its own opens on the one remembered, written so a shared address carries it.
   useEffect(() => {
@@ -191,20 +239,6 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
         write(patch, 'focus');
       }
     },
-    toolbarAction: inAddress
-      ? {
-        id: PREVIOUS_VIEW_ACTION_ID,
-        group: 'arrange',
-        priority: 66,
-        label: t`Previous view`,
-        icon: <Undo2 className="size-4" aria-hidden />,
-        disabledReason: previous === null ? t`No previous view of this graph` : undefined,
-        onSelect: goBack,
-      }
-      : null,
+    history,
   };
 };
-
-export const withPreviousView = <V extends string>(toolbar: ColumnGraphToolbarSlots<V>, action: ToolbarAction | null): ColumnGraphToolbarSlots<V> => (
-  action === null ? toolbar : { ...toolbar, actions: [...(toolbar.actions ?? []), action] }
-);

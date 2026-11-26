@@ -1244,7 +1244,7 @@ describe('ColumnGraph toolbar', () => {
     renderToolbar({ views: VIEWS });
 
     expect(screen.getAllByRole('toolbar').map((toolbar) => toolbar.getAttribute('aria-label'))).toEqual(['Graph toolbar']);
-    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['View', 'Views', 'Arrange', 'Selection', 'Help']);
+    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['History', 'View', 'Views', 'Arrange', 'Selection', 'Help']);
     const list = screen.getByRole('list', { name: 'Graph' });
     expect(list.nextElementSibling?.nextElementSibling?.contains(screen.getByRole('toolbar'))).toBe(true);
   });
@@ -1266,6 +1266,18 @@ describe('ColumnGraph toolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '3 nodes' }));
 
+    expect(screen.getByRole('button', { name: '3 of 3 selected' })).toBeTruthy();
+  });
+
+  it('undoes a change of the view from the first buttons of the toolbar, which name it, and redoes it', () => {
+    renderToolbar();
+    expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: '3 nodes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: select 3 nodes' }));
+
+    expect(screen.queryByRole('button', { name: '3 of 3 selected' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Redo: select 3 nodes' }));
     expect(screen.getByRole('button', { name: '3 of 3 selected' })).toBeTruthy();
   });
 

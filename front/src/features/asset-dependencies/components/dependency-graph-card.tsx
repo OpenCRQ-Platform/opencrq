@@ -8,7 +8,7 @@ import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components
 import type { DependencyGraphView } from '../graph-view-options';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { ArrowUpRight, ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, Undo2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
+import { ArrowUpRight, ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -22,7 +22,6 @@ import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-
 import type { DeclaredDependency } from './declare-dependency-drawer';
 import type { DrawnDependency } from '../drawn-dependency-utils';
 import { isFoldGroupId, nextPageSize } from '../supporting-asset-folds-utils';
-import { withoutPreviousView } from '../graph-view-address-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
@@ -54,11 +53,10 @@ import {
 } from '../dependency-graph-legend-utils';
 import { TINT_ALPHA } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
-import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
 import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
-import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { GraphHistoryContext, useGraphHistory } from '../../../components/shared/graph-history';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { PrimaryAssetPanel } from './primary-asset-graph-panels';
 import { useOpenAssetActions } from './graph-open-actions';
@@ -228,6 +226,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   instanceKey,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
+  const history = useGraphHistory();
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
@@ -324,7 +323,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   );
   const centres = new Set(centreIds);
   const exemptIds = [...centreIds, ...(currentAssetId === undefined ? [] : [currentAssetId])];
-  const expansion = useFoldExpansion({ model: shaped, foldsByType: foldsByType !== false, exemptIds, depth, onDepthChange });
+  const expansion = useFoldExpansion({ model: shaped, foldsByType: foldsByType !== false, exemptIds, depth, onDepthChange, history });
   const { drawn } = expansion;
   const shownSelected = isEmpty ? null : ((drawn ?? model)?.nodes.find((node) => node.id === selectedId) ?? null);
   const selectedNode = shownSelected?.kind === 'group' && !isFoldGroupId(shownSelected.id) ? null : shownSelected;
@@ -381,7 +380,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const fadedIds = scenarioFadedIds.size === 0 && linkFadedIds.size === 0
     ? fadedBeforeScenarios
     : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds, ...linkFadedIds]);
-  const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
   const followFocus = (scope: FocusScope | null, dropped?: boolean): void => {
     setCentreIds(scope?.centreIds ?? []);
@@ -662,28 +660,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
           holdPlacesSignal={holdPlacesSignal}
           readings={readings}
-          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: [...((keepsViewInAddress ? toolbar?.actions : withoutPreviousView(toolbar?.actions)) ?? []), ...toolbarActions] }}
+          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: [...(toolbar?.actions ?? []), ...toolbarActions] }}
           imageCaption={() => dependencyGraphImageCaption(withScenarios ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
-        {hasFolds && (
-          <div {...columnGraphPanel} className="absolute right-3 top-3">
-            <TooltipHintProvider>
-              <TooltipHint hint={expansion.canUndo ? t`Folds again what the last expansion drew` : t`No expansion to undo yet`}>
-                <span tabIndex={expansion.canUndo ? undefined : 0}>
-                  <Button
-                    priority="secondary"
-                    size="sm"
-                    startIcon={<Undo2 className="size-3.5" aria-hidden />}
-                    disabled={!expansion.canUndo}
-                    onClick={expansion.undo}
-                  >
-                    <Trans>Undo the last expansion</Trans>
-                  </Button>
-                </span>
-              </TooltipHint>
-            </TooltipHintProvider>
-          </div>
-        )}
         {selectedNode?.kind === 'group' && (
           <DependencyGroupPanel
             node={selectedNode}
@@ -792,7 +771,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 
   return (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      {graphCard}
+      <GraphHistoryContext value={history}>{graphCard}</GraphHistoryContext>
       <ExpandFoldedDialog
         target={expansion.target}
         onExpand={expansion.expand}
