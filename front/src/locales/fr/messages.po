@@ -1460,8 +1460,14 @@ msgstr "{probability} aujourd'hui"
 msgid "{probability} without the build work"
 msgstr "{probability} sans les travaux"
 
+msgid "{provider} puts {dependent} at stake"
+msgstr "{provider} met {dependent} en jeu"
+
 msgid "{provider} supports {dependent}"
 msgstr "{provider} supporte {dependent}"
+
+msgid "{provider} supports {dependent} ({strength})"
+msgstr "{provider} supporte {dependent} ({strength})"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -5544,6 +5550,9 @@ msgstr "Facteur de rendements décroissants (γ)"
 
 msgid "Direct"
 msgstr "Direct"
+
+msgid "direct support"
+msgstr "soutien direct"
 
 msgid "Direct support"
 msgstr "Soutien direct"
@@ -13620,6 +13629,9 @@ msgstr "La supervision augmente à la fois l'exposition aux amendes et l'effort 
 
 msgid "support each other"
 msgstr "se supportent mutuellement"
+
+msgid "Support of a primary asset"
+msgstr "Soutien d'un actif primaire"
 
 msgid "Support-to-Primary Dependencies"
 msgstr "Dépendances support vers primaire"

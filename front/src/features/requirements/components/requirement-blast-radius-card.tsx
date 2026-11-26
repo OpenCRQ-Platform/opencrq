@@ -21,6 +21,7 @@ import { useBlastThreshold } from '../../asset-dependencies/blast-radius-thresho
 import { DEFAULT_BLAST_THRESHOLD } from '../../asset-dependencies/blast-radius-threshold-utils';
 import { compareFallen, hitsWithin, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
+import { BlastLinkPanel } from '../../asset-dependencies/components/blast-radius-link-panel';
 import { blastRadiusImageCaption } from '../../asset-dependencies/components/blast-radius-image-caption';
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
 import { strengthFilter } from '../../asset-dependencies/components/graph-filter-sections';
@@ -69,7 +70,16 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const pages = useAssetPages();
   const { effectiveTheme } = useTheme();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
+  const setSelectedId = (id: string | null): void => {
+    setSelectedNodeId(id);
+    setSelectedLinkId(null);
+  };
+  const selectLink = (id: string | null): void => {
+    setSelectedLinkId(id);
+    setSelectedNodeId(null);
+  };
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -224,8 +234,10 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
               names={names}
               levels={levels}
               selectedId={selectedId}
+              selectedLinkId={selectedLinkId}
               pointedId={pointedId}
               onSelect={(id) => setSelectedId(id === requirementId ? null : id)}
+              onSelectLink={selectLink}
               fitSignal={fitSignal}
               arrangement={arrangement}
               isFullScreen={isFullScreen}
@@ -252,6 +264,17 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
                 hiddenCount,
                 isRequirementCentre: true,
               })}
+            />
+          )}
+          {selectedLinkId !== null && (
+            <BlastLinkPanel
+              linkId={selectedLinkId}
+              hits={radius.hits}
+              model={chain.model}
+              centreRequirementId={requirementId}
+              nameOf={nameOf}
+              onSelectNode={setSelectedId}
+              onClose={() => selectLink(null)}
             />
           )}
         </div>

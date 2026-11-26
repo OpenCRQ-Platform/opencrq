@@ -1460,8 +1460,14 @@ msgstr "{probability} today"
 msgid "{probability} without the build work"
 msgstr "{probability} without the build work"
 
+msgid "{provider} puts {dependent} at stake"
+msgstr "{provider} puts {dependent} at stake"
+
 msgid "{provider} supports {dependent}"
 msgstr "{provider} supports {dependent}"
+
+msgid "{provider} supports {dependent} ({strength})"
+msgstr "{provider} supports {dependent} ({strength})"
 
 #. js-lingui-explicit-id
 msgid "{range} employees"
@@ -5544,6 +5550,9 @@ msgstr "Diminishing returns factor (γ)"
 
 msgid "Direct"
 msgstr "Direct"
+
+msgid "direct support"
+msgstr "direct support"
 
 msgid "Direct support"
 msgstr "Direct support"
@@ -13620,6 +13629,9 @@ msgstr "Supervision raises both fine exposure and the legal effort of an inciden
 
 msgid "support each other"
 msgstr "support each other"
+
+msgid "Support of a primary asset"
+msgstr "Support of a primary asset"
 
 msgid "Support-to-Primary Dependencies"
 msgstr "Support-to-Primary Dependencies"

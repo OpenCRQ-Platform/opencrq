@@ -42,6 +42,7 @@ import { FailingAssetPicker } from './failing-asset-picker';
 import { overallLevelColorProperty } from './primary-asset-graph';
 import { strengthFilter } from './graph-filter-sections';
 import { BrokenTag } from './primary-asset-graph-panels';
+import { BlastLinkPanel } from './blast-radius-link-panel';
 
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
@@ -104,7 +105,16 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const { tenantId } = useTenant();
   const pages = useAssetPages();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
+  const setSelectedId = (id: string | null): void => {
+    setSelectedNodeId(id);
+    setSelectedLinkId(null);
+  };
+  const selectLink = (id: string | null): void => {
+    setSelectedLinkId(id);
+    setSelectedNodeId(null);
+  };
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -356,6 +366,20 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const allowedIds = new Set([...primaryNames.keys(), ...chosenIds]);
 
   const requirementOfSlot = new Map(atStake.map((entry) => [requirementSlotId(entry.node.id), entry.node.id]));
+  const linkPanel = selectedLinkId === null
+    ? null
+    : (
+      <BlastLinkPanel
+        linkId={selectedLinkId}
+        hits={radius.hits}
+        model={chain.model}
+        requirementEnds={requirementEnds.map((end) => ({ ...end, requirementId: requirementOfSlot.get(end.id) ?? '' }))}
+        rolesOf={(assetId) => roles.get(assetId) ?? []}
+        nameOf={nameOf}
+        onSelectNode={setSelectedId}
+        onClose={() => selectLink(null)}
+      />
+    );
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => {
     const requirementId = requirementOfSlot.get(node.id);
     if (requirementId !== undefined) {
@@ -529,8 +553,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               names={names}
               levels={levels}
               selectedId={selectedId}
+              selectedLinkId={selectedLinkId}
               pointedId={pointedId}
               onSelect={(id) => setSelectedId(id !== null && chosenIds.includes(id) ? null : id)}
+              onSelectLink={selectLink}
               fitSignal={fitSignal}
               arrangement={arrangement}
               isFullScreen={isFullScreen}
@@ -555,6 +581,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               })}
             />
           )}
+          {linkPanel}
         </div>
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside

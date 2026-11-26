@@ -12,7 +12,8 @@ import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphLinkTarge
 import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RadialLayout, SourceBox } from '../../../components/shared/radial-layout-utils';
-import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
+import { detailsPanelInset } from '../../../components/shared/column-graph-framing';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { GraphNodeCard } from '../../../components/shared/graph-node-card';
 import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
@@ -161,9 +162,13 @@ interface BlastRadiusGraphProps {
   names: ReadonlyMap<string, string>,
   levels: ReadonlyMap<string, SecurityNeedLevel | null>,
   selectedId: string | null,
+  /** A link of the drawing the reader selected: its card is open. */
+  selectedLinkId?: string | null,
   /** Lit as if hovered, from the list beside the canvas. */
   pointedId: string | null,
   onSelect: (id: string | null) => void,
+  /** Makes the links clickable: told the id of the link clicked, or `null` to let go of it. */
+  onSelectLink?: (id: string | null) => void,
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
@@ -213,8 +218,10 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   names,
   levels,
   selectedId,
+  selectedLinkId: givenSelectedLinkId,
   pointedId,
   onSelect,
+  onSelectLink,
   fitSignal,
   arrangement,
   isFullScreen,
@@ -230,6 +237,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   status,
 }) => {
   const requirementEnds = givenRequirementEnds ?? [];
+  const selectedLinkId = givenSelectedLinkId ?? null;
   const inward = givenInward === true;
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -384,7 +392,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const ink = linkInk(
       { width: link.toRequirement === true ? 1.4 : style.width, alpha: style.alpha * (dimmed ? fadedAlpha() : 1) * (target?.isContext === true ? CONTEXT_ALPHA : 1) },
       globalScale * widthScale,
-      { emphasised: lit !== null && !dimmed, pointed },
+      { emphasised: (lit !== null && !dimmed) || link.id === selectedLinkId, pointed },
     );
     const headLength = (ink.arrow?.length ?? 0) * widthScale;
     ctx.save();
@@ -725,6 +733,15 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   const nameOf = (id: string): string => nodesById.get(id)?.name ?? names.get(id) ?? '';
+  const linkSentence = (link: BlastRadiusLink): string => {
+    const provider = nameOf(link.source);
+    const dependent = nameOf(link.target);
+    if (link.toRequirement === true) {
+      return t`${provider} puts ${dependent} at stake`;
+    }
+    const strength = link.strength === null ? t`direct support` : getLinkStrengthLabel(link.strength);
+    return t`${provider} supports ${dependent} (${strength})`;
+  };
   const loopSentence = (loopPath: ReadonlyArray<string>): string => {
     if (isRequirementCentre) {
       const needed = nameOf(loopNeeded(loopPath, new Set()).neededId);
@@ -824,19 +841,22 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       fitBox={fitBox}
       overviewBox={overviewBox}
       holdsFrame
+      rightInset={selectedLinkId === null ? 0 : detailsPanelInset}
       paintNode={paintNode}
       paintLink={paintLink}
       paintUnderlay={paintUnderlay}
       paintOverlay={paintNames}
       linkLabel={linkLabel}
       onNodeClick={(node) => onSelect(node === undefined || node.id === selectedId ? null : node.id)}
+      isSelectableLink={onSelectLink === undefined ? undefined : () => true}
+      onLinkClick={onSelectLink === undefined ? undefined : (link) => onSelectLink(link.id === selectedLinkId ? null : link.id)}
       nodeCard={nodeCard}
       nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.requirement === undefined ? CORNER : null })}
       nodeName={(node) => node.name}
       nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
       followedNodeId={selectedId}
       selection={{
-        current: selectedId === null ? null : { kind: 'node', id: selectedId },
+        current: selectedLinkId !== null ? { kind: 'link', id: selectedLinkId } : (selectedId === null ? null : { kind: 'node', id: selectedId }),
         labels: assetGraphSelectionLabels(),
         actions: selectionActions,
         nodeType: ({ hit, requirement }) => {
@@ -861,13 +881,24 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       toolbar={toolbar}
       status={status}
       onFocusBlastRadius={onFocusBlastRadius}
-      accessibleItems={hits.map((hit) => (
-        <li key={hit.assetId}>
-          <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)} {...columnGraphNodeItem(hit.assetId)}>
-            {tooltipOf({ ...(nodesById.get(hit.assetId) ?? nodes[0]) })}
-          </button>
-        </li>
-      ))}
+      accessibleItems={(
+        <>
+          {hits.map((hit) => (
+            <li key={hit.assetId}>
+              <button type="button" aria-pressed={selectedId === hit.assetId} onClick={() => onSelect(hit.assetId)} {...columnGraphNodeItem(hit.assetId)}>
+                {tooltipOf({ ...(nodesById.get(hit.assetId) ?? nodes[0]) })}
+              </button>
+            </li>
+          ))}
+          {onSelectLink !== undefined && links.map((link) => (
+            <li key={link.id}>
+              <button type="button" aria-pressed={selectedLinkId === link.id} onClick={() => onSelectLink(link.id === selectedLinkId ? null : link.id)} {...columnGraphLinkItem(link.id)}>
+                {linkSentence(link)}
+              </button>
+            </li>
+          ))}
+        </>
+      )}
     />
   );
 };
