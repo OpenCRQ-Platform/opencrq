@@ -651,6 +651,9 @@ msgstr "{count, plural, one {# scénario} other {# scénarios}}"
 msgid "{count, plural, one {# secondary impact} other {# secondary impacts}}"
 msgstr "{count, plural, one {# impact secondaire} other {# impacts secondaires}}"
 
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr "{count, plural, one {# sélectionné} other {# sélectionnés}}"
+
 msgid "{count, plural, one {# service account} other {# service accounts}}"
 msgstr "{count, plural, one {# compte de service} other {# comptes de service}}"
 
@@ -1124,6 +1127,9 @@ msgstr "{matchingCount, plural, one {Niveau de ressources du # groupe correspond
 
 msgid "{measured, plural, one {Measured: # asset} other {Measured: # assets}}"
 msgstr "{measured, plural, one {Mesuré : # actif} other {Mesuré : # actifs}}"
+
+msgid "{menuLinkFrom} to {menuLinkTo}"
+msgstr "{menuLinkFrom} vers {menuLinkTo}"
 
 msgid "{mergedCount, plural, one {{mergedNames}, merged into it, is deleted too.} other {{mergedNames}, merged into it, are deleted too.}}"
 msgstr "{mergedCount, plural, one {{mergedNames}, fusionné dans ce tag, est supprimé aussi.} other {{mergedNames}, fusionnés dans ce tag, sont supprimés aussi.}}"
@@ -5776,6 +5782,9 @@ msgstr "Fenêtre temporelle de l'efficacité"
 msgid "efficacy"
 msgstr "efficacité"
 
+msgid "Element shown in the panel"
+msgstr "Élément affiché dans le panneau"
+
 msgid "Email"
 msgstr "E-mail"
 
@@ -10085,6 +10094,9 @@ msgstr "Ouverts depuis plus de {days} jours"
 
 msgid "Open in {name}"
 msgstr "Ouvrir dans {name}"
+
+msgid "Open in a new tab"
+msgstr "Ouvrir dans un nouvel onglet"
 
 msgid "Open in ATT&CK"
 msgstr "Ouvrir dans ATT&CK"

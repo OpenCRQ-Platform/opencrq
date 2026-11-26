@@ -370,6 +370,12 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
    * graph lets go of its selection once one has run.
    */
   actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  /**
+   * Called with the nodes picked, in the order they were picked, whenever they change. With it a wider
+   * selection no longer asks the caller to let go of `current`: the caller shows the details of one of
+   * the picked nodes, which it names in `current`, and the selection stays as it is.
+   */
+  onPick?: (nodeIds: ReadonlyArray<string>) => void,
 }
 
 /** Screen pixels between the node a drawn link would end on and the ring announcing it. */
@@ -1108,13 +1114,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   if (!sameElement(mirrored, callerSelection)) {
     setMirrored(callerSelection);
     if (callerSelection !== null) {
-      setPicked(selectionOf(callerSelection));
+      const previewed = selection?.onPick !== undefined && callerSelection.kind === 'node' && picked.nodeIds.has(callerSelection.id);
+      if (!previewed) {
+        setPicked(selectionOf(callerSelection));
+      }
     } else if (mirrored !== null && isOnly(picked, mirrored)) {
       setPicked(EMPTY_SELECTION);
     }
   }
   const drawnPicked = keptIn(picked, new Set(nodes.map((node) => node.id)), new Set(links.map((link) => link.id)));
   const isPickable = (node: N): boolean => selection?.isSelectable?.(node) ?? true;
+  const pickedNodeIds = [...drawnPicked.nodeIds];
+  const pickedSignature = pickedNodeIds.join('\n');
+  const onPickRef = useRef(selection?.onPick);
+  useEffect(() => {
+    onPickRef.current = selection?.onPick;
+  });
+  useEffect(() => {
+    onPickRef.current?.(pickedSignature === '' ? [] : pickedSignature.split('\n'));
+  }, [pickedSignature]);
   /** The element of the accessible list the keyboard is on, which the canvas marks while the list has the focus. */
   const [cursor, setCursor] = useState<SelectedElement | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -2553,7 +2571,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** A selection the caller's own does not cover any more asks it to let go of its one. */
   const pick = (next: GraphSelection): void => {
     setPicked(next);
-    if (callerSelection !== null && !isOnly(next, callerSelection)) {
+    if (callerSelection !== null && !isOnly(next, callerSelection) && selection?.onPick === undefined) {
       onNodeClick(undefined);
     }
   };

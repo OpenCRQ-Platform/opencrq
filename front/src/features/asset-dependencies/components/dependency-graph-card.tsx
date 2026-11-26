@@ -12,6 +12,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ColumnGraphArrangement, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
 import type { NodeTypeKey } from '../dependency-graph-legend-utils';
@@ -49,6 +50,7 @@ import { useAssetPages } from '../hooks/use-asset-pages';
 import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
 import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
@@ -176,7 +178,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
 }) => {
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
-  const [selection, setSelection] = useState<DependencyGraphSelection | null>(null);
+  const [ownSelection, setSelection] = useState<DependencyGraphSelection | null>(null);
+  const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
+  const [dismissedPick, setDismissedPick] = useState('');
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [editedLink, setEditedLink] = useState<EditedSupportToPrimaryLink | null>(null);
@@ -241,8 +245,20 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     };
   }, [isLoaded, isFullScreen]);
 
+  const pickKey = pickedIds.join('\n');
+  const previewId = pickedIds.length > 1 && dismissedPick === pickKey
+    ? null
+    : previewedNodeId(pickedIds, ownSelection?.kind === 'node' ? ownSelection.id : null);
+  const selection: DependencyGraphSelection | null = pickedIds.length > 1 ? (previewId === null ? null : { kind: 'node', id: previewId }) : ownSelection;
   const selectedId = selection?.kind === 'node' ? selection.id : null;
   const selectedNode = model?.nodes.find((node) => node.id === selectedId) ?? null;
+  const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
+    ? {
+      options: pickedIds.map((id) => ({ id, label: model?.nodes.find((node) => node.id === id)?.label ?? '' })),
+      value: previewId,
+      onChange: (id) => setSelection({ kind: 'node', id }),
+    }
+    : undefined;
   const edges = model === null ? [] : drawnEdges(model);
   const selectedEdge = selection?.kind === 'edge' ? edges.find((edge) => edge.id === selection.id) : undefined;
   const exposedAssetCount = model?.links.filter((link) => link.kind === 'internet_exposure').length ?? 0;
@@ -501,6 +517,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           model={drawn ?? model}
           selection={selection}
           onSelect={setSelection}
+          onPick={setPickedIds}
           onExpand={() => expansion.deepen(Math.min(depth + 1, DEPENDENCY_GRAPH_MAX_DEPTH))}
           onExpandGroup={expandGroupAt}
           hiddenCounts={expansion.hiddenCounts}
@@ -559,9 +576,13 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             edges={edges}
             onSelectEdge={selectEdge}
             onEditLink={editLink}
-            onClose={() => setSelection(null)}
+            onClose={() => {
+              setSelection(null);
+              setDismissedPick(pickKey);
+            }}
             impactExplanation={impactExplanations?.asset}
             grammar={grammar}
+            preview={preview}
           />
         )}
         {selectedEdge !== undefined && (

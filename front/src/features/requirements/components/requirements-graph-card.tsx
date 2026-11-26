@@ -10,6 +10,7 @@ import type { ColumnGraphNodeAction } from '../../../components/shared/column-gr
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { GraphRequirement, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
@@ -17,9 +18,10 @@ import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
+import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
-import { BROKEN_INK_PROPERTY, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
+import { BROKEN_INK_PROPERTY, nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -44,7 +46,11 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 }) => {
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ownSelectedId, setSelectedId] = useState<string | null>(null);
+  const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
+  const [dismissedPick, setDismissedPick] = useState('');
+  const pickKey = pickedIds.join('\n');
+  const selectedId = pickedIds.length > 1 && dismissedPick === pickKey ? null : previewedNodeId(pickedIds, ownSelectedId);
   const [brokenFaded, setBrokenFaded] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -124,6 +130,13 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const hidden = new Set(hiddenCriteria);
   const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []));
   const selected = model.nodes.find((node) => node.id === selectedId);
+  const nameOfPicked = (id: string): string => {
+    const node = model.nodes.find((candidate) => candidate.id === id);
+    return node === undefined ? '' : nodeName(node);
+  };
+  const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && selected !== undefined
+    ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: selected.id, onChange: setSelectedId }
+    : undefined;
   const brokenCount = model.nodes.filter(isBroken).length;
   const fadedIds = brokenFaded ? brokenFadedIds(model) : undefined;
 
@@ -186,6 +199,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           model={model}
           selectedId={selected === undefined ? null : selected.id}
           onSelect={setSelectedId}
+          onPick={setPickedIds}
           fitSignal={fitSignal}
           arrangement={arrangement}
           isFullScreen={isFullScreen}
@@ -207,7 +221,11 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             primaryAssets={assets ?? []}
             organizationId={organizationId}
             onSelectPrimaryAsset={(primaryAssetId) => setSelectedId(assetNodeId(primaryAssetId))}
-            onClose={() => setSelectedId(null)}
+            preview={preview}
+            onClose={() => {
+              setSelectedId(null);
+              setDismissedPick(pickKey);
+            }}
           />
         )}
       </div>

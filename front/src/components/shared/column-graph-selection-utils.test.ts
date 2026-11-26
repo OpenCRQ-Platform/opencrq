@@ -9,6 +9,7 @@ import {
   pinWhereTheyStand,
   pointInPolygon,
   pointInRectangle,
+  previewedNodeId,
   rectangleOf,
   selectionOf,
   toggleInSelection,
@@ -48,6 +49,20 @@ describe('toggleInSelection', () => {
     const selection = toggleInSelection(selectionOf({ kind: 'node', id: 'a' }), { kind: 'link', id: 'a' });
     expect([...selection.nodeIds]).toEqual(['a']);
     expect([...selection.linkIds]).toEqual(['a']);
+  });
+});
+
+describe('previewedNodeId', () => {
+  it('keeps the node the caller holds while fewer than two are picked', () => {
+    expect(previewedNodeId([], 'a')).toBe('a');
+    expect(previewedNodeId(['b'], null)).toBeNull();
+    expect(previewedNodeId(['b'], 'a')).toBe('a');
+  });
+
+  it('shows the first picked node by default and the node the caller holds while it is picked', () => {
+    expect(previewedNodeId(['b', 'c'], null)).toBe('b');
+    expect(previewedNodeId(['b', 'c'], 'a')).toBe('b');
+    expect(previewedNodeId(['b', 'c'], 'c')).toBe('c');
   });
 });
 

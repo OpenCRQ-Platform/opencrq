@@ -1565,6 +1565,21 @@ describe('ColumnGraph focus', () => {
     expect(distanceOf('left')).toBeCloseTo(focusSpacing([22]).ringGap);
   });
 
+  it('reports the picked nodes in order and keeps the previewed one of the caller', () => {
+    const onPick = vi.fn();
+    const onNodeClick = vi.fn();
+    const withPick = cloneElement(focusGraph(), {
+      onNodeClick,
+      selection: { current: { kind: 'node', id: 'left' }, labels: LABELS, onPick },
+    });
+    render(withPick);
+
+    pick('right');
+
+    expect(onPick).toHaveBeenLastCalledWith(['left', 'right']);
+    expect(onNodeClick).not.toHaveBeenCalledWith(undefined);
+  });
+
   describe('context menu sections', () => {
     const openMenuOn = (id: string): void => {
       const canvas = canvasOf().appendChild(document.createElement('canvas'));

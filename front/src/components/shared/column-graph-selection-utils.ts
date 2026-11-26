@@ -166,3 +166,14 @@ export const writeHiddenIds = (key: string | undefined, ids: ReadonlySet<string>
     // A private window may refuse storage: the hidden nodes then last as long as the page.
   }
 };
+
+/**
+ * The node a details panel shows over `pickedIds`: with several picked, `currentId` when it is one of
+ * them and else the first; with fewer, the caller's own `currentId`.
+ */
+export const previewedNodeId = (pickedIds: ReadonlyArray<string>, currentId: string | null): string | null => {
+  if (pickedIds.length < 2) {
+    return currentId;
+  }
+  return currentId !== null && pickedIds.includes(currentId) ? currentId : pickedIds[0];
+};

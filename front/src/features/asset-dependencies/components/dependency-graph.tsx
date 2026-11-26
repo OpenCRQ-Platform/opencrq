@@ -144,6 +144,8 @@ interface DependencyGraphProps {
   model: DependencyGraphModel,
   selection: DependencyGraphSelection | null,
   onSelect: (selection: DependencyGraphSelection | null) => void,
+  /** Called with the nodes picked, in the order picked, whenever they change. */
+  onPick?: (nodeIds: ReadonlyArray<string>) => void,
   /** What an aggregate node's expand link does: the assets behind it only exist one depth further. */
   onExpand: () => void,
   /** Draws the assets a group node stands for in its place. */
@@ -435,6 +437,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   model,
   selection,
   onSelect,
+  onPick,
   onExpand,
   onExpandGroup,
   canExpand,
@@ -1038,6 +1041,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
         labels: assetGraphSelectionLabels(),
         isSelectable: (node) => node.kind !== 'group' && node.kind !== 'aggregate',
         actions: selectionActions,
+        onPick,
         readings,
         nodeType: (node) => {
           const label = nodeTypeLabel(node);

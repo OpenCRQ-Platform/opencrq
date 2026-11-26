@@ -11,12 +11,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode } from '../primary-asset-graph-utils';
 import type { FailingOption } from '../blast-scenario-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
 import type { ColumnGraphToolbarSlots, ColumnGraphViews, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
+import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -141,10 +143,21 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     focusRequirementId === undefined ? 'primary-assets' : 'requirement-primary-assets',
     focusRequirementId ?? organizationId,
   );
-  const [selection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(graphKey) ?? null);
+  const [ownSelection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(graphKey) ?? null);
   const setSelection = (next: DependencyGraphSelection | null): void => {
     keptSelections.set(graphKey, next);
     setSelectionState(next);
+  };
+  const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
+  const [dismissedPick, setDismissedPick] = useState('');
+  const pickKey = pickedIds.join('\n');
+  const previewId = pickedIds.length > 1 && dismissedPick === pickKey
+    ? null
+    : previewedNodeId(pickedIds, ownSelection?.kind === 'node' ? ownSelection.id : null);
+  const selection: DependencyGraphSelection | null = pickedIds.length > 1 ? (previewId === null ? null : { kind: 'node', id: previewId }) : ownSelection;
+  const closePanel = (): void => {
+    setSelection(null);
+    setDismissedPick(pickKey);
   };
   const [fadedCategories, setFadedCategories] = useState<ReadonlySet<PrimaryNodeCategory>>(new Set());
   const [fitSignal, setFitSignal] = useState(0);
@@ -264,6 +277,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     : undefined;
   const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
+  const nameOfPicked = (id: string): string => model.nodes.find((node) => node.id === id)?.asset.name
+    ?? model.requirements.find((node) => node.id === id)?.requirement.name ?? '';
+  const preview: SelectionPreviewProps | undefined = pickedIds.length > 1 && previewId !== null
+    ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: previewId, onChange: selectNode }
+    : undefined;
 
   const navigate = useNavigate();
   const { tenantId } = useTenant();
@@ -470,6 +488,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           model={drawnModel}
           fadedIds={fadedIds}
           selection={selection}
+          onPick={setPickedIds}
           onSelect={(next) => {
             if (layout === 'blast' && next?.kind === 'node' && model.nodes.some((node) => node.id === next.id)) {
               scenario.show([next.id]);
@@ -516,8 +535,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             assetNames={new Map((assets ?? []).map((asset) => [asset.id, asset.name]))}
             organizationId={organizationId}
             requirementsAtStake={requirementsLayer ? requirementsAtStake(model, selectedNode.id) : undefined}
+            preview={preview}
             onSelectNode={selectNode}
-            onClose={() => setSelection(null)}
+            onClose={closePanel}
           />
         )}
         {selectedEdge !== undefined && (
@@ -536,7 +556,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             primaryAssets={assets ?? []}
             organizationId={organizationId}
             onSelectPrimaryAsset={selectNode}
-            onClose={() => setSelection(null)}
+            preview={preview}
+            onClose={closePanel}
           />
         )}
         {selectedRequirementLink !== undefined && (

@@ -651,6 +651,9 @@ msgstr "{count, plural, one {# scenario} other {# scenarios}}"
 msgid "{count, plural, one {# secondary impact} other {# secondary impacts}}"
 msgstr "{count, plural, one {# secondary impact} other {# secondary impacts}}"
 
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr "{count, plural, one {# selected} other {# selected}}"
+
 msgid "{count, plural, one {# service account} other {# service accounts}}"
 msgstr "{count, plural, one {# service account} other {# service accounts}}"
 
@@ -1124,6 +1127,9 @@ msgstr "{matchingCount, plural, one {Resource level of the # matching set} other
 
 msgid "{measured, plural, one {Measured: # asset} other {Measured: # assets}}"
 msgstr "{measured, plural, one {Measured: # asset} other {Measured: # assets}}"
+
+msgid "{menuLinkFrom} to {menuLinkTo}"
+msgstr "{menuLinkFrom} to {menuLinkTo}"
 
 msgid "{mergedCount, plural, one {{mergedNames}, merged into it, is deleted too.} other {{mergedNames}, merged into it, are deleted too.}}"
 msgstr "{mergedCount, plural, one {{mergedNames}, merged into it, is deleted too.} other {{mergedNames}, merged into it, are deleted too.}}"
@@ -5776,6 +5782,9 @@ msgstr "Effectiveness time window"
 msgid "efficacy"
 msgstr "efficacy"
 
+msgid "Element shown in the panel"
+msgstr "Element shown in the panel"
+
 msgid "Email"
 msgstr "Email"
 
@@ -10085,6 +10094,9 @@ msgstr "Open for more than {days} days"
 
 msgid "Open in {name}"
 msgstr "Open in {name}"
+
+msgid "Open in a new tab"
+msgstr "Open in a new tab"
 
 msgid "Open in ATT&CK"
 msgstr "Open in ATT&CK"

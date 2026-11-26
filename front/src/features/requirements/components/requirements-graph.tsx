@@ -155,6 +155,8 @@ interface RequirementsGraphProps {
   model: RequirementsGraphModel,
   selectedId: string | null,
   onSelect: (nodeId: string | null) => void,
+  /** Called with the nodes picked, in the order picked, whenever they change. */
+  onPick?: (nodeIds: ReadonlyArray<string>) => void,
   fitSignal: number,
   /** Where the reader's team pinned the nodes, kept between visits. */
   arrangement?: ColumnGraphArrangement,
@@ -172,6 +174,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   model,
   selectedId,
   onSelect,
+  onPick,
   fitSignal,
   arrangement,
   isFullScreen,
@@ -418,6 +421,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       selection={{
         current: selectedId === null ? null : { kind: 'node', id: selectedId },
         labels: elementGraphSelectionLabels(),
+        onPick,
         nodeType: (node) => {
           if (node.kind === 'requirement') {
             return { id: 'requirement', label: t`Requirement` };

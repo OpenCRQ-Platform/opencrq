@@ -4,6 +4,7 @@ import { postureBandForScore, postureSeverityBand, resolveSeverityBand, wholePer
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { ExternalLink, Eye } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type {
@@ -15,6 +16,7 @@ import type {
   GraphGrammar,
   PrimaryNeighbour,
 } from '../dependency-graph-utils';
+import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import {
   criticalityRingProperty,
   drawnEdgeBetween,
@@ -46,6 +48,7 @@ import { usePrimaryAssetScope } from '../hooks/use-primary-asset-scope';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { SelectionPreview } from '../../../components/shared/selection-preview';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 import { CriticalityBandPill } from './criticality-band-pill';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
@@ -69,6 +72,8 @@ interface DependencyGraphPanelProps {
   onClose: () => void,
   impactExplanation?: (assetId: string) => ReactNode,
   grammar?: GraphGrammar,
+  /** Over several selected nodes, which one this panel shows. */
+  preview?: SelectionPreviewProps,
 }
 
 const formatObservation = (value: string | null): string => (value === null ? EMPTY_VALUE : formatDate(value));
@@ -371,6 +376,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
   onClose,
   impactExplanation,
   grammar,
+  preview,
 }) => {
   const { tenantId } = useTenant();
   const primaryScope = usePrimaryAssetScope(node.kind === 'primary' && opensItsPage ? node.id : undefined);
@@ -393,8 +399,9 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
     <aside
       {...columnGraphPanel}
       aria-label={t`Selected asset`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem-48px)] w-[400px] max-w-[calc(100%-2rem)] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
     >
+      {preview !== undefined && <SelectionPreview {...preview} />}
       <div className="flex items-start gap-2.5 p-3.5">
         <DependencyGraphNodeBadge node={node} size="md" />
         <span className="min-w-0 flex-1">
@@ -437,8 +444,8 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
             </div>
           )}
           {opensItsPage && primaryScope !== undefined && (
-            <div className="px-3.5 pb-3.5 pt-1">
-              <Button asChild priority="primary" className="w-full">
+            <div className="flex items-center gap-2 px-3.5 pb-3.5 pt-1">
+              <Button asChild priority="primary" className="min-w-0 flex-1">
                 <Link
                   to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
                   params={{ tenantId, organizationId: primaryScope, primaryAssetId: node.id }}
@@ -447,6 +454,14 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
+              <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
+                <Link
+                  to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
+                  params={{ tenantId, organizationId: primaryScope, primaryAssetId: node.id }}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              </IconButton>
             </div>
           )}
         </>
@@ -547,8 +562,8 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
           )}
 
           {opensItsPage && (
-            <div className="px-3.5 pb-3.5 pt-1">
-              <Button asChild priority="primary" className="w-full">
+            <div className="flex items-center gap-2 px-3.5 pb-3.5 pt-1">
+              <Button asChild priority="primary" className="min-w-0 flex-1">
                 <Link
                   to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
                   params={{ tenantId, supportingAssetId: asset.id }}
@@ -557,6 +572,14 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
+              <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
+                <Link
+                  to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
+                  params={{ tenantId, supportingAssetId: asset.id }}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              </IconButton>
             </div>
           )}
         </>

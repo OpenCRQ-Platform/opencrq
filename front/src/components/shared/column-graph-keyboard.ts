@@ -92,6 +92,7 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
 
 /** The shortcut as `aria-keyshortcuts` writes it: its keys joined by `+`, the Escape key and the modifiers by their DOM names. */
 export const shortcutAria = (shortcut: GraphShortcut, isMac = IS_MAC): string => {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- aria-keyshortcuts key names, not copy
   const names: Record<string, string> = { [t`Esc`]: 'Escape', [t`Shift`]: 'Shift', [t`Ctrl`]: 'Control', '⌘': 'Meta' };
   return shortcutKeys(shortcut, isMac).map((key) => names[key] ?? key).join('+');
 };
