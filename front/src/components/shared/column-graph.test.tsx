@@ -968,7 +968,7 @@ describe('ColumnGraph arrangement', () => {
 
     expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
     expect(graph.drawn.nodes.find((node) => node.id === 'middle')?.fx).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
   });
 
   it('saves the dropped node once the reader pauses, keeping a saved node the drawing leaves out', () => {
@@ -1019,7 +1019,7 @@ describe('ColumnGraph arrangement', () => {
       expect(arrangement.onSave).not.toHaveBeenCalled();
       expect(arrangement.onReset).not.toHaveBeenCalled();
       expect(screen.queryByRole('button', { name: 'Reset for everyone' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
     } finally {
       vi.useRealTimers();
     }
@@ -1029,23 +1029,23 @@ describe('ColumnGraph arrangement', () => {
     const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
     render(graphWith(arrangement));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }));
 
     expect(arrangement.onReset).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Reset for everyone' }));
     expect(arrangement.onReset).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Reset the arrangement' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('keeps the saved arrangement when the reader cancels the reset', () => {
     const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
     render(graphWith(arrangement));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(arrangement.onReset).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Reset the arrangement (1 pinned node)' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
   });
 });
 
@@ -1699,7 +1699,7 @@ describe('ColumnGraph focus', () => {
       Object.assign(middle, { x: 10, y: 20 });
       act(() => graph.dragEnd?.(middle));
       expect(middle).toMatchObject({ fx: 10, fy: 20 });
-      expect(screen.queryByRole('button', { name: /Reset the arrangement \(/ })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }).getAttribute('aria-disabled')).toBe('true');
       press('Escape');
       act(() => vi.advanceTimersByTime(1000));
 

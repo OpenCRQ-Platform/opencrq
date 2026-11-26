@@ -2697,6 +2697,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const screenDiscOf = (id: string): ScreenDisc | null => {
     const graph = graphRef.current;
     const node = graphData.nodes.find((candidate) => candidate.id === id);
+  const pinnedCountText = plural(heldCount, { one: '# pinned node', other: '# pinned nodes' });
+
     if (graph === undefined || node === undefined) {
       return null;
     }
@@ -3803,7 +3805,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             ? [{
               id: 'release',
               run: 'release' as const,
-              label: t`Release the pinned nodes`,
+              label: arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement for everyone`,
+              caption: heldCount > 0 && arrangement !== undefined ? pinnedCountText : undefined,
               icon: <PinOff className="size-4" />,
               disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
             }]
@@ -3930,11 +3933,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     },
   ];
   const showFullScreenLabel = isFullScreen ? t`Leave full screen` : t`Show the graph full screen`;
-  const releaseLabel = heldCount > 0
-    ? (arrangement === undefined
-      ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' })
-      : plural(heldCount, { one: 'Reset the arrangement (# pinned node)', other: 'Reset the arrangement (# pinned nodes)' }))
-    : (arrangement === undefined ? t`Release the pinned nodes` : t`Reset the arrangement`);
+  const releaseLabel = arrangement === undefined
+    ? (heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`)
+    : t`Reset the arrangement for everyone`;
+  const releaseNote = heldCount > 0 && arrangement !== undefined ? pinnedCountText : undefined;
   const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const toolbarActions: Array<ToolbarAction> = [
@@ -4108,6 +4110,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           group: 'selection' as const,
           priority: 73,
           label: t`Hide the selection`,
+        note: releaseNote,
+        caption: releaseNote,
           shortcut: 'hide' as const,
           icon: <EyeOff className="size-4" aria-hidden />,
           disabledReason: drawnPicked.nodeIds.size > 0 ? undefined : t`Select a node first`,
