@@ -73,12 +73,12 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
         }];
       }
       case 'party': {
-        const partyId = node.party.id;
+        const interestedPartyId = node.party.id;
         return [{
           id: 'open',
-          label: t`Show the requirements owed to it`,
+          label: t`Open the interested party`,
           icon: <ArrowUpRight className="size-4" />,
-          onSelect: () => void navigate({ to: '/$tenantId/{-$organizationId}/requirements', params: { tenantId, organizationId }, search: { party: partyId } }),
+          onSelect: () => void navigate({ to: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId', params: { tenantId, organizationId, interestedPartyId } }),
         }];
       }
       case 'scenario': {

@@ -10628,6 +10628,9 @@ msgstr "Open the control"
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
 
+msgid "Open the interested party"
+msgstr "Open the interested party"
+
 msgid "Open the menu of the element the keyboard is on"
 msgstr "Open the menu of the element the keyboard is on"
 
@@ -13549,9 +13552,6 @@ msgstr "Show the other failing assets"
 
 msgid "Show the primary assets reached through each weakest link"
 msgstr "Show the primary assets reached through each weakest link"
-
-msgid "Show the requirements owed to it"
-msgstr "Show the requirements owed to it"
 
 msgid "Show what falls if it fails (blast radius)"
 msgstr "Show what falls if it fails (blast radius)"
