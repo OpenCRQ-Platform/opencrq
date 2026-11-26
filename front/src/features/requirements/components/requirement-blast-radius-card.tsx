@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit } from '../../asset-dependencies/blast-radius-utils';
 import type { BlastRadiusNode, DrawnSource } from '../../asset-dependencies/components/blast-radius-graph';
-import { MAX_LABEL_WIDTH, NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-graph-paint';
+import { NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-graph-paint';
 import { radialSpacing } from '../../../components/shared/radial-layout-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
@@ -34,7 +34,7 @@ const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
 /** What the card keeps under the area measured: the toolbar's row and the gap of its border. */
 const TOOLBAR_ROOM = 44;
-const SPACING = radialSpacing(NODE_RADIUS, MAX_LABEL_WIDTH);
+const SPACING = radialSpacing(NODE_RADIUS);
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 

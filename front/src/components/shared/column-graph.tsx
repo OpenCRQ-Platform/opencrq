@@ -153,8 +153,6 @@ const SETTLED_QUIET_FRAMES = 8;
 const SETTLE_FRAMES = 420;
 /** A short chain would otherwise be fitted to fill the card, blowing every glyph up. */
 const MAX_FIT_ZOOM = 1.2;
-/** The rings of a centred view spread with the nodes and their names: far past the screen at the usual floor. */
-const FOCUS_MIN_ZOOM = 0.02;
 const ZOOM_STEP = 1.4;
 const WHEEL_ZOOM_STEP = 1.2;
 const ZOOM_MS = 220;
@@ -925,7 +923,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const hiddenSuffix = hiddenCount === 0 ? '' : `|hidden:${[...hiddenIds].sort().join()}`;
   const signature = givenSignature + hiddenSuffix;
   const shapeSignature = givenShapeSignature === undefined ? undefined : givenShapeSignature + hiddenSuffix;
-  const usualLowestZoom = minZoom ?? MIN_ZOOM;
+  const lowestZoom = minZoom ?? MIN_ZOOM;
   /** Read at each render, so a change of the system setting applies from the next one. */
   const reducedMotion = prefersReducedMotion();
   const zoomMs = reducedMotion ? 0 : ZOOM_MS;
@@ -1209,7 +1207,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const [focus, setFocus] = useState<FocusState | null>(null);
   const focused = focus !== null && focus.data === graphData && focus.layoutName === layout && focus.inColumns === inColumns ? focus : null;
-  const lowestZoom = focused === null ? usualLowestZoom : Math.min(usualLowestZoom, FOCUS_MIN_ZOOM);
   /** The drawing as it was before the focus, which leaving it puts back exactly. */
   const focusMemoryRef = useRef<FocusMemory | null>(null);
   const focusMoveRef = useRef<{ frame: number, finish: () => void } | null>(null);

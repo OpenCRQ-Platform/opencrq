@@ -164,23 +164,20 @@ describe('layOutAroundCentres', () => {
 });
 
 describe('radialSpacing', () => {
-  it('scales the rings and the arc with the node as the reference graphs do', () => {
-    const small = radialSpacing(6.5, 0);
-    const large = radialSpacing(22, 0);
+  const NODE = 22;
+  const spacing = radialSpacing(NODE);
 
-    expect(small).toMatchObject({ ringGap: 80, minArc: 48 });
-    expect(large.ringGap).toBeGreaterThan(small.ringGap * 3);
-    expect(large.maxRingGap).toBe(large.ringGap * 2);
+  it('gives a node 2.5 diameters of arc and rings about 4.5 radii apart', () => {
+    expect(spacing).toMatchObject({ ringGap: 99, minArc: 110 });
+    expect(spacing.maxRingGap).toBe(spacing.ringGap * 2);
   });
 
-  it('never lets the arc fall below the width of a name', () => {
-    expect(radialSpacing(22, 150).minArc).toBeGreaterThanOrEqual(150);
-    expect(radialSpacing(6.5, 150).minArc).toBeGreaterThanOrEqual(150);
+  it('scales with the node', () => {
+    expect(radialSpacing(44).minArc).toBe(spacing.minArc * 2);
   });
 
-  it('keeps neighbours of a ring a name apart', () => {
-    const spacing = radialSpacing(22, 150);
-    const ids = Array.from({ length: 12 }, (_, index) => `n${index}`);
+  it('keeps the nodes of a ring from overlapping, for one centre and thirty nodes', () => {
+    const ids = Array.from({ length: 30 }, (_, index) => `n${index}`);
     const { placements } = layOutAroundCentres(['c', ...ids], ids.map((id) => link('c', id)), ['c'], spacing);
     const ring = ids.map((id) => placements.get(id)).filter((placement) => placement !== undefined);
     const chords = ring.map((placement, index) => {
@@ -188,18 +185,20 @@ describe('radialSpacing', () => {
       return Math.hypot(placement.x - next.x, placement.y - next.y);
     });
 
-    expect(Math.min(...chords)).toBeGreaterThanOrEqual(spacing.minArc * 0.95);
+    expect(Math.min(...chords)).toBeGreaterThanOrEqual(NODE * 2 * 1.5);
   });
 
-  it('spreads five centres and their neighbours over a wide area', () => {
-    const spacing = radialSpacing(22, 150);
-    const centres = ['c1', 'c2', 'c3', 'c4', 'c5'];
-    const others = Array.from({ length: 27 }, (_, index) => `o${index}`);
-    const links = others.map((id, index) => link(centres[index % centres.length], id));
+  it('fits six centres and sixty nodes within a few thousand units', () => {
+    const centres = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
+    const others = Array.from({ length: 60 }, (_, index) => `o${index}`);
+    const links = others.map((id, index) => link(index < 20 ? centres[index % centres.length] : others[index - 20], id));
     const boxes = new Map(centres.map((id) => [id, { halfWidth: 75, above: 26, below: 70 }]));
     const { placements } = layOutAroundCentres([...centres, ...others], links, centres, { ...spacing, boxes });
-    const xs = [...placements.values()].map((placement) => placement.x);
+    const points = [...placements.values()];
+    const extent = (axis: 'x' | 'y'): number => Math.max(...points.map((point) => point[axis])) - Math.min(...points.map((point) => point[axis]));
 
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(spacing.ringGap * 2);
+    expect(placements.size).toBe(66);
+    expect(extent('x')).toBeLessThan(3000);
+    expect(extent('y')).toBeLessThan(3000);
   });
 });

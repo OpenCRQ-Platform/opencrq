@@ -28,11 +28,10 @@ export interface SourceBox {
 
 const SOURCE_MARGIN = 16;
 
-/** The rings of OpenCTI's graphs, drawn for nodes of this radius: 80 apart, and 48 between neighbours along a ring. */
-const REFERENCE_NODE_RADIUS = 6.5;
-const REFERENCE_RING_GAP = 80;
-const REFERENCE_ARC = 48;
-/** Graph units kept between two names side by side on a ring. */
+/** Names are culled where they overlap, so the room a node takes follows its size, not its name's width. */
+const RING_GAP_RADII = 4.5;
+const ARC_DIAMETERS = 2.5;
+/** Graph units kept between two names side by side on a ring of centres. */
 const NAME_MARGIN = 16;
 
 export interface RadialSpacing {
@@ -41,16 +40,12 @@ export interface RadialSpacing {
   maxRingGap: number,
 }
 
-/**
- * The spacing of the rings for nodes of `nodeRadius` whose names run up to `labelWidth` wide: the
- * rings and the arc between neighbours scale with the node as OpenCTI's do, and the arc never falls
- * below a name's width, since two neighbours at the top or bottom of a ring sit side by side.
- */
-export const radialSpacing = (nodeRadius: number, labelWidth: number): RadialSpacing => {
-  const ringGap = Math.round((nodeRadius * REFERENCE_RING_GAP) / REFERENCE_NODE_RADIUS);
+/** The spacing of the rings for nodes of `nodeRadius`: 4.5 radii between rings, 2.5 diameters of arc per node. */
+export const radialSpacing = (nodeRadius: number): RadialSpacing => {
+  const ringGap = Math.round(nodeRadius * RING_GAP_RADII);
   return {
     ringGap,
-    minArc: Math.max(Math.round((nodeRadius * REFERENCE_ARC) / REFERENCE_NODE_RADIUS), Math.ceil(labelWidth + NAME_MARGIN)),
+    minArc: Math.round(nodeRadius * 2 * ARC_DIAMETERS),
     maxRingGap: ringGap * 2,
   };
 };

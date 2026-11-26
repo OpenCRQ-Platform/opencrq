@@ -1,7 +1,6 @@
 import type { Point } from './column-graph-geometry';
 import type { RadialSpacing } from './radial-layout-utils';
 import { easeInOutCubic, mix } from './column-graph-motion';
-import { MAX_LABEL_WIDTH } from './column-graph-paint';
 import { radialSpacing } from './radial-layout-utils';
 
 /** The fields of a force-graph node that place and pin it. */
@@ -60,8 +59,8 @@ export const glideAlong = (moves: ReadonlyArray<NodeMove>, progress: number): vo
   }
 };
 
-/** The spacing of a focus: the rings follow the widest node drawn and the names written beside it. */
-export const focusSpacing = (reaches: ReadonlyArray<number>): RadialSpacing => radialSpacing(Math.max(0, ...reaches), MAX_LABEL_WIDTH);
+/** The spacing of a focus: the rings follow the widest node drawn. */
+export const focusSpacing = (reaches: ReadonlyArray<number>): RadialSpacing => radialSpacing(Math.max(0, ...reaches));
 
 /** The nodes no link reaches from a centre and the links between them, which a focus draws faded. */
 export const focusFadedIds = (
