@@ -100,17 +100,20 @@ describe('turnedBoxesOverlap', () => {
 });
 
 describe('linkLabelSize and linkLabelsReadable', () => {
-  it('caps the size on screen at 15 pixels', () => {
+  it('keeps the size on screen between 9 and 15 pixels', () => {
     expect(linkLabelSize(1)).toBeCloseTo(9);
-    expect(linkLabelSize(0.2) * 0.2).toBeCloseTo(1.8);
+    expect(linkLabelSize(0.4) * 0.4).toBeCloseTo(9);
+    expect(linkLabelSize(0.2) * 0.2).toBeCloseTo(9);
+    expect(linkLabelSize(2) * 2).toBeCloseTo(15);
     expect(linkLabelSize(10) * 10).toBeCloseTo(15);
   });
 
-  it('shows the label once it is readable, later on a crowded graph', () => {
-    expect(linkLabelsReadable(0.5, 10)).toBe(false);
-    expect(linkLabelsReadable(1, 10)).toBe(true);
-    expect(linkLabelsReadable(1, 600)).toBe(true);
-    expect(linkLabelsReadable(0.9, 600)).toBe(false);
+  it('shows the label down to a very low zoom, less low on a crowded graph', () => {
+    expect(linkLabelsReadable(0.4, 62)).toBe(true);
+    expect(linkLabelsReadable(0.15, 10)).toBe(true);
+    expect(linkLabelsReadable(0.1, 10)).toBe(false);
+    expect(linkLabelsReadable(0.4, 600)).toBe(true);
+    expect(linkLabelsReadable(0.2, 600)).toBe(false);
   });
 });
 

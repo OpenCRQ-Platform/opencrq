@@ -5,9 +5,11 @@ import { curvePoint, trimCurve } from './column-graph-geometry';
 export const LINK_LABEL_SIZE = 9;
 /** The label stops growing past this size on screen, so a zoomed-out view does not blow it up. */
 const LINK_LABEL_MAX_PX = 15;
-/** Below this size on screen, a label is noise rather than a name. */
-const LINK_LABEL_MIN_PX = 7;
-const CROWDED_LINK_LABEL_MIN_PX = 9;
+/** The label stops shrinking under this size on screen, as a node's name does: placement drops what does not fit. */
+const LINK_LABEL_MIN_PX = 9;
+/** Below this zoom the labels of unforced links are left out: crowded together, they name nothing. */
+const LINK_LABELS_MIN_SCALE = 0.15;
+const CROWDED_LINK_LABELS_MIN_SCALE = 0.3;
 const CROWDED_NODE_COUNT = 500;
 const SAMPLES_PER_SEGMENT = 24;
 /** Under this a line has no direction to read: float noise on a curve of no length. */
@@ -45,11 +47,12 @@ export interface PlacedLinkLabel {
   spot: LabelSpot,
 }
 
-export const linkLabelSize = (globalScale: number): number => Math.min(LINK_LABEL_SIZE, LINK_LABEL_MAX_PX / globalScale);
+export const linkLabelSize = (globalScale: number): number =>
+  Math.min(LINK_LABEL_MAX_PX / globalScale, Math.max(LINK_LABEL_SIZE, LINK_LABEL_MIN_PX / globalScale));
 
 /** Whether a label of an unforced link is worth drawing at this zoom. */
 export const linkLabelsReadable = (globalScale: number, nodeCount: number): boolean =>
-  LINK_LABEL_SIZE * globalScale >= (nodeCount > CROWDED_NODE_COUNT ? CROWDED_LINK_LABEL_MIN_PX : LINK_LABEL_MIN_PX);
+  globalScale >= (nodeCount > CROWDED_NODE_COUNT ? CROWDED_LINK_LABELS_MIN_SCALE : LINK_LABELS_MIN_SCALE);
 
 export const uprightAngle = (angle: number): number => {
   if (angle > Math.PI / 2) {
