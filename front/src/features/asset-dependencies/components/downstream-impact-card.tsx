@@ -9,7 +9,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ChainStrength, FlaggedHit } from '../downstream-impact-utils';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { SectionCard, TooltipHint, TooltipHintProvider } from '../../../components';
+import { MultiSelectField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components';
 import { CutText } from '../../../components/ui/cut-text';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -91,6 +91,26 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     ? shown.filter((candidate) => candidate !== strength)
     : CHIP_ORDER.filter((candidate) => candidate === strength || shown.includes(candidate)));
   const notQualifiedCount = allRows.filter((row) => row.strength === NOT_QUALIFIED).length;
+  const strengthOptions = CHIP_ORDER
+    .filter((strength) => strength !== NOT_QUALIFIED || notQualifiedCount > 0)
+    .map((strength) => {
+      const label = strength === NOT_QUALIFIED ? t`Not qualified` : getLinkStrengthLabel(strength);
+      const count = allRows.filter((row) => row.strength === strength).length;
+      return { value: strength, label: t`${label} · ${count}` };
+    });
+  const strengthFilter = (
+    <div className="w-72">
+      <MultiSelectField
+        hideLabel
+        maxVisibleChips={2}
+        label={t`Weakest link`}
+        placeholder={t`Weakest link`}
+        options={strengthOptions}
+        value={[...shown]}
+        onChange={(values) => setShown(CHIP_ORDER.filter((strength) => values.includes(strength)))}
+      />
+    </div>
+  );
   const roleTexts = (row: HitRow): string => formatList((directRoles?.get(row.assetId) ?? []).map(getLinkRoleLabel));
   const atStake = directPrimaryAssetIds === undefined
     ? requirementsAtStake(chain.model, assetId)
@@ -192,7 +212,7 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
           {loops.length > 0 && (
             <DependencyLoops loops={loops} nameOf={nameOf} links={chain.links} directIds={directPrimaryAssetIds} organizationId={organizationId} />
           )}
-          {allRows.length > 0 && (
+          {allRows.length > 0 && bare !== true && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
               <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
@@ -233,6 +253,8 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
                   });
                 }}
                 search={{ placeholder: t`Search primary assets...`, texts: (row) => [row.name, row.trail, roleTexts(row)] }}
+                leftHeaderContent={bare === true ? strengthFilter : undefined}
+                callerFilters={bare === true ? { active: hiddenCount > 0, onClearAll: () => setShown(CHIP_ORDER) } : undefined}
               />
             </TooltipHintProvider>
           )}
