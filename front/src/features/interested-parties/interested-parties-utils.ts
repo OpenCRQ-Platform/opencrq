@@ -1,10 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
 
-export interface InterestedPartyRef {
-  id: string,
-  name: string,
-}
-
 /** The value of the party filter that keeps every row. */
 export const ANY_INTERESTED_PARTY = 'all';
 
