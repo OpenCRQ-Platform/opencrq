@@ -408,21 +408,21 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   };
 
   const paintLoopMark = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, sizeScale: number): void => {
-    const radius = 6 * sizeScale;
+    const radius = 4 * sizeScale;
     const cx = x + half;
     const cy = y - half;
     ctx.beginPath();
-    ctx.arc(cx, cy, radius + 3 * sizeScale, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius + 2 * sizeScale, 0, Math.PI * 2);
     ctx.fillStyle = palette.surface;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, Math.PI * 0.2, Math.PI * 1.75);
-    ctx.lineWidth = 2 * sizeScale;
+    ctx.lineWidth = 1.5 * sizeScale;
     ctx.strokeStyle = palette.loop;
     ctx.stroke();
     ctx.save();
     ctx.translate(cx + radius * Math.cos(Math.PI * 1.75), cy + radius * Math.sin(Math.PI * 1.75));
-    ctx.scale(sizeScale * 0.8, sizeScale * 0.8);
+    ctx.scale(sizeScale * 0.6, sizeScale * 0.6);
     ctx.fillStyle = palette.loop;
     paintArrowHead(ctx, { x: 4, y: 4 }, { x: Math.SQRT1_2, y: Math.SQRT1_2 }, arrowFor(LOOP_MARK_WIDTH));
     ctx.restore();
@@ -726,6 +726,9 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     const partner = nameOf(loopReturn(loopPath, new Set()).partnerId);
     return t`A loop: ${partner} also needs it`;
   };
+  const loopExplanation = isRequirementCentre
+    ? t`These assets and the assets their outage takes down need each other: restoring one needs the other, so their restart has to be planned together.`
+    : t`These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together.`;
   const directLabel = isRequirementCentre ? t`Covered by the requirement` : t`Direct support`;
 
   /** From the failing asset outwards, or towards the centre when the outage travels inwards. */
@@ -791,7 +794,10 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return (
       <GraphNodeCard title={name} subtitle={t`Primary asset`} look={lookOf(node)} facts={facts}>
         {hit.loopPath !== null && (
-          <span>{loopSentence(hit.loopPath)}</span>
+          <>
+            <span>{loopSentence(hit.loopPath)}</span>
+            <span className="text-default-secondary">{loopExplanation}</span>
+          </>
         )}
         {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
         {outagePath(hit)}

@@ -1074,9 +1074,6 @@ msgstr "{loadedDailyLabourCost} USD / day"
 msgid "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
 msgstr "{loopCount, plural, one {Loop: # of these assets depends on an asset its outage takes down, which in turn needs it} other {Loops: # of these assets depend on an asset their outage takes down, which in turn needs them}}"
 
-msgid "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
-msgstr "{loops, plural, one {Loop: # of these assets both depends on a failing asset and is needed by it} other {Loops: # of these assets both depend on a failing asset and are needed by it}}"
-
 #. js-lingui-explicit-id
 msgid "{low} employees or more"
 msgstr "{low} employees or more"
@@ -1367,9 +1364,6 @@ msgstr "{ownThreats, plural, one {Its # threat is removed from this tenant, and 
 #. js-lingui-explicit-id
 msgid "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
 msgstr "{ownThresholdCount, plural, one {including # with its own threshold} other {including # with their own threshold}}"
-
-msgid "{partner} also needs it"
-msgstr "{partner} also needs it"
 
 msgid "{peakPct}% seasonal peak"
 msgstr "{peakPct}% seasonal peak"
