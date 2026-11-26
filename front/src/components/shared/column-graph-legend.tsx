@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { LEGEND_EDGE_OFFSET_PX } from './column-graph-legend-utils';
+import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 
 export interface ColumnGraphLegendRow {
   id: string,
@@ -16,7 +17,7 @@ export interface ColumnGraphLegendRow {
   onToggleFaded?: () => void,
   /** An icon button shown while the pointer or the focus is on the row, and kept once `pressed`. */
   action?: { label: string, icon: ReactNode, pressed?: boolean, onSelect: () => void },
-  toggle?: { checked: boolean, disabled?: boolean, onChange: (checked: boolean) => void },
+  toggle?: { checked: boolean, disabled?: boolean, onChange: (checked: boolean) => void, hint?: string },
 }
 
 export interface ColumnGraphLegendSection {
@@ -39,14 +40,19 @@ const Count: FunctionComponent<{ count?: number }> = ({ count }) => (
 const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
   const { label, swatch, count, faded, onToggleFaded, action, toggle } = row;
   if (toggle !== undefined) {
+    const switchControl = (
+      <Switch
+        label={label}
+        checked={toggle.checked}
+        disabled={!toggle.checked && toggle.disabled === true}
+        onCheckedChange={toggle.onChange}
+      />
+    );
     return (
       <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <Switch
-          label={label}
-          checked={toggle.checked}
-          disabled={!toggle.checked && toggle.disabled === true}
-          onCheckedChange={toggle.onChange}
-        />
+        <TooltipHintProvider>
+          {toggle.hint === undefined ? switchControl : <TooltipHint hint={toggle.hint}><span>{switchControl}</span></TooltipHint>}
+        </TooltipHintProvider>
         <Count count={count} />
       </div>
     );

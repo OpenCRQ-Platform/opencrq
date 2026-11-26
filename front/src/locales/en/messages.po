@@ -3234,6 +3234,9 @@ msgstr "Assets read"
 msgid "Assets removed"
 msgstr "Assets removed"
 
+msgid "Assets shared by several primary assets"
+msgstr "Assets shared by several primary assets"
+
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
@@ -7648,6 +7651,9 @@ msgstr "Justification"
 msgctxt "a supporting asset ... a primary asset"
 msgid "keeps available"
 msgstr "keeps available"
+
+msgid "Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure."
+msgstr "Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure."
 
 msgid "KEV"
 msgstr "KEV"
@@ -12941,9 +12947,6 @@ msgstr "Share of the threat"
 
 msgid "Share of turnover that stops when IT stops"
 msgstr "Share of turnover that stops when IT stops"
-
-msgid "Shared assets only"
-msgstr "Shared assets only"
 
 msgid "Shared mailbox"
 msgstr "Shared mailbox"

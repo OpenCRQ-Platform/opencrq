@@ -167,9 +167,14 @@ export const dependencyGraphLegend = (input: DependencyGraphLegendInput): Column
         ? []
         : [{
           id: 'shared-only',
-          label: t`Shared assets only`,
+          label: t`Assets shared by several primary assets`,
           count: input.sharedOnly.count,
-          toggle: { checked: input.sharedOnly.checked, disabled: input.sharedOnly.count === 0, onChange: input.sharedOnly.onChange },
+          toggle: {
+            checked: input.sharedOnly.checked,
+            disabled: input.sharedOnly.count === 0,
+            onChange: input.sharedOnly.onChange,
+            hint: t`Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure.`,
+          },
         }]),
     ],
   });

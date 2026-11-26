@@ -3234,6 +3234,9 @@ msgstr "Actifs lus"
 msgid "Assets removed"
 msgstr "Actifs retirés"
 
+msgid "Assets shared by several primary assets"
+msgstr "Actifs communs à plusieurs actifs primaires"
+
 msgid "Assets skipped"
 msgstr "Actifs ignorés"
 
@@ -7648,6 +7651,9 @@ msgstr "Justification"
 msgctxt "a supporting asset ... a primary asset"
 msgid "keeps available"
 msgstr "assure la disponibilité de"
+
+msgid "Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure."
+msgstr "Garde les actifs support qui servent deux actifs primaires ou plus du périmètre de risque, les points de défaillance communs."
 
 msgid "KEV"
 msgstr "KEV"
@@ -12941,9 +12947,6 @@ msgstr "Part de la menace"
 
 msgid "Share of turnover that stops when IT stops"
 msgstr "Part du chiffre d'affaires qui s'arrête quand l'informatique s'arrête"
-
-msgid "Shared assets only"
-msgstr "Actifs partagés seulement"
 
 msgid "Shared mailbox"
 msgstr "Boîte aux lettres partagée"
