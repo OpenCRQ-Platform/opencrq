@@ -10,7 +10,8 @@ import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
-import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { PrimaryGraphAsset, PrimaryGraphNode, PrimaryNodeCategory, RequirementGraphNode, ScenarioGraphNode } from '../primary-asset-graph-utils';
 import type { FailingOption } from '../blast-scenario-utils';
@@ -82,9 +83,15 @@ interface PrimaryAssetGraphCardProps {
   views?: ColumnGraphViews<DependencyGraphView>,
   /** The assets failing in the blast radius view, in the order they were added; any naming one opens that view. */
   failingIds?: ReadonlyArray<string>,
-  onFailingIdsChange?: (failingIds: Array<string>) => void,
+  onFailingIdsChange?: (failingIds: Array<string>, reach?: FocusHops) => void,
+  /** The links from a failing asset the blast radius counts, when the page owns it: the card keeps its own otherwise. */
+  reach?: FocusHops,
   /** Where a page offering views of its own shows the blast radius in its own frame; left out, an action leads to the asset's page. */
-  onShowBlastRadius?: (assetIds: Array<string>) => void,
+  onShowBlastRadius?: (assetIds: Array<string>, reach: FocusHops) => void,
+  focusHops?: ColumnGraphFocusHopsProps,
+  focusOn?: ReadonlyArray<string>,
+  /** Where a page about a requirement shows what puts it at stake: asked for by a focus centred on that requirement. */
+  onShowRequirementBlastRadius?: (reach: FocusHops) => void,
   /** What else narrows the graph that the card does not hold, each said in words, for the image it exports. */
   appliedFilters?: ReadonlyArray<string>,
   /** Filters of the page's own, put first in the Filters menu. */
@@ -135,7 +142,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   views,
   failingIds: givenFailingIds,
   onFailingIdsChange,
+  reach: givenReach,
   onShowBlastRadius,
+  focusHops,
+  focusOn,
+  onShowRequirementBlastRadius,
   appliedFilters,
   extraFilters,
   onClearFilters,
@@ -168,7 +179,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
   const failingIds = givenFailingIds ?? [];
-  const setFailingIds = (next: Array<string>): void => onFailingIdsChange?.(next);
+  const [ownReach, setOwnReach] = useState<FocusHops>('all');
+  const reach = givenReach ?? ownReach;
+  const setFailingIds = (next: Array<string>, nextReach?: FocusHops): void => {
+    if (nextReach !== undefined) {
+      setOwnReach(nextReach);
+    }
+    onFailingIdsChange?.(next, nextReach);
+  };
   const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: failingIds, setFailing: setFailingIds });
   const layout = views !== undefined ? 'columns' : scenario.layout;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -355,7 +373,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           } else if (onShowBlastRadius === undefined) {
             pages.showBlastRadius('primary', node.id);
           } else {
-            onShowBlastRadius([node.id]);
+            onShowBlastRadius([node.id], 'all');
           }
         },
       },
@@ -371,7 +389,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   };
 
   const canFail = views === undefined || onShowBlastRadius !== undefined;
-  const showFailing = (ids: Array<string>): void => (views === undefined ? scenario.show(ids) : onShowBlastRadius?.(ids));
+  const showFailing = (ids: Array<string>, nextReach: FocusHops = 'all'): void => {
+    setOwnReach(nextReach);
+    if (views === undefined) {
+      scenario.show(ids, nextReach);
+    } else {
+      onShowBlastRadius?.(ids, nextReach);
+    }
+  };
   const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
     const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
     const block = failSelectionBlock(failing.length);
@@ -383,10 +408,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
-  const failFocus = (nodeIds: ReadonlyArray<string>): void => {
+  const failFocus = (nodeIds: ReadonlyArray<string>, hops: FocusHops): void => {
+    if (focusRequirementId !== undefined && nodeIds.includes(focusRequirementId) && onShowRequirementBlastRadius !== undefined) {
+      onShowRequirementBlastRadius(hops);
+      return;
+    }
     const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), MAX_FAILING_ASSETS);
     if (failing.length > 0) {
-      showFailing(failing);
+      showFailing(failing, hops);
     }
   };
 
@@ -575,7 +604,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
           toolbar={{ ...toolbar, counters, legend, filters, actions: addFailingAction }}
-          onFocusBlastRadius={canFail ? failFocus : undefined}
+          onFocusBlastRadius={canFail || (focusRequirementId !== undefined && onShowRequirementBlastRadius !== undefined) ? failFocus : undefined}
+          focusHops={focusHops}
+          focusOn={focusOn}
           keepsStateAs={`primary-assets:${graphKey}`}
           status={{
             emptyState: (
@@ -667,7 +698,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       <BlastRadiusCard
         organizationId={organizationId}
         failingIds={failingIds}
-        onFailingIdsChange={setFailingIds}
+        reach={reach}
+        onFailingIdsChange={(ids) => setFailingIds(ids)}
         onLeave={scenario.leave}
         previousViewLabel={previousViewLabel}
         toolbar={toolbar}

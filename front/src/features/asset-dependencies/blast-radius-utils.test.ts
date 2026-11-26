@@ -7,6 +7,7 @@ import {
   failingReachedByAnother,
   failSelectionBlock,
   fallingCounts,
+  hitsWithin,
   loopNeeded,
   loopReturn,
   MAX_FAILING_ASSETS,
@@ -62,6 +63,29 @@ describe('blastRadius', () => {
 
     expect(hits.find((hit) => hit.assetId === 'support')).toMatchObject({ distance: 1, weakest: null, linkStrength: null, isContext: false });
     expect(hits.find((hit) => hit.assetId === 'billing')).toBeUndefined();
+  });
+});
+
+describe('hitsWithin', () => {
+  const { hits } = radiusOf(['critical', 'important', 'minor', 'unknown']);
+
+  it('keeps the hits at most the given links from the failing asset', () => {
+    const one = hitsWithin(hits, 1);
+    expect(one.length).toBeGreaterThan(0);
+    expect(one.every((hit) => hit.distance <= 1)).toBe(true);
+    expect(hitsWithin(hits, 2).every((hit) => hit.distance <= 2)).toBe(true);
+    expect(hitsWithin(hits, 1).length).toBeLessThan(hits.length);
+  });
+
+  it('keeps every hit for all', () => {
+    expect(hitsWithin(hits, 'all')).toHaveLength(hits.length);
+  });
+
+  it('leaves no hit without the one it hangs from', () => {
+    const kept = new Set(hitsWithin(hits, 2).map((hit) => hit.assetId));
+    for (const hit of hitsWithin(hits, 2)) {
+      expect(hit.distance === 1 || kept.has(hit.parentId)).toBe(true);
+    }
   });
 });
 
