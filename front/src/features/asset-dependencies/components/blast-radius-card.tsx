@@ -23,6 +23,7 @@ import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useTRPC } from '../../../lib';
 import { formatList } from '../../../utils/format-list';
 import { useBlastThreshold } from '../blast-radius-threshold';
+import { useGraphSelection } from '../use-graph-view';
 import { DEFAULT_BLAST_THRESHOLD } from '../blast-radius-threshold-utils';
 import { blastWalk, combinedBlastRadius, compareFallen, failingReachedByAnother, failSelectionBlock, hitsWithin, loopReturn, MAX_FAILING_ASSETS, pickedPrimaryAssets, radialLayout, requirementSlotId, requirementSlots, strengthTally } from '../blast-radius-utils';
 import { failingWith, failingWithout, resolveFailingSources } from '../blast-scenario-utils';
@@ -105,16 +106,11 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const openAssetActions = useOpenAssetActions();
   const openRequirementActions = useOpenRequirementActions();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const [selectedId, setSelectedNodeId] = useState<string | null>(null);
-  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
-  const setSelectedId = (id: string | null): void => {
-    setSelectedNodeId(id);
-    setSelectedLinkId(null);
-  };
-  const selectLink = (id: string | null): void => {
-    setSelectedLinkId(id);
-    setSelectedNodeId(null);
-  };
+  const { selection, setSelection } = useGraphSelection();
+  const selectedId = selection?.kind === 'node' ? selection.id : null;
+  const selectedLinkId = selection?.kind === 'edge' ? selection.id : null;
+  const setSelectedId = (id: string | null): void => setSelection(id === null ? null : { kind: 'node', id });
+  const selectLink = (id: string | null): void => setSelection(id === null ? null : { kind: 'edge', id });
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -208,7 +204,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const chosenIds = chosen.map((source) => source.id);
   const canAddSource = chosen.length < MAX_FAILING_ASSETS;
   const setFailing = (ids: Array<string>): void => {
-    setSelectedId(null);
     if (ids.length === 0) {
       onLeave();
     } else {

@@ -9416,6 +9416,9 @@ msgstr "No policy"
 msgid "No posture"
 msgstr "No posture"
 
+msgid "No previous view of this graph"
+msgstr "No previous view of this graph"
+
 msgid "No price: the scenario declares no frequency or no loss estimate."
 msgstr "No price: the scenario declares no frequency or no loss estimate."
 
@@ -11065,6 +11068,9 @@ msgstr "Previous month"
 
 msgid "Previous run"
 msgstr "Previous run"
+
+msgid "Previous view"
+msgstr "Previous view"
 
 msgid "priced as one basket, not the sum"
 msgstr "priced as one basket, not the sum"

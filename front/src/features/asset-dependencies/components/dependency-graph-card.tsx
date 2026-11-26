@@ -125,6 +125,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   focusOn?: ReadonlyArray<string>,
   /** Keeps what the reader centred on and picked, for a return from another view of the page. */
   keepsStateAs?: string,
+  /** Where the page keeps the selection, in its address: the card keeps its own when left out. */
+  selected?: { value: DependencyGraphSelection | null, onChange: (selection: DependencyGraphSelection | null) => void },
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -193,11 +195,14 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   focusHops,
   focusOn,
   keepsStateAs,
+  selected: addressedSelection,
 }) => {
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
-  const [ownSelection, setSelection] = useState<DependencyGraphSelection | null>(null);
+  const [localSelection, setLocalSelection] = useState<DependencyGraphSelection | null>(null);
+  const ownSelection = addressedSelection === undefined ? localSelection : addressedSelection.value;
+  const setSelection = addressedSelection === undefined ? setLocalSelection : addressedSelection.onChange;
   const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
   const [dismissedPick, setDismissedPick] = useState('');
   const [fitSignal, setFitSignal] = useState(0);
@@ -331,9 +336,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const fadedIds = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
   const hasFolds = expansion.canUndo || (drawn?.nodes.some((node) => node.kind === 'group' || (node.kind === 'aggregate' && node.foldedBy !== 'width')) ?? false);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
-  const followFocus = (scope: FocusScope | null): void => {
+  const followFocus = (scope: FocusScope | null, dropped?: boolean): void => {
     setCentreIds(scope?.centreIds ?? []);
-    focusHops?.onFocusChange?.(scope);
+    focusHops?.onFocusChange?.(scope, dropped);
   };
 
   const labelOf = (id: string): string => model?.nodes.find((node) => node.id === id)?.label ?? '';

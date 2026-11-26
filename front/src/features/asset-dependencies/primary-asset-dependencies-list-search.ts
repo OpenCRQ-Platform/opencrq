@@ -6,6 +6,7 @@ import { BLAST_THRESHOLD_SEARCH_SHAPE } from './blast-radius-threshold-search';
 import { GRAPH_DIRECTIONS } from './dependency-graph-utils';
 import { ANY_LINK_ROLE } from './link-roles-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
+import { GRAPH_VIEW_SEARCH_DEFAULTS, GRAPH_VIEW_SEARCH_SHAPE } from './graph-view-search';
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
 const NO_FAILING: Array<string> = [];
@@ -21,6 +22,7 @@ export const PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS = {
   reach: ALL_REACH,
   hiddenStrengths: NO_HIDDEN_STRENGTHS,
   failing: NO_FAILING,
+  ...GRAPH_VIEW_SEARCH_DEFAULTS,
 } as const;
 
 export const primaryAssetDependenciesListSearchSchema = z.object({
@@ -38,4 +40,5 @@ export const primaryAssetDependenciesListSearchSchema = z.object({
   failing: z.array(z.uuid()).catch([]).default([]),
   /** The strengths the blast radius counts. */
   ...BLAST_THRESHOLD_SEARCH_SHAPE,
+  ...GRAPH_VIEW_SEARCH_SHAPE,
 });

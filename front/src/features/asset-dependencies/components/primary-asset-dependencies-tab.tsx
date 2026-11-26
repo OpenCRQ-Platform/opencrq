@@ -21,10 +21,11 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../link-roles-utils';
 import { PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS, primaryAssetDependenciesListSearchSchema } from '../primary-asset-dependencies-list-search';
 import { resolveOptionFilter } from '../../../utils';
-import { useBlastThreshold } from '../blast-radius-threshold';
+import { thresholdOfShownLinks } from '../blast-radius-threshold-utils';
+import { graphWrite } from '../graph-view-address-utils';
 import { PRIMARY_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { scenarioFailing } from '../blast-scenario-utils';
-import { useBlastScenario } from '../use-blast-scenario';
+import { useGraphView, withPreviousView } from '../use-graph-view';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard } from './dependency-graph-card';
@@ -52,14 +53,12 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   const { filters, setFilters } = useUrlListFilters(primaryAssetDependenciesListSearchSchema);
   const { direction, hops } = filters;
   const depth = hopsDepth(hops, DEPENDENCY_GRAPH_MAX_DEPTH);
-  const setDirection = (next: GraphDirection): void => setFilters({ direction: next });
-  const setHops = (next: FocusHops): void => setFilters({ hops: next });
+  const setDirection = (next: GraphDirection): void => setFilters({ direction: next }, graphWrite('filter'));
+  const setHops = (next: FocusHops): void => setFilters({ hops: next }, graphWrite('depth'));
   const setDepth = (next: number): void => setHops(hopsFromDepth(next));
-  const { setShown: setThreshold, resetShown: resetThreshold } = useBlastThreshold();
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const setFailing = (failing: Array<string>, reach?: FocusHops): void => setFilters(reach === undefined ? { failing } : { failing, reach });
-  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: filters.failing, setFailing });
-  const { layout } = scenario;
+  const graphView = useGraphView({ pageFocus: [primaryAssetId], remembered: persistedLayout, rememberView: persistLayout });
+  const { layout } = graphView;
   const drawsChain = layout !== 'blast';
   const [manageOpen, setManageOpen] = useState(false);
 
@@ -85,7 +84,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
   );
   const roleOptions = built === null ? undefined : linkRolesPresent(anchorLinkRoles(built, primaryAssetId));
   const role = resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
-  const roleSection = (roleOptions?.length ?? 0) > 0 ? [roleFilter(roleOptions ?? [], role, (next) => setFilters({ role: next }))] : [];
+  const roleSection = (roleOptions?.length ?? 0) > 0 ? [roleFilter(roleOptions ?? [], role, (next) => setFilters({ role: next }, graphWrite('filter')))] : [];
   const { hiddenStrengths } = filters;
   // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
   const model = useMemo(
@@ -105,12 +104,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
     const hidden = hiddenStrengths.includes(strength)
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
       : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hiddenStrengths.includes(candidate));
-    setFilters({ hiddenStrengths: hidden });
-    setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !hidden.includes(candidate)));
+    setFilters({ hiddenStrengths: hidden, threshold: thresholdOfShownLinks(hidden) }, graphWrite('filter'));
   };
 
-  const toolbar = { views: dependencyGraphViews(layout, scenario.switchView) };
-  const previousViewLabel = toolbar.views.choices.find((choice) => choice.value === scenario.previousView)?.label;
+  const toolbar = withPreviousView({ views: dependencyGraphViews(layout, graphView.switchView) }, graphView.toolbarAction);
+  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
   const graphFilters = {
     sections: [
       directionFilter(direction, setDirection),
@@ -126,8 +124,7 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         : []),
     ],
     onClear: () => {
-      setFilters({ direction: 'both', hops: PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE, hiddenStrengths: [] });
-      resetThreshold();
+      setFilters({ direction: 'both', hops: PRIMARY_ASSET_DEPENDENCIES_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE, hiddenStrengths: [], threshold: undefined }, graphWrite('filter'));
     },
   };
 
@@ -156,10 +153,10 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
       {view === 'graph' && layout === 'blast' && (
         <BlastRadiusCard
           organizationId={organizationId}
-          failingIds={scenarioFailing(filters.failing, primaryAssetId)}
-          reach={filters.reach}
-          onFailingIdsChange={setFailing}
-          onLeave={scenario.leave}
+          failingIds={scenarioFailing(graphView.failing, primaryAssetId)}
+          reach={graphView.reach}
+          onFailingIdsChange={(failing) => graphView.write({ failing }, 'failing')}
+          onLeave={graphView.leave}
           previousViewLabel={previousViewLabel}
           toolbar={toolbar}
         />
@@ -185,10 +182,11 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
           currentAssetId={primaryAssetId}
           arrangement={arrangement}
           marksCurrentAsset
-          focusHops={{ value: hops, onChange: setHops }}
+          focusHops={{ value: hops, onChange: setHops, centres: graphView.centres, onFocusChange: graphView.onFocusChange }}
           focusOn={[primaryAssetId]}
           declaresDependencies
-          blastRadius={{ show: scenario.show }}
+          blastRadius={{ show: graphView.show }}
+          selected={{ value: graphView.selection, onChange: graphView.setSelection }}
           keepsStateAs={`dependencies:${primaryAssetId}`}
           toolbar={toolbar}
           filters={graphFilters}

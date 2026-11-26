@@ -14,6 +14,25 @@ vi.mock('../../../hooks', () => ({
   useUrlListFilters: () => ({ filters: { role: 'all', resourceType: 'all', hiddenStrengths: [], failing: [] }, setFilters: () => undefined }),
 }));
 
+vi.mock('../use-graph-view', () => ({
+  useGraphView: () => ({
+    layout: 'columns',
+    previousView: null,
+    failing: [],
+    reach: 'all',
+    show: vi.fn(),
+    leave: vi.fn(),
+    switchView: vi.fn(),
+    write: vi.fn(),
+    selection: null,
+    setSelection: vi.fn(),
+    centres: [],
+    onFocusChange: vi.fn(),
+    toolbarAction: { id: 'previous-view', group: 'arrange', priority: 66, label: 'Previous view', icon: null },
+  }),
+  withPreviousView: (toolbar: object) => toolbar,
+}));
+
 vi.mock('./dependency-graph-card', () => ({
   DependencyGraphCard: ({ failure }: { failure?: { title: string } }) => <div data-testid="graph-card">{failure?.title}</div>,
 }));

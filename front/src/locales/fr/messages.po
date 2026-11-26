@@ -9416,6 +9416,9 @@ msgstr "Aucune politique"
 msgid "No posture"
 msgstr "Sans posture"
 
+msgid "No previous view of this graph"
+msgstr "Aucune vue précédente de ce graphe"
+
 msgid "No price: the scenario declares no frequency or no loss estimate."
 msgstr "Pas de prix : le scénario ne déclare pas de fréquence ou pas d'estimation de perte."
 
@@ -11065,6 +11068,9 @@ msgstr "Mois précédent"
 
 msgid "Previous run"
 msgstr "Simulation précédente"
+
+msgid "Previous view"
+msgstr "Vue précédente"
 
 msgid "priced as one basket, not the sum"
 msgstr "chiffré d'un bloc, pas la somme"

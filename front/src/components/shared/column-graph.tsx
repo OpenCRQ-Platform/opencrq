@@ -37,7 +37,7 @@ import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from '
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHopsTitle } from './column-graph-focus-hops';
-import { DEFAULT_FOCUS_HOPS, focusReach } from './column-graph-focus-hops-utils';
+import { DEFAULT_FOCUS_HOPS, focusReach, sameCentreIds } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
@@ -747,8 +747,17 @@ export interface ColumnGraphFocusHopsProps {
   options?: ReadonlyArray<FocusHopsOption> | ((centreIds: ReadonlyArray<string>) => ReadonlyArray<FocusHopsOption>),
   /** Nodes that are a stop on the way, not a link, such as a group between a requirement and its assets. */
   passesThrough?: (nodeId: string) => boolean,
-  /** Told the focus on screen whenever its centres or its depth change, `null` once the reader leaves it. */
-  onFocusChange?: (focus: FocusScope | null) => void,
+  /**
+   * Told the focus on screen whenever its centres or its depth change, `null` once it ends. `dropped`
+   * tells a `null` the drawing ended (a new layout, a graph with no focus yet) from one the reader asked for.
+   */
+  onFocusChange?: (focus: FocusScope | null, dropped?: boolean) => void,
+  /**
+   * The nodes a surface that keeps the focus in the address says it is centred on, none when it is not.
+   * The graph follows each change of it, not the focus it holds: its own focus is reported through
+   * `onFocusChange`, and the surface writes it back. A surface leaving it out keeps the focus to the graph.
+   */
+  centres?: ReadonlyArray<string>,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -2042,7 +2051,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /** Gives every node back its place and its pin from before the focus, gliding there. */
+  const leftByReaderRef = useRef(false);
   const leaveFocus = (): void => {
+    leftByReaderRef.current = focus !== null;
     const remembered = focusMemoryRef.current;
     focusMemoryRef.current = null;
     leftFocusOnRef.current = focusOnKey;
@@ -2077,9 +2088,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** What a selection action ran on: it empties the selection, yet a graph left for the action's sake is owed that selection on its return. */
   const actedOnRef = useRef<ReadonlyArray<string> | null>(null);
   const startFocusRef = useRef(startFocus);
-  const centresToRestoreRef = useRef<ReadonlyArray<string>>(keptOnReturn?.centreIds ?? []);
+  const leaveFocusRef = useRef(leaveFocus);
+  const addressedCentres = focusHops?.centres;
+  const centresToRestoreRef = useRef<ReadonlyArray<string>>(addressedCentres === undefined ? (keptOnReturn?.centreIds ?? []) : []);
   useEffect(() => {
     startFocusRef.current = startFocus;
+    leaveFocusRef.current = leaveFocus;
     if (drawnPicked.nodeIds.size > 0) {
       actedOnRef.current = null;
     }
@@ -2092,6 +2106,31 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     forgetGraphState(keepsStateAs);
     return () => keepGraphState(keepsStateAs, keptNowRef.current);
   }, [keepsStateAs]);
+  const addressedKey = addressedCentres?.join('\n') ?? null;
+  const followedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const followKey = `${addressedKey}|${layout}|${String(inColumns)}`;
+    if (addressedCentres === undefined || !isRevealed || followedKeyRef.current === followKey) {
+      return;
+    }
+    const current = (focused ?? staleFocus)?.centreIds ?? [];
+    if (addressedCentres.length === 0) {
+      leftFocusOnRef.current = focusOnKey;
+    }
+    if (sameCentreIds(current, addressedCentres)) {
+      followedKeyRef.current = followKey;
+      return;
+    }
+    if (addressedCentres.length === 0) {
+      followedKeyRef.current = followKey;
+      leaveFocusRef.current();
+      return;
+    }
+    if (addressedCentres.every((id) => graphData.nodes.some((node) => node.id === id))) {
+      followedKeyRef.current = followKey;
+      startFocusRef.current(addressedCentres);
+    }
+  }, [addressedCentres, addressedKey, focusOnKey, isRevealed, graphData, focused, staleFocus, layout, inColumns]);
   useEffect(() => {
     const centres = centresToRestoreRef.current;
     if (centres.length === 0 || !isRevealed) {
@@ -2126,7 +2165,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const focusedHops = reportedFocus?.hops ?? null;
   const focusedCentres = reportedFocus === null ? '' : reportedFocus.centreIds.join('\n');
   useEffect(() => {
-    onFocusChangeRef.current?.(focusedHops === null ? null : { centreIds: focusedCentres.split('\n'), hops: focusedHops });
+    const dropped = focusedHops === null && !leftByReaderRef.current;
+    leftByReaderRef.current = false;
+    onFocusChangeRef.current?.(focusedHops === null ? null : { centreIds: focusedCentres.split('\n'), hops: focusedHops }, dropped);
   }, [focusedHops, focusedCentres]);
   /** A depth a surface owns reaches the graph after its own round trip, so the focus follows the depth and not the pick. */
   useEffect(() => {
@@ -2135,13 +2176,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }, [hops, focused]);
   useEffect(() => {
-    if (focusOnKey === '' || !isRevealed || focusMemoryRef.current !== null || leftFocusOnRef.current === focusOnKey || (keptOnReturn?.centreIds.length ?? 0) > 0) {
+    if (focusOnKey === '' || !isRevealed || focusMemoryRef.current !== null || leftFocusOnRef.current === focusOnKey || (addressedCentres === undefined && (keptOnReturn?.centreIds.length ?? 0) > 0)) {
       return;
     }
     if (focusOn?.some((id) => graphData.nodes.some((node) => node.id === id)) === true) {
       startFocusRef.current(focusOn);
     }
-  }, [isRevealed, graphData, focusOnKey, focusOn, keptOnReturn]);
+  }, [isRevealed, graphData, focusOnKey, focusOn, keptOnReturn, addressedCentres]);
 
   const toggleFocus = (): boolean => {
     if (focusMemoryRef.current !== null) {

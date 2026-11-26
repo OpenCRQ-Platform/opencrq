@@ -172,6 +172,8 @@ interface RequirementsGraphProps {
   fadedIds?: ReadonlySet<string>,
   hops?: FocusHops,
   onHopsChange?: (hops: FocusHops) => void,
+  /** The nodes the address says the graph is centred on, and where its own focus is reported. */
+  addressedFocus?: Pick<ColumnGraphFocusHopsProps, 'centres' | 'onFocusChange'>,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   status?: ColumnGraphStatus,
@@ -191,6 +193,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   fadedIds,
   hops,
   onHopsChange,
+  addressedFocus,
   imageCaption,
   toolbar,
   status,
@@ -414,6 +417,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     onChange: onHopsChange,
     options: (centreIds) => (centreIds.length > 0 && centreIds.every(isRequirementNodeId) ? requirementHopOptions() : defaultFocusHopsOptions()),
     passesThrough: isPassThroughNodeId,
+    ...addressedFocus,
   };
 
   return (

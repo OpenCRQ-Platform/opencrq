@@ -28,6 +28,10 @@ import { formatNumber } from '../../../utils/format-number';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
 import { DependencyGraphCard, LinkRoleChips } from '../../asset-dependencies';
 import { depthFilter } from '../../asset-dependencies/components/graph-filter-sections';
+import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
+import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
+import { useUrlListFilters } from '../../../hooks/utils/use-url-list-filters';
+import { riskScenarioTargetsListSearchSchema } from '../risk-scenario-targets-list-search';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
@@ -222,7 +226,10 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
 export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<'graph' | 'list'>('risk-scenario-targets', 'graph', ['graph', 'list']);
-  const [graphDepth, setGraphDepth] = useState(DEPENDENCY_GRAPH_DEFAULT_DEPTH);
+  const { filters, setFilters } = useUrlListFilters(riskScenarioTargetsListSearchSchema);
+  const viewState = useGraphView({ views: ['columns'] });
+  const graphDepth = filters.depth;
+  const setGraphDepth = (depth: number): void => setFilters({ depth }, graphWrite('depth'));
 
   const { data: graph, isError: isGraphError, isPlaceholderData: isGraphPlaceholder, refetch: refetchGraph } = useQuery(trpc.riskScenarios.getDependencyGraph.queryOptions(
     { riskScenarioId, depth: graphDepth },
@@ -284,6 +291,9 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
           sections: [depthFilter(graphDepth, DEPENDENCY_GRAPH_DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setGraphDepth)],
           onClear: () => setGraphDepth(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
         }}
+        toolbar={withPreviousView({}, viewState.toolbarAction)}
+        focusHops={{ centres: viewState.centres, onFocusChange: viewState.onFocusChange }}
+        selected={{ value: viewState.selection, onChange: viewState.setSelection }}
         emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
         impactExplanations={impactExplanations}
       />

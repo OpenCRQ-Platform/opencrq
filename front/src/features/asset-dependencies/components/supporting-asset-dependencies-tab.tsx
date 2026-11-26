@@ -20,7 +20,8 @@ import { buildDependencyGraph } from '../dependency-graph-utils';
 import { supportingAssetDependenciesListSearchSchema } from '../supporting-asset-dependencies-list-search';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { scenarioFailing } from '../blast-scenario-utils';
-import { useBlastScenario } from '../use-blast-scenario';
+import { useGraphView, withPreviousView } from '../use-graph-view';
+import { graphWrite } from '../graph-view-address-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { BlastRadiusCard } from './blast-radius-card';
@@ -48,11 +49,10 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   const { hops } = urlFilters;
   const depth = hopsDepth(hops, DEPENDENCY_GRAPH_MAX_DEPTH);
   // An address naming failing assets opens their blast radius, so a shared link shows the scenario.
-  const setFailing = (failing: Array<string>, reach?: FocusHops): void => setUrlFilters(reach === undefined ? { failing } : { failing, reach });
-  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: urlFilters.failing, setFailing });
-  const { layout } = scenario;
+  const graphView = useGraphView({ pageFocus: [supportingAssetId], remembered: persistedLayout, rememberView: persistLayout });
+  const { layout } = graphView;
   const drawsChain = layout !== 'blast';
-  const setHops = (next: FocusHops): void => setUrlFilters({ hops: next });
+  const setHops = (next: FocusHops): void => setUrlFilters({ hops: next }, graphWrite('depth'));
   const setDepth = (next: number): void => setHops(hopsFromDepth(next));
   const arrangement = useGraphArrangement('dependencies', supportingAssetId);
   const { data: directLinks } = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions(
@@ -83,8 +83,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     [data, unnamedAsset, internet],
   );
 
-  const toolbar = { views: dependencyGraphViews(layout, scenario.switchView) };
-  const previousViewLabel = toolbar.views.choices.find((choice) => choice.value === scenario.previousView)?.label;
+  const toolbar = withPreviousView({ views: dependencyGraphViews(layout, graphView.switchView) }, graphView.toolbarAction);
+  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
@@ -122,17 +122,17 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
       {view === 'graph' && layout === 'blast' && directLinks !== undefined && blastScope === undefined && (
         <Paper className="p-10 text-center">
           <p className="text-default-secondary"><Trans>{supportingAssetName} supports no primary asset: its outage stops none.</Trans></p>
-          <Button priority="secondary" onClick={scenario.leave}><Trans>Back to the graph</Trans></Button>
+          <Button priority="secondary" onClick={graphView.leave}><Trans>Back to the graph</Trans></Button>
         </Paper>
       )}
       {view === 'graph' && layout === 'blast' && blastScope !== undefined && (
         <BlastRadiusCard
           key={blastScope[0]}
           organizationId={blastScope[0]}
-          failingIds={scenarioFailing(urlFilters.failing, supportingAssetId)}
-          reach={urlFilters.reach}
-          onFailingIdsChange={setFailing}
-          onLeave={scenario.leave}
+          failingIds={scenarioFailing(graphView.failing, supportingAssetId)}
+          reach={graphView.reach}
+          onFailingIdsChange={(failing) => graphView.write({ failing }, 'failing')}
+          onLeave={graphView.leave}
           previousViewLabel={previousViewLabel}
           supportingPageAsset={{ id: supportingAssetId, name: supportingAssetName }}
           toolbar={toolbar}
@@ -155,10 +155,11 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           currentAssetId={supportingAssetId}
           arrangement={arrangement}
           marksCurrentAsset
-          focusHops={{ value: hops, onChange: setHops }}
+          focusHops={{ value: hops, onChange: setHops, centres: graphView.centres, onFocusChange: graphView.onFocusChange }}
           focusOn={[supportingAssetId]}
           declaresDependencies
-          blastRadius={{ show: scenario.show }}
+          blastRadius={{ show: graphView.show }}
+          selected={{ value: graphView.selection, onChange: graphView.setSelection }}
           keepsStateAs={`dependencies:${supportingAssetId}`}
           toolbar={toolbar}
           emptyState={(

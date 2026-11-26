@@ -22,6 +22,7 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
+import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
 import { requirementsListSearchSchema } from '../requirements-list-search';
 import { filterRequirements, protectedCriteria } from '../requirements-utils';
 import { RequirementDrawer } from './requirement-drawer';
@@ -152,9 +153,9 @@ export const RequirementsDataTable: FunctionComponent<{ organizationId: string }
             organizationId={organizationId}
             requirements={data === undefined ? undefined : rows}
             hiddenCriteria={filters.hiddenCriteria}
-            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
+            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria }, graphWrite('filter'))}
             hops={filters.hops}
-            onHopsChange={(hops) => setFilters({ hops })}
+            onHopsChange={(hops) => setFilters({ hops }, graphWrite('depth'))}
             search={filters.search}
           />
         </div>

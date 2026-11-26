@@ -16,6 +16,7 @@ import { NODE_RADIUS, readCanvasColor } from '../../../components/shared/column-
 import { radialSpacing } from '../../../components/shared/radial-layout-utils';
 import { useTheme } from '../../../providers/theme-provider';
 import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { useGraphSelection } from '../../asset-dependencies/use-graph-view';
 import { DEFAULT_BLAST_THRESHOLD } from '../../asset-dependencies/blast-radius-threshold-utils';
 import { compareFallen, hitsWithin, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
@@ -71,16 +72,11 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const openAssetActions = useOpenAssetActions();
   const { effectiveTheme } = useTheme();
   const { shown, setShown, resetShown } = useBlastThreshold();
-  const [selectedId, setSelectedNodeId] = useState<string | null>(null);
-  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
-  const setSelectedId = (id: string | null): void => {
-    setSelectedNodeId(id);
-    setSelectedLinkId(null);
-  };
-  const selectLink = (id: string | null): void => {
-    setSelectedLinkId(id);
-    setSelectedNodeId(null);
-  };
+  const { selection, setSelection } = useGraphSelection();
+  const selectedId = selection?.kind === 'node' ? selection.id : null;
+  const selectedLinkId = selection?.kind === 'edge' ? selection.id : null;
+  const setSelectedId = (id: string | null): void => setSelection(id === null ? null : { kind: 'node', id });
+  const selectLink = (id: string | null): void => setSelection(id === null ? null : { kind: 'edge', id });
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);

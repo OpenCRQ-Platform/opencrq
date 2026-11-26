@@ -20,6 +20,7 @@ import type { ColumnGraphLegendContent, ColumnGraphLegendRow } from '../../../co
 import type { ColumnGraphToolbarSlots, ColumnGraphViews, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
+import { useGraphView, withPreviousView } from '../use-graph-view';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTheme } from '../../../providers/theme-provider';
@@ -33,7 +34,6 @@ import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } fro
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { failSelectionBlock, fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
-import { useBlastScenario } from '../use-blast-scenario';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useOpenAssetActions, useOpenRequirementActions } from './graph-open-actions';
@@ -56,15 +56,13 @@ const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
 const SIZE_SAMPLES = [8, 11, 14];
 
-/** In memory, as the graph keeps its view: back from an asset page, the reader finds what they had selected. */
-const keptSelections = new Map<string, DependencyGraphSelection | null>();
-
 interface PrimaryAssetGraphCardProps {
   organizationId: string,
   /** Every primary asset of the risk scope, `undefined` while they load. */
   assets: ReadonlyArray<PrimaryGraphAsset> | undefined,
   keptIds: ReadonlySet<string>,
   hiddenStrengths: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
+  /** Writes the strengths hidden and, with them, the threshold of the blast radius (`thresholdOfShownLinks`), in one entry of the history. */
   onHiddenStrengthsChange: (hiddenStrengths: Array<PrimaryToPrimaryLinkStrength>) => void,
   resourceType: string,
   onResourceTypeChange: (resourceType: string) => void,
@@ -76,11 +74,6 @@ interface PrimaryAssetGraphCardProps {
   focusRequirementId?: string,
   /** Stands for the card's own views on a page offering views of its own, the card then drawing its columns only. */
   views?: ColumnGraphViews<DependencyGraphView>,
-  /** The assets failing in the blast radius view, in the order they were added; any naming one opens that view. */
-  failingIds?: ReadonlyArray<string>,
-  onFailingIdsChange?: (failingIds: Array<string>, reach?: FocusHops) => void,
-  /** The links from a failing asset the blast radius counts, when the page owns it: the card keeps its own otherwise. */
-  reach?: FocusHops,
   /** Where a page offering views of its own shows the blast radius in its own frame; left out, an action leads to the asset's page. */
   onShowBlastRadius?: (assetIds: Array<string>, reach: FocusHops) => void,
   focusHops?: ColumnGraphFocusHopsProps,
@@ -135,9 +128,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   onHiddenCriteriaChange,
   focusRequirementId,
   views,
-  failingIds: givenFailingIds,
-  onFailingIdsChange,
-  reach: givenReach,
   onShowBlastRadius,
   focusHops,
   focusOn,
@@ -153,11 +143,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     focusRequirementId === undefined ? 'primary-assets' : 'requirement-primary-assets',
     focusRequirementId ?? organizationId,
   );
-  const [ownSelection, setSelectionState] = useState<DependencyGraphSelection | null>(() => keptSelections.get(graphKey) ?? null);
-  const setSelection = (next: DependencyGraphSelection | null): void => {
-    keptSelections.set(graphKey, next);
-    setSelectionState(next);
-  };
+  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
+  const graphView = useGraphView({
+    pageFocus: focusOn,
+    views: views === undefined ? undefined : ['columns'],
+    remembered: views === undefined ? persistedLayout : 'columns',
+    rememberView: persistLayout,
+  });
+  const { selection: ownSelection, setSelection } = graphView;
   const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
   const [dismissedPick, setDismissedPick] = useState('');
   const pickKey = pickedIds.join('\n');
@@ -174,18 +167,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const [focusScope, setFocusScope] = useState<FocusScope | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const { view: persistedLayout, setView: persistLayout } = usePersistedView<DependencyGraphView>('primary-asset-graph-layout', 'columns', [...DEPENDENCY_GRAPH_VIEWS]);
-  const failingIds = givenFailingIds ?? [];
-  const [ownReach, setOwnReach] = useState<FocusHops>('all');
-  const reach = givenReach ?? ownReach;
-  const setFailingIds = (next: Array<string>, nextReach?: FocusHops): void => {
-    if (nextReach !== undefined) {
-      setOwnReach(nextReach);
-    }
-    onFailingIdsChange?.(next, nextReach);
-  };
-  const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: failingIds, setFailing: setFailingIds });
-  const layout = views !== undefined ? 'columns' : scenario.layout;
+  const failingIds = views === undefined ? graphView.failing : [];
+  const reach = graphView.reach;
+  const layout = views !== undefined ? 'columns' : graphView.layout;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const { data: links, isError: isLinksError, refetch: refetchLinks } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
@@ -307,18 +291,19 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     if (next === 'blast' && layout !== 'blast') {
       const failing = pickedFailing.length > 0 ? pickedFailing : focusedFailing;
       if (failSelectionBlock(failing.length) === null) {
-        scenario.show(failing, focusScope?.hops);
+        graphView.show(failing, focusScope?.hops);
         return;
       }
       if (focusScope !== null) {
-        setOwnReach(focusScope.hops);
+        graphView.write({ view: 'blast', reach: focusScope.hops, selected: '' }, 'view');
+        return;
       }
     }
-    scenario.switchView(next);
+    graphView.switchView(next);
   };
-  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = { views: views ?? dependencyGraphViews(layout, switchView) };
-  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === scenario.previousView)?.label;
-  const { shown: threshold, setShown: setThreshold } = useBlastThreshold();
+  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = withPreviousView({ views: views ?? dependencyGraphViews(layout, switchView) }, graphView.toolbarAction);
+  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
+  const { shown: threshold } = useBlastThreshold();
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
 
@@ -361,7 +346,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         icon: <Radar className="size-4" />,
         onSelect: () => {
           if (views === undefined) {
-            scenario.show([node.id], focusScope?.hops);
+            graphView.show([node.id], focusScope?.hops);
           } else if (onShowBlastRadius === undefined) {
             pages.showBlastRadius('primary', node.id);
           } else {
@@ -375,9 +360,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const canFail = views === undefined || onShowBlastRadius !== undefined;
   const showFailing = (ids: Array<string>, nextReach: FocusHops = 'all'): void => {
-    setOwnReach(nextReach);
     if (views === undefined) {
-      scenario.show(ids, nextReach);
+      graphView.show(ids, nextReach);
     } else {
       onShowBlastRadius?.(ids, nextReach);
     }
@@ -409,7 +393,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       ? hiddenStrengths.filter((candidate) => candidate !== strength)
       : PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => candidate === strength || hidden.has(candidate));
     onHiddenStrengthsChange(nextHidden);
-    setThreshold(PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((candidate) => !nextHidden.includes(candidate)));
   };
 
   const toggleCriterion = (criterion: RequirementCriterion): void => onHiddenCriteriaChange(hiddenCriterionSet.has(criterion)
@@ -423,7 +406,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       onOpenChange={setIsPickerOpen}
       options={pickableAssets}
       failingIds={failingIds}
-      onFailingIdsChange={(ids) => (ids.length === 0 ? scenario.leave() : setFailingIds(ids))}
+      onFailingIdsChange={(ids) => (ids.length === 0 ? graphView.leave() : graphView.write({ failing: ids }, 'failing'))}
     />
   );
   const addFailingAction: Array<ToolbarAction> = layout === 'blast' && views === undefined
@@ -565,9 +548,16 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          toolbar={{ ...toolbar, counters, legend, filters, actions: addFailingAction }}
+          toolbar={{ ...toolbar, counters, legend, filters, actions: [...addFailingAction, ...(toolbar.actions ?? [])] }}
           onFocusBlastRadius={canFail || (focusRequirementId !== undefined && onShowRequirementBlastRadius !== undefined) ? failFocus : undefined}
-          focusHops={{ ...focusHops, onFocusChange: setFocusScope }}
+          focusHops={{
+            ...focusHops,
+            centres: graphView.centres,
+            onFocusChange: (scope, dropped) => {
+              setFocusScope(scope);
+              graphView.onFocusChange(scope, dropped);
+            },
+          }}
           focusOn={focusOn}
           keepsStateAs={`primary-assets:${graphKey}`}
           status={{
@@ -644,8 +634,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         organizationId={organizationId}
         failingIds={failingIds}
         reach={reach}
-        onFailingIdsChange={(ids) => setFailingIds(ids)}
-        onLeave={scenario.leave}
+        onFailingIdsChange={(ids) => graphView.write({ failing: ids }, 'failing')}
+        onLeave={graphView.leave}
         previousViewLabel={previousViewLabel}
         toolbar={toolbar}
       />

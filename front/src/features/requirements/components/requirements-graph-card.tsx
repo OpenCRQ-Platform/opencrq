@@ -11,6 +11,7 @@ import type { GraphRequirement, RequirementsGraphNode } from '../requirements-gr
 import type { RequirementCriterion } from '../requirements-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
+import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
 import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
@@ -51,7 +52,9 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 }) => {
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
-  const [ownSelectedId, setSelectedId] = useState<string | null>(null);
+  const graphView = useGraphView({ views: ['columns'] });
+  const ownSelectedId = graphView.selection?.kind === 'node' ? graphView.selection.id : null;
+  const setSelectedId = (id: string | null): void => graphView.setSelection(id === null ? null : { kind: 'node', id });
   const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);
   const [dismissedPick, setDismissedPick] = useState('');
   const pickKey = pickedIds.join('\n');
@@ -192,7 +195,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           fadedIds={fadedIds}
           hops={hops}
           onHopsChange={onHopsChange}
-          toolbar={{ legend, filters }}
+          addressedFocus={{ centres: graphView.centres, onFocusChange: graphView.onFocusChange }}
+          toolbar={withPreviousView({ legend, filters }, graphView.toolbarAction)}
           status={{
             emptyState: (
               <p className="text-default-secondary">

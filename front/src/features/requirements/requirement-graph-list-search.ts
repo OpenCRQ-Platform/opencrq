@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { focusHopsSchema } from '../../components/shared/column-graph-focus-hops-utils';
 import { BLAST_THRESHOLD_SEARCH_SHAPE } from '../asset-dependencies/blast-radius-threshold-search';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from '../asset-dependencies/primary-to-primary-links-utils';
+import { GRAPH_VIEW_SEARCH_DEFAULTS, GRAPH_VIEW_SEARCH_SHAPE } from '../asset-dependencies/graph-view-search';
 
 const NO_HIDDEN_STRENGTHS: Array<PrimaryToPrimaryLinkStrength> = [];
 const NO_FAILING: Array<string> = [];
@@ -17,6 +18,7 @@ export const REQUIREMENT_GRAPH_LIST_SEARCH_DEFAULTS = {
   hiddenStrengths: NO_HIDDEN_STRENGTHS,
   resourceType: ANY_RESOURCE_TYPE,
   failing: NO_FAILING,
+  ...GRAPH_VIEW_SEARCH_DEFAULTS,
 } as const;
 
 export const requirementGraphListSearchSchema = z.object({
@@ -30,4 +32,5 @@ export const requirementGraphListSearchSchema = z.object({
   /** The assets whose failure the tab's blast radius shows. */
   failing: z.array(z.uuid()).catch([]).default([]),
   ...BLAST_THRESHOLD_SEARCH_SHAPE,
+  ...GRAPH_VIEW_SEARCH_SHAPE,
 });

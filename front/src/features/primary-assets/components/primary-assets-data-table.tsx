@@ -26,7 +26,8 @@ import { businessResourceName } from '../../business-value-categories';
 import { PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS, primaryAssetsListSearchSchema } from '../primary-assets-list-search';
 import { filterPrimaryAssets } from '../primary-assets-utils';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
-import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { thresholdOfShownLinks } from '../../asset-dependencies/blast-radius-threshold-utils';
+import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { PrimaryAssetCreateSheet } from './primary-asset-create-sheet';
 import { SecurityNeedChip } from './security-need-chip';
@@ -77,7 +78,6 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
   const { confirm, requestConfirmation } = confirmationDialog;
 
   const { filters, setFilters } = useUrlListFilters(primaryAssetsListSearchSchema);
-  const { resetShown: resetBlastThreshold } = useBlastThreshold();
   const { view, setView } = usePersistedView<'list' | 'graph'>('primaryAssets', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
@@ -262,25 +262,28 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             assets={data}
             keptIds={new Set(rows.map((row) => row.id))}
             hiddenStrengths={filters.hiddenStrengths}
-            onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths })}
+            onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths, threshold: thresholdOfShownLinks(hiddenStrengths) }, graphWrite('filter'))}
             resourceType={filters.resourceType}
-            onResourceTypeChange={(resourceType) => setFilters({ resourceType })}
+            onResourceTypeChange={(resourceType) => setFilters({ resourceType }, graphWrite('filter'))}
             requirementsLayer={filters.requirements}
-            onRequirementsLayerChange={(requirements) => setFilters({ requirements })}
+            onRequirementsLayerChange={(requirements) => setFilters({ requirements }, graphWrite('filter'))}
             hiddenCriteria={filters.hiddenCriteria}
-            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria })}
-            failingIds={filters.failing}
-            onFailingIdsChange={(failing, reach) => setFilters(reach === undefined ? { failing } : { failing, reach })}
-            reach={filters.reach}
-            focusHops={{ value: filters.hops, onChange: (hops) => setFilters({ hops }) }}
+            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria }, graphWrite('filter'))}
+            focusHops={{ value: filters.hops, onChange: (hops) => setFilters({ hops }, graphWrite('depth')) }}
             extraFilters={[
-              businessFunctionFilter(functionOptions ?? [], businessFunction, (next) => setFilters({ businessFunction: next })),
-              overallLevelFilter(filters.level, (level) => setFilters({ level })),
+              businessFunctionFilter(functionOptions ?? [], businessFunction, (next) => setFilters({ businessFunction: next }, graphWrite('filter'))),
+              overallLevelFilter(filters.level, (level) => setFilters({ level }, graphWrite('filter'))),
             ]}
-            onClearFilters={() => {
-              setFilters({ hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, requirements: false, hiddenCriteria: [], businessFunction: '', level: 'all', hops: PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS.hops });
-              resetBlastThreshold();
-            }}
+            onClearFilters={() => setFilters({
+              hiddenStrengths: [],
+              resourceType: ANY_RESOURCE_TYPE,
+              requirements: false,
+              hiddenCriteria: [],
+              businessFunction: '',
+              level: 'all',
+              hops: PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS.hops,
+              threshold: undefined,
+            }, graphWrite('filter'))}
           />
         </div>
       ) : (

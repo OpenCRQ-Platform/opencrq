@@ -3,13 +3,13 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
-import { useState } from 'react';
-import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { useUrlListFilters } from '../../../hooks';
 import { BlastRadiusCard } from '../../asset-dependencies/components/blast-radius-card';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
-import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
+import { thresholdOfShownLinks } from '../../asset-dependencies/blast-radius-threshold-utils';
+import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
+import { useGraphView, withPreviousView } from '../../asset-dependencies/use-graph-view';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { usePrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { REQUIREMENT_GRAPH_LIST_SEARCH_DEFAULTS, requirementGraphListSearchSchema } from '../requirement-graph-list-search';
@@ -26,23 +26,16 @@ interface RequirementGraphTabProps {
 export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = ({ requirementId, organizationId }) => {
   const chain = usePrimaryAssetChain(organizationId);
   const { filters, setFilters } = useUrlListFilters(requirementGraphListSearchSchema);
-  const { resetShown: resetBlastThreshold } = useBlastThreshold();
-  const [isReadInReverse, setIsReadInReverse] = useState(false);
-  const { failing, hops, reach } = filters;
+  const graphView = useGraphView({ views: ['columns', 'blast'], pageFocus: [requirementId] });
+  const { hops } = filters;
+  const { failing, reach, layout: view } = graphView;
   const hasScenario = failing.length > 0;
-  const view: DependencyGraphView = hasScenario || isReadInReverse ? 'blast' : 'columns';
-  const switchView = (next: DependencyGraphView): void => {
-    setIsReadInReverse(next === 'blast');
-    setFilters({ failing: [], reach: 'all' });
-  };
-  const views = dependencyGraphViews(view, switchView, { views: ['columns', 'blast'], blastLabel: t`What can put it at stake (blast radius)` });
-  const leaveScenario = (): void => setFilters({ failing: [], reach: 'all' });
-  const showBlastRadius = (assetIds: Array<string>, nextReach?: FocusHops): void => setFilters(nextReach === undefined ? { failing: assetIds } : { failing: assetIds, reach: nextReach });
-  const showRequirementBlastRadius = (nextReach: FocusHops): void => {
-    setIsReadInReverse(true);
-    setFilters({ failing: [], reach: nextReach });
-  };
-  const previousViewLabel = views.choices.find((choice) => choice.value === (isReadInReverse ? 'blast' : 'columns'))?.label;
+  const views = dependencyGraphViews(view, graphView.switchView, { views: ['columns', 'blast'], blastLabel: t`What can put it at stake (blast radius)` });
+  const toolbar = withPreviousView({ views }, graphView.toolbarAction);
+  const leaveScenario = (): void => graphView.write({ failing: [], reach: 'all' }, 'failing');
+  const showBlastRadius = (assetIds: Array<string>, nextReach?: FocusHops): void => graphView.show(assetIds, nextReach);
+  const showRequirementBlastRadius = (nextReach: FocusHops): void => graphView.write({ view: 'blast', failing: [], reach: nextReach }, 'view');
+  const previousViewLabel = views.choices.find((choice) => choice.value === graphView.view)?.label;
 
   if (chain === null) {
     return <Paper className="flex justify-center p-10"><Spinner /></Paper>;
@@ -61,11 +54,11 @@ export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = 
           onFailingIdsChange={showBlastRadius}
           onLeave={leaveScenario}
           previousViewLabel={previousViewLabel}
-          toolbar={{ views }}
+          toolbar={toolbar}
         />
       )}
       {!hasScenario && view === 'blast' && (
-        <RequirementBlastRadiusCard requirementId={requirementId} organizationId={organizationId} toolbar={{ views }} onShowBlastRadius={showBlastRadius} reach={reach} />
+        <RequirementBlastRadiusCard requirementId={requirementId} organizationId={organizationId} toolbar={toolbar} onShowBlastRadius={showBlastRadius} reach={reach} />
       )}
       {view === 'columns' && (
         <PrimaryAssetGraphCard
@@ -75,21 +68,18 @@ export const RequirementGraphTab: FunctionComponent<RequirementGraphTabProps> = 
           assets={chain.assets}
           keptIds={keptIds}
           hiddenStrengths={filters.hiddenStrengths}
-          onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths })}
+          onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths, threshold: thresholdOfShownLinks(hiddenStrengths) }, graphWrite('filter'))}
           resourceType={filters.resourceType}
-          onResourceTypeChange={(resourceType) => setFilters({ resourceType })}
+          onResourceTypeChange={(resourceType) => setFilters({ resourceType }, graphWrite('filter'))}
           requirementsLayer
           onRequirementsLayerChange={() => undefined}
           hiddenCriteria={[]}
           onHiddenCriteriaChange={() => undefined}
           focusRequirementId={requirementId}
-          focusHops={{ value: hops, onChange: (next) => setFilters({ hops: next }), options: requirementHopOptions() }}
+          focusHops={{ value: hops, onChange: (next) => setFilters({ hops: next }, graphWrite('depth')), options: requirementHopOptions() }}
           focusOn={[requirementId]}
           onShowRequirementBlastRadius={showRequirementBlastRadius}
-          onClearFilters={() => {
-            setFilters({ hops: REQUIREMENT_GRAPH_LIST_SEARCH_DEFAULTS.hops, hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE });
-            resetBlastThreshold();
-          }}
+          onClearFilters={() => setFilters({ hops: REQUIREMENT_GRAPH_LIST_SEARCH_DEFAULTS.hops, hiddenStrengths: [], resourceType: ANY_RESOURCE_TYPE, threshold: undefined }, graphWrite('filter'))}
         />
       )}
     </div>
