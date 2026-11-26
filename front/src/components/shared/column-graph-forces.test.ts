@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MovingNode } from './column-graph-forces';
-import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
+import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle } from './column-graph-forces';
 
 type TestNode = MovingNode & { id: string };
 
@@ -180,5 +180,85 @@ describe('settle', () => {
     }], OPTIONS);
 
     expect(ticks).toBe(Math.ceil(Math.log(OPTIONS.alphaMin) / Math.log(1 - OPTIONS.alphaDecay)));
+  });
+});
+
+describe('clusterForce', () => {
+  const grouped = (id: string, x: number, y: number): TestNode & { group?: string } => ({ ...node(id, x, y), group: id.split('-')[0] });
+  const groupOf = (candidate: TestNode & { group?: string }): string | undefined => candidate.group;
+
+  it('draws the members of a group towards their centroid by the gap, the strength and the cooling factor', () => {
+    const left = grouped('a-1', 0, 0);
+    const right = grouped('a-2', 100, 40);
+    const force = clusterForce(groupOf, 0.5, () => false);
+    force.initialize([left, right]);
+
+    force(0.5);
+
+    expect(left.vx).toBe(12.5);
+    expect(left.vy).toBe(5);
+    expect(right.vx).toBe(-12.5);
+    expect(right.vy).toBe(-5);
+  });
+
+  it('pulls on the vertical axis alone when the columns hold the horizontal one', () => {
+    const top = grouped('a-1', 0, 0);
+    const bottom = grouped('a-2', 100, 40);
+    const force = clusterForce(groupOf, 0.5, () => true);
+    force.initialize([top, bottom]);
+
+    force(1);
+
+    expect(top.vx).toBe(0);
+    expect(top.vy).toBe(10);
+  });
+
+  it('leaves a node alone in its group, one with no group and one the reader dropped', () => {
+    const alone = grouped('a-1', 0, 0);
+    const homeless = { ...node('free', 50, 50), group: undefined };
+    const held = { ...node('b-1', 10, 10, true), group: 'b' };
+    const mate = grouped('b-2', 200, 200);
+    const force = clusterForce(groupOf, 1, () => false);
+    force.initialize([alone, homeless, held, mate]);
+
+    force(1);
+
+    expect([alone.vx, homeless.vx, held.vx]).toEqual([0, 0, 0]);
+    expect(mate.vx).toBe(-95);
+  });
+});
+
+describe('linkTie', () => {
+  it('leaves the pull and the rest length as they are at the middle', () => {
+    expect(linkTie(0.5)).toEqual({ pull: 1, slack: 1 });
+  });
+
+  it('pulls a tight link harder and shorter, and a loose one softer and longer', () => {
+    const tight = linkTie(1);
+    const loose = linkTie(0);
+
+    expect(tight.pull).toBe(2);
+    expect(loose.pull).toBe(0.5);
+    expect(tight.slack).toBeLessThan(1);
+    expect(loose.slack).toBeGreaterThan(1);
+  });
+});
+
+describe('degreeCharge', () => {
+  it('gives the average node the base, a hub more and a leaf less', () => {
+    expect(degreeCharge(-420, 4, 4)).toBe(-420);
+    expect(degreeCharge(-420, 8, 4)).toBe(-630);
+    expect(degreeCharge(-420, 1, 4)).toBe(-262.5);
+  });
+
+  it('keeps the base for a drawing with no link', () => {
+    expect(degreeCharge(-420, 0, 0)).toBe(-420);
+  });
+});
+
+describe('nameFootprint', () => {
+  it('covers the node and the name drawn under it, a margin past the wider of the two', () => {
+    expect(nameFootprint(20, 40, 75, 8)).toEqual({ halfWidth: 83, halfHeight: 48 });
+    expect(nameFootprint(20, 40, 10, 8)).toEqual({ halfWidth: 36, halfHeight: 48 });
   });
 });

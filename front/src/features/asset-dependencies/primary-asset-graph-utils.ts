@@ -130,6 +130,20 @@ export const strengthCounts = (links: ReadonlyArray<PrimaryGraphLink>): Record<P
 export const edgeStrength = (edge: PrimaryGraphEdge): PrimaryToPrimaryLinkStrength =>
   PRIMARY_TO_PRIMARY_LINK_STRENGTHS.find((strength) => edge.links.some((link) => link.strength === strength)) ?? 'unknown';
 
+/** How tightly a link of this strength holds its ends in the forces, from 0 to 1: a critical one is drawn short, a minor one loose. */
+export const linkTightness = (strength: PrimaryToPrimaryLinkStrength): number => {
+  switch (strength) {
+    case 'critical':
+      return 1;
+    case 'important':
+      return 0.5;
+    case 'minor':
+      return 0;
+    case 'unknown':
+      return 0.25;
+  }
+};
+
 const mergeMutualLinks = (links: ReadonlyArray<PrimaryGraphLink>): Array<PrimaryGraphEdge> => {
   const byEnds = new Map(links.map((link) => [`${link.dependentAssetId}\u0000${link.providerAssetId}`, link]));
   const merged = new Set<string>();

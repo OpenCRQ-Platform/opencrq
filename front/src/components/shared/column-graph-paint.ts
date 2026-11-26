@@ -147,6 +147,36 @@ const bodyFontFamily = (): string => {
 /** A CSS font shorthand for canvas text in the page's body font. */
 export const canvasFont = (weight: string, px: number): string => `${weight} ${px}px ${bodyFontFamily()}`;
 
+const MEAN_GLYPH_WIDTH = 6.2;
+const measuredNames = new Map<string, number>();
+let measuringContext: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Half the width a name takes under its node at the base text size, cut at `MAX_LABEL_WIDTH`, for a
+ * layout that keeps names apart before anything is painted. Without a canvas to measure on, a mean
+ * glyph width stands in.
+ */
+export const nameHalfWidth = (name: string): number => {
+  const known = measuredNames.get(name);
+  if (known !== undefined) {
+    return known;
+  }
+  if (measuringContext === undefined) {
+    try {
+      measuringContext = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    } catch {
+      measuringContext = null;
+    }
+  }
+  if (measuringContext !== null) {
+    measuringContext.font = canvasFont('500', LABEL_TEXT);
+  }
+  const width = measuringContext === null || measuringContext === undefined ? name.length * MEAN_GLYPH_WIDTH : measuringContext.measureText(name).width;
+  const half = Math.min(MAX_LABEL_WIDTH, width) / 2;
+  measuredNames.set(name, half);
+  return half;
+};
+
 /** A name never reads smaller than this when emphasised, nor larger than `MAX_NAME_PX`, whatever the zoom. */
 const MIN_EMPHASISED_NAME_PX = 12;
 const MAX_NAME_PX = 18;

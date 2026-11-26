@@ -1,7 +1,7 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
-import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
+import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linksOfKeptAssets, linkTightness, packColumns, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
@@ -444,5 +444,11 @@ describe('coveringRequirements', () => {
     expect(coveringRequirements(model, 'hr')).toEqual({ count: 1, broken: 1 });
     expect(coveringRequirements(model, 'payroll')).toEqual({ count: 1, broken: 0 });
     expect(coveringRequirements(model, 'ledger')).toEqual({ count: 0, broken: 0 });
+  });
+});
+
+describe('linkTightness', () => {
+  it('ranks the strengths from the loosest to the tightest, with an unknown one between minor and important', () => {
+    expect([linkTightness('minor'), linkTightness('unknown'), linkTightness('important'), linkTightness('critical')]).toEqual([0, 0.25, 0.5, 1]);
   });
 });
