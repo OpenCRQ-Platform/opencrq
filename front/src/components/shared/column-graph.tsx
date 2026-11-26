@@ -31,7 +31,7 @@ import { arrangementToSave, pinSaved, placeBesideSavedNeighbours, positionsSigna
 import { bowedCurve, boxContains, distanceToCurve, edgeCurve, straightCurve } from './column-graph-geometry';
 import { paintLinkLabels } from './column-graph-link-labels';
 import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
-import { anyPointOutOfSight, boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
+import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
@@ -1909,10 +1909,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /**
-   * Once the drawing stands still, the view frames the whole of it, as Recentre does, if a node is
-   * cropped or under a control or a panel, unless the reader has moved the view already. The first
-   * frame comes before a late arrangement or a resize has settled the nodes, and a saved arrangement
-   * can pin a node where this window cannot show it. The saved places are left as they are.
+   * Once the drawing stands still, the view frames the whole of it, as Recentre does, unless the
+   * reader has moved the view already. The first frame comes before a late arrangement or a resize
+   * has settled the nodes, and a saved arrangement can pin a node where this window cannot show it.
+   * The saved places are left as they are.
    */
   const arrangementKey = arrangement?.key;
   // The node set and a fit request are part of the drawing: a layer toggled on keeps the same keys but hands the view a new drawing to check.
@@ -1922,22 +1922,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   useEffect(() => {
     frameUnseenRef.current = () => {
       const graph = graphRef.current;
-      const container = containerRef.current;
-      if (graph === undefined || container === null) {
+      if (graph === undefined) {
         return;
       }
       checkedDrawingRef.current = drawingKey;
       if (zoomedByHandRef.current || framingStoppedRef.current) {
         return;
       }
-      const onCanvas = (node: PlacedNode<N>): Point => graph.graph2ScreenCoords(node.x ?? 0, node.y ?? 0);
-      const panels = panelsOver(container);
-      const pinned = graphData.nodes.filter((node) => heldIdsRef.current.has(node.id)).map(onCanvas);
-      const view: Frame = { zoom: graph.zoom(), ...graph.centerAt() };
-      const wholeInSight = boxesClearAt(graphData.nodes.map((node) => fitBoxFor(node)), view, size, panels, { padding: FIT_MARGIN, boxScale: textScaleAt });
-      if (anyPointOutOfSight(pinned, size, panels, FOLLOW_MARGIN) || !wholeInSight) {
-        frameWhole(graph, zoomMs);
-      }
+      frameWhole(graph, zoomMs);
     };
   });
   useEffect(() => {
@@ -2008,7 +2000,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const graph = graphRef.current;
     const container = containerRef.current;
     const node = graphData.nodes.find((candidate) => candidate.id === followedNodeId);
-    if (graph === undefined || container === null || node === undefined) {
+    if (graph === undefined || container === null || node === undefined || !isRevealed) {
       return;
     }
     const x = node.x ?? 0;
@@ -2021,7 +2013,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       restoredViewRef.current = undefined;
       graph.centerAt(x, y, zoomMs);
     }
-  }, [followedNodeId, graphData, zoomMs]);
+  }, [followedNodeId, graphData, zoomMs, isRevealed]);
 
   const currentLinks = new Map(links.map((link) => [link.id, link]));
   const linkOf = (placed: PlacedLink<N, L>): L => currentLinks.get(placed.id) ?? placed.link;
