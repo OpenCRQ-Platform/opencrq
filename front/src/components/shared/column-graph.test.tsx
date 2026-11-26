@@ -1216,8 +1216,9 @@ describe('ColumnGraph legend', () => {
     ],
   };
 
-  const renderLegend = (withLegend = true) => render(
+  const legendGraph = (withLegend: boolean, rightInset?: number) => (
     <ColumnGraph
+      rightInset={rightInset}
       nodes={NODES}
       links={LINKS}
       signature="s"
@@ -1234,8 +1235,9 @@ describe('ColumnGraph legend', () => {
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
       toolbar={withLegend ? { legend: LEGEND } : undefined}
-    />,
+    />
   );
+  const renderLegend = (withLegend = true) => render(legendGraph(withLegend));
   const legendOf = (): HTMLElement | null => screen.queryByRole('region', { name: 'Graph legend' });
   const setCanvasWidth = (width: number): void => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width });
@@ -1310,6 +1312,30 @@ describe('ColumnGraph legend', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Links' }));
     expect(screen.getByText('Ink is the strength')).toBeTruthy();
     expect(localStorage.getItem('graph-legend-folded')).toBe('[]');
+  });
+
+  it('folds to its toggle while a side panel leaves too little canvas clear, and returns with the choice untouched', () => {
+    setCanvasWidth(900);
+    localStorage.setItem('graph-legend-visible', 'true');
+    const { rerender } = render(legendGraph(true));
+    expect(legendOf()).not.toBeNull();
+
+    rerender(legendGraph(true, 336));
+    expect(legendOf()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Legend' }).getAttribute('aria-disabled')).toBe('true');
+    expect(localStorage.getItem('graph-legend-visible')).toBe('true');
+
+    rerender(legendGraph(true, 0));
+    expect(legendOf()).not.toBeNull();
+  });
+
+  it('keeps the legend beside a side panel when the canvas stays wide enough', () => {
+    setCanvasWidth(1400);
+    localStorage.setItem('graph-legend-visible', 'true');
+    render(legendGraph(true, 336));
+
+    expect(legendOf()).not.toBeNull();
   });
 
   it('offers no toggle without a legend', () => {

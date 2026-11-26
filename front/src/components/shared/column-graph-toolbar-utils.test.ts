@@ -33,6 +33,12 @@ describe('planToolbarOverflow', () => {
     expect(plan.overflowed).toEqual(['export']);
   });
 
+  it('reports what the plan spends, the button of "More actions" included when it exists', () => {
+    expect(planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20, METRICS).used).toBe(4 * 40 + 3 * 20);
+    expect(planToolbarOverflow(CANDIDATES, 4 * 40 + 3 * 20 - 1, METRICS).used).toBe(3 * 40 + 2 * 20 + 40);
+    expect(planToolbarOverflow(CANDIDATES, Number.POSITIVE_INFINITY, METRICS).used).toBe(0);
+  });
+
   it.each([0, 41, 77, 100, 139, 180, 219, 220, 400])('never spends more than the %i it is given, "More actions" included', (room) => {
     const plan = planToolbarOverflow(CANDIDATES, room, METRICS);
     const groups = new Set(CANDIDATES.filter((entry) => plan.shown.has(entry.id)).map((entry) => entry.group));

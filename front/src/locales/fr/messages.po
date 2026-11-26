@@ -9280,6 +9280,9 @@ msgstr "Aucune tolérance au risque n'est définie sur ce périmètre."
 msgid "No roles found"
 msgstr "Aucun rôle trouvé"
 
+msgid "No room for it beside the open panel"
+msgstr "Pas assez de place à côté du panneau ouvert"
+
 msgid "No run has ever been recorded for this kind on this tenant."
 msgstr "Aucune exécution n'a jamais été enregistrée pour ce type sur ce tenant."
 

@@ -32,7 +32,7 @@ import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
 import { HALO_GAP, HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, readCanvasColor } from './column-graph-paint';
 import { ColumnGraphLegend } from './column-graph-legend';
-import { isLegendVisible } from './column-graph-legend-utils';
+import { isLegendFoldedByPanel, isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
 import { ColumnGraphSearch } from './column-graph-search';
 import { SelectionGesture } from './column-graph-selection';
@@ -164,6 +164,8 @@ const CARD_WIDTH = 300;
 const CARD_OFFSET = 16;
 /** The height a card is placed for until it is measured. */
 const CARD_ESTIMATED_HEIGHT = 160;
+/** Between a side panel and the canvas's right edge. */
+const SIDE_PANEL_MARGIN_PX = 16;
 /** Screen pixels a press travels before it counts as a pan rather than a click. */
 const PAN_THRESHOLD_PX = 4;
 /** A drop saves once the reader pauses, so pinning several nodes in a row sends one write. */
@@ -842,7 +844,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const { stored: storedLegendVisible, setStored: storeLegendVisible, folded: foldedLegendSections, toggleFolded: toggleLegendSection } = useStoredLegend();
   const legendContent = toolbar?.legend;
   const hasLegend = legendContent !== undefined && legendContent.sections.some((section) => section.rows.length > 0);
-  const legendVisible = hasLegend && isLegendVisible(storedLegendVisible, size.width);
+  /** What an open side panel covers of the canvas, its margin included, read after each render since the panel is the page's. */
+  const [sidePanelPx, setSidePanelPx] = useState(0);
+  const measureSidePanel = (): void => {
+    const panels = containerRef.current?.parentElement?.querySelectorAll<HTMLElement>('aside[data-column-graph-panel]') ?? [];
+    const covered = Math.max(0, ...[...panels].map((panel) => (panel.offsetWidth > 0 ? panel.offsetWidth + SIDE_PANEL_MARGIN_PX : 0)));
+    setSidePanelPx((previous) => (previous === covered ? previous : covered));
+  };
+  useLayoutEffect(measureSidePanel);
+  const legendFoldedByPanel = hasLegend && isLegendFoldedByPanel(size.width, Math.max(sidePanelPx, rightInset ?? 0));
+  const legendVisible = hasLegend && !legendFoldedByPanel && isLegendVisible(storedLegendVisible, size.width);
   /**
    * Raised while the shortcuts dialog is open and just after: its scroll lock takes the page's
    * scrollbar away and gives it back, a resize the framing would answer by moving the view.
@@ -2791,10 +2802,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onToggleFullScreen();
         return true;
       case 'legend':
-        if (hasLegend) {
+        if (hasLegend && !legendFoldedByPanel) {
           storeLegendVisible(!legendVisible);
         }
-        return hasLegend;
+        return hasLegend && !legendFoldedByPanel;
       case 'escape':
         if (tool !== null) {
           setTool(null);
@@ -3158,6 +3169,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         shortcut: 'legend' as const,
         icon: <List className="size-4" aria-hidden />,
         pressed: legendVisible,
+        disabledReason: legendFoldedByPanel ? t`No room for it beside the open panel` : undefined,
         onSelect: () => storeLegendVisible(!legendVisible),
       }]
       : []),

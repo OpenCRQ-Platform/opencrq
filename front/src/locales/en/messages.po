@@ -9280,6 +9280,9 @@ msgstr "No risk tolerance is set on this scope."
 msgid "No roles found"
 msgstr "No roles found"
 
+msgid "No room for it beside the open panel"
+msgstr "No room for it beside the open panel"
+
 msgid "No run has ever been recorded for this kind on this tenant."
 msgstr "No run has ever been recorded for this kind on this tenant."
 
