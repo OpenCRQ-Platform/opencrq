@@ -465,6 +465,8 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   hoveredNodeId: string | null,
   /** Whether the node or link of this id is among `fadedIds`. */
   isFaded: (id: string) => boolean,
+  /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
+  bounds: { left: number, top: number, right: number, bottom: number } | null,
   /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
   labels: LabelDetail,
   /** Called with each name the painter paints, so that a click on it acts on its node. */
@@ -543,6 +545,17 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * layout needs no box of its own: a box about the node's centre, in graph units at the text scale.
    */
   fitBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
+   * `fitBox` for the fit of the whole drawing, where the painter cuts a name to the room the canvas
+   * leaves it: a drawing much wider than its names would otherwise be fitted small to keep them whole.
+   */
+  overviewBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
+   * Keeps the view where the first frame put it when only the canvas changes size: the nodes are
+   * pinned, so a resize moving the drawing under the pointer would only make a click miss. A new
+   * drawing or a recentre frames again.
+   */
+  holdsFrame?: boolean,
   /**
    * Graph units a node's caption runs under its ink, where a node draws more than a name and a type
    * line: the fit keeps that much room under it. Ignored for a node with a `nodeBox`.
@@ -893,6 +906,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   nodeFootprint,
   nodeBox,
   fitBox,
+  overviewBox,
+  holdsFrame,
   captionDepth,
   nodeName,
   paintNode,
@@ -1359,7 +1374,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** Where a press that may become a pan started; `null` for a press on a node a free layout drags instead. */
   const pressRef = useRef<Point | null>(null);
   const restoredViewRef = useRef(viewKey === undefined ? undefined : readKeptView(viewKey, nodesDigest));
-  const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
+  const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number, size: typeof size | null }>({ graphData: null, fitSignal, size: null });
+  /** Raised once a frame was applied to a measured canvas, which `holdsFrame` keeps through a resize. */
+  const frameAppliedRef = useRef(false);
   /**
    * Raised by any press, wheel or key of the reader's on the canvas, and lowered by each framing that
    * starts: a framing still running then stops, so the view never moves under the pointer.
@@ -1387,10 +1404,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
   /** The box a node takes in a fit, its name included, with the node at `at` where it is given. */
-  const fitBoxFor = (node: PlacedNode<N>, at?: Point): FitBox => {
+  const fitBoxFor = (node: PlacedNode<N>, at?: Point, overview = false): FitBox => {
     const { x, y } = at ?? { x: node.x ?? 0, y: node.y ?? 0 };
+    const own = (overview ? overviewBox ?? fitBox : fitBox) ?? nodeBox;
     // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-    return fitBoxOf({ x, y }, nodeReach(node), (fitBox ?? nodeBox)?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    return fitBoxOf({ x, y }, nodeReach(node), own?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
   };
   /**
    * The closest view on `node` and its name that stays whole in the room the panels leave: at the zoom
@@ -1418,7 +1436,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id)));
+      const boxes = graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), true));
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -1498,7 +1516,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // A resize alone leaves the view where the reader put it: only a new drawing or an explicit
     // recentre hands it back to the framing.
     const reframed = framedRef.current.fitSignal !== fitSignal || (viewKey === undefined && dataChanged);
-    framedRef.current = { graphData, fitSignal };
+    const resizedOnly = !dataChanged && framedRef.current.fitSignal === fitSignal && framedRef.current.size !== size;
+    framedRef.current = { graphData, fitSignal, size };
+    if (holdsFrame === true && resizedOnly && frameAppliedRef.current) {
+      return undefined;
+    }
     if (reframed) {
       zoomedByHandRef.current = false;
       viewByHandRef.current = false;
@@ -1543,6 +1565,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const fitted = zoomedByHandRef.current || framingStoppedRef.current ? null : frameRef.current();
       if (current !== undefined && fitted !== null) {
         applyFrame(current, fitted, 0);
+        frameAppliedRef.current = size.width > 0 && size.height > 0;
       } else if (current !== undefined && !isFree) {
         repaint(current);
       }
@@ -1559,7 +1582,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [graphData, fitSignal, size, columnGap, viewKey, isFree, layout]);
+  }, [graphData, fitSignal, size, columnGap, viewKey, isFree, layout, holdsFrame]);
 
   /** The nodes a glide holds on its way, which it hands back to the forces once over. */
   const glideRef = useRef<{ frame: number, nodes: ReadonlyArray<PlacedNode<N>>, pinned: ReadonlySet<string> }>({ frame: 0, nodes: [], pinned: new Set() });
@@ -2311,6 +2334,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     });
   };
 
+  const canvasBounds = (): { left: number, top: number, right: number, bottom: number } | null => {
+    const container = containerRef.current;
+    if (container === null || graphRef.current === undefined) {
+      return null;
+    }
+    const topLeft = screenToGraph(0, 0);
+    const bottomRight = screenToGraph(container.clientWidth, container.clientHeight);
+    return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
+  };
+
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
     loopTagsRef.current = isLayered ? paintLoopTags(ctx, globalScale) : [];
@@ -2322,6 +2355,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         nodes: graphData.nodes,
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
+        bounds: canvasBounds(),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
         labels: labelDetail(globalScale, graphData.nodes.length),
@@ -2385,6 +2419,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           nodes: placed,
           links: drawnLinks.map((link) => ({ link: linkOf(link), curve: curveOf(link), route: routeOf(link) ?? undefined })),
           screenToGraph: toGraph,
+          bounds: null,
           hoveredNodeId: null,
           isFaded: () => false,
           labels: fullDetail,

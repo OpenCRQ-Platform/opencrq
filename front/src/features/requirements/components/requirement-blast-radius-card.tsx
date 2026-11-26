@@ -70,7 +70,9 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const areaRef = useRef<HTMLDivElement>(null);
-  const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
+  /** `null` until the area is measured: the graph is mounted at its height, or its first frame would be made for another one. */
+  const [measuredHeight, setGraphHeight] = useState<number | null>(null);
+  const graphHeight = measuredHeight ?? GRAPH_HEIGHT;
   const isLoaded = chain !== null;
 
   useEffect(() => {
@@ -207,43 +209,45 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
       </div>
       <div className={`grid grid-cols-[minmax(0,1fr)] @[880px]:grid-cols-[minmax(0,1fr)_minmax(260px,340px)] ${isFullScreen ? 'min-h-0 flex-1' : ''}`}>
         <div ref={areaRef} className="relative flex min-w-0 flex-col">
-          <BlastRadiusGraph
-            rootId={requirementId}
-            sources={[centre]}
-            hits={radius.hits}
-            layout={layout}
-            names={names}
-            levels={levels}
-            selectedId={selectedId}
-            pointedId={pointedId}
-            onSelect={(id) => setSelectedId(id === requirementId ? null : id)}
-            fitSignal={fitSignal}
-            arrangement={arrangement}
-            isFullScreen={isFullScreen}
-            onToggleFullScreen={() => {
-              setIsFullScreen((current) => !current);
-              setFitSignal((signal) => signal + 1);
-            }}
-            height={isFullScreen ? undefined : graphHeight}
-            inward
-            nodeActions={nodeActions}
-            toolbar={{ ...toolbar, filters }}
-            imageCaption={() => blastRadiusImageCaption({
-              sources: [centre],
-              hits: radius.hits,
-              levels,
-              summary: atStakeCount === 0
-                ? t`This requirement covers no primary asset: no outage puts it at stake.`
-                : [
-                  plural(atStakeCount, { one: '# primary asset can put this requirement at stake', other: '# primary assets can put this requirement at stake' }),
-                  plural(directCount, { one: '# directly, as an asset it covers', other: '# directly, as assets it covers' }),
-                ].join(', '),
-              requirementCount: 0,
-              brokenCount: 0,
-              hiddenCount,
-              isRequirementCentre: true,
-            })}
-          />
+          {(isFullScreen || measuredHeight !== null) && (
+            <BlastRadiusGraph
+              rootId={requirementId}
+              sources={[centre]}
+              hits={radius.hits}
+              layout={layout}
+              names={names}
+              levels={levels}
+              selectedId={selectedId}
+              pointedId={pointedId}
+              onSelect={(id) => setSelectedId(id === requirementId ? null : id)}
+              fitSignal={fitSignal}
+              arrangement={arrangement}
+              isFullScreen={isFullScreen}
+              onToggleFullScreen={() => {
+                setIsFullScreen((current) => !current);
+                setFitSignal((signal) => signal + 1);
+              }}
+              height={isFullScreen ? undefined : graphHeight}
+              inward
+              nodeActions={nodeActions}
+              toolbar={{ ...toolbar, filters }}
+              imageCaption={() => blastRadiusImageCaption({
+                sources: [centre],
+                hits: radius.hits,
+                levels,
+                summary: atStakeCount === 0
+                  ? t`This requirement covers no primary asset: no outage puts it at stake.`
+                  : [
+                    plural(atStakeCount, { one: '# primary asset can put this requirement at stake', other: '# primary assets can put this requirement at stake' }),
+                    plural(directCount, { one: '# directly, as an asset it covers', other: '# directly, as assets it covers' }),
+                  ].join(', '),
+                requirementCount: 0,
+                brokenCount: 0,
+                hiddenCount,
+                isRequirementCentre: true,
+              })}
+            />
+          )}
         </div>
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside

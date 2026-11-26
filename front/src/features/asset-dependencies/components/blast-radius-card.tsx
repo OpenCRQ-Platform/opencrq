@@ -117,7 +117,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     setFitSignal((signal) => signal + 1);
   }
   const areaRef = useRef<HTMLDivElement>(null);
-  const [graphHeight, setGraphHeight] = useState(GRAPH_HEIGHT);
+  /** `null` until the area is measured: the graph is mounted at its height, or its first frame would be made for another one. */
+  const [measuredHeight, setGraphHeight] = useState<number | null>(null);
+  const graphHeight = measuredHeight ?? GRAPH_HEIGHT;
   const isLoaded = chain !== null;
 
   const { data: supportingAssets } = useQuery(trpc.supportingAssets.listSupportingAssets.queryOptions({
@@ -499,39 +501,41 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             onClearAll={onLeave}
             backLabel={previousViewLabel}
           />
-          <BlastRadiusGraph
-            rootId={rootId}
-            sources={drawnSources}
-            hits={radius.hits}
-            layout={layout}
-            names={names}
-            levels={levels}
-            selectedId={selectedId}
-            pointedId={pointedId}
-            onSelect={(id) => setSelectedId(id !== null && chosenIds.includes(id) ? null : id)}
-            fitSignal={fitSignal}
-            arrangement={arrangement}
-            isFullScreen={isFullScreen}
-            onToggleFullScreen={() => {
-              setIsFullScreen((current) => !current);
-              setFitSignal((signal) => signal + 1);
-            }}
-            height={isFullScreen ? undefined : graphHeight}
-            requirementEnds={requirementEnds}
-            nodeActions={nodeActions}
-            selectionActions={failSelection}
-            toolbar={{ ...toolbar, legend, filters, actions: [addAction] }}
-            onFocusBlastRadius={failFocus}
-            imageCaption={() => blastRadiusImageCaption({
-              sources: drawnSources,
-              hits: radius.hits,
-              levels,
-              summary: blastRadiusSummary({ isMulti, names: isMulti ? chosenNames : chosen[0].name, fallingCount, directCount: direct, whicheverCount }),
-              requirementCount,
-              brokenCount,
-              hiddenCount,
-            })}
-          />
+          {(isFullScreen || measuredHeight !== null) && (
+            <BlastRadiusGraph
+              rootId={rootId}
+              sources={drawnSources}
+              hits={radius.hits}
+              layout={layout}
+              names={names}
+              levels={levels}
+              selectedId={selectedId}
+              pointedId={pointedId}
+              onSelect={(id) => setSelectedId(id !== null && chosenIds.includes(id) ? null : id)}
+              fitSignal={fitSignal}
+              arrangement={arrangement}
+              isFullScreen={isFullScreen}
+              onToggleFullScreen={() => {
+                setIsFullScreen((current) => !current);
+                setFitSignal((signal) => signal + 1);
+              }}
+              height={isFullScreen ? undefined : graphHeight}
+              requirementEnds={requirementEnds}
+              nodeActions={nodeActions}
+              selectionActions={failSelection}
+              toolbar={{ ...toolbar, legend, filters, actions: [addAction] }}
+              onFocusBlastRadius={failFocus}
+              imageCaption={() => blastRadiusImageCaption({
+                sources: drawnSources,
+                hits: radius.hits,
+                levels,
+                summary: blastRadiusSummary({ isMulti, names: isMulti ? chosenNames : chosen[0].name, fallingCount, directCount: direct, whicheverCount }),
+                requirementCount,
+                brokenCount,
+                hiddenCount,
+              })}
+            />
+          )}
         </div>
         {/* The borders are arbitrary properties: `fds.css` ships the plain border names unlayered, which would beat the container variants. */}
         <aside
