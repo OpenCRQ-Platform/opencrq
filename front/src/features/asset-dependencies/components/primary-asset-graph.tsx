@@ -7,7 +7,8 @@ import { Building2, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphNodeAction, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
@@ -132,7 +133,9 @@ interface PrimaryAssetGraphProps {
   layout?: 'free' | 'layered',
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
+  focusHops?: ColumnGraphFocusHopsProps,
+  focusOn?: ReadonlyArray<string>,
   keepsStateAs?: string,
   status?: ColumnGraphStatus,
 }
@@ -259,6 +262,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   nodeActions,
   selectionActions,
   onFocusBlastRadius,
+  focusHops,
+  focusOn,
   keepsStateAs,
   status,
   allLinks,
@@ -643,6 +648,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       imageCaption={imageCaption}
       toolbar={toolbar}
       onFocusBlastRadius={onFocusBlastRadius}
+      focusHops={focusHops}
+      focusOn={focusOn}
       keepsStateAs={keepsStateAs}
       status={status}
       accessibleItems={(

@@ -12,7 +12,8 @@ import { ArrowUpRight, FoldVertical, Link2, Radar, Trash2, Undo2, UnfoldHorizont
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { ColumnGraphArrangement, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphGrammar } from '../dependency-graph-utils';
 import type { AssetPageKind } from '../hooks/use-asset-pages';
@@ -115,7 +116,9 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   filters?: ColumnGraphFilters,
   /** Where the page can show a blast radius in its own frame: opens it for these assets. Left out, the action leads to the asset's page. */
-  blastRadius?: { show: (assetIds: Array<string>) => void },
+  blastRadius?: { show: (assetIds: Array<string>, reach: FocusHops) => void },
+  focusHops?: ColumnGraphFocusHopsProps,
+  focusOn?: ReadonlyArray<string>,
   /** Keeps what the reader centred on and picked, for a return from another view of the page. */
   keepsStateAs?: string,
 }
@@ -183,6 +186,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   toolbar,
   filters,
   blastRadius,
+  focusHops,
+  focusOn,
   keepsStateAs,
 }) => {
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
@@ -431,7 +436,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         id: 'blast-radius',
         label: t`Show what falls if it fails (blast radius)`,
         icon: <Radar className="size-4" />,
-        onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id])),
+        onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id], 'all')),
       },
       {
         id: 'open',
@@ -463,14 +468,14 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       id: 'fail-selection',
       label: t`Make them fail`,
       icon: <Unplug className="size-4" />,
-      onSelect: () => blastRadius?.show(picked),
+      onSelect: () => blastRadius?.show(picked, 'all'),
       disabledReason: block === 'none' ? t`Select an asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
-  const failFocus = (nodeIds: ReadonlyArray<string>): void => {
+  const failFocus = (nodeIds: ReadonlyArray<string>, hops: FocusHops): void => {
     const picked = pickedPrimaryAssets(nodeIds, failableIds, MAX_FAILING_ASSETS);
     if (picked.length > 0) {
-      blastRadius?.show(picked);
+      blastRadius?.show(picked, hops);
     }
   };
 
@@ -549,6 +554,8 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           nodeActions={nodeActions}
           extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
           onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
+          focusHops={focusHops}
+          focusOn={focusOn}
           keepsStateAs={keepsStateAs}
           status={{ emptyState, failure: loadedModel === null ? failure : undefined, refreshing: isRefreshing }}
           linkActions={declaresDependencies === true ? linkActions : undefined}

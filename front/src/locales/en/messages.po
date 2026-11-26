@@ -270,10 +270,6 @@ msgstr "{0, plural, one {# without any link, not drawn} other {# without any lin
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
 
-#. placeholder {0}: filters.depth
-msgid "{0, plural, one {Depth of # level} other {Depth of # levels}}"
-msgstr "{0, plural, one {Depth of # level} other {Depth of # levels}}"
-
 #. placeholder {0}: picked.length
 msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
 msgstr "{0, plural, one {Draw # asset} other {Draw # assets}}"
@@ -949,11 +945,11 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
+msgid "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
+msgstr "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
+
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
-
-msgid "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
-msgstr "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
 
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
@@ -1441,6 +1437,15 @@ msgstr "{rateValue, plural, one {# object/s} other {# objects/s}}"
 msgid "{ratio} the threshold"
 msgstr "{ratio} the threshold"
 
+msgid "{reach, plural, one {{beyond} beyond # link} other {{beyond} beyond # links}}"
+msgstr "{reach, plural, one {{beyond} beyond # link} other {{beyond} beyond # links}}"
+
+msgid "{reach, plural, one {# link} other {# links}}"
+msgstr "{reach, plural, one {# link} other {# links}}"
+
+msgid "{reach, plural, one {Within # link.} other {Within # links.}}"
+msgstr "{reach, plural, one {Within # link.} other {Within # links.}}"
+
 msgid "{reach} · {distance}, weakest {weakest}"
 msgstr "{reach} · {distance}, weakest {weakest}"
 
@@ -1531,6 +1536,9 @@ msgstr "{selectedCount, plural, one {# selected of {estateTotal}} other {# selec
 
 msgid "{selectedCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectedCount, plural, one {# selected} other {# selected}}"
+
+msgid "{sentence}, within {reachText}"
+msgstr "{sentence}, within {reachText}"
 
 msgid "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
 msgstr "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
@@ -1664,6 +1672,9 @@ msgstr "{threatName} targets {name}."
 
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} targets the {name} sector."
+
+msgid "{title}: {currentLabel}"
+msgstr "{title}: {currentLabel}"
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
@@ -1803,6 +1814,12 @@ msgstr "+{count} more: {labels}"
 #. js-lingui-explicit-id
 msgid "+{points} pts"
 msgstr "+{points} pts"
+
+msgid "+1 hop"
+msgstr "+1 hop"
+
+msgid "+2"
+msgstr "+2"
 
 #. js-lingui-explicit-id
 msgid "×{ratio} the catalog"
@@ -1973,6 +1990,9 @@ msgstr "1 − e^−LEF, where LEF sums the loss event frequency of each scenario
 msgid "1 day"
 msgstr "1 day"
 
+msgid "1 link"
+msgstr "1 link"
+
 msgid "1 year"
 msgstr "1 year"
 
@@ -2006,6 +2026,9 @@ msgstr "1M – 5M"
 msgid "2 – 8% of revenue"
 msgstr "2 – 8% of revenue"
 
+msgid "2 links"
+msgstr "2 links"
+
 msgid "2. Link the assets that support it"
 msgstr "2. Link the assets that support it"
 
@@ -2020,6 +2043,9 @@ msgstr "25 – 75%"
 
 msgid "3 – 7 days"
 msgstr "3 – 7 days"
+
+msgid "3 links"
+msgstr "3 links"
 
 msgid "30 days"
 msgstr "30 days"
@@ -7887,11 +7913,17 @@ msgstr "Link every asset on this page"
 msgid "Linked"
 msgstr "Linked"
 
+msgid "Linked assets only"
+msgstr "Linked assets only"
+
 msgid "Linked by"
 msgstr "Linked by"
 
 msgid "Links"
 msgstr "Links"
+
+msgid "Links from the centre"
+msgstr "Links from the centre"
 
 msgid "Linux"
 msgstr "Linux"
@@ -11682,8 +11714,8 @@ msgstr "Reset state"
 msgid "Reset table"
 msgstr "Reset table"
 
-msgid "Reset the arrangement"
-msgstr "Reset the arrangement"
+msgid "Reset the arrangement for everyone"
+msgstr "Reset the arrangement for everyone"
 
 msgid "Reset the arrangement for everyone?"
 msgstr "Reset the arrangement for everyone?"

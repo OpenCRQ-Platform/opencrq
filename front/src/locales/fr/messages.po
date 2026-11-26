@@ -270,10 +270,6 @@ msgstr "{0, plural, one {# sans lien, non dessiné} other {# sans lien, non dess
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
 
-#. placeholder {0}: filters.depth
-msgid "{0, plural, one {Depth of # level} other {Depth of # levels}}"
-msgstr "{0, plural, one {Profondeur de # niveau} other {Profondeur de # niveaux}}"
-
 #. placeholder {0}: picked.length
 msgid "{0, plural, one {Draw # asset} other {Draw # assets}}"
 msgstr "{0, plural, one {Dessiner # actif} other {Dessiner # actifs}}"
@@ -949,11 +945,11 @@ msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 
+msgid "{heldCount, plural, one {# pinned node} other {# pinned nodes}}"
+msgstr "{heldCount, plural, one {# nœud épinglé} other {# nœuds épinglés}}"
+
 msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 msgstr "{heldCount, plural, one {Libérer # nœud épinglé} other {Libérer # nœuds épinglés}}"
-
-msgid "{heldCount, plural, one {Reset the arrangement (# pinned node)} other {Reset the arrangement (# pinned nodes)}}"
-msgstr "{heldCount, plural, one {Réinitialiser la disposition (# nœud épinglé)} other {Réinitialiser la disposition (# nœuds épinglés)}}"
 
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
@@ -1441,6 +1437,15 @@ msgstr "{rateValue, plural, one {# objet/s} other {# objets/s}}"
 msgid "{ratio} the threshold"
 msgstr "{ratio} le seuil"
 
+msgid "{reach, plural, one {{beyond} beyond # link} other {{beyond} beyond # links}}"
+msgstr "{reach, plural, one {{beyond} au-delà de # lien} other {{beyond} au-delà de # liens}}"
+
+msgid "{reach, plural, one {# link} other {# links}}"
+msgstr "{reach, plural, one {# lien} other {# liens}}"
+
+msgid "{reach, plural, one {Within # link.} other {Within # links.}}"
+msgstr "{reach, plural, one {À # lien au plus.} other {À # liens au plus.}}"
+
 msgid "{reach} · {distance}, weakest {weakest}"
 msgstr "{reach} · {distance}, maillon le plus faible {weakest}"
 
@@ -1531,6 +1536,9 @@ msgstr "{selectedCount, plural, one {# sélectionné sur {estateTotal}} other {#
 
 msgid "{selectedCount, plural, one {# selected} other {# selected}}"
 msgstr "{selectedCount, plural, one {# selectionné} other {# selectionnés}}"
+
+msgid "{sentence}, within {reachText}"
+msgstr "{sentence}, à {reachText} au plus"
 
 msgid "{setAsideCount, plural, one {# set aside: not a vector on {categoryLabel} assets} other {# set aside: not a vector on {categoryLabel} assets}}"
 msgstr "{setAsideCount, plural, one {# mise de côté : pas un vecteur sur un actif de type {categoryLabel}} other {# mises de côté : pas un vecteur sur un actif de type {categoryLabel}}}"
@@ -1664,6 +1672,9 @@ msgstr "{threatName} cible {name}."
 
 msgid "{threatName} targets the {name} sector."
 msgstr "{threatName} cible le secteur {name}."
+
+msgid "{title}: {currentLabel}"
+msgstr "{title} : {currentLabel}"
 
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} sur # capacité évaluée} other {{assessed} sur # capacités évaluées}}"
@@ -1803,6 +1814,12 @@ msgstr "+{count} de plus : {labels}"
 #. js-lingui-explicit-id
 msgid "+{points} pts"
 msgstr "+{points} pts"
+
+msgid "+1 hop"
+msgstr "+1 saut"
+
+msgid "+2"
+msgstr "+2"
 
 #. js-lingui-explicit-id
 msgid "×{ratio} the catalog"
@@ -1973,6 +1990,9 @@ msgstr "1 − e^−LEF, où la LEF additionne la fréquence des événements de 
 msgid "1 day"
 msgstr "1 jour"
 
+msgid "1 link"
+msgstr "1 lien"
+
 msgid "1 year"
 msgstr "1 an"
 
@@ -2006,6 +2026,9 @@ msgstr "1 M – 5 M"
 msgid "2 – 8% of revenue"
 msgstr "2 – 8 % du chiffre d'affaires"
 
+msgid "2 links"
+msgstr "2 liens"
+
 msgid "2. Link the assets that support it"
 msgstr "2. Liez les actifs qui le supportent"
 
@@ -2020,6 +2043,9 @@ msgstr "25 – 75 %"
 
 msgid "3 – 7 days"
 msgstr "3 – 7 jours"
+
+msgid "3 links"
+msgstr "3 liens"
 
 msgid "30 days"
 msgstr "30 jours"
@@ -7887,11 +7913,17 @@ msgstr "Lier tous les actifs de cette page"
 msgid "Linked"
 msgstr "Liée"
 
+msgid "Linked assets only"
+msgstr "Actifs liés seulement"
+
 msgid "Linked by"
 msgstr "Lié par"
 
 msgid "Links"
 msgstr "Liens"
+
+msgid "Links from the centre"
+msgstr "Liens depuis le centre"
 
 msgid "Linux"
 msgstr "Linux"
@@ -11682,8 +11714,8 @@ msgstr "Réinitialiser l'état"
 msgid "Reset table"
 msgstr "Réinitialiser le tableau"
 
-msgid "Reset the arrangement"
-msgstr "Réinitialiser la disposition"
+msgid "Reset the arrangement for everyone"
+msgstr "Réinitialiser la disposition pour tous"
 
 msgid "Reset the arrangement for everyone?"
 msgstr "Réinitialiser la disposition pour tous ?"

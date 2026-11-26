@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { cloneElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FocusHops } from './column-graph-focus-hops-utils';
 import type { Curve } from './column-graph-geometry';
 import { focusSpacing } from './column-graph-focus-utils';
 
@@ -1464,7 +1465,7 @@ describe('ColumnGraph focus', () => {
     showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
   };
   const onSave = vi.fn<Arrangement['onSave']>();
-  const onFocusBlastRadius = vi.fn<(nodeIds: ReadonlyArray<string>) => void>();
+  const onFocusBlastRadius = vi.fn<(nodeIds: ReadonlyArray<string>, hops: FocusHops) => void>();
 
   const focusGraph = (withArrangement = false) => (
     <ColumnGraph
@@ -1531,7 +1532,6 @@ describe('ColumnGraph focus', () => {
     expect(drawn('left')).toMatchObject({ x: 0, y: 0, fx: 0, fy: 0 });
     expect(distanceOf('middle')).toBeCloseTo(focusSpacing([22]).ringGap);
     expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
-    expect(distanceOf('right')).toBeGreaterThan(distanceOf('middle'));
     expect(screen.getByText('Centred on left')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
   });
@@ -1618,6 +1618,95 @@ describe('ColumnGraph focus', () => {
 
     expect(onPick).toHaveBeenLastCalledWith(['left', 'right']);
     expect(onNodeClick).not.toHaveBeenCalledWith(undefined);
+  });
+
+  describe('depth', () => {
+    const CHAIN = ['a', 'b', 'c', 'd', 'e'].map((id, level) => ({ id, level }));
+    const CHAIN_LINKS = [['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e']].map(([source, target]) => ({ id: `${source}${target}`, source, target }));
+    const chainGraph = (extra: Record<string, unknown> = {}) => cloneElement(focusGraph(), { nodes: CHAIN, links: CHAIN_LINKS, signature: 'chain', ...extra });
+    const drawnIds = (): Array<string> => graph.drawn.nodes.map((node) => node.id).sort();
+    const openDepth = (): void => {
+      fireEvent.pointerDown(screen.getByRole('button', { name: /^Links from the centre/ }), { button: 0, ctrlKey: false });
+    };
+
+    it('draws only the nodes within two links of the centre by default, and says how many lie beyond', () => {
+      render(chainGraph());
+      pick('a');
+
+      press('c');
+
+      expect(drawnIds()).toEqual(['a', 'b', 'c']);
+      expect(screen.getByText('2 beyond 2 links')).toBeTruthy();
+    });
+
+    it('draws the part the reader picks in the menu, and the whole drawing back on leaving', () => {
+      render(chainGraph());
+      pick('a');
+      press('c');
+
+      openDepth();
+      fireEvent.click(screen.getByRole('menuitemradio', { name: '1 link' }));
+      expect(drawnIds()).toEqual(['a', 'b']);
+      expect(screen.getByText('3 beyond 1 link')).toBeTruthy();
+
+      openDepth();
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'All' }));
+      expect(drawnIds()).toEqual(['a', 'b', 'c', 'd', 'e']);
+      expect(screen.queryByText(/beyond/)).toBeNull();
+
+      press('Escape');
+      expect(drawnIds()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    });
+
+    it('draws a depth the surface owns, names its choices and reports a pick', () => {
+      const onChange = vi.fn();
+      const options = [
+        { value: 1, label: 'Linked only', short: 'Linked' },
+        { value: 2, label: 'One more', short: '+1' },
+        { value: 3, label: 'Two more', short: '+2' },
+        { value: 'all', label: 'Everything', short: 'All' },
+      ] as const;
+      render(chainGraph({ focusHops: { value: 1, onChange, options } }));
+      pick('a');
+      press('c');
+
+      expect(drawnIds()).toEqual(['a', 'b']);
+      openDepth();
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Two more' }));
+      expect(onChange).toHaveBeenCalledWith(3);
+    });
+
+    it('hands the depth of the focus to what falls if the centres fail', () => {
+      render(chainGraph());
+      pick('a');
+      press('c');
+
+      openDepth();
+      fireEvent.click(screen.getByRole('menuitemradio', { name: '3 links' }));
+      fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
+
+      expect(onFocusBlastRadius).toHaveBeenCalledWith(['a'], 3);
+    });
+
+    it('opens centred on the nodes it is given, and stays out of the focus once the reader leaves it', async () => {
+      // The framing reveals the drawing on its first animation frame, which the suite's no-op stub never runs.
+      vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
+      try {
+        render(chainGraph({ focusOn: ['b'] }));
+        await waitFor(() => expect(screen.getByText('Centred on b')).toBeTruthy());
+        expect(drawnIds()).toEqual(['a', 'b', 'c', 'd']);
+
+        press('Escape');
+        expect(screen.queryByText('Centred on b')).toBeNull();
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+        expect(screen.queryByText('Centred on b')).toBeNull();
+        expect(drawnIds()).toEqual(['a', 'b', 'c', 'd', 'e']);
+      } finally {
+        vi.stubGlobal('requestAnimationFrame', () => 0);
+      }
+    });
   });
 
   describe('context menu sections', () => {
@@ -1716,7 +1805,7 @@ describe('ColumnGraph focus', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
 
-    expect(onFocusBlastRadius).toHaveBeenCalledWith(['left', 'right']);
+    expect(onFocusBlastRadius).toHaveBeenCalledWith(['left', 'right'], 2);
   });
 
   it('centres on the same nodes again when a graph with the same key is mounted after one that was left centred', async () => {

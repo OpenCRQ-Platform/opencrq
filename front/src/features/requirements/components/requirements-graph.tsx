@@ -8,7 +8,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
@@ -42,7 +42,9 @@ import { criteriaText, requirementCardFacts } from '../../asset-dependencies/req
 import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
-import { isBroken, requirementsGraphFocus } from '../requirements-graph-utils';
+import { isBroken, isPassThroughNodeId, isRequirementNodeId, requirementsGraphFocus } from '../requirements-graph-utils';
+import { requirementHopOptions } from '../requirement-hop-options';
+import { defaultFocusHopsOptions } from '../../../components/shared/column-graph-focus-hops';
 import { protectedCriteria, REQUIREMENT_CRITERIA } from '../requirements-utils';
 
 /** Graph units, the square the dependency graphs draw a primary asset as. */
@@ -402,6 +404,11 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     onSelect(node === undefined || selectedId === node.id ? null : node.id);
   };
 
+  const focusHops: ColumnGraphFocusHopsProps = {
+    options: (centreIds) => (centreIds.length > 0 && centreIds.every(isRequirementNodeId) ? requirementHopOptions() : defaultFocusHopsOptions()),
+    passesThrough: isPassThroughNodeId,
+  };
+
   return (
     <ColumnGraph
       nodes={model.nodes}
@@ -409,6 +416,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       signature={graphSignature(model)}
       columnGap={COLUMN_GAP}
       layout="free"
+      focusHops={focusHops}
       nodeReach={nodeReach}
       captionDepth={captionDepth}
       minZoom={LOWEST_ZOOM}

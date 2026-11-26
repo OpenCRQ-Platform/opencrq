@@ -1,6 +1,7 @@
 import { Button, Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
+import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
@@ -18,7 +19,7 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { useBlastThreshold } from '../../asset-dependencies/blast-radius-threshold';
 import { DEFAULT_BLAST_THRESHOLD } from '../../asset-dependencies/blast-radius-threshold-utils';
-import { compareFallen, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
+import { compareFallen, hitsWithin, loopNeeded, radialLayout } from '../../asset-dependencies/blast-radius-utils';
 import { BlastRadiusGraph } from '../../asset-dependencies/components/blast-radius-graph';
 import { blastRadiusImageCaption } from '../../asset-dependencies/components/blast-radius-image-caption';
 import { overallLevelColorProperty, REQUIREMENT_INK_PROPERTY } from '../../asset-dependencies/components/primary-asset-graph';
@@ -44,6 +45,8 @@ interface RequirementBlastRadiusCardProps {
   toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
   /** Where the page shows the blast radius of assets in its own frame; left out, an action leads to the asset's page. */
   onShowBlastRadius?: (assetIds: Array<string>) => void,
+  /** The links from the requirement the radius counts, as the focus it was reached from set them: every link when left out. */
+  reach?: FocusHops,
 }
 
 const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
@@ -57,7 +60,8 @@ const LoopNeededLine: FunctionComponent<{ needed: string }> = ({ needed }) => (
  * The blast radius read in reverse: centred on the requirement, the primary assets whose outage would
  * put it at stake, ring by ring, with the forward reading's walk, threshold and loops.
  */
-export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId, toolbar, onShowBlastRadius }) => {
+export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiusCardProps> = ({ requirementId, organizationId, toolbar, onShowBlastRadius, reach: givenReach }) => {
+  const reach = givenReach ?? 'all';
   const chain = usePrimaryAssetChain(organizationId);
   const arrangement = useGraphArrangement('requirement-blast-radius', requirementId);
   const navigate = useNavigate();
@@ -121,7 +125,8 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
   };
 
   const walk = requirementBlastWalk(chain.model, chain.links, chain.assets.map((asset) => asset.id), requirementId);
-  const radius = requirementBlastRadius(chain.links, requirementId, walk, new Set(shown));
+  const wholeRadius = requirementBlastRadius(chain.links, requirementId, walk, new Set(shown));
+  const radius = { ...wholeRadius, hits: hitsWithin(wholeRadius.hits, reach) };
   const layout = radialLayout(requirementId, radius.hits, names, SPACING.ringGap, SPACING.minArc, SPACING.maxRingGap, levels);
   const atStake = radius.hits.filter((hit) => !hit.isContext);
   const atStakeCount = atStake.length;
@@ -186,6 +191,7 @@ export const RequirementBlastRadiusCard: FunctionComponent<RequirementBlastRadiu
               <Plural value={atStakeCount} one="# primary asset can put this requirement at stake" other="# primary assets can put this requirement at stake" />, <Plural value={directCount} one="# directly, as an asset it covers" other="# directly, as assets it covers" />.
             </Trans>
           )}
+          {reach !== 'all' && <span> {plural(reach, { one: 'Within # link.', other: 'Within # links.' })}</span>}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {hiddenCount > 0 && (

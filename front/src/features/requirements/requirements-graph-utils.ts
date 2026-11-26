@@ -48,9 +48,14 @@ export interface RequirementsGraphModel {
 }
 
 /** Node ids carry their kind, since a requirement, a category and an asset come from three tables. */
-export const requirementNodeId = (id: string): string => `requirement:${id}`;
-export const resourceNodeId = (id: string): string => `resource:${id}`;
-export const assetNodeId = (id: string): string => `asset:${id}`;
+const NODE_ID_PREFIXES = { requirement: 'requirement:', resource: 'resource:', asset: 'asset:' } as const;
+export const requirementNodeId = (id: string): string => `${NODE_ID_PREFIXES.requirement}${id}`;
+export const resourceNodeId = (id: string): string => `${NODE_ID_PREFIXES.resource}${id}`;
+export const assetNodeId = (id: string): string => `${NODE_ID_PREFIXES.asset}${id}`;
+export const isRequirementNodeId = (nodeId: string): boolean => nodeId.startsWith(NODE_ID_PREFIXES.requirement);
+/** The kinds a focus does not count as a link: a group stands between a requirement and its assets. */
+const PASS_THROUGH_KINDS: ReadonlyArray<keyof typeof NODE_ID_PREFIXES> = ['resource'];
+export const isPassThroughNodeId = (nodeId: string): boolean => PASS_THROUGH_KINDS.some((kind) => nodeId.startsWith(NODE_ID_PREFIXES[kind]));
 
 export const isBroken = (node: RequirementsGraphNode): boolean => node.kind === 'requirement' && node.breakingScenarios.length > 0;
 

@@ -9,6 +9,7 @@ import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { FitBox, Frame, ScreenRect } from './column-graph-framing';
 import type { SavedNodePosition } from './column-graph-arrangement';
+import type { FocusHops, FocusHopsOption } from './column-graph-focus-hops-utils';
 import type { NodeMemory, NodeMove } from './column-graph-focus-utils';
 import type { CentredLayout, SourceBox } from './radial-layout-utils';
 import type { Box, Curve, Extent, Point } from './column-graph-geometry';
@@ -34,6 +35,8 @@ import { paintLinkLabels } from './column-graph-link-labels';
 import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
+import { ColumnGraphFocusHops, defaultFocusHopsOptions } from './column-graph-focus-hops';
+import { DEFAULT_FOCUS_HOPS, focusReach } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { clusterForce, collideForce, degreeCharge, freeIds, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
@@ -285,8 +288,12 @@ interface OpenMenu {
   returnFocus: HTMLElement | null,
 }
 /** A focus on some nodes, which holds for as long as the drawing, the layout and the arrangement it was laid out for stay on screen. */
-interface FocusState {
+interface FocusState<G> {
   centreIds: ReadonlyArray<string>,
+  hops: FocusHops,
+  beyond: number,
+  /** The nodes and links within the depth, the very objects of the whole drawing: the simulation moves them. */
+  shown: G,
   layout: CentredLayout,
   /** Drawn faded: the nodes no link reaches from a centre, and the links between them. */
   fadedIds: ReadonlySet<string>,
@@ -715,13 +722,28 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * Offered on the chip of a focus, with the ids of the nodes it centres on, for a surface that can
    * draw what falls if they fail. Left out, the chip offers nothing but leaving.
    */
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
+  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
+  focusHops?: ColumnGraphFocusHopsProps,
+  /**
+   * Nodes the graph is centred on once the drawing stands and again after each new drawing, until the
+   * reader leaves the focus: a page about one node opens on it.
+   */
+  focusOn?: ReadonlyArray<string>,
   /**
    * Names this graph for a return to it: the nodes it was centred on and the ones picked when it
    * unmounts are put back when a graph with the same key mounts again.
    */
   keepsStateAs?: string,
   status?: ColumnGraphStatus,
+}
+
+/** Left out, the depth is the graph's own and the choices read "1 · 2 · 3 · All". */
+export interface ColumnGraphFocusHopsProps {
+  value?: FocusHops,
+  onChange?: (hops: FocusHops) => void,
+  options?: ReadonlyArray<FocusHopsOption> | ((centreIds: ReadonlyArray<string>) => ReadonlyArray<FocusHopsOption>),
+  /** Nodes that are a stop on the way, not a link, such as a group between a requirement and its assets. */
+  passesThrough?: (nodeId: string) => boolean,
 }
 
 /** What react-kapsule's imperative handle exposes, spelled as the library's own `ref` prop types it. */
@@ -980,6 +1002,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   accessibleItems,
   imageCaption,
   onFocusBlastRadius,
+  focusHops,
+  focusOn,
   keepsStateAs,
   selection,
   linkDrawing,
@@ -1296,8 +1320,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }, [nodes, links, signature, shape, draggable, layout, columnGap, graphData, isFree, holdPlacesSignal]);
 
-  const [focus, setFocus] = useState<FocusState | null>(null);
+  const [focus, setFocus] = useState<FocusState<typeof graphData> | null>(null);
   const focused = focus !== null && focus.data === graphData && focus.layoutName === layout && focus.inColumns === inColumns ? focus : null;
+  /** What is on screen: the whole drawing, or the part of it a focus draws. Nothing is hit, framed or listed outside it. */
+  const drawnData = focused === null ? graphData : focused.shown;
+  const [ownHops, setOwnHops] = useState<FocusHops>(DEFAULT_FOCUS_HOPS);
+  const hops = focusHops?.value ?? ownHops;
+  const focusOnKey = focusOn === undefined ? '' : focusOn.join('|');
+  const leftFocusOnRef = useRef<string | null>(null);
   /** The drawing as it was before the focus, which leaving it puts back exactly. */
   const focusMemoryRef = useRef<FocusMemory | null>(null);
   const focusMoveRef = useRef<{ frame: number, finish: () => void } | null>(null);
@@ -1485,7 +1515,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = [...graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), node.id === emphasisedId ? 'frame' : 'whole')), ...loopBoxesRef.current()];
+      const boxes = [...drawnData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), node.id === emphasisedId ? 'frame' : 'whole')), ...loopBoxesRef.current()];
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -1936,14 +1966,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * pins every node there: the saved arrangement is neither read nor written, and what was drawn
    * before is remembered for `leaveFocus`. Asking again moves the centres without forgetting it.
    */
-  const startFocus = (ids: ReadonlyArray<string>): boolean => {
-    const drawn = graphData.nodes;
+  const startFocus = (ids: ReadonlyArray<string>, depth: FocusHops = hops): boolean => {
+    const everyNode = graphData.nodes;
+    const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
+    const { within, beyond } = focusReach(everyNode.map((node) => node.id), linkEnds, ids, depth, focusHops?.passesThrough);
+    const drawn = everyNode.filter((node) => within.has(node.id));
     const boxes = new Map(drawn.filter((node) => ids.includes(node.id)).map((node): [string, SourceBox] => {
       const box = nodeBox?.(node);
       const reach = nodeReach(node);
       return [node.id, { halfWidth: box?.halfWidth ?? reach + CAPTION_REACH, above: box === undefined ? reach : box.halfHeight, below: box?.halfHeight ?? reach + CAPTION_REACH }];
     }));
-    const linkEnds = graphData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }));
     const spacing = focusSpacing(drawn.map(nodeReach));
     const layOutWith = (zoom: number | null): ReturnType<typeof layOutAroundCentres> => layOutAroundCentres(
       drawn.map((node) => node.id),
@@ -1964,7 +1996,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       laid = layOutWith(zoom);
     }
     const kept = focusMemoryRef.current?.data === graphData ? focusMemoryRef.current : null;
-    focusMemoryRef.current = kept ?? { data: graphData, layoutName: layout, inColumns, memory: rememberNodes(drawn) };
+    focusMemoryRef.current = kept ?? { data: graphData, layoutName: layout, inColumns, memory: rememberNodes(everyNode) };
     const at = new Map([...laid.placements].map(([id, placement]): [string, Point] => [id, { x: placement.x, y: placement.y }]));
     const points = [...at.values()];
     // The nodes no link reaches ring the drawing, and a label among them would be outside it.
@@ -1976,6 +2008,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     closeCard();
     setFocus({
       centreIds: laid.centreIds,
+      hops: depth,
+      beyond,
+      shown: { ...graphData, nodes: drawn, links: graphData.links.filter((placed) => within.has(linkEndId(placed.source)) && within.has(linkEndId(placed.target))) },
       layout: laid,
       fadedIds: focusFadedIds(laid.unreachableIds, linkEnds),
       labelAngles: laid.radii.map((radius) => freestAngle(radius, points, FOCUS_LABEL_CANDIDATES, FOCUS_LABEL_CLEARANCE, reachedBounds)),
@@ -1991,6 +2026,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const leaveFocus = (): void => {
     const remembered = focusMemoryRef.current;
     focusMemoryRef.current = null;
+    leftFocusOnRef.current = focusOnKey;
     setFocus(null);
     if (remembered === null || remembered.data !== graphData) {
       return;
@@ -2047,6 +2083,25 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       startFocusRef.current(drawnCentres);
     }
   }, [isRevealed, graphData]);
+
+  const changeHops = (next: FocusHops): void => {
+    setOwnHops(next);
+    focusHops?.onChange?.(next);
+  };
+  /** A depth a surface owns reaches the graph after its own round trip, so the focus follows the depth and not the pick. */
+  useEffect(() => {
+    if (focused !== null && focused.hops !== hops) {
+      startFocusRef.current(focused.centreIds, hops);
+    }
+  }, [hops, focused]);
+  useEffect(() => {
+    if (focusOnKey === '' || !isRevealed || focusMemoryRef.current !== null || leftFocusOnRef.current === focusOnKey || (keptOnReturn?.centreIds.length ?? 0) > 0) {
+      return;
+    }
+    if (focusOn?.some((id) => graphData.nodes.some((node) => node.id === id)) === true) {
+      startFocusRef.current(focusOn);
+    }
+  }, [isRevealed, graphData, focusOnKey, focusOn, keptOnReturn]);
 
   const toggleFocus = (): boolean => {
     if (focusMemoryRef.current !== null) {
@@ -2155,7 +2210,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const followSelection = (): void => {
     const graph = graphRef.current;
     const container = containerRef.current;
-    const node = graphData.nodes.find((candidate) => candidate.id === followedNodeId);
+    const node = drawnData.nodes.find((candidate) => candidate.id === followedNodeId);
     if (graph === undefined || container === null || node === undefined || !isRevealed) {
       return;
     }
@@ -2176,7 +2231,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   });
   useEffect(() => {
     followSelectionRef.current();
-  }, [followedNodeId, graphData, zoomMs, isRevealed]);
+  }, [followedNodeId, drawnData, zoomMs, isRevealed]);
 
   const currentLinks = new Map(links.map((link) => [link.id, link]));
   const linkOf = (placed: PlacedLink<N, L>): L => currentLinks.get(placed.id) ?? placed.link;
@@ -2232,7 +2287,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   useEffect(() => {
-    loopBoxesRef.current = () => graphData.links.flatMap((placed): Array<FitBox> => {
+    loopBoxesRef.current = () => drawnData.links.flatMap((placed): Array<FitBox> => {
       const route = routeOf(placed);
       const lane = route?.closesLoop === true ? route.segments[1] : undefined;
       return lane === undefined ? [] : [lane.start, lane.c1, lane.c2, lane.end].map((point) => ({ ...point, halfWidth: LOOP_TAG_FIT_HALF_WIDTH, halfHeight: LOOP_TAG_FIT_HALF_HEIGHT }));
@@ -2294,7 +2349,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       halfWidth: (ctx.measureText(label).width + LOOP_TAG_PADDING_PX * 2 * screenPx) / 2,
       halfHeight: (LOOP_TAG_HEIGHT_PX * screenPx) / 2,
     };
-    const lanes = graphData.links.flatMap((placed) => {
+    const lanes = drawnData.links.flatMap((placed) => {
       const route = routeOf(placed);
       return route !== null && route.closesLoop ? [{ linkId: placed.id, lane: route.segments[1] }] : [];
     });
@@ -2322,7 +2377,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       if (halo !== null && halo !== undefined) {
         paintHalo(ctx, node.x ?? 0, node.y ?? 0, nodeReach(node), halo.corner, { color: halo.color, alpha: HOVER_HALO_ALPHA }, HOVER_HALO_WIDTH);
       }
-      paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, graphData.nodes.length));
+      paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, drawnData.nodes.length));
     });
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
@@ -2335,7 +2390,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
     const radius = PIN_MARK_RADIUS / Math.min(1, globalScale);
     ctx.save();
-    for (const node of graphData.nodes) {
+    for (const node of drawnData.nodes) {
       if (!heldIdsRef.current.has(node.id)) {
         continue;
       }
@@ -2363,8 +2418,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.strokeStyle = readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8');
     ctx.lineWidth = 2 / globalScale;
     ctx.setLineDash([4 / globalScale, 3 / globalScale]);
-    const node = cursor.kind === 'node' ? graphData.nodes.find((candidate) => candidate.id === cursor.id) : undefined;
-    const placed = cursor.kind === 'link' ? graphData.links.find((candidate) => candidate.id === cursor.id) : undefined;
+    const node = cursor.kind === 'node' ? drawnData.nodes.find((candidate) => candidate.id === cursor.id) : undefined;
+    const placed = cursor.kind === 'link' ? drawnData.links.find((candidate) => candidate.id === cursor.id) : undefined;
     if (node !== undefined) {
       ctx.beginPath();
       ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node) + HALO_GAP + HALO_WIDTH + CURSOR_GAP / globalScale, 0, Math.PI * 2);
@@ -2473,15 +2528,15 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const captions: Array<CaptionBox> = [];
       captionsRef.current = captions;
       targetsRef.current = paintOverlay(ctx, globalScale, {
-        nodes: graphData.nodes,
-        links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
+        nodes: drawnData.nodes,
+        links: drawnData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
         bounds: canvasBounds(),
         covered: coveredBounds,
         centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
-        labels: labelDetail(globalScale, graphData.nodes.length),
+        labels: labelDetail(globalScale, drawnData.nodes.length),
         reportCaption: (nodeId, box) => {
           captions.push({ nodeId, box });
           names.push(box);
@@ -2491,7 +2546,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         },
       });
     }
-    paintLinkLabelLayer(ctx, globalScale, graphData.nodes, graphData.links, names, false);
+    paintLinkLabelLayer(ctx, globalScale, drawnData.nodes, drawnData.links, names, false);
     paintCursor(ctx, globalScale);
   };
 
@@ -2507,8 +2562,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (imageCaption === undefined) {
       return;
     }
-    const placed = graphData.nodes.filter((node) => node.x !== undefined && node.y !== undefined && !isFaded(node.id));
-    const drawnLinks = graphData.links.filter((link) => !isFaded(link.id));
+    const placed = drawnData.nodes.filter((node) => node.x !== undefined && node.y !== undefined && !isFaded(node.id));
+    const drawnLinks = drawnData.links.filter((link) => !isFaded(link.id));
     const boxes = placed.flatMap((node): Array<Box> => {
       const reach = nodeReach(node);
       const box = nodeBox?.(node) ?? { halfWidth: reach + EXPORT_SIDE_NAME_WIDTH, halfHeight: reach + CAPTION_REACH };
@@ -2642,6 +2697,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
+  const pinnedCountText = plural(heldCount, { one: '# pinned node', other: '# pinned nodes' });
+
   /** A saved arrangement is the whole scope's, so letting it go asks first; one kept in this browser alone does not. */
   const requestRelease = (): void => {
     if (draggable && arrangement !== undefined) {
@@ -2672,7 +2729,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const nodeUnder = (point: Point): PlacedNode<N> | undefined => {
     const zoom = graphRef.current?.zoom() ?? 1;
     return nodeHitAt(
-      graphData.nodes,
+      drawnData.nodes,
       captionsRef.current,
       point,
       (node) => hitReach(nodeReach(node), minNodeHitPx?.(node) ?? 0, zoom),
@@ -2690,15 +2747,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (fromId === null) {
       return linkDrawing.canStartAt(node) ? node.id : null;
     }
-    const from = graphData.nodes.find((candidate) => candidate.id === fromId);
+    const from = drawnData.nodes.find((candidate) => candidate.id === fromId);
     return from !== undefined && node.id !== fromId && linkDrawing.canEndAt(from, node) ? node.id : null;
   };
 
   const screenDiscOf = (id: string): ScreenDisc | null => {
     const graph = graphRef.current;
-    const node = graphData.nodes.find((candidate) => candidate.id === id);
-  const pinnedCountText = plural(heldCount, { one: '# pinned node', other: '# pinned nodes' });
-
+    const node = drawnData.nodes.find((candidate) => candidate.id === id);
     if (graph === undefined || node === undefined) {
       return null;
     }
@@ -2745,7 +2800,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const reach = EDGE_HIT_PX / graph.zoom();
     let nearest: { link: L, distance: number } | null = null;
-    for (const placed of graphData.links) {
+    for (const placed of drawnData.links) {
       const link = linkOf(placed);
       const curves = isSelectableLink(link) && !isFaded(placed.id) ? curvesOf(placed).map(({ curve }) => curve) : [];
       const segments = curves.length === 1 ? routeOf(placed)?.segments ?? curves : curves;
@@ -2951,7 +3006,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const openMenuFromItem = (nodeId: string, item: EventTarget): void => {
     const graph = graphRef.current;
-    const node = graphData.nodes.find((candidate) => candidate.id === nodeId);
+    const node = drawnData.nodes.find((candidate) => candidate.id === nodeId);
     if (graph === undefined || node === undefined || nodeMenu === undefined || nodeMenu(node) === null) {
       return;
     }
@@ -2979,7 +3034,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const togglePin = (nodeId: string, pinned: boolean): void => {
-    const node = graphData.nodes.find((candidate) => candidate.id === nodeId);
+    const node = drawnData.nodes.find((candidate) => candidate.id === nodeId);
     if (node === undefined) {
       return;
     }
@@ -3019,7 +3074,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     graph.zoom(clampZoom(graph.zoom() * factor, lowestZoom), reducedMotion ? 0 : ZOOM_STEP_MS);
   };
 
-  const markedNode = graphData.nodes.find((node) => node.id === markedNodeId);
+  const markedNode = drawnData.nodes.find((node) => node.id === markedNodeId);
   const centreOnMarked = (): void => {
     const graph = graphRef.current;
     if (graph === undefined || markedNode === undefined) {
@@ -3033,16 +3088,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /** What "select all", its counter and the inverse agree on: faded nodes are out of the pointer's reach, so out of every selection. */
-  const pickableIds = (): Array<string> => graphData.nodes.filter((node) => isPickable(node) && !isFaded(node.id)).map((node) => node.id);
-  const selectableLinkIds = (): Array<string> => graphData.links.filter((placed) => !isFaded(placed.id)).map((placed) => placed.id);
+  const pickableIds = (): Array<string> => drawnData.nodes.filter((node) => isPickable(node) && !isFaded(node.id)).map((node) => node.id);
+  const selectableLinkIds = (): Array<string> => drawnData.links.filter((placed) => !isFaded(placed.id)).map((placed) => placed.id);
 
   const endIdOf = (end: string | PlacedNode<N>): string => (typeof end === 'string' ? end : end.id);
 
   /** One link further at each call, from `from` or the selection; a selection of links alone grows from their ends. */
   const selectNeighbours = (from?: ReadonlySet<string>): void => {
-    const drawnLinks = graphData.links.map((placed) => ({ source: endIdOf(placed.source), target: endIdOf(placed.target) }));
+    const drawnLinks = drawnData.links.map((placed) => ({ source: endIdOf(placed.source), target: endIdOf(placed.target) }));
     const seeds = new Set(from ?? drawnPicked.nodeIds);
-    for (const placed of graphData.links) {
+    for (const placed of drawnData.links) {
       if (drawnPicked.linkIds.has(placed.id)) {
         seeds.add(endIdOf(placed.source));
         seeds.add(endIdOf(placed.target));
@@ -3055,7 +3110,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const typeOf = (node: N): { id: string, label: string } | null => selection?.nodeType?.(node) ?? null;
   const types = ((): Array<SelectionType> => {
     const counted = new Map<string, SelectionType>();
-    for (const node of graphData.nodes) {
+    for (const node of drawnData.nodes) {
       const type = isPickable(node) && !isFaded(node.id) ? typeOf(node) : null;
       if (type !== null) {
         counted.set(type.id, { ...type, count: (counted.get(type.id)?.count ?? 0) + 1 });
@@ -3065,7 +3120,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   })();
 
   const selectType = (typeId: string): void =>
-    pick(withNodes(EMPTY_SELECTION, graphData.nodes.filter((node) => isPickable(node) && !isFaded(node.id) && typeOf(node)?.id === typeId).map((node) => node.id), false));
+    pick(withNodes(EMPTY_SELECTION, drawnData.nodes.filter((node) => isPickable(node) && !isFaded(node.id) && typeOf(node)?.id === typeId).map((node) => node.id), false));
 
   const selectAll = (): void => pick(withNodes(EMPTY_SELECTION, pickableIds(), false));
 
@@ -3102,7 +3157,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     const rectangle = drawn.kind === 'box' ? rectangleOf(drawn.from, drawn.to) : null;
-    const inside = graphData.nodes.filter((node) => {
+    const inside = drawnData.nodes.filter((node) => {
       if (!isPickable(node)) {
         return false;
       }
@@ -3134,8 +3189,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const frameSelection = (): void => {
-    const framed = graphData.nodes.filter((node) => drawnPicked.nodeIds.has(node.id));
-    for (const placed of graphData.links) {
+    const framed = drawnData.nodes.filter((node) => drawnPicked.nodeIds.has(node.id));
+    for (const placed of drawnData.links) {
       if (drawnPicked.linkIds.has(placed.id) && typeof placed.source !== 'string' && typeof placed.target !== 'string') {
         framed.push(placed.source, placed.target);
       }
@@ -3146,7 +3201,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** The nodes a reading lists that the pointer could pick: drawn, selectable and not faded. */
   const readingIds = (reading: ColumnGraphReading): Array<string> => {
     const listed = new Set(reading.nodeIds);
-    return graphData.nodes.filter((node) => listed.has(node.id) && isPickable(node) && !isFaded(node.id)).map((node) => node.id);
+    return drawnData.nodes.filter((node) => listed.has(node.id) && isPickable(node) && !isFaded(node.id)).map((node) => node.id);
   };
 
   const selectReading = (reading: ColumnGraphReading): void => {
@@ -3154,7 +3209,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const next = withNodes(EMPTY_SELECTION, ids, false);
     pick(next);
     setFadingSelection(next);
-    frameNodes(graphData.nodes.filter((node) => next.nodeIds.has(node.id)));
+    frameNodes(drawnData.nodes.filter((node) => next.nodeIds.has(node.id)));
   };
 
   const paintPicked = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
@@ -3167,7 +3222,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.lineCap = 'round';
     ctx.globalAlpha = PICKED_LINK_ALPHA;
     ctx.lineWidth = Math.max(PICKED_LINK_WIDTH, PICKED_LINK_WIDTH / globalScale);
-    for (const placed of graphData.links) {
+    for (const placed of drawnData.links) {
       const curves = drawnPicked.linkIds.has(placed.id) && !isElement(callerSelection, 'link', placed.id) ? curvesOf(placed) : [];
       for (const { curve } of curves) {
         ctx.beginPath();
@@ -3178,7 +3233,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     ctx.globalAlpha = PICKED_HALO_ALPHA;
     ctx.lineWidth = HALO_WIDTH;
-    for (const node of graphData.nodes) {
+    for (const node of drawnData.nodes) {
       if (drawnPicked.nodeIds.has(node.id) && !isElement(callerSelection, 'node', node.id)) {
         ctx.beginPath();
         ctx.arc(node.x ?? 0, node.y ?? 0, nodeReach(node) + HALO_GAP, 0, Math.PI * 2);
@@ -3197,7 +3252,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   useEffect(() => {
     const graph = graphRef.current;
     const container = containerRef.current;
-    const node = graphData.nodes.find((candidate) => candidate.id === cursorNodeId);
+    const node = drawnData.nodes.find((candidate) => candidate.id === cursorNodeId);
     const follows = followCursorRef.current;
     followCursorRef.current = false;
     if (!follows || graph === undefined || container === null || node === undefined) {
@@ -3211,7 +3266,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       restoredViewRef.current = undefined;
       graph.centerAt(node.x ?? 0, node.y ?? 0, zoomMs);
     }
-  }, [cursorNodeId, graphData, zoomMs]);
+  }, [cursorNodeId, drawnData, zoomMs]);
 
   const listItems = (): Array<HTMLElement> => (listRef.current === null ? [] : [...listRef.current.querySelectorAll<HTMLElement>(LIST_ITEMS)]);
 
@@ -3262,7 +3317,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     event.preventDefault();
-    const node = element.kind === 'node' ? graphData.nodes.find((candidate) => candidate.id === element.id) : undefined;
+    const node = element.kind === 'node' ? drawnData.nodes.find((candidate) => candidate.id === element.id) : undefined;
     if (element.kind === 'link' || (node !== undefined && isPickable(node))) {
       pick(toggleInSelection(drawnPicked, element));
     }
@@ -3281,9 +3336,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const locate = (): boolean => centreOn(
-    graphData.nodes.find((node) => node.id === cursorNodeId)
-      ?? graphData.nodes.find((node) => drawnPicked.nodeIds.has(node.id))
-      ?? graphData.nodes.find((node) => isElement(callerSelection, 'node', node.id)),
+    drawnData.nodes.find((node) => node.id === cursorNodeId)
+      ?? drawnData.nodes.find((node) => drawnPicked.nodeIds.has(node.id))
+      ?? drawnData.nodes.find((node) => isElement(callerSelection, 'node', node.id)),
   );
 
   /** Every node the search reads, the hidden ones and those a filter fades included, so it can say where a match is. */
@@ -3296,7 +3351,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const searchSelect = (ids: ReadonlyArray<string>): void => {
     const matched = new Set(ids);
-    const drawn = graphData.nodes.filter((node) => matched.has(node.id));
+    const drawn = drawnData.nodes.filter((node) => matched.has(node.id));
     const selectable = drawn.filter((node) => isPickable(node)).map((node) => node.id);
     if (selection !== undefined && selectable.length > 0) {
       const next = withNodes(EMPTY_SELECTION, selectable, false);
@@ -3310,7 +3365,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   const searchLocate = (id: string): void => {
-    centreOn(graphData.nodes.find((node) => node.id === id));
+    centreOn(drawnData.nodes.find((node) => node.id === id));
   };
 
   const searchHoldsSelection = (): boolean => searchPickRef.current === null || searchPickRef.current === picked;
@@ -3334,7 +3389,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
     const callerNodeId = callerSelection !== null && callerSelection.kind === 'node' ? callerSelection.id : null;
     const nodeId = cursorNodeId ?? card?.id ?? [...drawnPicked.nodeIds].at(0) ?? callerNodeId;
-    const node = graphData.nodes.find((candidate) => candidate.id === nodeId);
+    const node = drawnData.nodes.find((candidate) => candidate.id === nodeId);
     const returnFocus = active instanceof HTMLElement ? active : document.body;
     if (node !== undefined && nodeMenu !== undefined && nodeMenu(node) !== null) {
       openMenuFromItem(node.id, returnFocus);
@@ -3580,7 +3635,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   }, []);
 
   /** Faint, under the drawing: the rings a focus arranges the nodes on, each labelled with its distance in links on the ring itself. */
-  const paintFocusRings = (ctx: CanvasRenderingContext2D, globalScale: number, held: FocusState): void => {
+  const paintFocusRings = (ctx: CanvasRenderingContext2D, globalScale: number, held: FocusState<typeof graphData>): void => {
     const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
     const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
     const { radii, unreachableRadius } = held.layout;
@@ -3638,7 +3693,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const id of focused.centreIds) {
-      const node = graphData.nodes.find((candidate) => candidate.id === id);
+      const node = drawnData.nodes.find((candidate) => candidate.id === id);
       if (node === undefined || node.x === undefined || node.y === undefined) {
         continue;
       }
@@ -3672,12 +3727,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     paintPicked(ctx, globalScale);
   };
 
-  const cardNode = card === null ? undefined : graphData.nodes.find((node) => node.id === card.id);
+  const cardNode = card === null ? undefined : drawnData.nodes.find((node) => node.id === card.id);
   const cardContent = cardNode === undefined || nodeCard === undefined ? null : nodeCard(cardNode);
   const cardHasMenu = cardContent !== null && cardNode !== undefined && nodeMenu !== undefined && nodeMenu(cardNode) !== null;
   const cardPlacement = card === null ? null : placeCard(card, size, { width: CARD_WIDTH, height: cardHeight }, CARD_OFFSET);
 
-  const hintLink = loopHint === null ? undefined : graphData.links.find((placed) => placed.id === loopHint.linkId);
+  const hintLink = loopHint === null ? undefined : drawnData.links.find((placed) => placed.id === loopHint.linkId);
   const endName = (end: string | PlacedNode<N>): string | null => (typeof end === 'string' ? null : (nodeName?.(end) ?? nodeMenu?.(end)?.name ?? null));
   const hintSource = hintLink === undefined ? null : endName(hintLink.source);
   const hintTarget = hintLink === undefined ? null : endName(hintLink.target);
@@ -3689,7 +3744,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const shownLinkCount = selectableLinkIds().length;
 
   const menuTarget = openMenu?.target;
-  const menuNode = menuTarget?.kind === 'node' ? graphData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
+  const menuNode = menuTarget?.kind === 'node' ? drawnData.nodes.find((node) => node.id === menuTarget.nodeId) : undefined;
   const nodeMenuShown = menuNode === undefined || nodeMenu === undefined ? null : nodeMenu(menuNode);
   const menuLink = menuTarget?.kind === 'link' ? currentLinks.get(menuTarget.linkId) : undefined;
   /** A node inside a wider selection acts for the whole of it. */
@@ -3877,7 +3932,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
   const menuName = nodeMenuShown?.name ?? '';
   const menuLabel = menuTarget?.kind === 'node' ? t`Actions on ${menuName}` : menuTarget?.kind === 'link' ? t`Actions on the link` : t`Graph actions`;
-  const menuPlacedLink = menuTarget?.kind === 'link' ? graphData.links.find((placed) => placed.id === menuTarget.linkId) : undefined;
+  const menuPlacedLink = menuTarget?.kind === 'link' ? drawnData.links.find((placed) => placed.id === menuTarget.linkId) : undefined;
   const menuLinkFrom = menuPlacedLink === undefined ? null : endName(menuPlacedLink.source);
   const menuLinkTo = menuPlacedLink === undefined ? null : endName(menuPlacedLink.target);
   const menuTitle = menuTarget?.kind === 'node' ? menuName : (menuLinkFrom !== null && menuLinkTo !== null ? t`${menuLinkFrom} to ${menuLinkTo}` : t`Link`);
@@ -4022,7 +4077,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         priority: 106,
         label: t`What falls if they fail`,
         icon: <Radar className="size-4" aria-hidden />,
-        onSelect: () => onFocusBlastRadius(focused.centreIds),
+        onSelect: () => onFocusBlastRadius(focused.centreIds, focused.hops),
       }]),
     {
       id: 'focus',
@@ -4055,6 +4110,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         group: 'layout' as const,
         priority: 50,
         label: releaseLabel,
+        note: releaseNote,
+        caption: releaseNote,
         icon: <PinOff className="size-4" aria-hidden />,
         disabledReason: focused !== null
           ? t`Leave the centred view first`
@@ -4110,8 +4167,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           group: 'selection' as const,
           priority: 73,
           label: t`Hide the selection`,
-        note: releaseNote,
-        caption: releaseNote,
           shortcut: 'hide' as const,
           icon: <EyeOff className="size-4" aria-hidden />,
           disabledReason: drawnPicked.nodeIds.size > 0 ? undefined : t`Select a node first`,
@@ -4189,22 +4244,35 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const centreNames = focused === null
     ? []
     : focused.centreIds.map((id) => {
-      const centre = graphData.nodes.find((node) => node.id === id);
+      const centre = drawnData.nodes.find((node) => node.id === id);
       return centre === undefined ? id : nameOf(centre);
     });
   const centreText = focusChipText(centreNames);
+  const givenHopsOptions = focusHops?.options;
+  const hopsOptions = typeof givenHopsOptions === 'function'
+    ? givenHopsOptions(focused?.centreIds ?? [])
+    : (givenHopsOptions ?? defaultFocusHopsOptions());
   const centreCount = centreNames.length;
   const focusChip = focused === null
     ? null
     : (compact: boolean): ReactNode => (
-      <TooltipHint hint={<span className="flex flex-col gap-0.5">{centreNames.map((name, index) => <span key={focused.centreIds[index]}>{name}</span>)}</span>}>
-        <Chip
-          label={compact ? t`Centred on ${centreCount}` : t`Centred on ${centreText}`}
-          startIcon={<Focus className="size-3.5" aria-hidden />}
-          onDelete={leaveFocus}
-          deleteLabel={t`Leave the centred view`}
+      <>
+        <TooltipHint hint={<span className="flex flex-col gap-0.5">{centreNames.map((name, index) => <span key={focused.centreIds[index]}>{name}</span>)}</span>}>
+          <Chip
+            label={compact ? t`Centred on ${centreCount}` : t`Centred on ${centreText}`}
+            startIcon={<Focus className="size-3.5" aria-hidden />}
+            onDelete={leaveFocus}
+            deleteLabel={t`Leave the centred view`}
+          />
+        </TooltipHint>
+        <ColumnGraphFocusHops
+          options={hopsOptions}
+          value={focused.hops}
+          beyond={focused.beyond}
+          compact={compact}
+          onChange={changeHops}
         />
-      </TooltipHint>
+      </>
     );
 
   const fadedCount = fadedIds === undefined ? 0 : nodes.filter((node) => fadedIds.has(node.id)).length;
@@ -4291,7 +4359,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             // cast is what lets one through, since the library types this prop as an object ref alone.
             // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above: a callback ref is what works, and the prop's declared type admits only an object ref
               ref={attachGraph as unknown as RefObject<GraphHandle<N, L> | undefined>}
-              graphData={graphData}
+              graphData={drawnData}
               width={size.width}
               height={size.height}
               backgroundColor="transparent"
@@ -4320,7 +4388,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 draggedRef.current = true;
                 closeCard();
                 if (drawnPicked.nodeIds.has(node.id)) {
-                  moveAlong(graphData.nodes, drawnPicked.nodeIds, node.id, step);
+                  moveAlong(drawnData.nodes, drawnPicked.nodeIds, node.id, step);
                 }
               }}
               onNodeDragEnd={(node) => {
@@ -4328,7 +4396,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                 node.fx = node.x;
                 node.fy = node.y;
                 const moved = drawnPicked.nodeIds.has(node.id) ? drawnPicked.nodeIds : new Set<string>();
-                pinWhereTheyStand(graphData.nodes, moved);
+                pinWhereTheyStand(drawnData.nodes, moved);
                 if (focusMemoryRef.current !== null) {
                   return;
                 }
