@@ -48,6 +48,9 @@ const CORNER = 7;
 const LABEL_GAP = 7;
 /** Screen pixels: a name longer is cut, its whole shown on hover and in the list, except a lone failing asset's. */
 const LABEL_MAX_PX = 200;
+/** Screen pixels of a name the whole fit keeps in sight: past them the painter cuts a name to the room the canvas leaves, or leaves it out. */
+const OVERVIEW_NAME_PX = 90;
+const SHORTEST_NAME_PX = 48;
 const LOWEST_ZOOM = 0.04;
 /** What the zoom controls cover on the left of the canvas, which the fit keeps the drawing clear of. */
 /** Screen pixels a node's half never shrinks under, so a large blast radius fitted whole keeps its nodes visible. */
@@ -599,7 +602,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       if (sourceById.has(node.id)) {
         return -3;
       }
-      if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId) {
+      if (node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId || view.centreIds.has(node.id)) {
         return -2;
       }
       if (lit?.(node.id) === true) {
@@ -615,15 +618,24 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const x = node.x ?? 0;
       const y = node.y ?? 0;
       const isCentre = sourceById.has(node.id);
-      const lifted = node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId;
+      const lifted = node.id === selectedId || node.id === pointedId || node.id === view.hoveredNodeId || view.centreIds.has(node.id);
       const emphasised = isCentre || lifted;
       const unit = captionUnit(globalScale, emphasised);
       ctx.font = canvasFont(emphasised ? '600' : '500', LABEL_TEXT * unit);
       const textHeight = LABEL_TEXT * unit;
       const cutCentre = isCentre && isMulti && !lifted;
-      const name = emphasised && !cutCentre ? node.name : fitLabel(ctx, node.name, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale);
-      const width = ctx.measureText(name).width;
       const rightward = (node.x ?? 0) >= 0;
+      const edgeRoom = isCentre || view.bounds === null
+        ? Number.POSITIVE_INFINITY
+        : (rightward ? view.bounds.right - x : x - view.bounds.left) - reachOf(node) - LABEL_GAP;
+      if (edgeRoom < SHORTEST_NAME_PX / globalScale && !lifted) {
+        continue;
+      }
+      const roomLeft = Math.max(edgeRoom, SHORTEST_NAME_PX / globalScale);
+      const name = emphasised && !cutCentre
+        ? (lifted && !isCentre ? fitLabel(ctx, node.name, roomLeft) : node.name)
+        : fitLabel(ctx, node.name, Math.min(roomLeft, (cutCentre ? SEVERAL_FAILING_LABEL_MAX_PX : LABEL_MAX_PX) / globalScale));
+      const width = ctx.measureText(name).width;
       const box: Box = isCentre
         ? { x, y: y + reachOf(node) + LABEL_GAP + textHeight / 2, halfWidth: width / 2, halfHeight: textHeight / 2 }
         : {
@@ -666,12 +678,17 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return { text, onPath: focusId !== null && (link.source === focusId || link.target === focusId) };
   };
 
+  /** In graph units at the text scale, so never from `reachOf`, which grows as the zoom falls and would shrink the fit again. */
   const fitBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => {
-    const reach = reachOf(node);
-    return sourceById.has(node.id)
-      ? { halfWidth: Math.max(reach, sourceBox(node.name, isMulti).halfWidth), halfHeight: reach + LABEL_GAP + LABEL_TEXT }
-      : { halfWidth: reach + LABEL_GAP + LABEL_MAX_PX / MIN_TEXT_SCALE, halfHeight: reach };
+    if (sourceById.has(node.id)) {
+      return { halfWidth: Math.max(CENTRE_HALF_SIZE, sourceBox(node.name, isMulti).halfWidth), halfHeight: CENTRE_HALF_SIZE + LABEL_GAP + LABEL_TEXT };
+    }
+    return { halfWidth: HALF_SIZE + LABEL_GAP + LABEL_MAX_PX / MIN_TEXT_SCALE, halfHeight: HALF_SIZE };
   };
+
+  const overviewBox = (node: PlacedNode<BlastRadiusNode>): { halfWidth: number, halfHeight: number } => (sourceById.has(node.id)
+    ? fitBox(node)
+    : { halfWidth: HALF_SIZE + LABEL_GAP + OVERVIEW_NAME_PX / MIN_TEXT_SCALE, halfHeight: HALF_SIZE });
 
   const tooltipOf = (node: PlacedNode<BlastRadiusNode>): string => {
     const { hit, name } = node;
@@ -792,6 +809,8 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       nodeReach={reachOf}
       nodeFootprint={(node) => (sourceById.has(node.id) ? CENTRE_HALF_SIZE : HALF_SIZE)}
       fitBox={fitBox}
+      overviewBox={overviewBox}
+      holdsFrame
       paintNode={paintNode}
       paintLink={paintLink}
       paintUnderlay={paintUnderlay}

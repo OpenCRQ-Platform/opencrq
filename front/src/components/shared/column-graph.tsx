@@ -40,7 +40,7 @@ import { collideForce, homeForce, letGo, settle } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { ARROW_LENGTH, fadedAlpha, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { activeFilterCount } from './column-graph-filters-utils';
 import { ColumnGraphNotice } from './column-graph-notice';
@@ -302,8 +302,14 @@ const clockNow = (): number => performance.now();
 
 /** Screen pixels of the ring labels' text, which keep their size at every zoom. */
 const FOCUS_LABEL_PX = 11;
-const FOCUS_RING_ALPHA = 0.7;
-const FOCUS_LABEL_ALPHA = 0.75;
+const FOCUS_RING_ALPHA = 0.35;
+const FOCUS_LABEL_ALPHA = 0.9;
+const FOCUS_PILL_PADDING = 10;
+const FOCUS_PILL_HEIGHT = 16;
+/** Screen pixels the mark of a centre never shrinks under, and its ring's width. */
+const FOCUS_CENTRE_MIN_PX = 10;
+const FOCUS_CENTRE_HALO_PX = 3;
+const FOCUS_CENTRE_HALO_ALPHA = 0.9;
 const FOCUS_LABEL_CANDIDATES = 24;
 const FOCUS_LABEL_CLEARANCE = 60;
 
@@ -316,6 +322,9 @@ const LOOP_TAG_TEXT_PX = 9;
 const LOOP_TAG_HEIGHT_PX = 14;
 const LOOP_TAG_PADDING_PX = 5;
 const LOOP_TAG_GAP_PX = 4;
+/** What a loop's tag takes about its lane in a fit, in graph units at the text scale. */
+const LOOP_TAG_FIT_HALF_WIDTH = 36;
+const LOOP_TAG_FIT_HALF_HEIGHT = 12;
 /** Screen pixels between a loop pill and the text that names its link. */
 const LOOP_HINT_OFFSET = 14;
 const LOOP_HINT_MAX_WIDTH = 280;
@@ -465,6 +474,10 @@ export interface ColumnGraphView<N extends ColumnGraphNode, L extends ColumnGrap
   hoveredNodeId: string | null,
   /** Whether the node or link of this id is among `fadedIds`. */
   isFaded: (id: string) => boolean,
+  /** The canvas in graph units, `null` where the drawing is not on a canvas of its own, as in an exported image. */
+  bounds: { left: number, top: number, right: number, bottom: number } | null,
+  /** The nodes a focus is centred on, empty out of one: a painter of names gives them the first claim. */
+  centreIds: ReadonlySet<string>,
   /** The caption lines worth drawing at this zoom, fewer on a crowded graph. */
   labels: LabelDetail,
   /** Called with each name the painter paints, so that a click on it acts on its node. */
@@ -543,6 +556,17 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
    * layout needs no box of its own: a box about the node's centre, in graph units at the text scale.
    */
   fitBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
+   * `fitBox` for the fit of the whole drawing, where the painter cuts a name to the room the canvas
+   * leaves it: a drawing much wider than its names would otherwise be fitted small to keep them whole.
+   */
+  overviewBox?: (node: PlacedNode<N>) => { halfWidth: number, halfHeight: number },
+  /**
+   * Keeps the view where the first frame put it when only the canvas changes size: the nodes are
+   * pinned, so a resize moving the drawing under the pointer would only make a click miss. A new
+   * drawing or a recentre frames again.
+   */
+  holdsFrame?: boolean,
   /**
    * Graph units a node's caption runs under its ink, where a node draws more than a name and a type
    * line: the fit keeps that much room under it. Ignored for a node with a `nodeBox`.
@@ -893,6 +917,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   nodeFootprint,
   nodeBox,
   fitBox,
+  overviewBox,
+  holdsFrame,
   captionDepth,
   nodeName,
   paintNode,
@@ -1359,7 +1385,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** Where a press that may become a pan started; `null` for a press on a node a free layout drags instead. */
   const pressRef = useRef<Point | null>(null);
   const restoredViewRef = useRef(viewKey === undefined ? undefined : readKeptView(viewKey, nodesDigest));
-  const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number }>({ graphData: null, fitSignal });
+  const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number, size: typeof size | null }>({ graphData: null, fitSignal, size: null });
+  /** Raised once a frame was applied to a measured canvas, which `holdsFrame` keeps through a resize. */
+  const frameAppliedRef = useRef(false);
   /**
    * Raised by any press, wheel or key of the reader's on the canvas, and lowered by each framing that
    * starts: a framing still running then stops, so the view never moves under the pointer.
@@ -1381,16 +1409,24 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * outlive the render that started them.
    */
   const frameRef = useRef<(at?: ReadonlyMap<string, Point>) => Frame | null>(() => null);
+  /** The lanes the loops of a layered drawing run along, which a fit keeps whole with their tags. */
+  const loopBoxesRef = useRef<() => Array<FitBox>>(() => []);
+  /** The node whose name is lifted over the others, which a fit keeps whole as it keeps the rest of the drawing. */
+  const emphasisedId = callerSelection?.kind === 'node' ? callerSelection.id : null;
   /** What covers the canvas: the panels the page lays over it and the insets. */
   const panelsOver = (container: HTMLElement): Array<ScreenRect> => [
     ...[...(container.parentElement?.querySelectorAll<HTMLElement>('[data-column-graph-panel]') ?? [])].flatMap((panel) => rectWithin(panel, container)),
     ...((rightInset ?? 0) > 0 ? [{ left: size.width - (rightInset ?? 0), top: 0, right: size.width, bottom: size.height }] : []),
   ];
   /** The box a node takes in a fit, its name included, with the node at `at` where it is given. */
-  const fitBoxFor = (node: PlacedNode<N>, at?: Point): FitBox => {
+  const fitBoxFor = (node: PlacedNode<N>, at?: Point, mode: 'whole' | 'frame' | 'follow' = 'frame'): FitBox => {
     const { x, y } = at ?? { x: node.x ?? 0, y: node.y ?? 0 };
+    // `fitBox` reserves the room names are drawn in on one side only, which a click's follow need not.
+    const own = mode === 'whole' ? overviewBox ?? fitBox ?? nodeBox : (mode === 'follow' ? nodeBox : fitBox ?? nodeBox);
     // With no box of its caller's, the name is taken as the widest one drawn, under the node.
-    return fitBoxOf({ x, y }, nodeReach(node), (fitBox ?? nodeBox)?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    const box = fitBoxOf({ x, y }, nodeReach(node), own?.(node), MAX_LABEL_WIDTH, captionDepth?.(node) ?? CAPTION_ALLOWANCE);
+    // A node framed on its own is the one selected, whose name is lifted and takes a pill.
+    return mode === 'whole' ? box : { ...box, halfWidth: box.halfWidth * EMPHASISED_NAME_WIDTH_FACTOR + NAME_PILL_ALLOWANCE };
   };
   /**
    * The closest view on `node` and its name that stays whole in the room the panels leave: at the zoom
@@ -1418,7 +1454,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return null;
       }
       const panels = panelsOver(container);
-      const boxes = graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id)));
+      const boxes = [...graphData.nodes.map((node): FitBox => fitBoxFor(node, at?.get(node.id), node.id === emphasisedId ? 'frame' : 'whole')), ...loopBoxesRef.current()];
       return frameBoxes(boxes, size, panels, {
         padding: FIT_MARGIN,
         minZoom: lowestZoom,
@@ -1498,7 +1534,11 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     // A resize alone leaves the view where the reader put it: only a new drawing or an explicit
     // recentre hands it back to the framing.
     const reframed = framedRef.current.fitSignal !== fitSignal || (viewKey === undefined && dataChanged);
-    framedRef.current = { graphData, fitSignal };
+    const resizedOnly = !dataChanged && framedRef.current.fitSignal === fitSignal && framedRef.current.size !== size;
+    framedRef.current = { graphData, fitSignal, size };
+    if (holdsFrame === true && resizedOnly && frameAppliedRef.current) {
+      return undefined;
+    }
     if (reframed) {
       zoomedByHandRef.current = false;
       viewByHandRef.current = false;
@@ -1543,6 +1583,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const fitted = zoomedByHandRef.current || framingStoppedRef.current ? null : frameRef.current();
       if (current !== undefined && fitted !== null) {
         applyFrame(current, fitted, 0);
+        frameAppliedRef.current = size.width > 0 && size.height > 0;
       } else if (current !== undefined && !isFree) {
         repaint(current);
       }
@@ -1559,7 +1600,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [graphData, fitSignal, size, columnGap, viewKey, isFree, layout]);
+  }, [graphData, fitSignal, size, columnGap, viewKey, isFree, layout, holdsFrame]);
 
   /** The nodes a glide holds on its way, which it hands back to the forces once over. */
   const glideRef = useRef<{ frame: number, nodes: ReadonlyArray<PlacedNode<N>>, pinned: ReadonlySet<string> }>({ frame: 0, nodes: [], pinned: new Set() });
@@ -2033,8 +2074,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
 
   /**
-   * A selection can come from outside the canvas and land on a node the reader panned out of view:
-   * the view then follows it, and only then, so a click on the canvas never moves it.
+   * The view follows the node of a selection whose name does not stand whole in the room the panels
+   * leave: one chosen from outside the canvas, panned out of view, or a click at the edge.
    */
   useEffect(() => {
     const graph = graphRef.current;
@@ -2043,15 +2084,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     if (graph === undefined || container === null || node === undefined || !isRevealed) {
       return;
     }
-    const x = node.x ?? 0;
-    const y = node.y ?? 0;
-    const onScreen = graph.graph2ScreenCoords(x, y);
-    const inView = onScreen.x >= FOLLOW_MARGIN && onScreen.x <= container.clientWidth - FOLLOW_MARGIN
-      && onScreen.y >= FOLLOW_MARGIN && onScreen.y <= container.clientHeight - FOLLOW_MARGIN;
-    if (!inView) {
+    const measured = { width: container.clientWidth, height: container.clientHeight };
+    const panels = clearRef.current.panels(container);
+    const box = clearRef.current.boxOf(node, undefined, 'follow');
+    const current = { zoom: graph.zoom(), ...graph.centerAt() };
+    const options = { padding: FOLLOW_MARGIN, minZoom: current.zoom, maxZoom: current.zoom, boxScale: textScaleAt };
+    if (!boxesClearAt([box], current, measured, panels, options)) {
+      const target = frameBoxes([box], measured, panels, options);
       zoomedByHandRef.current = true;
       restoredViewRef.current = undefined;
-      graph.centerAt(x, y, zoomMs);
+      graph.centerAt(target?.x ?? node.x ?? 0, target?.y ?? node.y ?? 0, zoomMs);
     }
   }, [followedNodeId, graphData, zoomMs, isRevealed]);
 
@@ -2107,6 +2149,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const segments = waypoints === undefined ? null : passRoute(from, to, waypoints);
     return segments === null ? null : { segments, closesLoop: false };
   };
+
+  useEffect(() => {
+    loopBoxesRef.current = () => graphData.links.flatMap((placed): Array<FitBox> => {
+      const route = routeOf(placed);
+      const lane = route?.closesLoop === true ? route.segments[1] : undefined;
+      return lane === undefined ? [] : [lane.start, lane.c1, lane.c2, lane.end].map((point) => ({ ...point, halfWidth: LOOP_TAG_FIT_HALF_WIDTH, halfHeight: LOOP_TAG_FIT_HALF_HEIGHT }));
+    });
+  });
 
   /**
    * Drawn here rather than by the library's own link renderer, which runs a line from centre to
@@ -2311,8 +2361,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     });
   };
 
+  const canvasBounds = (): { left: number, top: number, right: number, bottom: number } | null => {
+    const container = containerRef.current;
+    if (container === null || graphRef.current === undefined) {
+      return null;
+    }
+    const topLeft = screenToGraph(0, 0);
+    const bottomRight = screenToGraph(container.clientWidth, container.clientHeight);
+    return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
+  };
+
   const paintAbove = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     paintHeldMarks(ctx, globalScale);
+    paintFocusCentres(ctx, globalScale);
     loopTagsRef.current = isLayered ? paintLoopTags(ctx, globalScale) : [];
     const names: Array<Box> = [];
     if (paintOverlay !== undefined) {
@@ -2322,6 +2383,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         nodes: graphData.nodes,
         links: graphData.links.map((placed) => ({ link: linkOf(placed), curve: curveOf(placed), route: routeOf(placed) ?? undefined })),
         screenToGraph,
+        bounds: canvasBounds(),
+        centreIds: new Set(focused?.centreIds ?? []),
         hoveredNodeId,
         isFaded: (id) => isFaded(id) || focused?.fadedIds.has(id) === true,
         labels: labelDetail(globalScale, graphData.nodes.length),
@@ -2385,6 +2448,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           nodes: placed,
           links: drawnLinks.map((link) => ({ link: linkOf(link), curve: curveOf(link), route: routeOf(link) ?? undefined })),
           screenToGraph: toGraph,
+          bounds: null,
+          centreIds: new Set(),
           hoveredNodeId: null,
           isFaded: () => false,
           labels: fullDetail,
@@ -3387,15 +3452,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     };
   }, []);
 
-  /** Faint, under the drawing: the rings a focus arranges the nodes on, each labelled with its distance in links. */
+  /** Faint, under the drawing: the rings a focus arranges the nodes on, each labelled with its distance in links on the ring itself. */
   const paintFocusRings = (ctx: CanvasRenderingContext2D, globalScale: number, held: FocusState): void => {
-    const stroke = readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5');
     const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
     const ink = readCanvasColor('--fds-text-default-secondary', '#52514e');
     const { radii, unreachableRadius } = held.layout;
     ctx.save();
     ctx.globalAlpha = FOCUS_RING_ALPHA;
-    ctx.strokeStyle = stroke;
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 1 / globalScale;
     ctx.setLineDash([6 / globalScale, 6 / globalScale]);
     for (const radius of [...radii.slice(1), ...(unreachableRadius > 0 ? [unreachableRadius] : [])]) {
@@ -3404,13 +3468,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    ctx.globalAlpha = FOCUS_LABEL_ALPHA;
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS font shorthand, not copy
     ctx.font = `500 ${FOCUS_LABEL_PX / globalScale}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 3 / globalScale;
     radii.forEach((radius, ring) => {
       if (ring === 0) {
         return;
@@ -3418,11 +3479,60 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const text = plural(ring, { one: '# link', other: '# links' });
       const x = Math.cos(held.labelAngles[ring] ?? 0) * radius;
       const y = Math.sin(held.labelAngles[ring] ?? 0) * radius;
-      ctx.strokeStyle = surface;
-      ctx.strokeText(text, x, y);
+      const width = ctx.measureText(text).width + FOCUS_PILL_PADDING / globalScale;
+      const pillHeight = FOCUS_PILL_HEIGHT / globalScale;
+      ctx.globalAlpha = FOCUS_LABEL_ALPHA;
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - pillHeight / 2, width, pillHeight, pillHeight / 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.globalAlpha = FOCUS_RING_ALPHA;
+      ctx.stroke();
+      ctx.globalAlpha = FOCUS_LABEL_ALPHA;
       ctx.fillStyle = ink;
       ctx.fillText(text, x, y);
     });
+    ctx.restore();
+  };
+
+  /**
+   * The nodes a focus is centred on, marked by a ring that keeps its size on screen and named whatever
+   * the crowding: a surface painting its own names (`paintOverlay`) names them by `view.centreIds`.
+   */
+  const paintFocusCentres = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
+    if (focused === null) {
+      return;
+    }
+    const accent = readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8');
+    const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
+    const ink = readCanvasColor('--fds-text-default-primary', '#0b0b0b');
+    const unit = captionUnit(globalScale, true);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const id of focused.centreIds) {
+      const node = graphData.nodes.find((candidate) => candidate.id === id);
+      if (node === undefined || node.x === undefined || node.y === undefined) {
+        continue;
+      }
+      const reach = Math.max(nodeReach(node), FOCUS_CENTRE_MIN_PX / globalScale);
+      ctx.globalAlpha = 1;
+      paintHalo(ctx, node.x, node.y, reach, nodeHalo?.(node)?.corner ?? null, { color: accent, alpha: FOCUS_CENTRE_HALO_ALPHA }, FOCUS_CENTRE_HALO_PX / globalScale);
+      if (paintOverlay !== undefined) {
+        continue;
+      }
+      ctx.font = canvasFont('600', LABEL_TEXT * unit);
+      const name = fitLabel(ctx, nameOfNode(node), MAX_LABEL_WIDTH * 1.5 * unit);
+      const textHeight = LABEL_TEXT * unit;
+      const textWidth = ctx.measureText(name).width;
+      const y = node.y + reach + HALO_GAP + textHeight;
+      ctx.beginPath();
+      ctx.roundRect(node.x - textWidth / 2 - 4 * unit, y - textHeight / 2 - 2 * unit, textWidth + 8 * unit, textHeight + 4 * unit, 4 * unit);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.fillStyle = ink;
+      ctx.fillText(name, node.x, y);
+    }
     ctx.restore();
   };
 
@@ -3473,14 +3583,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       run: 'select-neighbours',
       label: t`Select the neighbours`,
       icon: <Network className="size-4" />,
-      shortcut: actsOnSelection ? 'selectNeighbours' : undefined,
+      shortcut: 'selectNeighbours',
     },
     {
       id: 'hide',
       run: 'hide',
       label: menuNodeInPicked ? t`Hide the selection (${pickedCount})` : t`Hide`,
       icon: <EyeOff className="size-4" />,
-      shortcut: actsOnSelection ? 'hide' : undefined,
+      shortcut: 'hide',
     },
     ...(actsOnSelection ? selectionActionEntries : []),
   ];
@@ -3952,7 +4062,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? null
       : emptyKindOf({
         givenCount: givenNodes.length,
-        drawnCount: nodes.length,
+        // The stubs that unfold a level cannot be picked, hence hidden: they leave nothing to read once every node is.
+        drawnCount: hiddenCount > 0 ? nodes.filter(isPickable).length : nodes.length,
         fadedCount,
         activeFilters: toolbar?.filters === undefined ? 0 : activeFilterCount(toolbar.filters.sections),
       }))

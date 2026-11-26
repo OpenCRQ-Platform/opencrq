@@ -168,8 +168,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const scenario = useBlastScenario({ remembered: persistedLayout, rememberView: persistLayout, failing: failingIds, setFailing: setFailingIds });
   const layout = views !== undefined ? 'columns' : scenario.layout;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = { views: views ?? dependencyGraphViews(layout, scenario.switchView) };
-  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === scenario.previousView)?.label;
 
   const { data: links, isError: isLinksError, refetch: refetchLinks } = useQuery(trpc.assetDependencies.getPrimaryToPrimaryLinksOfOrganization.queryOptions({ organizationId }));
   const { data: scopeRequirements, isError: isRequirementsError, refetch: refetchRequirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }));
@@ -263,6 +261,17 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     faded: fadedCategories.has(category),
     onToggleFaded: () => toggleCategory(category),
   });
+  const pickedFailing = pickedPrimaryAssets(pickedIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
+  const pickedBlock = failSelectionBlock(pickedFailing.length);
+  const switchView = (next: DependencyGraphView): void => {
+    if (next === 'blast' && layout !== 'blast' && pickedBlock === null) {
+      scenario.show(pickedFailing);
+      return;
+    }
+    scenario.switchView(next);
+  };
+  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = { views: views ?? dependencyGraphViews(layout, switchView) };
+  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === scenario.previousView)?.label;
   const { shown: threshold, setShown: setThreshold } = useBlastThreshold();
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
@@ -409,7 +418,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         <Trans>Choose a failing asset</Trans>
       </Button>
       <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
-        <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>
+        {pickedBlock === 'too-many'
+          ? t`Select at most five assets`
+          : <Trans>Choose an asset, or select one in the graph, to see its blast radius: what falls if it stops.</Trans>}
       </span>
     </div>
   );
@@ -481,7 +492,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       );
     }
     return (
-      <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={graphAreaRef} className="@container relative flex min-h-0 flex-1 flex-col">
         <PrimaryAssetGraph
           model={drawnModel}
           fadedIds={fadedIds}

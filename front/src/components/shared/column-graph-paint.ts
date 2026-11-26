@@ -150,6 +150,10 @@ export const canvasFont = (weight: string, px: number): string => `${weight} ${p
 /** A name never reads smaller than this when emphasised, nor larger than `MAX_NAME_PX`, whatever the zoom. */
 const MIN_EMPHASISED_NAME_PX = 12;
 const MAX_NAME_PX = 18;
+/** How much wider an emphasised name reads than the text scale a fit measures names at: it is lifted to `MIN_EMPHASISED_NAME_PX` where the text would stop shrinking. */
+export const EMPHASISED_NAME_WIDTH_FACTOR = MIN_EMPHASISED_NAME_PX / (LABEL_TEXT * MIN_TEXT_SCALE);
+/** Graph units a highlighted name's pill runs past its text on each side. */
+export const NAME_PILL_ALLOWANCE = 8;
 
 /**
  * The text scale of a caption at `globalScale`: it stops shrinking at `MIN_TEXT_SCALE`, stops growing at

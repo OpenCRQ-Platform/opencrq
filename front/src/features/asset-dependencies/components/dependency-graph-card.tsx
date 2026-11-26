@@ -523,7 +523,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const drawnModel = isEmpty || model === null ? EMPTY_MODEL : (drawn ?? model);
   const graphCard = model === null ? <DependencyGraphPlaceholder isFullScreen={isFullScreen} height={graphHeight} grammar={grammar ?? 'dependencies'} /> : (
     <>
-      <div ref={graphAreaRef} className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={graphAreaRef} className="@container relative flex min-h-0 flex-1 flex-col">
         <DependencyGraph
           model={drawnModel}
           selection={selection}

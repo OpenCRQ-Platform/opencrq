@@ -859,7 +859,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     globalScale: number,
     view: ColumnGraphView<DependencyGraphNode, DrawnEdge>,
   ): Array<ColumnGraphLinkTarget> => {
-    const isPinned = (node: DependencyGraphNode): boolean => node.id === selectedId || node.id === markedNodeId || node.id === view.hoveredNodeId;
+    const isPinned = (node: DependencyGraphNode): boolean => node.id === selectedId || node.id === markedNodeId || node.id === view.hoveredNodeId || view.centreIds.has(node.id);
     const rank = (node: DependencyGraphNode): number => {
       if (isPinned(node)) {
         return 0;
