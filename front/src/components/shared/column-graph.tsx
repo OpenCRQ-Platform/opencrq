@@ -36,7 +36,7 @@ import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeS
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
-import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle } from './column-graph-forces';
+import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -1753,19 +1753,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * those nodes back to the forces.
    */
   const layeredRef = useRef<LayeredLayout | null>(null);
-  const wasLayeredRef = useRef(isLayered);
   useEffect(() => {
-    const wasLayered = wasLayeredRef.current;
-    wasLayeredRef.current = isLayered;
-    const free = new Set(graphData.nodes.filter((node) => !heldIdsRef.current.has(node.id)).map((node) => node.id));
     if (!isLayered) {
       layeredRef.current = null;
-      if (wasLayered) {
-        letGo(graphData.nodes, free);
-        graphRef.current?.d3ReheatSimulation();
-      }
       return;
     }
+    const free = unheldIds(graphData.nodes, heldIdsRef.current);
     const laid = layOutInLayers(graphData.nodes, graphData.links, halfHeightBy(measuresRef.current), measuresRef.current.columnGap);
     layeredRef.current = laid;
     const slides = graphData.nodes.flatMap((node) => {
@@ -1789,6 +1782,21 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     step(started);
     return () => cancelAnimationFrame(frame);
   }, [isLayered, graphData, relayoutSignal, incomingSignature]);
+
+  const wasLayeredRef = useRef(isLayered);
+  useEffect(() => {
+    const wasLayered = wasLayeredRef.current;
+    wasLayeredRef.current = isLayered;
+    if (!wasLayered || isLayered) {
+      return;
+    }
+    letGo(graphData.nodes, unheldIds(graphData.nodes, heldIdsRef.current));
+    if (isFree) {
+      glide(graphData.nodes, drawnPositions(graphData.nodes));
+    } else {
+      graphRef.current?.d3ReheatSimulation();
+    }
+  });
 
   useEffect(() => {
     const graph = graphRef.current;
@@ -4017,7 +4025,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? [{
         id: 'relayout',
         group: 'layout' as const,
-        priority: 68,
+        priority: 64,
         label: t`Re-layout this view`,
         note: arrangement === undefined ? t`The pinned nodes are released` : t`The shared arrangement is kept`,
         shortcut: 'relayout' as const,

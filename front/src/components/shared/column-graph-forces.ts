@@ -33,6 +33,10 @@ export const letGo = (nodes: ReadonlyArray<MovingNode & { id: string }>, ids: Re
   }
 };
 
+/** The nodes of the drawing the reader holds nowhere, which a layout that pinned them lets go of. */
+export const unheldIds = (nodes: ReadonlyArray<{ id: string }>, heldIds: ReadonlySet<string>): Set<string> =>
+  new Set(nodes.filter((node) => !heldIds.has(node.id)).map((node) => node.id));
+
 const isHeld = (node: MovingNode): boolean => node.fx !== undefined && node.fy !== undefined;
 
 /**

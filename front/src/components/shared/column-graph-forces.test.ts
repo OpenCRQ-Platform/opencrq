@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MovingNode } from './column-graph-forces';
-import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle } from './column-graph-forces';
+import { clusterForce, collideForce, degreeCharge, homeForce, letGo, linkTie, nameFootprint, settle, unheldIds } from './column-graph-forces';
 
 type TestNode = MovingNode & { id: string };
 
@@ -260,5 +260,21 @@ describe('nameFootprint', () => {
   it('covers the node and the name drawn under it, a margin past the wider of the two', () => {
     expect(nameFootprint(20, 40, 75, 8)).toEqual({ halfWidth: 83, halfHeight: 48 });
     expect(nameFootprint(20, 40, 10, 8)).toEqual({ halfWidth: 36, halfHeight: 48 });
+  });
+});
+
+describe('unheldIds', () => {
+  it('should name every node the reader does not hold, and none of the held ones', () => {
+    const nodes = [node('a', 0, 0), node('b', 1, 1, true), node('c', 2, 2)];
+
+    expect(unheldIds(nodes, new Set(['b']))).toEqual(new Set(['a', 'c']));
+  });
+
+  it('should leave the pins of the reader in place once those it names are let go', () => {
+    const nodes = [node('a', 0, 0, true), node('b', 1, 1, true), node('c', 2, 2, true)];
+
+    letGo(nodes, unheldIds(nodes, new Set(['b'])));
+
+    expect(nodes.map((each) => each.fx)).toEqual([undefined, 1, undefined]);
   });
 });
