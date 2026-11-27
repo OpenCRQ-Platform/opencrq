@@ -1,4 +1,6 @@
 export * from './actor-name';
+export * from './error-boundary';
+export * from './error-page';
 export * from './audit-log-table';
 export * from './capabilities-checklist';
 export * from './collapsible-field';
@@ -54,8 +56,7 @@ export * from './period-select';
 export * from './period-window';
 export * from './posture-score-utils';
 export * from './route-tabs';
-export * from './source-stack';
-export * from './taxonomies-toolbar-menu';
+export * from './security-scope-utils';
 export * from './ttp-matrix-cell';
 export * from './ttp-matrix-view';
 export * from './metric-info';

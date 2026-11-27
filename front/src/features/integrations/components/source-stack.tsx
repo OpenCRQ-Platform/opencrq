@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { UserRound } from 'lucide-react';
 import type { FunctionComponent } from 'react';
-import { getConnectorIconBySource, getConnectorNameBySource } from '../../features/integrations';
+import { getConnectorIconBySource, getConnectorNameBySource } from './connectors-list';
 
 interface SourceStackProps {
   /** The reporting connectors' own slugs; empty for an asset or finding set by a person. */

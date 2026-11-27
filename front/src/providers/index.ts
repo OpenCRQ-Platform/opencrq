@@ -1,4 +1,4 @@
-export * from './error-boundary';
+export * from './auth-context';
 export * from './event-stream-provider';
 export * from './i18n-provider';
 export * from './theme-provider';

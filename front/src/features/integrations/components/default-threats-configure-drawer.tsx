@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
 import type { ConnectorSchedule } from '../connector-detail-types';
 import type { ConfigureValues } from './configure-integration-form';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { browserTimeZone } from '../../../utils/date-utils';

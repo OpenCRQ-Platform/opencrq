@@ -6,8 +6,8 @@ import { Trans } from '@lingui/react/macro';
 import { useEffect } from 'react';
 import { ServerOff } from 'lucide-react';
 import { clientReportQueue } from '../../stores';
-import { ErrorPage } from './error-page';
-import { useIsInsideLayout } from './main-layout';
+import { ErrorPage } from '../shared/error-page';
+import { useIsInsideLayout } from '../shared/layout-context';
 
 export const RouteErrorComponent = ({ error }: ErrorComponentProps) => {
   const router = useRouter();

@@ -10,7 +10,8 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatRelativeTime } from '../../../utils';
-import { formatNextRun, getConnectors, scheduleSummary } from '../../integrations';
+import { getConnectors } from '../../integrations/components/connectors-list';
+import { formatNextRun, scheduleSummary } from '../../integrations/connector-vocabulary';
 import { RUN_STATUS_SEVERITY, runStatusLabel } from '../run-vocabulary';
 
 const STORAGE_KEY = 'settings-jobs-schedules';

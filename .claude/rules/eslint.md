@@ -94,6 +94,7 @@ Adds React, JSX, and Lingui rules on top of the root config:
 
 - **Plugins**: `react`, `react-hooks`, `lingui`
 - **Rules**: `linguiRules` (spread), JSX indent/quotes, hooks exhaustive-deps, `jsx-curly-brace-presence`, multi-line JSX props (`jsx-first-prop-new-line`, `jsx-max-props-per-line`), no `React.ReactNode` (use direct import), `no-restricted-syntax` selectors flagging a date, time or number formatted with no locale or with a bare `i18n.locale`, and every `toFixed` (`localeFormattingSelectors`, also run on `utils/src` from the root config), and a `no-restricted-imports` entry for the `DatePicker` of `@filigran/ui`, which formats with no locale
+- **Import layering**: for `src/**`, the `import-x` resolver settings (`import-x/extensions` and `import-x/resolver-next` with `createNodeResolver`, without which no `import-x` rule resolves a relative `.ts(x)` import and `import/no-cycle` reports nothing), `import/no-cycle`, and `import/no-restricted-paths` with one zone per layer of the "Target layers" in the frontend architecture doc, forbidding all of `src` but that layer and the lower ones (`from: '.'` with `except`), so a folder in no layer is refused to every layer below the app, test files excluded
 - **Overrides**:
   - `tailwind.config.ts` — allows CommonJS
   - `src/routes/**` — disables filename/folder naming conventions (TanStack Router uses `$param` and `_layout` patterns)

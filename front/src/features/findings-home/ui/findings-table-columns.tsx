@@ -4,7 +4,7 @@ import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FindingKind, FindingTableRow } from '../findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { SourceStack } from '../../../components/shared';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EvidenceStateChip } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';

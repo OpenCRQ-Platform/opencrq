@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Suspense } from 'react';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { OpenctiConfigureFields, OpenctiEnabledSwitch, useOpenctiConfigure } from './opencti-configure-form';
 

@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import type { IconName } from '@filigran/design-system';
-import { scopePath } from '../scope-path-utils';
+import { scopePath } from '../../utils/scope-path-utils';
 
 export type SecurityScope = 'tenant' | 'platform';
 

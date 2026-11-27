@@ -11,7 +11,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useCopyToClipboard } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatDateTime, formatDurationMs, msBetween } from '../../../utils';
-import { runStatusLabel } from '../../jobs';
+import { runStatusLabel } from '../../jobs/run-vocabulary';
 import {
   connectorDomainLabel,
   connectorMechanismLabel,

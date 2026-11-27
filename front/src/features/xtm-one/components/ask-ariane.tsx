@@ -33,7 +33,7 @@ import { ExternalLink } from 'lucide-react';
 import type { CSSProperties, FunctionComponent, Ref } from 'react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FDS_HEADER_HEIGHT } from '../../../components/layout/fds-header-height';
+import { FDS_HEADER_HEIGHT } from '../../../components/ui/fds-header-height';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTheme } from '../../../providers';
 import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platform';

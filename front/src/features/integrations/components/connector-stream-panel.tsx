@@ -9,7 +9,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { StreamReadRate, StreamReadSample } from '../connector-stream-utils';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { CardField, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useHasManageSecurity } from '../../../hooks';

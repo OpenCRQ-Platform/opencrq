@@ -5,6 +5,8 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import { linguiRules, localeFormattingSelectors, queryInvalidationSelectors, routeSearchSchemaImportSelectors } from 'eslint-rules/src/rules';
 import { defineConfig } from 'eslint/config';
+import { createNodeResolver } from 'eslint-plugin-import-x';
+import { fileURLToPath } from 'node:url';
 
 // A flat-config `rules` object replaces a same-named rule wholesale where two `files` blocks both
 // match a file — it does not merge their `no-restricted-syntax` arrays. The `src/routes/**` block
@@ -46,6 +48,33 @@ const restrictedSyntaxRules = [
   ...queryInvalidationSelectors,
   ...localeFormattingSelectors,
 ];
+
+const sourceExtensions = ['.ts', '.tsx', '.js'];
+
+const appLayer = ['./routes', './router.ts', './router-context.ts', './routeTree.gen.ts', './app.tsx', './main.tsx'];
+
+// A module imports its own layer or a lower one. A folder in no layer is above all but the app layer,
+// so a new one has to be listed here before a lower layer can import it.
+const layers = [
+  { name: 'utils', paths: ['./utils'] },
+  { name: 'lib and stores', paths: ['./lib', './stores'] },
+  { name: 'providers', paths: ['./providers'] },
+  { name: 'hooks', paths: ['./hooks'] },
+  { name: 'components/ui and components/shared', paths: ['./components/ui', './components/shared'] },
+  { name: 'features', paths: ['./features'] },
+  { name: 'components/layout', paths: ['./components/layout'] },
+  { name: 'the app layer', paths: appLayer },
+];
+
+const layerZones = layers.slice(0, -1).map((layer, index) => {
+  const allowed = layers.slice(0, index + 1);
+  return {
+    target: layer.paths,
+    from: '.',
+    except: allowed.flatMap((below) => below.paths),
+    message: `${layer.name} may only import ${allowed.map((below) => below.name).join(', ')}: see Target layers in frontend.instructions.md, and list a new folder in \`layers\` of front/local.eslint.config.ts`,
+  };
+});
 
 export default defineConfig([
   // Its preset names no files, and the React Compiler rules crash on the JSON the root config lints.
@@ -119,6 +148,29 @@ export default defineConfig([
           importNames: ['DatePicker'],
           message: 'Its dates, placeholder and calendar stay in English whatever the application language is, since it formats with no locale. Use DateFormInput from components/shared.',
         }],
+      }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    settings: {
+      'import-x/extensions': sourceExtensions,
+      'import-x/resolver-next': [createNodeResolver({ extensions: sourceExtensions })],
+    },
+    rules: {
+      /** A runtime import cycle leaves a barrel's names undefined in whichever module is evaluated first */
+      'import/no-cycle': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    // A test is imported by nothing, so it cannot close a cycle.
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      /** Keep every import pointing down the layers, which is what keeps the import graph acyclic */
+      'import/no-restricted-paths': ['error', {
+        basePath: fileURLToPath(new URL('./src', import.meta.url)),
+        zones: layerZones,
       }],
     },
   },

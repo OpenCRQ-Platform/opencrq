@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ConnectorDetail } from '../connector-detail-types';
 import type { RouteTab } from '../../../components/shared';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { RouteTabs, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { middleTabKey } from '../connector-route-utils';

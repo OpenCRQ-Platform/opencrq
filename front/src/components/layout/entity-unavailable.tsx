@@ -3,7 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link, useCanGoBack, useRouter } from '@tanstack/react-router';
 import { FileX2 } from 'lucide-react';
 import type { ComponentProps, FunctionComponent } from 'react';
-import { ErrorPage } from './error-page';
+import { ErrorPage } from '../shared/error-page';
 
 interface EntityUnavailableProps {
   title: string,

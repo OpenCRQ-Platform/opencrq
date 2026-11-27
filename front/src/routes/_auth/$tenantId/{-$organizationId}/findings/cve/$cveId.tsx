@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { scopePath } from '../../../../../../components/layout/scope-path-utils';
 import { EntityUnavailable } from '../../../../../../components/layout';
+import { scopePath } from '../../../../../../utils';
 import { RouteTabs } from '../../../../../../components/shared';
 import { UniqueCveFindingHeader } from '../../../../../../features/unique-cve-finding';
 import { trpcClient, useTRPC } from '../../../../../../lib';

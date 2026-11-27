@@ -11,12 +11,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Select, SelectContent, SelectHelperText, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
-import {
-  DrawerForm,
-  DrawerFormActions,
-  FormDrawer,
-} from '../../../components';
-import { SectionCard } from '../../../components/shared';
+import { DrawerForm, DrawerFormActions, FormDrawer, SectionCard } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog, useCopyToClipboard } from '../../../hooks';

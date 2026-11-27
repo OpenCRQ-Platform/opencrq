@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AuthContextType } from '../../features/auth/auth-context';
+import type { AuthContextType } from '../../providers/auth-context';
 import { AccountCircleOutlinedIcon } from '../shared/top-bar-icons';
 
 interface UserProfileMenuProps {

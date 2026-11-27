@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ConnectorSource } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useTRPC } from '../../../lib';
-import { RunHistoryPanel } from '../../jobs';
+import { RunHistoryPanel } from '../../jobs/components/run-history-panel';
 
 /**
  * No refetch interval: every write to a run rings the change doorbell the client already listens to,

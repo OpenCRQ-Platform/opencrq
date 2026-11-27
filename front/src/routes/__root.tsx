@@ -1,13 +1,13 @@
-import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
+import { createRootRouteWithContext, Outlet, useRouter } from '@tanstack/react-router';
 import { Toaster } from '@filigran/ui';
 import { useEffect, useRef } from 'react';
-import type { RouterContext } from '../lib';
-import { useAuth } from '../features';
-import { router } from '../lib';
+import type { RouterContext } from '../router-context';
+import { useAuth } from '../providers';
 import { navStore } from '../stores';
 
 const RootComponent = () => {
   const auth = useAuth();
+  const router = useRouter();
   const authStatus = useRef(auth.status);
 
   useEffect(() => {
@@ -15,7 +15,7 @@ const RootComponent = () => {
       router.invalidate();
       authStatus.current = auth.status;
     }
-  }, [auth.status]);
+  }, [auth.status, router]);
 
   useEffect(() => {
     const unsubscribers = [
@@ -29,7 +29,7 @@ const RootComponent = () => {
     return () => {
       unsubscribers.forEach((unsub) => unsub());
     };
-  }, []);
+  }, [router]);
 
   return (
     <>

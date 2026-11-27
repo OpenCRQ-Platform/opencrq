@@ -4,7 +4,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { Suspense } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ConnectorSchedule } from '../connector-detail-types';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { ConfigureIntegrationFields, useConfigureIntegration } from './configure-integration-form';

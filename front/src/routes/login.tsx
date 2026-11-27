@@ -2,7 +2,7 @@ import { Button } from '@filigran/design-system';
 import { useEffect } from 'react';
 import { t } from '@lingui/core/macro';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { Loader } from '../components';
+import { Loader } from '../components/ui';
 import { AuthNotice } from '../features/auth/components/auth-notice';
 import { signInRefusalMessage, useXtmSignIn } from '../features/auth/hooks/use-xtm-sign-in';
 import { loginListSearchSchema } from '../features/auth/login-list-search';

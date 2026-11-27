@@ -1,16 +1,12 @@
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
-import { createContext, useContext } from 'react';
 import type { FunctionComponent, PropsWithChildren } from 'react';
 import { AskArianeLayoutProvider, useAskArianeContentPush, XtmOneRegistrationToast } from '../../../features/xtm-one';
 import { cn } from '../../../utils';
+import { LayoutContext } from '../../shared/layout-context';
 import { Header } from '../header';
 import { FdsNavbar } from './fds-navbar';
 import { Page } from './page';
-
-const LayoutContext = createContext(false);
-
-export const useIsInsideLayout = () => useContext(LayoutContext);
 
 /**
  * The page, pushed from the right by the docked Ask Ariane panel rather than

@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { SecurityScope } from './security-scope-utils';
+import type { SecurityScope } from '../../shared/security-scope-utils';
 import { useTRPC } from '../../../lib';
 
 /**

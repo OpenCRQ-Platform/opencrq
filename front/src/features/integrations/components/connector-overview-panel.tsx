@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ConnectorSource } from '@app/module/client';
 import type { FunctionComponent } from 'react';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { useTRPC } from '../../../lib';
 import { ConnectorOverview } from './connector-overview';
 

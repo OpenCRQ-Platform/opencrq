@@ -5,9 +5,9 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { AuthContextType } from '../features/auth/auth-context';
-import { AuthContext } from '../features/auth/auth-context';
+import type { AuthContextType } from './auth-context';
 import { useTRPC } from '../lib/trpc';
+import { AuthContext } from './auth-context';
 import { EventStreamProvider } from './event-stream-provider';
 import { createTrpcTestStream, renderWithTrpc } from './trpc-test-harness';
 

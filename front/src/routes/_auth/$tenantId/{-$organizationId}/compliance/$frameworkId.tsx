@@ -5,7 +5,7 @@ import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-
 import { ExternalLink } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { EntityUnavailable } from '../../../../../components/layout';
-import { scopePath } from '../../../../../components/layout/scope-path-utils';
+import { scopePath } from '../../../../../utils/scope-path-utils';
 import { CardField, DetailPageLayout, InfoField, RouteTabs, SectionCard } from '../../../../../components/shared';
 import { EmptyValue } from '../../../../../components/ui/empty-value';
 import { NOT_READY_SEVERITY, ReadinessBar, READY_SEVERITY, useFrameworkReadiness } from '../../../../../features/drata';

@@ -1,7 +1,7 @@
 import { Paper } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 import { cn } from '../../utils';
-import { useIsInsideLayout } from './main-layout';
+import { useIsInsideLayout } from './layout-context';
 
 interface ErrorPageProps {
   children: ReactNode,

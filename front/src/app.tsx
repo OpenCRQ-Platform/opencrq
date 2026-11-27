@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useLingui } from '@lingui/react';
-import { AuthProvider, useAuth } from './features';
-import { router, useTRPC } from './lib';
-import { ErrorBoundary, LinguiProvider, LocaleSyncProvider, ThemeProvider, TrpcProvider } from './providers';
+import { ErrorBoundary } from './components/shared';
+import { AuthProvider } from './features';
+import { useTRPC } from './lib';
+import { LinguiProvider, LocaleSyncProvider, ThemeProvider, TrpcProvider, useAuth } from './providers';
+import { router } from './router';
 
 const Router: FunctionComponent = () => {
   const { i18n } = useLingui();

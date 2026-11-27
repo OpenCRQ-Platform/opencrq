@@ -4,7 +4,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Building2 } from 'lucide-react';
 import type { FunctionComponent } from 'react';
-import { ErrorPage } from './error-page';
+import { ErrorPage } from '../shared/error-page';
 
 const tenantRoute = getRouteApi('/_auth/$tenantId');
 

@@ -6,8 +6,8 @@ import { z } from 'zod';
 import type { ComponentProps, ReactElement } from 'react';
 import type { Link } from '@tanstack/react-router';
 import type { MenuEntry } from '../../../../../../components/layout/settings-layout/nav-toolbar-menu';
-import type { SecurityEntryKey, SecurityScope } from '../../../../../../components/layout/settings-layout/security-scope-utils';
-import { ScopeSwitcher, SecurityLayout, useRevalidateOnLostManageSecurity } from '../../../../../../components';
+import type { SecurityEntryKey, SecurityScope } from '../../../../../../components/shared/security-scope-utils';
+import { ScopeSwitcher, SecurityLayout, useRevalidateOnLostManageSecurity } from '../../../../../../components/layout';
 import {
   resolveSecurityScope,
   SECURITY_ENTRY_ICONS,
@@ -17,7 +17,7 @@ import {
   securityScopeHref,
   securityScopePin,
   securityScopeSwitchEntry,
-} from '../../../../../../components/layout/settings-layout/security-scope-utils';
+} from '../../../../../../components/shared/security-scope-utils';
 import { trpcClient } from '../../../../../../lib';
 
 type SecurityMenuEntry = MenuEntry & { linkOption: ComponentProps<typeof Link> };

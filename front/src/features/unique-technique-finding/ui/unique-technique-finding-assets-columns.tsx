@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UniqueTechniqueFindingAssetRow } from '../unique-technique-finding-assets-utils';
-import { SourceStack } from '../../../components/shared';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { EvidenceStateChip } from '../../finding-detail';

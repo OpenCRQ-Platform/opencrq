@@ -17,7 +17,7 @@ import { AssetName } from '../../../components/shared/asset-name';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { SectionCard } from '../../../components';
+import { SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';

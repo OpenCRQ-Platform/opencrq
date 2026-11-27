@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { LifelineDirection } from '../../../components/shared';
 import { roundPercentPoints } from '@app/utils/decimals';
-import { BadgeGroup } from '../../../components';
+import { BadgeGroup } from '../../../components/ui';
 import { MetricInfo } from '../../../components/shared';
 import { directionBetween } from '../../../components/shared/lifeline-utils';
 import { tileTonePaint } from '../../../components/shared/tile-tone';

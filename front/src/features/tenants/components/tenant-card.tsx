@@ -18,7 +18,8 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { CurrentMark, EntityCard } from '../../../components';
+import { CurrentMark } from '../../../components/shared';
+import { EntityCard } from '../../../components/ui';
 
 export interface TenantCardProps {
   id: string,

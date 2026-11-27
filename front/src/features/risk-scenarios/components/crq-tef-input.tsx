@@ -15,7 +15,7 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { useTRPC } from '../../../lib';
-import { InfoTooltip, NumberFormInput, SectionCard } from '../../../components';
+import { InfoTooltip, NumberFormInput, SectionCard } from '../../../components/shared';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { ScenarioCatalogLine } from '../../threat-event-frequency';
 import { formatEventsPerYear } from './crq-tef-input-utils';

@@ -18,7 +18,7 @@ vi.mock('../../../components/ui/data-page-layout', () => ({
   DataPageLayout: () => null,
 }));
 
-vi.mock('../../../components', () => ({
+vi.mock('../../../components/shared', () => ({
   SectionCard: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
 

@@ -73,12 +73,13 @@ Written as `.test.tsx`, they need three things:
   ships. Inlining routes the package through Vite instead, which can. The flag is already set repo-wide,
   so a new component test only needs the first two points.
 
-Test files share their worker's environment and module registry (`isolate: false`), so a `vi.mock`
-or a React context set up in one file reaches the files run after it, and an import cycle entered
-from another file's side can leave a module's exports `undefined` for every file after it. A test
-that passes alone and fails in the full run, or the reverse, has that leak: remove it, or add the
-file to `ISOLATED_TESTS` in `front/vitest.config.ts`, which gives it a fresh registry at a cost of a
-few seconds of CI.
+Test files share their worker's jsdom (`isolate: false`). `front/vitest.setup.ts` gives each file a
+fresh module registry (`vi.resetModules()`) and puts back the properties a file added, changed or
+deleted on `Element.prototype` and `HTMLElement.prototype` (`clientWidth`, `scrollIntoView`...), so a
+`vi.mock` or a module-level store does not reach the next file. What it does not reset is yours to
+restore: fake timers, `window.location` and history, `document` listeners, a `vi.spyOn` on a global,
+a locale (`i18n.load` and `i18n.activate` in a `beforeAll`). A test that passes alone and fails in
+the full run, or the reverse, has such a leak: remove it.
 
 ```tsx
 /** @vitest-environment jsdom */

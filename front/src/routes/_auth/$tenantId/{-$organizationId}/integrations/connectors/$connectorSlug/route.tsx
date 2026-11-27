@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
-import { scopePath } from '../../../../../../../components/layout/scope-path-utils';
+import { scopePath } from '../../../../../../../utils';
 import { ConnectorDetailShell, connectorSourceFromSlug, getConnectors } from '../../../../../../../features/integrations';
 import { trpcClient } from '../../../../../../../lib';
 

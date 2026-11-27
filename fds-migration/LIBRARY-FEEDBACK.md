@@ -33,7 +33,7 @@ vocabulary and the sizes do not offer yet:
 
 - **Missing glyphs.** `factory` (Sectors), `trending-down` (Loss Drivers), `gauge` (CRQ Indicators) and
   `crosshair` (MITRE ATT&CK). Stopgaps: `custom/city`, `arrow-down-left`, `chart-column` and
-  `custom/attack-pattern` in `front/src/components/shared/taxonomies-toolbar-menu.tsx` and
+  `custom/attack-pattern` in `front/src/components/layout/settings-layout/taxonomies-toolbar-menu.tsx` and
   `front/src/routes/_auth/$tenantId/{-$organizationId}/settings/engine/route.tsx`. Ask: add the four
   Lucide glyphs to the generated registry.
 - **No `pause` glyph.** Disable on a Dependency Rules row needs `pause`; stopgap `circle-stop` in

@@ -4,12 +4,12 @@ import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Loader } from '../../../../../../../components';
+import { Loader } from '../../../../../../../components/ui';
 import { EffectivePermissions, PlatformUserDetails, UserManageDrawer } from '../../../../../../../features';
 import { withSuperAdministratorTag } from '../../../../../../../features/users/utils';
 import { trpcClient, useTRPC } from '../../../../../../../lib';
 import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../components/shared';
-import { securityScopeHref } from '../../../../../../../components/layout/settings-layout/security-scope-utils';
+import { securityScopeHref } from '../../../../../../../components/shared/security-scope-utils';
 import { EmptyValue } from '../../../../../../../components/ui/empty-value';
 
 type TenantUserLoaderData = Extract<ReturnType<typeof Route.useLoaderData>, { scope: 'tenant' }>;

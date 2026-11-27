@@ -10,9 +10,37 @@ description: 'Frontend architecture: React 19, Vite, TanStack Router, tRPC clien
 - **tRPC client**: `src/lib/trpc.ts` — creates the typed tRPC client and the `useTRPC()` hook components build their TanStack Query options from. Sends `x-tenant-id` header. Backend type imported from `@app/back/src/types/trpc-router`.
 - **Routing**: `src/routes/` — file-based. `_auth/` is the authenticated layout. `$tenantId/` is a dynamic segment for tenant-scoped pages. Route tree is auto-generated in `routeTree.gen.ts`.
 - **Features**: `src/features/<domain>/` — domain-specific components and hooks, organized by feature.
-- **Providers**: `src/providers/` — ThemeProvider, TrpcProvider, TenantProvider, LoggedUserProvider, ErrorBoundary, LinguiProvider.
+- **Providers**: `src/providers/` — ThemeProvider, TrpcProvider, TenantProvider, LoggedUserProvider, LinguiProvider, and the auth context (`AuthContext`, `useAuth`), which `AuthProvider` in `features/auth` fills.
 - **Proxy**: Vite dev server proxies `/api` and `/trpc` to `backendConfig.http_server.port`, overridable with `PROXY_TARGET` (`vite.config.ts`). Only the main checkout is on 3002: every devenv worktree gets its own port.
 - **i18n**: Lingui v5. See [i18n guide](.github/instructions/i18n.instructions.md) for API, rules, and workflow.
+
+## Target layers
+
+A module imports only from its own layer or a lower one, `import type` included. Paths are under
+`front/src/`.
+
+| Rank | Layer |
+|---|---|
+| 0 | `utils/` |
+| 1 | `lib/`, `stores/` |
+| 2 | `providers/` |
+| 3 | `hooks/` |
+| 4 | `components/ui/`, `components/shared/` |
+| 5 | `features/` |
+| 6 | `components/layout/` |
+| 7 | app: `routes/`, `router.ts`, `router-context.ts`, `routeTree.gen.ts`, `app.tsx`, `main.tsx` |
+
+Same-layer imports are allowed (`features/a` to `features/b`, `ui` and `shared` both ways). Two
+features that import each other must not both go through each other's barrel, since the two barrels
+would form a cycle: import the module on at least one side. `components/` has no root barrel; import
+from `shared`, `ui` or `layout`.
+
+Two rules in `front/local.eslint.config.ts` enforce it: `import/no-restricted-paths` holds one zone
+per layer, which forbids all of `src` but that layer and the lower ones, and `import/no-cycle`
+catches a cycle among modules of one layer. A folder in no layer is therefore importable from the
+app layer only: list a new one in `layers` of that config. Test files are exempt
+from the zones, since nothing imports a test, and not from `no-cycle`. When a module needs
+something from a higher layer, move what it needs down to its own layer rather than importing up.
 
 ## Code Organization for Testability
 

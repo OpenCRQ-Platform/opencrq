@@ -8,9 +8,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { scopePath } from '../../../components/layout/scope-path-utils';
 import { useTRPC } from '../../../lib';
-import { formatDurationMs, formatRelativeTime, msBetween } from '../../../utils';
+import { formatDurationMs, formatRelativeTime, msBetween, scopePath } from '../../../utils';
 import { filterJobsBySearch, sortJobsByAttention } from '../job-list-utils';
 import { JobHealthChip } from './job-health-chip';
 

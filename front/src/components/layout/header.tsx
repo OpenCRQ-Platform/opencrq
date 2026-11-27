@@ -1,14 +1,14 @@
 import { Header as FdsHeader, HeaderGroup } from '@filigran/design-system';
+import { useRouteContext } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { NotificationBell } from '../../features/notifications';
 import { AskAriane, CtemCommandCenterButton, useXtmOneSettings } from '../../features/xtm-one';
 import { useOptionalTenant } from '../../providers';
-import { Route } from '../../routes/_auth/route';
 import { HeaderSearch } from './header-search';
 import { UserProfileMenu } from './user-profile-menu';
 
 export const Header: FunctionComponent = () => {
-  const ctx = Route.useRouteContext();
+  const ctx = useRouteContext({ from: '/_auth' });
   const tenantContext = useOptionalTenant();
   const { data: xtmOneSettings } = useXtmOneSettings();
   const xtmOneConfigured = xtmOneSettings?.configured === true;

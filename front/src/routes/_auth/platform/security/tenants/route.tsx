@@ -15,7 +15,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
 import { t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
-import { securityScopeLabel } from '../../../../../components/layout/settings-layout/security-scope-utils';
+import { securityScopeLabel } from '../../../../../components/shared/security-scope-utils';
 
 export const Route = createFileRoute('/_auth/platform/security/tenants')({
   loader: () => ({

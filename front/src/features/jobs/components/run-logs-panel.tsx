@@ -6,7 +6,7 @@ import type { FunctionComponent } from 'react';
 import type { JobLogGroup } from '../run-types';
 import type { LogGroupView, TimedLogLine } from '../logs-utils';
 import { logsListSearchSchema, toLogFilter, toLogUrlFilters } from '../logs-list-search';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { DebouncedSearchField, MultiSelectField } from '../../../components/shared';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useCopyToClipboard, useUrlListFilters } from '../../../hooks';

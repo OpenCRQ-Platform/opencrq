@@ -12,7 +12,7 @@ import { IconActions, IconActionsItem } from '../../../components/shared/icon-ac
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
-import { SectionCard } from '../../../components';
+import { SectionCard } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { assetNameText } from '../../../utils/asset-name-utils';
