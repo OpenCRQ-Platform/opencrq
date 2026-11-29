@@ -172,16 +172,25 @@ export const MAX_HEALTH_JOBS = 200;
 
 /**
  * The `health` object of the registration, snapshot format 1 of XTM One's Platform Health
- * (`backend/app/services/health/snapshots.py`): OpenCRQ sends `jobs`, one health per job kind.
+ * (`backend/app/services/health/snapshots.py`): OpenCRQ sends `jobs`, one health per job kind and
+ * tenant, with the tenant id (XTM One's finding key) and name (what XTM One shows). The tenant keys
+ * are additive to format 1: an older XTM One reads `kind` and `health` as before.
  */
 export interface RegistrationHealth {
   schema_version: 1,
-  jobs: Array<{ kind: string, health: string }>,
+  jobs: Array<{ kind: string, health: string, tenant_id?: string, tenant_name?: string }>,
 }
 
-export const buildRegistrationHealth = (jobs: ReadonlyArray<{ kind: string, health: string }>): RegistrationHealth => ({
+export const buildRegistrationHealth = (
+  jobs: ReadonlyArray<{ kind: string, health: string, tenantId?: string }>,
+  tenantNames: ReadonlyMap<string, string> = new Map(),
+): RegistrationHealth => ({
   schema_version: 1,
-  jobs: jobs.slice(0, MAX_HEALTH_JOBS).map(({ kind, health }) => ({ kind, health })),
+  jobs: jobs.slice(0, MAX_HEALTH_JOBS).map(({ kind, health, tenantId }) => ({
+    kind,
+    health,
+    ...(tenantId ? { tenant_id: tenantId, tenant_name: tenantNames.get(tenantId) ?? tenantId } : {}),
+  })),
 });
 
 /**

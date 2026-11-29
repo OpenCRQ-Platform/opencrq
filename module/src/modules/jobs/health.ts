@@ -29,25 +29,10 @@ export const deriveJobHealth = ({ activeRunStatus, lastTerminalRunStatus }: JobH
   return lastTerminalRunStatus === 'dlq' ? 'failing' : 'healthy';
 };
 
-/** Worst first: what one kind reads across tenants is the worst of what it reads in each. */
-const HEALTH_SEVERITY: ReadonlyArray<JobHealth> = ['failing', 'running', 'queued', 'healthy', 'never_ran'];
-
 /**
- * One health per job kind for the whole platform, from the health each tenant reads for it: a kind
- * whose last run reached the dead-letter queue in any tenant reads `failing`, whatever the others
- * read. Sorted by kind so two equal platforms give equal answers.
+ * The health of each job kind in each tenant, never merged across tenants, so XTM One names the
+ * tenant whose job fails: a kind failing in one tenant and healthy in another is two rows. Sorted
+ * by kind, then tenant id, so two equal platforms give equal answers.
  */
-export const platformJobHealths = (
-  perTenant: ReadonlyArray<{ kind: string, health: JobHealth }>,
-): Array<{ kind: string, health: JobHealth }> => {
-  const worst = new Map<string, JobHealth>();
-  for (const { kind, health } of perTenant) {
-    const held = worst.get(kind);
-    if (held === undefined || HEALTH_SEVERITY.indexOf(health) < HEALTH_SEVERITY.indexOf(held)) {
-      worst.set(kind, health);
-    }
-  }
-  return [...worst.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([kind, health]) => ({ kind, health }));
-};
+export const tenantJobHealths = <T extends { kind: string, tenantId: string }>(perTenant: ReadonlyArray<T>): Array<T> =>
+  [...perTenant].sort((a, b) => a.kind.localeCompare(b.kind) || a.tenantId.localeCompare(b.tenantId));

@@ -38,7 +38,7 @@ import type { DeferralPolicy } from './retry-policy';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { isOtherAsker } from './askers';
-import { deriveJobHealth, platformJobHealths } from './health';
+import { deriveJobHealth, tenantJobHealths } from './health';
 import { payloadFoldOf } from './payload-folds';
 import { jobsRepository } from './repository';
 import { deferralDelayMs } from './retry-policy';
@@ -495,14 +495,16 @@ export const jobsService = defineService(
     repo.findRunSummariesByKind(tenantId, kinds),
 
   /**
-   * One health per job kind for the whole platform, the worst any tenant reads (`platformJobHealths`):
-   * what the XTM One registration reports. System origin only, since it reads every tenant.
+   * One health per job kind and tenant (`tenantJobHealths`), never merged across tenants: what the
+   * XTM One registration reports, so a failing job names its tenant. System origin only, since it
+   * reads every tenant.
    */
-  getPlatformJobHealths: async ({ eventOrigin, repo }): Promise<Array<{ kind: string, health: JobHealth }>> => {
+  getPlatformJobHealths: async ({ eventOrigin, repo }): Promise<Array<{ kind: string, tenantId: string, health: JobHealth }>> => {
     requireSystemOrigin(eventOrigin, 'getPlatformJobHealths');
     const rows = await repo.findPlatformRunStatuses(eventOrigin);
-    return platformJobHealths(rows.map((row) => ({
+    return tenantJobHealths(rows.map((row) => ({
       kind: row.kind,
+      tenantId: row.tenantId,
       health: deriveJobHealth({
         activeRunStatus: ACTIVE_JOB_STATUSES.find((status) => status === row.activeStatus) ?? null,
         lastTerminalRunStatus: TERMINAL_JOB_STATUSES.find((status) => status === row.lastTerminalStatus) ?? null,
