@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveJobHealth, platformJobHealths } from './health';
+import { deriveJobHealth, tenantJobHealths } from './health';
 
 describe('deriveJobHealth', () => {
   it('reads running while a run is running, whatever the last terminal run was', () => {
@@ -39,27 +39,26 @@ describe('deriveJobHealth', () => {
   });
 });
 
-describe('platformJobHealths', () => {
-  it('reads failing for a kind that fails in one tenant and is healthy in another', () => {
-    expect(platformJobHealths([
-      { kind: 'recompute', health: 'healthy' },
-      { kind: 'recompute', health: 'failing' },
-    ])).toEqual([{ kind: 'recompute', health: 'failing' }]);
-  });
-
-  it('keeps one row per kind, sorted by kind, the worst health of each', () => {
-    expect(platformJobHealths([
-      { kind: 'sync', health: 'never_ran' },
-      { kind: 'alpha', health: 'healthy' },
-      { kind: 'sync', health: 'queued' },
-      { kind: 'alpha', health: 'running' },
+describe('tenantJobHealths', () => {
+  it('keeps a kind failing in one tenant and healthy in another as two rows, so the failing tenant is named', () => {
+    expect(tenantJobHealths([
+      { kind: 'recompute', tenantId: 'b', health: 'healthy' },
+      { kind: 'recompute', tenantId: 'a', health: 'failing' },
     ])).toEqual([
-      { kind: 'alpha', health: 'running' },
-      { kind: 'sync', health: 'queued' },
+      { kind: 'recompute', tenantId: 'a', health: 'failing' },
+      { kind: 'recompute', tenantId: 'b', health: 'healthy' },
     ]);
   });
 
+  it('sorts by kind, then tenant', () => {
+    expect(tenantJobHealths([
+      { kind: 'sync', tenantId: 'b' },
+      { kind: 'alpha', tenantId: 'b' },
+      { kind: 'sync', tenantId: 'a' },
+    ]).map(({ kind, tenantId }) => `${kind}@${tenantId}`)).toEqual(['alpha@b', 'sync@a', 'sync@b']);
+  });
+
   it('answers nothing for no tenant', () => {
-    expect(platformJobHealths([])).toEqual([]);
+    expect(tenantJobHealths([])).toEqual([]);
   });
 });

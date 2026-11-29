@@ -1,4 +1,4 @@
-import { createServices, jobsService } from '@app/module';
+import { createServices, jobsService, tenantsService } from '@app/module';
 import { registerEngine } from '../../engines/engines-manager';
 import { dbEngine } from '../../engines/db';
 import { filigranTelemetryEngine } from '../../engines/filigran-telemetry';
@@ -46,12 +46,13 @@ const activateXtmOne = (): void => {
     start: () => {
       let heartbeatTimer: NodeJS.Timeout | undefined;
 
-      // The platform's job health, every tenant's: a system read, reported to XTM One's Platform Health.
-      // Built at each heartbeat, like the db the registration itself is handed: the engine's pool is
-      // only open once the engines have started.
+      // The platform's job health, per job kind and tenant with the tenant's name: a system read,
+      // reported to XTM One's Platform Health. Built at each heartbeat, like the db the registration
+      // itself is handed: the engine's pool is only open once the engines have started.
       const readHealth = async () => {
-        const { jobs } = createServices([jobsService], dbEngine.db).withOrigin({ type: 'system' });
-        return buildRegistrationHealth(await jobs.getPlatformJobHealths());
+        const { jobs, tenants } = createServices([jobsService, tenantsService], dbEngine.db).withOrigin({ type: 'system' });
+        const [healths, all] = await Promise.all([jobs.getPlatformJobHealths(), tenants.getTenants()]);
+        return buildRegistrationHealth(healths, new Map(all.map(({ id, name }) => [id, name])));
       };
 
       const runRegistration = serializeRuns(async () => {

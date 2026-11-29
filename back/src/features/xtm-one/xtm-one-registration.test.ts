@@ -92,6 +92,23 @@ describe('XTM One registration payload', () => {
     expect(buildRegistrationBody(SETTINGS, 'instance-1', WITHOUT_MANIFEST)).not.toHaveProperty('health');
   });
 
+  it('names the tenant of each job, its name from the tenants read and its id when the name is unknown', () => {
+    const health = buildRegistrationHealth(
+      [
+        { kind: 'recompute', health: 'failing', tenantId: 't-a' },
+        { kind: 'recompute', health: 'healthy', tenantId: 't-b' },
+        { kind: 'sync', health: 'healthy', tenantId: 't-gone' },
+      ],
+      new Map([['t-a', 'Acme'], ['t-b', 'Globex']]),
+    );
+
+    expect(health.jobs).toEqual([
+      { kind: 'recompute', health: 'failing', tenant_id: 't-a', tenant_name: 'Acme' },
+      { kind: 'recompute', health: 'healthy', tenant_id: 't-b', tenant_name: 'Globex' },
+      { kind: 'sync', health: 'healthy', tenant_id: 't-gone', tenant_name: 't-gone' },
+    ]);
+  });
+
   it('bounds the job kinds of the health snapshot to what XTM One keeps', () => {
     const jobs = Array.from({ length: MAX_HEALTH_JOBS + 5 }, (_, index) => ({ kind: `kind-${index}`, health: 'healthy' }));
 
