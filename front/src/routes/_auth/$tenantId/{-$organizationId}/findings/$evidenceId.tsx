@@ -1,8 +1,10 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { t } from '@lingui/core/macro';
+import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CveFindingDossier, TechniqueExpectationFindingPage } from '../../../../../features/finding-detail';
 import { getFindingTitle } from '../../../../../features/supporting-assets/finding-title';
 import { trpcClient, useTRPC } from '../../../../../lib';
+import { EntityUnavailable } from '../../../../../components/layout';
 
 const FindingDetailLayout = () => {
   const trpc = useTRPC();
@@ -11,13 +13,22 @@ const FindingDetailLayout = () => {
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }, { initialData }));
 
   if (!finding) {
-    return null;
+    throw notFound();
   }
 
   return finding.cveId === null
     ? <TechniqueExpectationFindingPage evidenceId={evidenceId} tenantId={tenantId} />
     : <CveFindingDossier evidenceId={evidenceId} tenantId={tenantId} cveId={finding.cveId} />;
 };
+
+const FindingNotFound = () => (
+  <EntityUnavailable
+    title={t`Finding unavailable`}
+    description={t`This finding has been deleted or is no longer accessible.`}
+    listLabel={t`See all findings`}
+    listLink={linkOptions({ from: '/$tenantId/{-$organizationId}/findings/$evidenceId', to: '..' })}
+  />
+);
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$evidenceId')({
   loader: async ({ params }) => {
@@ -28,4 +39,5 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
     return { finding, crumb: getFindingTitle(finding) };
   },
   component: FindingDetailLayout,
+  notFoundComponent: FindingNotFound,
 });
