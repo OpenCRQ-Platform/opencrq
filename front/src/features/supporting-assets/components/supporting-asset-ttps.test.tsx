@@ -4,7 +4,7 @@ import { I18nProvider } from '@lingui/react';
 import type { SortingState } from '@tanstack/react-table';
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy';
 import { getCoreRowModel, getSortedRowModel, useLegacyTable } from '@tanstack/react-table/legacy';
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
@@ -12,11 +12,12 @@ import { FAILED, NEVER, renderWithTrpc } from '../../../providers/trpc-test-harn
 import { SupportingAssetTtps } from './supporting-asset-ttps';
 
 interface PageProps {
-  data: Array<{ id: string, origin?: string }>,
+  data: Array<{ id: string, verdict?: string, inCategory?: boolean, tactics?: Array<string> }>,
   columns: Array<ColumnDef<{ id: string }>>,
   isLoading?: boolean,
   leftHeaderContent?: ReactNode,
   highlightedTechniques: Array<HighlightedTechnique>,
+  forceHighlightedOnly?: boolean,
 }
 
 const pageProps: { current: PageProps | null } = { current: null };
@@ -28,17 +29,8 @@ vi.mock('../../../components/ui/data-page-layout', () => ({
   },
 }));
 
-vi.mock('../../mitre-attack/components', () => ({
-  createTechniqueColumn: () => ({ id: 'externalId', accessorKey: 'externalId' }),
-  useTechniqueRowNavigate: () => vi.fn(),
-}));
-
-vi.mock('./technique-score-dialog', () => ({
-  TechniqueScoreDialog: () => null,
-}));
-
-vi.mock('./technique-test-tiles', () => ({
-  TechniqueTestTiles: () => null,
+vi.mock('./technique-reading-drawer', () => ({
+  TechniqueReadingDrawer: () => null,
 }));
 
 beforeAll(() => {
@@ -56,6 +48,15 @@ const TECHNIQUES = [
   { id: 't1133', externalId: 'T1133', name: 'External Remote Services' },
   { id: 't1078', externalId: 'T1078', name: 'Valid Accounts' },
 ];
+
+const MATRIX = {
+  tactics: [{ id: 'ta0001', externalId: 'TA0001', name: 'Initial Access', order: 1 }],
+  techniques: [
+    ...TECHNIQUES.map((technique) => ({ ...technique, parentTechniqueId: null })),
+    { id: 't1595', externalId: 'T1595', name: 'Active Scanning', parentTechniqueId: null },
+  ],
+  junctions: [{ tacticId: 'ta0001', techniqueId: 't1190' }],
+};
 
 const scored = (id: string, externalId: string, score: number) => ({
   mitreTechniqueId: id,
@@ -78,18 +79,20 @@ const susceptible = (id: string, score: number) => ({
   susceptibility: { declared: false, expired: false, measuredOn: null, rate: 0.07 },
 });
 
+const NO_SCORES = { techniques: [], findings: [] };
 const NO_TESTS = { prevention: null, detection: null, techniques: [] };
 
 /** Renders the tab once every read that is not left pending has settled, and returns the props the page got. */
-const renderTab = async (scores: unknown, tests: unknown = NO_TESTS, applicable: Array<object> = []) => {
+const renderTab = async (scores: unknown, tests: unknown = NO_TESTS) => {
   const { queryClient } = renderWithTrpc(
-    <SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" />,
+    <SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" assetName="Portal" />,
     {
       answers: {
         'supportingAssets.getTechniquesByCategory': TECHNIQUES,
-        'supportingAssets.getApplicableTechniquesForAsset': applicable,
+        'supportingAssets.getApplicableTechniquesForAsset': [],
         'findingScore.getAssetTechniqueScores': scores,
         'findingScore.getAssetTechniqueTests': tests,
+        'mitreAttack.getMatrix': MATRIX,
       },
     },
   );
@@ -100,15 +103,34 @@ const renderTab = async (scores: unknown, tests: unknown = NO_TESTS, applicable:
 };
 
 const columnIds = (props: PageProps | null) => (props?.columns ?? []).map((column) => column.id);
+const verdicts = (props: PageProps | null) => Object.fromEntries((props?.data ?? []).map((row) => [row.id, row.verdict]));
+
+const renderCell = (props: PageProps, columnId: string, rowId: string) => {
+  const column = props.columns.find((candidate) => candidate.id === columnId)!;
+  const row = { original: props.data.find((candidate) => candidate.id === rowId) };
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the cell reads only its row
+  render(<I18nProvider i18n={i18n}>{(column.cell as (context: unknown) => ReactNode)({ row })}</I18nProvider>);
+};
+
+const TESTS = {
+  prevention: { held: 23, total: 100 },
+  detection: null,
+  techniques: [
+    { mitreTechniqueId: 't1190', prevention: { held: 0, total: 4 }, detection: { held: 1, total: 4 } },
+    { mitreTechniqueId: 't1133', prevention: { held: 23, total: 100 }, detection: null },
+    { mitreTechniqueId: 't1595', prevention: { held: 0, total: 6 }, detection: { held: 0, total: 6 } },
+  ],
+};
 
 describe('SupportingAssetTtps', () => {
   it('should show the page loading, not the empty state, while its reads are pending', () => {
-    renderWithTrpc(<SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" />, {
+    renderWithTrpc(<SupportingAssetTtps categoryId="web_application" supportingAssetId="00000000-0000-0000-0000-0000000000a1" assetName="Portal" />, {
       answers: {
         'supportingAssets.getTechniquesByCategory': NEVER,
         'supportingAssets.getApplicableTechniquesForAsset': NEVER,
         'findingScore.getAssetTechniqueScores': NEVER,
         'findingScore.getAssetTechniqueTests': NEVER,
+        'mitreAttack.getMatrix': NEVER,
       },
     });
 
@@ -120,34 +142,31 @@ describe('SupportingAssetTtps', () => {
     expect((await renderTab(NEVER))?.isLoading).toBe(true);
   });
 
+  it('should keep the page loading until the OpenAEV results are read', async () => {
+    expect((await renderTab(NO_SCORES, NEVER))?.isLoading).toBe(true);
+  });
+
   it('should say the scores could not be loaded rather than draw a dash for every technique', async () => {
     const props = await renderTab(FAILED);
 
     expect(screen.getByText('The technique scores could not be loaded.')).toBeTruthy();
-    expect(columnIds(props)).not.toContain('score');
-    expect(columnIds(props)).not.toContain('finding');
+    expect(columnIds(props)).not.toContain('vulnerability');
     expect(props?.isLoading).toBe(false);
   });
 
-  it('should mark a technique with an applicable result as applicable, one outside the category included', async () => {
-    const props = await renderTab({ techniques: [], findings: [] }, NO_TESTS, [
-      { id: 't1133', externalId: 'T1133', name: 'External Remote Services' },
-      { id: 't1059', externalId: 'T1059', name: 'Command and Scripting Interpreter' },
-    ]);
-
-    const origins = Object.fromEntries((props?.data ?? []).map((row) => [row.id, row.origin]));
-    expect(origins).toEqual({ t1190: 'inherent', t1133: 'applicable', t1078: 'inherent', t1059: 'applicable' });
+  it('should draw the verdict, technique, pertinence, vulnerability, prevention and detection columns, in that order', async () => {
+    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'pertinence', 'vulnerability', 'prevention', 'detection']);
   });
 
-  it('should draw the score and finding columns once the scores are read', async () => {
-    const props = await renderTab({ techniques: [], findings: [] });
+  it('should give every technique its verdict, a tested one outside the category included', async () => {
+    const props = await renderTab({ techniques: [scored('t1190', 'T1190', 82), scored('t1078', 'T1078', 40)], findings: [] }, TESTS);
 
-    expect(columnIds(props)).toEqual(expect.arrayContaining(['score', 'finding']));
-    expect(screen.queryByText('The technique scores could not be loaded.')).toBeNull();
+    expect(verdicts(props)).toEqual({ t1190: 'exposed', t1133: 'not_held', t1078: 'open_untested', t1595: 'out_of_category' });
+    expect(props?.data.find((row) => row.id === 't1190')?.tactics).toEqual(['Initial Access']);
   });
 
-  it('should sort an unscored technique after every score, in both directions', async () => {
-    const props = await renderTab({ techniques: [scored('t1190', 'T1190', 98), scored('t1133', 'T1133', 0)], findings: [] });
+  it('should sort the list by verdict, exposed first, and an unscored technique after every score', async () => {
+    const props = await renderTab({ techniques: [scored('t1190', 'T1190', 82), scored('t1078', 'T1078', 40)], findings: [] }, TESTS);
     const sortedBy = (sorting: SortingState): Array<string> => {
       const { result } = renderHook(() => useLegacyTable({
         data: props!.data,
@@ -159,54 +178,66 @@ describe('SupportingAssetTtps', () => {
       return result.current.getSortedRowModel().rows.map((row) => row.original.id);
     };
 
-    expect(sortedBy([{ id: 'score', desc: false }])).toEqual(['t1133', 't1190', 't1078']);
-    expect(sortedBy([{ id: 'score', desc: true }])).toEqual(['t1190', 't1133', 't1078']);
+    expect(sortedBy([{ id: 'verdict', desc: false }])).toEqual(['t1190', 't1078', 't1133', 't1595']);
+    expect(sortedBy([{ id: 'vulnerability', desc: true }]).slice(0, 2)).toEqual(['t1190', 't1078']);
+    expect(sortedBy([{ id: 'vulnerability', desc: false }]).slice(0, 2)).toEqual(['t1078', 't1190']);
   });
 
   it('should name the susceptibility, not a missing finding, on the phishing cell of a person', async () => {
     const props = await renderTab({ techniques: [susceptible('t1078', 7)], findings: [] });
-    const column = props!.columns.find((candidate) => candidate.id === 'finding')!;
-    const row = { original: props!.data.find((candidate) => candidate.id === 't1078') };
-
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the cell reads only its row
-    render(<I18nProvider i18n={i18n}>{(column.cell as (context: unknown) => ReactNode)({ row })}</I18nProvider>);
+    renderCell(props!, 'vulnerability', 't1078');
 
     expect(screen.getByText('Susceptibility')).toBeTruthy();
     expect(screen.queryByText('No finding')).toBeNull();
   });
 
-  it('should keep the page loading until the OpenAEV results are read', async () => {
-    expect((await renderTab({ techniques: [], findings: [] }, NEVER))?.isLoading).toBe(true);
+  it('should say a reading was never tested here rather than draw a zero', async () => {
+    const props = await renderTab(NO_SCORES, TESTS);
+    renderCell(props!, 'detection', 't1133');
+
+    expect(screen.getByText('Never tested here')).toBeTruthy();
   });
 
-  it('should draw a prevention and a detection column after the score and the finding', async () => {
-    const ids = columnIds(await renderTab({ techniques: [], findings: [] }));
+  describe('the tiles', () => {
+    const tile = (name: RegExp) => screen.getByRole('button', { name });
 
-    expect(ids.slice(-4)).toEqual(['score', 'finding', 'prevention', 'detection']);
+    it('should count each verdict, the out-of-category technique in its own tile only', async () => {
+      await renderTab({ techniques: [scored('t1190', 'T1190', 82), scored('t1078', 'T1078', 40)], findings: [] }, TESTS);
+
+      expect(tile(/^Exposed/).textContent).toContain('1');
+      expect(tile(/^Not held/).textContent).toContain('1');
+      expect(tile(/^Open, untested/).textContent).toContain('1');
+      expect(tile(/^Out of category/).textContent).toContain('1');
+    });
+
+    it('should filter the matrix and the list to a verdict, and clear it on a second click', async () => {
+      await renderTab({ techniques: [scored('t1190', 'T1190', 82)], findings: [] }, TESTS);
+
+      fireEvent.click(tile(/^Exposed/));
+      expect(pageProps.current?.data.map((row) => row.id)).toEqual(['t1190']);
+      expect(pageProps.current?.highlightedTechniques.map((technique) => technique.id)).toEqual(['t1190']);
+      expect(pageProps.current?.forceHighlightedOnly).toBe(true);
+      expect(tile(/^Exposed/).getAttribute('aria-pressed')).toBe('true');
+
+      fireEvent.click(tile(/^Exposed/));
+      expect(pageProps.current?.data).toHaveLength(4);
+      expect(pageProps.current?.forceHighlightedOnly).toBe(false);
+    });
   });
 
   describe('a matrix cell', () => {
-    const TESTS = {
-      prevention: { held: 23, total: 100 },
-      detection: null,
-      techniques: [
-        { mitreTechniqueId: 't1190', prevention: null, detection: null },
-        { mitreTechniqueId: 't1133', prevention: { held: 23, total: 100 }, detection: null },
-      ],
-    };
     const highlightOf = (props: PageProps | null, id: string) => props?.highlightedTechniques.find((technique) => technique.id === id);
     const barLabels = (highlight: HighlightedTechnique | undefined) => highlight?.bars?.map((bar) => bar.label);
 
-    it('should read a vulnerability score beside two empty rows when OpenAEV never tested it', async () => {
-      const highlight = highlightOf(await renderTab({ techniques: [scored('t1190', 'T1190', 98)], findings: [] }, TESTS), 't1190');
+    it('should read a vulnerability score beside two empty tracks when OpenAEV never tested it', async () => {
+      const highlight = highlightOf(await renderTab({ techniques: [scored('t1078', 'T1078', 98)], findings: [] }, TESTS), 't1078');
 
       expect(barLabels(highlight)).toEqual([
         'Vulnerability: 98 out of 100, Critical band',
         'Prevention: never tested here',
         'Detection: never tested here',
       ]);
-      expect(highlight?.bars?.slice(1).map((bar) => bar.figure)).toEqual(['-', '-']);
-      expect(highlight?.accent).toBeDefined();
+      expect(highlight?.bars?.slice(1).map((bar) => [bar.ratio, bar.figure])).toEqual([[0, ''], [0, '']]);
     });
 
     it('should read the susceptibility of a person as such, never as a vulnerability', async () => {
@@ -216,7 +247,7 @@ describe('SupportingAssetTtps', () => {
     });
 
     it('should read the ratio, never the share, on a cell OpenAEV tested that no finding opens', async () => {
-      const highlight = highlightOf(await renderTab({ techniques: [], findings: [] }, TESTS), 't1133');
+      const highlight = highlightOf(await renderTab(NO_SCORES, TESTS), 't1133');
 
       expect(barLabels(highlight)).toEqual([
         'Vulnerability: no finding',
@@ -224,14 +255,29 @@ describe('SupportingAssetTtps', () => {
         'Detection: never tested here',
       ]);
       expect(highlight?.bars?.[1]).toMatchObject({ figure: '23/100', ratio: 0.23 });
-      expect(highlight?.accent).toBeUndefined();
-      expect(highlight?.renderLink).toBeDefined();
     });
 
-    it('should stay as it is today with none of the three', async () => {
-      const highlight = highlightOf(await renderTab({ techniques: [], findings: [] }, TESTS), 't1078');
+    it('should keep the verdict hue on a tested cell', async () => {
+      const props = await renderTab({ techniques: [scored('t1190', 'T1190', 82)], findings: [] }, TESTS);
 
-      expect(highlight).toEqual({ id: 't1078', color: 'blue', categoryLabel: 'Inherent' });
+      expect(highlightOf(props, 't1190')).toMatchObject({ accent: 'var(--fds-color-feedback-error-primary)', categoryLabel: 'Exposed' });
+      expect(highlightOf(props, 't1133')).toMatchObject({ accent: 'var(--fds-color-feedback-warning-primary)', categoryLabel: 'Not held' });
+    });
+
+    it('should outline an out-of-category cell with no hue', async () => {
+      const highlight = highlightOf(await renderTab(NO_SCORES, TESTS), 't1595');
+
+      expect(highlight).toMatchObject({ outlined: true, marker: 'Out of category', categoryLabel: 'Out of category' });
+      expect(highlight?.accent).toBeUndefined();
+    });
+
+    it('should draw a technique with no reading as not assessed, neutral, with its three empty tracks', async () => {
+      const highlight = highlightOf(await renderTab(NO_SCORES, NO_TESTS), 't1078');
+
+      expect(highlight?.categoryLabel).toBe('Not assessed');
+      expect(highlight?.accent).toBeUndefined();
+      expect(highlight?.bars).toHaveLength(3);
+      expect(highlight?.renderLink).toBeDefined();
     });
   });
 });

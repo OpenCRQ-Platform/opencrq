@@ -1,22 +1,27 @@
-import { Button, Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogTitle, Spinner } from '@filigran/design-system';
+import { Alert, Chip, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ExpectationType, TechniqueClaimLane } from '@app/module/client';
 import { partFigure, resolveSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import { Bug, Eye, Shield, UserRound } from 'lucide-react';
+import { Ban, Bug, Check, Eye, Shield, ShieldX, UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import type { FunctionComponent, ReactNode } from 'react';
+import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
+import type { FeedbackFamily } from '../../finding-score';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
-import type { TestTally } from './technique-tests-utils';
+import type { TechniqueTests, TestTally } from './technique-tests-utils';
+import type { TechniqueVerdict } from './technique-verdict-utils';
+import { DisplayDrawer } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { cn, formatAtMost, formatDate, formatFixed } from '../../../utils';
-import { EmptyScoreGauge, ScoreGauge, ScoreGaugeMark, severityBandFigureColor, severityBandFillColor } from '../../finding-score';
+import { EmptyScoreGauge, feedbackFillColor, ScoreGauge, ScoreGaugeMark, severityBandFamily } from '../../finding-score';
 import { gaugeLabel } from './technique-score-labels';
 import { fleetTallyText, tallyHereLabel, testTypeLabel, viewResultsText } from './technique-test-labels';
 import { holdingFindingOf, openingEvidence, ratePercent } from './technique-scores-utils';
-import { heldSeverityBand, heldShare } from './technique-tests-utils';
+import { heldSeverityBand } from './technique-tests-utils';
+import { categoryCarriesLabel, outOfCategoryBanner, testStatusLabel, testStatusTallyText, VERDICT_CHIP_SEVERITY, verdictLabel } from './technique-verdict-labels';
+import { testStatus } from './technique-verdict-utils';
 
 const claimLaneLabel = (lane: TechniqueClaimLane): string => {
   switch (lane) {
@@ -90,19 +95,6 @@ const HoldingFindingCard: FunctionComponent<{ finding: TechniqueScoreFinding, la
   );
 };
 
-const BAR_TRACK_COLOR = 'var(--fds-color-feedback-neutral-secondary-transparency-30)';
-
-const TallyBar: FunctionComponent<{ tally: TestTally | null, thick?: boolean }> = ({ tally, thick }) => (
-  <span aria-hidden="true" className={cn('block overflow-hidden rounded-full', thick === true ? 'h-1.5' : 'h-1')} style={{ backgroundColor: BAR_TRACK_COLOR }}>
-    {tally !== null && (
-      <span
-        className="block h-full rounded-full"
-        style={{ width: `${heldShare(tally)}%`, backgroundColor: severityBandFillColor(heldSeverityBand(tally)) }}
-      />
-    )}
-  </span>
-);
-
 const tallyFigure = ({ held, total }: TestTally): string => `${held}/${total}`;
 
 const SectionHeading: FunctionComponent<{ icon: ReactNode, children: ReactNode }> = ({ icon, children }) => (
@@ -169,6 +161,12 @@ const SusceptibilitySection: FunctionComponent<{ cell: TechniqueScoreCell }> = (
   );
 };
 
+const TallyChip: FunctionComponent<{ type: ExpectationType, tally: TestTally, label: string }> = ({ type, tally, label }) => (
+  <span role="img" aria-label={label}>
+    <Chip aria-hidden severity={heldSeverityBand(tally)} label={testStatusTallyText(type, testStatus(tally), tally)} />
+  </span>
+);
+
 interface TestSectionData {
   here: TestTally | null,
   fleet: TestTally | null,
@@ -181,25 +179,22 @@ const TestSection: FunctionComponent<{
   supportingAssetId: string,
   techniqueExternalId: string,
 }> = ({ type, data, supportingAssetId, techniqueExternalId }) => {
-  const here = data.here;
-  const fleet = data.fleet;
+  const { here, fleet } = data;
   return (
     <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
-      <div className="grid grid-cols-[minmax(0,1fr)_200px_72px] items-center gap-2.5">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <SectionHeading icon={type === 'prevention' ? <Shield size={18} /> : <Eye size={18} />}>{testTypeLabel(type)}</SectionHeading>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <SectionHeading icon={type === 'prevention' ? <Shield size={18} /> : <Eye size={18} />}>{testTypeLabel(type)}</SectionHeading>
+        <span className="flex flex-wrap items-center gap-2.5">
           {fleet !== null && (
             <span className="font-content-caption text-content-caption text-default-secondary">{fleetTallyText(type, fleet)}</span>
           )}
-        </div>
-        <TallyBar tally={here} thick />
-        <span
-          role="img"
-          aria-label={tallyHereLabel(type, here)}
-          className="text-right font-content-base text-content-base font-medium tabular-nums"
-          style={here === null ? undefined : { color: severityBandFigureColor(heldSeverityBand(here)) }}
-        >
-          {here === null ? <EmptyValue /> : tallyFigure(here)}
+          {here === null
+            ? (
+              <span role="img" aria-label={tallyHereLabel(type, null)} className="font-content-compact text-content-compact text-default-secondary">
+                <EmptyValue />
+              </span>
+            )
+            : <TallyChip type={type} tally={here} label={tallyHereLabel(type, here)} />}
         </span>
       </div>
       {here === null
@@ -211,9 +206,9 @@ const TestSection: FunctionComponent<{
         : (
           <>
             <div role="table" className="flex flex-col border-t border-[var(--fds-border-elevation-subtle)]">
-              <div role="row" className={cn('grid grid-cols-[96px_minmax(0,1fr)_64px_96px] items-center gap-3 py-2 font-content-caption text-content-caption uppercase text-default-secondary')}>
-                <span role="columnheader"><Trans>Platform</Trans></span>
-                <span role="columnheader" />
+              <div role="row" className="grid grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 py-2 font-content-caption text-content-caption uppercase text-default-secondary">
+                <span role="columnheader"><Trans>Security platform</Trans></span>
+                <span role="columnheader"><Trans>Status</Trans></span>
                 <span role="columnheader" className="text-right"><Trans>Here</Trans></span>
                 <span role="columnheader" className="text-right"><Trans>Last test</Trans></span>
               </div>
@@ -221,13 +216,11 @@ const TestSection: FunctionComponent<{
                 <div
                   key={platform.securityPlatformType ?? ''}
                   role="row"
-                  className={cn('grid min-h-10 grid-cols-[96px_minmax(0,1fr)_64px_96px] items-center gap-3 border-t border-[var(--fds-border-elevation-subtle)] font-content-compact text-content-compact')}
+                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 border-t border-[var(--fds-border-elevation-subtle)] font-content-compact text-content-compact"
                 >
                   <span role="cell" className="truncate font-medium">{platform.securityPlatformType ?? t`Unknown platform`}</span>
-                  <span role="cell"><TallyBar tally={platform} /></span>
-                  <span role="cell" className="text-right tabular-nums" style={{ color: severityBandFigureColor(heldSeverityBand(platform)) }}>
-                    {tallyFigure(platform)}
-                  </span>
+                  <span role="cell"><Chip severity={heldSeverityBand(platform)} label={testStatusLabel(type, testStatus(platform))} /></span>
+                  <span role="cell" className="text-right tabular-nums">{tallyFigure(platform)}</span>
                   <span role="cell" className="text-right text-default-secondary">
                     {platform.lastRunAt === null ? <EmptyValue /> : formatDate(platform.lastRunAt)}
                   </span>
@@ -278,40 +271,124 @@ const TestSections: FunctionComponent<{ supportingAssetId: string, mitreTechniqu
   );
 };
 
-export interface DialogTechnique {
+/* eslint-disable lingui/no-unlocalized-strings -- CSS values, not copy */
+const tintStyle = (color: string): CSSProperties => ({
+  background: `color-mix(in srgb, ${color} 12%, transparent)`,
+  borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
+});
+/* eslint-enable lingui/no-unlocalized-strings */
+
+const StepCard: FunctionComponent<{
+  name: string,
+  value: string,
+  icon: ReactNode,
+  family: FeedbackFamily | null,
+  dashed?: boolean,
+}> = ({ name, value, icon, family, dashed }) => {
+  const color = family === null ? undefined : feedbackFillColor(family);
+  return (
+    <div
+      className={cn('flex min-w-0 flex-col gap-1.5 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-2.5', dashed === true && 'border-dashed')}
+      style={color === undefined ? undefined : tintStyle(color)}
+    >
+      <span aria-hidden="true" className="flex text-default-secondary" style={color === undefined ? undefined : { color }}>{icon}</span>
+      <span className="font-content-caption text-content-caption font-semibold uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">{name}</span>
+      <span className="font-content-compact text-content-compact font-semibold">{value}</span>
+    </div>
+  );
+};
+
+const tallyStep = (type: ExpectationType, tally: TestTally | null): { value: string, family: FeedbackFamily | null } => (tally === null
+  ? { value: t`Never tested here`, family: null }
+  : { value: testStatusTallyText(type, testStatus(tally), tally), family: severityBandFamily(heldSeverityBand(tally)) });
+
+const StepStrip: FunctionComponent<{
+  technique: DrawerTechnique,
+  categoryLabel: string,
+  findingsById: ReadonlyMap<string, TechniqueScoreFinding>,
+}> = ({ technique, categoryLabel, findingsById }) => {
+  const { scores, tests, inCategory } = technique;
+  const isSusceptibility = scores?.source === 'susceptibility';
+  const vulnerabilityValue = scores === null
+    ? t`No finding`
+    : isSusceptibility ? t`Susceptibility` : holdingFindingOf(scores, findingsById)?.cveId ?? gaugeLabel(t`Score`, scores.score);
+  const prevention = tallyStep('prevention', tests.prevention);
+  const detection = tallyStep('detection', tests.detection);
+  const preventionFails = tests.prevention !== null && tests.prevention.held === 0;
+  return (
+    <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-2">
+      <StepCard
+        name={t`Pertinence`}
+        value={inCategory ? categoryCarriesLabel(categoryLabel) : verdictLabel('out_of_category')}
+        icon={inCategory ? <Check size={16} /> : <Ban size={16} />}
+        family={inCategory ? 'info' : null}
+        dashed={!inCategory}
+      />
+      <StepCard
+        name={t`Vulnerability`}
+        value={vulnerabilityValue}
+        icon={isSusceptibility ? <UserRound size={16} /> : <Bug size={16} />}
+        family={scores === null ? null : severityBandFamily(resolveSeverityBand(scores.score))}
+      />
+      <StepCard name={testTypeLabel('prevention')} value={prevention.value} icon={preventionFails ? <ShieldX size={16} /> : <Shield size={16} />} family={prevention.family} />
+      <StepCard name={testTypeLabel('detection')} value={detection.value} icon={<Eye size={16} />} family={detection.family} />
+    </div>
+  );
+};
+
+export interface DrawerTechnique {
   id: string,
   externalId: string,
   name: string,
+  tactics: ReadonlyArray<string>,
+  inCategory: boolean,
+  verdict: TechniqueVerdict,
   scores: TechniqueScoreCell | null,
+  tests: TechniqueTests,
 }
 
-interface TechniqueScoreDialogProps {
-  technique: DialogTechnique | null,
+interface TechniqueReadingDrawerProps {
+  /** Kept while the drawer closes, so its body does not empty mid-slide. */
+  technique: DrawerTechnique | null,
+  open: boolean,
+  assetName: string,
+  categoryLabel: string,
   supportingAssetId: string,
   findingsById: ReadonlyMap<string, TechniqueScoreFinding>,
   onClose: () => void,
 }
 
-export const TechniqueScoreDialog: FunctionComponent<TechniqueScoreDialogProps> = ({ technique, supportingAssetId, findingsById, onClose }) => (
-  <Dialog open={technique !== null} onOpenChange={(open) => !open && onClose()}>
+export const TechniqueReadingDrawer: FunctionComponent<TechniqueReadingDrawerProps> = ({
+  technique,
+  open,
+  assetName,
+  categoryLabel,
+  supportingAssetId,
+  findingsById,
+  onClose,
+}) => (
+  <DisplayDrawer
+    open={open && technique !== null}
+    onClose={onClose}
+    category={technique?.externalId}
+    title={technique?.name}
+    className="w-[640px] max-w-[95vw]"
+  >
     {technique !== null && (
-      <DialogContent size="lg">
-        <DialogTitle>
-          <span className="block font-content-code text-content-code text-default-secondary">{technique.externalId}</span>
-          {technique.name}
-        </DialogTitle>
-        <DialogBody className="flex flex-col gap-4 py-2">
-          {technique.scores?.source === 'susceptibility'
-            ? <SusceptibilitySection cell={technique.scores} />
-            : <VulnerabilitySection cell={technique.scores} findingsById={findingsById} />}
-          <TestSections supportingAssetId={supportingAssetId} mitreTechniqueId={technique.id} techniqueExternalId={technique.externalId} />
-        </DialogBody>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button priority="secondary"><Trans>Close</Trans></Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip severity={VERDICT_CHIP_SEVERITY[technique.verdict]} label={verdictLabel(technique.verdict)} />
+          {technique.tactics.map((tactic) => <Chip key={tactic} label={tactic} />)}
+          <span className="font-content-compact text-content-compact text-default-secondary">{assetName}</span>
+        </div>
+        {!technique.inCategory && <Alert elevation={1} severity="info" title={outOfCategoryBanner(categoryLabel)} />}
+        <StepStrip technique={technique} categoryLabel={categoryLabel} findingsById={findingsById} />
+        {technique.scores?.source === 'susceptibility' && <SusceptibilitySection cell={technique.scores} />}
+        {technique.scores?.source !== 'susceptibility' && (technique.inCategory || technique.scores !== null) && (
+          <VulnerabilitySection cell={technique.scores} findingsById={findingsById} />
+        )}
+        <TestSections supportingAssetId={supportingAssetId} mitreTechniqueId={technique.id} techniqueExternalId={technique.externalId} />
+      </div>
     )}
-  </Dialog>
+  </DisplayDrawer>
 );

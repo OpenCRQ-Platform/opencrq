@@ -409,6 +409,9 @@ msgstr "{categoryLabel} > {label}: {assetCount, plural, one {# asset} other {# a
 msgid "{categoryLabel} asset"
 msgstr "{categoryLabel} asset"
 
+msgid "{categoryLabel} category"
+msgstr "{categoryLabel} category"
+
 msgid "{centreLines, plural, one {# line} other {# lines}}"
 msgstr "{centreLines, plural, one {# line} other {# lines}}"
 
@@ -826,12 +829,6 @@ msgstr "{held, plural, one {# of {tested} tested techniques held} other {# of {t
 
 msgid "{held} detection results out of {total} detected the attack"
 msgstr "{held} detection results out of {total} detected the attack"
-
-msgid "{held} of {total} detection results were detected here, each read at its latest OpenAEV verdict."
-msgstr "{held} of {total} detection results were detected here, each read at its latest OpenAEV verdict."
-
-msgid "{held} of {total} prevention results were prevented here, each read at its latest OpenAEV verdict."
-msgstr "{held} of {total} prevention results were prevented here, each read at its latest OpenAEV verdict."
 
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
@@ -1382,9 +1379,6 @@ msgstr "{technique} on {family} assets is no longer contested by any control of 
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} on {family} assets is now contested by a control of the estate"
 
-msgid "{tested, plural, one {# technique tested out of {shown}} other {# techniques tested out of {shown}}}"
-msgstr "{tested, plural, one {# technique tested out of {shown}} other {# techniques tested out of {shown}}}"
-
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 
@@ -1818,15 +1812,6 @@ msgstr "A CVE several threats target counts once, among the claims that pass the
 msgid "A CVE several threats target counts once. A threat is active as on the Threats page, from how recently it was observed or reported."
 msgstr "A CVE several threats target counts once. A threat is active as on the Threats page, from how recently it was observed or reported."
 
-msgid "A dash is no data, never a safe technique: no vulnerability finding opens it here. Controls are not counted."
-msgstr "A dash is no data, never a safe technique: no vulnerability finding opens it here. Controls are not counted."
-
-msgid "A dash means no detection result on this asset, never a failed one."
-msgstr "A dash means no detection result on this asset, never a failed one."
-
-msgid "A dash means no prevention result on this asset, never a failed one."
-msgstr "A dash means no prevention result on this asset, never a failed one."
-
 msgid "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it and now maps none, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
 msgstr "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it and now maps none, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
 
@@ -1982,6 +1967,9 @@ msgstr "A tag “{targetName}” already exists. Merge “{name}” into “{tar
 
 msgid "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 msgstr "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
+
+msgid "A technique out of category stays visible but never counts in the tiles. An empty bar is no data, never a safe technique."
+msgstr "A technique out of category stays visible but never counts in the tiles. An empty bar is no data, never a safe technique."
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
@@ -4838,17 +4826,11 @@ msgstr "Detection type"
 msgid "Detection, what is seen"
 msgstr "Detection, what is seen"
 
-msgid "Detection: {score} out of 100, {word}"
-msgstr "Detection: {score} out of 100, {word}"
-
 msgid "Detection: detected {held}/{total} on this asset"
 msgstr "Detection: detected {held}/{total} on this asset"
 
 msgid "Detection: never tested here"
 msgstr "Detection: never tested here"
-
-msgid "Detection: no result on this asset"
-msgstr "Detection: no result on this asset"
 
 msgid "Detective"
 msgstr "Detective"
@@ -5556,6 +5538,10 @@ msgstr "Exploited By"
 msgid "Export failed"
 msgstr "Export failed"
 
+msgctxt "technique verdict"
+msgid "Exposed"
+msgstr "Exposed"
+
 msgid "Exposed assets"
 msgstr "Exposed assets"
 
@@ -5953,6 +5939,9 @@ msgstr "Found"
 msgid "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 msgstr "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 
+msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+
 msgid "Framework"
 msgstr "Framework"
 
@@ -6217,6 +6206,10 @@ msgstr "Healthy"
 msgid "Held"
 msgstr "Held"
 
+msgctxt "technique verdict"
+msgid "Held"
+msgstr "Held"
+
 msgid "Held on every asset"
 msgstr "Held on every asset"
 
@@ -6301,9 +6294,6 @@ msgstr "How far each scenario sits from the risk tolerance applied to it, its ow
 
 msgid "How is the control implemented?"
 msgstr "How is the control implemented?"
-
-msgid "How likely an attacker playing the technique on this asset is to compromise it, out of 100, controls aside."
-msgstr "How likely an attacker playing the technique on this asset is to compromise it, out of 100, controls aside."
 
 msgid "How many assets of each kind does this risk scope hold?"
 msgstr "How many assets of each kind does this risk scope hold?"
@@ -6587,9 +6577,6 @@ msgstr "Infrastructure-as-code template or stack"
 
 msgid "Ingestion rate"
 msgstr "Ingestion rate"
-
-msgid "Inherent"
-msgstr "Inherent"
 
 msgid "inherited"
 msgstr "inherited"
@@ -8736,6 +8723,10 @@ msgstr "Not applicable"
 msgid "Not assessed"
 msgstr "Not assessed"
 
+msgctxt "technique verdict"
+msgid "Not assessed"
+msgstr "Not assessed"
+
 msgid "Not computed"
 msgstr "Not computed"
 
@@ -8789,6 +8780,9 @@ msgstr "Not deployed on this scope"
 msgid "Not detected"
 msgstr "Not detected"
 
+msgid "Not detected {held}/{total}"
+msgstr "Not detected {held}/{total}"
+
 msgid "Not detected, {rate} success rate"
 msgstr "Not detected, {rate} success rate"
 
@@ -8819,6 +8813,10 @@ msgstr "Not found"
 msgid "Not found across the XTM Platform"
 msgstr "Not found across the XTM Platform"
 
+msgctxt "technique verdict"
+msgid "Not held"
+msgstr "Not held"
+
 msgid "not inherited"
 msgstr "not inherited"
 
@@ -8846,6 +8844,9 @@ msgstr "not played"
 
 msgid "Not prevented"
 msgstr "Not prevented"
+
+msgid "Not prevented {held}/{total}"
+msgstr "Not prevented {held}/{total}"
 
 msgid "Not prevented, {rate} success rate"
 msgstr "Not prevented, {rate} success rate"
@@ -9200,6 +9201,10 @@ msgstr "Open this relationship in OpenCTI"
 msgid "Open XTM One"
 msgstr "Open XTM One"
 
+msgctxt "technique verdict"
+msgid "Open, untested"
+msgstr "Open, untested"
+
 msgid "OpenAEV"
 msgstr "OpenAEV"
 
@@ -9319,6 +9324,12 @@ msgstr "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 
+msgid "opened by a vulnerability, neither prevented nor detected"
+msgstr "opened by a vulnerability, neither prevented nor detected"
+
+msgid "opened by a vulnerability, never tested here"
+msgstr "opened by a vulnerability, never tested here"
+
 msgid "Opens the evidence behind this threat's score"
 msgstr "Opens the evidence behind this threat's score"
 
@@ -9429,6 +9440,10 @@ msgstr "out of 100 of defence left standing"
 
 msgid "out of 100 of exposure"
 msgstr "out of 100 of exposure"
+
+msgctxt "technique verdict"
+msgid "Out of category"
+msgstr "Out of category"
 
 msgid "Out of scope"
 msgstr "Out of scope"
@@ -9569,6 +9584,18 @@ msgstr "partial"
 msgid "Partial"
 msgstr "Partial"
 
+msgid "Partially detected"
+msgstr "Partially detected"
+
+msgid "Partially detected {held}/{total}"
+msgstr "Partially detected {held}/{total}"
+
+msgid "Partially prevented"
+msgstr "Partially prevented"
+
+msgid "Partially prevented {held}/{total}"
+msgstr "Partially prevented {held}/{total}"
+
 #. js-lingui-explicit-id
 msgid "Partly declared {declared}"
 msgstr "partly declared: {declared}"
@@ -9679,6 +9706,9 @@ msgstr "Personal data held"
 
 msgid "PERT Expected"
 msgstr "PERT Expected"
+
+msgid "Pertinence"
+msgstr "Pertinence"
 
 msgid "Phishing simulations"
 msgstr "Phishing simulations"
@@ -9869,14 +9899,8 @@ msgstr "Prevention results on {technique}"
 msgid "Prevention since {date}: success rate from {first} to {last}, proof coverage from {firstCoverage} to {lastCoverage}"
 msgstr "Prevention since {date}: success rate from {first} to {last}, proof coverage from {firstCoverage} to {lastCoverage}"
 
-msgid "Prevention: {score} out of 100, {word}"
-msgstr "Prevention: {score} out of 100, {word}"
-
 msgid "Prevention: never tested here"
 msgstr "Prevention: never tested here"
-
-msgid "Prevention: no result on this asset"
-msgstr "Prevention: no result on this asset"
 
 msgid "Prevention: prevented {held}/{total} on this asset"
 msgstr "Prevention: prevented {held}/{total} on this asset"
@@ -12412,9 +12436,6 @@ msgstr "Technique removed successfully."
 msgid "Technique restored successfully."
 msgstr "Technique restored successfully."
 
-msgid "Technique score"
-msgstr "Technique score"
-
 msgid "Technique unavailable"
 msgstr "Technique unavailable"
 
@@ -12423,6 +12444,9 @@ msgstr "Technique unlinked successfully."
 
 msgid "Technique values"
 msgstr "Technique values"
+
+msgid "Technique verdict"
+msgstr "Technique verdict"
 
 msgid "Techniques"
 msgstr "Techniques"
@@ -12544,6 +12568,9 @@ msgstr "Tested techniques ({testedCount})"
 msgid "Tested within 12 months"
 msgstr "Tested within 12 months"
 
+msgid "tested, neither prevented nor detected"
+msgstr "tested, neither prevented nor detected"
+
 msgctxt "technique filter"
 msgid "Tested, not covered"
 msgstr "Tested, not covered"
@@ -12553,6 +12580,9 @@ msgstr "Tested, not declared"
 
 msgid "Text"
 msgstr "Text"
+
+msgid "The {categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading."
+msgstr "The {categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading."
 
 msgid "The {listed} most recent are listed."
 msgstr "The {listed} most recent are listed."
@@ -12800,6 +12830,9 @@ msgstr "The finding count on a technique is corroboration, not an input: the eng
 
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "The findings for this scenario are unavailable, so this is not a clean scenario."
+
+msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
+msgstr "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."
@@ -13182,12 +13215,6 @@ msgstr "The share of the scenario's loss that would pass through this asset if i
 
 msgid "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
 msgstr "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
-
-msgid "The share of this asset's OpenAEV detection results that were detected, out of 100."
-msgstr "The share of this asset's OpenAEV detection results that were detected, out of 100."
-
-msgid "The share of this asset's OpenAEV prevention results that were prevented, out of 100."
-msgstr "The share of this asset's OpenAEV prevention results that were prevented, out of 100."
 
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
@@ -14378,6 +14405,9 @@ msgstr "Vendor contact"
 msgid "Vendor dependency"
 msgstr "Vendor dependency"
 
+msgid "Verdict"
+msgstr "Verdict"
+
 msgid "Version"
 msgstr "Version"
 
@@ -14848,6 +14878,9 @@ msgstr "With an OpenAEV result"
 
 msgid "With no published vector the factor is the exposure weight alone. And that weight is a setting: changing it rescores the whole estate, not this finding."
 msgstr "With no published vector the factor is the exposure weight alone. And that weight is a setting: changing it rescores the whole estate, not this finding."
+
+msgid "with OpenAEV results, not carried by this asset's category"
+msgstr "with OpenAEV results, not carried by this asset's category"
 
 msgid "With the detection accumulator off"
 msgstr "With the detection accumulator off"

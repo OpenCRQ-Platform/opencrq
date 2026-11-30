@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import type { TechniqueReadings } from './technique-verdict-utils';
+import { countVerdicts, isCarriedByCategory, techniqueVerdict, testStatus, VERDICT_ORDER } from './technique-verdict-utils';
+
+const NEVER_TESTED = { prevention: null, detection: null };
+const FAILED = { held: 0, total: 8 };
+const PARTIAL = { held: 1, total: 8 };
+const HELD = { held: 8, total: 8 };
+
+const reading = (overrides: Partial<TechniqueReadings>): TechniqueReadings => ({
+  inCategory: true,
+  vulnerable: false,
+  ...NEVER_TESTED,
+  ...overrides,
+});
+
+describe('techniqueVerdict', () => {
+  it('should read a technique the category does not carry as out of category, whatever its results', () => {
+    expect(techniqueVerdict(reading({ inCategory: false, vulnerable: true, prevention: FAILED, detection: FAILED }))).toBe('out_of_category');
+    expect(techniqueVerdict(reading({ inCategory: false, prevention: HELD }))).toBe('out_of_category');
+  });
+
+  it('should read a technique as held once every prevention or every detection test held', () => {
+    expect(techniqueVerdict(reading({ vulnerable: true, prevention: FAILED, detection: HELD }))).toBe('held');
+    expect(techniqueVerdict(reading({ prevention: HELD, detection: null }))).toBe('held');
+  });
+
+  it('should read a technique a vulnerability opens, tested and held by neither, as exposed', () => {
+    expect(techniqueVerdict(reading({ vulnerable: true, prevention: FAILED, detection: PARTIAL }))).toBe('exposed');
+    expect(techniqueVerdict(reading({ vulnerable: true, prevention: null, detection: FAILED }))).toBe('exposed');
+  });
+
+  it('should read a technique a vulnerability opens and nothing tested here as open, untested', () => {
+    expect(techniqueVerdict(reading({ vulnerable: true }))).toBe('open_untested');
+  });
+
+  it('should read a technique tested and held by neither, with no vulnerability, as not held', () => {
+    expect(techniqueVerdict(reading({ prevention: PARTIAL, detection: FAILED }))).toBe('not_held');
+  });
+
+  it('should read a technique with none of the above as not assessed', () => {
+    expect(techniqueVerdict(reading({}))).toBe('not_assessed');
+  });
+
+  it('should never read an empty tally as held', () => {
+    expect(techniqueVerdict(reading({ prevention: { held: 0, total: 0 } }))).toBe('not_held');
+  });
+});
+
+describe('countVerdicts', () => {
+  it('should count every verdict, zero for those absent', () => {
+    expect(countVerdicts(['exposed', 'exposed', 'out_of_category'])).toEqual({
+      exposed: 2, open_untested: 0, not_held: 0, held: 0, not_assessed: 0, out_of_category: 1,
+    });
+  });
+
+  it('should rank exposed first and out of category last', () => {
+    expect(VERDICT_ORDER[0]).toBe('exposed');
+    expect(VERDICT_ORDER.at(-1)).toBe('out_of_category');
+  });
+});
+
+describe('isCarriedByCategory', () => {
+  const carried = new Set(['t1210']);
+
+  it('should carry a technique the category lists, and no other', () => {
+    expect(isCarriedByCategory('host', carried, 't1210', false)).toBe(true);
+    expect(isCarriedByCategory('host', carried, 't1595', false)).toBe(false);
+  });
+
+  it('should carry a technique a finding scores, since a finding scores only those', () => {
+    expect(isCarriedByCategory('host', carried, 't1595', true)).toBe(true);
+  });
+
+  it('should carry every technique on an unclassified asset, whose category lists none', () => {
+    expect(isCarriedByCategory('generic_asset', new Set(), 't1595', false)).toBe(true);
+  });
+});
+
+describe('testStatus', () => {
+  it('should tell a tally held in full, in part and not at all', () => {
+    expect(testStatus(HELD)).toBe('held');
+    expect(testStatus(PARTIAL)).toBe('partial');
+    expect(testStatus(FAILED)).toBe('not_held');
+  });
+});
