@@ -125,8 +125,8 @@ When the CA is a chain (a root and an intermediate), put every certificate of th
 file, one after the other.
 
 XTM One, OpenCTI and OpenAEV each have their own way of trusting a private CA for the calls they
-make to OpenCRQ: follow their documentation. A CA trusted by one product is not trusted by the
-others.
+make to OpenCRQ (see [Give the CA to the platform's other products](#give-the-ca-to-the-platforms-other-products)).
+A CA trusted by one product is not trusted by the others.
 
 ## Lab recipe: one CA for the whole platform
 
@@ -306,11 +306,21 @@ Import `lab-ca.pem` as a trusted root authority on every machine that opens the 
 
 Restart the browser afterwards.
 
-### Give the CA to the OpenCRQ backend
+### Give the CA to the platform's other products
 
-Mount `lab-ca.pem` in the OpenCRQ container and set `NODE_EXTRA_CA_CERTS`, as in
-[Trusting a private CA for the backend](#trusting-a-private-ca-for-the-backend). Do the same for the
-other products of the platform that call OpenCRQ or each other over HTTPS.
+**OpenCRQ.** Mount `lab-ca.pem` in the OpenCRQ container and set `NODE_EXTRA_CA_CERTS`, as in
+[Trusting a private CA for the backend](#trusting-a-private-ca-for-the-backend).
 
-Restart OpenCRQ, then open `https://opencrq.lab.example.com`: the page loads, "Sign in with XTM One"
-appears, and the application shows no toast about XTM One not answering.
+**XTM One.** XTM One calls OpenCRQ too (Ask Ariane, the keys it fetches), so it must trust OpenCRQ's
+certificate when it is private or self-signed. `NODE_EXTRA_CA_CERTS` means nothing to it: its calls
+read `SSL_CERT_FILE` or `SSL_CERT_DIR`, which replace its default bundle instead of adding to it.
+Build a bundle of a public CA bundle followed by `lab-ca.pem`, mount it, and set the variable to its
+path in both the XTM One platform and worker containers.
+
+**OpenCTI and OpenAEV.** Each has its own way of trusting a private CA for its calls: follow its
+documentation.
+
+Restart the products, then open the `XTM_ONE__PLATFORM_URL` you configured (for Option A or B,
+`https://opencrq.lab.example.com`, for Option C the IP address and the port users reach): the page
+loads, "Sign in with XTM One" appears, and the application shows no toast about XTM One not
+answering.
