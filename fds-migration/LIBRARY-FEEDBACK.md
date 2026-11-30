@@ -10,7 +10,7 @@ library, `front/src/components/legacy-ui/`, which only shrinks.
 1.14.0 ships `DataTable` on the `@filigran/design-system/data-table` entry as `planned`: not ready for
 products until FDS Pagination and Popover exist, so it does not ship yet in the sense of the usage
 policy. OpenCRQ renders the vendored legacy `DataTable` (`front/src/components/legacy-ui/data-table.tsx`,
-on `@tanstack/react-table` 8) through its single adapter,
+on the v8-compatible entry `@tanstack/react-table/legacy` of TanStack Table 9, deprecated upstream) through its single adapter,
 `front/src/components/ui/data-page-layout.tsx` (`DataPageLayout`): the switch to the FDS table is a
 renderer swap in that file, once the FDS one reaches `beta`. What a records list needs from the library table, stated here so this file
 stands alone: the table fits the viewport and its body is the page's only vertical scroller, under a
@@ -29,6 +29,11 @@ nothing shows a no-results state that offers to clear them, distinct from the em
 - **No-results state.** No component for "a search or filter matched nothing". Stopgap:
   `front/src/components/ui/list-no-results.tsx` (`ListNoResults`, with Clear filters). Ask: an empty
   and a no-results state built into the table, the toolbar kept above it.
+- **Embedded grids.** A small read-only grid inside a card or a drawer (a few rows, no toolbar, search
+  or pagination) renders with the same table: its compact density, and grouped rows with a subtotal
+  per group where the grid groups by category (the loss estimates of a scenario, the loss drivers
+  catalog). 1.14.0 declares both (`density="compact"`, `groupBy` with `groupTotals`). Stopgap: the
+  vendored plain `Table`, see the Table entry below.
 
 ## Icons (`@filigran/design-system@1.9.0`)
 
@@ -73,15 +78,13 @@ per the WAI-ARIA accordion pattern), reported upstream as a *Component gap*.
 
 ## Table
 
-The FDS has no plain table outside `DataTable`: a small read-only grid (a few rows, no sorting,
-filtering or pagination) has nothing to render with. Stopgap: the vendored legacy `Table*`
+The embedded grids wait for the FDS `DataTable` (its "Embedded grids" need, above), like every other
+table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `beta`: the vendored legacy `Table*`
 (`front/src/components/legacy-ui/table.tsx`), used by
 `front/src/features/service-accounts/components/service-account-tokens.tsx`,
 `front/src/features/risk-scenarios/components/scenario-loss-estimates-page.tsx`,
 `front/src/features/risk-scenarios/components/crq-technique-breakdown.tsx` and
-`front/src/features/loss-drivers/components/loss-drivers-data-table.tsx`. Ask: a `Table` (head, body,
-row, cell) styled on the FDS tokens, or a `DataTable` mode without its toolbar and pagination,
-reported upstream as a *Component gap*.
+`front/src/features/loss-drivers/components/loss-drivers-data-table.tsx`.
 
 ## Chip (`@filigran/design-system@1.12.1`)
 

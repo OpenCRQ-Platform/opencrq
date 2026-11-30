@@ -1,6 +1,6 @@
 import type { ConnectorSource, ThreatEntityType, ThreatSourceKind } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import type { VisibilityState } from '@tanstack/react-table';
+import type { ColumnVisibilityState } from '@tanstack/react-table';
 import { getConnectors } from '../../integrations';
 
 /** The connector a kind of threat comes from, null for a kind no connector writes. */
@@ -15,7 +15,7 @@ export const sourceKindLabel = (kind: ThreatSourceKind): string => {
   return connector === null ? t`STIX import` : getConnectors()[connector].name;
 };
 
-export const THREAT_LIST_INITIAL_COLUMN_VISIBILITY: VisibilityState = { stixCreated: false, updatedAt: false };
+export const THREAT_LIST_INITIAL_COLUMN_VISIBILITY: ColumnVisibilityState = { stixCreated: false, updatedAt: false };
 
 export interface ThreatListFilters {
   search: string,

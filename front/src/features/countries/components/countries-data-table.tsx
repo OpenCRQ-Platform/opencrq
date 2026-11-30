@@ -24,7 +24,7 @@ export const CountriesDataTable: FunctionComponent = () => {
       accessorKey: 'name',
       header: t`Name`,
       size: 320,
-      sortingFn: (rowA, rowB) => compareText(rowA.original.name, rowB.original.name),
+      sortFn: (rowA, rowB) => compareText(rowA.original.name, rowB.original.name),
       cell: ({ row }): ReactElement => (
         <span className="flex items-center gap-2">
           <span aria-hidden="true">{getCountryFlagEmoji(row.original.isoAlpha2)}</span>

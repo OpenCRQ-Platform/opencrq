@@ -1,7 +1,7 @@
 import type { ThreatEntityType, ThreatSourceKind } from '@app/module/client';
 import { activityGradeFor } from '@app/module/client';
 import { Chip } from '@filigran/design-system';
-import type { VisibilityState } from '@tanstack/react-table';
+import type { ColumnVisibilityState } from '@tanstack/react-table';
 import type { DataPageLayoutPaging } from '../../../components/ui/data-page-layout';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
@@ -181,7 +181,7 @@ interface ThreatListTableBaseProps {
   onDeleteItems?: (ids: Array<string>) => void | Promise<void>,
   /** The threat center's columns; without it, the summary columns the CVE detail page lists its citing threats with. */
   catalog?: boolean,
-  initialColumnVisibility?: VisibilityState,
+  initialColumnVisibility?: ColumnVisibilityState,
   /** The marks of the same threat in the connected XTM products, beside its name (catalog columns). */
   renderRowMarks?: (row: ThreatListRow) => ReactNode,
 }

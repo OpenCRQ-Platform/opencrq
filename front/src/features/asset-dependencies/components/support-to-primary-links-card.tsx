@@ -6,7 +6,7 @@ import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { getSortedRowModel } from '@tanstack/react-table';
+import { getSortedRowModel } from '@tanstack/react-table/legacy';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';

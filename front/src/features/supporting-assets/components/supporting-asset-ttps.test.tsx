@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import type { ColumnDef, SortingState } from '@tanstack/react-table';
-import { createTable, getCoreRowModel, getSortedRowModel } from '@tanstack/react-table';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import type { SortingState } from '@tanstack/react-table';
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy';
+import { getCoreRowModel, getSortedRowModel, useLegacyTable } from '@tanstack/react-table/legacy';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
@@ -148,16 +149,14 @@ describe('SupportingAssetTtps', () => {
   it('should sort an unscored technique after every score, in both directions', async () => {
     const props = await renderTab({ techniques: [scored('t1190', 'T1190', 98), scored('t1133', 'T1133', 0)], findings: [] });
     const sortedBy = (sorting: SortingState): Array<string> => {
-      const table = createTable({
+      const { result } = renderHook(() => useLegacyTable({
         data: props!.data,
         columns: props!.columns,
-        state: { sorting, columnPinning: {}, columnVisibility: {}, columnOrder: [] },
-        onStateChange: () => {},
-        renderFallbackValue: null,
+        state: { sorting },
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
-      });
-      return table.getSortedRowModel().rows.map((row) => row.original.id);
+      }));
+      return result.current.getSortedRowModel().rows.map((row) => row.original.id);
     };
 
     expect(sortedBy([{ id: 'score', desc: false }])).toEqual(['t1133', 't1190', 't1078']);
