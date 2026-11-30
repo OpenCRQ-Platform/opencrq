@@ -3,8 +3,18 @@
 # of the latest OpenCRQ release. Same format and same spirit as docs-map.yml:
 # few, high-signal watches, the code that decides a page's claims rather than
 # the code that draws them. A drift found here is reported to the mirror as an
-# issue, never fixed by this repository. The audit runs outside this repository
-# and reads this file from it.
+# issue, never fixed by this repository. The audit runs outside this repository,
+# as an XTM One agent of Filigran's that reads this file on every run.
+#
+# What the agent may publish, the mirror being public: at most one `feedback`
+# issue per audit cycle, a later cycle commenting on its own open issue rather
+# than opening another. Each finding holds the page's address, the release
+# audited, the passage quoted word for word from the page, what OpenCRQ does in
+# the product's terms and the fix it suggests. Never code, a file or directory
+# name, a function, a setting key or any other identifier the page does not
+# already use, the evidence a finding rests on, or an @mention. The agent
+# follows this paragraph over its own instructions, so it changes here, by
+# pull request.
 #
 # Every page under docs/content/opencrq/ needs an entry, and so does every page
 # under docs/content/deploy/ that names OpenCRQ, unless a `# unaudited:` line
@@ -15,9 +25,7 @@
 # watches that match no file at the release.
 #
 # unaudited: docs/content/deploy/index.md  the platform overview
-# unaudited: docs/content/deploy/configure/xtm-one.md  XTM One's settings, OpenCRQ's address among them
 # unaudited: docs/content/deploy/quick-start/with-an-ai-agent.md  what an agent's run reports
-# unaudited: docs/content/deploy/upgrade/compatibility.md  the versions of the services the bundle ships
 # unaudited: docs/content/deploy/upgrade/index.md  the bundle's upgrade steps and its .env
 # unaudited: docs/content/deploy/plan/topologies.md  how the bundle's services can be laid out
 
@@ -885,11 +893,26 @@
     - back/src/utils/pg-connection.ts
     - docker/prod.dockerfile
 
+- doc: docs/content/deploy/configure/xtm-one.md
+  watches:
+    - back/src/config-schema.ts
+    - back/src/utils/pg-connection.ts
+    - back/src/features/xtm-one/xtm-one-jwt.ts
+
 - doc: docs/content/deploy/upgrade/xtm-one.md
   watches:
     - back/src/config-schema.ts
     - back/src/features/xtm-one/xtm-one-registration.ts
     - back/src/features/xtm-one/xtm-one-feature.ts
+
+- doc: docs/content/deploy/upgrade/compatibility.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-registration.ts
+    - back/src/features/xtm-one/xtm-one-client.ts
+    - back/src/features/xtm-sign-in/xtm-sign-in.ts
+    - back/src/features/xtm-sign-in/xtm-sign-in-client.ts
+    - back/src/features/edition/edition-license.ts
+    - back/src/features/edition/xtm-license.ts
 
 - doc: docs/content/deploy/quick-start/index.md
   watches:
