@@ -6,21 +6,31 @@
 # issue, never fixed by this repository. The audit runs outside this repository,
 # as an XTM One agent of Filigran's that reads this file on every run.
 #
-# What the agent may publish, the mirror being public: at most one `feedback`
-# issue per audit cycle, a later cycle commenting on its own open issue rather
-# than opening another. Each finding holds the page's address, the release
-# audited, the passage quoted word for word from the page, what OpenCRQ does in
-# the product's terms and the fix it suggests. Never code, the name of a file or
-# directory of this repository, a function, a type or any other identifier of
-# the code, the evidence a finding rests on, or an @mention. A name the reader
-# sets or sees, such as an environment variable, a setting, a service or a
-# PostgreSQL extension, is the product's and may be used. The agent follows this
-# paragraph over its own instructions, so it changes here, by pull request.
+# The agent audits the pages a new release or a site change touches, and every
+# mapped page once a month, so a watch missing here delays a drift by a month at
+# most. It ends each audit cycle with a comment on the tracking issue of the
+# docs-drift workflow: the release audited, the pages audited, whether it
+# reported to the mirror, and the pages and watches below that need fixing. A
+# week without that comment means the audit did not run.
 #
-# Every page under docs/content/opencrq/ needs an entry, and so does every page
-# under docs/content/deploy/ that names OpenCRQ, unless a `# unaudited:` line
-# below leaves it out, with the reason it makes no claim the code decides. The
-# references under docs/content/reference/opencrq/ are generated from this
+# What the agent may publish on the mirror, which is public: at most one
+# `feedback` issue per audit cycle, a later cycle commenting on its own open
+# issue rather than opening another. Each finding holds the page's address, the
+# release audited, the passage quoted word for word from the page, what OpenCRQ
+# does in the product's terms and the fix it suggests. Never code, the name of a
+# file or directory of this repository, a function, a type or any other
+# identifier of the code, the evidence a finding rests on, or an @mention. A
+# name the reader sets or sees, such as an environment variable, a setting, a
+# service or a PostgreSQL extension, is the product's and may be used. Closing
+# the issue as completed releases its passages, so one still wrong is reported
+# again; closing it as not planned dismisses them for good. The agent follows
+# this paragraph over its own instructions, so it changes here, by pull request.
+#
+# Every page whose front matter lists `opencrq` in its `products` needs an entry,
+# and so does every page under docs/content/opencrq/ and every page under
+# docs/content/deploy/ that names OpenCRQ in any case, unless a `# unaudited:`
+# line below leaves it out, with the reason it makes no claim the code decides.
+# The references under docs/content/reference/ are generated from this
 # repository's code by the site itself and are left out. Each audit run reports
 # the pages missing from this map, the mapped pages the site removed and the
 # watches that match no file at the release.
@@ -29,7 +39,9 @@
 # unaudited: docs/content/deploy/quick-start/with-an-ai-agent.md  what an agent's run reports
 # unaudited: docs/content/deploy/upgrade/index.md  the bundle's upgrade steps and its .env
 # unaudited: docs/content/deploy/plan/topologies.md  how the bundle's services can be laid out
-# unaudited: docs/content/deploy/install/air-gapped.md  installing the bundle offline
+# unaudited: docs/content/start/whats-new.md  the release notes of the platform
+# unaudited: docs/content/workflows/rehearse-a-crisis.md  an OpenAEV exercise that reads a price OpenCRQ already gave
+# unaudited: docs/content/xtm-one/use/governance.md  an XTM One screen naming OpenCRQ as a coming source
 
 # OpenCRQ pages of the documentation site (docs/content/opencrq/), audited against the code that decides their claims.
 
@@ -786,6 +798,7 @@
     - back/src/features/edition/edition-license.ts
     - back/src/features/edition/xtm-license.ts
     - back/src/features/deployment-integrations/**
+    - module/src/db/migrations/*.sql
     - back/src/features/app-router/connectors/connector-configuration.ts
     - back/src/engines/filigran-telemetry/**
 
@@ -832,6 +845,7 @@
   watches:
     - back/src/config-schema.ts
     - back/src/clients/file-storage/object-storage-provider.ts
+    - module/src/db/migrations/*.sql
 
 - doc: docs/content/deploy/install/docker-compose.md
   watches:
@@ -868,6 +882,12 @@
     - back/src/features/xtm-sign-in/xtm-sign-in.ts
     - back/src/features/xtm-sign-in/xtm-sign-in-routes.ts
     - front/src/routes/_auth/index.tsx
+    - back/src/utils/health-check.ts
+
+- doc: docs/content/deploy/install/air-gapped.md
+  watches:
+    - back/src/utils/health-check.ts
+    - back/src/index-pm.ts
 
 - doc: docs/content/deploy/operate/health-probes.md
   watches:
@@ -927,3 +947,68 @@
     - back/src/config-schema.ts
     - back/src/features/xtm-sign-in/xtm-sign-in.ts
     - front/src/routes/login.tsx
+
+# Pages of the other sections of the site that list OpenCRQ among their products.
+
+- doc: docs/content/xtm-one/use/in-opencrq.md
+  watches:
+    - back/src/features/xtm-one/**
+    - back/src/features/xtm-sign-in/xtm-sign-in.ts
+    - back/src/features/edition/edition-gate.ts
+    - back/src/features/edition/edition-license.ts
+    - back/src/features/edition/xtm-license.ts
+    - back/src/config-schema.ts
+    - front/src/features/xtm-one/**
+
+- doc: docs/content/develop/apis/mcp.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-jwt.ts
+    - back/src/features/xtm-one/xtm-one-identity.ts
+    - back/src/features/xtm-one/xtm-one-registration.ts
+
+- doc: docs/content/xtm-one/build/platform-mcp-servers.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-jwt.ts
+    - back/src/features/xtm-one/xtm-one-identity.ts
+    - back/src/features/xtm-one/xtm-one-registration.ts
+
+- doc: docs/content/workflows/deploy-the-suite.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-registration.ts
+    - back/src/features/xtm-one/xtm-one-client.ts
+    - back/src/features/xtm-sign-in/xtm-sign-in.ts
+    - back/src/features/edition/edition-gate.ts
+    - back/src/features/edition/edition-license.ts
+    - back/src/features/edition/xtm-license.ts
+    - back/src/config-schema.ts
+
+- doc: docs/content/workflows/govern-ai.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-registration.ts
+    - back/src/features/xtm-one/contract/xtm-one-contract.json
+    - back/src/features/edition/edition-license.ts
+    - back/src/features/edition/xtm-license.ts
+
+- doc: docs/content/workflows/ctem-cycle.md
+  watches:
+    - back/src/features/app-router/connectors/connectors-router.ts
+    - module/src/modules/controls/capability/tested-efficacy.ts
+    - module/src/modules/treatment-plans/service.ts
+
+- doc: docs/content/workflows/ctem-loop.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-router.ts
+    - back/src/features/xtm-one/xtm-one-approvals.ts
+    - back/src/features/app-router/treatment-plans/**
+
+- doc: docs/content/workflows/investigate-an-incident.md
+  watches:
+    - back/src/features/app-router/risk-scenarios/**
+    - back/src/features/openaev-sync/index.ts
+    - back/src/features/job-scheduler/connector-schedule.ts
+
+- doc: docs/content/workflows/threat-informed-validation.md
+  watches:
+    - back/src/features/app-router/connectors/connectors-router.ts
+    - back/src/features/openaev-sync/openaev-observation-phase.ts
+    - module/src/modules/controls/capability/tested-efficacy.ts
