@@ -3,14 +3,15 @@
 # of the latest OpenCRQ release. Same format and same spirit as docs-map.yml:
 # few, high-signal watches, the code that decides a page's claims rather than
 # the code that draws them. A drift found here is reported to the mirror as an
-# issue, never fixed by this repository.
+# issue, never fixed by this repository. The audit runs outside this repository
+# and reads this file from it.
 #
 # Every page under docs/content/opencrq/ needs an entry, and so does every page
 # under docs/content/deploy/ that names OpenCRQ, unless a `# unaudited:` line
 # below leaves it out, with the reason it makes no claim the code decides. The
 # references under docs/content/reference/opencrq/ are generated from this
 # repository's code by the site itself and are left out. Check a change with
-# `node .github/docs-drift/scripts/dry-run.js --site <dir>`, <dir> holding the
+# `node .github/docs-drift/scripts/check-site-map.js <dir>`, <dir> holding the
 # mirror's docs/content.
 #
 # unaudited: docs/content/deploy/index.md  the platform overview
