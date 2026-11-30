@@ -99,7 +99,7 @@ __metadata:
     "@types/node": "npm:26.6.11"
     "@types/react": "npm:19.3.0"
     "@types/react-dom": "npm:19.3.0"
-    "@uiw/react-md-editor": "npm:4.2.4"
+    "@uiw/react-md-editor": "npm:4.2.5"
     "@vitejs/plugin-react": "npm:6.3.0"
     apexcharts: "npm:4.7.0"
     babel-plugin-react-compiler: "npm:1.0.0"
@@ -7633,9 +7633,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@uiw/react-md-editor@npm:4.2.4":
-  version: 4.2.4
-  resolution: "@uiw/react-md-editor@npm:4.2.4"
+"@uiw/react-md-editor@npm:4.2.5":
+  version: 4.2.5
+  resolution: "@uiw/react-md-editor@npm:4.2.5"
   dependencies:
     "@babel/runtime": "npm:^7.14.6"
     "@uiw/react-markdown-preview": "npm:^5.2.0"
@@ -7644,7 +7644,7 @@ __metadata:
   peerDependencies:
     react: ">=16.8.0"
     react-dom: ">=16.8.0"
-  checksum: 10c0/03060e603044829d1b37122aea10b0f866bbf9ffaeb34099f43f252ac4b90a16f8781c155cdecd1d8283553929fceeecaf17049c47a0fc8aee0cad8e12794e8c
+  checksum: 10c0/b0e447842aa8e9a8ccba16f1bccefa46cb4e089e95003032dadbf71eac5a1577842930d47ac867b184bfe752accba5cfd4fec74f9274983102c07eff5a85483a
   languageName: node
   linkType: hard
 
