@@ -1,40 +1,45 @@
 name: Project Sync
 
 # Moves the issues of this repository on the organization's project board as they and their pull
-# requests change. The rules live in `.github/scripts/project-sync.mjs`, and a scheduled
-# reconciliation over the whole board catches whatever this workflow misses.
+# requests change. The rules live in `.github/scripts/project-sync.mjs`, and the hourly
+# reconciliation over the whole board catches whatever an event run missed or raced.
 #
-# pull_request, never pull_request_target: a fork's pull request gets no secret, so the job skips
-# and the reconciliation brings its issue to the right status.
+# pull_request_target, so a fork's pull request moves its issue at once: the job holds the App
+# token, so it must never run the pull request's code, and reads its text only through `env`.
 #
 # Prerequisites: the `PROJECT_SYNC_CLIENT_ID` variable and the `PROJECT_SYNC_PRIVATE_KEY` secret of
 # a GitHub App installed on the organization with Issues read and write, Pull requests read and
 # Organization projects read and write. The job skips while the variable is unset.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
   issues:
     types: [opened, closed, reopened]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the changes and write nothing
+        type: boolean
+        default: true
 
 permissions: {}
 
 # One group per pull request or issue: a single group would cancel every pending run but the last.
 concurrency:
-  group: project-sync-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: project-sync-${{ github.event.pull_request.number || github.event.issue.number || 'reconcile' }}
   cancel-in-progress: false
 
 jobs:
   sync:
     name: Sync the project board
-    if: >-
-      vars.PROJECT_SYNC_CLIENT_ID != ''
-      && (github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: vars.PROJECT_SYNC_CLIENT_ID != ''
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      # The default branch's script, so a pull request cannot run its own version with the App token.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -61,10 +66,14 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           PR_PREVIOUS_BODY: ${{ github.event.changes.body.from }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if [ "$EVENT_NAME" = pull_request ]; then
-            target=(--pr "$REPO#$NUMBER")
-          else
-            target=(--issue "$REPO#$NUMBER")
+          case "$EVENT_NAME" in
+            pull_request_target) target=(--pr "$REPO#$NUMBER") ;;
+            issues) target=(--issue "$REPO#$NUMBER") ;;
+            *) target=(--all --repo "$REPO") ;;
+          esac
+          if [ "$DRY_RUN" = true ]; then
+            target+=(--dry-run)
           fi
           node .github/scripts/project-sync.mjs --project "$PROJECT" "${target[@]}"

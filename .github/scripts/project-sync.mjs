@@ -5,12 +5,16 @@
  *
  *   node .github/scripts/project-sync.mjs --project <org>/<number> [--dry-run]
  *     --issue <owner>/<repo>#<n>   an issue, repeatable
- *     --pr <owner>/<repo>#<n>      the issues of that repository the pull request closes, repeatable
+ *     --pr <owner>/<repo>#<n>      the issues of that repository the pull request closes or is part
+ *                                  of, repeatable
  *     --all --repo <owner>/<repo>  every item of the board from these repositories, and their open
  *                                  issues missing from it; --repo is repeatable
  *
  * The token is read from GH_TOKEN or GITHUB_TOKEN. `--dry-run` prints the changes and writes nothing.
- * PR_PREVIOUS_BODY, the body a pull request had before an edit, adds the issues it no longer closes.
+ * PR_PREVIOUS_BODY, the body a pull request had before an edit, adds the issues it no longer links.
+ *
+ * A pull request is linked to an issue when it closes it, or when its body says `Part of #n`: every
+ * chunk of a change split into several pull requests but the last, which closes the issue.
  */
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -27,12 +31,22 @@ export const STATUS = {
 
 export const TRIAGE_LABEL = 'needs triage';
 
-const CLOSING_REFERENCE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:([\w.-]+\/[\w.-]+))?#(\d+)/gi;
+const CLOSING_REFERENCE = new RegExp(
+  String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+` +
+    String.raw`(?:(?:([\w.-]+\/[\w.-]+))?#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)(\d+)\b`,
+  'gi',
+);
+
+const PART_OF_REFERENCE = /\bpart of #(\d+)\b/gi;
+
+// The pull request template's guidance is an HTML comment that itself says "Closes #123".
+const visibleText = (body) => (body ?? '').replace(/<!--[\s\S]*?-->/g, '');
 
 /** The issue numbers of `repo` that a pull request body closes with a keyword. */
 export const closingNumbers = (body, repo) => {
   const numbers = new Set();
-  for (const [, target, number] of (body ?? '').matchAll(CLOSING_REFERENCE)) {
+  for (const [, shorthandRepo, urlRepo, number] of visibleText(body).matchAll(CLOSING_REFERENCE)) {
+    const target = shorthandRepo ?? urlRepo;
     if (!target || target.toLowerCase() === repo.toLowerCase()) {
       numbers.add(Number(number));
     }
@@ -40,15 +54,21 @@ export const closingNumbers = (body, repo) => {
   return [...numbers];
 };
 
+/** The issue numbers, of the pull request's own repository, that a body says it is part of. */
+export const partOfNumbers = (body) => [
+  ...new Set([...visibleText(body).matchAll(PART_OF_REFERENCE)].map(([, number]) => Number(number))),
+];
+
 /**
  * What the board should look like for one issue.
  *
- * `issue.pullRequests` are the pull requests that close it, closed ones included, and
- * `issue.closedByMergedPr` the author of the merged pull request that closed it, if one did. `item`
- * is the issue's card on the board, absent when it has none. A `status` of null leaves the card
- * where it is.
+ * `issue.pullRequests` are the pull requests linked to it, closed and merged ones included, with
+ * `partOf` set on a chunk, and `issue.closedByMergedPr` the author of the merged pull request that
+ * closed it, if one did. `item` is the issue's card on the board, absent when it has none.
+ * `unlinked` says that the pull request of this run used to link the issue and no longer does. A
+ * `status` of null leaves the card where it is.
  */
-export const decide = (issue, item) => {
+export const decide = (issue, item, { unlinked = false } = {}) => {
   const open = issue.state === 'OPEN';
   if (!item && !open) {
     return { skip: 'closed and not on the board' };
@@ -68,11 +88,16 @@ export const decide = (issue, item) => {
       target = STATUS.inProgress;
     } else if (current === STATUS.toDemo || current === STATUS.done) {
       target = STATUS.todo;
-    } else if (
-      (current === STATUS.inProgress || current === STATUS.inReview) &&
-      issue.pullRequests.some((pr) => pr.state === 'CLOSED')
-    ) {
-      target = STATUS.todo;
+    } else if (current === STATUS.inProgress || current === STATUS.inReview) {
+      if (issue.pullRequests.some((pr) => pr.partOf && pr.state === 'MERGED')) {
+        target = STATUS.inProgress;
+      } else if (
+        current === STATUS.inReview ||
+        unlinked ||
+        issue.pullRequests.some((pr) => pr.state === 'CLOSED')
+      ) {
+        target = STATUS.todo;
+      }
     } else if (current === null) {
       target = STATUS.inbox;
     }
@@ -84,7 +109,11 @@ export const decide = (issue, item) => {
 
   let assign = null;
   if (issue.assignees.length === 0) {
-    const author = open ? openPrs[0]?.author : target === STATUS.toDemo ? issue.closedByMergedPr : null;
+    const author = open
+      ? openPrs.find((pr) => pr.author?.type === 'User')?.author
+      : target === STATUS.toDemo
+        ? issue.closedByMergedPr
+        : null;
     if (author?.type === 'User') {
       assign = author.login;
     }
@@ -99,17 +128,34 @@ export const decide = (issue, item) => {
   };
 };
 
-const ISSUE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+const LINKED_PR = 'fragment LinkedPr on PullRequest { number state isDraft author { __typename login } }';
+
+const CLOSING_PRS = `closedByPullRequestsReferences(first: 100, after: $closingAfter, includeClosedPrs: true) {
+  pageInfo { hasNextPage endCursor }
+  nodes { ...LinkedPr }
+}`;
+
+// A `Part of` chunk only shows up on the issue as a cross-reference, which a plain mention also
+// leaves and which outlives an edit that drops the reference: the source's current body decides.
+const REFERENCING_PRS = `references: timelineItems(first: 100, after: $referencesAfter, itemTypes: [CROSS_REFERENCED_EVENT]) {
+  pageInfo { hasNextPage endCursor }
+  nodes {
+    ... on CrossReferencedEvent {
+      source { __typename ... on PullRequest { ...LinkedPr body repository { nameWithOwner } } }
+    }
+  }
+}`;
+
+const ISSUE_QUERY = `query($owner: String!, $name: String!, $number: Int!, $closingAfter: String, $referencesAfter: String) {
   repository(owner: $owner, name: $name) {
     issue(number: $number) {
       id
       state
       assignees(first: 10) { nodes { login } }
       labels(first: 50) { nodes { id name } }
-      closedByPullRequestsReferences(first: 25, includeClosedPrs: true) {
-        nodes { number state isDraft merged author { __typename login } }
-      }
-      timelineItems(last: 1, itemTypes: [CLOSED_EVENT]) {
+      ${CLOSING_PRS}
+      ${REFERENCING_PRS}
+      closed: timelineItems(last: 1, itemTypes: [CLOSED_EVENT]) {
         nodes { ... on ClosedEvent { closer { __typename ... on PullRequest { merged author { __typename login } } } } }
       }
       projectItems(first: 20, includeArchived: true) {
@@ -122,9 +168,20 @@ const ISSUE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
       }
     }
   }
-}`;
+}
+${LINKED_PR}`;
 
-const PROJECT_QUERY = `query($org: String!, $number: Int!) {
+const ISSUE_CLOSING_PRS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $closingAfter: String) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { ${CLOSING_PRS} } }
+}
+${LINKED_PR}`;
+
+const ISSUE_REFERENCING_PRS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $referencesAfter: String) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { ${REFERENCING_PRS} } }
+}
+${LINKED_PR}`;
+
+const PROJECT_QUERY =`query($org: String!, $number: Int!) {
   organization(login: $org) {
     projectV2(number: $number) {
       id
@@ -153,20 +210,26 @@ const OPEN_ISSUES_QUERY = `query($owner: String!, $name: String!, $after: String
   }
 }`;
 
-const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      closingIssuesReferences(first: 25) { nodes { number repository { nameWithOwner } } }
+      body
+      closingIssuesReferences(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { number repository { nameWithOwner } }
+      }
     }
   }
 }`;
 
 export const client = (token) => {
-  const request = async (url, init) => {
-    const response = await fetch(url, {
+  const send = (url, init) =>
+    fetch(url, {
       ...init,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers },
     });
+  const request = async (url, init) => {
+    const response = await send(url, init);
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw new Error(`${init.method ?? 'GET'} ${url}: HTTP ${response.status} ${body.message ?? ''}`.trim());
@@ -186,6 +249,13 @@ export const client = (token) => {
     },
     rest: (method, path, payload) =>
       request(`https://api.github.com/${path}`, { method, body: JSON.stringify(payload) }),
+    canAssign: async (repo, login) => {
+      const response = await send(`https://api.github.com/repos/${repo}/assignees/${login}`, { method: 'GET' });
+      if (response.status !== 204 && response.status !== 404) {
+        throw new Error(`GET repos/${repo}/assignees/${login}: HTTP ${response.status}`);
+      }
+      return response.status === 204;
+    },
   };
 };
 
@@ -202,26 +272,61 @@ const parseRef = (ref) => {
   return { repo: match[1], number: Number(match[2]) };
 };
 
-const paginate = async (gh, query, variables, pick) => {
+/** Every node of a connection, from `page` (the first one, already read) or from the start. */
+const paginate = async (gh, query, variables, pick, { cursor = 'after', page = null } = {}) => {
   const nodes = [];
-  let after = null;
-  do {
-    const page = pick(await gh.graphql(query, { ...variables, after }));
-    nodes.push(...page.nodes);
-    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-  } while (after);
+  let current = page ?? pick(await gh.graphql(query, { ...variables, [cursor]: null }));
+  nodes.push(...current.nodes);
+  while (current.pageInfo.hasNextPage) {
+    current = pick(await gh.graphql(query, { ...variables, [cursor]: current.pageInfo.endCursor }));
+    nodes.push(...current.nodes);
+  }
   return nodes;
 };
 
 const author = (node) => (node ? { login: node.login, type: node.__typename } : null);
 
+const linkedPr = (pr, partOf) => ({
+  number: pr.number,
+  state: pr.state,
+  isDraft: pr.isDraft,
+  author: author(pr.author),
+  partOf,
+});
+
 export const readIssue = async (gh, project, repo, number) => {
-  const data = await gh.graphql(ISSUE_QUERY, { ...splitRepo(repo), number });
+  const variables = { ...splitRepo(repo), number };
+  const data = await gh.graphql(ISSUE_QUERY, variables);
   const node = data.repository.issue;
   if (!node) {
     return null;
   }
-  const closer = node.timelineItems.nodes[0]?.closer;
+  const closing = await paginate(
+    gh,
+    ISSUE_CLOSING_PRS_QUERY,
+    variables,
+    (next) => next.repository.issue.closedByPullRequestsReferences,
+    { cursor: 'closingAfter', page: node.closedByPullRequestsReferences },
+  );
+  const references = await paginate(
+    gh,
+    ISSUE_REFERENCING_PRS_QUERY,
+    variables,
+    (next) => next.repository.issue.references,
+    { cursor: 'referencesAfter', page: node.references },
+  );
+  const pullRequests = new Map(closing.map((pr) => [pr.number, linkedPr(pr, false)]));
+  for (const { source } of references) {
+    if (
+      source?.__typename === 'PullRequest' &&
+      source.repository.nameWithOwner.toLowerCase() === repo.toLowerCase() &&
+      !pullRequests.has(source.number) &&
+      partOfNumbers(source.body).includes(number)
+    ) {
+      pullRequests.set(source.number, linkedPr(source, true));
+    }
+  }
+  const closer = node.closed.nodes[0]?.closer;
   const card = node.projectItems.nodes.find((projectItem) => projectItem.project.id === project.id);
   return {
     issue: {
@@ -230,12 +335,7 @@ export const readIssue = async (gh, project, repo, number) => {
       assignees: node.assignees.nodes.map((assignee) => assignee.login),
       labels: node.labels.nodes.map((label) => label.name),
       labelIds: Object.fromEntries(node.labels.nodes.map((label) => [label.name, label.id])),
-      pullRequests: node.closedByPullRequestsReferences.nodes.map((pr) => ({
-        number: pr.number,
-        state: pr.state,
-        isDraft: pr.isDraft,
-        author: author(pr.author),
-      })),
+      pullRequests: [...pullRequests.values()],
       closedByMergedPr:
         node.state === 'CLOSED' && closer?.__typename === 'PullRequest' && closer.merged
           ? (author(closer.author) ?? { login: null, type: 'Unknown' })
@@ -307,21 +407,25 @@ const apply = async (gh, project, repo, number, { issue, item }, decision) => {
     );
   }
   if (decision.assign) {
-    // The REST endpoint ignores a login that cannot be assigned, such as a fork's author.
     await gh.rest('POST', `repos/${repo}/issues/${number}/assignees`, { assignees: [decision.assign] });
   }
 };
 
-const syncIssue = async (gh, project, repo, number, dryRun) => {
+export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun) => {
   const state = await readIssue(gh, project, repo, number);
   if (!state) {
     console.log(`${repo}#${number}: not an issue, skipped`);
     return;
   }
-  const decision = decide(state.issue, state.item);
+  const decision = decide(state.issue, state.item, { unlinked });
   if (decision.skip) {
     console.log(`${repo}#${number}: ${decision.skip}, skipped`);
     return;
+  }
+  // The assignees endpoint silently ignores a login that cannot be assigned, such as a fork's
+  // author, so without this check the same assignment would be retried on every pass.
+  if (decision.assign && !(await gh.canAssign(repo, decision.assign))) {
+    decision.assign = null;
   }
   const summary = describe(decision, state.item);
   console.log(`${repo}#${number}: ${dryRun ? '[dry run] ' : ''}${summary}`);
@@ -380,23 +484,42 @@ export const readProject = async (gh, ref) => {
   };
 };
 
-const targets = async (gh, project, args) => {
+/**
+ * The issues a run concerns, each once, never one of a repository the run was not given: an issue
+ * of another repository may be private, and this run's log may not be. `args.previousBody` is the
+ * body the single `--pr` had before an edit.
+ */
+export const targets = async (gh, project, args) => {
   const keys = new Map();
-  const add = (repo, number) => keys.set(`${repo.toLowerCase()}#${number}`, { repo, number });
+  const add = (repo, number, unlinked = false) =>
+    keys.set(`${repo.toLowerCase()}#${number}`, { repo, number, unlinked });
 
   for (const { repo, number } of args.issues) {
     add(repo, number);
   }
   for (const { repo, number } of args.prs) {
-    const data = await gh.graphql(PR_QUERY, { ...splitRepo(repo), number });
-    // An issue of another repository may be private, and this run's log may not be.
-    for (const closing of data.repository.pullRequest?.closingIssuesReferences.nodes ?? []) {
-      if (closing.repository.nameWithOwner.toLowerCase() === repo.toLowerCase()) {
-        add(repo, closing.number);
-      }
+    const variables = { ...splitRepo(repo), number };
+    const data = await gh.graphql(PR_QUERY, { ...variables, after: null });
+    const pull = data.repository.pullRequest;
+    if (!pull) {
+      continue;
     }
-    for (const previous of closingNumbers(process.env.PR_PREVIOUS_BODY, repo)) {
-      add(repo, previous);
+    const closing = await paginate(gh, PR_QUERY, variables, (next) => next.repository.pullRequest.closingIssuesReferences, {
+      page: pull.closingIssuesReferences,
+    });
+    const linked = new Set([
+      ...closing
+        .filter((issue) => issue.repository.nameWithOwner.toLowerCase() === repo.toLowerCase())
+        .map((issue) => issue.number),
+      ...partOfNumbers(pull.body),
+    ]);
+    for (const linkedNumber of linked) {
+      add(repo, linkedNumber);
+    }
+    for (const previous of [...closingNumbers(args.previousBody, repo), ...partOfNumbers(args.previousBody)]) {
+      if (!linked.has(previous)) {
+        add(repo, previous, true);
+      }
     }
   }
   if (args.all) {
@@ -419,7 +542,7 @@ const targets = async (gh, project, args) => {
 };
 
 const main = async () => {
-  const args = parseArgs(process.argv.slice(2));
+  const args = { ...parseArgs(process.argv.slice(2)), previousBody: process.env.PR_PREVIOUS_BODY };
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   if (!token) {
     throw new Error('GH_TOKEN or GITHUB_TOKEN is required');
@@ -431,12 +554,12 @@ const main = async () => {
   }
 
   let failures = 0;
-  for (const { repo, number } of await targets(gh, project, args)) {
+  for (const target of await targets(gh, project, args)) {
     try {
-      await syncIssue(gh, project, repo, number, args.dryRun);
+      await syncIssue(gh, project, target, args.dryRun);
     } catch (error) {
       failures += 1;
-      console.log(`::error::${repo}#${number}: ${error.message}`);
+      console.log(`::error::${target.repo}#${target.number}: ${error.message}`);
     }
   }
   if (failures > 0) {
