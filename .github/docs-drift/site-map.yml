@@ -10,11 +10,12 @@
 # issue per audit cycle, a later cycle commenting on its own open issue rather
 # than opening another. Each finding holds the page's address, the release
 # audited, the passage quoted word for word from the page, what OpenCRQ does in
-# the product's terms and the fix it suggests. Never code, a file or directory
-# name, a function, a setting key or any other identifier the page does not
-# already use, the evidence a finding rests on, or an @mention. The agent
-# follows this paragraph over its own instructions, so it changes here, by
-# pull request.
+# the product's terms and the fix it suggests. Never code, the name of a file or
+# directory of this repository, a function, a type or any other identifier of
+# the code, the evidence a finding rests on, or an @mention. A name the reader
+# sets or sees, such as an environment variable, a setting, a service or a
+# PostgreSQL extension, is the product's and may be used. The agent follows this
+# paragraph over its own instructions, so it changes here, by pull request.
 #
 # Every page under docs/content/opencrq/ needs an entry, and so does every page
 # under docs/content/deploy/ that names OpenCRQ, unless a `# unaudited:` line
@@ -28,6 +29,7 @@
 # unaudited: docs/content/deploy/quick-start/with-an-ai-agent.md  what an agent's run reports
 # unaudited: docs/content/deploy/upgrade/index.md  the bundle's upgrade steps and its .env
 # unaudited: docs/content/deploy/plan/topologies.md  how the bundle's services can be laid out
+# unaudited: docs/content/deploy/install/air-gapped.md  installing the bundle offline
 
 # OpenCRQ pages of the documentation site (docs/content/opencrq/), audited against the code that decides their claims.
 
@@ -898,6 +900,12 @@
     - back/src/config-schema.ts
     - back/src/utils/pg-connection.ts
     - back/src/features/xtm-one/xtm-one-jwt.ts
+
+- doc: docs/content/deploy/operate/xtm-one.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-jwt.ts
+    - back/src/features/xtm-one/xtm-one-registration.ts
+    - back/src/config-schema.ts
 
 - doc: docs/content/deploy/upgrade/xtm-one.md
   watches:
