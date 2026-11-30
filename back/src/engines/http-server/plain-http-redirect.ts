@@ -1,32 +1,40 @@
 import type { Server as HttpsServer } from 'node:https';
 import type { Socket } from 'node:net';
+import type { WarningThrottleOptions } from './warning-throttle';
 import { createServer } from 'node:http';
+import { createWarningThrottle } from './warning-throttle';
 
 const TLS_HANDSHAKE_RECORD = 0x16;
 // Node's own TLS `handshakeTimeout`, so a connection that never sends a byte is held no longer than one that stalls its handshake.
 const FIRST_BYTE_TIMEOUT_MS = 120_000;
-const WARNING_INTERVAL_MS = 5 * 60_000;
-// Bounds the throttle's memory against a scanner sending a new Host header on every request.
-const MAX_THROTTLED_ADDRESSES = 1_000;
 const HOST_PATTERN = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i;
 
 type Warn = (message: string, data: Record<string, unknown>) => void;
 
 const PROXY_HINT = 'A proxy or an ingress in front of OpenCRQ must reach it over HTTPS too';
 
-const throttledWarning = (warn: Warn, now: () => number) => {
-  const lastWarnedAt = new Map<string, number>();
-  return (host: string | undefined, remoteAddress: string | undefined): void => {
-    const key = host ?? '';
-    const at = now();
-    const last = lastWarnedAt.get(key);
-    if (last !== undefined && at - last < WARNING_INTERVAL_MS) {
+export interface PlainHttpRedirectOptions extends WarningThrottleOptions {
+  firstByteTimeoutMs?: number,
+}
+
+/**
+ * Makes the HTTPS server answer a plain HTTP request on its port with a 308 to the same Host and
+ * path over https (a 400 without a usable Host header) instead of dropping the connection without
+ * a byte, and logs a warning at most once per address every five minutes (`createWarningThrottle`).
+ * The first byte of each connection tells the two apart, so the server's own `connection` listeners
+ * are replaced: call it once, before the server listens. A connection that sends no byte within
+ * `firstByteTimeoutMs` is closed.
+ */
+export const redirectPlainHttpOnHttpsPort = (
+  server: HttpsServer,
+  warn: Warn,
+  { firstByteTimeoutMs = FIRST_BYTE_TIMEOUT_MS, ...throttleOptions }: PlainHttpRedirectOptions = {},
+): void => {
+  const claimWarning = createWarningThrottle(throttleOptions);
+  const warnPlainHttp = (host: string | undefined, remoteAddress: string | undefined): void => {
+    if (!claimWarning(host ?? '')) {
       return;
     }
-    if (lastWarnedAt.size >= MAX_THROTTLED_ADDRESSES) {
-      lastWarnedAt.clear();
-    }
-    lastWarnedAt.set(key, at);
     warn(
       host
         ? `A plain HTTP request reached the HTTPS port at ${host}: open https://${host} instead. ${PROXY_HINT}`
@@ -34,17 +42,6 @@ const throttledWarning = (warn: Warn, now: () => number) => {
       { address: host ?? null, remoteAddress },
     );
   };
-};
-
-/**
- * Makes the HTTPS server answer a plain HTTP request on its port with a 308 to the same Host and
- * path over https (a 400 without a usable Host header) instead of dropping the connection without
- * a byte, and logs a warning at most once per address every five minutes. The first byte of each
- * connection tells the two apart, so the server's own `connection` listeners are replaced: call it
- * once, before the server listens.
- */
-export const redirectPlainHttpOnHttpsPort = (server: HttpsServer, warn: Warn, now: () => number = Date.now): void => {
-  const warnPlainHttp = throttledWarning(warn, now);
 
   const redirector = createServer((request, response) => {
     const { host } = request.headers;
@@ -63,7 +60,7 @@ export const redirectPlainHttpOnHttpsPort = (server: HttpsServer, warn: Warn, no
   server.removeAllListeners('connection');
   server.on('connection', (socket: Socket) => {
     const drop = () => socket.destroy();
-    socket.setTimeout(FIRST_BYTE_TIMEOUT_MS);
+    socket.setTimeout(firstByteTimeoutMs);
     socket.once('timeout', drop);
     socket.once('error', drop);
     socket.once('data', (chunk: Buffer) => {

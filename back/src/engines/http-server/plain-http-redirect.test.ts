@@ -3,6 +3,7 @@ import { request as httpRequest } from 'node:http';
 import { createServer as createHttpsServer, get as httpsGet } from 'node:https';
 import { connect } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlainHttpRedirectOptions } from './plain-http-redirect';
 import { createTestXtmCa } from '../../features/edition/xtm-license-fixtures';
 import { redirectPlainHttpOnHttpsPort } from './plain-http-redirect';
 
@@ -18,10 +19,10 @@ afterEach(async () => {
   })));
 });
 
-const startServer = async (now: () => number = Date.now) => {
+const startServer = async (options: PlainHttpRedirectOptions = {}) => {
   const warn = vi.fn<(message: string, data: Record<string, unknown>) => void>();
   const server = createHttpsServer(credentials, (_request, response) => response.end('served over TLS'));
-  redirectPlainHttpOnHttpsPort(server, warn, now);
+  redirectPlainHttpOnHttpsPort(server, warn, options);
   servers.push(server);
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
@@ -108,7 +109,7 @@ describe('redirectPlainHttpOnHttpsPort', () => {
 
   it('warns once per address, then stays silent until five minutes have passed', async () => {
     let clock = 1_000_000;
-    const { port, warn } = await startServer(() => clock);
+    const { port, warn } = await startServer({ now: () => clock });
 
     await plainRequest(port, { host: 'opencrq.example' });
     await plainRequest(port, { host: 'opencrq.example' });
@@ -121,5 +122,18 @@ describe('redirectPlainHttpOnHttpsPort', () => {
     await plainRequest(port, { host: 'opencrq.example' });
 
     expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it('closes a connection that sends no byte within the first-byte timeout', async () => {
+    const { port } = await startServer({ firstByteTimeoutMs: 50 });
+
+    const closedAfterMs = await new Promise<number>((resolve, reject) => {
+      const openedAt = Date.now();
+      const socket = connect(port, '127.0.0.1');
+      socket.once('close', () => resolve(Date.now() - openedAt));
+      socket.once('error', reject);
+    });
+
+    expect(closedAfterMs).toBeLessThan(5_000);
   });
 });
