@@ -10,9 +10,9 @@
 # under docs/content/deploy/ that names OpenCRQ, unless a `# unaudited:` line
 # below leaves it out, with the reason it makes no claim the code decides. The
 # references under docs/content/reference/opencrq/ are generated from this
-# repository's code by the site itself and are left out. Check a change with
-# `node .github/docs-drift/scripts/check-site-map.js <dir>`, <dir> holding the
-# mirror's docs/content.
+# repository's code by the site itself and are left out. Each audit run reports
+# the pages missing from this map, the mapped pages the site removed and the
+# watches that match no file at the release.
 #
 # unaudited: docs/content/deploy/index.md  the platform overview
 # unaudited: docs/content/deploy/configure/xtm-one.md  XTM One's settings, OpenCRQ's address among them
