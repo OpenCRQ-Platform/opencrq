@@ -8,10 +8,12 @@
 #
 # The agent audits the pages a new release or a site change touches, and every
 # mapped page once a month, so a watch missing here delays a drift by a month at
-# most. It ends each audit cycle with a comment on the tracking issue of the
-# docs-drift workflow: the release audited, the pages audited, whether it
-# reported to the mirror, and the pages and watches below that need fixing. A
-# week without that comment means the audit did not run.
+# most. On the tracking issue of the docs-drift workflow, it keeps one status
+# comment of its own, edited on every weekly run: the date of the run, the
+# release and the state of the current cycle. A date more than a week old means
+# the audit did not run. It adds a comment only when a cycle ends with something
+# to act on: a report to the mirror, or pages and watches below that need
+# fixing, with the release and the pages audited.
 #
 # What the agent may publish on the mirror, which is public: at most one
 # `feedback` issue per audit cycle, a later cycle commenting on its own open
