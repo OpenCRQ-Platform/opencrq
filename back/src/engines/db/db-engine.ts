@@ -10,10 +10,10 @@ import { config } from '../../config';
 import { seedDefaultThreatsLoad } from '../../features/default-threats/default-threats-dataset';
 import { sleep } from '../../utils';
 import { createLogger } from '../../utils/logger';
-import { buildPgConnectionConfig, buildPgControlConnectionConfig, checkReleaseOnConnect } from '../../utils/pg-connection';
+import { buildPgConnectionConfig, buildPgControlConnectionConfig, checkReleaseOnConnect, processRelease } from '../../utils/pg-connection';
 import { registerEngine } from '../engines-manager';
-import { imageRelease, imageVersion } from '../../utils/platform-version';
-import { claimDatabase, DB_INITIALIZATION_LOCK } from '../../utils/release-fence';
+import { imageVersion } from '../../utils/platform-version';
+import { claimDatabase, DB_INITIALIZATION_LOCK, ReleaseFencedError } from '../../utils/release-fence';
 import { probeConnection } from './db-connection-probe';
 import { computePoolName, instrumentPoolAcquisition, recordReconnectionAttempt, registerDbPoolMetrics } from './db-metrics';
 import { readDatabaseStatistics, registerDbTableMetrics } from './db-table-metrics';
@@ -24,7 +24,7 @@ import { xtmOneSeedDirectoryFromConfig } from './xtm-one-seed-accounts';
 
 const DB_ENGINE_KEY = 'db';
 const logger = createLogger({ engine: DB_ENGINE_KEY });
-const { logTrace, logWarn, logFromError, logFromFatalError } = logger;
+const { logTrace, logWarn, logError, logFromError, logFromFatalError } = logger;
 
 const reconnecting = new Set<Pool>();
 
@@ -60,6 +60,10 @@ const waitForDatabase = async (maxRetries = 30, delayMs = 1_000) => {
     try {
       return await probeConnection(pool);
     } catch (e) {
+      // A newer release's database stays newer: retrying would only delay the exit.
+      if (e instanceof ReleaseFencedError) {
+        throw e;
+      }
       lastErr = e;
       logTrace(`Database not ready (attempt ${attempt}/${maxRetries}). Retrying in ${delayMs}ms...`);
       await sleep(delayMs);
@@ -68,15 +72,19 @@ const waitForDatabase = async (maxRetries = 30, delayMs = 1_000) => {
   throw fromError(lastErr, `Database not ready after ${maxRetries} attempts`);
 };
 
-const fenceOlderReleases = async () => {
-  const release = imageRelease();
-  if (release === undefined) {
+const fenceOlderReleases = async ({ record }: { record: boolean }) => {
+  if (processRelease === undefined) {
     return;
   }
   try {
-    const claimed = await claimDatabase(pool, release);
+    const claimed = await claimDatabase(pool, processRelease, { record });
     if (claimed.terminated > 0) {
-      logWarn('Terminated the database connections of older releases', { terminated: claimed.terminated, release: release.version });
+      logWarn('Terminated the database connections of older releases', { terminated: claimed.terminated, release: processRelease.version });
+    }
+    if (claimed.unreachable > 0) {
+      logError('Older releases are connected under another database role, which this one cannot terminate', {
+        unreachable: claimed.unreachable, release: processRelease.version,
+      });
     }
   } catch (error) {
     logFromFatalError(error, 'Could not take over the database from older releases');
@@ -93,8 +101,9 @@ const startDbEngine = async () => {
     logTrace('Acquired database initialization lock.');
 
     // Before the reset, which a transaction of an older release would block, and before the
-    // migrations, which it would run against; again after them, on the table they just created.
-    await fenceOlderReleases();
+    // migrations, which it would run against. Recorded only once they are done: a failed migration
+    // rolls back, and the older release can then come back once this lock is released.
+    await fenceOlderReleases({ record: false });
 
     const resetEnabled = Boolean(config().platform?.reset_on_version_change);
 
@@ -113,7 +122,7 @@ const startDbEngine = async () => {
     } catch (error) {
       logFromFatalError(error, 'Migration failed');
     }
-    await fenceOlderReleases();
+    await fenceOlderReleases({ record: true });
 
     // Restore deployment-level metadata (the instance id) wiped
     // by the reset, now that migrations have recreated the table. Runs before

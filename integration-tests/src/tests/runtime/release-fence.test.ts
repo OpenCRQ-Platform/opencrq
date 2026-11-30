@@ -1,6 +1,7 @@
 import { applicationNameFor, assertNotFenced, claimDatabase, DB_INITIALIZATION_LOCK, readRecordedRelease, ReleaseFencedError } from '@app/back/src/utils/release-fence';
 import type { ImageRelease } from '@app/back/src/utils/platform-version';
 import pg from 'pg';
+import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pool } from '../../setup/db';
 import { getWorkerDbName, pgConfig } from '../../setup/pg-config';
@@ -33,23 +34,33 @@ describe('fencing an older release out of the database', () => {
   });
 
   it('records the release on a database no release has claimed', async () => {
-    await expect(claimDatabase(pool, newer)).resolves.toEqual({ terminated: 0 });
+    await expect(claimDatabase(pool, newer, { record: true })).resolves.toEqual({ terminated: 0, unreachable: 0 });
     await expect(readRecordedRelease(pool)).resolves.toEqual(newer);
   });
 
+  it('terminates without recording while the migrations have not run yet', async () => {
+    await claimDatabase(pool, older, { record: true });
+    const stale = await connect(applicationNameFor(older));
+
+    await expect(claimDatabase(pool, newer, { record: false })).resolves.toEqual({ terminated: 1, unreachable: 0 });
+
+    await expect(stale.query('SELECT 1')).rejects.toThrow();
+    await expect(readRecordedRelease(pool)).resolves.toEqual(older);
+  });
+
   it('refuses the claim of an older release once a newer one is recorded', async () => {
-    await claimDatabase(pool, newer);
-    await expect(claimDatabase(pool, older)).rejects.toBeInstanceOf(ReleaseFencedError);
+    await claimDatabase(pool, newer, { record: true });
+    await expect(claimDatabase(pool, older, { record: false })).rejects.toBeInstanceOf(ReleaseFencedError);
     await expect(readRecordedRelease(pool)).resolves.toEqual(newer);
   });
 
   it('terminates an older release\'s connection and rolls back its transaction in flight', async () => {
-    await claimDatabase(pool, older);
+    await claimDatabase(pool, older, { record: true });
     const stale = await connect(applicationNameFor(older));
     await stale.query('BEGIN');
     await stale.query('INSERT INTO platform_metadata (key, value) VALUES (\'release_fence_probe\', \'written by the older release\')');
 
-    await expect(claimDatabase(pool, newer)).resolves.toEqual({ terminated: 1 });
+    await expect(claimDatabase(pool, newer, { record: true })).resolves.toEqual({ terminated: 1, unreachable: 0 });
 
     await expect(stale.query('COMMIT')).rejects.toThrow();
     const { rows } = await pool.query('SELECT 1 FROM platform_metadata WHERE key = \'release_fence_probe\'');
@@ -62,15 +73,44 @@ describe('fencing an older release out of the database', () => {
     const noRelease = await connect(applicationNameFor(undefined));
     const otherApplication = await connect('psql');
 
-    await expect(claimDatabase(pool, newer)).resolves.toEqual({ terminated: 0 });
+    await expect(claimDatabase(pool, newer, { record: true })).resolves.toEqual({ terminated: 0, unreachable: 0 });
 
     for (const client of [sameRelease, sameCommit, noRelease, otherApplication]) {
       await expect(client.query('SELECT 1')).resolves.toBeDefined();
     }
   });
 
+  it('counts apart, and leaves alone, an older release connected under a role the claiming one is no member of', async () => {
+    const suffix = uuidv7().replaceAll('-', '').slice(-12);
+    const claiming = `release_fence_claiming_${suffix}`;
+    const other = `release_fence_other_${suffix}`;
+    const password = uuidv7();
+    for (const role of [claiming, other]) {
+      await pool.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+      await pool.query(`GRANT CONNECT ON DATABASE ${getWorkerDbName()} TO ${role}`);
+    }
+    await pool.query(`GRANT SELECT ON platform_metadata TO ${claiming}`);
+    const claimingPool = new pg.Pool({ ...pgConfig, database: getWorkerDbName(), user: claiming, password });
+    try {
+      const stale = new pg.Client({ ...pgConfig, database: getWorkerDbName(), user: other, password, application_name: applicationNameFor(older) });
+      stale.on('error', () => undefined);
+      await stale.connect();
+      clients.push(stale);
+
+      await expect(claimDatabase(claimingPool, newer, { record: false })).resolves.toEqual({ terminated: 0, unreachable: 1 });
+      await expect(stale.query('SELECT 1')).resolves.toBeDefined();
+    } finally {
+      await claimingPool.end();
+      await Promise.all(clients.splice(0).map((client) => client.end().catch(() => undefined)));
+      for (const role of [claiming, other]) {
+        await pool.query(`DROP OWNED BY ${role}`);
+        await pool.query(`DROP ROLE ${role}`);
+      }
+    }
+  });
+
   it('refuses a new connection of an older release, and only of an older one', async () => {
-    await claimDatabase(pool, newer);
+    await claimDatabase(pool, newer, { record: true });
 
     const stale = await connect(applicationNameFor(older));
     await expect(assertNotFenced(stale, older)).rejects.toBeInstanceOf(ReleaseFencedError);
