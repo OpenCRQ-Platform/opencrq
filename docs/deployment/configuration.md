@@ -6,7 +6,7 @@ This guide details the environment variables and configuration options for deplo
 
 | Variable                    | Required | Default Value | Architectural/Functional Impact                                                   |
 |:----------------------------|:--------:|:--------------|:----------------------------------------------------------------------------------|
-| `PROCESS_MANAGER__PROFILE`  |   Yes    | —             | `split` runs the HTTP server and the background worker as separate processes, each with its own database connection pool. `monolith` runs everything in a single process and is only intended for local development — never use it on an environment with real data volume. |
+| `PROCESS_MANAGER__PROFILE`  |    No    | `split`       | `split` runs the HTTP server and the background worker as separate processes, each with its own database connection pool. `monolith` runs everything in a single process and is only intended for local development: never use it on an environment with real data volume. |
 
 ## Database (PostgreSQL)
 
