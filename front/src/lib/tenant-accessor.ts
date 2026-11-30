@@ -49,7 +49,7 @@ export const createTenantAccessor = (router: TenantAwareRouter): TenantAccessor 
   // those queries without `x-tenant-id` and the tenant-scoped procedures rejected them. The landing
   // route's own calls are tenant-independent, so a header they carry over is harmless.
   const pendingTenantId = (matches: ReadonlyArray<MatchWithRouteId>) => {
-    const tenantId = getTenantIdFromMatches(matches, { ignoreContext: true });
+    const tenantId = getTenantIdFromMatches(matches);
     if (tenantId !== null || isPlatformScope(matches.at(-1)?.routeId)) {
       return tenantId;
     }

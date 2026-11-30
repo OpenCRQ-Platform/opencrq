@@ -4,7 +4,7 @@ import { trpcClient } from '../../../../../lib';
 
 export const Route = createFileRoute('/_auth/platform/security/users/$userId')({
   loader: async ({ params }) => {
-    const user = await trpcClient.users.getUser.query({ id: params.userId });
+    const user = await trpcClient.users.getPlatformUser.query({ id: params.userId });
     if (!user) {
       throw notFound();
     }

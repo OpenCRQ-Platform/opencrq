@@ -380,6 +380,26 @@ describe('Authorization (HTTP/tRPC)', () => {
       expect(members.json.result.data.map((row: { user: { id: string } }) => row.user.id)).toEqual([outsider.userId]);
     });
 
+    it('should serve a user of no tenant through the platform user reads whatever tenant x-tenant-id names, and refuse them to an uncapable caller', async () => {
+      const tenantId = await createTenant(services, adminId);
+      const outsider = await createUser(db, 'outsider@test.com');
+
+      const user = await client.query('users.getPlatformUser', { id: outsider.userId }, { tenantId });
+      expect(user.json.result.data.id).toBe(outsider.userId);
+
+      const users = await client.query('users.getPlatformUsers', undefined, { tenantId });
+      expect(users.json.result.data.map((row: { id: string }) => row.id)).toEqual(expect.arrayContaining([adminId, outsider.userId]));
+
+      client.clearCookies();
+      await signInAs(client, outsider.userId);
+
+      const refusedUser = await client.query('users.getPlatformUser', { id: adminId });
+      expect(refusedUser.json.error.data.code).toBe('FORBIDDEN');
+
+      const refusedUsers = await client.query('users.getPlatformUsers');
+      expect(refusedUsers.json.error.data.code).toBe('FORBIDDEN');
+    });
+
     it('should return FORBIDDEN for the same caller sending the x-tenant-id header (client origin, the bypass a platform-only check would miss)', async () => {
       const outsider = await createUser(db, 'outsider@test.com');
       client.clearCookies();

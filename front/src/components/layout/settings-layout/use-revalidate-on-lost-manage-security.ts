@@ -8,8 +8,8 @@ import { useTRPC } from '../../../lib';
  * Replays the security route's `beforeLoad` when the reader loses MANAGE_SECURITY under an open
  * Security page, so the route sends them away instead of leaving a page whose every query is now
  * refused. Reads the raw query: `useHasManageSecurity` answers `false` while loading, which would
- * look like a loss on every mount. Watches the tenant scope only: the platform scope sends no
- * tenant, so the capability request would be refused there.
+ * look like a loss on every mount. Watches the tenant scope only: the platform scope's pages ask no
+ * tenant capability.
  */
 export const useRevalidateOnLostManageSecurity = (canAccessTenant: boolean, securityScope: SecurityScope): void => {
   const trpc = useTRPC();

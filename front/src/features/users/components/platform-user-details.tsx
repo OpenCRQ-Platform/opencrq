@@ -29,7 +29,7 @@ export interface PlatformUserDetailsProps {
 export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = ({ userId, initialUser }) => {
   const trpc = useTRPC();
 
-  const { data: user, isLoading } = useQuery(trpc.users.getUser.queryOptions({ id: userId }, {
+  const { data: user, isLoading } = useQuery(trpc.users.getPlatformUser.queryOptions({ id: userId }, {
     initialData: initialUser,
   }));
 

@@ -101,7 +101,7 @@ export const EditUser: FunctionComponent<EditUserProps> = ({
   const trpc = useTRPC();
 
   const { data: canManageUsers } = useQuery(trpc.platformCapabilities.hasPlatformCapability.queryOptions({ capabilityId: PlatformCapability_ManageUsers }));
-  const { data: user } = useQuery(trpc.users.getUser.queryOptions({ id: userId }));
+  const { data: user } = useQuery(trpc.users.getPlatformUser.queryOptions({ id: userId }));
 
   const userEmail = user?.email ?? '';
 

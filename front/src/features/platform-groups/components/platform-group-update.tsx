@@ -31,7 +31,7 @@ const EditPlatformGroupForm: FunctionComponent<{
 
   const { data: roles } = useSuspenseQuery(trpc.platformRoles.getPlatformRoles.queryOptions());
   const { data: groupRoles } = useSuspenseQuery(trpc.platformGroups.getPlatformGroupRoles.queryOptions({ platformGroupId }));
-  const { data: users } = useSuspenseQuery(trpc.users.getUsers.queryOptions());
+  const { data: users } = useSuspenseQuery(trpc.users.getPlatformUsers.queryOptions());
   const { data: groupUsers } = useSuspenseQuery(trpc.platformGroups.getPlatformGroupUsers.queryOptions({ platformGroupId }));
 
   const initialRoleIds = (groupRoles?.map((r) => r.role.id) ?? []).sort();

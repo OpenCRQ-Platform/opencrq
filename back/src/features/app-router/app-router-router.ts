@@ -122,8 +122,7 @@ export type PlatformProcedure = ReturnType<typeof createPlatformProcedure>;
  * into an explicit `FORBIDDEN`, reads included.
  *
  * A `client` origin becomes a `platform` one: `views.users` would narrow it to the members of the
- * `x-tenant-id` tenant, a header the front still sends while a navigation to the platform scope is
- * pending.
+ * `x-tenant-id` tenant, a header the front sends on the platform scope of a tenant's Security section.
  */
 export const createPlatformSecurityProcedure = (services: ReturnType<typeof instantiateServices>) =>
   createPlatformProcedure(services).use(async ({ ctx, next }) => {
