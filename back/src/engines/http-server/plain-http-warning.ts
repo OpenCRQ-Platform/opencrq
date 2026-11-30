@@ -1,9 +1,7 @@
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-
-const WARNING_INTERVAL_MS = 5 * 60_000;
-// The Host header is the client's to choose: without a cap, varying it would grow the map without bound.
-const MAX_TRACKED_ADDRESSES = 1_000;
+import type { WarningThrottleOptions } from './warning-throttle';
+import { createWarningThrottle } from './warning-throttle';
 
 /** The hosts a browser treats as a secure context over plain HTTP, where sign-in still works. */
 const isLoopbackHost = (hostname: string): boolean => {
@@ -27,46 +25,23 @@ export const isPlainHttpPageRequest = (req: Pick<FastifyRequest, 'hostname' | 'h
   return firstHeaderValue(req.headers['x-forwarded-proto']) !== 'https';
 };
 
-export interface SpaOptions {
+export interface SpaOptions extends WarningThrottleOptions {
   root: string,
   logWarn: (message: string, meta?: Record<string, unknown>) => void,
   expectedAddress: string | undefined,
-  now?: () => number,
-  intervalMs?: number,
-  maxTrackedAddresses?: number,
 }
 
 /**
  * Serves the single-page app (its files, and `index.html` for any other path), and logs a warning
  * when its page is served over plain HTTP at a non-loopback address, at most once per address every
- * `intervalMs`. The CSP's `upgrade-insecure-requests` sends such a page's scripts to `https://`, so
- * it stays blank and this line is the operator's only trace of it.
+ * `intervalMs` (`createWarningThrottle`). The CSP's `upgrade-insecure-requests` sends such a page's
+ * scripts to `https://`, so it stays blank and this line is the operator's only trace of it.
  */
 export const registerSpaWithPlainHttpWarning = (server: FastifyInstance, options: SpaOptions): void => {
   const {
-    root, logWarn, expectedAddress, now = Date.now, intervalMs = WARNING_INTERVAL_MS, maxTrackedAddresses = MAX_TRACKED_ADDRESSES,
+    root, logWarn, expectedAddress, ...throttleOptions
   } = options;
-  const lastWarnedAt = new Map<string, number>();
-
-  const claimWarning = (address: string): boolean => {
-    const at = now();
-    const previous = lastWarnedAt.get(address);
-    if (previous !== undefined && at - previous < intervalMs) {
-      return false;
-    }
-    if (previous === undefined && lastWarnedAt.size >= maxTrackedAddresses) {
-      lastWarnedAt.forEach((warnedAt, key) => {
-        if (at - warnedAt >= intervalMs) {
-          lastWarnedAt.delete(key);
-        }
-      });
-      if (lastWarnedAt.size >= maxTrackedAddresses) {
-        return false;
-      }
-    }
-    lastWarnedAt.set(address, at);
-    return true;
-  };
+  const claimWarning = createWarningThrottle(throttleOptions);
 
   const warn = (req: FastifyRequest): void => {
     const address = `http://${req.host}`;
