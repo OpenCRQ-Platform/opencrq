@@ -22,6 +22,12 @@ const requiredXtmOneSetting = (envVar: string) => {
     .min(1, message);
 };
 
+export const HTTPS_KEY_ENV = 'HTTP_SERVER__HTTPS_CERT__KEY';
+export const HTTPS_CRT_ENV = 'HTTP_SERVER__HTTPS_CERT__CRT';
+
+// An empty value is the same as an absent one: a chart template renders an unset value as ''.
+const pemOrPathSetting = z.string().trim().optional().transform((value) => value || undefined);
+
 /** `setTimeout` holds its delay in a 32-bit int and silently falls back to 1 ms past it. */
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
@@ -184,6 +190,20 @@ export const featureConfigs = {
     port: z.coerce.number(),
     public_port: z.coerce.number().optional(),
     max_response_items: z.coerce.number().int().min(1).default(MAX_RESPONSE_ITEMS_DEFAULT),
+    // Each value is PEM content or a path to a PEM file: a Helm chart fills an env var from a
+    // Secret without mounting a file.
+    https_cert: z.object({
+      key: pemOrPathSetting,
+      crt: pemOrPathSetting,
+    }).superRefine(({ key, crt }, ctx) => {
+      if (Boolean(key) !== Boolean(crt)) {
+        const [set, missing] = key ? [HTTPS_KEY_ENV, HTTPS_CRT_ENV] : [HTTPS_CRT_ENV, HTTPS_KEY_ENV];
+        ctx.addIssue({
+          code: 'custom',
+          message: `${missing} is missing: serving HTTPS needs both ${HTTPS_KEY_ENV} and ${HTTPS_CRT_ENV}. Set it, or unset ${set} to serve plain HTTP`,
+        });
+      }
+    }).optional(),
   }),
 
   front_path: z.string().optional(),

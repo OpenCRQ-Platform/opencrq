@@ -16,6 +16,8 @@ import { HTTP_CLOSE_GRACE_MS } from '../../utils/shutdown-budget';
 import { dbEngine } from '../db';
 import { registerEngine } from '../engines-manager';
 import { registerClientErrorsRoute } from './client-errors-route';
+import { loadHttpsCredentials } from './https-credentials';
+import { redirectPlainHttpOnHttpsPort } from './plain-http-redirect';
 import { registerResponseCompression } from './response-compression';
 import { logTrpcError } from './trpc-error-logging';
 
@@ -52,7 +54,15 @@ const startHttpServerEngine = async () => {
   scopeSessionCookieToPort(httpServerConfig.port);
   setMaxResponseItems(httpServerConfig.max_response_items);
 
-  const server = fastify({ routerOptions: { maxParamLength: 5000 } });
+  const https = loadHttpsCredentials(httpServerConfig.https_cert);
+  let server: FastifyInstance;
+  if (https) {
+    const httpsServer = fastify({ routerOptions: { maxParamLength: 5000 }, https });
+    redirectPlainHttpOnHttpsPort(httpsServer.server, logger.logWarn);
+    server = httpsServer;
+  } else {
+    server = fastify({ routerOptions: { maxParamLength: 5000 } });
+  }
 
   server.register(cors, {
     origin: /^http:\/\/localhost:\d+$/,

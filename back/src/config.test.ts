@@ -442,3 +442,47 @@ describe('pmConfig telemetry.usage', () => {
     expect(pmConfig.telemetry?.usage.enabled).toBe(enabled);
   });
 });
+
+describe('pmConfig http_server.https_cert', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  const withHttpsCert = (httpsCert: Record<string, unknown>) => ({
+    ...baseConfig(),
+    http_server: { host: '0.0.0.0', port: 3002, https_cert: httpsCert },
+  });
+
+  const importConfigError = async (): Promise<string> => {
+    try {
+      await import('./config');
+    } catch (error) {
+      return String(error);
+    }
+    throw new Error('expected the config import to reject');
+  };
+
+  it('fails the boot parse naming the certificate when only the key is set', async () => {
+    rawConfig = withHttpsCert({ key: '/certs/tls.key' });
+
+    const message = await importConfigError();
+
+    expect(message).toContain('HTTP_SERVER__HTTPS_CERT__CRT is missing');
+  });
+
+  it('fails the boot parse naming the key when only the certificate is set', async () => {
+    rawConfig = withHttpsCert({ crt: '/certs/tls.crt', key: '  ' });
+
+    const message = await importConfigError();
+
+    expect(message).toContain('HTTP_SERVER__HTTPS_CERT__KEY is missing');
+  });
+
+  it('reads two empty values as no certificate, the way a chart renders unset ones', async () => {
+    rawConfig = withHttpsCert({ key: '', crt: '' });
+
+    const { pmConfig } = await import('./config');
+
+    expect(pmConfig.http_server?.https_cert).toEqual({ key: undefined, crt: undefined });
+  });
+});
