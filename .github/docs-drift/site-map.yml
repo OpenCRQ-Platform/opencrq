@@ -30,7 +30,7 @@
 # and so does every page under docs/content/opencrq/ and every page under
 # docs/content/deploy/ that names OpenCRQ in any case, unless a `# unaudited:`
 # line below leaves it out, with the reason it makes no claim the code decides.
-# The references under docs/content/reference/ are generated from this
+# The references under docs/content/reference/opencrq/ are generated from this
 # repository's code by the site itself and are left out. Each audit run reports
 # the pages missing from this map, the mapped pages the site removed and the
 # watches that match no file at the release.
@@ -42,6 +42,7 @@
 # unaudited: docs/content/start/whats-new.md  the release notes of the platform
 # unaudited: docs/content/workflows/rehearse-a-crisis.md  an OpenAEV exercise that reads a price OpenCRQ already gave
 # unaudited: docs/content/xtm-one/use/governance.md  an XTM One screen naming OpenCRQ as a coming source
+# unaudited: docs/content/reference/index.md  the landing page of the references
 
 # OpenCRQ pages of the documentation site (docs/content/opencrq/), audited against the code that decides their claims.
 
@@ -962,15 +963,22 @@
 
 - doc: docs/content/develop/apis/mcp.md
   watches:
+    - back/src/features/xtm-one/xtm-one-auth.ts
     - back/src/features/xtm-one/xtm-one-jwt.ts
     - back/src/features/xtm-one/xtm-one-identity.ts
     - back/src/features/xtm-one/xtm-one-registration.ts
 
 - doc: docs/content/xtm-one/build/platform-mcp-servers.md
   watches:
+    - back/src/features/xtm-one/xtm-one-auth.ts
     - back/src/features/xtm-one/xtm-one-jwt.ts
     - back/src/features/xtm-one/xtm-one-identity.ts
     - back/src/features/xtm-one/xtm-one-registration.ts
+
+- doc: docs/content/reference/xtm-one/mcp-tools.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-auth.ts
+    - back/src/features/xtm-one/xtm-one-jwt.ts
 
 - doc: docs/content/workflows/deploy-the-suite.md
   watches:
