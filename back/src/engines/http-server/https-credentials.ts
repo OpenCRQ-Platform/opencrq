@@ -1,6 +1,7 @@
 import { fromError, newError } from '@app/utils';
 import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createSecureContext } from 'node:tls';
 import { HTTPS_CRT_ENV, HTTPS_KEY_ENV } from '../../config-schema';
 
 const PEM_PREFIX = '-----BEGIN';
@@ -37,8 +38,10 @@ export const loadHttpsCredentials = (httpsCert: { key?: string, crt?: string } |
   let certificate;
   try {
     certificate = new X509Certificate(cert);
+    // X509Certificate reads the leaf alone: the context also parses the intermediates after it.
+    createSecureContext({ cert });
   } catch (error) {
-    throw fromError(error, `${HTTPS_CRT_ENV} is not a PEM certificate`);
+    throw fromError(error, `${HTTPS_CRT_ENV} is not a PEM certificate or chain`);
   }
   if (!certificate.checkPrivateKey(privateKey)) {
     throw newError(`${HTTPS_CRT_ENV} does not match the private key of ${HTTPS_KEY_ENV}`, { subject: certificate.subject });

@@ -71,7 +71,7 @@ describe('redirectPlainHttpOnHttpsPort', () => {
     const { port, warn } = await startServer();
 
     const body = await new Promise<string>((resolve, reject) => {
-      httpsGet({ host: '127.0.0.1', port, path: '/', rejectUnauthorized: false }, (response) => {
+      httpsGet({ host: '127.0.0.1', port, path: '/', ca: certificatePem, servername: 'localhost' }, (response) => {
         let text = '';
         response.setEncoding('utf8');
         response.on('data', (chunk: string) => {

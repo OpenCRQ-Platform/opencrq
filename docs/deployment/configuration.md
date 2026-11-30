@@ -72,7 +72,7 @@ Signing in needs OpenCRQ to be reached over HTTPS (see the requirements under [X
 
 - `HTTP_SERVER__HTTPS_CERT__KEY` and `HTTP_SERVER__HTTPS_CERT__CRT` each take PEM content (a value starting with `-----BEGIN`) or a path to a PEM file. Content suits a Kubernetes Secret exposed as an environment variable, with no file to mount.
 - Both set, the application serves HTTPS with them. Neither set (or both empty), it serves plain HTTP, as behind an ingress.
-- Only one set, a path that cannot be read, a key that is not an unencrypted PEM private key, a certificate that is not PEM or does not match the key: the platform refuses to start, naming the variable.
+- Only one set, a path that cannot be read, a key that is not an unencrypted PEM private key, a certificate (or an intermediate of its chain) that is not PEM, a certificate that does not match the key: the platform refuses to start, naming the variable.
 - A plain HTTP request on that port is redirected (`308`, which keeps the method and body) to the same address over `https://`, or answered `400 This address requires HTTPS.` when it carries no usable `Host` header. Each time, a warning names the address used, at most once per address every five minutes: it is also where an ingress or a proxy that forwards plain HTTP to this port shows up.
 - The healthcheck server on `HEALTHCHECK_HTTP_SERVER__PORT` stays plain HTTP, so probes need no change.
 - `XTM_ONE__PLATFORM_URL` is then the `https://` address the certificate is issued for (an IP address goes in its subject alternative names), with the port users reach. XTM One calls this address too, so it must trust the certificate's issuer as well as the browsers do.

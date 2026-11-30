@@ -69,7 +69,23 @@ describe('loadHttpsCredentials', () => {
 
     const message = errorOf(() => loadHttpsCredentials({ key: pair.key, crt: '-----BEGIN CERTIFICATE-----\nnot base64\n-----END CERTIFICATE-----\n' }));
 
-    expect(message).toContain('HTTP_SERVER__HTTPS_CERT__CRT is not a PEM certificate');
+    expect(message).toContain('HTTP_SERVER__HTTPS_CERT__CRT is not a PEM certificate or chain');
+  });
+
+  it('names the certificate setting when an intermediate after a valid certificate is malformed', () => {
+    const pair = selfSignedPair();
+    const brokenIntermediate = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
+
+    const message = errorOf(() => loadHttpsCredentials({ key: pair.key, crt: `${pair.crt}${brokenIntermediate}` }));
+
+    expect(message).toContain('HTTP_SERVER__HTTPS_CERT__CRT is not a PEM certificate or chain');
+  });
+
+  it('takes a certificate followed by its chain', () => {
+    const pair = selfSignedPair();
+    const chain = `${pair.crt}${selfSignedPair().crt}`;
+
+    expect(loadHttpsCredentials({ key: pair.key, crt: chain })).toEqual({ key: pair.key, cert: chain });
   });
 
   it('refuses a certificate issued for another key', () => {

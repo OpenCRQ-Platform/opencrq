@@ -42,8 +42,9 @@ const freePort = async (): Promise<number> => new Promise((resolve, reject) => {
 const fetchRobots = async (
   get: typeof httpGet | typeof httpsGet,
   url: string,
+  trustedCertificate?: string,
 ): Promise<{ statusCode?: number, peerFingerprint?: string, location?: string }> => new Promise((resolve, reject) => {
-  get(url, { rejectUnauthorized: false }, (response) => {
+  get(url, trustedCertificate ? { ca: trustedCertificate, servername: 'localhost' } : {}, (response) => {
     const { socket, statusCode, headers: { location } } = response;
     const peerFingerprint = socket instanceof TLSSocket ? socket.getPeerCertificate().fingerprint256 : undefined;
     response.resume();
@@ -88,7 +89,7 @@ describe('http-server-engine', () => {
     await onEnginesStarted?.();
 
     try {
-      const response = await fetchRobots(httpsGet, `https://127.0.0.1:${port}/robots.txt`);
+      const response = await fetchRobots(httpsGet, `https://127.0.0.1:${port}/robots.txt`, certificatePem);
 
       expect(response).toEqual({ statusCode: 200, peerFingerprint: new X509Certificate(certificatePem).fingerprint256 });
       expect(await fetchRobots(httpGet, `http://127.0.0.1:${port}/robots.txt`))
