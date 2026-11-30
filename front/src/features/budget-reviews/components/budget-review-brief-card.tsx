@@ -1,12 +1,12 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Paper, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { BriefClauses } from '../budget-review-brief-utils';
 import type { BudgetLineNature } from '../budget-review-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { cn, formatDate } from '../../../utils';

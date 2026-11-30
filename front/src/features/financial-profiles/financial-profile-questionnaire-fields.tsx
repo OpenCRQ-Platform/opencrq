@@ -1,4 +1,3 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@filigran/ui';
 import { ProgressBar, Text } from '@filigran/design-system';
 import type { RevenueBand } from '@app/module/client';
 import { computeProgress, SECTION_KEYS, sectionProgress } from '@app/module/client';
@@ -8,6 +7,7 @@ import type { FunctionComponent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useWatch } from 'react-hook-form';
 import type { FinancialProfileAnswers } from './financial-profile-schema';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../components/legacy-ui';
 import { LoadedDailyLabourCostCard } from './financial-profile-cards';
 import { SECTION_INTROS, SECTION_TITLES } from './financial-profile-questions';
 import { EMPTY_FINANCIAL_PROFILE_ANSWERS } from './financial-profile-schema';

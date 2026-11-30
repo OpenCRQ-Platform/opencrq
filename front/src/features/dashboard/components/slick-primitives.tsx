@@ -1,5 +1,5 @@
-import { Skeleton } from '@filigran/ui';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard } from '../../../components/shared';
 import { cn } from '../../../utils';
 

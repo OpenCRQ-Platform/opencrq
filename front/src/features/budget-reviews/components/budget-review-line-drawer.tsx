@@ -1,7 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { BUDGET_LINE_MAX_AMORTIZATION_YEARS } from '@app/module/client';
 import { IconButton, Input } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -13,6 +12,7 @@ import { useState } from 'react';
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import type { BudgetLineNature, ControlPosture } from '../budget-review-utils';
+import { useToast } from '../../../components/legacy-ui';
 import {
   ControlIdPill,
   DrawerFormActions,

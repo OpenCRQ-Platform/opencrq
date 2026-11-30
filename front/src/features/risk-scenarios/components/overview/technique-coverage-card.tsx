@@ -1,7 +1,7 @@
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../../components/legacy-ui';
 import { SectionCard } from '../../../../components/shared';
 
 type TechniqueCoverageCardProps = {

@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import { AGED_FINDING_DAYS } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { i18n } from '@lingui/core';
@@ -7,6 +6,7 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, KpiCard, MetricInfo } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { formatPanelCount } from '../../findings-home/findings-panel-utils';

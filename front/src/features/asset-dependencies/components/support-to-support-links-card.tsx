@@ -1,5 +1,4 @@
-import { DataTable, DataTableHeadBarOptions } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { EllipsisVertical } from 'lucide-react';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,6 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
+import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks';

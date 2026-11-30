@@ -1,6 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
 import { Input, SearchField, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,6 +9,7 @@ import { useRef, useState } from 'react';
 import { Controller, useForm, useFormState } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useToast } from '../../../components/legacy-ui';
 import {
   DateFormInput,
   DrawerFormActions,

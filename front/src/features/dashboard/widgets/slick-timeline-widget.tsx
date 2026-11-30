@@ -1,11 +1,11 @@
 import { Activity, DollarSign } from 'lucide-react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Skeleton } from '@filigran/ui';
 import type { FunctionComponent } from 'react';
 import { lazy, Suspense, useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { BandMetric, BandWindowId, PlottedBandPoint } from '../exposure-band-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { buildChartTooltip, chartSeriesColors, chartTooltipRow, chartVerdictColor, escapeHtml } from '../../../components/shared/chart-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';

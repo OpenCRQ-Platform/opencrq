@@ -1,6 +1,6 @@
 import { includesFolded } from '@app/utils/text-fold';
 import { Button, Chip } from '@filigran/design-system';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';

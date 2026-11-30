@@ -18,10 +18,6 @@ export default mergeConfig(viteConfig, defineConfig({
     // Transpiling this workspace is 28% of its test time and is redone on every run. The cache is
     // keyed on each module's own content and is dropped whole when the lockfile moves.
     fsModuleCache: true,
-    // Vitest externalises bare dependencies to Node by default, which cannot resolve the .css
-    // imports @filigran/ui and @uiw/react-md-editor (with its markdown preview) ship. Inlining
-    // routes them through Vite, which can.
-    server: { deps: { inline: [/@filigran\/ui/, /@uiw\//] } },
     // A fresh jsdom per file is most of this workspace's test time, so the files of a worker share
     // one; `vitest.setup.ts` resets what a file could leak into the next.
     isolate: false,

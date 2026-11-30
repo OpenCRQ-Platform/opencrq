@@ -1,5 +1,5 @@
 import { Button, Chip, Paper } from '@filigran/design-system';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH, resolveSeverityBand, SCENARIO_SUPPORTING_ASSET_SORT_KEYS, wholePercent } from '@app/module/client';

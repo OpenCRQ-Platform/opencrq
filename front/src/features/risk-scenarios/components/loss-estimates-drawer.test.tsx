@@ -37,7 +37,7 @@ const refetchStoredEstimates = (next: typeof storedEstimates) => {
   });
 };
 
-vi.mock('@filigran/ui', async (importOriginal) => ({
+vi.mock('../../../components/legacy-ui', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useToast: () => ({ toast: () => {} }),
 }));

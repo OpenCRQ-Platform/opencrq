@@ -37,7 +37,7 @@ Use `DataPageLayout` (table-only) or `DataPageWithCards` (table + card grid togg
 
 **Table-only example** (follow `mitre-tactics-data-table.tsx`):
 ```tsx
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -83,7 +83,7 @@ import { DataPageWithCards } from '../../../components/ui/data-page-layout';
 ```
 
 **Key patterns:**
-- Use `DataPageLayout` or `DataPageWithCards` — never raw `DataTable` from `@filigran/ui`
+- Use `DataPageLayout` or `DataPageWithCards` — never the raw legacy `DataTable` from `components/legacy-ui`
 - Use `useQueryClient()` with `trpc.<path>.queryFilter()` for cache access
 - Use `useConfirmationDialog()` + `DeleteConfirmDialog` for single-item delete flows
 - Pass `onDeleteItems` to `DataPageLayout`/`DataPageWithCards` for built-in bulk delete

@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,6 +6,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { RouteTab } from '../../../components/shared';
 import type { TefCatalog } from '../threat-event-frequency-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { DetailPageLayout, InfoTooltip, RouteTabs } from '../../../components/shared';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';

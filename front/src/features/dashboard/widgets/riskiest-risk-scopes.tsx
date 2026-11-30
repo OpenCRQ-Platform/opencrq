@@ -1,5 +1,4 @@
 import { Card, CardHeader, CardTitle, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -11,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { LifelineDirection } from '../../../components/shared';
 import { roundPercentPoints } from '@app/utils/decimals';
+import { Skeleton } from '../../../components/legacy-ui';
 import { BadgeGroup } from '../../../components/ui';
 import { MetricInfo } from '../../../components/shared';
 import { directionBetween } from '../../../components/shared/lifeline-utils';

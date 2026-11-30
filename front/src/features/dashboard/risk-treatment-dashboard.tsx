@@ -1,8 +1,8 @@
 import { Paper, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../components/legacy-ui';
 import { useTRPC } from '../../lib';
 import { RiskTreatmentScenarioCard } from './widgets/risk-treatment-scenario-card';
 

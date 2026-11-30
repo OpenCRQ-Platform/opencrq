@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro';
-import { Popover, PopoverContent, PopoverTrigger } from '@filigran/ui';
 import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { Popover, PopoverContent, PopoverTrigger } from '../legacy-ui';
 import { cn } from '../../utils';
 
 interface MetricInfoProps {

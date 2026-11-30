@@ -1,5 +1,4 @@
 import { Button } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -8,6 +7,7 @@ import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ScopeIdentity, SizeChoice, TefCatalog } from '../threat-event-frequency-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard, SingleSelectField } from '../../../components/shared';
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useUrlListFilters } from '../../../hooks';

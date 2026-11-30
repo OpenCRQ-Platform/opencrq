@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@filigran/ui';
 import type { ComponentProps, FunctionComponent, ReactElement, ReactNode } from 'react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../legacy-ui';
 import { cn } from '../../../utils';
 
 export interface MenuEntry {

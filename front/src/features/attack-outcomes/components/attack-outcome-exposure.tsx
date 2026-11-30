@@ -1,10 +1,10 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Skeleton } from '@filigran/ui';
 import type { FunctionComponent } from 'react';
 import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo, SectionCard } from '../../../components/shared';
 import { categoricalChartColor } from '../../../components/shared/chart-utils';
 import { ChartSwatch } from '../../../components/ui/chart-segment';

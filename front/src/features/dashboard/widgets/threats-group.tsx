@@ -1,6 +1,5 @@
 import { Button, Card, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
-import { DataTable, Skeleton } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -12,6 +11,7 @@ import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GainReading, TacticGains, TechniqueGain } from '../technique-gains-utils';
+import { DataTable, Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, KpiCard, MetricInfo } from '../../../components/shared';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';

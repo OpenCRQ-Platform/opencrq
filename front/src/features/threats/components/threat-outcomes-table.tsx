@@ -1,5 +1,5 @@
 import { Chip } from '@filigran/design-system';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { plural, t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
