@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { imageRelease, imageVersion, platformVersion } from './platform-version';
+import { imageLacksCommitTime, imageRelease, imageVersion, platformVersion } from './platform-version';
 
 describe('the platform version', () => {
   afterEach(() => {
@@ -51,5 +51,18 @@ describe('the image release', () => {
       vi.stubEnv('APP_COMMIT_TIME', value);
       expect(imageRelease()).toBeUndefined();
     }
+  });
+
+  it('lacks a commit date only in an image built with its version and without a readable one', () => {
+    vi.stubEnv('APP_VERSION', '0.261127.0');
+    for (const value of [undefined, '', 'yesterday']) {
+      vi.stubEnv('APP_COMMIT_TIME', value);
+      expect(imageLacksCommitTime()).toBe(true);
+    }
+    vi.stubEnv('APP_COMMIT_TIME', '2026-11-27T09:00:00Z');
+    expect(imageLacksCommitTime()).toBe(false);
+    vi.stubEnv('APP_VERSION', '');
+    vi.stubEnv('APP_COMMIT_TIME', undefined);
+    expect(imageLacksCommitTime()).toBe(false);
   });
 });

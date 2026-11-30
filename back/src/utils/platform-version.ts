@@ -30,3 +30,9 @@ export const imageRelease = (): ImageRelease | undefined => {
   }
   return { version, committedAt: Math.floor(committedAtMs / 1_000) };
 };
+
+/**
+ * An image built with its version but without a readable commit date: a defect of its build, which
+ * leaves it out of the release fence on both sides.
+ */
+export const imageLacksCommitTime = (): boolean => imageVersion() !== undefined && imageRelease() === undefined;

@@ -12,7 +12,7 @@ import { sleep } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import { buildPgConnectionConfig, buildPgControlConnectionConfig, checkReleaseOnConnect, processRelease } from '../../utils/pg-connection';
 import { registerEngine } from '../engines-manager';
-import { imageVersion } from '../../utils/platform-version';
+import { imageLacksCommitTime, imageVersion } from '../../utils/platform-version';
 import { claimDatabase, DB_INITIALIZATION_LOCK, ReleaseFencedError } from '../../utils/release-fence';
 import { probeConnection } from './db-connection-probe';
 import { computePoolName, instrumentPoolAcquisition, recordReconnectionAttempt, registerDbPoolMetrics } from './db-metrics';
@@ -95,6 +95,12 @@ const startDbEngine = async () => {
   logTrace('Starting database initialization...');
   const serverVersion = await waitForDatabase();
   logTrace('Database is ready.', { postgres: serverVersion ?? 'unknown' });
+
+  if (imageLacksCommitTime()) {
+    logWarn('This image carries APP_VERSION without a readable APP_COMMIT_TIME: it neither fences older releases out of the database nor is fenced out by a newer one', {
+      version: imageVersion(),
+    });
+  }
 
   logTrace('Acquiring database initialization lock...');
   await withSessionLock(pool, DB_INITIALIZATION_LOCK, async () => {
