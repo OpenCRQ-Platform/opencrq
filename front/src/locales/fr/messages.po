@@ -1968,8 +1968,8 @@ msgstr "Un tag « {targetName} » existe déjà. Fusionner « {name} » dans « 
 msgid "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 msgstr "Un tag apparaît ici dès qu'un actif est tagué à la main ou qu'un connecteur en signale un."
 
-msgid "A technique out of category stays visible but never counts in the tiles. An empty bar is no data, never a safe technique."
-msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans les tuiles. Une barre vide est une absence de donnée, jamais une technique sûre."
+msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
+msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans les tuiles. Une icône pâle est une absence de donnée, jamais une technique sûre."
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "Une technique dit ce que la faille permet, jamais que quelqu'un l'a fait ici."
@@ -8726,6 +8726,9 @@ msgstr "Non évalué"
 msgctxt "technique verdict"
 msgid "Not assessed"
 msgstr "Non évaluée"
+
+msgid "Not assessed ({categoryLabel} category)"
+msgstr "Non évaluée (catégorie {categoryLabel})"
 
 msgid "Not computed"
 msgstr "Non calculé"

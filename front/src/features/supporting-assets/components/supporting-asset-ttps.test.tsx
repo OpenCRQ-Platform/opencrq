@@ -16,6 +16,7 @@ interface PageProps {
   columns: Array<ColumnDef<{ id: string }>>,
   isLoading?: boolean,
   leftHeaderContent?: ReactNode,
+  matrixHeader?: ReactNode,
   highlightedTechniques: Array<HighlightedTechnique>,
   forceHighlightedOnly?: boolean,
 }
@@ -25,7 +26,7 @@ const pageProps: { current: PageProps | null } = { current: null };
 vi.mock('../../../components/ui/data-page-layout', () => ({
   DataPageWithTtpMatrix: (props: PageProps) => {
     pageProps.current = props;
-    return <div data-testid="page">{props.leftHeaderContent}</div>;
+    return <div data-testid="page">{props.leftHeaderContent}{props.matrixHeader}</div>;
   },
 }));
 
@@ -225,36 +226,48 @@ describe('SupportingAssetTtps', () => {
     });
   });
 
+  describe('the legend', () => {
+    it('should name the category beside the not assessed swatch', async () => {
+      await renderTab(NO_SCORES, NO_TESTS);
+
+      expect(screen.getByText('Not assessed (Web application category)')).toBeTruthy();
+    });
+  });
+
   describe('a matrix cell', () => {
     const highlightOf = (props: PageProps | null, id: string) => props?.highlightedTechniques.find((technique) => technique.id === id);
-    const barLabels = (highlight: HighlightedTechnique | undefined) => highlight?.bars?.map((bar) => bar.label);
+    const readingLabels = (highlight: HighlightedTechnique | undefined) => highlight?.readings?.map((reading) => reading.label);
 
-    it('should read a vulnerability score beside two empty tracks when OpenAEV never tested it', async () => {
+    it('should read a vulnerability score beside two faint icons when OpenAEV never tested it', async () => {
       const highlight = highlightOf(await renderTab({ techniques: [scored('t1078', 'T1078', 98)], findings: [] }, TESTS), 't1078');
 
-      expect(barLabels(highlight)).toEqual([
+      expect(readingLabels(highlight)).toEqual([
         'Vulnerability: 98 out of 100, Critical band',
         'Prevention: never tested here',
         'Detection: never tested here',
       ]);
-      expect(highlight?.bars?.slice(1).map((bar) => [bar.ratio, bar.figure])).toEqual([[0, ''], [0, '']]);
+      expect(highlight?.readings?.slice(1).map((reading) => [reading.color, reading.figure])).toEqual([
+        ['var(--fds-text-default-disabled)', ''],
+        ['var(--fds-text-default-disabled)', ''],
+      ]);
+      expect(highlight?.bars).toBeUndefined();
     });
 
     it('should read the susceptibility of a person as such, never as a vulnerability', async () => {
       const highlight = highlightOf(await renderTab({ techniques: [susceptible('t1078', 7)], findings: [] }, TESTS), 't1078');
 
-      expect(barLabels(highlight)?.[0]).toBe('Susceptibility: 7 out of 100, Low band');
+      expect(readingLabels(highlight)?.[0]).toBe('Susceptibility: 7 out of 100, Low band');
     });
 
     it('should read the ratio, never the share, on a cell OpenAEV tested that no finding opens', async () => {
       const highlight = highlightOf(await renderTab(NO_SCORES, TESTS), 't1133');
 
-      expect(barLabels(highlight)).toEqual([
+      expect(readingLabels(highlight)).toEqual([
         'Vulnerability: no finding',
         'Prevention: prevented 23/100 on this asset',
         'Detection: never tested here',
       ]);
-      expect(highlight?.bars?.[1]).toMatchObject({ figure: '23/100', ratio: 0.23 });
+      expect(highlight?.readings?.[1]?.figure).toBe('23/100');
     });
 
     it('should keep the verdict hue on a tested cell', async () => {
@@ -271,12 +284,12 @@ describe('SupportingAssetTtps', () => {
       expect(highlight?.accent).toBeUndefined();
     });
 
-    it('should draw a technique with no reading as not assessed, neutral, with its three empty tracks', async () => {
+    it('should tint a technique the category carries with no reading in blue, as not assessed', async () => {
       const highlight = highlightOf(await renderTab(NO_SCORES, NO_TESTS), 't1078');
 
       expect(highlight?.categoryLabel).toBe('Not assessed');
-      expect(highlight?.accent).toBeUndefined();
-      expect(highlight?.bars).toHaveLength(3);
+      expect(highlight?.accent).toBe('var(--fds-color-feedback-info-primary)');
+      expect(highlight?.readings?.map((reading) => reading.figure)).toEqual(['', '', '']);
       expect(highlight?.renderLink).toBeDefined();
     });
   });

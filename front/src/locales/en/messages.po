@@ -1968,8 +1968,8 @@ msgstr "A tag “{targetName}” already exists. Merge “{name}” into “{tar
 msgid "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 msgstr "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 
-msgid "A technique out of category stays visible but never counts in the tiles. An empty bar is no data, never a safe technique."
-msgstr "A technique out of category stays visible but never counts in the tiles. An empty bar is no data, never a safe technique."
+msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
+msgstr "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
@@ -8726,6 +8726,9 @@ msgstr "Not assessed"
 msgctxt "technique verdict"
 msgid "Not assessed"
 msgstr "Not assessed"
+
+msgid "Not assessed ({categoryLabel} category)"
+msgstr "Not assessed ({categoryLabel} category)"
 
 msgid "Not computed"
 msgstr "Not computed"

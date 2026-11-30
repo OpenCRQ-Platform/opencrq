@@ -4,7 +4,7 @@ import type { CSSProperties, FunctionComponent } from 'react';
 import type { TechniqueVerdict, TileVerdict } from './technique-verdict-utils';
 import { cn } from '../../../utils';
 import { feedbackFigureColor, feedbackFillColor } from '../../finding-score';
-import { tileSubtitle, verdictFamily, verdictLabel } from './technique-verdict-labels';
+import { notAssessedLegendLabel, tileSubtitle, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TILE_VERDICTS, VERDICT_ORDER } from './technique-verdict-utils';
 
 const LEGEND_ICON_SIZE = 13;
@@ -72,12 +72,12 @@ export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps
   </div>
 );
 
-export const TechniqueVerdictLegend: FunctionComponent = () => (
+export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }> = ({ categoryLabel }) => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 txt-sub-content text-muted-foreground">
     {VERDICT_ORDER.map((verdict) => (
       <span key={verdict} className="flex items-center gap-1.5">
         <Swatch verdict={verdict} />
-        {verdictLabel(verdict)}
+        {verdict === 'not_assessed' ? notAssessedLegendLabel(categoryLabel) : verdictLabel(verdict)}
       </span>
     ))}
     <span aria-hidden="true" className="h-4 w-px bg-[var(--fds-border-elevation-subtle)]" />

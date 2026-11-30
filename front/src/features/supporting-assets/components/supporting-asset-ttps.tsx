@@ -4,11 +4,11 @@ import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, ExpectationType } from '@app/module/client';
 import { DEFAULT_PHISHING_SUSCEPTIBILITY, resolveSeverityBand } from '@app/module/client';
 import { Bug, Eye, Shield, UserRound } from 'lucide-react';
-import type { FunctionComponent, ReactNode } from 'react';
+import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { CellBar, HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
+import type { CellReading, HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
 import type { DrawerTechnique } from './technique-reading-drawer';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
 import type { TechniqueTests, TestTally } from './technique-tests-utils';
@@ -37,49 +37,36 @@ interface SupportingAssetTtpsProps {
 
 const NO_TESTS: TechniqueTests = { prevention: null, detection: null };
 
-const BAR_ICON_SIZE = 12;
+const READING_ICON_SIZE = 12;
 
-const emptyBar = (label: string, icon: ReactNode): CellBar => ({
-  ratio: 0,
-  fillColor: 'transparent',
-  figureColor: 'var(--fds-text-default-secondary)',
-  figure: '',
-  label,
-  icon,
-});
+const NO_DATA_COLOR = 'var(--fds-text-default-disabled)';
 
-const vulnerabilityBar = (cell: TechniqueScoreCell | null): CellBar => {
+const vulnerabilityReading = (cell: TechniqueScoreCell | null): CellReading => {
   const isSusceptibility = cell?.source === 'susceptibility';
-  const icon = isSusceptibility ? <UserRound size={BAR_ICON_SIZE} /> : <Bug size={BAR_ICON_SIZE} />;
+  const icon = isSusceptibility ? <UserRound size={READING_ICON_SIZE} /> : <Bug size={READING_ICON_SIZE} />;
   if (cell === null) {
-    return emptyBar(t`Vulnerability: no finding`, icon);
+    return { icon, color: NO_DATA_COLOR, figure: '', label: t`Vulnerability: no finding` };
   }
-  const band = resolveSeverityBand(cell.score);
   return {
-    ratio: cell.score / 100,
-    fillColor: severityBandFillColor(band),
-    figureColor: severityBandFigureColor(band),
+    icon,
+    color: severityBandFigureColor(resolveSeverityBand(cell.score)),
     figure: String(cell.score),
     label: gaugeLabel(isSusceptibility ? t`Susceptibility` : t`Vulnerability`, cell.score),
-    icon,
   };
 };
 
 /** The figure is the ratio, never the share: a technique tested once must not read as one tested a hundred times. */
-const testBar = (type: ExpectationType, tally: TestTally | null): CellBar => {
-  const icon = type === 'prevention' ? <Shield size={BAR_ICON_SIZE} /> : <Eye size={BAR_ICON_SIZE} />;
+const testReading = (type: ExpectationType, tally: TestTally | null): CellReading => {
+  const icon = type === 'prevention' ? <Shield size={READING_ICON_SIZE} /> : <Eye size={READING_ICON_SIZE} />;
   if (tally === null) {
-    return emptyBar(tallyHereLabel(type, null), icon);
+    return { icon, color: NO_DATA_COLOR, figure: '', label: tallyHereLabel(type, null) };
   }
-  const band = heldSeverityBand(tally);
   const { held, total } = tally;
   return {
-    ratio: heldShare(tally) / 100,
-    fillColor: severityBandFillColor(band),
-    figureColor: severityBandFigureColor(band),
+    icon,
+    color: severityBandFigureColor(heldSeverityBand(tally)),
     figure: `${held}/${total}`,
     label: tallyHereLabel(type, tally),
-    icon,
   };
 };
 
@@ -232,10 +219,10 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       categoryLabel: verdictLabel(technique.verdict),
       ...(family === null ? {} : { accent: feedbackFillColor(family) }),
       ...(isOutOfCategory ? { outlined: true, marker: verdictLabel(technique.verdict) } : {}),
-      bars: [
-        vulnerabilityBar(technique.scores),
-        testBar('prevention', technique.tests.prevention),
-        testBar('detection', technique.tests.detection),
+      readings: [
+        vulnerabilityReading(technique.scores),
+        testReading('prevention', technique.tests.prevention),
+        testReading('detection', technique.tests.detection),
       ],
       renderLink: ({ className, children }) => (
         <button type="button" className={cn(className, 'text-left')} onClick={() => openDrawer(technique.id)}>
@@ -282,7 +269,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
         sortingStorageKey="supporting-asset-ttps-verdict"
         highlightedTechniques={highlightedTechniques}
         forceHighlightedOnly={verdictFilter !== null}
-        matrixHeader={<TechniqueVerdictLegend />}
+        matrixHeader={<TechniqueVerdictLegend categoryLabel={categoryLabel} />}
         initialSorting={[{ id: 'verdict', desc: false }]}
         leftHeaderContent={
           <div className="flex items-start gap-1.5">
@@ -309,7 +296,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
                       <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
                     </>
                   )}
-                  caveat={<Trans>A technique out of category stays visible but never counts in the tiles. An empty bar is no data, never a safe technique.</Trans>}
+                  caveat={<Trans>A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique.</Trans>}
                 />
               )}
           </div>

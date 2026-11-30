@@ -34,9 +34,8 @@ export const verdictFamily = (verdict: TechniqueVerdict): FeedbackFamily | null 
     case 'not_held': return 'warning';
     case 'open_untested': return 'alert';
     case 'held': return 'success';
-    case 'out_of_category':
-    case 'not_assessed':
-      return null;
+    case 'not_assessed': return 'info';
+    case 'out_of_category': return null;
   }
 };
 
@@ -75,9 +74,12 @@ export const VERDICT_CHIP_SEVERITY: Record<TechniqueVerdict, ChipSeverity> = {
   not_held: 'high',
   open_untested: 'medium',
   held: 'low',
-  not_assessed: 'neutral',
+  not_assessed: 'info',
   out_of_category: 'neutral',
 };
+
+/** Names the category beside the blue swatch: its hue reads as "carried by the category", not as a result. */
+export const notAssessedLegendLabel = (categoryLabel: string): string => t`Not assessed (${categoryLabel} category)`;
 
 export const categoryCarriesLabel = (categoryLabel: string): string => t`${categoryLabel} category`;
 
