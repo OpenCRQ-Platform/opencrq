@@ -17,6 +17,8 @@
 # unaudited: docs/content/deploy/configure/xtm-one.md  XTM One's settings, OpenCRQ's address among them
 # unaudited: docs/content/deploy/quick-start/with-an-ai-agent.md  what an agent's run reports
 # unaudited: docs/content/deploy/upgrade/compatibility.md  the versions of the services the bundle ships
+# unaudited: docs/content/deploy/upgrade/index.md  the bundle's upgrade steps and its .env
+# unaudited: docs/content/deploy/plan/topologies.md  how the bundle's services can be laid out
 
 # OpenCRQ pages of the documentation site (docs/content/opencrq/), audited against the code that decides their claims.
 
@@ -151,6 +153,22 @@
     - module/src/modules/supporting-assets/owner-resolution.ts
     - module/src/modules/supporting-assets/constants.ts
     - back/src/features/app-router/supporting-assets/supporting-assets-router.ts
+
+- doc: docs/content/opencrq/concepts/data-model.md
+  watches:
+    - back/src/features/app-router/app-router-router.ts
+    - module/src/modules/organizations/schema.ts
+    - module/src/modules/supporting-assets/schema.ts
+    - module/src/modules/risk-scenarios/schema.ts
+    - module/src/modules/risk-scenarios/service.ts
+    - module/src/modules/treatment-plans/schema.ts
+    - module/src/modules/budget-reviews/schema.ts
+    - module/src/modules/controls/capability/schema.ts
+    - module/src/modules/controls/capability/scope-posture.ts
+    - module/src/modules/controls/capability/data/capabilities.generated.ts
+    - module/src/modules/compliance-assessments/service.ts
+    - back/src/features/recompute-dispatcher/dispatcher-core.ts
+    - back/src/features/crq-indicators/crq-price-recompute-handler.ts
 
 - doc: docs/content/opencrq/concepts/how-risk-is-quantified.md
   watches:
@@ -839,6 +857,19 @@
     - back/src/features/xtm-sign-in/xtm-sign-in.ts
     - back/src/features/xtm-sign-in/xtm-sign-in-routes.ts
     - front/src/routes/_auth/index.tsx
+
+- doc: docs/content/deploy/operate/health-probes.md
+  watches:
+    - back/src/utils/health-check.ts
+    - back/src/index-pm.ts
+    - back/src/config-schema.ts
+    - back/config/default.json
+    - docker/prod.dockerfile
+
+- doc: docs/content/deploy/operate/troubleshoot.md
+  watches:
+    - back/src/features/xtm-one/xtm-one-registration.ts
+    - back/src/config-schema.ts
 
 - doc: docs/content/deploy/plan/sizing.md
   watches:
