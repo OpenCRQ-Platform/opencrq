@@ -173,26 +173,6 @@ export const ScoreGaugeMark: FunctionComponent<{
   );
 };
 
-export const EmptyScoreGaugeMark: FunctionComponent<{ label: string }> = ({ label }) => {
-  const { centre, arcBottom } = gaugeGeometry(MARK_GAUGE_SIZE);
-  return (
-    <span
-      className="relative inline-block shrink-0"
-      style={{ width: MARK_GAUGE_SIZE, height: arcBottom }}
-    >
-      <GaugeArc fill={null} size={MARK_GAUGE_SIZE} />
-      <span
-        role="img"
-        className="absolute inset-x-0 text-center font-content-compact text-content-compact font-medium leading-none text-default-secondary"
-        style={{ top: centre, transform: 'translateY(-50%)' }}
-        aria-label={label}
-      >
-        {EMPTY_VALUE}
-      </span>
-    </span>
-  );
-};
-
 /** Side between the score's and a tile's, so the score, its two parts and their factors read at three sizes. */
 const FACTOR_GAUGE_SIZE = 56;
 
