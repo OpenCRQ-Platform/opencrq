@@ -2,7 +2,6 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
-import fastifyStatic from '@fastify/static';
 import type { AnyTRPCRouter } from '@trpc/server';
 import type { FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify';
@@ -18,6 +17,7 @@ import { registerEngine } from '../engines-manager';
 import { registerClientErrorsRoute } from './client-errors-route';
 import { loadHttpsCredentials } from './https-credentials';
 import { redirectPlainHttpOnHttpsPort } from './plain-http-redirect';
+import { registerSpaWithPlainHttpWarning } from './plain-http-warning';
 import { registerResponseCompression } from './response-compression';
 import { logTrpcError } from './trpc-error-logging';
 
@@ -191,10 +191,7 @@ export const httpServerEngine = registerEngine({
     },
     registerSPA: (opts: { root: string }): void => {
       serverRegistrars.push((server) => {
-        server.register(fastifyStatic, { root: opts.root });
-        server.setNotFoundHandler((_req, reply) => {
-          reply.sendFile('index.html');
-        });
+        registerSpaWithPlainHttpWarning(server, { root: opts.root, logWarn: logger.logWarn, expectedAddress: config().xtm_one?.platform_url });
       });
     },
   },
