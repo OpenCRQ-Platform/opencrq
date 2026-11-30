@@ -103,7 +103,7 @@ export const GLYPHS: Record<
     { shape: 'path', d: 'M12 12V8' },
   ],
   smartphone: [
-    { shape: 'rect', x: 5, y: 2, width: 14, height: 20, rx: 2 },
+    { shape: 'rect', x: 6, y: 2, width: 12, height: 20, rx: 2 },
     { shape: 'path', d: 'M12 18h.01' },
   ],
   cpu: [
