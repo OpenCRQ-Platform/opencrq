@@ -1,11 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import fastifyStatic from '@fastify/static';
 import type { FastifyInstance } from 'fastify';
 import { fastify } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isPlainHttpPageRequest, registerPlainHttpWarning } from './plain-http-warning';
+import { isPlainHttpPageRequest, registerSpaWithPlainHttpWarning } from './plain-http-warning';
 
 const pageRequest = (hostname: string, headers: Record<string, string> = {}, encrypted = false) => ({
   hostname,
@@ -37,7 +36,7 @@ describe('isPlainHttpPageRequest', () => {
   });
 });
 
-describe('registerPlainHttpWarning', () => {
+describe('registerSpaWithPlainHttpWarning', () => {
   let root: string;
   let server: FastifyInstance;
   let clock: number;
@@ -50,10 +49,11 @@ describe('registerPlainHttpWarning', () => {
     clock = 0;
     logWarn.mockReset();
     server = fastify();
-    registerPlainHttpWarning(server, { logWarn, expectedAddress: 'https://opencrq.lab', now: () => clock, intervalMs: 1000 });
-    await server.register(fastifyStatic, { root });
-    server.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'));
+    registerSpaWithPlainHttpWarning(server, {
+      root, logWarn, expectedAddress: 'https://opencrq.lab', now: () => clock, intervalMs: 1000, maxTrackedAddresses: 2,
+    });
     server.get('/api/ping', () => ({ ok: true }));
+    server.get('/api/proxied', (_req, reply) => reply.type('text/html').send('<html>upstream error</html>'));
     await server.ready();
   });
 
@@ -85,9 +85,24 @@ describe('registerPlainHttpWarning', () => {
       .toEqual(['http://10.0.0.5:4000', 'http://10.0.0.6:4000', 'http://10.0.0.5:4000'].map((address) => expect.objectContaining({ address })));
   });
 
-  it('stays silent on assets and API calls', async () => {
+  it('keeps the addresses warned within the interval when the map is full, and skips a new one until an entry expires', async () => {
+    await get('/', '10.0.0.5:4000');
+    await get('/', '10.0.0.6:4000');
+    await get('/', '10.0.0.7:4000');
+    await get('/', '10.0.0.5:4000');
+    clock = 1000;
+    await get('/', '10.0.0.7:4000');
+
+    expect(logWarn.mock.calls.map(([, meta]) => meta))
+      .toEqual(['http://10.0.0.5:4000', 'http://10.0.0.6:4000', 'http://10.0.0.7:4000'].map((address) => expect.objectContaining({ address })));
+  });
+
+  it('stays silent on assets and API calls, an API reply with an HTML body included', async () => {
+    const proxied = await get('/api/proxied', '10.0.0.5:4000');
     await get('/app.js', '10.0.0.5:4000');
     await get('/api/ping', '10.0.0.5:4000');
+
+    expect(proxied.headers['content-type']).toContain('text/html');
 
     expect(logWarn).not.toHaveBeenCalled();
   });

@@ -1,3 +1,4 @@
+import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 const WARNING_INTERVAL_MS = 5 * 60_000;
@@ -26,33 +27,52 @@ export const isPlainHttpPageRequest = (req: Pick<FastifyRequest, 'hostname' | 'h
   return firstHeaderValue(req.headers['x-forwarded-proto']) !== 'https';
 };
 
-export interface PlainHttpWarningOptions {
+export interface SpaOptions {
+  root: string,
   logWarn: (message: string, meta?: Record<string, unknown>) => void,
   expectedAddress: string | undefined,
   now?: () => number,
   intervalMs?: number,
+  maxTrackedAddresses?: number,
 }
 
 /**
- * Logs a warning when the single-page app is served over plain HTTP at a non-loopback address,
- * at most once per address every `intervalMs`. The CSP's `upgrade-insecure-requests` sends such a
- * page's scripts to `https://`, so it stays blank and this line is the operator's only trace of it.
+ * Serves the single-page app (its files, and `index.html` for any other path), and logs a warning
+ * when its page is served over plain HTTP at a non-loopback address, at most once per address every
+ * `intervalMs`. The CSP's `upgrade-insecure-requests` sends such a page's scripts to `https://`, so
+ * it stays blank and this line is the operator's only trace of it.
  */
-export const registerPlainHttpWarning = (server: FastifyInstance, options: PlainHttpWarningOptions): void => {
-  const { logWarn, expectedAddress, now = Date.now, intervalMs = WARNING_INTERVAL_MS } = options;
+export const registerSpaWithPlainHttpWarning = (server: FastifyInstance, options: SpaOptions): void => {
+  const {
+    root, logWarn, expectedAddress, now = Date.now, intervalMs = WARNING_INTERVAL_MS, maxTrackedAddresses = MAX_TRACKED_ADDRESSES,
+  } = options;
   const lastWarnedAt = new Map<string, number>();
 
-  const warn = (req: FastifyRequest): void => {
-    const address = `http://${req.host}`;
+  const claimWarning = (address: string): boolean => {
     const at = now();
     const previous = lastWarnedAt.get(address);
     if (previous !== undefined && at - previous < intervalMs) {
-      return;
+      return false;
     }
-    if (lastWarnedAt.size >= MAX_TRACKED_ADDRESSES) {
-      lastWarnedAt.clear();
+    if (previous === undefined && lastWarnedAt.size >= maxTrackedAddresses) {
+      lastWarnedAt.forEach((warnedAt, key) => {
+        if (at - warnedAt >= intervalMs) {
+          lastWarnedAt.delete(key);
+        }
+      });
+      if (lastWarnedAt.size >= maxTrackedAddresses) {
+        return false;
+      }
     }
     lastWarnedAt.set(address, at);
+    return true;
+  };
+
+  const warn = (req: FastifyRequest): void => {
+    const address = `http://${req.host}`;
+    if (!claimWarning(address)) {
+      return;
+    }
     const configured = expectedAddress ? ` (configured address: ${expectedAddress})` : '';
     logWarn(
       `OpenCRQ was opened at ${address}: it must be served over HTTPS${configured}. The page stays blank for this user. `
@@ -61,10 +81,15 @@ export const registerPlainHttpWarning = (server: FastifyInstance, options: Plain
     );
   };
 
-  // A hook on the reply rather than in the not-found fallback: fastify-static serves `/` itself.
-  server.addHook('onSend', async (req, reply) => {
-    if (req.method === 'GET' && String(reply.getHeader('content-type') ?? '').startsWith('text/html') && isPlainHttpPageRequest(req)) {
-      warn(req);
-    }
+  // Encapsulated, so the hook sees only the app's replies and never an API route's HTML body. On the
+  // reply rather than in the fallback alone: fastify-static serves `/` itself.
+  server.register(async (spa) => {
+    spa.addHook('onSend', async (req, reply) => {
+      if (req.method === 'GET' && String(reply.getHeader('content-type') ?? '').startsWith('text/html') && isPlainHttpPageRequest(req)) {
+        warn(req);
+      }
+    });
+    await spa.register(fastifyStatic, { root });
+    spa.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'));
   });
 };
