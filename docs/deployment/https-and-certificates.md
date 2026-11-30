@@ -11,7 +11,8 @@ The HTTPS comes from one of two places:
 
 - **An ingress controller, a load balancer or a reverse proxy** (the usual case) terminates TLS and
   forwards plain HTTP to the application port (`HTTP_SERVER__PORT`, `3002` in the published image).
-  The proxy must send `X-Forwarded-Proto: https`, or OpenCRQ takes the request for plain HTTP.
+  The proxy should send `X-Forwarded-Proto: https`: only the plain-HTTP warning below reads it,
+  so without it OpenCRQ logs that warning by mistake, and the application works.
 - **OpenCRQ itself**, when it is given a key and a certificate through `HTTP_SERVER__HTTPS_CERT__KEY`
   and `HTTP_SERVER__HTTPS_CERT__CRT`. See [Serving HTTPS directly](configuration.md#serving-https-directly)
   for the variables and their rules. It suits a network reached by IP address only, where no domain
@@ -254,10 +255,12 @@ the CA made by the first command of Option B, then sign the server certificate (
 `192.0.2.10` with the address users reach):
 
 ```bash
-openssl req -newkey rsa:2048 -nodes -subj "/CN=opencrq"   -keyout opencrq.key -out opencrq.csr
+openssl req -newkey rsa:2048 -nodes -subj "/CN=opencrq" \
+  -keyout opencrq.key -out opencrq.csr
 
-openssl x509 -req -in opencrq.csr -CA lab-ca.pem -CAkey lab-ca.key -CAcreateserial -days 397   -extfile <(printf 'subjectAltName=IP:192.0.2.10
-extendedKeyUsage=serverAuth')   -out opencrq.pem
+openssl x509 -req -in opencrq.csr -CA lab-ca.pem -CAkey lab-ca.key -CAcreateserial -days 397 \
+  -extfile <(printf 'subjectAltName=IP:192.0.2.10\nextendedKeyUsage=serverAuth') \
+  -out opencrq.pem
 ```
 
 On Kubernetes, keep the pair in a Secret and expose it as environment variables: the variables take
