@@ -106,13 +106,11 @@ const TenantUserDetails: FunctionComponent<TenantUserDetailsProps> = ({ initial,
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/security/users/$userId')({
   loader: async ({ params, context }) => {
-    // Runs in the pending-navigation window, so this always carries the tenant header
-    // (tenant-accessor.ts): a platform-scope user sharing no tenant with the reader comes back
-    // empty here even though PlatformUserDetails' own post-commit query can see them.
-    const user = await trpcClient.users.getUser.query({ id: params.userId });
     if (context.securityScope === 'platform') {
+      const user = await trpcClient.users.getPlatformUser.query({ id: params.userId });
       return { scope: 'platform' as const, user: user ?? undefined, crumb: user ? (user.name ?? user.email) : t`User` };
     }
+    const user = await trpcClient.users.getUser.query({ id: params.userId });
     if (!user) {
       throw notFound();
     }

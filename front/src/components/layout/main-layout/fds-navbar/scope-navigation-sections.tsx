@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMatches, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 // Deep imports: the feature barrel pulls the pages, which pull this layout back in.
@@ -9,7 +9,6 @@ import { afterScopeOpened } from '../../../../features/organizations/scope-memor
 import { updateScopeMemory, useScopeMemory } from '../../../../features/organizations/use-scope-pins';
 import { useHasManageSecurity, useHasPlatformAccess } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
-import { isPlatformScope } from '../../../../lib/committed-tenant-utils';
 import { NavRows } from './nav-items';
 import { filterVisibleEntries, getScopeNavigationNodes } from './nav-model';
 import { barScopes } from './scope-nav-utils';
@@ -19,12 +18,9 @@ export const ScopeNavigationSections: FunctionComponent<{ tenantId: string }> = 
   const hasManageSecurity = useHasManageSecurity();
   const hasPlatformAccess = useHasPlatformAccess();
   const { organizationId } = useParams({ strict: false });
-  const leafMatch = useMatches().at(-1);
-  // The platform scope clears the tenant header, which a tenant-scoped query cannot go without.
-  const platform = isPlatformScope(leafMatch?.routeId, leafMatch?.context);
-  const { data: scopes } = useQuery(trpc.organizations.getOrganizations.queryOptions(undefined, { enabled: !platform }));
-  const { data: unpinnedIds } = useQuery(trpc.organizations.getUnpinnedOrganizationIds.queryOptions(undefined, { enabled: !platform }));
-  const { data: onboardingWizard } = useOnboardingWizard(!platform);
+  const { data: scopes } = useQuery(trpc.organizations.getOrganizations.queryOptions());
+  const { data: unpinnedIds } = useQuery(trpc.organizations.getUnpinnedOrganizationIds.queryOptions());
+  const { data: onboardingWizard } = useOnboardingWizard();
   const { key: memoryKey, memory: storedMemory } = useScopeMemory(tenantId);
 
   const unpinned = new Set(unpinnedIds ?? []);

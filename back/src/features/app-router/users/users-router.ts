@@ -29,7 +29,7 @@ const PlatformUserListRowSchema = z.object({
 const ownRowReader = (userId: string) => ({ type: 'platform' as const, userId });
 
 export const usersRouter = (authProcedure: PlatformProcedure, securityProcedure: PlatformSecurityProcedure) => router({
-  // eslint-disable-next-line app/no-unbounded-list-query -- grows with the invited users, every tenant for a user manager
+  // eslint-disable-next-line app/no-unbounded-list-query, app/no-unused-router-endpoint -- grows with the invited users, every tenant for a user manager; XTM One's user tool calls it by name
   getUsers: authProcedure
     // XTM One's user tool prints the title.
     .output(z.array(UsersSchema.pick({ id: true, email: true, name: true, title: true })))
@@ -48,6 +48,16 @@ export const usersRouter = (authProcedure: PlatformProcedure, securityProcedure:
       const reader = userId === input.id ? ownRowReader(userId) : origin;
       return await services.withOrigin(reader).users.getUser(input.id) ?? null;
     }),
+  // eslint-disable-next-line app/no-unbounded-list-query -- grows with the invited users of every tenant
+  getPlatformUsers: securityProcedure
+    .output(z.array(UsersSchema.pick({ id: true, email: true, name: true, title: true })))
+    .query(({ ctx: { services, origin } }) => services.withOrigin(origin)
+      .users.getUsers()),
+  getPlatformUser: securityProcedure
+    .input(z.object({ id: z.uuid() }))
+    .output(UsersSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) => await services.withOrigin(origin)
+      .users.getUser(input.id) ?? null),
   getUserTheme: authProcedure
     .output(z.enum(['light', 'dark', 'system']).nullable())
     .query(async ({ ctx: { services, origin } }) => {
