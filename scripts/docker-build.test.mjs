@@ -132,16 +132,18 @@ describe('prod.dockerfile', () => {
     assert.match(run, /--notices --cache \/cache\/licenses\.json/);
   });
 
-  // The version changes on every commit: above a COPY, it rebuilds that copy on every push.
-  it('declares the version after the last copy of the final stage', () => {
-    const final = stages().final;
-    const lastCopy = final.findLastIndex(({ keyword }) => keyword === 'COPY');
-    const version = final.findIndex(
-      ({ keyword, args }) => ['ARG', 'ENV'].includes(keyword) && args.join(' ').includes('APP_VERSION'),
-    );
-    assert.ok(lastCopy >= 0, 'the final stage copies files');
-    assert.ok(version > lastCopy, 'APP_VERSION is declared after the last COPY');
-  });
+  // The version and the commit time change on every commit: above a COPY, they rebuild that copy on every push.
+  for (const variable of ['APP_VERSION', 'APP_COMMIT_TIME']) {
+    it(`declares ${variable} after the last copy of the final stage`, () => {
+      const final = stages().final;
+      const lastCopy = final.findLastIndex(({ keyword }) => keyword === 'COPY');
+      const declared = final.findIndex(
+        ({ keyword, args }) => ['ARG', 'ENV'].includes(keyword) && args.join(' ').includes(variable),
+      );
+      assert.ok(lastCopy >= 0, 'the final stage copies files');
+      assert.ok(declared > lastCopy, `${variable} is declared after the last COPY`);
+    });
+  }
 });
 
 describe('.dockerignore', () => {

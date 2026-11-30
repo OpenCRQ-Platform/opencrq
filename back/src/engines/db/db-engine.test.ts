@@ -51,6 +51,8 @@ vi.mock('../../utils/logger', () => ({
 vi.mock('../../utils/pg-connection', () => ({
   buildPgConnectionConfig: () => ({}),
   buildPgControlConnectionConfig: () => ({}),
+  checkReleaseOnConnect: () => Promise.resolve(),
+  processRelease: undefined,
 }));
 
 vi.mock('../engines-manager', () => ({

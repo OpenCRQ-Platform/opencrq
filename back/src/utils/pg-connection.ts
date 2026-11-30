@@ -1,4 +1,12 @@
+import type { ClientBase } from 'pg';
+import type { Logger } from './logger';
+import type { ImageRelease } from './platform-version';
 import { config } from '../config';
+import { imageRelease } from './platform-version';
+import { applicationNameFor, assertNotFenced, ReleaseFencedError } from './release-fence';
+
+/** The release this process runs, read once: the one its connections are named by and the one it claims the database for. */
+export const processRelease: ImageRelease | undefined = imageRelease();
 
 export const DB_CONNECT_TIMEOUT_MS = 5_000;
 export const DB_DEFAULT_POOL_MAX = 20;
@@ -23,7 +31,31 @@ export const buildPgConnectionConfig = () => {
     database: cfg.database,
     connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
     max: cfg.pool_max ?? DB_DEFAULT_POOL_MAX,
+    application_name: applicationNameFor(processRelease),
   };
 };
 
 export const buildPgControlConnectionConfig = () => ({ ...buildPgConnectionConfig(), max: DB_CONTROL_POOL_MAX });
+
+let fenced = false;
+
+/**
+ * Run on every new connection, before anything uses it. Once a newer release has taken over the
+ * database, every connection this process opened has been terminated and every new one is refused,
+ * so the process stops, through the same path as on a SIGTERM.
+ */
+export const checkReleaseOnConnect = async (client: ClientBase, logger: Pick<Logger, 'logFromError'>): Promise<void> => {
+  if (processRelease === undefined) {
+    return;
+  }
+  try {
+    await assertNotFenced(client, processRelease);
+  } catch (error) {
+    if (error instanceof ReleaseFencedError && !fenced) {
+      fenced = true;
+      logger.logFromError(error, 'A newer release has taken over the database, stopping', { recorded: error.recorded.version });
+      process.kill(process.pid, 'SIGTERM');
+    }
+    throw error;
+  }
+};
