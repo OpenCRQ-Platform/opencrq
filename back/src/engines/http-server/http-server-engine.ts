@@ -16,6 +16,7 @@ import { HTTP_CLOSE_GRACE_MS } from '../../utils/shutdown-budget';
 import { dbEngine } from '../db';
 import { registerEngine } from '../engines-manager';
 import { registerClientErrorsRoute } from './client-errors-route';
+import { registerPlainHttpWarning } from './plain-http-warning';
 import { registerResponseCompression } from './response-compression';
 import { logTrpcError } from './trpc-error-logging';
 
@@ -181,6 +182,7 @@ export const httpServerEngine = registerEngine({
     },
     registerSPA: (opts: { root: string }): void => {
       serverRegistrars.push((server) => {
+        registerPlainHttpWarning(server, { logWarn: logger.logWarn, expectedAddress: config().xtm_one?.platform_url });
         server.register(fastifyStatic, { root: opts.root });
         server.setNotFoundHandler((_req, reply) => {
           reply.sendFile('index.html');
