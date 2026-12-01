@@ -491,70 +491,88 @@ describe('addDocsIssues', () => {
     author: { login: 'alice' },
     ...overrides,
   });
-  const fakeGh = (status) => {
+  const boardCard = (number, overrides = {}) => ({
+    id: `card-I${number}`,
+    isArchived: false,
+    fieldValueByName: { name: STATUS.backlog },
+    content: { number, repository: { nameWithOwner: 'Docs/Repo' } },
+    ...overrides,
+  });
+  const fakeBoard = ({ failStatusOnce = false } = {}) => {
+    const cards = [
+      boardCard(1, { isArchived: true, fieldValueByName: null }),
+      boardCard(5),
+      { id: 'other', content: { number: 2, repository: { nameWithOwner: 'org/repo' } } },
+      { id: 'draft', content: null },
+    ];
     const calls = [];
+    let fail = failStatusOnce;
     const gh = {
       graphql: async (query, variables) => {
         calls.push({ query, variables });
         if (query.includes('archivedStates')) {
-          return {
-            node: {
-              items: page([
-                { content: { number: 1, repository: { nameWithOwner: 'Docs/Repo' } } },
-                { content: { number: 2, repository: { nameWithOwner: 'org/repo' } } },
-                { content: null },
-              ]),
-            },
-          };
+          return { node: { items: page(cards.map((entry) => ({ ...entry }))) } };
         }
         if (query.includes('issues(')) {
           return {
             repository: {
-              issues: page([docs(3), docs(1), docs(2), docs(4, { body: feedback('OpenAEV 2.0.0') })]),
+              issues: page([docs(3), docs(1), docs(2), docs(5), docs(4, { body: feedback('OpenAEV 2.0.0') })]),
             },
           };
         }
         if (query.includes('addProjectV2ItemById')) {
-          return { addProjectV2ItemById: { item: { id: `card-${variables.content}`, fieldValueByName: status } } };
+          const number = Number(variables.content.slice(1));
+          cards.push(boardCard(number, { fieldValueByName: null }));
+          return { addProjectV2ItemById: { item: { id: `card-${variables.content}` } } };
+        }
+        if (query.includes('updateProjectV2ItemFieldValue')) {
+          if (fail) {
+            fail = false;
+            throw new Error('transient failure');
+          }
+          cards.find((entry) => entry.id === variables.item).fieldValueByName = { name: STATUS.inbox };
         }
         return {};
       },
     };
-    return { gh, calls };
+    const added = () => calls.filter(({ query }) => query.includes('addProjectV2ItemById')).map(({ variables }) => variables.content);
+    const status = (number) => cards.find((entry) => entry.id === `card-I${number}`)?.fieldValueByName?.name ?? null;
+    return { gh, calls, added, status };
   };
   const project = { id: 'P', statusFieldId: 'F', options: { [STATUS.inbox]: 'inbox-option' } };
 
-  it('adds in Inbox the OpenCRQ issues that have no card, archived ones counting as a card', async (t) => {
+  it('adds in Inbox the OpenCRQ issues that have no card, and leaves the cards already there', async (t) => {
     t.mock.method(console, 'log', () => {});
-    const { gh, calls } = fakeGh(null);
-    await addDocsIssues(gh, project, 'docs/repo', false);
-    assert.deepEqual(
-      calls.filter(({ query }) => query.includes('addProjectV2ItemById')).map(({ variables }) => variables.content),
-      ['I2', 'I3'],
-    );
-    assert.deepEqual(
-      calls.filter(({ query }) => query.includes('updateProjectV2ItemFieldValue')).map(({ variables }) => variables),
-      [
-        { project: 'P', item: 'card-I2', field: 'F', option: 'inbox-option' },
-        { project: 'P', item: 'card-I3', field: 'F', option: 'inbox-option' },
-      ],
-    );
+    const board = fakeBoard();
+    await addDocsIssues(board.gh, project, 'docs/repo', false);
+    assert.deepEqual(board.added(), ['I2', 'I3']);
+    assert.equal(board.status(2), STATUS.inbox);
+    assert.equal(board.status(3), STATUS.inbox);
+    assert.equal(board.status(1), null);
+    assert.equal(board.status(5), STATUS.backlog);
   });
 
-  it('keeps the status the board itself gave a new card', async (t) => {
+  it('puts in Inbox on the next run a card a failed run left without a status, without adding it twice', async (t) => {
     t.mock.method(console, 'log', () => {});
-    const { gh, calls } = fakeGh({ name: STATUS.backlog });
-    await addDocsIssues(gh, project, 'docs/repo', false);
-    assert.ok(!calls.some(({ query }) => query.includes('updateProjectV2ItemFieldValue')));
+    const board = fakeBoard({ failStatusOnce: true });
+    await assert.rejects(addDocsIssues(board.gh, project, 'docs/repo', false), /transient failure/);
+    assert.equal(board.status(2), null);
+    await addDocsIssues(board.gh, project, 'docs/repo', false);
+    assert.deepEqual(board.added(), ['I2', 'I3']);
+    assert.equal(board.status(2), STATUS.inbox);
+    assert.equal(board.status(3), STATUS.inbox);
   });
 
   it('writes nothing on a dry run', async (t) => {
     const logged = [];
     t.mock.method(console, 'log', (line) => logged.push(line));
-    const { gh, calls } = fakeGh(null);
-    await addDocsIssues(gh, project, 'docs/repo', true);
-    assert.ok(!calls.some(({ query }) => query.includes('mutation')));
-    assert.deepEqual(logged, ['docs/repo#2: [dry run] add to the board', 'docs/repo#3: [dry run] add to the board']);
+    const board = fakeBoard();
+    await addDocsIssues(board.gh, project, 'docs/repo', true);
+    assert.ok(!board.calls.some(({ query }) => query.includes('mutation')));
+    assert.deepEqual(logged, [
+      `docs/repo#2: [dry run] add to the board -> ${STATUS.inbox}`,
+      `docs/repo#3: [dry run] add to the board -> ${STATUS.inbox}`,
+    ]);
   });
 });
 

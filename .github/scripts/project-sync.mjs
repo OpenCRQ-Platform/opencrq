@@ -232,7 +232,12 @@ const BOARD_ISSUES_QUERY = `query($id: ID!, $after: String) {
     ... on ProjectV2 {
       items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
         pageInfo { hasNextPage endCursor }
-        nodes { content { ... on Issue { number repository { nameWithOwner } } } }
+        nodes {
+          id
+          isArchived
+          fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+          content { ... on Issue { number repository { nameWithOwner } } }
+        }
       }
     }
   }
@@ -511,37 +516,44 @@ export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun)
 /**
  * Adds to the board, in Inbox, the open issues of the documentation repository `repo` that concern
  * OpenCRQ and have no card, archived or not: a card deleted from the board comes back, an archived
- * one stays archived. Their cards are not moved afterwards: the rules of `decide` follow the pull
- * requests and assignees of a repository the App is installed on.
+ * one stays archived. A card left without a status, by a run that failed between the two writes,
+ * gets Inbox on the next one. Their cards are not moved otherwise: the rules of `decide` follow the
+ * pull requests and assignees of a repository the App is installed on.
  */
 export const addDocsIssues = async (gh, project, repo, dryRun) => {
   const cards = await paginate(gh, BOARD_ISSUES_QUERY, { id: project.id }, (data) => data.node.items);
-  const onBoard = new Set(
+  const onBoard = new Map(
     cards
       .filter(({ content }) => content?.repository?.nameWithOwner.toLowerCase() === repo.toLowerCase())
-      .map(({ content }) => content.number),
+      .map((card) => [card.content.number, card]),
   );
   const issues = await paginate(gh, DOCS_ISSUES_QUERY, splitRepo(repo), (data) => data.repository.issues);
-  const missing = issues.filter((issue) => concernsOpenCrq(issue) && !onBoard.has(issue.number));
-  for (const issue of missing.sort((a, b) => a.number - b.number)) {
-    console.log(`${repo}#${issue.number}: ${dryRun ? '[dry run] ' : ''}add to the board`);
+  let changes = 0;
+  for (const issue of issues.filter(concernsOpenCrq).sort((a, b) => a.number - b.number)) {
+    const card = onBoard.get(issue.number);
+    if (card && (card.isArchived || card.fieldValueByName?.name)) {
+      continue;
+    }
+    changes += 1;
+    console.log(
+      `${repo}#${issue.number}: ${dryRun ? '[dry run] ' : ''}${card ? 'status (none)' : 'add to the board'} -> ${STATUS.inbox}`,
+    );
     if (dryRun) {
       continue;
     }
-    const data = await gh.graphql(
-      `mutation($project: ID!, $content: ID!) {
-        addProjectV2ItemById(input: { projectId: $project, contentId: $content }) {
-          item { id fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } } }
-        }
-      }`,
-      { project: project.id, content: issue.id },
-    );
-    const { item } = data.addProjectV2ItemById;
-    if (!item.fieldValueByName?.name) {
-      await setStatus(gh, project, item.id, STATUS.inbox);
+    let itemId = card?.id;
+    if (!card) {
+      const data = await gh.graphql(
+        `mutation($project: ID!, $content: ID!) {
+          addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } }
+        }`,
+        { project: project.id, content: issue.id },
+      );
+      itemId = data.addProjectV2ItemById.item.id;
     }
+    await setStatus(gh, project, itemId, STATUS.inbox);
   }
-  if (missing.length === 0) {
+  if (changes === 0) {
     console.log(`${repo}: no OpenCRQ issue missing from the board`);
   }
 };
