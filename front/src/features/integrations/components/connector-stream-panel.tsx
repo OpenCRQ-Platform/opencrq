@@ -166,7 +166,7 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
       <div role="alert">
         <ConnectorBanner severity="warning">
           {hasManageSecurity
-            ? <Trans>OpenCRQ could not create its Live Stream in OpenCTI: the deployment's token lacks the {capability} capability. Grant it to that token's user and restart OpenCRQ, or press Configure to choose a stream.</Trans>
+            ? <Trans>OpenCRQ could not create its Live Stream in OpenCTI: the deployment's token lacks the {capability} capability. Grant it to that token's user and OpenCRQ connects within a few minutes, or press Configure to choose a stream.</Trans>
             : <Trans>OpenCRQ could not create its Live Stream in OpenCTI: the deployment's token lacks the {capability} capability.</Trans>}
         </ConnectorBanner>
       </div>
