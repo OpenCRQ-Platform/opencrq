@@ -109,6 +109,15 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
     expect(await counted()).toMatchObject({ crq_simulations_launched_by_day: 1 });
   });
 
+  it('should count no simulation launch for a scenario that matches nothing', async () => {
+    await createScenario();
+
+    const res = await client.mutation('crqIndicators.enqueueSimulation', { riskScenarioId: uuidv7() }, { tenantId });
+
+    expect(res.status).toBe(404);
+    expect(await counted()).toEqual({ risk_scenarios_created_by_day: 1 });
+  });
+
   it('should count every Sync now click, one folded into a run still queued included', async () => {
     const first = await client.mutation('connectors.syncNow', { source: 'microsoft_graph' }, { tenantId });
     const second = await client.mutation('connectors.syncNow', { source: 'microsoft_graph' }, { tenantId });
