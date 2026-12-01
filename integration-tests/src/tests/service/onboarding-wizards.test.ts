@@ -1,5 +1,6 @@
 import type { EventOrigin } from '@app/module';
-import { controlCapabilityAssessments, crqIndicatorRuns, DECLARED_ESTATE_KIND_VALUES, ONBOARDING_RISK_SCOPE_NAME, onboardingWizards, organizations, readWizardFacts, readWizardStepStatuses, threatAnalyses } from '@app/module';
+import { controlCapabilityAssessments, crqIndicatorRuns, DECLARED_ESTATE_KIND_VALUES, ONBOARDING_RISK_SCOPE_NAME, onboardingWizards, organizations, threatAnalyses } from '@app/module';
+import { readWizardFacts, readWizardStepStatuses } from '@app/back/src/services/usage-telemetry/usage-wizard-facts';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { uuidv7 } from 'uuidv7';

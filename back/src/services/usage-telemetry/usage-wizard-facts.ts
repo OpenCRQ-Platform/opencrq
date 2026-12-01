@@ -1,24 +1,29 @@
+import type { DrizzleDB, OnboardingSteps, WizardFacts } from '@app/module';
+import { schema, stepStatusesOf } from '@app/module';
+import { computeProgress } from '@app/module/client';
 import { eq, sql } from 'drizzle-orm';
-import type { DrizzleDB } from '../../db';
-import type { OnboardingSteps, WizardFacts } from './wizard-steps';
-import { controlCapabilities, controlCapabilityAssessments, controlCapabilityScopeOverrides } from '../controls/capability/schema';
-import { crqIndicatorRuns } from '../crq-indicators/schema';
-import { declaredEstate } from '../declared-estate/schema';
-import { financialProfiles } from '../financial-profiles/schema';
-import { computeProgress } from '../financial-profiles/questionnaire-progress';
-import { organizationRiskTolerances, organizations } from '../organizations/schema';
-import { primaryAssets } from '../primary-assets/schema';
-import { riskScenarios } from '../risk-scenarios/schema';
-import { supportingAssets } from '../supporting-assets/schema';
-import { threatAnalyses } from '../threat-analyses/schema';
-import { onboardingWizards } from './schema';
-import { stepStatusesOf } from './wizard-steps';
+
+const {
+  controlCapabilities,
+  controlCapabilityAssessments,
+  controlCapabilityScopeOverrides,
+  crqIndicatorRuns,
+  declaredEstate,
+  financialProfiles,
+  onboardingWizards,
+  organizationRiskTolerances,
+  organizations,
+  primaryAssets,
+  riskScenarios,
+  supportingAssets,
+  threatAnalyses,
+} = schema;
 
 /**
- * What every wizard's steps are computed from, across tenants, for the usage telemetry. The facts are
- * the ones the Get started page reads for a tenant, and `stepStatusesOf` decides the status for both,
- * so the two cannot drift apart. Each fact is an `exists` or a `count` probe correlated on the
- * wizard's tenant or scope, served by the indexes the page's own reads use.
+ * What every wizard's steps are computed from, across tenants. The facts are the ones the Get
+ * started page reads for a tenant, and `stepStatusesOf` decides the status for both, so the two
+ * cannot drift apart. Each fact is an `exists` or a `count` probe correlated on the wizard's tenant
+ * or scope, served by the indexes the page's own reads use.
  *
  * It reads under no tenant, so it sees what a member cleared for every marking would see.
  */

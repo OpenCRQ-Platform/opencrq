@@ -1,7 +1,8 @@
 import type { DrizzleDB, OnboardingSteps } from '@app/module';
-import { ONBOARDING_STEPS, readWizardStepStatuses, schema, STEPS_THAT_CAN_START } from '@app/module';
+import { ONBOARDING_STEPS, schema, STEPS_THAT_CAN_START } from '@app/module';
 import { sql } from 'drizzle-orm';
 import type { InventoryCount } from './usage-inventory';
+import { readWizardStepStatuses } from '../../services/usage-telemetry/usage-wizard-facts';
 
 /**
  * Gauges that split a cross-tenant total by a product dimension (a step, a duration range), never by

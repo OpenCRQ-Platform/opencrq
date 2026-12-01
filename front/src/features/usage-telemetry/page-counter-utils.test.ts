@@ -6,10 +6,10 @@ describe('createPageCounter', () => {
   it('should count a page once per open, with a row per page', () => {
     const counter = createPageCounter();
     counter.add('/platform');
-    counter.add('/login');
+    counter.add('/platform/security');
     counter.add('/platform');
 
-    expect(counter.take()).toEqual([{ page: '/platform', count: 2 }, { page: '/login', count: 1 }]);
+    expect(counter.take()).toEqual([{ page: '/platform', count: 2 }, { page: '/platform/security', count: 1 }]);
     expect(counter.take()).toEqual([]);
   });
 

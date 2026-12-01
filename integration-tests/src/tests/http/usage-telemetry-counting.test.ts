@@ -145,6 +145,47 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
     expect(await counted()).toEqual({ risk_scenarios_created_by_day: 1, risk_scenarios_updated_by_day: 3 });
   });
 
+  it('should count no edit for a scenario that matches nothing, whichever procedure is asked', async () => {
+    await createScenario();
+    const missing = uuidv7();
+    const [lossDriver] = await services.withOrigin({ type: 'client', userId: adminId, tenantId }).lossDrivers.getLossDrivers();
+
+    await client.mutation('riskScenarios.updateRiskScenario', { id: missing, name: 'Renamed' }, { tenantId });
+    await client.mutation('riskScenarios.setRiskTolerance', { riskScenarioId: missing, tolerance: null }, { tenantId });
+    await client.mutation('crqIndicators.setTefMode', { riskScenarioId: missing, tefMode: 'manual' }, { tenantId });
+    await client.mutation('crqIndicators.upsertTefInput', { riskScenarioId: missing, min: 0.2, likely: 0.5, max: 2 }, { tenantId });
+    await client.mutation('scenarioLossEstimates.upsertScenarioLossEstimates', {
+      riskScenarioId: missing,
+      estimates: [{ lossDriverId: lossDriver.id, action: 'set', minValue: 10_000, likelyValue: 20_000, maxValue: 40_000 }],
+      updatedAt: null,
+      rowCount: 0,
+    }, { tenantId });
+
+    expect(await counted()).toEqual({ risk_scenarios_created_by_day: 1 });
+  });
+
+  it('should count no edit for a scenario of another tenant, which the policies hide', async () => {
+    const otherTenantId = uuidv7();
+    await services.withOrigin({ type: 'platform', userId: adminId }).tenants.createTenant({ id: otherTenantId, name: 'Other' }, adminId);
+    const otherOrigin = { type: 'client' as const, userId: adminId, tenantId: otherTenantId };
+    const otherOrganizationId = uuidv7();
+    await services.withOrigin(otherOrigin).organizations.createOrganizations([{ id: otherOrganizationId, name: 'Other org' }]);
+    const otherScenarioId = uuidv7();
+    await services.withOrigin(otherOrigin).riskScenarios.createRiskScenario({
+      id: otherScenarioId,
+      organizationId: otherOrganizationId,
+      name: 'Theirs',
+      description: null,
+      attackOutcomeId: (await services.withOrigin(otherOrigin).attackOutcomes.getAttackOutcomes())[0].id,
+      primaryAssetIds: [],
+    });
+
+    await client.mutation('riskScenarios.updateRiskScenario', { id: otherScenarioId, name: 'Taken' }, { tenantId });
+
+    expect(await counted()).toEqual({});
+    expect((await services.withOrigin(otherOrigin).riskScenarios.getRiskScenario(otherScenarioId))?.name).toBe('Theirs');
+  });
+
   it('should count the hand-entered frequency and loss estimates of a scenario as edits too', async () => {
     const riskScenarioId = await createScenario();
     const [lossDriver] = await services.withOrigin({ type: 'client', userId: adminId, tenantId }).lossDrivers.getLossDrivers();
@@ -178,6 +219,15 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
       });
 
       expect(res.status).toBe(400);
+      expect(await counted()).toEqual({});
+    });
+
+    it('should refuse the pages the browser never sends, outside the signed-in layout', async () => {
+      for (const page of ['/login', '/join/$token']) {
+        const res = await client.mutation('usageTelemetry.recordPageOpens', { pages: [{ page, count: 1 }] });
+
+        expect(res.status).toBe(400);
+      }
       expect(await counted()).toEqual({});
     });
 

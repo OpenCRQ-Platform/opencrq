@@ -167,8 +167,6 @@ export const TELEMETRY_PAGES = [
   '/$tenantId/{-$organizationId}/threat-event-frequency/scopes',
   '/$tenantId/{-$organizationId}/treatment-plans',
   '/$tenantId/{-$organizationId}/treatment-plans/$treatmentPlanId',
-  '/join/$token',
-  '/login',
   '/platform',
   '/platform/security',
   '/platform/security/groups',

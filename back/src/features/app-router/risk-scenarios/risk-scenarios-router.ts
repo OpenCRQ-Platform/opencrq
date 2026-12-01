@@ -507,9 +507,9 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
       businessValueCategoryIds: z.array(z.uuid()).optional(),
     }).strict())
     .mutation(async ({ input: { id, ...values }, ctx: { services, origin } }) => {
-      const result = await services.withOrigin(origin).riskScenarios.updateRiskScenario(id, values);
-      countRiskScenarioEdit(telemetry);
-      return result;
+      if (await services.withOrigin(origin).riskScenarios.updateRiskScenario(id, values)) {
+        countRiskScenarioEdit(telemetry);
+      }
     }),
   setRiskTolerance: procedure
     .input(z.object({ riskScenarioId: z.uuid(), tolerance: RiskToleranceSchema.nullable() }))

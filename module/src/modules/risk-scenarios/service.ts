@@ -364,7 +364,8 @@ export const riskScenariosService = defineService(
       }
     });
   },
-  // No `attackOutcomeId`: the outcome is fixed at creation.
+  // No `attackOutcomeId`: the outcome is fixed at creation. Returns whether the scenario exists
+  // for the caller, so an id that matches nothing, or another tenant's, is told apart from an edit.
   updateRiskScenario: async ({ atomic }, id: string, values: {
     name?: string,
     description?: string | null,
@@ -372,13 +373,16 @@ export const riskScenariosService = defineService(
     tefMode?: TefMode,
     primaryAssetIds?: Array<string>,
     businessValueCategoryIds?: Array<string>,
-  }) => {
+  }): Promise<boolean> => {
     const { primaryAssetIds: rawPrimaryAssetIds, businessValueCategoryIds: rawCategoryIds, ...fields } = values;
     const primaryAssetIds = rawPrimaryAssetIds !== undefined ? [...new Set(rawPrimaryAssetIds)] : undefined;
     const requestedCategoryIds = rawCategoryIds !== undefined ? [...new Set(rawCategoryIds)] : undefined;
-    await atomic(async ({ repo: atomicRepo }) => {
+    return await atomic(async ({ repo: atomicRepo }) => {
       if (fields.ownerId) {
         await atomicRepo.validateOwnerId(fields.ownerId);
+      }
+      if (await atomicRepo.findScenarioOrganizationId(id) === undefined) {
+        return false;
       }
       if (Object.keys(fields).length > 0) {
         await atomicRepo.updateRiskScenario(id, fields);
@@ -415,6 +419,7 @@ export const riskScenariosService = defineService(
           await atomicRepo.deleteRiskScenarioBusinessValueCategoriesByIds(id, toRemove);
         }
       }
+      return true;
     });
   },
   deleteRiskScenarios: async ({ repo }, ids: Array<string>) => await repo.deleteRiskScenarios(ids),

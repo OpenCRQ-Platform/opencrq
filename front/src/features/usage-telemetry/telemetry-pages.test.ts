@@ -6,6 +6,9 @@ import { withoutTrailingSlash } from './page-counter-utils';
 
 const routeTree = readFileSync(resolve(process.cwd(), 'src/routeTree.gen.ts'), 'utf8');
 
+// The tracker is mounted under `_auth`, so a route beside it is never sent.
+const OUTSIDE_AUTH = ['/join/$token', '/login'];
+
 const routerPages = (): Array<string> => {
   const start = routeTree.indexOf('export interface FileRoutesByFullPath {');
   const end = routeTree.indexOf('\n}', start);
@@ -13,8 +16,14 @@ const routerPages = (): Array<string> => {
 };
 
 describe('TELEMETRY_PAGES', () => {
-  it('should hold exactly the routes of the router, an index and its layout as one page, so a new page is counted and a removed one refused', () => {
-    expect([...TELEMETRY_PAGES].sort()).toEqual([...new Set(routerPages().map(withoutTrailingSlash))].sort());
+  it('should hold exactly the routes of the router under the signed-in layout, an index and its layout as one page, so a new page is counted and a removed one refused', () => {
+    const signedInPages = routerPages().map(withoutTrailingSlash).filter((page) => !OUTSIDE_AUTH.includes(page));
+
+    expect([...TELEMETRY_PAGES].sort()).toEqual([...new Set(signedInPages)].sort());
+  });
+
+  it('should name the routes outside the signed-in layout, which the router still has', () => {
+    expect(OUTSIDE_AUTH.every((page) => routerPages().includes(page))).toBe(true);
   });
 
   it('should end no page with a slash', () => {

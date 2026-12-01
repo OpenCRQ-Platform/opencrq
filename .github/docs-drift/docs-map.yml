@@ -56,7 +56,6 @@
     - back/src/features/usage-telemetry-sender/**
     - back/src/services/usage-telemetry/**
     - back/src/features/app-router/usage-telemetry/**
-    - back/src/features/app-router/usage-telemetry-hooks.ts
     - front/src/features/usage-telemetry/**
     - utils/src/telemetry-pages.ts
     - module/src/modules/onboarding-wizards/wizard-*.ts

@@ -453,8 +453,9 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       if (!origin.tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      await services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, origin.tenantId);
-      countRiskScenarioEdit(telemetry);
+      if (await services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, origin.tenantId)) {
+        countRiskScenarioEdit(telemetry);
+      }
     }),
   getAutoTefEstimate: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))

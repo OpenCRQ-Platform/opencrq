@@ -1,4 +1,3 @@
-import type * as AppModule from '@app/module';
 import type { DrizzleDB } from '@app/module';
 import { describe, expect, it, vi } from 'vitest';
 import { DAILY_SERIES } from '../../services/usage-telemetry';
@@ -6,7 +5,7 @@ import { COUNT_GAUGES, EDITION_GAUGE } from './usage-inventory';
 import { FIRST_SCENARIO_RANGES, firstScenarioRangeOf, LABELLED_GAUGES, readLabelledInventory } from './usage-labelled-gauges';
 
 const mocks = vi.hoisted(() => ({ readWizardStepStatuses: vi.fn() }));
-vi.mock('@app/module', async (importOriginal) => ({ ...await importOriginal<typeof AppModule>(), readWizardStepStatuses: mocks.readWizardStepStatuses }));
+vi.mock('../../services/usage-telemetry/usage-wizard-facts', () => ({ readWizardStepStatuses: mocks.readWizardStepStatuses }));
 
 // The barrel also holds `count`, which reads the configuration and the database engine.
 vi.mock('../../services/usage-telemetry/usage-count', () => ({}));
