@@ -2,7 +2,9 @@ name: Project Sync
 
 # Moves the issues of this repository on the organization's project board as they and their pull
 # requests change. The rules live in `.github/scripts/project-sync.mjs`, and the hourly
-# reconciliation over the whole board catches whatever an event run missed or raced.
+# reconciliation over the whole board catches whatever an event run missed or raced. That
+# reconciliation also adds the documentation's issues about OpenCRQ: their repository belongs to
+# another organization, whose events never reach this workflow.
 #
 # pull_request_target, so a fork's pull request moves its issue at once: the job holds the App
 # token, so it must never run the pull request's code, and reads its text only through `env`.
@@ -63,6 +65,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PROJECT: ${{ github.repository_owner }}/6
           REPO: ${{ github.repository }}
+          DOCS_REPO: FiligranHQ/xtm-docs
           EVENT_NAME: ${{ github.event_name }}
           NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           PR_PREVIOUS_BODY: ${{ github.event.changes.body.from }}
@@ -71,7 +74,7 @@ jobs:
           case "$EVENT_NAME" in
             pull_request_target) target=(--pr "$REPO#$NUMBER") ;;
             issues) target=(--issue "$REPO#$NUMBER") ;;
-            *) target=(--all --repo "$REPO") ;;
+            *) target=(--all --repo "$REPO" --docs "$DOCS_REPO") ;;
           esac
           if [ "$DRY_RUN" = true ]; then
             target+=(--dry-run)

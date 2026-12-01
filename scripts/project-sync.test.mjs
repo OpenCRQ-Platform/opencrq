@@ -10,8 +10,11 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import {
+  addDocsIssues,
   client,
+  concernsOpenCrq,
   decide,
+  DOCS_FACTORY,
   linkedNumbers,
   readIssue,
   STATUS,
@@ -455,6 +458,106 @@ describe('readIssue', () => {
   });
 });
 
+const feedback = (product) => `> quote\n\n**Page:** https://docs.example/page/\n**Version:** ${product} · latest\n`;
+
+describe('concernsOpenCrq', () => {
+  it('takes a reader feedback sent from an OpenCRQ page', () => {
+    assert.equal(concernsOpenCrq({ title: 'Report: Glossary', body: feedback('OpenCRQ 0.261123.0') }), true);
+  });
+
+  it('leaves the feedback of another product, even one that names OpenCRQ in its text', () => {
+    const body = `${feedback('XTM One 1.261119.1')}\nCheck against OpenCRQ writes into OpenCRQ.`;
+    assert.equal(concernsOpenCrq({ title: 'Report: OpenCRQ', body }), false);
+    assert.equal(concernsOpenCrq({ title: 'Feedback', body: feedback('latest') }), false);
+  });
+
+  it('takes the factory issue of an OpenCRQ release, and only from the factory', () => {
+    const title = 'Documentation of opencrq 0.261130.0';
+    assert.equal(concernsOpenCrq({ title, body: '', author: { login: DOCS_FACTORY } }), true);
+    assert.equal(concernsOpenCrq({ title, body: '', author: { login: 'alice' } }), false);
+    assert.equal(
+      concernsOpenCrq({ title: 'Documentation of xtm-one 1.261129.0', body: '', author: { login: DOCS_FACTORY } }),
+      false,
+    );
+  });
+});
+
+describe('addDocsIssues', () => {
+  const docs = (number, overrides = {}) => ({
+    id: `I${number}`,
+    number,
+    title: 'Feedback',
+    body: feedback('OpenCRQ 1.0.0'),
+    author: { login: 'alice' },
+    ...overrides,
+  });
+  const fakeGh = (status) => {
+    const calls = [];
+    const gh = {
+      graphql: async (query, variables) => {
+        calls.push({ query, variables });
+        if (query.includes('archivedStates')) {
+          return {
+            node: {
+              items: page([
+                { content: { number: 1, repository: { nameWithOwner: 'Docs/Repo' } } },
+                { content: { number: 2, repository: { nameWithOwner: 'org/repo' } } },
+                { content: null },
+              ]),
+            },
+          };
+        }
+        if (query.includes('issues(')) {
+          return {
+            repository: {
+              issues: page([docs(3), docs(1), docs(2), docs(4, { body: feedback('OpenAEV 2.0.0') })]),
+            },
+          };
+        }
+        if (query.includes('addProjectV2ItemById')) {
+          return { addProjectV2ItemById: { item: { id: `card-${variables.content}`, fieldValueByName: status } } };
+        }
+        return {};
+      },
+    };
+    return { gh, calls };
+  };
+  const project = { id: 'P', statusFieldId: 'F', options: { [STATUS.inbox]: 'inbox-option' } };
+
+  it('adds in Inbox the OpenCRQ issues that have no card, archived ones counting as a card', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const { gh, calls } = fakeGh(null);
+    await addDocsIssues(gh, project, 'docs/repo', false);
+    assert.deepEqual(
+      calls.filter(({ query }) => query.includes('addProjectV2ItemById')).map(({ variables }) => variables.content),
+      ['I2', 'I3'],
+    );
+    assert.deepEqual(
+      calls.filter(({ query }) => query.includes('updateProjectV2ItemFieldValue')).map(({ variables }) => variables),
+      [
+        { project: 'P', item: 'card-I2', field: 'F', option: 'inbox-option' },
+        { project: 'P', item: 'card-I3', field: 'F', option: 'inbox-option' },
+      ],
+    );
+  });
+
+  it('keeps the status the board itself gave a new card', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const { gh, calls } = fakeGh({ name: STATUS.backlog });
+    await addDocsIssues(gh, project, 'docs/repo', false);
+    assert.ok(!calls.some(({ query }) => query.includes('updateProjectV2ItemFieldValue')));
+  });
+
+  it('writes nothing on a dry run', async (t) => {
+    const logged = [];
+    t.mock.method(console, 'log', (line) => logged.push(line));
+    const { gh, calls } = fakeGh(null);
+    await addDocsIssues(gh, project, 'docs/repo', true);
+    assert.ok(!calls.some(({ query }) => query.includes('mutation')));
+    assert.deepEqual(logged, ['docs/repo#2: [dry run] add to the board', 'docs/repo#3: [dry run] add to the board']);
+  });
+});
+
 describe('project-sync workflow', () => {
   const source = fs.readFileSync(path.join(ROOT, '.github/workflows/project-sync.yml'), 'utf8');
   const workflow = parse(source);
@@ -469,6 +572,11 @@ describe('project-sync workflow', () => {
   it('reconciles the whole board on a schedule', () => {
     assert.ok(workflow.on.schedule.length > 0);
     assert.match(job.steps.at(-1).run, /--all --repo "\$REPO"/);
+  });
+
+  it('adds the documentation issues about OpenCRQ on the same schedule', () => {
+    assert.match(job.steps.at(-1).run, /\*\) target=\(--all --repo "\$REPO" --docs "\$DOCS_REPO"\)/);
+    assert.equal(job.steps.at(-1).env.DOCS_REPO, 'FiligranHQ/xtm-docs');
   });
 
   it('never checks out the pull request code', () => {
