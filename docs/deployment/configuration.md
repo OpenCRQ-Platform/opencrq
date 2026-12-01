@@ -110,7 +110,7 @@ The *OpenCTI equivalent* column maps each variable to its OpenCTI counterpart, f
 
 | Variable                    | Required | Default Value | Architectural/Functional Impact | OpenCTI equivalent |
 |:----------------------------|:--------:|:--------------|:--------------------------------|:-------------------|
-| `TELEMETRY__USAGE__ENABLED` |    No    | `true`        | Turns the [anonymous usage telemetry](usage-telemetry.md) sent to Filigran on or off. `false`: the platform never contacts the Filigran collector. | `TELEMETRY_MANAGER__ENABLED` |
+| `TELEMETRY__USAGE__ENABLED` |    No    | `true`        | Turns the [anonymous usage telemetry](usage-telemetry.md) sent to Filigran on or off. `false`: the platform never contacts the Filigran collector and counts none of the daily figures. Global only: a process of `process_manager` cannot set it. | `TELEMETRY_MANAGER__ENABLED` |
 | `TELEMETRY__USAGE__TAGS`    |    No    | (empty)       | Comma-separated deployment tags (e.g. `saas,eu-west`) attached to the usage telemetry as the `filigran.telemetry.tags` resource attribute. Normalized (trimmed, lowercased, deduplicated, sorted) before export. Empty by default: no tags attribute is exported. | `TELEMETRY_MANAGER__TAGS` |
 
 ### Observability

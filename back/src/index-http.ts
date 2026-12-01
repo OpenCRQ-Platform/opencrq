@@ -6,7 +6,6 @@ import './features/edition/edition-feature';
 import './features/edition/edition-status-feature';
 import './features/xtm-one/xtm-one-feature';
 import './features/events';
-import './features/filigran-telemetry';
 import './features/web-app/web-app-feature';
 import './features/file-storage';
 import './features/maps';

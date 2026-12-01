@@ -76,8 +76,8 @@ export const registerXtmSignInRoutes = (
   server: FastifyInstance,
   db: DrizzleDB,
   settings: XtmOneSettings,
-  // Called once a session is opened, as the login form's router does (login telemetry).
-  onSessionCreated?: () => void,
+  // Called once a sign-in has opened its session (usage telemetry), never for a renewal.
+  onSignIn?: () => void,
 ): void => {
   const auth = createServices([authService], db).withOrigin({ type: 'auth' }).auth;
 
@@ -165,12 +165,15 @@ export const registerXtmSignInRoutes = (
       }
       await auth.applyXtmSignIn(userId, claims.email, { name: claims.name, title, isSuperAdmin: claims.superAdmin });
 
-      // A renewal replaces the session it renews, which would otherwise stay valid beside it.
+      // A renewal replaces the session it renews, which would otherwise stay valid beside it. The
+      // front renews on navigation with no click, so a browser still holding a session cookie is
+      // renewing, whatever state the session is in: a cookie expires with its session, so a return
+      // after the session ended arrives with none and is a sign-in.
       const renewedSessionId = req.cookies[getSessionCookieName()];
       if (renewedSessionId) {
         await auth.invalidateSession(renewedSessionId);
       }
-      const { sessionId, expiresAt } = await openSession(auth, userId, onSessionCreated, XTM_SESSION_DURATION_MS);
+      const { sessionId, expiresAt } = await openSession(auth, userId, renewedSessionId ? undefined : onSignIn, XTM_SESSION_DURATION_MS);
       reply.setCookie(getSessionCookieName(), sessionId, { ...COOKIE_OPTIONS, expires: expiresAt });
       // Checked again here: the flow cookie is this browser's, not necessarily what this platform wrote.
       return reply.redirect(safeRedirect(flow.redirect, settings.platformUrl));

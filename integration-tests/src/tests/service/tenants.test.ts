@@ -29,6 +29,28 @@ describe('Tenants Service', () => {
       expect(tenant.id).toBe(tenantId);
     });
 
+    it('should date a tenant at its creation, whichever insert wrote it, and keep an explicit null undated', async () => {
+      const admin = await createAdminUser(services);
+      const before = Date.now();
+      const tenantId = await createTenant(services, admin.userId);
+      const insertedId = uuidv7();
+      await db.insert(tenantsTable).values({ id: insertedId, name: 'Inserted directly' });
+      const undatedId = uuidv7();
+      await db.insert(tenantsTable).values({ id: undatedId, name: 'Created before the column existed', createdAt: null });
+
+      const createdAtOf = async (id: string) => {
+        const [row] = await db.select({ createdAt: tenantsTable.createdAt }).from(tenantsTable).where(eq(tenantsTable.id, id));
+        return row?.createdAt;
+      };
+
+      for (const id of [tenantId, insertedId]) {
+        const createdAt = await createdAtOf(id);
+        expect(createdAt?.getTime()).toBeGreaterThanOrEqual(before - 1000);
+        expect(createdAt?.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+      }
+      expect(await createdAtOf(undatedId)).toBeNull();
+    });
+
     it('should reject tenant creation without CREATE_TENANTS capability', async () => {
       const admin = await createAdminUser(services);
       const tenantId = await createTenant(services, admin.userId);

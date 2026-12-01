@@ -62,26 +62,29 @@ export const COUNT_GAUGES: Array<CountGaugeDefinition> = [
   })),
 ];
 
-const snapshot = new Map<string, number>();
-
-export const getSnapshotValue = (name: string): number => snapshot.get(name) ?? 0;
+export interface InventoryCount {
+  name: string,
+  description: string,
+  value: number,
+}
 
 /**
- * Refresh all computed counts. Each count is individually guarded: a failed
- * read keeps the previous snapshot value instead of zeroing the gauge or
- * aborting the whole refresh (the XTM One contract).
+ * Counts every gauge just before an export. Each count is individually guarded: a failed read
+ * leaves that gauge out of this export rather than zeroing it or aborting the others.
  */
-export const refreshSnapshot = async (
+export const readInventory = async (
   db: DrizzleDB,
   onError?: (error: unknown, gaugeName: string) => void,
-): Promise<void> => {
-  for (const { name, table, filter } of COUNT_GAUGES) {
+): Promise<Array<InventoryCount>> => {
+  const counts: Array<InventoryCount> = [];
+  for (const { name, description, table, filter } of COUNT_GAUGES) {
     try {
       const query = db.select({ value: count() }).from(table);
       const [row] = filter ? await query.where(filter) : await query;
-      snapshot.set(name, row?.value ?? 0);
+      counts.push({ name, description, value: row?.value ?? 0 });
     } catch (error) {
       onError?.(error, name);
     }
   }
+  return counts;
 };

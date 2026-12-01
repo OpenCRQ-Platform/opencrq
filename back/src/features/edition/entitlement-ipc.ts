@@ -16,7 +16,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 import type { ChildProcess } from 'node:child_process';
 import { createLogger } from '../../utils/logger';
 
-const { logFromError } = createLogger({ feature: 'edition' });
+const { logFromError, logTrace } = createLogger({ feature: 'edition' });
 
 /**
  * Relay for the half of the Enterprise Edition entitlement only one process
@@ -95,7 +95,48 @@ export const sendRemoteEntitlement = (child: ChildProcess, { expiresAt, licenseE
   }
 };
 
-// Both run on an emitter, where a throw would become an uncaught exception.
+/**
+ * Child to parent, once the child listens for relayed grants: a process that starts after the grant
+ * was published would otherwise wait for the next registration to hear it, and gate as Community
+ * Edition meanwhile.
+ */
+export const requestRemoteEntitlement = (): void => {
+  try {
+    process.send?.({ type: 'entitlement-request' });
+  } catch (error) {
+    logFromError(error, 'Error asking the parent process for the remote entitlement');
+  }
+};
+
+export const onRemoteEntitlementRequest = (requested: () => void) => (message: unknown) => {
+  if (message !== null && typeof message === 'object' && 'type' in message && message.type === 'entitlement-request') {
+    try {
+      requested();
+    } catch (error) {
+      logFromError(error, 'Error answering an entitlement request');
+    }
+  }
+};
+
+/**
+ * The parent's memory of the last remote grant, for a child that starts after it. Only the remote
+ * slot: every process reads the installed license itself. The grant travels as an expiry, so a stale
+ * one fails closed on the child's own clock. The process that registered gets nothing back, since
+ * its own registration is the answer its gates wait for.
+ */
+export const createRemoteEntitlementMemory = () => {
+  let last: { from: string, entitlement: RemoteEntitlement } | undefined;
+  return {
+    remember: (from: string, entitlement: RemoteEntitlement): void => {
+      if (entitlement.slot !== 'local') {
+        last = { from, entitlement };
+      }
+    },
+    replayTo: (processName: string): RemoteEntitlement | undefined => (last && last.from !== processName ? last.entitlement : undefined),
+  };
+};
+
+// The listeners run on an emitter, where a throw would become an uncaught exception.
 export const onRemoteEntitlementGranted = (granted: (entitlement: RemoteEntitlement) => void) => (message: unknown) => {
   if (isEntitlementGrantedMessage(message)) {
     try {
@@ -114,4 +155,31 @@ export const onRemoteEntitlement = (received: (entitlement: RemoteEntitlement) =
       logFromError(error, 'Error applying a relayed entitlement');
     }
   }
+};
+
+/**
+ * Parent side, for one child: what it publishes goes to its siblings, and what it asks for on
+ * starting is the last remote grant of another process.
+ */
+export const relayEntitlements = (
+  child: ChildProcess,
+  processName: string,
+  memory: ReturnType<typeof createRemoteEntitlementMemory>,
+  siblings: () => Iterable<[string, ChildProcess]>,
+): void => {
+  child.on('message', onRemoteEntitlementGranted((entitlement) => {
+    memory.remember(processName, entitlement);
+    for (const [name, sibling] of siblings()) {
+      if (name !== processName) {
+        sendRemoteEntitlement(sibling, entitlement);
+      }
+    }
+  }));
+  child.on('message', onRemoteEntitlementRequest(() => {
+    const entitlement = memory.replayTo(processName);
+    if (entitlement) {
+      logTrace('Replaying the last remote entitlement to a process that started after it', { processName });
+      sendRemoteEntitlement(child, entitlement);
+    }
+  }));
 };

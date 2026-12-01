@@ -181,6 +181,13 @@
       "when": 1796117789474,
       "tag": "0025_friendly_mephistopheles",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796134861579,
+      "tag": "0026_usage_telemetry_day_counters",
+      "breakpoints": true
     }
   ],
   "version": "7",
