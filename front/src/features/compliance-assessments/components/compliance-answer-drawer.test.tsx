@@ -16,7 +16,7 @@ vi.mock('../../../components/shared', async (importOriginal) => ({
   useFormDrawerNavigationGuard: () => {},
 }));
 
-vi.mock('../../../components/legacy-ui', async (importOriginal) => ({
+vi.mock('../../../lib/toast', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useToast: () => ({ toast: () => {} }),
 }));

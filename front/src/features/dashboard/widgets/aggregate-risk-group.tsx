@@ -1,11 +1,10 @@
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Card, CardHeader, CardTitle, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AggregateRiskMetric, AggregateRiskReading } from '../aggregate-risk-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, Lifeline, MetricInfo } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
@@ -34,7 +33,7 @@ const AggregateRiskTile: FunctionComponent<{
         <CardTitle as="h3" endAdornment={definition.info}>{label}</CardTitle>
       </CardHeader>
       {reading === undefined
-        ? <Skeleton className="h-36 w-full" />
+        ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-36 w-full" /></SkeletonGroup>
         : (
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">

@@ -1,4 +1,4 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import type { ChangeTab } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,7 +7,6 @@ import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PeriodWindowId } from '../../../../components/shared';
 import type { AleDecomposition, FactorReading, RunTimeline, TimeAxis } from './ale-decomposition-utils';
-import { Skeleton } from '../../../../components/legacy-ui';
 import { directionBetween, Lifeline, LIFELINE_TONE_CLASS, PeriodSelect } from '../../../../components/shared';
 import { useDelayedFlag } from '../../../../hooks';
 import { cn, formatDate, formatDollar, formatDollarChange, formatSignedNumber } from '../../../../utils';
@@ -147,22 +146,24 @@ const FactorPaper: FunctionComponent<FactorPaperProps> = ({ tab, explainChanges,
 
 const LoadingCard: FunctionComponent = () => (
   <Paper className="flex flex-col gap-4">
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="h-4 w-64" />
+    <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-9 w-32" />
       </div>
-      <Skeleton className="h-9 w-32" />
-    </div>
-    <Skeleton className="h-24 w-full" />
-    <div className="grid grid-cols-[1fr_32px_1fr_32px_1fr] gap-2">
-      <Skeleton className="h-32" />
-      <div />
-      <Skeleton className="h-32" />
-      <div />
-      <Skeleton className="h-32" />
-    </div>
+      <Skeleton className="h-24 w-full" />
+      <div className="grid grid-cols-[1fr_32px_1fr_32px_1fr] gap-2">
+        <Skeleton className="h-32" />
+        <div />
+        <Skeleton className="h-32" />
+        <div />
+        <Skeleton className="h-32" />
+      </div>
+    </SkeletonGroup>
   </Paper>
 );
 

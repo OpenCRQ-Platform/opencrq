@@ -1,24 +1,9 @@
+import { DrawerContent as FdsDrawerContent } from '@filigran/design-system';
 import type { ComponentPropsWithRef, FunctionComponent } from 'react';
-import { SheetContent } from '../legacy-ui';
-import { cn } from '../../utils';
 
-type DrawerContentProps = ComponentPropsWithRef<typeof SheetContent>;
+type DrawerContentProps = ComponentPropsWithRef<typeof FdsDrawerContent>;
 
-export const DrawerContent: FunctionComponent<DrawerContentProps> = ({
-  className,
-  side: sideProp,
-  ...props
-}) => {
-  const side = sideProp ?? 'right';
-  return (
-    <SheetContent
-      aria-describedby={undefined}
-      // layer-2 declares the FDS elevation context the legacy sheet cannot: its
-      // background equals FDS layer-2 bg-elevation-default (#13213e dark), and a
-      // descendant FDS field's resting fill is that very colour on layer-0.
-      className={cn('layer-2 flex flex-col min-w-[420px] w-[30vw]', className)}
-      side={side}
-      {...props}
-    />
-  );
-};
+/** The panel of every wrapper drawer: medium unless a call site asks for another size, and no description to announce. */
+export const DrawerContent: FunctionComponent<DrawerContentProps> = ({ size, ...props }) => (
+  <FdsDrawerContent aria-describedby={undefined} size={size ?? 'md'} {...props} />
+);

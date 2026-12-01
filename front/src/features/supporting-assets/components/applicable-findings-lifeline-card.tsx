@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -5,7 +6,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { PeriodWindowId } from '../../../components/shared';
 import type { CountMark, DailyCount } from '../applicable-findings-lifeline-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { formatSignedPoints, LIFELINE_TONE_CLASS, LifelinePlot, PeriodSelect, SectionCard } from '../../../components/shared';
 import { useReaderTimeZone } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -68,14 +68,16 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
     if (series === undefined && !isError) {
       return (
         <Card className={className}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-9 w-28" />
-              <Skeleton className="h-4 w-56" />
+          <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-9 w-28" />
+                <Skeleton className="h-4 w-56" />
+              </div>
+              <Skeleton className="h-9 w-32" />
             </div>
-            <Skeleton className="h-9 w-32" />
-          </div>
-          <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </SkeletonGroup>
         </Card>
       );
     }

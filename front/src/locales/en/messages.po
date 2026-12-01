@@ -1111,8 +1111,8 @@ msgstr "{oldestValue} on {oldestDate}"
 msgid "{option, plural, one {# level} other {# levels}}"
 msgstr "{option, plural, one {# level} other {# levels}}"
 
-msgid "{otherImpactedAssetCount, plural, one {# other impacted asset} other {# other impacted assets}}"
-msgstr "{otherImpactedAssetCount, plural, one {# other impacted asset} other {# other impacted assets}}"
+msgid "{otherImpactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
+msgstr "{otherImpactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
 
 msgid "{otherThreats, plural, one {The # threat from your other sources stays.} other {The # threats from your other sources stay.}}"
 msgstr "{otherThreats, plural, one {The # threat from your other sources stays.} other {The # threats from your other sources stay.}}"
@@ -3235,6 +3235,9 @@ msgstr "Below {probability}"
 
 msgid "Best case (hours)"
 msgstr "Best case (hours)"
+
+msgid "Best match"
+msgstr "Best match"
 
 msgid "Best match: {outcome}"
 msgstr "Best match: {outcome}"
@@ -8309,9 +8312,6 @@ msgstr "no match"
 msgid "No match on {joinedDimensions}"
 msgstr "No match on {joinedDimensions}"
 
-msgid "No matching attack outcome"
-msgstr "No matching attack outcome"
-
 msgid "No matching business function"
 msgstr "No matching business function"
 
@@ -8645,6 +8645,10 @@ msgstr "Non-human identity"
 msgid "none"
 msgstr "none"
 
+msgid "None"
+msgstr "None"
+
+msgctxt "attack outcome"
 msgid "None"
 msgstr "None"
 
@@ -9135,6 +9139,9 @@ msgstr "Open the asset"
 
 msgid "Open the connector"
 msgstr "Open the connector"
+
+msgid "Open the control"
+msgstr "Open the control"
 
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
@@ -11000,6 +11007,9 @@ msgstr "Score lost."
 msgid "Score moved from {from} to {score}."
 msgstr "Score moved from {from} to {score}."
 
+msgid "Score overview"
+msgstr "Score overview"
+
 msgid "Score overview for {openedFrom}"
 msgstr "Score overview for {openedFrom}"
 
@@ -12347,9 +12357,6 @@ msgstr "Technique linked successfully."
 
 msgid "Technique links reset to catalogue recommendations successfully."
 msgstr "Technique links reset to catalogue recommendations successfully."
-
-msgid "Technique page"
-msgstr "Technique page"
 
 msgid "Technique removed successfully."
 msgstr "Technique removed successfully."

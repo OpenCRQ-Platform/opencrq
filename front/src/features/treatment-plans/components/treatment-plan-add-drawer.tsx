@@ -10,7 +10,6 @@ import { useForm, useFormState } from 'react-hook-form';
 import {
   DrawerFormActions,
   DrawerFormBody,
-  DrawerFormColumn,
   FormDrawer,
   InfoTooltip,
   SingleSelectField,
@@ -39,7 +38,6 @@ import {
   TreatmentPlanIdentityFields,
   treatmentPlanIdentitySchema,
 } from './treatment-plan-create-drawer';
-import { planDrawerClassName } from './treatment-plan-drawer';
 import { GAIN_FIRST, planMoveColumns } from './treatment-plan-move-columns';
 
 const NEW_PLAN = 'new';
@@ -146,50 +144,48 @@ const TreatmentPlanAddForm: FunctionComponent<TreatmentPlanAddFormProps> = ({ or
   });
 
   return (
-    <DrawerFormColumn
+    <DrawerFormBody
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <DrawerFormBody>
-        <SingleSelectField
-          options={[
-            ...(plans ?? []).map((plan) => ({ label: plan.name, value: plan.id })),
-            { label: t`New plan`, value: NEW_PLAN },
-          ]}
-          value={choice}
-          onChange={(next) => {
-            setPlanChoice(next);
-            setChoiceMissing(false);
-          }}
-          inputRef={planSelectRef}
-          label={t`Treatment plan`}
-          required
-          placeholder={t`Select a treatment plan`}
-          emptyMessage={t`No treatment plan found`}
-          error={choiceMissing ? t`Choose a plan, or create a new one.` : undefined}
-        />
+      <SingleSelectField
+        options={[
+          ...(plans ?? []).map((plan) => ({ label: plan.name, value: plan.id })),
+          { label: t`New plan`, value: NEW_PLAN },
+        ]}
+        value={choice}
+        onChange={(next) => {
+          setPlanChoice(next);
+          setChoiceMissing(false);
+        }}
+        inputRef={planSelectRef}
+        label={t`Treatment plan`}
+        required
+        placeholder={t`Select a treatment plan`}
+        emptyMessage={t`No treatment plan found`}
+        error={choiceMissing ? t`Choose a plan, or create a new one.` : undefined}
+      />
 
-        {choice === NEW_PLAN && <TreatmentPlanIdentityFields control={form.control} />}
+      {choice === NEW_PLAN && <TreatmentPlanIdentityFields control={form.control} />}
 
-        <span className="txt-category"><Trans>Controls</Trans></span>
-        <DataPageLayout
-          data={moveRows}
-          columns={columns}
-          isLoading={isLoading}
-          storageKey="treatmentPlanAddMoves"
-          initialSorting={GAIN_FIRST}
-          hideToolbar
-        />
-      </DrawerFormBody>
+      <span className="txt-category"><Trans>Controls</Trans></span>
+      <DataPageLayout
+        data={moveRows}
+        columns={columns}
+        isLoading={isLoading}
+        storageKey="treatmentPlanAddMoves"
+        initialSorting={GAIN_FIRST}
+        hideToolbar
+      />
 
       <DrawerFormActions
         isPending={createPlan.isPending || addMoves.isPending}
         submitLabel={choice === NEW_PLAN ? t`Create` : t`Add to plan`}
         disabled={choice !== NEW_PLAN && moves.length === 0}
       />
-    </DrawerFormColumn>
+    </DrawerFormBody>
   );
 };
 
@@ -217,7 +213,7 @@ export const TreatmentPlanAddDrawer: FunctionComponent<TreatmentPlanAddDrawerPro
     open={open}
     onClose={() => onOpenChange(false)}
     title={t`Add to a treatment plan`}
-    className={planDrawerClassName}
+    size="xl"
   >
     {/* Mounted per opening, so each one starts on the levers it was opened with. */}
     {open && <TreatmentPlanAddForm organizationId={organizationId} levers={levers} onAdded={onAdded} />}

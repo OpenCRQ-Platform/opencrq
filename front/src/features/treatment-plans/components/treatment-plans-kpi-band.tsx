@@ -1,9 +1,8 @@
-import { TooltipProvider } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, TooltipProvider } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PlanKpiRow } from '../treatment-plan-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { formatDollar } from '../../../utils/format-currency';
 import { planKpis } from '../treatment-plan-utils';
@@ -26,11 +25,13 @@ interface TreatmentPlansKpiBandProps {
 export const TreatmentPlansKpiBand: FunctionComponent<TreatmentPlansKpiBandProps> = ({ plans }) => {
   if (plans === undefined) {
     return (
-      <BandGrid>
-        {Array.from({ length: KPI_COUNT }).map((_, index) => (
-          <Skeleton key={index} className="h-[138px] w-full rounded-sm" />
-        ))}
-      </BandGrid>
+      <SkeletonGroup label={t`Loading`} loading>
+        <BandGrid>
+          {Array.from({ length: KPI_COUNT }).map((_, index) => (
+            <Skeleton key={index} className="h-[138px] w-full" />
+          ))}
+        </BandGrid>
+      </SkeletonGroup>
     );
   }
 

@@ -1,4 +1,4 @@
-import { Spinner, Tabs, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
+import { DrawerSubHeader, DrawerTabs, Spinner, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,17 +10,15 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { DependencyWrite, LinkDelta, PendingCounts, SaveOperation, StoredLink } from '../manage-dependencies-utils';
 import type { PrimaryCandidateRow } from './primary-asset-candidates';
 import type { SupportingCandidateRow } from './supporting-asset-candidates';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import { formatList } from '../../../utils';
 import {
   DrawerFormActions,
   DrawerFormBody,
-  DrawerFormColumn,
   FormDrawer,
   useFormDrawerContext,
   useFormDrawerDirtyState,
 } from '../../../components/shared';
-import { useTRPC } from '../../../lib';
 import { useHoldDoorbells } from '../../../providers/event-stream-provider';
 import {
   keysOfLinks,
@@ -37,7 +35,6 @@ import {
 import { PrimaryAssetCandidates } from './primary-asset-candidates';
 import { SupportingAssetCandidates } from './supporting-asset-candidates';
 
-const drawerClassName = 'max-md:w-full md:w-[70vw] max-w-[1280px] min-w-[min(860px,100vw)]';
 /**
  * Failures are summed into one toast of the drawer's own, so no request raises its own. Each call is
  * its own request, since a save sends several calls of up to 500 links at once.
@@ -206,7 +203,7 @@ const SupportingAssetDependenciesForm: FunctionComponent<SupportingAssetDependen
   const scopeId = organizationId ?? null;
   const [tab, setTab] = useState(initialTab);
   const [deltas, setDeltas] = useState(EMPTY_SUPPORTING_DELTAS);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLFormElement>(null);
 
   const primaryLinks = useQuery(trpc.assetDependencies.getSupportToPrimaryLinksBySupportingAssetId.queryOptions({ supportingAssetId }));
   const supportLinks = useQuery(trpc.assetDependencies.getSupportToSupportLinks.queryOptions({ assetId: supportingAssetId }));
@@ -266,73 +263,72 @@ const SupportingAssetDependenciesForm: FunctionComponent<SupportingAssetDependen
   };
 
   return (
-    <DrawerFormColumn onSubmit={preventSubmit}>
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          if (isSupportingTab(value) && value !== tab) {
-            setTab(value);
-            // The three panels share one scroller, which would carry the previous tab's offset over.
-            bodyRef.current?.scrollTo({ top: 0 });
-          }
-        }}
-        className="flex min-h-0 flex-1 flex-col gap-4"
-      >
+    <DrawerTabs
+      value={tab}
+      onValueChange={(value) => {
+        if (isSupportingTab(value) && value !== tab) {
+          setTab(value);
+          // The three panels share one scroller, which would carry the previous tab's offset over.
+          bodyRef.current?.scrollTo({ top: 0 });
+        }
+      }}
+    >
+      <DrawerSubHeader>
         <TabsList>
           {trigger('primary', i18n._({ id: 'Primary assets · {count}', message: 'Primary assets · {count}', values: { count: linkedCounts.primary } }))}
           {trigger('dependsOn', i18n._({ id: 'Depends on · {count}', message: 'Depends on · {count}', values: { count: linkedCounts.dependsOn } }))}
           {trigger('providesTo', i18n._({ id: 'Provides to · {count}', message: 'Provides to · {count}', values: { count: linkedCounts.providesTo } }))}
         </TabsList>
-        <DrawerFormBody ref={bodyRef} inert={isSaving}>
-          {!ready && <LinksLoading isError={primaryLinks.isError || supportLinks.isError} />}
-          {ready && (
-            <>
-              <TabsContent value="primary">
-                <PrimaryAssetCandidates
-                  candidates={candidates}
-                  initialScopeId={scopeId}
-                  isLoading={primaryCandidates.isLoading}
-                  sentence={<Trans>{name} supports these primary assets…</Trans>}
-                  storedLinks={storedPrimary}
-                  delta={reconciled.primary}
-                  onDeltaChange={(primary) => setDeltas((current) => ({ ...current, primary }))}
-                />
-              </TabsContent>
-              <TabsContent value="dependsOn">
-                <SupportingAssetCandidates
-                  relation="dependsOn"
-                  assetId={supportingAssetId}
-                  sentence={<Trans>{name} depends on…</Trans>}
-                  storedLinks={storedDependsOn}
-                  delta={reconciled.dependsOn}
-                  onDeltaChange={(dependsOn) => setDeltas((current) => ({ ...current, dependsOn }))}
-                  withRoles={false}
-                />
-              </TabsContent>
-              <TabsContent value="providesTo">
-                <SupportingAssetCandidates
-                  relation="providesTo"
-                  assetId={supportingAssetId}
-                  sentence={<Trans>{name} provides to…</Trans>}
-                  storedLinks={storedProvidesTo}
-                  delta={reconciled.providesTo}
-                  onDeltaChange={(providesTo) => setDeltas((current) => ({ ...current, providesTo }))}
-                  withRoles={false}
-                />
-              </TabsContent>
-            </>
-          )}
-        </DrawerFormBody>
-      </Tabs>
-      <DrawerFormActions
-        submitType="button"
-        onSubmit={onSave}
-        isPending={isSaving}
-        disabled={total === 0}
-        submitLabel={saveLabel(total)}
-        summary={<PendingSummary counts={addAll(addAll(counts.primary, counts.dependsOn), counts.providesTo)} />}
-      />
-    </DrawerFormColumn>
+      </DrawerSubHeader>
+      <DrawerFormBody ref={bodyRef} inert={isSaving} onSubmit={preventSubmit}>
+        {!ready && <LinksLoading isError={primaryLinks.isError || supportLinks.isError} />}
+        {ready && (
+          <>
+            <TabsContent value="primary">
+              <PrimaryAssetCandidates
+                candidates={candidates}
+                initialScopeId={scopeId}
+                isLoading={primaryCandidates.isLoading}
+                sentence={<Trans>{name} supports these primary assets…</Trans>}
+                storedLinks={storedPrimary}
+                delta={reconciled.primary}
+                onDeltaChange={(primary) => setDeltas((current) => ({ ...current, primary }))}
+              />
+            </TabsContent>
+            <TabsContent value="dependsOn">
+              <SupportingAssetCandidates
+                relation="dependsOn"
+                assetId={supportingAssetId}
+                sentence={<Trans>{name} depends on…</Trans>}
+                storedLinks={storedDependsOn}
+                delta={reconciled.dependsOn}
+                onDeltaChange={(dependsOn) => setDeltas((current) => ({ ...current, dependsOn }))}
+                withRoles={false}
+              />
+            </TabsContent>
+            <TabsContent value="providesTo">
+              <SupportingAssetCandidates
+                relation="providesTo"
+                assetId={supportingAssetId}
+                sentence={<Trans>{name} provides to…</Trans>}
+                storedLinks={storedProvidesTo}
+                delta={reconciled.providesTo}
+                onDeltaChange={(providesTo) => setDeltas((current) => ({ ...current, providesTo }))}
+                withRoles={false}
+              />
+            </TabsContent>
+          </>
+        )}
+        <DrawerFormActions
+          submitType="button"
+          onSubmit={onSave}
+          isPending={isSaving}
+          disabled={total === 0}
+          submitLabel={saveLabel(total)}
+          summary={<PendingSummary counts={addAll(addAll(counts.primary, counts.dependsOn), counts.providesTo)} />}
+        />
+      </DrawerFormBody>
+    </DrawerTabs>
   );
 };
 
@@ -360,7 +356,7 @@ export const ManageSupportingAssetDependenciesDrawer: FunctionComponent<ManageSu
       message: 'Manage dependencies of supporting asset {name}',
       values: { name: supportingAssetName },
     })}
-    className={drawerClassName}
+    size="xl"
   >
     {open && (
       <SupportingAssetDependenciesForm
@@ -396,21 +392,19 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
 
   const name = <strong>{primaryAssetName}</strong>;
   return (
-    <DrawerFormColumn onSubmit={preventSubmit}>
-      <DrawerFormBody inert={isSaving}>
-        {!links.isSuccess && <LinksLoading isError={links.isError} />}
-        {links.isSuccess && (
-          <SupportingAssetCandidates
-            relation="supportsPrimary"
-            assetId={primaryAssetId}
-            sentence={<Trans>{name} is supported by…</Trans>}
-            storedLinks={stored}
-            delta={delta}
-            onDeltaChange={setDelta}
-            withRoles
-          />
-        )}
-      </DrawerFormBody>
+    <DrawerFormBody inert={isSaving} onSubmit={preventSubmit}>
+      {!links.isSuccess && <LinksLoading isError={links.isError} />}
+      {links.isSuccess && (
+        <SupportingAssetCandidates
+          relation="supportsPrimary"
+          assetId={primaryAssetId}
+          sentence={<Trans>{name} is supported by…</Trans>}
+          storedLinks={stored}
+          delta={delta}
+          onDeltaChange={setDelta}
+          withRoles
+        />
+      )}
       <DrawerFormActions
         submitType="button"
         onSubmit={onSave}
@@ -419,7 +413,7 @@ const PrimaryAssetDependenciesForm: FunctionComponent<PrimaryAssetDependenciesFo
         submitLabel={saveLabel(total)}
         summary={<PendingSummary counts={pendingCounts(delta)} />}
       />
-    </DrawerFormColumn>
+    </DrawerFormBody>
   );
 };
 
@@ -445,7 +439,7 @@ export const ManagePrimaryAssetDependenciesDrawer: FunctionComponent<ManagePrima
       message: 'Manage dependencies of primary asset {name}',
       values: { name: primaryAssetName },
     })}
-    className={drawerClassName}
+    size="xl"
   >
     {open && <PrimaryAssetDependenciesForm primaryAssetId={primaryAssetId} primaryAssetName={primaryAssetName} />}
   </FormDrawer>

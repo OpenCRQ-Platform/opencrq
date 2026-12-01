@@ -27,7 +27,7 @@ export const LossDriverDrawer: FunctionComponent<LossDriverDrawerProps> = ({ los
       open={lossDriverId !== null}
       onClose={onClose}
       title={lossDriver?.name ?? t`Loss driver`}
-      className="w-[55vw] max-w-[960px] min-w-[720px]"
+      size="lg"
     >
       {lossDriver && <LossDriverBody lossDriver={lossDriver} columns={1} />}
     </DisplayDrawer>

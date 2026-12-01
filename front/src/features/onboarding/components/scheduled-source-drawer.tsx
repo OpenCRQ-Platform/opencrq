@@ -7,8 +7,7 @@ import { Suspense } from 'react';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { ConnectorSource, IntegrationSource } from '@app/module/client';
 import type { ConnectorDetail, ConnectorSchedule } from '../../integrations/connector-detail-types';
-import { DisplayDrawer } from '../../../components/shared';
-import { Loader } from '../../../components/ui/loader';
+import { DisplayDrawer, DrawerBodyLoading } from '../../../components/shared';
 import { useHasManageSecurity } from '../../../hooks/utils/use-has-manage-security';
 import { useTRPC } from '../../../lib';
 import { ConfigureIntegrationFields, getConnectors, useConfigureIntegration } from '../../integrations';
@@ -82,13 +81,13 @@ const ScheduledSourceBody: FunctionComponent<Omit<ScheduledSourceDrawerProps, 'o
   const hasManageSecurity = useHasManageSecurity();
 
   if (connector === undefined) {
-    return <Loader />;
+    return <DrawerBodyLoading />;
   }
 
   const mode = getConnectorCardMode({ platformConfigured: connector.platformConfigured, hasManageSecurity });
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto">
+    <div className="flex flex-col gap-4">
       {mode === 'unavailable' && (
         <ConnectorUnavailableBody
           message={unavailableMessage}
@@ -98,7 +97,7 @@ const ScheduledSourceBody: FunctionComponent<Omit<ScheduledSourceDrawerProps, 'o
       )}
       {mode === 'configure' && (
         <>
-          <Suspense fallback={<Loader />}>
+          <Suspense fallback={<DrawerBodyLoading />}>
             <ScheduledConfigureForm source={source} onSaved={onSaved} />
           </Suspense>
           <ConfiguredControls source={source} connector={connector} />

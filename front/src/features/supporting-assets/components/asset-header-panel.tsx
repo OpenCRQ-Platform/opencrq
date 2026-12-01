@@ -1,5 +1,5 @@
 import type { IconName } from '@filigran/design-system';
-import { Icon, Paper } from '@filigran/design-system';
+import { HeroStat } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import type { AssetCategory, AssetCriticality, AssetSubcategory, PostureBand } from '@app/module/client';
@@ -9,13 +9,14 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { CrqPosture } from './crq-posture-tile';
 import type { PostureCounts } from '../../../components/shared';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
-import { KpiTile, resolvePostureScore, tileTonePaint, tileToneWash } from '../../../components/shared';
+import { EntityHero, isOpenableCount, KpiTile, resolvePostureScore } from '../../../components/shared';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { getAssetCategoryLabel } from '../../../utils';
 import { ScoreGaugeMark } from '../../finding-score';
 import { identityGlanceOf } from '../identity-glance-utils';
+import { formatNumber } from '../../../utils/format-number';
 import { AssetCriticalityChip, AssetExposureChip } from './asset-chips';
 import { CrqPostureTile } from './crq-posture-tile';
 import { postureBandWord } from './posture-band-word';
@@ -37,12 +38,6 @@ interface AssetHeaderPanelProps {
   crqPosture: CrqPosture | null | undefined,
   actions: ReactNode,
 }
-
-/**
- * The square tile is as tall as the whole identity block, and a flex item cannot take its width
- * from a stretched height, so the tile states the size and the text block matches it.
- */
-const KIND_TILE_SIZE = 72;
 
 /**
  * An identity takes the list's own person-or-robot distinction, so the header and the row agree.
@@ -70,11 +65,6 @@ const EXPOSURE_TONE: Record<'internet_facing' | 'internal' | 'unknown', 'critica
   unknown: 'neutral',
 };
 
-/**
- * Same anatomy as the finding banner (`FindingHeaderPanel`): identity block, then a row of KPI
- * tiles. The tile takes the `info` tone rather than the asset's own criticality — the asset itself
- * carries no severity level to tint the banner with, only a `Criticality` reading among the tiles.
- */
 /** The shared score gauge, speaking the posture's own metric and vocabulary rather than a finding's. */
 const PostureGaugeMark: FunctionComponent<{ score: number, band: PostureBand }> = ({ score, band }) => {
   const word = postureBandWord(band);
@@ -87,6 +77,7 @@ const PostureGaugeMark: FunctionComponent<{ score: number, band: PostureBand }> 
   );
 };
 
+/** Same anatomy as the finding header: the asset's identity, then a row of readings. */
 export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
   tenantId,
   supportingAssetId,
@@ -102,101 +93,59 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
   crqPosture,
   actions,
 }) => {
-  const infoPaint = tileTonePaint('info');
   const categoryLabel = getAssetCategoryLabel(categoryId);
   const postureScore = resolvePostureScore(postureCounts);
 
   return (
-    <Paper elevation={1} className="flex flex-col gap-4 p-4" style={{ backgroundImage: tileToneWash('info'), backgroundOrigin: 'border-box' }}>
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex shrink-0 items-center justify-center rounded-[var(--fds-radius-sm)]"
-            style={{
-              height: KIND_TILE_SIZE,
-              width: KIND_TILE_SIZE,
-              background: infoPaint.fill,
-              color: infoPaint.text,
-              border: '1px solid var(--fds-border-elevation-subtle-soft)',
-            }}
-          >
-            <Icon name={kindIconOf(categoryId, subcategoryId)} size={24} />
-          </span>
-          <span
-            className="flex min-w-0 flex-1 flex-col justify-center gap-0.5"
-            style={{ minHeight: KIND_TILE_SIZE }}
-          >
+    <EntityHero
+      kindIcon={kindIconOf(categoryId, subcategoryId)}
+      overline={t`${categoryLabel} asset`}
+      title={<AssetName name={assetName.name} derivedName={assetName.derivedName} />}
+      actions={actions}
+    >
+      {postureScore.state === 'no-data' && (
+        <KpiTile
+          mark={(
             <span
-              className="font-content-caption text-content-caption font-semibold uppercase tracking-[var(--fds-tracking-relaxed)]"
-              style={{ color: infoPaint.text }}
+              className="flex h-8 w-8 items-center justify-center font-content-base text-content-base text-default-secondary"
+              title={t`OpenAEV Posture: nothing validated yet`}
             >
-              {t`${categoryLabel} asset`}
+              <EmptyValue />
             </span>
-            <h1 className="truncate text-[var(--fds-text-6)] font-medium"><AssetName name={assetName.name} derivedName={assetName.derivedName} /></h1>
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 self-start">{actions}</div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-y-3" style={{ columnGap: 24 }}>
-        {postureScore.state === 'no-data' && (
-          <KpiTile
-            mark={(
-              <span
-                className="flex h-8 w-8 items-center justify-center font-content-base text-content-base text-default-secondary"
-                title={t`OpenAEV Posture: nothing validated yet`}
-              >
-                <EmptyValue />
-              </span>
-            )}
-            caption={t`OpenAEV Posture`}
-            captionClassName="max-w-[7ch]"
-          />
-        )}
-        {postureScore.state === 'scored' && (
-          <KpiTile
-            mark={<PostureGaugeMark score={postureScore.score} band={postureScore.band} />}
-            caption={t`OpenAEV Posture`}
-            captionClassName="max-w-[7ch]"
-          />
-        )}
-        <CrqPostureTile tenantId={tenantId} posture={crqPosture} />
-        <KpiTile icon="shield" tone={CRITICALITY_TONE[criticality]} caption={t`Criticality`} value={<AssetCriticalityChip criticality={criticality} />} />
-        <KpiTile icon="custom/globe-line" tone={EXPOSURE_TONE[exposure]} caption={t`Exposure`} value={<AssetExposureChip exposure={exposure} categoryId={categoryId} />} />
-        <KpiTile
-          icon="bug"
-          tone={applicableEvidenceCount > 0 ? 'critical' : 'neutral'}
-          caption={t`Findings`}
-          value={
-            <Link
-              to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings"
-              params={{ tenantId, supportingAssetId }}
-              className="truncate font-content-base text-content-base text-primary underline-offset-4 hover:underline"
-            >
-              {applicableEvidenceCount}
-            </Link>
-          }
+          )}
+          caption={t`OpenAEV Posture`}
+          captionClassName="max-w-[7ch]"
         />
+      )}
+      {postureScore.state === 'scored' && (
         <KpiTile
-          icon="custom/target"
-          caption={t`Category TTPs`}
-          value={
-            <Link
-              to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/ttp"
-              params={{ tenantId, supportingAssetId }}
-              className="truncate font-content-base text-content-base text-primary underline-offset-4 hover:underline"
-            >
-              {ttpCount}
-            </Link>
-          }
+          mark={<PostureGaugeMark score={postureScore.score} band={postureScore.band} />}
+          caption={t`OpenAEV Posture`}
+          captionClassName="max-w-[7ch]"
         />
-        <KpiTile
-          isLast
-          mark={<SourceStack sources={sources} />}
-          caption={plural(sources.length, { one: '# source', other: '# sources' })}
-        />
-      </div>
-    </Paper>
+      )}
+      <CrqPostureTile tenantId={tenantId} posture={crqPosture} />
+      <KpiTile icon="shield" tone={CRITICALITY_TONE[criticality]} caption={t`Criticality`} value={<AssetCriticalityChip criticality={criticality} />} />
+      <KpiTile icon="custom/globe-line" tone={EXPOSURE_TONE[exposure]} caption={t`Exposure`} value={<AssetExposureChip exposure={exposure} categoryId={categoryId} />} />
+      {isOpenableCount(applicableEvidenceCount)
+        ? (
+          <HeroStat asChild icon="bug" value={formatNumber(applicableEvidenceCount)} label={t`Findings`}>
+            <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings" params={{ tenantId, supportingAssetId }} />
+          </HeroStat>
+        )
+        : <HeroStat icon="bug" value={formatNumber(applicableEvidenceCount)} label={t`Findings`} />}
+      {isOpenableCount(ttpCount)
+        ? (
+          <HeroStat asChild icon="custom/target" value={formatNumber(ttpCount)} label={t`Category TTPs`}>
+            <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/ttp" params={{ tenantId, supportingAssetId }} />
+          </HeroStat>
+        )
+        : <HeroStat icon="custom/target" value={formatNumber(ttpCount)} label={t`Category TTPs`} />}
+      <KpiTile
+        isLast
+        mark={<SourceStack sources={sources} />}
+        caption={plural(sources.length, { one: '# source', other: '# sources' })}
+      />
+    </EntityHero>
   );
 };

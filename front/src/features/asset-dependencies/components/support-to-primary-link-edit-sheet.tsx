@@ -6,8 +6,7 @@ import type { FunctionComponent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
-import { useToast } from '../../../components/legacy-ui';
-import { useTRPC } from '../../../lib';
+import { useToast, useTRPC } from '../../../lib';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { LinkRolesField } from './link-roles-field';
 

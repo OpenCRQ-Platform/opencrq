@@ -1,10 +1,9 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../../components/legacy-ui';
 import { SectionCard } from '../../../../components/shared';
 import { AssetName } from '../../../../components/shared/asset-name';
 import { useTRPC } from '../../../../lib';
@@ -38,11 +37,11 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
   return (
     <SectionCard title={t`Top Findings`} cardClassName="h-full p-4">
       {data === undefined && !isError ? (
-        <div className="flex flex-col gap-2">
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-2">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-6 w-full" />
           ))}
-        </div>
+        </SkeletonGroup>
       ) : isError ? (
         <p className="txt-sub-content text-destructive">
           <Trans>Findings could not be loaded, so this is not a clean scenario.</Trans>

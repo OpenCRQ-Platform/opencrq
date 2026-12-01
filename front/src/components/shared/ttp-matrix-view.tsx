@@ -1,9 +1,9 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { HighlightColor, HighlightedTechnique } from './ttp-matrix-cell';
-import { Skeleton } from '../legacy-ui';
 import { useDragToScroll } from '../../hooks';
 import { useTRPC } from '../../lib';
 import { TtpMatrixCell } from './ttp-matrix-cell';
@@ -86,11 +86,11 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
 
   if (matrixLoading || externalLoading) {
     return (
-      <div className="flex gap-2 overflow-x-auto pb-4">
+      <SkeletonGroup label={t`Loading`} loading className="flex gap-2 overflow-x-auto pb-4">
         {Array.from({ length: 14 }).map((_, i) => (
           <Skeleton key={i} className="h-64 w-44 flex-shrink-0" />
         ))}
-      </div>
+      </SkeletonGroup>
     );
   }
 

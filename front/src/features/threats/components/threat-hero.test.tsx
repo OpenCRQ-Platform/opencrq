@@ -148,7 +148,9 @@ describe('ThreatHero', () => {
   it('offers no quantify action when no outcome matches', async () => {
     renderHero(detail({ kind: 'stix-import' }), [{ attackOutcomeId: 'o1', outcomeName: 'Ransomware', score: 0 }]);
 
-    await screen.findByText('No matching attack outcome');
+    await screen.findByText('Active');
+    expect(await screen.findByText('Best match')).toBeTruthy();
+    expect(screen.getByText('None')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Quantify risk' })).toBeNull();
   });
 
@@ -158,15 +160,15 @@ describe('ThreatHero', () => {
     expect(screen.queryByRole('img', { name: 'Government' })).toBeNull();
   });
 
-  it('says when a threat is dormant, undated or matches no outcome', async () => {
+  it('says when a threat is dormant or undated, and that no outcome matches it', async () => {
     const noMatch = [{ attackOutcomeId: 'o1', outcomeName: 'Ransomware', score: 0 }];
     const { unmount } = renderHero(
       detail({ kind: 'stix-import', lastObservedAt: new Date(Date.now() - 400 * DAY_MS).toISOString(), resourceLevel: null }),
       noMatch,
     );
 
-    expect(await screen.findByText('No matching attack outcome')).toBeTruthy();
-    expect(screen.getByText('Dormant')).toBeTruthy();
+    expect(await screen.findByText('Dormant')).toBeTruthy();
+    expect(await screen.findByText('None')).toBeTruthy();
     unmount();
 
     renderHero(detail({ kind: 'stix-import', lastObservedAt: null }), noMatch);
@@ -177,15 +179,15 @@ describe('ThreatHero', () => {
   it.each([
     ['loading', NEVER],
     ['failed', FAILED],
-  ])('shows the outcome figure as unknown while its scores are %s', async (_state, answer) => {
+  ])('leaves the outcome figure out while its scores are %s', async (_state, answer) => {
     const { queryClient } = renderHero(detail({ kind: 'connector' }), answer);
     if (answer === FAILED) {
       await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     }
 
-    const label = await screen.findByText('Attack outcomes');
-    expect(label.parentElement?.textContent).toBe('-Attack outcomes');
-    expect(screen.queryByText('No matching attack outcome')).toBeNull();
+    expect(await screen.findByText('Active')).toBeTruthy();
+    expect(screen.queryByText(/^Best match/)).toBeNull();
+    expect(screen.queryByText('Attack outcomes')).toBeNull();
   });
 
   it('keeps the last known scores when a refetch fails', async () => {

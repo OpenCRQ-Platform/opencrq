@@ -6,8 +6,7 @@ import { Suspense } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { DrawerForm, DrawerFormActions, MultiSelectField, NullableTextarea, useFormDrawerContext } from '../../../components/shared';
-import { Loader } from '../../../components/ui';
+import { DrawerForm, DrawerFormActions, DrawerLoading, MultiSelectField, NullableTextarea, useFormDrawerContext } from '../../../components/shared';
 import { FormDrawer } from '../../../components/shared/form-drawer';
 import { useTRPC } from '../../../lib';
 
@@ -137,7 +136,7 @@ export const ManageServiceAccount: FunctionComponent<ManageServiceAccountProps> 
 
   return (
     <FormDrawer title={t`Manage service account - ${name}`} trigger={trigger ?? <Button>{t`Manage`}</Button>}>
-      <Suspense fallback={<Loader />}>
+      <Suspense fallback={<DrawerLoading />}>
         <ManageServiceAccountForm serviceAccountId={serviceAccountId} />
       </Suspense>
     </FormDrawer>

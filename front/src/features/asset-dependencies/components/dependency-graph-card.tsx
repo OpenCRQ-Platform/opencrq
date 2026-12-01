@@ -1,4 +1,4 @@
-import { Button, Paper, Spinner, Text } from '@filigran/design-system';
+import { Button, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetRelationKind } from '@app/module/client';
@@ -16,7 +16,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphSelection, GraphGrammar } from '../dependency-graph-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useTRPC } from '../../../lib';
@@ -264,27 +263,29 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
 };
 
 /** Holds the loaded card's footprint, so the page does not jump when the graph arrives. */
-const DependencyGraphPlaceholder: FunctionComponent<{ isFullScreen: boolean, height: number, grammar: GraphGrammar }> = ({ isFullScreen, height, grammar }) => (
-  <>
-    <div className="flex items-center gap-2 px-4 py-2.5">
-      <Skeleton className="h-4 w-32" />
-      <Skeleton className="h-4 w-20" />
-    </div>
-    <div
-      className={`flex flex-col items-center justify-center gap-3 ${isFullScreen ? 'min-h-0 flex-1' : ''}`}
-      style={isFullScreen ? undefined : { height }}
-    >
-      <Spinner size="xl" />
-      <span className="text-default-secondary txt-sub-content">
-        {grammar === 'access_relations' ? <Trans>Loading the access relations</Trans> : <Trans>Loading the dependency graph</Trans>}
-      </span>
-    </div>
-    <div className="flex items-center gap-6 px-4 py-2.5" style={{ borderTop: SUBTLE_BORDER }}>
-      <Skeleton className="h-4 w-64" />
-      <Skeleton className="h-4 w-40" />
-    </div>
-  </>
-);
+const DependencyGraphPlaceholder: FunctionComponent<{ isFullScreen: boolean, height: number, grammar: GraphGrammar }> = ({ isFullScreen, height, grammar }) => {
+  const loadingLabel = grammar === 'access_relations' ? t`Loading the access relations` : t`Loading the dependency graph`;
+  return (
+    // One region, announced once; the line under the spinner shows the same words to sighted readers.
+    <SkeletonGroup loading label={loadingLabel} className="contents">
+      <div className="flex items-center gap-2 px-4 py-2.5">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-4 w-20" />
+      </div>
+      <div
+        className={`flex flex-col items-center justify-center gap-3 ${isFullScreen ? 'min-h-0 flex-1' : ''}`}
+        style={isFullScreen ? undefined : { height }}
+      >
+        <Spinner size="xl" />
+        <span aria-hidden className="text-default-secondary txt-sub-content">{loadingLabel}</span>
+      </div>
+      <div className="flex items-center gap-6 px-4 py-2.5" style={{ borderTop: SUBTLE_BORDER }}>
+        <Skeleton className="h-4 w-64" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+    </SkeletonGroup>
+  );
+};
 
 /** The model has to keep its identity across renders: the graph hands it to a simulation that owns its nodes. */
 export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = ({

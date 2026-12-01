@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Link, linkOptions, useNavigate, useRouter } from '@tanstack/react-router';
@@ -8,7 +8,6 @@ import type { ExposureFlowData, ScenarioRef } from '../use-exposure-flow-data';
 import type { MissingDataRow } from '../../../components/shared';
 import type { PositionedNode } from '../exposure-flow-utils';
 import type { FlowNodeLink } from '../components/sankey-flow';
-import { Skeleton } from '../../../components/legacy-ui';
 import { buildExposureFlow } from '../exposure-flow-utils';
 import { useTRPC } from '../../../lib';
 import { MetricInfo, MISSING_DATA_ACTION_CLASS, MissingDataAccordion } from '../../../components/shared';
@@ -249,7 +248,7 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
       }
     >
       {data.isLoading ? (
-        <Skeleton className="h-[520px] w-full" />
+        <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[520px] w-full" /></SkeletonGroup>
       ) : data.hasError ? (
         // One query stands behind the whole diagram, so its failure is total. An empty Sankey
         // beside a zero total reads as "nothing is exposed", which is the opposite of what is

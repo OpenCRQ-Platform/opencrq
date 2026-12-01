@@ -1,20 +1,24 @@
+import { Drawer, DrawerHeader, DrawerTrigger } from '@filigran/design-system';
+import type { DrawerSize } from '@filigran/design-system';
+import { t } from '@lingui/core/macro';
 import { useBlocker } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useFormState } from 'react-hook-form';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
-import { Sheet, SheetTrigger } from '../legacy-ui';
-import { DrawerFormHeader } from './drawer-form-header';
 import { DrawerContent } from './drawer-content';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { useDrawerOpenState } from './use-drawer-open-state';
 
 interface FormDrawerBaseProps {
-  title: ReactNode,
-  category?: ReactNode,
+  title: string,
+  /** One line above the title: the kind of object the drawer edits. */
+  overline?: string,
+  /** A short status after the title, a `Badge` or a `Chip`. */
+  badge?: ReactNode,
+  size?: DrawerSize,
   children: ReactNode,
   onClose?: () => void,
-  className?: string,
   onOpenAutoFocus?: (event: Event) => void,
 }
 
@@ -98,10 +102,11 @@ export const FormDrawer: FunctionComponent<
   open: openProp,
   trigger,
   title,
-  category,
+  overline,
+  badge,
+  size,
   children,
   onClose,
-  className,
   onOpenAutoFocus,
 }) => {
   const { currentOpen, handleOpenChange: baseHandleOpenChange, requestClose } = useDrawerOpenState({ open: openProp, onClose });
@@ -177,23 +182,23 @@ export const FormDrawer: FunctionComponent<
 
   return (
     <>
-      <Sheet
+      <Drawer
         open={currentOpen}
         onOpenChange={handleOpenChange}
       >
-        {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
+        {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
         <DrawerContent
-          className={className}
+          size={size}
           onOpenAutoFocus={onOpenAutoFocus}
           onInteractOutside={(e) => tryClose(e)}
           onEscapeKeyDown={(e) => tryClose(e)}
         >
-          <DrawerFormHeader category={category} title={title} />
+          <DrawerHeader overline={overline} title={title} badge={badge} closeLabel={t`Close`} backLabel={t`Back`} />
           <FormDrawerContext.Provider value={{ registerDirtyCheck, isDirty: () => dirtyCheckRef.current(), confirmDiscard, closeDrawer }}>
             {children}
           </FormDrawerContext.Provider>
         </DrawerContent>
-      </Sheet>
+      </Drawer>
       <UnsavedChangesDialog open={showDialog} onStay={handleCancel} onDiscard={handleDiscard} />
     </>
   );

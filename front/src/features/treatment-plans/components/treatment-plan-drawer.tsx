@@ -1,5 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import { Input, SearchField, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@filigran/design-system';
+import { DrawerSubHeader, DrawerTabs, Input, SearchField, TabsContent, TabsList, TabsTrigger, Textarea } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -9,12 +9,11 @@ import { useRef, useState } from 'react';
 import { Controller, useForm, useFormState } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import {
   DateFormInput,
   DrawerFormActions,
   DrawerFormBody,
-  DrawerFormColumn,
   FormattedNumberInput,
   FormDrawer,
   isDeliberateSubmit,
@@ -23,7 +22,6 @@ import {
   useFormDrawerDirtyState,
 } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
-import { useTRPC } from '../../../lib';
 import { PlanMoveWarningHint } from '../ui/plan-move-warning';
 import {
   bestPlanGain,
@@ -39,10 +37,6 @@ import { GAIN_FIRST, planMoveColumns } from './treatment-plan-move-columns';
 export type TreatmentPlanDrawerTab = 'identity' | 'controls';
 
 const CANDIDATES_TABLE_ID = 'treatmentPlanCandidates';
-
-// The legacy sheet's own right-side width is declared at the `md` breakpoint, so an unprefixed
-// width here would lose to it on every desktop viewport.
-export const planDrawerClassName = 'max-md:w-full md:w-[70vw] max-w-[1280px] min-w-[min(860px,100vw)]';
 
 const formSchema = z.object({
   name: z.string().trim().min(1),
@@ -132,7 +126,7 @@ interface TreatmentPlanDrawerBodyProps {
 const TreatmentPlanDrawerBody: FunctionComponent<TreatmentPlanDrawerBodyProps> = ({ plan, initialTab }) => {
   const trpc = useTRPC();
   const [tab, setTab] = useState<TreatmentPlanDrawerTab>(initialTab);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLFormElement>(null);
   // Both panels share one scroller, which would carry the previous tab's offset over.
   const changeTab = (next: TreatmentPlanDrawerTab) => {
     setTab(next);
@@ -181,147 +175,146 @@ const TreatmentPlanDrawerBody: FunctionComponent<TreatmentPlanDrawerBodyProps> =
   };
 
   return (
-    <DrawerFormColumn
-      onSubmit={(event) => {
-        if (!isDeliberateSubmit(event.nativeEvent.submitter)) {
-          event.preventDefault();
-          return;
-        }
-        void form.handleSubmit(
-          // Each write raises its own error toast; catching here only keeps the rejection handled.
-          (values) => void save(values).catch(() => undefined),
-          // Only the identity fields are validated, and a panel the reader cannot see cannot
-          // report its own error, so the submit lands on it.
-          () => changeTab('identity'),
-        )(event);
-      }}
+    <DrawerTabs
+      value={tab}
+      onValueChange={(value) => changeTab(value === 'controls' ? 'controls' : 'identity')}
     >
-      <Tabs
-        value={tab}
-        onValueChange={(value) => changeTab(value === 'controls' ? 'controls' : 'identity')}
-        className="flex min-h-0 flex-1 flex-col gap-4"
-      >
+      <DrawerSubHeader>
         <TabsList>
           <TabsTrigger value="identity"><Trans>Identity</Trans></TabsTrigger>
           <TabsTrigger value="controls"><Trans>Controls</Trans></TabsTrigger>
         </TabsList>
+      </DrawerSubHeader>
 
-        <DrawerFormBody ref={bodyRef}>
-          <TabsContent value="identity" className="flex flex-col gap-4">
+      <DrawerFormBody
+        ref={bodyRef}
+        onSubmit={(event) => {
+          if (!isDeliberateSubmit(event.nativeEvent.submitter)) {
+            event.preventDefault();
+            return;
+          }
+          void form.handleSubmit(
+            // Each write raises its own error toast; catching here only keeps the rejection handled.
+            (values) => void save(values).catch(() => undefined),
+            // Only the identity fields are validated, and a panel the reader cannot see cannot
+            // report its own error, so the submit lands on it.
+            () => changeTab('identity'),
+          )(event);
+        }}
+      >
+        <TabsContent value="identity" className="flex flex-col gap-4">
+          <Controller
+            control={form.control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <Input {...field} label={t`Name`} required error={fieldState.error?.message} />
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="ownerId"
+            render={({ field, fieldState }) => (
+              <OwnerSelect
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                label={t`Owner`}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          <div className="flex gap-4">
             <Controller
               control={form.control}
-              name="name"
+              name="startDate"
               render={({ field, fieldState }) => (
-                <Input {...field} label={t`Name`} required error={fieldState.error?.message} />
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="ownerId"
-              render={({ field, fieldState }) => (
-                <OwnerSelect
+                <DateFormInput
+                  label={t`Start date`}
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
                   inputRef={field.ref}
-                  label={t`Owner`}
                   error={fieldState.error?.message}
                 />
               )}
             />
-            <div className="flex gap-4">
-              <Controller
-                control={form.control}
-                name="startDate"
-                render={({ field, fieldState }) => (
-                  <DateFormInput
-                    label={t`Start date`}
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    inputRef={field.ref}
-                    error={fieldState.error?.message}
-                  />
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="endDate"
-                render={({ field, fieldState }) => (
-                  <DateFormInput
-                    label={t`Due date`}
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    inputRef={field.ref}
-                    error={fieldState.error?.message}
-                  />
-                )}
-              />
-            </div>
-            <div className="flex gap-4">
-              <Controller
-                control={form.control}
-                name="costOneOff"
-                render={({ field, fieldState }) => (
-                  <FormattedNumberInput
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                    label={t`One-off cost`}
-                    error={fieldState.error?.message}
-                    className="flex-1"
-                  />
-                )}
-              />
-              <Controller
-                control={form.control}
-                name="costRecurringAnnual"
-                render={({ field, fieldState }) => (
-                  <FormattedNumberInput
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                    label={t`Annual recurring cost`}
-                    error={fieldState.error?.message}
-                    className="flex-1"
-                  />
-                )}
-              />
-            </div>
             <Controller
               control={form.control}
-              name="rationale"
+              name="endDate"
               render={({ field, fieldState }) => (
-                <Textarea
-                  {...field}
-                  value={field.value ?? ''}
-                  onChange={(event) => field.onChange(event.target.value === '' ? null : event.target.value)}
-                  rows={5}
-                  label={t`Rationale`}
+                <DateFormInput
+                  label={t`Due date`}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  inputRef={field.ref}
                   error={fieldState.error?.message}
                 />
               )}
             />
-          </TabsContent>
-
-          <TabsContent value="controls" className="flex flex-col gap-4">
-            <ControlsTab
-              rows={rows}
-              isLoading={isLoading}
-              onChange={(capabilityId, next) => setOverrides((current) => ({ ...current, [capabilityId]: next }))}
+          </div>
+          <div className="flex gap-4">
+            <Controller
+              control={form.control}
+              name="costOneOff"
+              render={({ field, fieldState }) => (
+                <FormattedNumberInput
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  label={t`One-off cost`}
+                  error={fieldState.error?.message}
+                  className="flex-1"
+                />
+              )}
             />
-          </TabsContent>
-        </DrawerFormBody>
-      </Tabs>
+            <Controller
+              control={form.control}
+              name="costRecurringAnnual"
+              render={({ field, fieldState }) => (
+                <FormattedNumberInput
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  label={t`Annual recurring cost`}
+                  error={fieldState.error?.message}
+                  className="flex-1"
+                />
+              )}
+            />
+          </div>
+          <Controller
+            control={form.control}
+            name="rationale"
+            render={({ field, fieldState }) => (
+              <Textarea
+                {...field}
+                value={field.value ?? ''}
+                onChange={(event) => field.onChange(event.target.value === '' ? null : event.target.value)}
+                rows={5}
+                label={t`Rationale`}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+        </TabsContent>
 
-      <DrawerFormActions
-        isPending={updatePlan.isPending || setScope.isPending}
-        disabled={!identityState.isDirty && !scopeDirty}
-      />
-    </DrawerFormColumn>
+        <TabsContent value="controls" className="flex flex-col gap-4">
+          <ControlsTab
+            rows={rows}
+            isLoading={isLoading}
+            onChange={(capabilityId, next) => setOverrides((current) => ({ ...current, [capabilityId]: next }))}
+          />
+        </TabsContent>
+        <DrawerFormActions
+          isPending={updatePlan.isPending || setScope.isPending}
+          disabled={!identityState.isDirty && !scopeDirty}
+        />
+      </DrawerFormBody>
+    </DrawerTabs>
   );
 };
 
@@ -352,7 +345,7 @@ export const TreatmentPlanDrawer: FunctionComponent<TreatmentPlanDrawerProps> = 
       open={open}
       onClose={() => onOpenChange(false)}
       title={t`Edit ${planName}`}
-      className={planDrawerClassName}
+      size="xl"
     >
       {/* Mounted per opening, which is what starts both halves of the form back on the stored plan. */}
       {open && <TreatmentPlanDrawerBody plan={plan} initialTab={startTab} />}

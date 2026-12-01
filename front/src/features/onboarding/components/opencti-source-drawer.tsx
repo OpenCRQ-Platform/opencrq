@@ -4,8 +4,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { DisplayDrawer } from '../../../components/shared';
-import { Loader } from '../../../components/ui/loader';
+import { DisplayDrawer, DrawerBodyLoading } from '../../../components/shared';
 import { useHasManageSecurity } from '../../../hooks/utils/use-has-manage-security';
 import { useTRPC } from '../../../lib';
 import {
@@ -67,13 +66,13 @@ const OpenctiSourceBody: FunctionComponent<{ tenantId: string, onSaved: () => vo
   const hasManageSecurity = useHasManageSecurity();
 
   if (connector === undefined) {
-    return <Loader />;
+    return <DrawerBodyLoading />;
   }
 
   const mode = getConnectorCardMode({ platformConfigured: connector.platformConfigured, hasManageSecurity });
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto">
+    <div className="flex flex-col gap-4">
       {mode === 'unavailable' && (
         <ConnectorUnavailableBody
           message={t`A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform.`}
@@ -83,7 +82,7 @@ const OpenctiSourceBody: FunctionComponent<{ tenantId: string, onSaved: () => vo
       )}
       {mode === 'configure' && (
         <>
-          <Suspense fallback={<Loader />}>
+          <Suspense fallback={<DrawerBodyLoading />}>
             <ConfigureForm onSaved={onSaved} />
           </Suspense>
           <IntegrationsLink />

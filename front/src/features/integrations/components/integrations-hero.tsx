@@ -1,7 +1,7 @@
-import { Paper, Text } from '@filigran/design-system';
+import { Alert, Hero, HeroBody, HeroHeader, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Cable, Database, Gauge, Hourglass, Play, SatelliteDish, TriangleAlert } from 'lucide-react';
+import { Cable, Database, Gauge, Hourglass, Play, SatelliteDish } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { Fragment, useState } from 'react';
@@ -66,17 +66,7 @@ const RibbonLink: FunctionComponent<{ index: number, animated: boolean }> = ({ i
  */
 const NoWorkerBanner: FunctionComponent<{ shown: boolean }> = ({ shown }) => (
   <div role="status">
-    {shown && (
-      <div
-        className="mt-6 flex items-center gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
-        style={{ background: 'var(--fds-color-feedback-warning-secondary-transparency-30)' }}
-      >
-        <TriangleAlert className="size-[18px] shrink-0" style={{ color: 'var(--fds-color-feedback-warning-primary)' }} />
-        <span className="font-content-base text-content-base">
-          {t`No worker is answering. Queued runs will not advance.`}
-        </span>
-      </div>
-    )}
+    {shown && <Alert severity="warning" title={t`No worker is answering. Queued runs will not advance.`} className="mt-6" />}
   </div>
 );
 
@@ -114,20 +104,22 @@ export const IntegrationsHero: FunctionComponent = () => {
   return (
     // One element, so the empty live region below never claims a gap of the page's column.
     <div>
-      <Paper elevation={1} className="flex flex-col gap-5 p-6">
-        <div className="flex flex-col gap-1">
-          <h1>{t`Integrations`}</h1>
-          <p className="text-default-secondary">{t`Configure and monitor the connectors feeding your platform.`}</p>
-        </div>
-        <div className="flex items-start px-2">
-          {nodes.map((node, index) => (
-            <Fragment key={node.label}>
-              {index > 0 && <RibbonLink index={index - 1} animated={flowing} />}
-              <RibbonNode icon={node.icon} value={node.value} label={node.label} />
-            </Fragment>
-          ))}
-        </div>
-      </Paper>
+      <Hero>
+        <HeroHeader>
+          <Text as="h1" variant="title-md" className="m-0">{t`Integrations`}</Text>
+          <Text as="p" variant="content-compact" className="m-0 text-default-secondary">{t`Configure and monitor the connectors feeding your platform.`}</Text>
+        </HeroHeader>
+        <HeroBody>
+          <div className="flex w-full items-start px-2">
+            {nodes.map((node, index) => (
+              <Fragment key={node.label}>
+                {index > 0 && <RibbonLink index={index - 1} animated={flowing} />}
+                <RibbonNode icon={node.icon} value={node.value} label={node.label} />
+              </Fragment>
+            ))}
+          </div>
+        </HeroBody>
+      </Hero>
       <NoWorkerBanner shown={warnNoWorker} />
     </div>
   );

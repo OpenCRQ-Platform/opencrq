@@ -8,7 +8,7 @@ description: 'Design system routing: where to read Filigran Design System (FDS) 
 The visual reference for all new UI and design work is `@filigran/design-system` (FDS),
 the design system shared across Filigran products (OpenCTI, OpenAEV, OpenCRQ, XTM One,
 XTM Hub). The legacy library, vendored from the archived `@filigran/ui` into
-`front/src/components/legacy-ui/`, still powers most existing surfaces, but it is on its way out.
+`front/src/components/legacy-ui/`, still powers the accordion, the popover, the plain table and the data table, but it is on its way out.
 
 This document intentionally contains **no design values**. Colors, typography, radii,
 spacing, component variants: every value lives in the design system's own generated

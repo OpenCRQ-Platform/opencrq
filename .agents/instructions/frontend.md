@@ -7,6 +7,7 @@ description: 'Frontend architecture: React 19, Vite, TanStack Router, tRPC clien
 
 - **Framework**: React 19 + Vite + TanStack Router (file-based routing with auto code-splitting).
 - **UI**: `@filigran/design-system` (FDS) components, the legacy library vendored from `@filigran/ui` in `src/components/legacy-ui/` for the surfaces not moved to FDS yet (no new consumer: see the FDS migration conventions), and Tailwind CSS 4 (`@import 'tailwindcss'` in `src/styles.css`). Layer semantics, `@theme` and `@reference` all differ from v3, so a v3 answer is a wrong answer here.
+- **Toasts**: `toast()` and `useToast()` are `src/lib/toast.ts`, a store of one toast at a time; `src/components/shared/toaster.tsx`, mounted once in the root route, draws each entry as a design-system `Snackbar` (see the toast conventions).
 - **tRPC client**: `src/lib/trpc.ts` — creates the typed tRPC client and the `useTRPC()` hook components build their TanStack Query options from. Sends `x-tenant-id` header. Backend type imported from `@app/back/src/types/trpc-router`.
 - **Routing**: `src/routes/` — file-based. `_auth/` is the authenticated layout. `$tenantId/` is a dynamic segment for tenant-scoped pages. Route tree is auto-generated in `routeTree.gen.ts`.
 - **Features**: `src/features/<domain>/` — domain-specific components and hooks, organized by feature.

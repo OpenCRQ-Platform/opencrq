@@ -184,7 +184,7 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
 
   return (
     <DisplayDrawer title={`${technique.externalId} ${technique.name}`} open={true} onClose={onClose}>
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         {technique.tacticNames.length > 0 && (
           <span className="w-fit rounded-md border px-2 py-0.5 txt-sub-content text-muted-foreground">
             {technique.tacticNames.join(', ')}

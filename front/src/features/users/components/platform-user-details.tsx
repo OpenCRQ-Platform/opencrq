@@ -1,10 +1,9 @@
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Separator } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { Suspense } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
-import { Separator } from '../../../components/legacy-ui';
 import { Loader } from '../../../components/ui';
 import { useTRPC } from '../../../lib';
 import { getInitials, withSuperAdministratorTag } from '../utils';

@@ -1,4 +1,4 @@
-import { Text } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { AssetCategory } from '@app/module/client';
 import { UNCLASSIFIED_ASSET_CATEGORY } from '@app/module/client';
 import { i18n } from '@lingui/core';
@@ -7,7 +7,6 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { AssetMix, CategoryShare } from '../asset-mix-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel, getAssetSubcategoryLabel } from '../../../utils';
@@ -117,7 +116,7 @@ export const AssetMixCard: FunctionComponent<AssetMixCardProps> = ({ organizatio
       )}
       action={totalLabel}
     >
-      {mix === null && <Skeleton className="h-[200px] w-full" />}
+      {mix === null && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[200px] w-full" /></SkeletonGroup>}
       {mix !== null && mix.total === 0 && (
         <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>No asset in this scope.</Trans></Text>
       )}

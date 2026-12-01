@@ -5,14 +5,12 @@ import { Suspense, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useToast } from '../../../components/legacy-ui';
-import { FormDrawer, MultiSelectField } from '../../../components/shared';
-import { Loader } from '../../../components/ui';
+import { useToast, useTRPC } from '../../../lib';
+import { DrawerLoading, FormDrawer, MultiSelectField } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { useFormDrawerContext } from '../../../components/shared/form-drawer';
 import { DrawerForm } from '../../../components/shared/drawer-form';
 import { DrawerFormActions } from '../../../components/shared/drawer-form-actions';
-import { useTRPC } from '../../../lib';
 
 interface UserManageDrawerProps {
   userId: string,
@@ -138,7 +136,7 @@ export const UserManageDrawer: FunctionComponent<UserManageDrawerProps> = ({
       title={t`Manage user - ${email}`}
       trigger={trigger}
     >
-      <Suspense fallback={<Loader />}>
+      <Suspense fallback={<DrawerLoading />}>
         <UserManageDrawerForm userId={userId} tenantId={tenantId} onRemovedFromTenant={onRemovedFromTenant} />
       </Suspense>
     </FormDrawer>

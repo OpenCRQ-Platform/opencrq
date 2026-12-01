@@ -1,7 +1,8 @@
+import { t } from '@lingui/core/macro';
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { lazy, Suspense } from 'react';
 import type { TargetedCountryLocation } from './targeted-countries-map-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 
 // MapLibre is heavy: only a page that shows a map loads it.
 const LazyTargetedCountriesMapCanvas = lazy(() =>
@@ -19,7 +20,7 @@ interface TargetedCountriesMapProps {
 
 /** A threat's targeted countries on a world map, the ones that concern the tenant told apart. */
 export const TargetedCountriesMap: FunctionComponent<TargetedCountriesMapProps> = ({ locations, selectedCountryId, onSelect, height }) => (
-  <Suspense fallback={<Skeleton className="h-full w-full" style={height === undefined ? undefined : { height }} />}>
+  <Suspense fallback={<SkeletonGroup label={t`Loading`} loading><Skeleton className="h-full w-full" style={height === undefined ? undefined : { height }} /></SkeletonGroup>}>
     <LazyTargetedCountriesMapCanvas
       locations={locations}
       selectedCountryId={selectedCountryId ?? null}

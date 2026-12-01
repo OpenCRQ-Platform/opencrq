@@ -1,5 +1,6 @@
+import { t } from '@lingui/core/macro';
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard } from '../../../components/shared';
 import { cn } from '../../../utils';
 
@@ -155,9 +156,9 @@ export const RankedList: FunctionComponent<{
 }> = ({ rows, isLoading, empty, barClassName }) => {
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2">
+      <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-2">
         {Array.from({ length: SKELETON_ROWS }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}
-      </div>
+      </SkeletonGroup>
     );
   }
   if (rows.length === 0) {

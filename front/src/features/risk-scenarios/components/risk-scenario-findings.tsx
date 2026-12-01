@@ -2,7 +2,7 @@ import type { ScenarioFindingSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Button, Chip, Paper } from '@filigran/design-system';
+import { Button, Chip, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { SCENARIO_FINDING_SORT_KEYS } from '@app/module/client';
@@ -12,7 +12,6 @@ import { Bug, List, ShieldCheck, TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
-import { Skeleton } from '../../../components/legacy-ui';
 import { riskScenarioFindingsListSearchSchema } from '../risk-scenario-findings-list-search';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { SourceStack } from '../../integrations/components/source-stack';
@@ -231,14 +230,14 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   // No data and no error is still waiting, a retry paused in a background tab included: never an empty scenario.
   if (data === undefined && !isError) {
     return (
-      <div className="flex flex-col gap-4">
+      <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-6 w-24" />
           ))}
         </div>
         <Skeleton className="h-64 w-full" />
-      </div>
+      </SkeletonGroup>
     );
   }
 

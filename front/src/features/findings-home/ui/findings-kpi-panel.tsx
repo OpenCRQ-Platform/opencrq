@@ -1,4 +1,4 @@
-import { TooltipProvider } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, TooltipProvider } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,7 +7,6 @@ import { FINDING_TREND_WINDOW_DAYS, SEVERITY_BANDS } from '@app/module/client';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { KpiTileTone } from '../../../components/shared/kpi-icon-tile';
 import type { FindingBaselines, FindingsPanelCounts, UniqueFindingsPanelCounts } from '../findings-panel-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { severityBandLabel } from '../../finding-score/ui/severity-ramp';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { formatNumber } from '../../../utils/format-number';
@@ -46,11 +45,13 @@ const PanelGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => 
 );
 
 const PanelSkeleton: FunctionComponent = () => (
-  <PanelGrid>
-    {Array.from({ length: CARD_COUNT }).map((_, index) => (
-      <Skeleton key={index} className="h-[138px] w-full rounded-sm" />
-    ))}
-  </PanelGrid>
+  <SkeletonGroup label={t`Loading`} loading>
+    <PanelGrid>
+      {Array.from({ length: CARD_COUNT }).map((_, index) => (
+        <Skeleton key={index} className="h-[138px] w-full" />
+      ))}
+    </PanelGrid>
+  </SkeletonGroup>
 );
 
 /** Only the three volume cards need it: their tooltips name a previous stock, never the current one. */

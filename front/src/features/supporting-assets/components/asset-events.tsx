@@ -181,7 +181,7 @@ const FindingInCauseRow: FunctionComponent<{ tenantId: string, finding: FindingI
 const EventDetail: FunctionComponent<{ tenantId: string, event: AssetEvent }> = ({ tenantId, event }) => {
   const findings = findingsInCause(event);
   return (
-    <div className="mt-4 flex flex-col gap-6 px-1">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <span className="txt-sub-content text-muted-foreground">{formatDateMinute(event.at)}</span>
         <PointsChip event={event} />
@@ -246,7 +246,7 @@ export const AssetEvents: FunctionComponent<AssetEventsProps> = ({ tenantId, sup
         <DisplayDrawer
           open
           onClose={() => setSelected(null)}
-          category={<Trans>Event</Trans>}
+          overline={t`Event`}
           title={postureEventTitle(selected)}
         >
           <EventDetail tenantId={tenantId} event={selected} />

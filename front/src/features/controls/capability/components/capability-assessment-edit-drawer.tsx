@@ -13,10 +13,8 @@ import type { CoverageBucket, StrengthRung } from '@app/module/client';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { PostureDimension, ScopeDeclaration, ScopeSave } from '../utils/scope-posture-utils';
 import type { AxisState, ModeSwitch } from '../utils/assessment-axes-utils';
-import { useToast } from '../../../../components/legacy-ui';
-import { useTRPC } from '../../../../lib';
-import { Loader } from '../../../../components/ui/loader';
-import { ControlIdPill, DrawerForm, DrawerFormActions, FormDrawer, InfoTooltip, useFormDrawerContext } from '../../../../components/shared';
+import { useToast, useTRPC } from '../../../../lib';
+import { ControlIdPill, DrawerForm, DrawerFormActions, DrawerLoading, FormDrawer, InfoTooltip, useFormDrawerContext } from '../../../../components/shared';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthInfo } from '../ui/strength-info';
 import { strengthLabel } from '../ui/strength-label';
@@ -528,18 +526,12 @@ export const CapabilityAssessmentEditDrawer: FunctionComponent<CapabilityAssessm
     <FormDrawer
       open
       onClose={onClose}
-      // The design system's lg drawer width, capped to the viewport as its Drawer is: AxisFromTo's one-row layout fits in it.
-      // Through the minimum width, since fds.css ships the legacy drawer's w-[30vw] unlayered.
-      className="min-w-[min(var(--fds-width-overlay-lg),calc(100vw-var(--fds-spacing)*8))]"
-      category={<Trans>Assessment</Trans>}
-      title={(
-        <span className="flex items-center gap-2">
-          <ControlIdPill externalId={externalId} />
-          <span className="min-w-0 line-clamp-2">{name}</span>
-        </span>
-      )}
+      size="lg"
+      overline={t`Assessment`}
+      badge={<ControlIdPill externalId={externalId} />}
+      title={name}
     >
-      <Suspense fallback={<Loader />}>
+      <Suspense fallback={<DrawerLoading />}>
         {organizationId === undefined
           ? <AssessmentEditForm capabilityId={capabilityId} onSuccess={onSuccess} />
           : <ScopeAssessmentEditForm capabilityId={capabilityId} organizationId={organizationId} onSuccess={onSuccess} />}

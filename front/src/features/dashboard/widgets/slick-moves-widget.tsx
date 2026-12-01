@@ -1,9 +1,9 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';
 import { ControlIdPill, MetricInfo } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn, formatDollar, formatFixed } from '../../../utils';
@@ -102,9 +102,9 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
       }
     >
       {data === undefined ? (
-        <div className="flex flex-col gap-3">
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-3">
           {Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}
-        </div>
+        </SkeletonGroup>
       ) : tiers.length === 0 ? (
         <p className="txt-sub-content text-muted-foreground py-10 text-center">
           <Trans>No control recommendation yet. Run simulations to compute what-if reductions.</Trans>

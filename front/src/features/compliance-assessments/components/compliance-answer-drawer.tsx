@@ -1,6 +1,6 @@
 import type { MaturityLevel } from '@app/module/client';
 import { MATURITY_LEVELS } from '@app/module/client';
-import { Button, Textarea } from '@filigran/design-system';
+import { Button, DrawerBody, Textarea } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -13,7 +13,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { AssessmentAnswer, AssessmentControlLink, AssessmentNodeRow } from './compliance-assessment-types';
 import type { ComplianceAnswerFormValues } from './compliance-answer-schema';
 import type { AnswerDraftField } from '../compliance-assessments-utils';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import {
   CardField,
   ControlIdPill,
@@ -31,7 +31,6 @@ import {
   useFormDrawerNavigationGuard,
 } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { useTRPC } from '../../../lib';
 import { formatDate } from '../../../utils';
 import { answerFieldDiffers, conflictingAnswerFields, rebaseAnswerDraft, toMaturityLevel } from '../compliance-assessments-utils';
 import { AnswerChip } from '../ui/maturity-chips';
@@ -150,6 +149,10 @@ const toValues = (answer: AssessmentAnswer | undefined): ComplianceAnswerFormVal
   comment: answer?.comment ?? null,
 });
 
+const RequirementLocation: FunctionComponent<{ target: AnswerDrawerTarget }> = ({ target }) => (
+  <p className="txt-sub-content text-default-secondary">{target.path.map((node) => node.title).join(' · ')}</p>
+);
+
 const AnswerForm: FunctionComponent<{ assessmentId: string, target: AnswerDrawerTarget }> = ({ assessmentId, target }) => {
   const { closeDrawer } = useFormDrawerContext();
   useFormDrawerNavigationGuard();
@@ -224,6 +227,7 @@ const AnswerForm: FunctionComponent<{ assessmentId: string, target: AnswerDrawer
 
   return (
     <DrawerForm form={form} onSubmit={onSubmit}>
+      <RequirementLocation target={target} />
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
           <Controller
@@ -333,24 +337,22 @@ const PublishedAnswer: FunctionComponent<{ answer: AssessmentAnswer | undefined,
 );
 
 export const ComplianceAnswerDrawer: FunctionComponent<AnswerDrawerProps> = ({ assessmentId, locked, target, onClose }) => {
-  const location = target?.path.map((node) => node.title).join(' · ') ?? '';
   const code = target?.requirement.code;
   return (
     <FormDrawer
       open={target !== null}
       onClose={onClose}
-      className="w-[600px]"
-      category={code === undefined ? undefined : <Trans>Requirement {code}</Trans>}
+      overline={code === undefined ? undefined : t`Requirement ${code}`}
       title={target?.requirement.title ?? ''}
     >
-      {target !== null && (
-        <div className="flex flex-1 flex-col gap-4">
-          <p className="txt-sub-content text-default-secondary">{location}</p>
-          {locked
-            ? <PublishedAnswer answer={target.answer} controls={target.controls} />
-            : <AnswerForm key={target.requirement.id} assessmentId={assessmentId} target={target} />}
-        </div>
-      )}
+      {target !== null && (locked
+        ? (
+          <DrawerBody>
+            <RequirementLocation target={target} />
+            <PublishedAnswer answer={target.answer} controls={target.controls} />
+          </DrawerBody>
+        )
+        : <AnswerForm key={target.requirement.id} assessmentId={assessmentId} target={target} />)}
     </FormDrawer>
   );
 };

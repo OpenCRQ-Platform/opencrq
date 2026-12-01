@@ -1,4 +1,4 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
+import { DrawerSubHeader, DrawerTabs, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -9,11 +9,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ScopeDrawerTab } from '../scope-drawer-tabs';
 import type { ScopeSaveOutcome } from './scope-drawer-utils';
 import type { ScopeFormValues } from './scope-form-fields';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import {
   DrawerFormActions,
   DrawerFormBody,
-  DrawerFormColumn,
+  DrawerLoading,
   FormDrawer,
   isDeliberateSubmit,
   useFormDrawerContext,
@@ -21,8 +21,6 @@ import {
 } from '../../../components/shared';
 import { DeclaredEstateQuestionnaire, useDeclaredEstateForm } from '../../declared-estate';
 import { FinancialProfileQuestionnaireFields, useFinancialProfileForm } from '../../financial-profiles';
-import { Loader } from '../../../components/ui/loader';
-import { useTRPC } from '../../../lib';
 import { isScopeDrawerTab } from '../scope-drawer-tabs';
 import { EMPTY_ESTATE_MAPPING_DELTA, selectedAssetCount } from './estate-assets-picker-utils';
 import { scopeSaveOutcome, tabsInError } from './scope-drawer-utils';
@@ -63,7 +61,7 @@ const ScopeDrawerBody: FunctionComponent<ScopeDrawerBodyProps> = ({ organization
   const trpc = useTRPC();
   const { toast } = useToast();
   const { closeDrawer } = useFormDrawerContext();
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLFormElement>(null);
   // The three panels share one scroller, which would carry the previous tab's offset over.
   const changeTab = (next: ScopeDrawerTab) => {
     onTabChange(next);
@@ -167,83 +165,82 @@ const ScopeDrawerBody: FunctionComponent<ScopeDrawerBodyProps> = ({ organization
   // Both forms start on their empty values and take the stored row only when the queries land, so
   // a Save pressed before then would write null over every column and every answer.
   if (!organization || questionnaire.isLoading || declaredEstate.isLoading) {
-    return <Loader />;
+    return <DrawerLoading />;
   }
 
   return (
-    <DrawerFormColumn
-      onSubmit={(event) => {
-        if (!isDeliberateSubmit(event.nativeEvent.submitter)) {
-          event.preventDefault();
+    <DrawerTabs
+      value={tab}
+      onValueChange={(value) => {
+        if (!isScopeDrawerTab(value)) {
           return;
         }
-        void form.handleSubmit(
-          // Each write raises its own error toast; catching here only keeps the rejection handled.
-          (values) => void onSubmit(values).catch(() => undefined),
-          // A panel the reader cannot see cannot report its own error, so the submit lands on it.
-          (errors) => changeTab(tabsInError(Object.keys(errors), [])[0] ?? 'identity'),
-        )(event);
+        changeTab(value);
       }}
     >
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          if (!isScopeDrawerTab(value)) {
-            return;
-          }
-          changeTab(value);
-        }}
-        className="flex min-h-0 flex-1 flex-col gap-4"
-      >
+      <DrawerSubHeader>
         <TabsList>
           <TabsTrigger value="identity"><Trans>Identity</Trans><TabErrorDot shown={errorTabs.includes('identity')} /></TabsTrigger>
           <TabsTrigger value="questionnaire"><Trans>Financial profile</Trans><TabErrorDot shown={errorTabs.includes('questionnaire')} /></TabsTrigger>
           <TabsTrigger value="declared-estate"><Trans>Declared estate</Trans><TabErrorDot shown={errorTabs.includes('declared-estate')} /></TabsTrigger>
           <TabsTrigger value="estate"><Trans>Estate</Trans><TabErrorDot shown={errorTabs.includes('estate')} /></TabsTrigger>
         </TabsList>
+      </DrawerSubHeader>
 
-        <DrawerFormBody ref={bodyRef}>
-          <TabsContent value="identity" forceMount className={tabPanelClass(tab === 'identity')}>
-            <ScopeIdentityFields control={form.control} />
-          </TabsContent>
+      <DrawerFormBody
+        ref={bodyRef}
+        onSubmit={(event) => {
+          if (!isDeliberateSubmit(event.nativeEvent.submitter)) {
+            event.preventDefault();
+            return;
+          }
+          void form.handleSubmit(
+            // Each write raises its own error toast; catching here only keeps the rejection handled.
+            (values) => void onSubmit(values).catch(() => undefined),
+            // A panel the reader cannot see cannot report its own error, so the submit lands on it.
+            (errors) => changeTab(tabsInError(Object.keys(errors), [])[0] ?? 'identity'),
+          )(event);
+        }}
+      >
+        <TabsContent value="identity" forceMount className={tabPanelClass(tab === 'identity')}>
+          <ScopeIdentityFields control={form.control} />
+        </TabsContent>
 
-          <TabsContent value="estate" forceMount className={tabPanelClass(tab === 'estate')}>
-            {estateVisited && (
-              <>
-                <ScopeEstateFields control={form.control} organizationId={organizationId} mappedCount={organization.mappedAssetCount} />
-                {estateMode === 'closed' && (
-                  <Text as="p" variant="content-compact" className="text-default-secondary">
-                    {plural(selectedAssetCount(organization.mappedAssetCount, mapping), {
-                      one: 'Saving measures this scope over # asset.',
-                      other: 'Saving measures this scope over # assets.',
-                    })}
-                  </Text>
-                )}
-              </>
-            )}
-          </TabsContent>
+        <TabsContent value="estate" forceMount className={tabPanelClass(tab === 'estate')}>
+          {estateVisited && (
+            <>
+              <ScopeEstateFields control={form.control} organizationId={organizationId} mappedCount={organization.mappedAssetCount} />
+              {estateMode === 'closed' && (
+                <Text as="p" variant="content-compact" className="text-default-secondary">
+                  {plural(selectedAssetCount(organization.mappedAssetCount, mapping), {
+                    one: 'Saving measures this scope over # asset.',
+                    other: 'Saving measures this scope over # assets.',
+                  })}
+                </Text>
+              )}
+            </>
+          )}
+        </TabsContent>
 
-          <TabsContent value="questionnaire" forceMount className={tabPanelClass(tab === 'questionnaire')}>
-            <FinancialProfileQuestionnaireFields
-              form={questionnaire.form}
-              revenueBand={organization.revenueBand}
-              countryName={country?.name}
-              countryIsoAlpha3={country?.isoAlpha3}
-            />
-          </TabsContent>
+        <TabsContent value="questionnaire" forceMount className={tabPanelClass(tab === 'questionnaire')}>
+          <FinancialProfileQuestionnaireFields
+            form={questionnaire.form}
+            revenueBand={organization.revenueBand}
+            countryName={country?.name}
+            countryIsoAlpha3={country?.isoAlpha3}
+          />
+        </TabsContent>
 
-          <TabsContent value="declared-estate" forceMount className={tabPanelClass(tab === 'declared-estate')}>
-            <DeclaredEstateQuestionnaire
-              drafts={declaredEstate.drafts}
-              onChange={declaredEstate.setDraft}
-              measured={comparison === undefined ? undefined : new Map(comparison.kinds.map((entry) => [entry.kind, entry.measured]))}
-            />
-          </TabsContent>
-        </DrawerFormBody>
-      </Tabs>
-
-      <DrawerFormActions isPending={isPending} submitLabel={t`Save`} />
-    </DrawerFormColumn>
+        <TabsContent value="declared-estate" forceMount className={tabPanelClass(tab === 'declared-estate')}>
+          <DeclaredEstateQuestionnaire
+            drafts={declaredEstate.drafts}
+            onChange={declaredEstate.setDraft}
+            measured={comparison === undefined ? undefined : new Map(comparison.kinds.map((entry) => [entry.kind, entry.measured]))}
+          />
+        </TabsContent>
+        <DrawerFormActions isPending={isPending} submitLabel={t`Save`} />
+      </DrawerFormBody>
+    </DrawerTabs>
   );
 };
 
@@ -278,9 +275,7 @@ export const ScopeDrawer: FunctionComponent<ScopeDrawerProps> = ({ organizationI
       title={t`Edit ${scopeName}`}
       open={open}
       onClose={onClose}
-      // The legacy sheet's own right-side width is declared at the `md` breakpoint, so an
-      // unprefixed width here would lose to it on every desktop viewport.
-      className="max-md:w-full md:w-[70vw] max-w-[1280px] min-w-[min(860px,100vw)]"
+      size="xl"
     >
       {open && (
         <ScopeDrawerBody

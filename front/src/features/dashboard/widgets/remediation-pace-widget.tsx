@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,7 +8,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FindingsFlowWindow } from '../findings-dashboard-utils';
 import type { RemediationPacePayload } from '../remediation-pace-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { Lifeline } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn, formatFractionAsPercent, formatNumber } from '../../../utils';
@@ -54,7 +54,7 @@ export const RemediationPaceWidget: FunctionComponent<RemediationPaceWidgetProps
       action={<FlowWindowSelect value={windowDays} onChange={setWindowDays} disabled={data?.measurable === false} />}
     >
       {data === undefined ? (
-        <Skeleton className="h-[460px] w-full" />
+        <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[460px] w-full" /></SkeletonGroup>
       ) : !data.measurable ? (
         <NotEnoughHistory measurableFrom={data.measurableFrom} />
       ) : (

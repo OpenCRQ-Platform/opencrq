@@ -4,11 +4,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { EllipsisVertical, Trash2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dialog';
-import { useTRPC } from '../../../lib';
 
 interface ThreatActionsMenuProps {
   threatId: string,

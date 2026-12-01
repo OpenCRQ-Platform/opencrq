@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { AGED_FINDING_DAYS } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { i18n } from '@lingui/core';
@@ -6,7 +7,6 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, KpiCard, MetricInfo } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { formatPanelCount } from '../../findings-home/findings-panel-utils';
@@ -20,9 +20,9 @@ const FINDING_GRID = `${TILE_GRID} xl:grid-cols-[repeat(5,minmax(0,1fr))]`;
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const TileSkeletons: FunctionComponent<{ count: number, className: string }> = ({ count, className }) => (
-  <div className={className}>
-    {Array.from({ length: count }).map((_, index) => <Skeleton key={index} className="h-[118px] w-full rounded-sm" />)}
-  </div>
+  <SkeletonGroup label={t`Loading`} loading className={className}>
+    {Array.from({ length: count }).map((_, index) => <Skeleton key={index} className="h-[118px] w-full" />)}
+  </SkeletonGroup>
 );
 
 type OpenFindingFigures = inferRouterOutputs<TRPCRouter>['findingScore']['getOpenFindingFigures'];

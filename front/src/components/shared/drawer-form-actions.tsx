@@ -1,9 +1,8 @@
-import { Button } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useFormDrawerContext } from './form-drawer';
-import { DrawerFormFooter } from './drawer-form-footer';
 
 interface DestructiveAction {
   label: string,
@@ -43,8 +42,8 @@ export const DrawerFormActions: FunctionComponent<DrawerFormActionsProps> = ({
   const { closeDrawer } = useFormDrawerContext();
 
   return (
-    <DrawerFormFooter>
-      {summary !== undefined && <div className="flex items-center sm:mr-auto">{summary}</div>}
+    <DrawerFooter>
+      {summary !== undefined && <div className="mr-auto flex items-center">{summary}</div>}
       <Button priority="secondary" type="button" onClick={() => (onCancel ?? closeDrawer)()}>
         <Trans>Cancel</Trans>
       </Button>
@@ -67,6 +66,6 @@ export const DrawerFormActions: FunctionComponent<DrawerFormActionsProps> = ({
       >
         {isPending ? (pendingLabel ?? t`Saving...`) : (submitLabel ?? t`Save`)}
       </Button>
-    </DrawerFormFooter>
+    </DrawerFooter>
   );
 };

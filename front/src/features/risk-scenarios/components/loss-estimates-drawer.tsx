@@ -18,11 +18,12 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import type { Control } from 'react-hook-form';
 import type { AutomaticEstimate, DraftEstimateRow, EstimateSource, LossEstimateRow, RecommendationCell } from '../scenario-loss-utils';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import {
   ComboboxPanel,
   DrawerFormActions,
-  DrawerFormColumn,
+  DrawerFormBody,
+  DrawerLoading,
   FormDrawer,
   InfoTooltip,
   SavedMeanwhile,
@@ -32,7 +33,6 @@ import {
 } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
-import { useTRPC } from '../../../lib';
 import { filterOptionsByLabel, formatDollar } from '../../../utils';
 import {
   buildLossEstimateRows,
@@ -338,7 +338,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
   ));
 
   return (
-    <DrawerFormColumn onSubmit={form.handleSubmit((values) => void save(values).catch(() => undefined))}>
+    <DrawerFormBody onSubmit={form.handleSubmit((values) => void save(values).catch(() => undefined))}>
       <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 rounded-sm bg-muted/40 px-4 py-3">
         <TotalTile label={t`Min`} value={totals.min} />
         <TotalTile label={t`Most Likely`} value={totals.likely} />
@@ -346,7 +346,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
         <TotalTile label={t`PERT Expected`} value={totals.pert} emphasized />
       </div>
 
-      <div className={`${ROW_GRID_CLASSNAME} txt-container-title border-b border-border pb-2 pr-2 text-muted-foreground`}>
+      <div className={`${ROW_GRID_CLASSNAME} txt-container-title border-b border-border pb-2 text-muted-foreground`}>
         <span><Trans>Loss Driver</Trans></span>
         <span><Trans>Source</Trans></span>
         <span className="text-right"><Trans>Min ($)</Trans></span>
@@ -356,7 +356,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
         <span />
       </div>
 
-      <div className="-mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto pr-2">
+      <div className="-mt-4 flex flex-col">
         {renderGroup(recommendedGroups, false)}
 
         <div className="flex items-center gap-2 pt-6 pb-1">
@@ -412,7 +412,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
         isPending={upsertMutation.isPending}
         disabled={hasErrors || changedCount === 0}
       />
-    </DrawerFormColumn>
+    </DrawerFormBody>
   );
 };
 
@@ -449,7 +449,7 @@ export const LossEstimatesDrawer: FunctionComponent<LossEstimatesDrawerProps> = 
     open={open}
     onClose={onClose}
     title={t`Edit estimates`}
-    className="max-md:w-full md:w-[70vw] max-w-[1080px] min-w-[min(960px,100vw)]"
+    size="lg"
     // The first focusable element is a row's info icon, whose tooltip would open on every opening.
     onOpenAutoFocus={(event) => {
       event.preventDefault();
@@ -471,7 +471,7 @@ const LossEstimatesDrawerBody: FunctionComponent<{ riskScenarioId: string, focus
   const { data: recommendation } = useQuery(trpc.lossDrivers.getScenarioDriverRecommendation.queryOptions({ riskScenarioId }));
 
   if (!lossDrivers || !storedEstimates || !recommendation) {
-    return <p className="text-muted-foreground"><Trans>Loading...</Trans></p>;
+    return <DrawerLoading />;
   }
 
   const catalogRows = buildLossEstimateRows(lossDrivers, storedEstimates);

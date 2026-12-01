@@ -10,8 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { DrawerForm, DrawerFormActions, FormDrawer, MultiSelectField, NullableTextarea } from '../../../components/shared';
-import { Loader } from '../../../components/ui';
+import { DrawerForm, DrawerFormActions, DrawerLoading, FormDrawer, MultiSelectField, NullableTextarea } from '../../../components/shared';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { BadgeCellList } from '../../../components/ui/badge-cell-list';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -214,7 +213,7 @@ export const ServiceAccountsDataTable: FunctionComponent = () => {
       />
 
       <FormDrawer open={createDrawerOpen} onClose={() => setCreateDrawerOpen(false)} title={t`Create a new service account`}>
-        <Suspense fallback={<Loader />}>
+        <Suspense fallback={<DrawerLoading />}>
           <CreateServiceAccountFormInner onCreated={() => setCreateDrawerOpen(false)} />
         </Suspense>
       </FormDrawer>

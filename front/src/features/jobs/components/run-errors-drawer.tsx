@@ -5,8 +5,7 @@ import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { DisplayDrawer } from '../../../components/shared';
-import { Loader } from '../../../components/ui';
+import { DisplayDrawer, DrawerBodyLoading } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { formatDateTime } from '../../../utils';
 
@@ -15,7 +14,7 @@ const ErrorsTable: FunctionComponent<{ runId: string }> = ({ runId }) => {
   const { data: errors, isPending, error } = useQuery(trpc.jobs.listJobErrors.queryOptions({ id: runId }));
 
   if (isPending) {
-    return <Loader />;
+    return <DrawerBodyLoading />;
   }
 
   if (error || !errors) {
@@ -71,7 +70,7 @@ export const RunErrorsDrawer: FunctionComponent<{
       />
       {open && (
         <DisplayDrawer title={t`Errors`} open onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-4 p-5">
+          <div className="flex flex-col gap-4">
             <div
               className="flex items-start gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
               style={{ background: 'var(--fds-color-feedback-info-secondary-transparency-30)' }}

@@ -51,7 +51,7 @@ export const RiskScenarioActions: FunctionComponent<RiskScenarioActionsProps> = 
     <FormDrawer
       open={edit !== null}
       onClose={() => onEditChange(null)}
-      title={<Trans>Edit Risk Scenario</Trans>}
+      title={t`Edit Risk Scenario`}
     >
       <RiskScenarioEditForm riskScenario={riskScenario} focus={edit ?? 'name'} />
     </FormDrawer>

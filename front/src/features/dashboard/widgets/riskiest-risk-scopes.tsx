@@ -1,4 +1,4 @@
-import { Card, CardHeader, CardTitle, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,7 +10,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { LifelineDirection } from '../../../components/shared';
 import { roundPercentPoints } from '@app/utils/decimals';
-import { Skeleton } from '../../../components/legacy-ui';
 import { BadgeGroup } from '../../../components/ui';
 import { MetricInfo } from '../../../components/shared';
 import { directionBetween } from '../../../components/shared/lifeline-utils';
@@ -199,7 +198,7 @@ export const RiskiestRiskScopes: FunctionComponent = () => {
 
   let content: ReactNode;
   if (data === undefined) {
-    content = <Skeleton className="h-56 w-full" />;
+    content = <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-56 w-full" /></SkeletonGroup>;
   } else if (data.length === 0) {
     content = (
       <Text as="p" variant="content-base" className="text-default-secondary">

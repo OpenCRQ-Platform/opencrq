@@ -5,10 +5,9 @@ import type { FunctionComponent } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import { DrawerForm, DrawerFormActions, EditEntityDrawer, useFormDrawerContext } from '../../../components/shared';
 import { CapabilitiesChecklist } from '../../../components/shared/capabilities-checklist';
-import { useTRPC } from '../../../lib';
 import { CAPABILITIES_MAP } from '../capabilities';
 
 interface EditRoleProps {

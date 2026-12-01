@@ -1,7 +1,7 @@
 import { createRootRouteWithContext, Outlet, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import type { RouterContext } from '../router-context';
-import { Toaster } from '../components/legacy-ui';
+import { Toaster } from '../components/shared';
 import { useAuth } from '../providers';
 import { navStore } from '../stores';
 

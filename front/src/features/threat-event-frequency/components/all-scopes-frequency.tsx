@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -6,7 +7,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ProfileLabels, ProfileNotes, ScopeFrequencyRow, ScopeIdentity, TefCatalog } from '../threat-event-frequency-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DebouncedSearchField, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useUrlListFilters } from '../../../hooks';
@@ -56,7 +56,7 @@ export const AllScopesFrequency: FunctionComponent<AllScopesFrequencyProps> = ({
     return <p className="txt-sub-content text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></p>;
   }
   if (readings === undefined) {
-    return <Skeleton className="h-96 w-full" />;
+    return <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-96 w-full" /></SkeletonGroup>;
   }
   const allRows = scopeFrequencyRows(scopes, readings);
   const rows: Array<ScopeTableRow> = matchingScopes(allRows, filters.search).map((row) => ({

@@ -12,12 +12,11 @@ import { useState } from 'react';
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import type { BudgetLineNature, ControlPosture } from '../budget-review-utils';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import {
   ControlIdPill,
   DrawerFormActions,
   DrawerFormBody,
-  DrawerFormColumn,
   FormattedNumberInput,
   FormDrawer,
   isDeliberateSubmit,
@@ -28,7 +27,6 @@ import {
   useFormDrawerDirtyState,
 } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
-import { useTRPC } from '../../../lib';
 import { cn, formatDate } from '../../../utils';
 import { buildLineChoices, DEFAULT_AMORTIZATION_YEARS, linePayloadControls, reviewPeriod, sameControls } from '../budget-review-utils';
 import { PostureChips, PostureMove } from '../ui/posture-chips';
@@ -256,7 +254,7 @@ const BudgetReviewLineForm: FunctionComponent<LineFormProps> = ({ reviewId, orga
 
   return (
     <>
-      <DrawerFormColumn
+      <DrawerFormBody
         onSubmit={(event) => {
           if (!isDeliberateSubmit(event.nativeEvent.submitter)) {
             event.preventDefault();
@@ -266,88 +264,86 @@ const BudgetReviewLineForm: FunctionComponent<LineFormProps> = ({ reviewId, orga
           void form.handleSubmit((values) => void save(values).catch(() => undefined))(event);
         }}
       >
-        <DrawerFormBody>
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <Input {...field} label={t`Name`} required error={fieldState.error?.message} />
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="nature"
-            render={({ field }) => (
-              <div role="group" aria-label={t`Nature`} className="flex flex-col gap-1.5">
-                <span className="txt-sub-content">{t`Nature`} *</span>
-                <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
-                  {NATURES.map((option) => (
-                    <SelectableCard key={option} selected={field.value === option} onToggle={() => field.onChange(option)}>
-                      {lineNatureLabel(option)}
-                    </SelectableCard>
-                  ))}
-                </div>
+        <Controller
+          control={form.control}
+          name="name"
+          render={({ field, fieldState }) => (
+            <Input {...field} label={t`Name`} required error={fieldState.error?.message} />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="nature"
+          render={({ field }) => (
+            <div role="group" aria-label={t`Nature`} className="flex flex-col gap-1.5">
+              <span className="txt-sub-content">{t`Nature`} *</span>
+              <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
+                {NATURES.map((option) => (
+                  <SelectableCard key={option} selected={field.value === option} onToggle={() => field.onChange(option)}>
+                    {lineNatureLabel(option)}
+                  </SelectableCard>
+                ))}
               </div>
+            </div>
+          )}
+        />
+        <div className={cn('grid gap-4', nature === 'build' && 'grid-cols-[repeat(2,minmax(0,1fr))]')}>
+          <Controller
+            control={form.control}
+            name="amountSpent"
+            render={({ field, fieldState }) => (
+              <FormattedNumberInput
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+                label={t`Spent over the period`}
+                required
+                error={fieldState.error === undefined ? undefined : t`Enter what this line cost over the period.`}
+              />
             )}
           />
-          <div className={cn('grid gap-4', nature === 'build' && 'grid-cols-[repeat(2,minmax(0,1fr))]')}>
+          {nature === 'build' && (
             <Controller
               control={form.control}
-              name="amountSpent"
+              name="amortizationYears"
               render={({ field, fieldState }) => (
-                <FormattedNumberInput
-                  value={field.value}
-                  onChange={field.onChange}
+                <NumberFormInput
+                  value={field.value ?? undefined}
+                  onChange={(next) => field.onChange(next ?? null)}
                   onBlur={field.onBlur}
                   ref={field.ref}
-                  label={t`Spent over the period`}
-                  required
-                  error={fieldState.error === undefined ? undefined : t`Enter what this line cost over the period.`}
+                  min={1}
+                  max={BUDGET_LINE_MAX_AMORTIZATION_YEARS}
+                  step={1}
+                  label={t`Amortized over (years)`}
+                  error={fieldState.error === undefined ? undefined : t`Between 1 and ${maxYears} whole years, or empty for the full spend.`}
                 />
               )}
             />
-            {nature === 'build' && (
-              <Controller
-                control={form.control}
-                name="amortizationYears"
-                render={({ field, fieldState }) => (
-                  <NumberFormInput
-                    value={field.value ?? undefined}
-                    onChange={(next) => field.onChange(next ?? null)}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                    min={1}
-                    max={BUDGET_LINE_MAX_AMORTIZATION_YEARS}
-                    step={1}
-                    label={t`Amortized over (years)`}
-                    error={fieldState.error === undefined ? undefined : t`Between 1 and ${maxYears} whole years, or empty for the full spend.`}
-                  />
-                )}
-              />
-            )}
-          </div>
-          {nature === 'build'
-            ? (
-              <BuildControls
-                controls={controls}
-                lineId={line?.id ?? null}
-                periodStart={periodStart}
-                periodEnd={periodEnd}
-                selected={selected}
-                onToggle={toggle}
-              />
-            )
-            : (
-              <RunControls
-                reviewId={reviewId}
-                organizationId={organizationId}
-                controls={controls}
-                selected={selected}
-                onAdd={(capabilityId) => setSelected((current) => [...current, capabilityId])}
-                onRemove={(capabilityId) => setSelected((current) => current.filter((id) => id !== capabilityId))}
-              />
-            )}
-        </DrawerFormBody>
+          )}
+        </div>
+        {nature === 'build'
+          ? (
+            <BuildControls
+              controls={controls}
+              lineId={line?.id ?? null}
+              periodStart={periodStart}
+              periodEnd={periodEnd}
+              selected={selected}
+              onToggle={toggle}
+            />
+          )
+          : (
+            <RunControls
+              reviewId={reviewId}
+              organizationId={organizationId}
+              controls={controls}
+              selected={selected}
+              onAdd={(capabilityId) => setSelected((current) => [...current, capabilityId])}
+              onRemove={(capabilityId) => setSelected((current) => current.filter((id) => id !== capabilityId))}
+            />
+          )}
         <DrawerFormActions
           isPending={createLine.isPending || updateLine.isPending}
           submitLabel={line === null ? t`Create` : t`Save`}
@@ -357,7 +353,7 @@ const BudgetReviewLineForm: FunctionComponent<LineFormProps> = ({ reviewId, orga
             onClick: () => setConfirmingDelete(true),
           }}
         />
-      </DrawerFormColumn>
+      </DrawerFormBody>
       {line !== null && (
         <DeleteConfirmDialog
           open={confirmingDelete}

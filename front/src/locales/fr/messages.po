@@ -1111,8 +1111,8 @@ msgstr "{oldestValue} le {oldestDate}"
 msgid "{option, plural, one {# level} other {# levels}}"
 msgstr "{option, plural, one {# niveau} other {# niveaux}}"
 
-msgid "{otherImpactedAssetCount, plural, one {# other impacted asset} other {# other impacted assets}}"
-msgstr "{otherImpactedAssetCount, plural, one {# autre actif impacté} other {# autres actifs impactés}}"
+msgid "{otherImpactedAssetCount, plural, one {other impacted asset} other {other impacted assets}}"
+msgstr "{otherImpactedAssetCount, plural, one {autre actif impacté} other {autres actifs impactés}}"
 
 msgid "{otherThreats, plural, one {The # threat from your other sources stays.} other {The # threats from your other sources stay.}}"
 msgstr "{otherThreats, plural, one {La # menace de vos autres sources reste.} other {Les # menaces de vos autres sources restent.}}"
@@ -3235,6 +3235,9 @@ msgstr "Moins de {probability}"
 
 msgid "Best case (hours)"
 msgstr "Meilleur cas (heures)"
+
+msgid "Best match"
+msgstr "Issue la plus proche"
 
 msgid "Best match: {outcome}"
 msgstr "Issue la plus proche : {outcome}"
@@ -8309,9 +8312,6 @@ msgstr "aucune correspondance"
 msgid "No match on {joinedDimensions}"
 msgstr "Aucune correspondance : {joinedDimensions}"
 
-msgid "No matching attack outcome"
-msgstr "Aucune issue d'attaque correspondante"
-
 msgid "No matching business function"
 msgstr "Aucune fonction métier correspondante"
 
@@ -8647,6 +8647,10 @@ msgstr "aucun"
 
 msgid "None"
 msgstr "Aucun"
+
+msgctxt "attack outcome"
+msgid "None"
+msgstr "Aucune"
 
 msgid "None known for this vulnerability."
 msgstr "Aucune connue pour cette vulnérabilité."
@@ -9135,6 +9139,9 @@ msgstr "Ouvrir la fiche"
 
 msgid "Open the connector"
 msgstr "Ouvrir le connecteur"
+
+msgid "Open the control"
+msgstr "Ouvrir le contrôle"
 
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
@@ -11000,6 +11007,9 @@ msgstr "Score perdu."
 msgid "Score moved from {from} to {score}."
 msgstr "Score passé de {from} à {score}."
 
+msgid "Score overview"
+msgstr "Aperçu du score"
+
 msgid "Score overview for {openedFrom}"
 msgstr "Aperçu du score pour {openedFrom}"
 
@@ -12347,9 +12357,6 @@ msgstr "Technique liée avec succès."
 
 msgid "Technique links reset to catalogue recommendations successfully."
 msgstr "Liens des techniques réinitialisés aux recommandations du catalogue avec succès."
-
-msgid "Technique page"
-msgstr "Fiche de la technique"
 
 msgid "Technique removed successfully."
 msgstr "Technique retirée avec succès."
