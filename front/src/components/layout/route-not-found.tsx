@@ -3,7 +3,7 @@ import { useCanGoBack, useRouter } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { ServerOff } from 'lucide-react';
-import { ErrorPage } from './error-page';
+import { ErrorPage } from '../shared/error-page';
 
 export const RouteNotFoundComponent = () => {
   const router = useRouter();

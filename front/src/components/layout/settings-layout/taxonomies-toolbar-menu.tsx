@@ -2,7 +2,7 @@ import { Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { linkOptions, useLocation } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
-import { NavToolbarMenu } from '../layout/settings-layout/nav-toolbar-menu';
+import { NavToolbarMenu } from './nav-toolbar-menu';
 
 export const TaxonomiesToolbarMenu: FunctionComponent = () => {
   const { pathname } = useLocation();

@@ -1,7 +1,7 @@
 import type { ClientErrorReport } from '@app/module/client';
 import { CLIENT_ERROR_REPORT_LIMITS } from '@app/module/client';
 import { describe, expect, it } from 'vitest';
-import type { NavigationLogs } from '../stores/navigation-store';
+import type { NavigationLogs } from './navigation-store';
 import {
   buildReportSignature,
   isChunkLoadError,

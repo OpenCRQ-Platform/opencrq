@@ -8,12 +8,12 @@ import type { AssetNameParts } from '../../../utils/asset-name-utils';
 import {
   KPI_TILE_GUTTER,
   KpiTile,
-  SourceStack,
   tileTonePaint,
   tileToneWash,
   TooltipHint,
   TooltipHintProvider,
 } from '../../../components/shared';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { NoNvdRecordInfo, PendingVectorInfo, ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { getAssetCategoryLabel } from '../../../utils';

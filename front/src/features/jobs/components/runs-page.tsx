@@ -9,14 +9,13 @@ import { Merge } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { scopePath } from '../../../components/layout/scope-path-utils';
 import { DateFormInput, DebouncedSearchField, MultiSelectField, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { formatDateTime, formatDurationMs, formatUrlList } from '../../../utils';
+import { formatDateTime, formatDurationMs, formatUrlList, scopePath } from '../../../utils';
 import { triggeredByLabel } from '../job-vocabulary';
 import {
   isRunDateField,

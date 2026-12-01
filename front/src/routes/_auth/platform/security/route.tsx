@@ -3,9 +3,9 @@ import { Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import type { MenuEntry } from '../../../../components/layout/settings-layout/nav-toolbar-menu';
-import type { SecurityEntryKey } from '../../../../components/layout/settings-layout/security-scope-utils';
-import { SecurityLayout } from '../../../../components';
-import { SECURITY_ENTRY_ICONS, securityEntryLabel, securityScopeEntries } from '../../../../components/layout/settings-layout/security-scope-utils';
+import type { SecurityEntryKey } from '../../../../components/shared/security-scope-utils';
+import { SecurityLayout } from '../../../../components/layout';
+import { SECURITY_ENTRY_ICONS, securityEntryLabel, securityScopeEntries } from '../../../../components/shared/security-scope-utils';
 import { trpcClient } from '../../../../lib';
 
 const PLATFORM_ENTRY_KEYS: Array<SecurityEntryKey> = ['roles', 'groups', 'users', 'tenants'];

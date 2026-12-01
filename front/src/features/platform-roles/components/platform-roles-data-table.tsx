@@ -7,7 +7,7 @@ import { uuidv7 } from 'uuidv7';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CreateNameForm, FormDrawer } from '../../../components';
+import { CreateNameForm, FormDrawer } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';

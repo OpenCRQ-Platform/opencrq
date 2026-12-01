@@ -25,7 +25,7 @@ import { useState } from 'react';
 import { uuidv7 } from 'uuidv7';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { CreateNameForm, FormDrawer } from '../../../components';
+import { CreateNameForm, DebouncedSearchField, FormDrawer } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageWithCards } from '../../../components/ui/data-page-layout';
@@ -33,7 +33,6 @@ import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../.
 import { useTRPC } from '../../../lib';
 import { isCurrentEntry } from '../../../utils';
 import { tenantsListSearchSchema } from '../tenants-list-search';
-import { DebouncedSearchField } from '../../../components/shared';
 import { TenantCard } from './tenant-card';
 import { TenantRenameDrawer } from './tenant-rename-drawer';
 

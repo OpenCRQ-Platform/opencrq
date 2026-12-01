@@ -1,5 +1,5 @@
 import type { FunctionComponent } from 'react';
-import { EntityCard } from '../../../components';
+import { EntityCard } from '../../../components/ui';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 
 export interface AttackOutcomeCardProps {

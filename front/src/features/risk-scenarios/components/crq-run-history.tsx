@@ -7,7 +7,7 @@ import { usePersistedPageSize, usePersistedSorting } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, formatDollar, formatFixed, formatFractionAsPercent } from '../../../utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { SectionCard } from '../../../components';
+import { SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 
 const TABLE_ID = 'riskScenario.runHistory';

@@ -4,7 +4,7 @@ import type { FunctionComponent } from 'react';
 import { Suspense } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { useTRPC } from '../../../lib';
 import { getInitials, withSuperAdministratorTag } from '../utils';
 import { CardField, SectionCard } from '../../../components/shared';

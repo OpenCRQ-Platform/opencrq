@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader } from '../../../../../../../components';
+import { Loader } from '../../../../../../../components/ui';
 import { ManageServiceAccount, ServiceAccountEffectivePermissions, ServiceAccountTokens } from '../../../../../../../features';
 import { useHasManageSecurity } from '../../../../../../../hooks';
 import { trpcClient, useTRPC } from '../../../../../../../lib';

@@ -2,8 +2,8 @@ import { Button } from '@filigran/design-system';
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
-import { ErrorPage } from '../components';
-import { clientReportQueue } from '../stores';
+import { clientReportQueue } from '../../stores';
+import { ErrorPage } from './error-page';
 
 interface ErrorBoundaryProps {
   children: ReactNode,

@@ -1,13 +1,13 @@
 import { CLIENT_ERROR_REPORT_LIMITS } from '@app/module/client';
 import type { ClientErrorKind, ClientErrorReport } from '@app/module/client';
 import { getCommittedTenantId } from '../lib/tenant-accessor';
+import { logClientErrorToConsole } from '../utils';
 import {
   buildReportSignature,
   isReportableError,
-  logClientErrorToConsole,
   projectNavigationHistory,
   resolveErrorKind,
-} from '../utils';
+} from './client-error-classifier';
 import { navStore } from './navigation-store';
 
 const MAX_QUEUED_REPORTS = CLIENT_ERROR_REPORT_LIMITS.maxReportsPerBatch;

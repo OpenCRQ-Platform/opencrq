@@ -4,7 +4,7 @@ import { Link, linkOptions } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import type { Actor } from '../../utils/actor-utils';
 import { cn } from '../../utils/cn';
-import { SECURITY_ENTRY_ICONS } from '../layout/settings-layout/security-scope-utils';
+import { SECURITY_ENTRY_ICONS } from './security-scope-utils';
 
 const SCOPE_ROUTE = '/$tenantId/{-$organizationId}';
 

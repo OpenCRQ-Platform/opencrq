@@ -9,7 +9,7 @@ import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { CurrentMark } from '../../../components';
+import { CurrentMark } from '../../../components/shared';
 import { DataPageWithCards } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';

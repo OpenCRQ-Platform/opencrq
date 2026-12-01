@@ -5,7 +5,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { JobRunHistory, JobRunListItem } from '../run-types';
 import type { RunReferencesLookup } from '../use-run-references';
 import { SectionCard } from '../../../components/shared';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { useRunReferences } from '../use-run-references';
 import { clockSkewMs } from '../run-utils';
 import { RunRow } from './run-row';

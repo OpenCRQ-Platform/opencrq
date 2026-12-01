@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ResolvedReference } from '../run-references-utils';
 import { CardField, DetailPageLayout, InfoField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useNow } from '../../../hooks';
 import { useTRPC } from '../../../lib';

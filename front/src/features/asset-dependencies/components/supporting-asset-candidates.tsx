@@ -10,7 +10,7 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import type { LinkListValue } from '../link-list-store';
 import type { LinkDelta, LinkState, ShowFilter, StoredLink } from '../manage-dependencies-utils';
 import { DebouncedSearchField } from '../../../components/shared/debounced-search-field';
-import { SourceStack } from '../../../components/shared/source-stack';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { usePersistedPageSize } from '../../../hooks';

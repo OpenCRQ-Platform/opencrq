@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { securityScopeLabel } from '../../../../../components/layout/settings-layout/security-scope-utils';
+import { securityScopeLabel } from '../../../../../components/shared/security-scope-utils';
 
 export const Route = createFileRoute('/_auth/platform/security/users')({
   beforeLoad: ({ context }) => {

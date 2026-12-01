@@ -6,7 +6,8 @@ import type { FunctionComponent } from 'react';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { formatCompactCount, formatRevenueBand } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
-import { CurrentMark, EntityCard } from '../../../components';
+import { CurrentMark } from '../../../components/shared';
+import { EntityCard } from '../../../components/ui';
 import { ScopePinButton } from './scope-pin-button';
 
 export interface OrganizationCardProps {

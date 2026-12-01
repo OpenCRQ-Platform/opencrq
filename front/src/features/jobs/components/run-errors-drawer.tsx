@@ -6,7 +6,7 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DisplayDrawer } from '../../../components/shared';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { useTRPC } from '../../../lib';
 import { formatDateTime } from '../../../utils';
 

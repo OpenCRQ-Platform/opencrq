@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
-import { MainLayout } from '../../../components';
+import { MainLayout } from '../../../components/layout';
 import { trpcClient } from '../../../lib';
 
 const RouteComponent: FunctionComponent = () => (

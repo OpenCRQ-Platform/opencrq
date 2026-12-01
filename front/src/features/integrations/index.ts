@@ -14,6 +14,5 @@ export { ConnectorStreamPanel } from './components/connector-stream-panel';
 export { ConnectorWorksPanel } from './components/connector-works-panel';
 export { OpenctiBackfillIndicator } from './components/opencti-backfill-indicator';
 export { connectorSourceFromSlug } from './connector-route-utils';
-export { formatNextRun, scheduleSummary } from './connector-vocabulary';
 export { ConfigureIntegrationFields, useConfigureIntegration } from './components/configure-integration-form';
 export { OpenctiConfigureFields, OpenctiEnabledSwitch, useOpenctiConfigure } from './components/opencti-configure-form';

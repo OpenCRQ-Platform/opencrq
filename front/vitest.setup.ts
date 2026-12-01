@@ -1,3 +1,36 @@
+import { afterAll, vi } from 'vitest';
+import type { PrototypeSnapshot } from './prototype-snapshot';
+import { restorePrototypes, snapshotPrototypes } from './prototype-snapshot';
+
+// A worker shares its module registry across the files it runs: a `vi.mock` of one file would stay
+// bound inside every module it loaded, and a module-level store would carry its state over. Each
+// file starts from a fresh registry instead.
+vi.resetModules();
+
+const SNAPSHOT_KEY = Symbol.for('opencrq.vitest.domPrototypeSnapshot');
+
+// The setup file runs again for every file of the worker, so the snapshot is taken by the first one only.
+const readSnapshot = (prototypes: Array<object>): PrototypeSnapshot => {
+  const existing: unknown = Reflect.get(globalThis, SNAPSHOT_KEY);
+  if (existing instanceof Map) {
+    return existing;
+  }
+  const snapshot = snapshotPrototypes(prototypes);
+  Reflect.set(globalThis, SNAPSHOT_KEY, snapshot);
+  return snapshot;
+};
+
+// jsdom is shared by the files of a worker too. A test that redefines `clientWidth` or assigns
+// `scrollIntoView` on the DOM prototypes without putting them back would hand its fake to every file
+// run after it, so what a file added, changed or deleted on them is undone once it ends.
+if (typeof Element !== 'undefined' && typeof HTMLElement !== 'undefined') {
+  const snapshot = readSnapshot([Element.prototype, HTMLElement.prototype]);
+
+  afterAll(() => {
+    restorePrototypes(snapshot);
+  });
+}
+
 const isStorage = (value: unknown): value is Storage =>
   typeof value === 'object'
   && value !== null

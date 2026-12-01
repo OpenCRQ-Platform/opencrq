@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ConnectorSource } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useTRPC } from '../../../lib';
-import { RunLogsPanel } from '../../jobs';
+import { RunLogsPanel } from '../../jobs/components/run-logs-panel';
 
 /**
  * No refetch interval: the store rings the change doorbell once per batch of lines it writes, and the

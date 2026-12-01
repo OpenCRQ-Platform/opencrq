@@ -2,7 +2,7 @@ import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
-import { MainLayout, OrganizationNotFound, RouteNotFoundComponent } from '../../../../components';
+import { MainLayout, OrganizationNotFound, RouteNotFoundComponent } from '../../../../components/layout';
 import { trpcClient, useTRPC } from '../../../../lib';
 
 /** Tells the two errors this boundary catches apart: a scope that does not resolve, versus a surface that does not exist. */

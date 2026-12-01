@@ -4,7 +4,7 @@
 
 import { CLIENT_ERROR_REPORT_LIMITS } from '@app/module/client';
 import type { ClientErrorKind, ClientErrorReport } from '@app/module/client';
-import type { NavigationLogs } from '../stores/navigation-store';
+import type { NavigationLogs } from './navigation-store';
 
 const MAX_NAVIGATION_HISTORY_LENGTH = CLIENT_ERROR_REPORT_LIMITS.maxNavigationHistoryLength;
 

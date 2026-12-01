@@ -10,7 +10,7 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import type { EstateMappingDelta } from './estate-assets-picker-utils';
 import { DebouncedSearchField } from '../../../components/shared/debounced-search-field';
 import { AssetName } from '../../../components/shared/asset-name';
-import { SourceStack } from '../../../components/shared/source-stack';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { usePersistedPageSize, usePersistedSorting } from '../../../hooks';
 import { useTRPC } from '../../../lib';

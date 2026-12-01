@@ -1,9 +1,9 @@
 import { createRouter } from '@tanstack/react-router';
-import { routeTree } from '../routeTree.gen';
-import { RouteErrorComponent } from '../components/layout/route-error';
-import { RouteNotFoundComponent } from '../components/layout/route-not-found';
-import { createPageScrollReset } from './page-scroll-reset';
-import { registerRouter } from './tenant-accessor';
+import { routeTree } from './routeTree.gen';
+import { RouteErrorComponent } from './components/layout/route-error';
+import { RouteNotFoundComponent } from './components/layout/route-not-found';
+import { createPageScrollReset } from './lib/page-scroll-reset';
+import { registerRouter } from './lib/tenant-accessor';
 
 const pageScrollReset = createPageScrollReset();
 

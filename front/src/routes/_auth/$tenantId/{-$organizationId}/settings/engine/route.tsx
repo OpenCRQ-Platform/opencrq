@@ -1,7 +1,7 @@
 import { Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, Outlet, redirect } from '@tanstack/react-router';
-import { NavToolbarMenu } from '../../../../../../components';
+import { NavToolbarMenu } from '../../../../../../components/layout';
 import { trpcClient } from '../../../../../../lib';
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/engine')({

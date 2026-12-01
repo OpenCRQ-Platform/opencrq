@@ -3,7 +3,7 @@ import type { IconName } from '@filigran/design-system';
 import { createLink } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import type { AnchorHTMLAttributes, ComponentProps, FunctionComponent, Ref } from 'react';
-import type { SecurityScope } from './security-scope-utils';
+import type { SecurityScope } from '../../shared/security-scope-utils';
 import { cn } from '../../../utils';
 
 type ScopeAnchorProps = AnchorHTMLAttributes<HTMLAnchorElement> & { ref?: Ref<HTMLAnchorElement>, selected?: boolean, 'data-status'?: string };

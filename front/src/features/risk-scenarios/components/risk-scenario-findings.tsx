@@ -15,7 +15,7 @@ import { useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { riskScenarioFindingsListSearchSchema } from '../risk-scenario-findings-list-search';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
-import { SourceStack } from '../../../components/shared';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';

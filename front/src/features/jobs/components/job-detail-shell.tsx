@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { JobKindDetail } from '../job-detail-types';
 import type { RouteTab } from '../../../components/shared';
-import { Loader } from '../../../components';
+import { Loader } from '../../../components/ui';
 import { RouteTabs, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { JobHealthChip } from './job-health-chip';

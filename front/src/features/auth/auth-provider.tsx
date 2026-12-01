@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Trans } from '@lingui/react/macro';
-import type { AuthContextType } from './auth-context';
-import { ErrorPage, Loader } from '../../components';
+import type { AuthContextType } from '../../providers';
+import { ErrorPage } from '../../components/shared';
+import { Loader } from '../../components/ui';
 import { useTRPC } from '../../lib';
+import { AuthContext } from '../../providers';
 import { forgetSession, rememberSession } from '../../stores';
-import { AuthContext } from './auth-context';
 
 interface AuthProviderProps {
   children: ReactNode,

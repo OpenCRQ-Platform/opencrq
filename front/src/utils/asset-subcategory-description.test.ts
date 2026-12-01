@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { i18n } from '@lingui/core';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ASSET_CATEGORY_VALUES, ASSET_SUBCATEGORY_VALUES } from '@app/module/client';
 import { getAssetCategoryDescription } from './asset-category-utils';
 import { getAssetSubcategoryDescription } from './asset-subcategory-description';
 import { getAssetSubcategoryLabel } from './asset-subcategory-utils';
+
+beforeAll(() => {
+  i18n.load('en', {});
+  i18n.activate('en');
+});
 
 describe('getAssetSubcategoryDescription', () => {
   it.each([...ASSET_SUBCATEGORY_VALUES])('gives %s a one-line meaning distinct from its label', (subcategory) => {

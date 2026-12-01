@@ -15,7 +15,7 @@ import { ConfirmDialog } from '../../../components/shared/confirm-dialog';
 import { DebouncedSearchField } from '../../../components/shared/debounced-search-field';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { SourceStack } from '../../../components/shared/source-stack';
+import { SourceStack } from '../../integrations/components/source-stack';
 import { BadgeCellList } from '../../../components/ui/badge-cell-list';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
