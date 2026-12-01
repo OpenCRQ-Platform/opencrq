@@ -9,6 +9,7 @@ import { useConnectorCard, useControlCapabilities } from '../hooks/use-source-re
 import { runProgressPercent } from '../onboarding-utils';
 import { capabilitiesByHandLabel } from '../source-labels';
 import { DrataSourceDrawer } from './drata-source-drawer';
+import { OpenaevSourceDrawer } from './openaev-source-drawer';
 import { SelfAssessmentDrawer } from './self-assessment-drawer';
 import { ActiveChip, ConnectorSourceIcon, ConnectorTileChip, SourceGlyph, SourceTile } from './source-tile';
 
@@ -28,6 +29,29 @@ export const DrataTile: FunctionComponent<{ tenantId: string }> = ({ tenantId })
         <>
           <Button type="button" priority="secondary" onClick={() => setConfiguring(true)}>{t`Configure`}</Button>
           <DrataSourceDrawer tenantId={tenantId} open={configuring} onClose={() => setConfiguring(false)} />
+        </>
+      )}
+    />
+  );
+};
+
+/** No count: an assessment OpenAEV's results derive is recorded as `derivation`, like every derived one. */
+export const OpenaevDefensesTile: FunctionComponent<{ tenantId: string }> = ({ tenantId }) => {
+  const [configuring, setConfiguring] = useState(false);
+  const connector = useConnectorCard('openaev');
+
+  return (
+    <SourceTile
+      icon={<ConnectorSourceIcon source="openaev" />}
+      chip={<ConnectorTileChip state={connector?.state} enabled={connector?.enabled ?? true} />}
+      name={getConnectors().openaev.name}
+      description={t`Assesses the controls its simulations test.`}
+      count={undefined}
+      percent={runProgressPercent(connector?.activeRun ?? null)}
+      action={(
+        <>
+          <Button type="button" priority="secondary" onClick={() => setConfiguring(true)}>{t`Configure`}</Button>
+          <OpenaevSourceDrawer tenantId={tenantId} open={configuring} onClose={() => setConfiguring(false)} />
         </>
       )}
     />

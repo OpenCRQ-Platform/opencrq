@@ -121,6 +121,15 @@ export const drataEnvBlock = (tenantId: string): string => [
   `CONNECTORS__DRATA__${tenantId}__API_KEY=`,
 ].join('\n');
 
+/** The section of the connector's page that lists the variables a tenant needs for the OpenAEV connector. */
+export const OPENAEV_DOCUMENTATION_URL = 'https://filigran.io/docs/opencrq/use/sources/openaev/#before-you-start';
+
+/** The variables a platform administrator sets to turn the OpenAEV connector on for one tenant. */
+export const openaevEnvBlock = (tenantId: string): string => [
+  `CONNECTORS__OPENAEV__${tenantId}__URL=`,
+  `CONNECTORS__OPENAEV__${tenantId}__TOKEN=`,
+].join('\n');
+
 /** The section of the connector's page that lists the variables a tenant needs for the OpenCTI connector. */
 export const OPENCTI_DOCUMENTATION_URL = 'https://filigran.io/docs/opencrq/use/sources/opencti/#give-opencrq-the-url-and-the-token';
 
@@ -210,7 +219,7 @@ export const backfillProgressPercent = (progress: BackfillProgress | undefined):
   return clampPercent(progress.progressPercent);
 };
 
-export type StepSyncSource = 'microsoft_graph' | 'opencti' | 'default_threats';
+export type StepSyncSource = 'microsoft_graph' | 'openaev' | 'opencti' | 'default_threats';
 
 export interface StepSync {
   source: StepSyncSource,
@@ -225,6 +234,7 @@ interface ConnectorSyncRead {
 
 export interface StepSyncReads {
   defender: ConnectorSyncRead | undefined,
+  openaev: ConnectorSyncRead | undefined,
   opencti: Pick<ConnectorSyncRead, 'state'> | undefined,
   defaultThreats: Pick<ConnectorSyncRead, 'state'> | undefined,
   backfill: BackfillProgress | undefined,
@@ -241,13 +251,18 @@ export const openctiImportPercent = (state: ConnectorState | undefined, backfill
 );
 
 /**
- * The source whose import is running behind a step, if any. Threats reads OpenCTI first (its percentage is
- * the one that can be known), then the OpenCRQ set. A running import changes the row's chip only: the
- * step's status stays the one the backend computes.
+ * The source whose import is running behind a step, if any. Assets reads Defender, then OpenAEV. Threats
+ * reads OpenCTI first (its percentage is the one that can be known), then the OpenCRQ set. A running import
+ * changes the row's chip only: the step's status stays the one the backend computes.
  */
 export const stepSync = (key: OnboardingStepKey, reads: StepSyncReads): StepSync | null => {
-  if (key === 'assets' && reads.defender?.state === 'syncing') {
-    return { source: 'microsoft_graph', percent: runProgressPercent(reads.defender.activeRun) };
+  if (key === 'assets') {
+    if (reads.defender?.state === 'syncing') {
+      return { source: 'microsoft_graph', percent: runProgressPercent(reads.defender.activeRun) };
+    }
+    if (reads.openaev?.state === 'syncing') {
+      return { source: 'openaev', percent: runProgressPercent(reads.openaev.activeRun) };
+    }
   }
   if (key === 'threats') {
     const openctiCatchingUp = reads.backfill?.isCatchingUp === true && streamCanImport(reads.opencti?.state);
