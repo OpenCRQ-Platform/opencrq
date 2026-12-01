@@ -10,9 +10,9 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import {
-  closingNumbers,
+  client,
   decide,
-  partOfNumbers,
+  linkedNumbers,
   readIssue,
   STATUS,
   syncIssue,
@@ -176,29 +176,94 @@ describe('project-sync rules', () => {
   });
 });
 
-describe('closingNumbers', () => {
-  it('reads the issues of the repository a body closes with a keyword', () => {
-    const body = 'Closes #12, fixes: #13 and Resolved org/repo#14.\nRefs #15, closes other/repo#16';
-    assert.deepEqual(closingNumbers(body, 'org/repo'), [12, 13, 14]);
+// GitHub's rendering of each body with `org/repo` as context, as `POST /markdown` returns it, its
+// links stripped of their `data-` attributes.
+const link = (number) => `<a class="issue-link js-issue-link" href="https://github.com/org/repo/issues/${number}">#${number}</a>`;
+const RENDERED = {
+  'Closes #12, fixes: #13 and Resolved org/repo#14.\nRefs #15, closes other/repo#16': `<p dir="auto">Closes ${link(12)}, fixes: ${link(13)} and Resolved ${link(14)}.<br>
+Refs ${link(15)}, closes other/repo#16</p>`,
+  'Closes https://github.com/org/repo/issues/12 and fixes https://github.com/other/repo/issues/13': `<p dir="auto">Closes ${link(12)} and fixes <a href="https://github.com/other/repo/issues/13">https://github.com/other/repo/issues/13</a></p>`,
+  '<!-- Use "Closes #123" to auto-close on merge, or "Part of #123" when this PR is one step. -->\n* Closes #7': `
+<ul dir="auto">
+<li>Closes ${link(7)}</li>
+</ul>`,
+  'Closes #7, not `Closes #123`\n```md\nCloses #124\n```\n\n    fixes #125\n\nFixes #8': `<p dir="auto">Closes ${link(7)}, not <code class="notranslate">Closes #123</code></p>
+<div class="highlight highlight-text-md" dir="auto"><pre class="notranslate">Closes <span class="pl-s">#<span class="pl-corl">124</span></span></pre></div>
+<pre class="notranslate"><code class="notranslate">fixes #125
+</code></pre>
+<p dir="auto">Fixes ${link(8)}</p>`,
+  'Closes `x` #123, closes #7`x`8': `<p dir="auto">Closes <code class="notranslate">x</code> ${link(123)}, closes ${link(7)}<code class="notranslate">x</code>8</p>`,
+  '> ```\n> Part of #123\n\nPart of #7\n\n- ```\n  Part of #124\n\nPart of #8\n\n    ```\nPart of #9': `<blockquote>
+<pre class="notranslate"><code class="notranslate">Part of #123
+</code></pre>
+</blockquote>
+<p dir="auto">Part of ${link(7)}</p>
+<ul dir="auto">
+<li>
+<pre class="notranslate"><code class="notranslate">Part of #124
+
+</code></pre>
+</li>
+</ul>
+<p dir="auto">Part of ${link(8)}</p>
+<pre class="notranslate"><code class="notranslate">\`\`\`
+</code></pre>
+<p dir="auto">Part of ${link(9)}</p>`,
+  'Part of #6': `<p dir="auto">Part of ${link(6)}</p>`,
+  'Closes #5, closes #8, part of #9': `<p dir="auto">Closes ${link(5)}, closes ${link(8)}, part of ${link(9)}</p>`,
+  'Closes #5, the template says `Closes #123`': `<p dir="auto">Closes ${link(5)}, the template says <code class="notranslate">Closes #123</code></p>`,
+  'Part of #3': `<p dir="auto">Part of ${link(3)}</p>`,
+};
+
+const markdown = async (text, repo) => {
+  assert.equal(repo, 'org/repo');
+  assert.ok(text in RENDERED, `no recorded rendering of ${JSON.stringify(text)}`);
+  return RENDERED[text];
+};
+
+describe('linkedNumbers', () => {
+  const read = (body) => linkedNumbers({ markdown }, 'org/repo', body);
+
+  it('reads the issues of the repository a body closes with a keyword', async () => {
+    const { closing } = await read('Closes #12, fixes: #13 and Resolved org/repo#14.\nRefs #15, closes other/repo#16');
+    assert.deepEqual(closing, [12, 13, 14]);
   });
 
-  it('reads nothing from an absent body', () => {
-    assert.deepEqual(closingNumbers(undefined, 'org/repo'), []);
+  it('reads a full issue URL, and only of the repository', async () => {
+    const { closing } = await read(
+      'Closes https://github.com/org/repo/issues/12 and fixes https://github.com/other/repo/issues/13',
+    );
+    assert.deepEqual(closing, [12]);
   });
 
-  it('reads a full issue URL, and only of the repository', () => {
-    const body = 'Closes https://github.com/org/repo/issues/12 and fixes https://github.com/other/repo/issues/13';
-    assert.deepEqual(closingNumbers(body, 'org/repo'), [12]);
+  it('ignores the HTML comments of the pull request template', async () => {
+    assert.deepEqual(
+      await read('<!-- Use "Closes #123" to auto-close on merge, or "Part of #123" when this PR is one step. -->\n* Closes #7'),
+      { closing: [7], partOf: [] },
+    );
   });
 
-  it('ignores the HTML comments of the pull request template', () => {
-    assert.deepEqual(closingNumbers('<!-- Use "Closes #123" to auto-close on merge. -->\nCloses #7', 'org/repo'), [7]);
+  it('ignores the references quoted in inline code, a fenced or an indented code block', async () => {
+    const { closing } = await read('Closes #7, not `Closes #123`\n```md\nCloses #124\n```\n\n    fixes #125\n\nFixes #8');
+    assert.deepEqual(closing, [7, 8]);
   });
-});
 
-describe('partOfNumbers', () => {
-  it('reads the issues a chunk is part of, outside HTML comments', () => {
-    assert.deepEqual(partOfNumbers('Part of #12, part of #12\n<!-- or "Part of #123" -->'), [12]);
+  it('reads no keyword or number across removed code', async () => {
+    assert.deepEqual((await read('Closes `x` #123, closes #7`x`8')).closing, [7]);
+  });
+
+  it('ends the code of a blockquote or a list item with its container, and opens none in an indented line', async () => {
+    const { partOf } = await read(
+      '> ```\n> Part of #123\n\nPart of #7\n\n- ```\n  Part of #124\n\nPart of #8\n\n    ```\nPart of #9',
+    );
+    assert.deepEqual(partOf, [7, 8, 9]);
+  });
+
+  it('renders no body without a candidate reference', async () => {
+    const unused = { markdown: () => assert.fail('rendered') };
+    for (const body of [undefined, '', 'Refs #15, see `x`']) {
+      assert.deepEqual(await linkedNumbers(unused, 'org/repo', body), { closing: [], partOf: [] });
+    }
   });
 });
 
@@ -213,6 +278,7 @@ describe('targets', () => {
     graphql: async (_query, { after }) => ({
       repository: { pullRequest: { body: 'Part of #6', closingIssuesReferences: closingPages[after] } },
     }),
+    markdown,
   };
   const args = { issues: [], prs: [{ repo: 'org/repo', number: 1 }], all: false };
 
@@ -230,9 +296,65 @@ describe('targets', () => {
       [8, 9],
     );
   });
+
+  it('marks no issue that an edited body only quoted in code', async () => {
+    const edited = await targets(gh, {}, { ...args, previousBody: 'Closes #5, the template says `Closes #123`' });
+    assert.deepEqual(
+      edited.map((target) => target.number),
+      [5, 6],
+    );
+  });
+});
+
+describe('client', () => {
+  it('attaches the GraphQL errors to the error it throws', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: { repository: { issue: null } },
+            errors: [
+              {
+                type: 'NOT_FOUND',
+                path: ['repository', 'issue'],
+                message: 'Could not resolve to an Issue with the number of 123.',
+              },
+            ],
+          }),
+        ),
+    );
+    await assert.rejects(
+      client('token').graphql('query', {}),
+      (error) => error.errors[0].type === 'NOT_FOUND' && /Could not resolve/.test(error.message),
+    );
+  });
+
+  it('renders a body with GitHub Flavored Markdown in the context of the repository', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('<p dir="auto">x</p>'));
+    assert.equal(await client('token').markdown('x', 'org/repo'), '<p dir="auto">x</p>');
+    const [url, init] = fetch.mock.calls[0].arguments;
+    assert.equal(url, 'https://api.github.com/markdown');
+    assert.deepEqual(JSON.parse(init.body), { text: 'x', mode: 'gfm', context: 'org/repo' });
+  });
+
+  it('fails on a rendering error rather than read the error page as the body', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('<html>Server error</html>', { status: 500 }));
+    await assert.rejects(client('token').markdown('Closes #7', 'org/repo'), /POST markdown: HTTP 500/);
+  });
 });
 
 describe('readIssue', () => {
+  const notFound = (issuePath) =>
+    Object.assign(new Error('Could not resolve to an Issue with the number of 123.'), {
+      errors: [{ type: 'NOT_FOUND', path: issuePath, message: 'Could not resolve to an Issue with the number of 123.' }],
+    });
+  const missing = {
+    graphql: async () => {
+      throw notFound(['repository', 'issue']);
+    },
+  };
   const linked = (number, overrides = {}) => ({
     number,
     state: 'OPEN',
@@ -272,12 +394,14 @@ describe('readIssue', () => {
               reference(10, 'Part of #3'),
               reference(11, 'Mentions #3'),
               reference(12, 'Part of #3', 'other/repo'),
+              reference(13, '<!-- or "Part of #123" -->\nMentions #3'),
               { source: { __typename: 'Issue' } },
             ]),
           },
         },
       };
     },
+    markdown,
   };
 
   it('reads every closing pull request and the chunks whose body still says they are part of it', async () => {
@@ -300,6 +424,34 @@ describe('readIssue', () => {
     }
     assert.match(logged[0], /assign @alice/);
     assert.doesNotMatch(logged[1], /assign/);
+  });
+
+  it('reads a number that is no issue of the repository as no issue', async () => {
+    assert.equal(await readIssue(missing, { id: 'P' }, 'org/repo', 123), null);
+  });
+
+  it('still fails on any other GraphQL error', async () => {
+    const failing = (error) => ({
+      graphql: async () => {
+        throw error;
+      },
+    });
+    const forbidden = Object.assign(new Error('Forbidden'), {
+      errors: [{ type: 'FORBIDDEN', path: ['repository', 'issue'] }],
+    });
+    const mixed = Object.assign(new Error('Not found; Forbidden'), {
+      errors: [...notFound(['repository', 'issue']).errors, { type: 'FORBIDDEN', path: ['repository', 'issue'] }],
+    });
+    for (const error of [notFound(['repository']), forbidden, mixed]) {
+      await assert.rejects(readIssue(failing(error), { id: 'P' }, 'org/repo', 123));
+    }
+  });
+
+  it('skips a number that is no issue of the repository with a warning, without failing', async (t) => {
+    const logged = [];
+    t.mock.method(console, 'log', (line) => logged.push(line));
+    await syncIssue(missing, { id: 'P' }, { repo: 'org/repo', number: 123 }, false);
+    assert.deepEqual(logged, ['::warning::org/repo#123: not an issue of the repository, skipped']);
   });
 });
 

@@ -14,7 +14,8 @@
  * PR_PREVIOUS_BODY, the body a pull request had before an edit, adds the issues it no longer links.
  *
  * A pull request is linked to an issue when it closes it, or when its body says `Part of #n`: every
- * chunk of a change split into several pull requests but the last, which closes the issue.
+ * chunk of a change split into several pull requests but the last, which closes the issue. Both are
+ * read on GitHub's own rendering of the body, so never inside code.
  */
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -39,25 +40,34 @@ const CLOSING_REFERENCE = new RegExp(
 
 const PART_OF_REFERENCE = /\bpart of #(\d+)\b/gi;
 
-// The pull request template's guidance is an HTML comment that itself says "Closes #123".
-const visibleText = (body) => (body ?? '').replace(/<!--[\s\S]*?-->/g, '');
+// GitHub reads no reference inside code, nor inside an HTML comment, which the pull request
+// template's guidance is and which itself says "Closes #123". Its own renderer drops the comments
+// and wraps the code in `pre` or `code`, so no Markdown is parsed here.
+const CODE = /<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>/g;
+const TAG = /<[^>]*>/g;
 
-/** The issue numbers of `repo` that a pull request body closes with a keyword. */
-export const closingNumbers = (body, repo) => {
-  const numbers = new Set();
-  for (const [, shorthandRepo, urlRepo, number] of visibleText(body).matchAll(CLOSING_REFERENCE)) {
+// Neither a word character nor a space, so no number or keyword reads across removed code.
+const REMOVED_CODE = '\u0000';
+
+/**
+ * The issue numbers of `repo` a pull request body closes with a keyword, and those it says it is
+ * part of. The body is rendered by GitHub, one API call, only when its raw text holds a candidate.
+ */
+export const linkedNumbers = async (gh, repo, body) => {
+  if (!body || (body.search(CLOSING_REFERENCE) === -1 && body.search(PART_OF_REFERENCE) === -1)) {
+    return { closing: [], partOf: [] };
+  }
+  const text = (await gh.markdown(body, repo)).replace(CODE, REMOVED_CODE).replace(TAG, '');
+  const closing = new Set();
+  for (const [, shorthandRepo, urlRepo, number] of text.matchAll(CLOSING_REFERENCE)) {
     const target = shorthandRepo ?? urlRepo;
     if (!target || target.toLowerCase() === repo.toLowerCase()) {
-      numbers.add(Number(number));
+      closing.add(Number(number));
     }
   }
-  return [...numbers];
+  const partOf = new Set([...text.matchAll(PART_OF_REFERENCE)].map(([, number]) => Number(number)));
+  return { closing: [...closing], partOf: [...partOf] };
 };
-
-/** The issue numbers, of the pull request's own repository, that a body says it is part of. */
-export const partOfNumbers = (body) => [
-  ...new Set([...visibleText(body).matchAll(PART_OF_REFERENCE)].map(([, number]) => Number(number))),
-];
 
 /**
  * What the board should look like for one issue.
@@ -243,9 +253,19 @@ export const client = (token) => {
         body: JSON.stringify({ query, variables }),
       });
       if (body.errors?.length) {
-        throw new Error(body.errors.map((error) => error.message).join('; '));
+        throw Object.assign(new Error(body.errors.map((error) => error.message).join('; ')), { errors: body.errors });
       }
       return body.data;
+    },
+    markdown: async (text, repo) => {
+      const response = await send('https://api.github.com/markdown', {
+        method: 'POST',
+        body: JSON.stringify({ text, mode: 'gfm', context: repo }),
+      });
+      if (!response.ok) {
+        throw new Error(`POST markdown: HTTP ${response.status}`);
+      }
+      return response.text();
     },
     rest: (method, path, payload) =>
       request(`https://api.github.com/${path}`, { method, body: JSON.stringify(payload) }),
@@ -294,13 +314,24 @@ const linkedPr = (pr, partOf) => ({
   partOf,
 });
 
+// GitHub answers a number that is no issue of the repository, a pull request's included, with
+// a NOT_FOUND error on the issue rather than a null issue alone.
+const isMissingIssue = (error) =>
+  error.errors?.length > 0 &&
+  error.errors.every((entry) => entry.type === 'NOT_FOUND' && entry.path?.join('.') === 'repository.issue');
+
 export const readIssue = async (gh, project, repo, number) => {
   const variables = { ...splitRepo(repo), number };
-  const data = await gh.graphql(ISSUE_QUERY, variables);
-  const node = data.repository.issue;
-  if (!node) {
-    return null;
+  let data;
+  try {
+    data = await gh.graphql(ISSUE_QUERY, variables);
+  } catch (error) {
+    if (isMissingIssue(error)) {
+      return null;
+    }
+    throw error;
   }
+  const node = data.repository.issue;
   const closing = await paginate(
     gh,
     ISSUE_CLOSING_PRS_QUERY,
@@ -316,12 +347,15 @@ export const readIssue = async (gh, project, repo, number) => {
     { cursor: 'referencesAfter', page: node.references },
   );
   const pullRequests = new Map(closing.map((pr) => [pr.number, linkedPr(pr, false)]));
+  // The template's guidance quotes "Part of #123": only a body naming this very issue is rendered.
+  const namesIssue = new RegExp(String.raw`\bpart of #${number}\b`, 'i');
   for (const { source } of references) {
     if (
       source?.__typename === 'PullRequest' &&
       source.repository.nameWithOwner.toLowerCase() === repo.toLowerCase() &&
       !pullRequests.has(source.number) &&
-      partOfNumbers(source.body).includes(number)
+      namesIssue.test(source.body ?? '') &&
+      (await linkedNumbers(gh, repo, source.body)).partOf.includes(number)
     ) {
       pullRequests.set(source.number, linkedPr(source, true));
     }
@@ -414,7 +448,7 @@ const apply = async (gh, project, repo, number, { issue, item }, decision) => {
 export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun) => {
   const state = await readIssue(gh, project, repo, number);
   if (!state) {
-    console.log(`${repo}#${number}: not an issue, skipped`);
+    console.log(`::warning::${repo}#${number}: not an issue of the repository, skipped`);
     return;
   }
   const decision = decide(state.issue, state.item, { unlinked });
@@ -511,12 +545,13 @@ export const targets = async (gh, project, args) => {
       ...closing
         .filter((issue) => issue.repository.nameWithOwner.toLowerCase() === repo.toLowerCase())
         .map((issue) => issue.number),
-      ...partOfNumbers(pull.body),
+      ...(await linkedNumbers(gh, repo, pull.body)).partOf,
     ]);
     for (const linkedNumber of linked) {
       add(repo, linkedNumber);
     }
-    for (const previous of [...closingNumbers(args.previousBody, repo), ...partOfNumbers(args.previousBody)]) {
+    const previously = await linkedNumbers(gh, repo, args.previousBody);
+    for (const previous of [...previously.closing, ...previously.partOf]) {
       if (!linked.has(previous)) {
         add(repo, previous, true);
       }
