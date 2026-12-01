@@ -60,5 +60,7 @@ export const createChildExitHandling = (logger: Pick<Logger, 'logTrace' | 'logWa
     stopProcessManager();
   };
 
-  return { onChildExit, onStopRequested, onFatalError };
+  const isWaitingToBeStopped = (): boolean => hold !== undefined;
+
+  return { onChildExit, onStopRequested, onFatalError, isWaitingToBeStopped };
 };

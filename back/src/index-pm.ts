@@ -79,6 +79,7 @@ const checkFinalCleanup = async () => {
       stopTelemetry,
       logger,
       forceExit: () => process.exit(),
+      isWaitingToBeStopped: childExit.isWaitingToBeStopped,
     });
   }
 };

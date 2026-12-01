@@ -7,17 +7,23 @@ interface FinalCleanup {
   stopTelemetry: (signal: AbortSignal) => Promise<void>,
   logger: Pick<Logger, 'logError' | 'logFromError'>,
   forceExit: () => void,
+  isWaitingToBeStopped: () => boolean,
 }
 
 /**
  * Closes what the process manager still serves once every child has exited, forcing its exit if
- * that has not settled within the deadline. The deadline is cleared once the cleanup settles, so a
- * process manager waiting to be stopped after a release takeover stays up past it.
+ * that has not settled within the deadline. A process manager waiting to be stopped after a release
+ * takeover is never forced out, since its supervisor would start the older image again: the
+ * deadline then only aborts the cleanup.
  */
-export const runFinalCleanup = async ({ metricsServer, stopTelemetry, logger, forceExit }: FinalCleanup): Promise<void> => {
+export const runFinalCleanup = async ({ metricsServer, stopTelemetry, logger, forceExit, isWaitingToBeStopped }: FinalCleanup): Promise<void> => {
   const controller = new AbortController();
   const deadline = setTimeout(() => {
     controller.abort();
+    if (isWaitingToBeStopped()) {
+      logger.logError('Final cleanup did not finish within its deadline, waiting to be stopped');
+      return;
+    }
     logger.logError('Force process exit');
     forceExit();
   }, FINAL_CLEANUP_DEADLINE_MS).unref();

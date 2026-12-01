@@ -38,9 +38,11 @@ describe('the process manager after a child exited on its own', () => {
     expect(log.logWarn).toHaveBeenCalledTimes(1);
     expect(log.logError).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(exitCode);
+    expect(childExit.isWaitingToBeStopped()).toBe(true);
 
     childExit.onStopRequested();
     expect(vi.getTimerCount()).toBe(0);
+    expect(childExit.isWaitingToBeStopped()).toBe(false);
   });
 
   it('should set a failing exit code, with an error, after any other exit', () => {
