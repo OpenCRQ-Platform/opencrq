@@ -1,8 +1,17 @@
-import type { Count } from '../../services/usage-telemetry';
-import type { AppRouterTelemetry } from './app-router-router';
+import type { Count } from './create-count';
+
+/**
+ * The events the tRPC routers report, injected by the feature so the routers stay free of the
+ * telemetry storage. Every hook is optional and counts an activation, never an identity or a content.
+ */
+export interface ActivityHooks {
+  onRiskScenarioCreated?: () => void,
+  onCrqSimulationLaunched?: () => void,
+  onConnectorSyncLaunched?: () => void,
+}
 
 export interface UsageTelemetryHooks {
-  appRouter: AppRouterTelemetry,
+  appRouter: ActivityHooks,
   /** A sign-in, never a session renewal. */
   onSignIn: () => void,
 }

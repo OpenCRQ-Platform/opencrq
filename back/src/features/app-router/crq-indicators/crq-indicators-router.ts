@@ -24,7 +24,8 @@ import type { CrqRunProfile } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import type { AppRouterTelemetry, TenantProcedure } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
+import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
@@ -284,7 +285,7 @@ const CveScenarioGainsSchema = z.object({
   })),
 });
 
-export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: AppRouterTelemetry = {}) => router({
+export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   enqueueSimulation: procedure
     .input(z.object({
       riskScenarioId: z.uuid(),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { usageTelemetryHooks } from './usage-telemetry-hooks';
+import { usageTelemetryHooks } from './usage-hooks';
 
 describe('usageTelemetryHooks', () => {
   it.each([

@@ -1,5 +1,5 @@
 import { schema } from '@app/module';
-import { usageTelemetryHooks } from '@app/back/src/features/app-router/usage-telemetry-hooks';
+import { usageTelemetryHooks } from '@app/back/src/services/usage-telemetry/usage-hooks';
 import { createCount } from '@app/back/src/services/usage-telemetry/create-count';
 import { createPostgresUsageStorage } from '@app/back/src/services/usage-telemetry/usage-storage-postgres';
 import type { FastifyInstance } from 'fastify';

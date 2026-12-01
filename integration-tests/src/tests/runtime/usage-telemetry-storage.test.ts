@@ -125,6 +125,16 @@ describe('Usage telemetry storage (PostgreSQL)', () => {
       expect(await storage.readStatus()).toEqual({ outcome: 'unreachable', attemptedAt: failed.toISOString(), lastSuccessAt: sent.toISOString() });
     });
 
+    it('should read a failed attempt back as such, and keep the date of the last success', async () => {
+      const sent = new Date('2026-12-01T06:00:00.000Z');
+      const failed = new Date('2026-12-01T12:00:00.000Z');
+
+      await storage.recordAttempt('sent', sent);
+      await storage.recordAttempt('failed', failed);
+
+      expect(await storage.readStatus()).toEqual({ outcome: 'failed', attemptedAt: failed.toISOString(), lastSuccessAt: sent.toISOString() });
+    });
+
     it('should carry no success date while none has reached the collector', async () => {
       await storage.recordAttempt('unreachable', new Date('2026-12-01T06:00:00.000Z'));
 

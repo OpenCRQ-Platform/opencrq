@@ -14,7 +14,7 @@ const { platformMetadata, usageTelemetryCounters: counters } = schema;
 // event to its neighbour day.
 const utcToday = sql`(now() at time zone 'utc')::date`;
 
-const isOutcome = (value: string | undefined): value is ExportOutcome => value === 'sent' || value === 'unreachable';
+const isOutcome = (value: string | undefined): value is ExportOutcome => value === 'sent' || value === 'unreachable' || value === 'failed';
 
 export const createPostgresUsageStorage = (db: DrizzleDB): UsageTelemetryStorage => ({
   increment: async (series) => {

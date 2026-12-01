@@ -1,10 +1,9 @@
 import { dbEngine } from '../../engines/db';
 import { httpServerEngine } from '../../engines/http-server';
-import { count } from '../../services/usage-telemetry';
+import { count, usageTelemetryHooks } from '../../services/usage-telemetry';
 import { registerFeature } from '../features-manager';
 import { appRouter } from './app-router-router';
 import { servedProcedureManifest } from './served-procedure-manifest';
-import { usageTelemetryHooks } from './usage-telemetry-hooks';
 
 const APP_ROUTER_FEATURE_KEY = 'app-router';
 
