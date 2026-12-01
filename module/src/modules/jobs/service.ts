@@ -778,12 +778,13 @@ export const jobsService = defineService(
   /**
    * Engine-shutdown release: requeue without recording a failure and without consuming an attempt.
    * The handler is being aborted and may still write, so a cancelled run's answer is the caller's
-   * to book, as with `recordCancelled(deferAnswer)`.
+   * to book, as with `recordCancelled(deferAnswer)`. `holdMs` keeps the released job from every
+   * worker that long: the time the process still writing needs to be gone.
    */
-  releaseClaim: async ({ eventOrigin, atomic }, jobId: string, workerId: string): Promise<ReleaseOutcome> => {
+  releaseClaim: async ({ eventOrigin, atomic }, jobId: string, workerId: string, options?: { holdMs?: number }): Promise<ReleaseOutcome> => {
     requireSystemOrigin(eventOrigin, 'releaseClaim');
     return atomic(async ({ repo: atomicRepo }) => {
-      const rows = await atomicRepo.releaseClaim(jobId, workerId);
+      const rows = await atomicRepo.releaseClaim(jobId, workerId, options?.holdMs);
       if (rows.length > 0) {
         return { outcome: 'released' as const };
       }

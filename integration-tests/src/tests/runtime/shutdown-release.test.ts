@@ -33,7 +33,7 @@ describe('a run preempted by the worker stopping', () => {
     tenantId = (await createTenantWithAdmin(services)).tenantId;
   });
 
-  const startRun = async (releaseSettleGraceMs: number, leaseMs = 30_000) => {
+  const startRun = async (releaseSettleGraceMs: number, releaseHoldMs?: number) => {
     const { jobId } = await system().jobs.enqueueJob({ kind: KIND, tenantId, payload: {} });
     let settleHandler = (): void => {};
     let handlerStarted = (): void => {};
@@ -45,7 +45,7 @@ describe('a run preempted by the worker stopping', () => {
       settleHandler = resolve;
       handlerStarted();
     }));
-    const claimed = await system().jobs.claimNext(STOPPING_WORKER, [KIND], leaseMs, []);
+    const claimed = await system().jobs.claimNext(STOPPING_WORKER, [KIND], 30_000, []);
     const engine = new AbortController();
     const run = executeJob({
       job: claimed!,
@@ -55,6 +55,7 @@ describe('a run preempted by the worker stopping', () => {
       engineSignal: engine.signal,
       deferralPolicy: deferralPolicyFor(1_000),
       releaseSettleGraceMs,
+      releaseHoldMs,
     });
     await started;
     engine.abort();
@@ -74,18 +75,18 @@ describe('a run preempted by the worker stopping', () => {
     expect(reclaimed?.attempt).toBe(1);
   });
 
-  it('should leave the job claimed when its handler outlives the grace, for the lease expiry to recover', async () => {
-    const { jobId, run, settleHandler } = await startRun(50, 500);
+  it('should hold the job from every worker when its handler outlives the grace, then hand it on without an attempt spent', async () => {
+    const { jobId, run, settleHandler } = await startRun(50, 2_000);
 
     await run;
     expect(await system().jobs.claimNext(OTHER_WORKER, [KIND], 30_000, [])).toBeUndefined();
-    const [row] = (await system().jobs.listJobs({ tenantId, kind: KIND })).filter((job) => job.id === jobId);
-    expect(row.status).toBe('running');
+    const [held] = (await system().jobs.listJobs({ tenantId, kind: KIND })).filter((job) => job.id === jobId);
+    expect(held.status).toBe('queued');
 
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await system().jobs.reapOrphans();
-    const [reaped] = (await system().jobs.listJobs({ tenantId, kind: KIND })).filter((job) => job.id === jobId);
-    expect(reaped.status).toBe('queued');
+    await new Promise((resolve) => setTimeout(resolve, 2_200));
+    const reclaimed = await system().jobs.claimNext(OTHER_WORKER, [KIND], 30_000, []);
+    expect(reclaimed?.id).toBe(jobId);
+    expect(reclaimed?.attempt).toBe(1);
     settleHandler();
   });
 });
