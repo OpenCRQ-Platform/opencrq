@@ -13,5 +13,8 @@ export const CHILD_EXIT_DEADLINE_MS = CHILD_STOP_DEADLINE_MS - STEP_MARGIN_MS;
 /** How long the job runtime waits for its handlers to settle, leaving the engines' stop its margin. */
 export const JOB_DRAIN_MS = CHILD_EXIT_DEADLINE_MS - STEP_MARGIN_MS;
 
+/** How long a run preempted by the stop waits for its handler before releasing its job, leaving the release its margin inside the drain. */
+export const JOB_RELEASE_SETTLE_MS = JOB_DRAIN_MS - STEP_MARGIN_MS;
+
 /** How long the http server waits for the requests in flight before it closes their connections. */
 export const HTTP_CLOSE_GRACE_MS = STEP_MARGIN_MS;

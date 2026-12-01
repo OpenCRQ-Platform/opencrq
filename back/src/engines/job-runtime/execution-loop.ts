@@ -3,6 +3,7 @@ import { computeRetryDelayMs, InputsNotReadyError, isErrorRetryable, JOB_LEASE_M
 import type { HandlerRegistry } from './handler-registry';
 import { runInExecutionScope } from '../../utils/execution-scope';
 import { endLogScope } from '../../utils/log-capture';
+import { JOB_RELEASE_SETTLE_MS } from '../../utils/shutdown-budget';
 import { createJobContext } from './job-context-factory';
 
 export const LEASE_MS = JOB_LEASE_MS;
@@ -49,7 +50,10 @@ export interface ExecuteJobOptions {
   observation?: StatementRecorder,
   leaseRenewIntervalMs?: number,
   abortPollIntervalMs?: number,
+  releaseSettleGraceMs?: number,
   onLostRace?: (jobId: string, reason: string) => void,
+  /** The stop preempted the run and its handler outlived the grace: the job stays claimed until its lease expires. */
+  onReleaseWithheld?: (jobId: string, kind: string, graceMs: number) => void,
   onRenewError?: (err: unknown, jobId: string) => void,
   onStarted?: (job: ClaimedJob) => void,
   /** `continued` is true when the run booked its own continuation: the segment ended partial. */
@@ -223,7 +227,7 @@ const runJob = async (opts: ExecuteJobOptions, settlement: HandlerSettlement): P
     });
 
     const outcome = await Promise.race([handlerOutcome, abortOutcome]);
-    terminal = await recordOutcome(opts, outcome);
+    terminal = await recordOutcome(opts, outcome, handlerOutcome);
   } finally {
     clearTimeout(timeoutHandle);
     clearInterval(renewerHandle);
@@ -237,7 +241,20 @@ const runJob = async (opts: ExecuteJobOptions, settlement: HandlerSettlement): P
   }
 };
 
-const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome): Promise<boolean> => {
+const settlesWithin = async (settled: Promise<unknown>, graceMs: number): Promise<boolean> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), graceMs);
+    timer.unref();
+  });
+  try {
+    return await Promise.race([settled.then(() => true as const), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome, handlerOutcome: Promise<RaceOutcome>): Promise<boolean> => {
   const { job, workerId, jobsService } = opts;
 
   if (outcome.kind === 'handler-success') {
@@ -272,6 +289,14 @@ const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome): Pro
   }
 
   if (outcome.kind === 'aborted' && outcome.reason === ABORT_ENGINE) {
+    // A released job is claimable at once, so releasing it under a handler still writing lets another
+    // worker run the same job alongside it. Past the grace the process is about to exit, and the
+    // lease's expiry hands the job on as it does a crashed worker's.
+    const graceMs = opts.releaseSettleGraceMs ?? JOB_RELEASE_SETTLE_MS;
+    if (!await settlesWithin(handlerOutcome, graceMs)) {
+      opts.onReleaseWithheld?.(job.id, job.kind, graceMs);
+      return false;
+    }
     // Preempted by shutdown: released without burning an attempt, so a rolling deploy cannot push
     // a healthy job to the dead-letter queue.
     const { outcome: release } = await jobsService.releaseClaim(job.id, workerId);

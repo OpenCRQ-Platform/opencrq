@@ -141,6 +141,9 @@ const startJobRuntimeEngine = (signal: AbortSignal) => {
       onLostRace: (jobId, reason) => {
         logTrace('Lost lease race during execute', { jobId, reason, kind: claimed.kind });
       },
+      onReleaseWithheld: (jobId, kind, graceMs) => {
+        logWarn('Handler still running at shutdown, job left to its lease expiry', { jobId, kind, graceMs });
+      },
       onRenewError: (err, jobId) => {
         logFromError(err, 'renewLease transient error', { jobId, kind: claimed.kind });
       },

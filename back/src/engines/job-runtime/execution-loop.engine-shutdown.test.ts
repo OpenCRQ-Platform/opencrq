@@ -132,6 +132,68 @@ describe('executeJob engine-shutdown — preempted handlers do not burn attempts
     expect(jobsService.recordFailure).not.toHaveBeenCalled();
   });
 
+  it('releases the job only once a handler that outlives the abort has settled', async () => {
+    let settleHandler = (): void => {};
+    const registry = new HandlerRegistry();
+    registry.register('engine-shutdown-handler', () => new Promise<void>((resolve) => {
+      settleHandler = resolve;
+    }));
+
+    const jobsService = stubJobsService();
+    const engineController = new AbortController();
+    let returned = false;
+
+    const run = executeJob({
+      job: baseJob(),
+      workerId: 'test-worker',
+      jobsService,
+      handlerRegistry: registry,
+      engineSignal: engineController.signal,
+      deferralPolicy: TEST_DEFERRAL_POLICY,
+      releaseSettleGraceMs: 5_000,
+    }).then(() => {
+      returned = true;
+    });
+
+    await new Promise((r) => setTimeout(r, 30));
+    engineController.abort();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(jobsService.releaseClaim).not.toHaveBeenCalled();
+    expect(returned).toBe(false);
+
+    settleHandler();
+    await run;
+    expect(jobsService.releaseClaim).toHaveBeenCalledWith('job-1', 'test-worker');
+  });
+
+  it('leaves the job claimed when the handler outlives the grace', async () => {
+    const registry = new HandlerRegistry();
+    registry.register('engine-shutdown-handler', () => new Promise<void>(() => {}));
+
+    const jobsService = stubJobsService();
+    const engineController = new AbortController();
+    const onReleaseWithheld = vi.fn();
+
+    const run = executeJob({
+      job: baseJob(),
+      workerId: 'test-worker',
+      jobsService,
+      handlerRegistry: registry,
+      engineSignal: engineController.signal,
+      deferralPolicy: TEST_DEFERRAL_POLICY,
+      releaseSettleGraceMs: 20,
+      onReleaseWithheld,
+    });
+
+    await new Promise((r) => setTimeout(r, 30));
+    engineController.abort();
+    await run;
+
+    expect(onReleaseWithheld).toHaveBeenCalledWith('job-1', 'engine-shutdown-handler', 20);
+    expect(jobsService.releaseClaim).not.toHaveBeenCalled();
+    expect(jobsService.recordFailure).not.toHaveBeenCalled();
+  });
+
   it('does NOT call releaseClaim when the handler completes before any abort', async () => {
     const registry = new HandlerRegistry();
     registry.register('engine-shutdown-handler', async () => {});
