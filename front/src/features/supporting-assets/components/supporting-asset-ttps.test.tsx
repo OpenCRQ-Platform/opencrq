@@ -147,12 +147,15 @@ describe('SupportingAssetTtps', () => {
     expect((await renderTab(NO_SCORES, NEVER))?.isLoading).toBe(true);
   });
 
-  it('should say the scores could not be loaded rather than draw a dash for every technique', async () => {
-    const props = await renderTab(FAILED);
+  it.each([
+    ['the scores', FAILED, NO_TESTS],
+    ['the OpenAEV results', NO_SCORES, FAILED],
+  ])('should give no verdict when %s cannot be read, rather than read the failure as no data', async (_, scores, tests) => {
+    await renderTab(scores, tests);
 
-    expect(screen.getByText('The technique scores could not be loaded.')).toBeTruthy();
-    expect(columnIds(props)).not.toContain('vulnerability');
-    expect(props?.isLoading).toBe(false);
+    expect(screen.getByText('The technique readings could not be loaded.')).toBeTruthy();
+    expect(screen.queryByTestId('page')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Exposed/ })).toBeNull();
   });
 
   it('should draw the verdict, technique, pertinence, vulnerability, prevention and detection columns, in that order', async () => {

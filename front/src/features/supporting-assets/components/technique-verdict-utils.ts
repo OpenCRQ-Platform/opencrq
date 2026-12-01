@@ -60,6 +60,15 @@ export const isCarriedByCategory = (
   isScored: boolean,
 ): boolean => categoryId === UNCLASSIFIED_ASSET_CATEGORY || isScored || categoryTechniqueIds.has(techniqueId);
 
+/** A sub-technique the category carries also carries its parent, as the applicability the backend resolves reads it. */
+export const withCarriedParents = (
+  categoryTechniqueIds: ReadonlySet<string>,
+  techniques: ReadonlyArray<{ id: string, parentTechniqueId: string | null }>,
+): Set<string> => new Set([
+  ...categoryTechniqueIds,
+  ...techniques.flatMap(({ id, parentTechniqueId }) => (parentTechniqueId !== null && categoryTechniqueIds.has(id) ? [parentTechniqueId] : [])),
+]);
+
 export type TestStatus = 'held' | 'partial' | 'not_held';
 
 export const testStatus = ({ held, total }: TestTally): TestStatus => {

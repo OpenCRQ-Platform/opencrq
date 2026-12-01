@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TechniqueReadings } from './technique-verdict-utils';
-import { countVerdicts, isCarriedByCategory, techniqueVerdict, testStatus, VERDICT_ORDER } from './technique-verdict-utils';
+import { countVerdicts, isCarriedByCategory, techniqueVerdict, testStatus, VERDICT_ORDER, withCarriedParents } from './technique-verdict-utils';
 
 const NEVER_TESTED = { prevention: null, detection: null };
 const FAILED = { held: 0, total: 8 };
@@ -74,6 +74,22 @@ describe('isCarriedByCategory', () => {
 
   it('should carry every technique on an unclassified asset, whose category lists none', () => {
     expect(isCarriedByCategory('generic_asset', new Set(), 't1595', false)).toBe(true);
+  });
+});
+
+describe('withCarriedParents', () => {
+  const techniques = [
+    { id: 't1020', parentTechniqueId: null },
+    { id: 't1020.001', parentTechniqueId: 't1020' },
+    { id: 't1595.002', parentTechniqueId: 't1595' },
+  ];
+
+  it('should carry the parent of a carried sub-technique', () => {
+    expect([...withCarriedParents(new Set(['t1020.001']), techniques)].sort()).toEqual(['t1020', 't1020.001']);
+  });
+
+  it('should carry no sub-technique of a carried parent, nor the parent of an uncarried one', () => {
+    expect([...withCarriedParents(new Set(['t1020']), techniques)]).toEqual(['t1020']);
   });
 });
 

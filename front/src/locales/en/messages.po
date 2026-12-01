@@ -13264,8 +13264,8 @@ msgstr "The sum of the most likely values of the attack outcomes below."
 msgid "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 msgstr "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 
-msgid "The technique scores could not be loaded."
-msgstr "The technique scores could not be loaded."
+msgid "The technique readings could not be loaded."
+msgstr "The technique readings could not be loaded."
 
 msgid "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 msgstr "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."

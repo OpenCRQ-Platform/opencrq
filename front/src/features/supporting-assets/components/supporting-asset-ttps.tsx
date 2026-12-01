@@ -27,7 +27,7 @@ import { tallyHereLabel, tallyText, testTypeLabel } from './technique-test-label
 import { heldSeverityBand, heldShare } from './technique-tests-utils';
 import { categoryCarriesLabel, VERDICT_CHIP_SEVERITY, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TechniqueVerdictLegend, TechniqueVerdictTiles } from './technique-verdict-tiles';
-import { countVerdicts, isCarriedByCategory, techniqueVerdict, verdictRank } from './technique-verdict-utils';
+import { countVerdicts, isCarriedByCategory, techniqueVerdict, verdictRank, withCarriedParents } from './technique-verdict-utils';
 
 interface SupportingAssetTtpsProps {
   categoryId: AssetCategory,
@@ -157,18 +157,26 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
   const [verdictFilter, setVerdictFilter] = useState<TileVerdict | null>(null);
   const defaultPercent = ratePercent(DEFAULT_PHISHING_SUSCEPTIBILITY);
   const categoryLabel = getAssetCategoryLabel(categoryId);
-  const { data: categoryTechniquesData, isPending: isCategoryPending } = useQuery(trpc.supportingAssets.getTechniquesByCategory.queryOptions({ categoryId }));
-  const { data: applicableData, isPending: isApplicablePending } = useQuery(trpc.supportingAssets.getApplicableTechniquesForAsset.queryOptions({ assetId: supportingAssetId }));
-  const { data: scoresData, isPending: isScoresPending, isError: isScoresError } = useQuery(trpc.findingScore.getAssetTechniqueScores.queryOptions({ supportingAssetId }));
-  const { data: testsData, isPending: isTestsPending, isError: isTestsError } = useQuery(trpc.findingScore.getAssetTechniqueTests.queryOptions({ supportingAssetId }));
-  const { data: matrix, isPending: isMatrixPending } = useQuery(trpc.mitreAttack.getMatrix.queryOptions());
-  const isLoading = isCategoryPending || isApplicablePending || isScoresPending || isTestsPending || isMatrixPending;
+  const categoryQuery = useQuery(trpc.supportingAssets.getTechniquesByCategory.queryOptions({ categoryId }));
+  const applicableQuery = useQuery(trpc.supportingAssets.getApplicableTechniquesForAsset.queryOptions({ assetId: supportingAssetId }));
+  const scoresQuery = useQuery(trpc.findingScore.getAssetTechniqueScores.queryOptions({ supportingAssetId }));
+  const testsQuery = useQuery(trpc.findingScore.getAssetTechniqueTests.queryOptions({ supportingAssetId }));
+  const matrixQuery = useQuery(trpc.mitreAttack.getMatrix.queryOptions());
+  const reads = [categoryQuery, applicableQuery, scoresQuery, testsQuery, matrixQuery];
+  const isLoading = reads.some((read) => read.isPending);
+  // Every verdict reads all of them: an empty fallback for a failed one would assert a reading nobody made.
+  const isUnreadable = reads.some((read) => read.isError && read.data === undefined);
+  const { data: categoryTechniquesData } = categoryQuery;
+  const { data: applicableData } = applicableQuery;
+  const { data: scoresData } = scoresQuery;
+  const { data: testsData } = testsQuery;
+  const { data: matrix } = matrixQuery;
   const categoryTechniques = categoryTechniquesData ?? [];
   const scoredTechniques = scoresData?.techniques ?? [];
   const findingsById = new Map((scoresData?.findings ?? []).map((finding) => [finding.evidenceId, finding]));
   const testsById = new Map<string, TechniqueTests>((testsData?.techniques ?? []).map((technique) => [technique.mitreTechniqueId, technique]));
   const scoresById = new Map(scoredTechniques.map((cell) => [cell.mitreTechniqueId, cell]));
-  const categoryIds = new Set(categoryTechniques.map((technique) => technique.id));
+  const categoryIds = withCarriedParents(new Set(categoryTechniques.map((technique) => technique.id)), matrix?.techniques ?? []);
   const tacticsById = matrix === undefined ? new Map<string, Array<string>>() : tacticNamesByTechnique(matrix);
 
   // The tests name a technique by its id alone: the other reads lend it its name.
@@ -205,9 +213,9 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
     verdictColumn(),
     techniqueColumn(),
     pertinenceColumn(categoryLabel),
-    // A failed read is not an absence: a dash would assert that no finding gives a score.
-    ...(isScoresError ? [] : [vulnerabilityColumn(findingsById)]),
-    ...(isTestsError ? [] : [testColumn('prevention'), testColumn('detection')]),
+    vulnerabilityColumn(findingsById),
+    testColumn('prevention'),
+    testColumn('detection'),
   ];
 
   const highlightedTechniques: Array<HighlightedTechnique> = shown.map((technique) => {
@@ -232,6 +240,14 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
     };
   });
 
+  if (isUnreadable) {
+    return (
+      <p className="txt-sub-content text-muted-foreground">
+        <Trans>The technique readings could not be loaded.</Trans>
+      </p>
+    );
+  }
+
   if (techniques.length === 0 && !isLoading) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
@@ -250,11 +266,6 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
 
   return (
     <div className="flex flex-col gap-4">
-      {isTestsError && (
-        <p className="txt-sub-content text-muted-foreground">
-          <Trans>The OpenAEV results could not be loaded.</Trans>
-        </p>
-      )}
       {!isLoading && (
         <TechniqueVerdictTiles
           counts={counts}
@@ -276,29 +287,21 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
             <p className="txt-sub-content text-muted-foreground">
               <Trans>Techniques identified as enabling compromise of this asset.</Trans>
             </p>
-            {isScoresError
-              ? (
-                <p className="txt-sub-content text-muted-foreground">
-                  <Trans>The technique scores could not be loaded.</Trans>
-                </p>
-              )
-              : (
-                <MetricInfo
-                  className="mt-0.5"
-                  title={t`Technique verdict`}
-                  what={<Trans>Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
-                  how={(
-                    <>
-                      <Trans>The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these.</Trans>
-                      {' '}
-                      <Trans>Each open vulnerability finding scores the techniques it opens and this asset's category carries: its vector access, times its threat, times the impact its CVSS vector gives, as the finding score reads them. The technique takes its worst finding.</Trans>
-                      {' '}
-                      <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
-                    </>
-                  )}
-                  caveat={<Trans>A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique.</Trans>}
-                />
+            <MetricInfo
+              className="mt-0.5"
+              title={t`Technique verdict`}
+              what={<Trans>Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
+              how={(
+                <>
+                  <Trans>The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these.</Trans>
+                  {' '}
+                  <Trans>Each open vulnerability finding scores the techniques it opens and this asset's category carries: its vector access, times its threat, times the impact its CVSS vector gives, as the finding score reads them. The technique takes its worst finding.</Trans>
+                  {' '}
+                  <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
+                </>
               )}
+              caveat={<Trans>A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique.</Trans>}
+            />
           </div>
         }
         isLoading={isLoading}

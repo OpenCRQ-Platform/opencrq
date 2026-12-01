@@ -13264,8 +13264,8 @@ msgstr "La somme des valeurs les plus probables des issues d'attaque ci-dessous.
 msgid "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 msgstr "La somme, sur les périmètres de risque, de la perte annuelle évitée par leur dernier bilan, chacun chiffré comme un seul panier. Aucune bande p10 à p90 n'est donnée : les bandes de plusieurs périmètres ne s'additionnent pas."
 
-msgid "The technique scores could not be loaded."
-msgstr "Les scores des techniques n'ont pas pu être chargés."
+msgid "The technique readings could not be loaded."
+msgstr "Les lectures des techniques n'ont pas pu être chargées."
 
 msgid "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 msgstr "Les techniques lues ici sont les répertoires des menaces qui pèsent sur ce scénario, et aucune ne pèse sur {outcomeLink}."
