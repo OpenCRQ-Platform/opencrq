@@ -294,6 +294,8 @@ export interface AssetTechniqueScores {
 export interface FindingsPanelCounts {
   windowStart: Date,
   findings: number,
+  /** Counted in `findings` and in no band: a technique finding carries no score. */
+  techniqueFindings: number,
   impactedAssets: number,
   newInWindow: number,
   /** How many assets the estate the tiles read holds: what each tile's figure is out of. */

@@ -8973,6 +8973,9 @@ msgstr "sur {total} findings"
 msgid "of which {buildSpent} build, {runSpent} run"
 msgstr "dont {buildSpent} de travaux, {runSpent} de fonctionnement"
 
+msgid "Of which {techniques} technique findings, with no score."
+msgstr "Dont {techniques} findings de technique, sans score."
+
 msgid "Of which {techniques} techniques, with no score and no history."
 msgstr "Dont {techniques} techniques, sans score ni historique."
 
