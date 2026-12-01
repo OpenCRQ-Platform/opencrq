@@ -1,5 +1,5 @@
-import type { DrizzleDB } from '@app/module';
-import { ONBOARDING_STEPS, readWizardStepStatuses, schema } from '@app/module';
+import type { DrizzleDB, OnboardingSteps } from '@app/module';
+import { ONBOARDING_STEPS, readWizardStepStatuses, schema, STEPS_THAT_CAN_START } from '@app/module';
 import { sql } from 'drizzle-orm';
 import type { InventoryCount } from './usage-inventory';
 
@@ -10,8 +10,18 @@ import type { InventoryCount } from './usage-inventory';
 export interface LabelledGaugeDefinition {
   name: string,
   description: string,
-  read: (db: DrizzleDB) => Promise<Array<{ attributes: Record<string, string>, value: number }>>,
+  read: (db: DrizzleDB, reads: LabelledReads) => Promise<Array<{ attributes: Record<string, string>, value: number }>>,
 }
+
+/** What several gauges derive from, read once per export however many gauges ask. */
+export interface LabelledReads {
+  wizards: () => Promise<Array<OnboardingSteps>>,
+}
+
+export const labelledReadsOf = (db: DrizzleDB): LabelledReads => {
+  let wizards: Promise<Array<OnboardingSteps>> | undefined;
+  return { wizards: () => (wizards ??= readWizardStepStatuses(db)) };
+};
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -39,10 +49,10 @@ const tally = (keys: Array<string>): Map<string, number> => {
 const wizardGauges: Array<LabelledGaugeDefinition> = [
   {
     name: 'get_started_wizards_by_step_count',
-    description: 'Get started wizards with a step done or started, by step; the steps are independent, so the counts show which steps are rarely done, not where people stop',
-    read: async (db) => {
-      const wizards = await readWizardStepStatuses(db);
-      return ONBOARDING_STEPS.flatMap((step) => (['done', 'started'] as const).map((status) => ({
+    description: 'Get started wizards with a step done, or started for the steps made of several answers, by step; the steps are independent, so the counts show which steps are rarely done, not where people stop',
+    read: async (_db, reads) => {
+      const wizards = await reads.wizards();
+      return ONBOARDING_STEPS.flatMap((step) => (STEPS_THAT_CAN_START.some((started) => started === step) ? ['done', 'started'] as const : ['done'] as const).map((status) => ({
         attributes: { step, status },
         value: wizards.filter((steps) => steps[step] === status).length,
       })));
@@ -51,8 +61,8 @@ const wizardGauges: Array<LabelledGaugeDefinition> = [
   {
     name: 'get_started_wizards_by_steps_done_count',
     description: 'Get started wizards by the number of steps done, from 0 to 8, in whatever order they were done',
-    read: async (db) => {
-      const wizards = await readWizardStepStatuses(db);
+    read: async (_db, reads) => {
+      const wizards = await reads.wizards();
       const byDone = tally(wizards.map((steps) => String(Object.values(steps).filter((status) => status === 'done').length)));
       return Array.from({ length: ONBOARDING_STEPS.length + 1 }, (_, done) => ({
         attributes: { steps_done: String(done) },
@@ -97,9 +107,10 @@ export const readLabelledInventory = async (
   onError?: (error: unknown, gaugeName: string) => void,
 ): Promise<Array<InventoryCount>> => {
   const counts: Array<InventoryCount> = [];
+  const reads = labelledReadsOf(db);
   for (const { name, description, read } of LABELLED_GAUGES) {
     try {
-      for (const { attributes, value } of await read(db)) {
+      for (const { attributes, value } of await read(db, reads)) {
         counts.push({ name, description, value, attributes });
       }
     } catch (error) {

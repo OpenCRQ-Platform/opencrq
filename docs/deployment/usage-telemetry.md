@@ -71,7 +71,7 @@ A count that is split carries one value per combination, the dimension as a labe
 
 | Metric | Labels | Description |
 |:-------|:-------|:------------|
-| `get_started_wizards_by_step_count` | `step`, `status` | Get started wizards (one per risk scope) that have a step `done` or `started`, for each of the eight steps: `company`, `assets`, `threats`, `defenses`, `finances`, `tolerance`, `protect`, `scenarios`. The order of the steps is free, so these counts are independent of each other: they show which steps are rarely done, not where people stop. The status is the one the Get started page shows to a member cleared for every marking. A tenant the platform seed created has no wizard. |
+| `get_started_wizards_by_step_count` | `step`, `status` | Get started wizards (one per risk scope) that have a step `done`, and `started` for the three steps made of several answers (`assets`, `defenses`, `finances`), for each of the eight steps: `company`, `assets`, `threats`, `defenses`, `finances`, `tolerance`, `protect`, `scenarios`. The order of the steps is free, so these counts are independent of each other: they show which steps are rarely done, not where people stop. The status is the one the Get started page shows to a member cleared for every marking. A tenant the platform seed created has no wizard. |
 | `get_started_wizards_by_steps_done_count` | `steps_done` | Get started wizards by the number of steps done, from `0` to `8`, in whatever order they were done. The wizard has no completion date, so no duration is sent. |
 | `tenants_by_time_to_first_scenario_count` | `range` | Tenants by the time from their creation to their first quantified scenario, never per tenant: `under_1h`, `under_1d`, `under_7d`, `under_30d` or `over_30d`. The time includes every wait, such as a synchronisation or the next day. A tenant with no quantified scenario, or created before the creation date was recorded, is not counted. |
 
@@ -83,12 +83,12 @@ Each carries one value per UTC day, the day as its `date` label, for the last 30
 |:-------|:------------|
 | `user_sign_ins_by_day` | Sign-ins. A sign-in that arrives with a session cookie is a renewal, which the browser does on its own shortly before a session ends, and is not counted. A cookie expires with its session, so coming back after a session ended is a sign-in. |
 | `risk_scenarios_created_by_day` | Risk scenarios created. |
-| `risk_scenarios_updated_by_day` | Risk scenario edit requests, one per request whatever the number of fields it changes: an edit of a scenario's name, description, owner, assets or business value categories, a change of its risk tolerance and a switch of its frequency estimate between automatic and manual. A request counts once the platform accepts it, even when it leaves the scenario unchanged. |
+| `risk_scenarios_updated_by_day` | Risk scenario edit requests, one per request whatever the number of fields it changes: an edit of a scenario's name, description, owner, assets or business value categories, a change of its risk tolerance, a switch of its frequency estimate between automatic and manual, and a hand-entered frequency or loss estimate. A request counts once the platform accepts it, even when it leaves the scenario unchanged. |
 | `risk_scenarios_quantified_by_day` | Risk scenarios whose first CRQ run was stored that day. It is read back from the runs, so after the telemetry is turned back on the export covers the days it was off. A later run of the same scenario adds nothing. |
 | `crq_simulations_launched_by_day` | CRQ simulations launched. The simulation the interface starts by itself the first time a scenario is opened is left out. |
 | `connector_syncs_launched_by_day` | Connector syncs launched, counting each click on *Sync now*, including one that folds into a run already queued or running. |
 | `xtm_one_calls_by_day` | Requests authenticated by an XTM One token, a batch of procedures sent in one request counting once, and a request counting once it is authenticated, whatever the procedures then answer. Only the number of requests is kept, nothing about what they asked or returned. A call made with a service account token is not counted. |
-| `pages_opened_by_day` | Pages opened in the interface, with the `page` label naming the page by its route in the front's router, for example `/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/overview`. The route names its parameters and never holds their values. |
+| `pages_opened_by_day` | Pages opened in the interface, with the `page` label naming the page by its route in the front's router, for example `/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/overview`, without a trailing slash: a list and its index route are one page. The route names its parameters and never holds their values. |
 
 ### Pages opened
 
@@ -103,7 +103,7 @@ The usage telemetry card of **Settings > Parameters** shows whether the telemetr
 | Disabled | The configuration turns the telemetry off (`TELEMETRY__USAGE__ENABLED=false`). This follows the configuration as soon as the platform restarts, whatever the sender last wrote. |
 | Not sent yet | The sender has made no attempt yet. |
 | Late | The last attempt is older than the export interval plus 15 minutes: no process that runs jobs is sending. |
-| Sending | The last attempt reached the collector. |
+| Enabled | The last attempt reached the collector. |
 | Collector unreachable | The last attempt could not reach the collector. The next one is made an export interval later. |
 
 The card also shows the date of the last export that reached the collector. It asks again every minute while it stays open, and a browser that cannot read the status counts nothing and retries each minute.

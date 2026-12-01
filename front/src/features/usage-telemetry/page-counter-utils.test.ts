@@ -56,6 +56,11 @@ describe('pageOfMatches', () => {
     ])).toBe('/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/overview');
   });
 
+  it('should name an index route as its layout, without the slash the router gives it', () => {
+    expect(pageOfMatches([{ fullPath: '/platform/security/' }])).toBe('/platform/security');
+    expect(pageOfMatches([{ fullPath: '/$tenantId/{-$organizationId}/' }])).toBe('/$tenantId/{-$organizationId}');
+  });
+
   it('should ignore a page outside the closed list', () => {
     expect(pageOfMatches([{ fullPath: '/not-a-page' }])).toBeUndefined();
     expect(pageOfMatches([])).toBeUndefined();

@@ -2,14 +2,17 @@ import type { ChipSeverity } from '@filigran/design-system';
 import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
+import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
+import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { SettingsCard, SettingsField } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, formatRelativeTime } from '../../../utils';
 import { USAGE_STATUS_REFRESH_MS } from '../usage-status-refresh';
 
-type UsageTelemetryState = 'disabled' | 'not_sent_yet' | 'late' | 'sending' | 'collector_unreachable';
+// Taken from the router, so a state it gains stops these switches from compiling.
+type UsageTelemetryState = inferRouterOutputs<TRPCRouter>['usageTelemetry']['getStatus']['state'];
 
 const STATE_SEVERITY: Record<UsageTelemetryState, ChipSeverity> = {
   disabled: 'neutral',
@@ -24,7 +27,7 @@ const stateLabel = (state: UsageTelemetryState): string => {
     case 'disabled': return t`Disabled`;
     case 'not_sent_yet': return t`Not sent yet`;
     case 'late': return t`Late`;
-    case 'sending': return t`Sending`;
+    case 'sending': return t`Enabled`;
     case 'collector_unreachable': return t`Collector unreachable`;
   }
 };

@@ -227,7 +227,7 @@ export const appRouter = (
     threats: threatsRouter(authProcedure),
     riskScenarios: riskScenariosRouter(authProcedure, telemetry),
     lossDrivers: lossDriversRouter(authProcedure),
-    scenarioLossEstimates: scenarioLossEstimatesRouter(authProcedure),
+    scenarioLossEstimates: scenarioLossEstimatesRouter(authProcedure, telemetry),
     mitreAttack: mitreAttackRouter(authProcedure),
     controlCapabilities: controlCapabilitiesRouter(authProcedure),
     controlValidation: controlValidationRouter(authProcedure),

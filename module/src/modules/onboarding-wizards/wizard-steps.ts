@@ -7,6 +7,9 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export type OnboardingSteps = Readonly<Record<OnboardingStep, OnboardingStepStatus>>;
 
+/** The steps made of several answers, which can be started: every other step is done or todo. */
+export const STEPS_THAT_CAN_START = ['assets', 'defenses', 'finances'] as const satisfies ReadonlyArray<OnboardingStep>;
+
 /** What the steps' statuses are computed from, however it was read: one tenant's, or every wizard's. */
 export interface WizardFacts {
   sectorId: string | null,

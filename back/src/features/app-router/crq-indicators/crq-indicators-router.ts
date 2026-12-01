@@ -437,8 +437,10 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: AppRo
     }).refine((d) => d.likely >= d.min && d.max >= d.likely, {
       error: 'Must satisfy: min <= likely <= max',
     }))
-    .mutation(({ input, ctx: { services, origin } }) =>
-      services.withOrigin(origin).crqIndicators.upsertTefInput(input)),
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      await services.withOrigin(origin).crqIndicators.upsertTefInput(input);
+      countRiskScenarioEdit(telemetry);
+    }),
   getTefMode: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(TefModeEnum)

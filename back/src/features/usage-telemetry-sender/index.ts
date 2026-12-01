@@ -2,8 +2,7 @@ import { AggregationTemporalityPreference, OTLPMetricExporter } from '@opentelem
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { ATTR_SERVICE_INSTANCE_ID } from '@opentelemetry/semantic-conventions/incubating';
-import { config } from '../../config';
-import { WORKER_HEARTBEAT_STALE_AFTER_MS } from '../../config-schema';
+import { config, workerStaleAfterSeconds } from '../../config';
 import { dbEngine } from '../../engines/db';
 import { registerEngine } from '../../engines/engines-manager';
 import { createPostgresUsageStorage, DAILY_SERIES, isUsageTelemetryEnabled } from '../../services/usage-telemetry';
@@ -48,9 +47,8 @@ const tick = async (): Promise<void> => {
     probe: () => probeTelemetryEndpoint(endpoint),
     readInventory: async () => {
       const onError = (error: unknown, gauge: string) => logFromError(error, 'Telemetry count failed, leaving it out of the export', { gauge });
-      const workerStaleAfterSeconds = (config().jobs?.heartbeat_stale_after_ms ?? WORKER_HEARTBEAT_STALE_AFTER_MS) / 1000;
       return [
-        ...await readInventory(dbEngine.db, onError, { workerStaleAfterSeconds }),
+        ...await readInventory(dbEngine.db, onError, { workerStaleAfterSeconds: workerStaleAfterSeconds() }),
         ...await readLabelledInventory(dbEngine.db, onError),
       ];
     },

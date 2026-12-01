@@ -24,7 +24,7 @@ describe('UsageTelemetryCard', () => {
     ['disabled', 'Disabled'],
     ['not_sent_yet', 'Not sent yet'],
     ['late', 'Late'],
-    ['sending', 'Sending'],
+    ['sending', 'Enabled'],
     ['collector_unreachable', 'Collector unreachable'],
   ])('should show the %s state as %s', async (state, label) => {
     renderCard({ state, lastSuccessAt: null });
@@ -49,14 +49,14 @@ describe('UsageTelemetryCard', () => {
   it('should show no figure the telemetry counts, no instance identifier and no tag', async () => {
     renderCard({ state: 'sending', lastSuccessAt: '2026-11-30T08:00:00.000Z' });
 
-    await screen.findByText('Sending');
+    await screen.findByText('Enabled');
     expect(screen.queryByText(/_count|_by_day|instance|tag/i)).toBeNull();
   });
 
   it('should ask for the status again while it stays on screen, so a late export shows without another event', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { calls } = renderCard({ state: 'sending', lastSuccessAt: null });
-    await screen.findByText('Sending');
+    await screen.findByText('Enabled');
     const reads = () => calls.filter(({ path }) => path === 'usageTelemetry.getStatus').length;
     const before = reads();
 

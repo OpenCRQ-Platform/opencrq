@@ -39,11 +39,12 @@ export const createPageCounter = (): PageCounter => {
   };
 };
 
-/** The router reports one page with and without its trailing slash while it resolves. */
+/** A page is named without its trailing slash: the router reports an index route with one, and a layout without. */
 export const withoutTrailingSlash = (pathname: string): string => (pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
 
 /** The page on screen is the deepest match, named by its route and never by its URL. */
 export const pageOfMatches = (matches: ReadonlyArray<{ fullPath: string }>): string | undefined => {
-  const page = matches.at(-1)?.fullPath;
+  const fullPath = matches.at(-1)?.fullPath;
+  const page = fullPath === undefined ? undefined : withoutTrailingSlash(fullPath);
   return page !== undefined && isTelemetryPage(page) ? page : undefined;
 };

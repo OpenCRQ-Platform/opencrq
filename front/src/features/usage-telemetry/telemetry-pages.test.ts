@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TELEMETRY_PAGES } from '@app/utils/telemetry-pages';
 import { describe, expect, it } from 'vitest';
+import { withoutTrailingSlash } from './page-counter-utils';
 
 const routeTree = readFileSync(resolve(process.cwd(), 'src/routeTree.gen.ts'), 'utf8');
 
@@ -12,8 +13,12 @@ const routerPages = (): Array<string> => {
 };
 
 describe('TELEMETRY_PAGES', () => {
-  it('should hold exactly the routes of the router, so a new page is counted and a removed one refused', () => {
-    expect([...TELEMETRY_PAGES].sort()).toEqual([...new Set(routerPages())].sort());
+  it('should hold exactly the routes of the router, an index and its layout as one page, so a new page is counted and a removed one refused', () => {
+    expect([...TELEMETRY_PAGES].sort()).toEqual([...new Set(routerPages().map(withoutTrailingSlash))].sort());
+  });
+
+  it('should end no page with a slash', () => {
+    expect(TELEMETRY_PAGES.filter((page) => page.length > 1 && page.endsWith('/'))).toEqual([]);
   });
 
   it('should name no value of a parameter', () => {

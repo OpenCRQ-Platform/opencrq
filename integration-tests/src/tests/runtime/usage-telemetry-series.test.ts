@@ -1,7 +1,7 @@
 import type { EventOrigin } from '@app/module';
 import { crqIndicatorRuns, openctiConnectorSettings, schema } from '@app/module';
 import { readInventory } from '@app/back/src/features/usage-telemetry-sender/usage-inventory';
-import { LABELLED_GAUGES } from '@app/back/src/features/usage-telemetry-sender/usage-labelled-gauges';
+import { LABELLED_GAUGES, labelledReadsOf } from '@app/back/src/features/usage-telemetry-sender/usage-labelled-gauges';
 import { createPostgresUsageStorage } from '@app/back/src/services/usage-telemetry/usage-storage-postgres';
 import { readQuantifiedScenariosByDay } from '@app/back/src/services/usage-telemetry/usage-read-backs';
 import { eq, sql } from 'drizzle-orm';
@@ -106,7 +106,7 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       await insertRun(second, daysAgo(8));
       await insertRun(second, daysAgo(1));
 
-      expect(await gauge?.read(db)).toEqual([{ attributes: { range: 'under_7d' }, value: 1 }]);
+      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual([{ attributes: { range: 'under_7d' }, value: 1 }]);
     });
 
     it('should leave out a tenant with no creation date and one with no quantified scenario', async () => {
@@ -117,7 +117,7 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       await db.update(schema.tenants).set({ createdAt: daysAgo(3) }).where(eq(schema.tenants.id, idle));
       await createScenario(idle);
 
-      expect(await gauge?.read(db)).toEqual([]);
+      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual([]);
     });
   });
 
@@ -176,8 +176,9 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       const [country] = await services.withOrigin(origin).countries.getCountries();
       await services.withOrigin(origin).organizations.updateOrganization(scope.id, { sectorId: sector.id, countryId: country.id });
 
-      const steps = await byStep?.read(db);
-      const funnel = await byStepsDone?.read(db);
+      const reads = labelledReadsOf(db);
+      const steps = await byStep?.read(db, reads);
+      const funnel = await byStepsDone?.read(db, reads);
 
       expect(steps?.find(({ attributes }) => attributes.step === 'company' && attributes.status === 'done')?.value).toBe(1);
       expect(steps?.filter(({ attributes }) => attributes.step !== 'company').every(({ value }) => value === 0)).toBe(true);
@@ -189,7 +190,8 @@ describe('Usage telemetry series (PostgreSQL)', () => {
     it('should carry only step names, statuses and counts: no tenant, user or name', async () => {
       await createTenant(services, adminId, { provisionOnboarding: true });
 
-      const points = [...(await byStep?.read(db) ?? []), ...(await byStepsDone?.read(db) ?? [])];
+      const reads = labelledReadsOf(db);
+      const points = [...(await byStep?.read(db, reads) ?? []), ...(await byStepsDone?.read(db, reads) ?? [])];
 
       for (const { attributes } of points) {
         expect(Object.keys(attributes).every((key) => ['step', 'status', 'steps_done'].includes(key))).toBe(true);

@@ -25,6 +25,7 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
   let refusing = false;
   let client: ReturnType<typeof createTrpcTestClient>;
   let tenantId: string;
+  let adminId: string;
   let organizationId: string;
   let attackOutcomeId: string;
 
@@ -56,7 +57,7 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
     writes.length = 0;
     refusing = false;
     client = createTrpcTestClient(server);
-    const adminId = uuidv7();
+    adminId = uuidv7();
     await signInAsFirstAdmin(client, { id: adminId, email: 'admin@test.com' });
     tenantId = uuidv7();
     await services.withOrigin({ type: 'platform', userId: adminId }).tenants.createTenant({ id: tenantId, name: 'Tenant' }, adminId);
@@ -142,6 +143,21 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
     await client.mutation('crqIndicators.setTefMode', { riskScenarioId, tefMode: 'manual' }, { tenantId });
 
     expect(await counted()).toEqual({ risk_scenarios_created_by_day: 1, risk_scenarios_updated_by_day: 3 });
+  });
+
+  it('should count the hand-entered frequency and loss estimates of a scenario as edits too', async () => {
+    const riskScenarioId = await createScenario();
+    const [lossDriver] = await services.withOrigin({ type: 'client', userId: adminId, tenantId }).lossDrivers.getLossDrivers();
+
+    await client.mutation('crqIndicators.upsertTefInput', { riskScenarioId, min: 0.2, likely: 0.5, max: 2 }, { tenantId });
+    await client.mutation('scenarioLossEstimates.upsertScenarioLossEstimates', {
+      riskScenarioId,
+      estimates: [{ lossDriverId: lossDriver.id, action: 'set', minValue: 10_000, likelyValue: 20_000, maxValue: 40_000 }],
+      updatedAt: null,
+      rowCount: 0,
+    }, { tenantId });
+
+    expect(await counted()).toEqual({ risk_scenarios_created_by_day: 1, risk_scenarios_updated_by_day: 2 });
   });
 
   describe('pages opened', () => {

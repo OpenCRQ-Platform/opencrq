@@ -24,6 +24,8 @@ export const usePageTracking = (): void => {
   const [enabled, setEnabled] = useState<boolean>();
   const { mutate: recordPageOpens } = useMutation(trpc.usageTelemetry.recordPageOpens.mutationOptions({
     meta: { skipSuccessToast: true, skipErrorToast: true },
+    // The batch sent as the page goes away must outlive it: a reload cancels any other request.
+    trpc: { context: { keepalive: true } },
   }));
 
   // Asked on a timer and never observed: a mounted query would be refetched by the doorbell on every
@@ -71,7 +73,7 @@ export const usePageTracking = (): void => {
     };
     open();
     return router.subscribe('onResolved', open);
-  }, [counter, enabled, lastPathname, router]);
+  }, [counter, enabled, router]);
 
   useEffect(() => {
     if (!enabled) {
