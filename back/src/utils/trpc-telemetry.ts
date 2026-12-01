@@ -3,6 +3,7 @@ import { metrics } from '@opentelemetry/api';
 import { ATTR_ERROR_TYPE, ERROR_TYPE_VALUE_OTHER } from '@opentelemetry/semantic-conventions';
 import { TRPCError } from '@trpc/server';
 import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
+import { createDbCallProfile, runWithDbCallProfile, summarizeDbCallProfile } from './db-call-profile';
 import { createLogger } from './logger';
 import { TRPC_HISTOGRAM_BUCKET_BOUNDARIES } from './metrics-views';
 
@@ -49,6 +50,9 @@ type TrpcCallResult = { ok: boolean, data?: unknown, error?: unknown };
  * label, and its call, on a per-procedure counter. Subscriptions pass through unmeasured: their
  * `next()` spans the stream's whole lifetime, which would poison a request-latency histogram.
  *
+ * A slow call is logged with its database profile: what it ran, how long that took, and how long
+ * it waited for a connection.
+ *
  * Over `maxResponseItems` the call is refused: serializing an array sized on a tenant's estate
  * exhausts the heap, and V8 kills the process rather than the request.
  */
@@ -63,10 +67,11 @@ export const instrumentTrpcCall = async <R extends TrpcCallResult>(
   }
   const attributes: Attributes = { [ATTR_TRPC_TYPE]: type };
   const startedAt = process.hrtime.bigint();
+  const dbProfile = createDbCallProfile();
   let items: number | undefined;
 
   try {
-    const result = await invoke();
+    const result = await runWithDbCallProfile(dbProfile, invoke);
     if (result.ok) {
       if (Array.isArray(result.data)) {
         items = result.data.length;
@@ -103,6 +108,7 @@ export const instrumentTrpcCall = async <R extends TrpcCallResult>(
         type,
         durationMs: Math.round(elapsed * 1000),
         items,
+        db: summarizeDbCallProfile(dbProfile),
       });
     }
   }

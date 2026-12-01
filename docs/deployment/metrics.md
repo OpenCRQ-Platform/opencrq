@@ -229,6 +229,20 @@ The per-procedure breakdown lives on `opencrq.trpc.server.calls` alone: the dura
 
 A call at or above 500ms is also written to the log as `Slow tRPC call`, carrying its procedure, duration and item count: the histogram says calls got slower in aggregate, that line says which call did and how much data it was carrying.
 
+The line also says where the call spent its time, under `data.db`:
+
+| Field | Meaning |
+| --- | --- |
+| `statements` | Statements the call ran. |
+| `statementMs` | Sum of their durations, from send to result. It exceeds `durationMs` when the call runs statements concurrently. |
+| `poolWaitMs` | Sum of the time the call waited for a pool connection, opening one included when the pool had to. |
+| `unfinished` | Statements still running and connection waits still pending when the line was written. The call can end before its database work does (a procedure that throws while sibling statements run, a statement plan the data-change index stops waiting for at its deadline): that work is already in the figures above with its time so far, and in `slowest` when it ranks. |
+| `slowest` | The three slowest statements, slowest first, each as `{ sql, ms }`. `sql` is the statement as Drizzle generated it, whitespace collapsed and cut to 2,000 characters, enough to reach the table a secured view reads past its column list: bound values are placeholders (`$1`), never their content. |
+
+Read together they tell three causes apart: one statement taking most of `durationMs` is the database being slow on it; many statements, or a `durationMs` well above `statementMs + poolWaitMs`, is the procedure doing too much; a large `poolWaitMs` is the call queuing behind others for a connection.
+
+The first call of a query statement shape since the process started also counts the `EXPLAIN (GENERIC_PLAN, …)` the data-change index runs to learn which tables that shape reads, and the call waits up to 250 ms for it; one still running at that deadline is counted in `unfinished`. Such a statement shows in `slowest` by its leading `EXPLAIN`, and no later call of the same shape runs it again.
+
 ## Scrape recipe
 
 One target per container, structurally identical to an OpenCTI scrape block — only the job name differs. The port does not: `14269` is OpenCTI's own default for the same endpoint, and OpenCRQ adopted it deliberately so the two blocks stay interchangeable. The process breakdown arrives as the `process_name` label on every series, not as separate targets: an operator never needs to know how many processes a deployment's profile runs.

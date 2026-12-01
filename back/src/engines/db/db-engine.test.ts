@@ -64,6 +64,8 @@ vi.mock('../engines-manager', () => ({
 
 vi.mock('./db-connection-probe', () => ({ probeConnection: vi.fn().mockResolvedValue('17') }));
 
+vi.mock('./db-call-profiling', () => ({ instrumentCallProfiling: vi.fn() }));
+
 vi.mock('./db-metrics', () => ({
   computePoolName: () => 'pool',
   instrumentPoolAcquisition: vi.fn(),

@@ -3,6 +3,7 @@ import type { ResourceMetrics } from '@opentelemetry/sdk-metrics';
 import { AggregationTemporality, DataPointType, MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { ATTR_ERROR_TYPE } from '@opentelemetry/semantic-conventions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { currentDbCallProfile, recordStatement, startStatement } from './db-call-profile';
 import { TRPC_HISTOGRAM_BUCKET_BOUNDARIES } from './metrics-views';
 
 const { logTraceMock, logErrorMock } = vi.hoisted(() => ({ logTraceMock: vi.fn(), logErrorMock: vi.fn() }));
@@ -136,6 +137,7 @@ describe('instrumentTrpcCall', () => {
       type: 'query',
       durationMs: SLOW_CALL_THRESHOLD_SECONDS * 1000,
       items: undefined,
+      db: { statements: 0, statementMs: 0, poolWaitMs: 0, unfinished: 0, slowest: [] },
     });
   });
 
@@ -160,7 +162,51 @@ describe('instrumentTrpcCall', () => {
       type: 'query',
       durationMs: SLOW_CALL_THRESHOLD_SECONDS * 1000,
       items: 2,
+      db: { statements: 0, statementMs: 0, poolWaitMs: 0, unfinished: 0, slowest: [] },
     });
+  });
+
+  it('logs a slow call with the statements recorded while it ran, in a profile only that call holds', async () => {
+    expect(currentDbCallProfile()).toBeUndefined();
+    withElapsedSeconds(SLOW_CALL_THRESHOLD_SECONDS);
+    await call('demo.slowDb', 'query', () => {
+      const profile = currentDbCallProfile();
+      if (!profile) {
+        throw new Error('no profile in scope');
+      }
+      profile.poolWaitMs += 40.4;
+      recordStatement(profile, 'select 1', 120.6);
+      recordStatement(profile, 'select 2', 300.2);
+      return Promise.resolve({ ok: true, data: null });
+    });
+
+    expect(logTraceMock).toHaveBeenCalledWith('Slow tRPC call', expect.objectContaining({
+      procedure: 'demo.slowDb',
+      db: { statements: 2, statementMs: 421, poolWaitMs: 40, unfinished: 0, slowest: [{ sql: 'select 2', ms: 300 }, { sql: 'select 1', ms: 121 }] },
+    }));
+  });
+
+  it('counts a statement still running when the call ends, with its time so far', async () => {
+    // The call starts at 0, the statement at 100 ms, and the call ends and logs at 600 ms.
+    vi.spyOn(process.hrtime, 'bigint')
+      .mockReturnValueOnce(0n)
+      .mockReturnValueOnce(100_000_000n)
+      .mockReturnValueOnce(600_000_000n)
+      .mockReturnValueOnce(600_000_000n);
+    await call('demo.lateExplain', 'query', () => {
+      const profile = currentDbCallProfile();
+      if (!profile) {
+        throw new Error('no profile in scope');
+      }
+      startStatement(profile, 'EXPLAIN (GENERIC_PLAN, FORMAT JSON) select 1');
+      return Promise.resolve({ ok: true, data: null });
+    });
+
+    expect(logTraceMock).toHaveBeenCalledWith('Slow tRPC call', expect.objectContaining({
+      procedure: 'demo.lateExplain',
+      durationMs: 600,
+      db: { statements: 1, statementMs: 500, poolWaitMs: 0, unfinished: 1, slowest: [{ sql: 'EXPLAIN (GENERIC_PLAN, FORMAT JSON) select 1', ms: 500 }] },
+    }));
   });
 
   it('stays silent for a call below the slow threshold', async () => {
