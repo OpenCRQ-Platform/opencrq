@@ -15,7 +15,7 @@ import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
 import { createChildExitHandling } from './utils/child-exit';
-import { runWithDeadline } from './utils/run-with-deadline';
+import { runFinalCleanup } from './utils/final-cleanup';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
 import { createLogger } from './utils/logger';
 import { onRemoteEntitlementGranted, sendRemoteEntitlement } from './features/edition/entitlement-ipc';
@@ -74,21 +74,11 @@ const checkFinalCleanup = async () => {
     if (childrenSigkillTimeout) {
       clearTimeout(childrenSigkillTimeout);
     }
-    await runWithDeadline(async (signal) => {
-      if (metricsServer) {
-        // A scraper's idle keep-alive otherwise holds `close()` until the 30 s force-exit,
-        // and `stopTelemetry` never runs.
-        metricsServer.server.closeAllConnections();
-        await new Promise<void>((resolve) => metricsServer?.server.close(() => resolve()));
-      }
-      try {
-        await stopTelemetry(signal);
-      } catch (e) {
-        logFromError(e, 'Error during final telemetry stop');
-      }
-    }, 30_000, () => {
-      logError('Force process exit');
-      process.exit();
+    await runFinalCleanup({
+      metricsServer: metricsServer?.server,
+      stopTelemetry,
+      logger,
+      forceExit: () => process.exit(),
     });
   }
 };
@@ -352,15 +342,8 @@ childProcesses.forEach(({ onExit, onError }) => {
 // Unconditional: a stack cannot say whether a failure is telemetry's, since the build inlines
 // every module into one bundle per entry point. Telemetry contains its own failures at each
 // call site instead.
-const stopOnFatal = (error: unknown, message: string) => {
-  logFromError(error, message);
-  process.exitCode = 1;
-  childExit.onStopRequested();
-  stopProcessManager();
-};
-
-process.on('uncaughtException', (error) => stopOnFatal(error, 'Uncaught exception in process manager, stopping'));
-process.on('unhandledRejection', (reason) => stopOnFatal(reason, 'Unhandled rejection in process manager, stopping'));
+process.on('uncaughtException', (error) => childExit.onFatalError(stopProcessManager, error, 'Uncaught exception in process manager, stopping'));
+process.on('unhandledRejection', (reason) => childExit.onFatalError(stopProcessManager, reason, 'Unhandled rejection in process manager, stopping'));
 
 startHealthCheckServer();
 // Not gated on the scrape endpoint: supervision state is a fact about the children, and an

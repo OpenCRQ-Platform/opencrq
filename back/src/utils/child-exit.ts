@@ -28,7 +28,7 @@ const HOLD_TICK_MS = 60 * 60 * 1000;
  * waits to be stopped instead, its health check failing while no child runs, and a timer holds the
  * event loop open until a signal or a fatal error ends the wait.
  */
-export const createChildExitHandling = (logger: Pick<Logger, 'logTrace' | 'logWarn' | 'logError'>) => {
+export const createChildExitHandling = (logger: Pick<Logger, 'logTrace' | 'logWarn' | 'logError' | 'logErrorFromError'>) => {
   let hold: NodeJS.Timeout | undefined;
 
   const onChildExit = (stopProcessManager: StopProcessManager, { processName, script, code, signal }: ChildExit): void => {
@@ -52,5 +52,13 @@ export const createChildExitHandling = (logger: Pick<Logger, 'logTrace' | 'logWa
     hold = undefined;
   };
 
-  return { onChildExit, onStopRequested };
+  // A fatal error stays one whatever its cause, a lost connection's included.
+  const onFatalError = (stopProcessManager: StopProcessManager, error: unknown, message: string): void => {
+    logger.logErrorFromError(error, message);
+    process.exitCode = 1;
+    onStopRequested();
+    stopProcessManager();
+  };
+
+  return { onChildExit, onStopRequested, onFatalError };
 };

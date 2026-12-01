@@ -16,7 +16,7 @@ describe('what the process manager does once a child has exited on its own', () 
 
 describe('the process manager after a child exited on its own', () => {
   const stopProcessManager = (onStop?: () => void) => onStop?.();
-  const logger = () => ({ logTrace: vi.fn(), logWarn: vi.fn(), logError: vi.fn() });
+  const logger = () => ({ logTrace: vi.fn(), logWarn: vi.fn(), logError: vi.fn(), logErrorFromError: vi.fn() });
   const exitCode = process.exitCode;
 
   beforeEach(() => {
@@ -52,5 +52,20 @@ describe('the process manager after a child exited on its own', () => {
     expect(vi.getTimerCount()).toBe(0);
     expect(log.logError).toHaveBeenCalledTimes(1);
     expect(process.exitCode).toBe(1);
+  });
+
+  it('should end the wait, with an error and a failing exit code, on a fatal error of its own', () => {
+    const log = logger();
+    const childExit = createChildExitHandling(log);
+    const stop = vi.fn(stopProcessManager);
+    childExit.onChildExit(stop, { processName: 'worker', script: 'index-worker.mjs', code: RELEASE_FENCED_EXIT_CODE, signal: null });
+
+    const lost = Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' });
+    childExit.onFatalError(stop, lost, 'Uncaught exception in process manager, stopping');
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(log.logErrorFromError).toHaveBeenCalledWith(lost, 'Uncaught exception in process manager, stopping');
+    expect(process.exitCode).toBe(1);
+    expect(stop).toHaveBeenCalledTimes(2);
   });
 });
