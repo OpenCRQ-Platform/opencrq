@@ -9,6 +9,8 @@
  *                                  of, repeatable
  *     --all --repo <owner>/<repo>  every item of the board from these repositories, and their open
  *                                  issues missing from it; --repo is repeatable
+ *     --docs <owner>/<repo>        the open issues of the documentation repository that concern
+ *                                  OpenCRQ, added to the board in Inbox; repeatable
  *
  * The token is read from GH_TOKEN or GITHUB_TOKEN. `--dry-run` prints the changes and writes nothing.
  * PR_PREVIOUS_BODY, the body a pull request had before an edit, adds the issues it no longer links.
@@ -31,6 +33,18 @@ export const STATUS = {
 };
 
 export const TRIAGE_LABEL = 'needs triage';
+
+export const DOCS_FACTORY = 'filigran-docs-factory';
+
+/**
+ * Whether an issue of the documentation repository concerns OpenCRQ: a reader's feedback sent from
+ * an OpenCRQ page, whose form writes the page's product on the `**Version:**` line, or the factory's
+ * issue following the documentation of an OpenCRQ release. An issue about OpenCRQ filed from
+ * another product's page carries neither, and is added by hand.
+ */
+export const concernsOpenCrq = ({ title, body, author }) =>
+  /^\*\*Version:\*\*\s*OpenCRQ\b/m.test(body ?? '') ||
+  (author?.login === DOCS_FACTORY && /^Documentation of opencrq\b/i.test(title ?? ''));
 
 const CLOSING_REFERENCE = new RegExp(
   String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+` +
@@ -207,6 +221,33 @@ const PROJECT_ITEMS_QUERY = `query($id: ID!, $after: String) {
         pageInfo { hasNextPage endCursor }
         nodes { content { ... on Issue { number repository { nameWithOwner } } } }
       }
+    }
+  }
+}`;
+
+// An issue of another organization does not list its card on this board, and adding it again
+// unarchives an archived card: only the board's own list, archived cards included, tells.
+const BOARD_ISSUES_QUERY = `query($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on ProjectV2 {
+      items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          isArchived
+          fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+          content { ... on Issue { number repository { nameWithOwner } } }
+        }
+      }
+    }
+  }
+}`;
+
+const DOCS_ISSUES_QUERY = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 50, after: $after, states: OPEN) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number title body author { login } }
     }
   }
 }`;
@@ -399,6 +440,21 @@ const describe = (decision, item) => {
   return parts.length > 0 ? parts.join(', ') : 'nothing to change';
 };
 
+const setStatus = async (gh, project, itemId, status) => {
+  const option = project.options[status];
+  if (!option) {
+    throw new Error(`the board has no "${status}" status`);
+  }
+  await gh.graphql(
+    `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+      updateProjectV2ItemFieldValue(input: {
+        projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
+      }) { projectV2Item { id } }
+    }`,
+    { project: project.id, item: itemId, field: project.statusFieldId, option },
+  );
+};
+
 const apply = async (gh, project, repo, number, { issue, item }, decision) => {
   let itemId = item?.id;
   if (decision.add) {
@@ -419,18 +475,7 @@ const apply = async (gh, project, repo, number, { issue, item }, decision) => {
     );
   }
   if (decision.status) {
-    const option = project.options[decision.status];
-    if (!option) {
-      throw new Error(`the board has no "${decision.status}" status`);
-    }
-    await gh.graphql(
-      `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
-        updateProjectV2ItemFieldValue(input: {
-          projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
-        }) { projectV2Item { id } }
-      }`,
-      { project: project.id, item: itemId, field: project.statusFieldId, option },
-    );
+    await setStatus(gh, project, itemId, decision.status);
   }
   if (decision.removeLabel) {
     await gh.graphql(
@@ -468,8 +513,53 @@ export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun)
   }
 };
 
+/**
+ * Adds to the board, in Inbox, the open issues of the documentation repository `repo` that concern
+ * OpenCRQ and have no card, archived or not: a card deleted from the board comes back, an archived
+ * one stays archived. A card left without a status, by a run that failed between the two writes,
+ * gets Inbox on the next one. Their cards are not moved otherwise: the rules of `decide` follow the
+ * pull requests and assignees of a repository the App is installed on.
+ */
+export const addDocsIssues = async (gh, project, repo, dryRun) => {
+  const cards = await paginate(gh, BOARD_ISSUES_QUERY, { id: project.id }, (data) => data.node.items);
+  const onBoard = new Map(
+    cards
+      .filter(({ content }) => content?.repository?.nameWithOwner.toLowerCase() === repo.toLowerCase())
+      .map((card) => [card.content.number, card]),
+  );
+  const issues = await paginate(gh, DOCS_ISSUES_QUERY, splitRepo(repo), (data) => data.repository.issues);
+  let changes = 0;
+  for (const issue of issues.filter(concernsOpenCrq).sort((a, b) => a.number - b.number)) {
+    const card = onBoard.get(issue.number);
+    if (card && (card.isArchived || card.fieldValueByName?.name)) {
+      continue;
+    }
+    changes += 1;
+    console.log(
+      `${repo}#${issue.number}: ${dryRun ? '[dry run] ' : ''}${card ? 'status (none)' : 'add to the board'} -> ${STATUS.inbox}`,
+    );
+    if (dryRun) {
+      continue;
+    }
+    let itemId = card?.id;
+    if (!card) {
+      const data = await gh.graphql(
+        `mutation($project: ID!, $content: ID!) {
+          addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } }
+        }`,
+        { project: project.id, content: issue.id },
+      );
+      itemId = data.addProjectV2ItemById.item.id;
+    }
+    await setStatus(gh, project, itemId, STATUS.inbox);
+  }
+  if (changes === 0) {
+    console.log(`${repo}: no OpenCRQ issue missing from the board`);
+  }
+};
+
 const parseArgs = (argv) => {
-  const args = { issues: [], prs: [], repos: [], all: false, dryRun: false, project: null };
+  const args = { issues: [], prs: [], repos: [], docs: [], all: false, dryRun: false, project: null };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = () => {
@@ -487,6 +577,8 @@ const parseArgs = (argv) => {
       args.prs.push(parseRef(value()));
     } else if (flag === '--repo') {
       args.repos.push(value());
+    } else if (flag === '--docs') {
+      args.docs.push(value());
     } else if (flag === '--all') {
       args.all = true;
     } else if (flag === '--dry-run') {
@@ -595,6 +687,14 @@ const main = async () => {
     } catch (error) {
       failures += 1;
       console.log(`::error::${target.repo}#${target.number}: ${error.message}`);
+    }
+  }
+  for (const repo of args.docs) {
+    try {
+      await addDocsIssues(gh, project, repo, args.dryRun);
+    } catch (error) {
+      failures += 1;
+      console.log(`::error::${repo}: ${error.message}`);
     }
   }
   if (failures > 0) {

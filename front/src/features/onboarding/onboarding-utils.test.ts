@@ -18,6 +18,8 @@ import {
   MICROSOFT_DEFENDER_DOCUMENTATION_URL,
   microsoftDefenderEnvBlock,
   nextStepKey,
+  OPENAEV_DOCUMENTATION_URL,
+  openaevEnvBlock,
   OPENCTI_DOCUMENTATION_URL,
   openctiEnvBlock,
   openctiImportPercent,
@@ -413,6 +415,15 @@ describe('getCompletedStepKeys', () => {
   });
 });
 
+describe('openaevEnvBlock', () => {
+  it('names the URL and the token of this tenant, one per line', () => {
+    expect(openaevEnvBlock('tenant-1').split('\n')).toEqual([
+      'CONNECTORS__OPENAEV__tenant-1__URL=',
+      'CONNECTORS__OPENAEV__tenant-1__TOKEN=',
+    ]);
+  });
+});
+
 describe('openctiEnvBlock', () => {
   it('names the URL and the token of this tenant, one per line', () => {
     expect(openctiEnvBlock('tenant-1').split('\n')).toEqual([
@@ -426,6 +437,7 @@ describe('connector documentation URLs', () => {
   it.each([
     ['microsoft-defender', MICROSOFT_DEFENDER_DOCUMENTATION_URL],
     ['drata', DRATA_DOCUMENTATION_URL],
+    ['openaev', OPENAEV_DOCUMENTATION_URL],
     ['opencti', OPENCTI_DOCUMENTATION_URL],
   ])('point to a section of the %s source page of the documentation site', (source, url) => {
     const { origin, pathname, hash } = new URL(url);
@@ -548,6 +560,7 @@ describe('openctiImportPercent', () => {
 describe('stepSync', () => {
   const idle: StepSyncReads = {
     defender: { state: 'healthy', activeRun: null },
+    openaev: { state: 'healthy', activeRun: null },
     opencti: { state: 'healthy' },
     defaultThreats: { state: 'healthy' },
     backfill: { isCatchingUp: false, progressPercent: 100 },
@@ -556,7 +569,7 @@ describe('stepSync', () => {
   it('is nothing while no import runs, and before the reads answer', () => {
     expect(stepSync('assets', idle)).toBeNull();
     expect(stepSync('threats', idle)).toBeNull();
-    expect(stepSync('threats', { defender: undefined, opencti: undefined, defaultThreats: undefined, backfill: undefined })).toBeNull();
+    expect(stepSync('threats', { defender: undefined, openaev: undefined, opencti: undefined, defaultThreats: undefined, backfill: undefined })).toBeNull();
   });
 
   it('is Defender for Assets while it syncs, with the percentage of its run', () => {
@@ -567,6 +580,20 @@ describe('stepSync', () => {
   it('has no percentage for Defender until its run knows its total', () => {
     const reads = { ...idle, defender: { state: 'syncing' as const, activeRun: { processedTotal: 5, expectedTotal: null } } };
     expect(stepSync('assets', reads)).toEqual({ source: 'microsoft_graph', percent: null });
+  });
+
+  it('is OpenAEV for Assets while it syncs, with the percentage of its run', () => {
+    const reads = { ...idle, openaev: { state: 'syncing' as const, activeRun: { processedTotal: 30, expectedTotal: 120 } } };
+    expect(stepSync('assets', reads)).toEqual({ source: 'openaev', percent: 25 });
+  });
+
+  it('prefers Defender when both Assets connectors import', () => {
+    const reads = {
+      ...idle,
+      defender: { state: 'syncing' as const, activeRun: null },
+      openaev: { state: 'syncing' as const, activeRun: null },
+    };
+    expect(stepSync('assets', reads)?.source).toBe('microsoft_graph');
   });
 
   it('is OpenCTI for Threats while its stream catches up, with the stream percentage', () => {
@@ -596,6 +623,7 @@ describe('stepSync', () => {
   it('keeps each source on its own step', () => {
     const reads: StepSyncReads = {
       defender: { state: 'syncing', activeRun: null },
+      openaev: { state: 'syncing', activeRun: null },
       opencti: { state: 'syncing' },
       defaultThreats: { state: 'syncing' },
       backfill: { isCatchingUp: true, progressPercent: 10 },

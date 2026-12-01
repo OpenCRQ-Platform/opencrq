@@ -4,7 +4,7 @@ import babel from '@rolldown/plugin-babel';
 import { devtools } from '@tanstack/devtools-vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import viteReact from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
 import { backendConfig } from './config.js';
 
 const proxyTarget =
@@ -27,7 +27,7 @@ export default defineConfig({
         // The vendored library ran uncompiled from node_modules: compiling it would change its memoisation.
         ['babel-plugin-react-compiler', {
           panicThreshold: 'all_errors',
-          sources: (filename: string) => !filename.includes('/components/legacy-ui/'),
+          sources: (filename: string) => !normalizePath(filename).includes('/components/legacy-ui/'),
         }],
       ],
     }),

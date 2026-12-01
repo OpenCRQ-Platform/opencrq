@@ -180,11 +180,11 @@ describe('pmConfig feature_flags', () => {
   });
 
   it('parses a declared flag and the wildcard', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: ['*', 'enterprise-edition-status'] };
+    rawConfig = { ...baseConfig(), feature_flags: ['*', 'technique-coverage-changes'] };
 
     const { pmConfig } = await import('./config');
 
-    expect(pmConfig.feature_flags).toEqual(['*', 'enterprise-edition-status']);
+    expect(pmConfig.feature_flags).toEqual(['*', 'technique-coverage-changes']);
   });
 
   it('fails the boot parse on a flag name absent from the registry', async () => {
@@ -194,19 +194,19 @@ describe('pmConfig feature_flags', () => {
   });
 
   it('parses the numeric-keyed object nconf builds from FEATURE_FLAGS__n', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: { 0: 'enterprise-edition-status', 1: '*' } };
+    rawConfig = { ...baseConfig(), feature_flags: { 0: 'technique-coverage-changes', 1: '*' } };
 
     const { pmConfig } = await import('./config');
 
-    expect(pmConfig.feature_flags).toEqual(['enterprise-edition-status', '*']);
+    expect(pmConfig.feature_flags).toEqual(['technique-coverage-changes', '*']);
   });
 
   it('parses the comma-separated string a single FEATURE_FLAGS env var reaches the schema as', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: 'enterprise-edition-status, *' };
+    rawConfig = { ...baseConfig(), feature_flags: 'technique-coverage-changes, *' };
 
     const { pmConfig } = await import('./config');
 
-    expect(pmConfig.feature_flags).toEqual(['enterprise-edition-status', '*']);
+    expect(pmConfig.feature_flags).toEqual(['technique-coverage-changes', '*']);
   });
 
   it('fails the boot parse on an unknown name whatever the spelling it arrives in', async () => {
@@ -216,7 +216,7 @@ describe('pmConfig feature_flags', () => {
   });
 
   it('fails the boot parse on an object that is not the indexed form', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: { foo: 'enterprise-edition-status' } };
+    rawConfig = { ...baseConfig(), feature_flags: { foo: 'technique-coverage-changes' } };
 
     await expect(import('./config')).rejects.toThrow();
   });

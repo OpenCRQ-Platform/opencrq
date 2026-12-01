@@ -1902,6 +1902,9 @@ msgstr "A platform administrator enables Drata for this tenant: set the variable
 msgid "A platform administrator enables Microsoft Defender for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables Microsoft Defender for this tenant: set the variables below in the platform's environment, then restart the platform."
 
+msgid "A platform administrator enables OpenAEV for this tenant: set the variables below in the platform's environment, then restart the platform."
+msgstr "A platform administrator enables OpenAEV for this tenant: set the variables below in the platform's environment, then restart the platform."
+
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 
@@ -2774,6 +2777,9 @@ msgstr "Assess yourself against NIST CSF 2.0"
 
 msgid "Assessed by OpenCRQ's internal model"
 msgstr "Assessed by OpenCRQ's internal model"
+
+msgid "Assesses the controls its simulations test."
+msgstr "Assesses the controls its simulations test."
 
 msgid "Assessment"
 msgstr "Assessment"
@@ -8987,6 +8993,9 @@ msgstr "of {total} findings"
 
 msgid "of which {buildSpent} build, {runSpent} run"
 msgstr "of which {buildSpent} build, {runSpent} run"
+
+msgid "Of which {techniques} technique findings, with no score."
+msgstr "Of which {techniques} technique findings, with no score."
 
 msgid "Of which {techniques} techniques, with no score and no history."
 msgstr "Of which {techniques} techniques, with no score and no history."

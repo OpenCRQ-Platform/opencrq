@@ -98,6 +98,17 @@ describe('GetStartedPage rows', () => {
     await waitFor(() => expect(row('Assets').querySelector('[stroke-dasharray]')).not.toBeNull());
   });
 
+  it('names OpenAEV and counts its own assets on the Assets row while it syncs', async () => {
+    const { calls } = renderPage(wizardWith({}), {
+      'connectors.listConnectors': [{ source: 'openaev', state: 'syncing', enabled: true, activeRun: { processedTotal: 1, expectedTotal: 4 } }],
+      'supportingAssets.listSupportingAssets': (input: { source?: string | null }) => ({ items: [], total: input.source === 'openaev' ? 12 : 0, page: 1, limit: 1 }),
+    });
+
+    expect(await within(await waitFor(() => row('Assets'))).findByText('OpenAEV · 12 assets imported')).toBeTruthy();
+    expect(within(row('Assets')).getByRole('progressbar', { name: 'OpenAEV import progress' }).getAttribute('aria-valuenow')).toBe('25');
+    expect(calls.some((call) => call.path === 'threats.list')).toBe(false);
+  });
+
   it('shows the assessed capabilities on a started Defenses row', async () => {
     const capability = (assessed: boolean) => ({ domain: 'identity', position: 1, assessment: assessed ? { strengthMode: 'manual', coverageMode: 'manual' } : null });
     renderPage(wizardWith({ defenses: 'started' }), { 'controlCapabilities.getControlCapabilities': [capability(true), capability(false)] });

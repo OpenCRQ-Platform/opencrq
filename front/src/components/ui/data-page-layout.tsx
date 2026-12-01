@@ -2,8 +2,10 @@ import { IconButton, Spinner } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader, DataTableSelectionConfig, SelectionState } from '../legacy-ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { CellContext, ColumnOrderState, ExpandedState, PaginationState, Row, SortingState, Updater, VisibilityState } from '@tanstack/react-table';
-import { flexRender, getPaginationRowModel, getSortedRowModel } from '@tanstack/react-table';
+import type { CellContext, ColumnOrderState, ColumnVisibilityState, ExpandedState, PaginationState, RowData, SortingState, Updater } from '@tanstack/react-table';
+import { flexRender } from '@tanstack/react-table';
+import type { LegacyFeatures, LegacyRow as Row } from '@tanstack/react-table/legacy';
+import { getPaginationRowModel, getSortedRowModel } from '@tanstack/react-table/legacy';
 import { ChevronDown, ChevronRight, Columns3, LayoutGrid, List, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -109,7 +111,7 @@ export interface RowGroups<T, G extends string> {
 }
 
 // Hidden, and the leading sort key whatever the reader sorts on, so a group's rows stay together.
-const groupColumn = <T, G extends string>({ groupOf, order }: RowGroups<T, G>): ColumnDefWithOptionsHeader<T, unknown> => ({
+const groupColumn = <T extends RowData, G extends string>({ groupOf, order }: RowGroups<T, G>): ColumnDefWithOptionsHeader<T, unknown> => ({
   id: GROUP_COLUMN_ID,
   accessorFn: (row) => order.indexOf(groupOf(row)),
   header: () => null,
@@ -119,19 +121,19 @@ const groupColumn = <T, G extends string>({ groupOf, order }: RowGroups<T, G>): 
 });
 
 // What TanStack draws for a column that declares no cell: the value as text, never the raw value.
-const valueAsText = <T extends { id: string }>(context: CellContext<T, unknown>): string | null => {
+const valueAsText = <T extends { id: string }>(context: CellContext<LegacyFeatures, T, unknown>): string | null => {
   const value = context.renderValue();
   return value === null || value === undefined ? null : String(value);
 };
 
 // Whichever column the reader hid or moved first, one cell per row is enough for the heading to find it.
-const isMarkerCell = <T extends { id: string }>(context: CellContext<T, unknown>): boolean => context.row.getVisibleCells()
+const isMarkerCell = <T extends { id: string }>(context: CellContext<LegacyFeatures, T, unknown>): boolean => context.row.getVisibleCells()
   .find((cell) => cell.column.id !== EXPAND_COLUMN_ID && cell.column.id !== GROUP_COLUMN_ID)?.id === context.cell.id;
 
 /** `DataTable` puts no attribute on a row, so a cell of each row carries its row's group for the heading to find. */
 const withGroupMarker = <T extends { id: string }>(column: ColumnDefWithOptionsHeader<T, unknown>, groupOf: (row: T) => string): ColumnDefWithOptionsHeader<T, unknown> => ({
   ...column,
-  cell: (context: CellContext<T, unknown>) => (
+  cell: (context: CellContext<LegacyFeatures, T, unknown>) => (
     <>
       {isMarkerCell(context) && <span hidden {...{ [ROW_GROUP_ATTRIBUTE]: groupOf(context.row.original) }} />}
       {flexRender(column.cell ?? valueAsText, context)}
@@ -218,7 +220,7 @@ interface BaseDataPageLayoutProps<T extends { id: string }, G extends string> {
   onClickRow?: (row: { original: T }) => void,
   initialSorting?: Array<{ id: string, desc: boolean }>,
   /** Columns the table starts with hidden, keyed by column id. */
-  initialColumnVisibility?: VisibilityState,
+  initialColumnVisibility?: ColumnVisibilityState,
   selectionOptions?: DataTableSelectionConfig<T>,
   onDeleteItems?: (ids: Array<string>) => void | Promise<void>,
   /**
@@ -519,8 +521,8 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
     const next = typeof updater === 'function' ? updater(tableColumnOrder) : updater;
     setColumnOrder(next.filter((id) => id !== EXPAND_COLUMN_ID && id !== GROUP_COLUMN_ID));
   };
-  const tableColumnVisibility: VisibilityState = rowGroups === undefined ? columnVisibility : { ...columnVisibility, [GROUP_COLUMN_ID]: false };
-  const handleColumnVisibilityChange = (updater: Updater<VisibilityState>): void => {
+  const tableColumnVisibility: ColumnVisibilityState = rowGroups === undefined ? columnVisibility : { ...columnVisibility, [GROUP_COLUMN_ID]: false };
+  const handleColumnVisibilityChange = (updater: Updater<ColumnVisibilityState>): void => {
     const next = typeof updater === 'function' ? updater(tableColumnVisibility) : updater;
     setColumnVisibility(Object.fromEntries(Object.entries(next).filter(([id]) => id !== GROUP_COLUMN_ID)));
   };
@@ -630,10 +632,10 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
               onSortingChange: handleSortingChange,
               ...(serverSorted
                 ? { manualSorting: true, enableSortingRemoval: false }
-                : { getSortedRowModel: getSortedRowModel() }),
+                : { getSortedRowModel: getSortedRowModel<T>() }),
             }
             : { enableSorting: false }),
-          getPaginationRowModel: getPaginationRowModel(),
+          getPaginationRowModel: getPaginationRowModel<T>(),
           onPaginationChange: handlePaginationChange,
           onColumnOrderChange: expandableRows === undefined && rowGroups === undefined ? setColumnOrder : handleColumnOrderChange,
           onColumnVisibilityChange: rowGroups === undefined ? setColumnVisibility : handleColumnVisibilityChange,
@@ -792,7 +794,7 @@ interface DataPageWithCardsProps<T extends { id: string }> {
   onCreate?: () => void,
   onClickRow?: (row: { original: T }) => void,
   initialSorting?: Array<{ id: string, desc: boolean }>,
-  initialColumnVisibility?: VisibilityState,
+  initialColumnVisibility?: ColumnVisibilityState,
   selectionOptions?: DataTableSelectionConfig<T>,
   onDeleteItems?: (ids: Array<string>) => void | Promise<void>,
   emptyState?: ReactNode,

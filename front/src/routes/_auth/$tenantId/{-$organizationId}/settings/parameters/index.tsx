@@ -2,7 +2,6 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { PlatformParameters, TenantDefaultLocaleField, TenantHomeDashboardField } from '../../../../../../features';
-import { FeatureFlagged } from '../../../../../../features/feature-flags';
 import { FiligranLicenseCard, XtmOneCard } from '../../../../../../features/edition';
 import { UsageTelemetryCard } from '../../../../../../features/usage-telemetry';
 import { CopyableValue, SettingsCard, SettingsField } from '../../../../../../components/shared';
@@ -29,10 +28,8 @@ const RouteComponent = () => {
       </SettingsCard>
       <PlatformParameters />
       <UsageTelemetryCard />
-      <FeatureFlagged flag="enterprise-edition-status">
-        <FiligranLicenseCard />
-        <XtmOneCard />
-      </FeatureFlagged>
+      <FiligranLicenseCard />
+      <XtmOneCard />
     </div>
   );
 };

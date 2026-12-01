@@ -21,7 +21,7 @@ export const useTenantThreats = (): number | undefined => {
 };
 
 /** An asset source's own assets, or the tenant's whole count without a source; undefined while it loads. */
-export const useAssetCount = (source?: 'microsoft_graph' | 'user', enabled = true): number | undefined => {
+export const useAssetCount = (source?: 'microsoft_graph' | 'openaev' | 'user', enabled = true): number | undefined => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.supportingAssets.listSupportingAssets.queryOptions({ page: 1, limit: 1, source }, { enabled }));
   return data?.total;
@@ -79,20 +79,22 @@ export const useConnectorCard = (source: ConnectorSource) => {
 
 /** What a source has delivered so far: the same reads as its tile, so the two never disagree. */
 export const useImportedCount = (source: StepSyncSource): number | undefined => {
+  const deliversAssets = source === 'microsoft_graph' || source === 'openaev';
   const threatKind = source === 'opencti' ? 'connector' : 'default-threats';
-  const threats = useThreatCount(threatKind, source !== 'microsoft_graph');
-  const assets = useAssetCount('microsoft_graph', source === 'microsoft_graph');
-  return source === 'microsoft_graph' ? assets : threats;
+  const threats = useThreatCount(threatKind, !deliversAssets);
+  const assets = useAssetCount(source === 'openaev' ? 'openaev' : 'microsoft_graph', deliversAssets);
+  return deliversAssets ? assets : threats;
 };
 
 /** The connectors and the OpenCTI stream a step's import can run behind. */
 export const useStepSyncReads = (): StepSyncReads => {
   const trpc = useTRPC();
   const defender = useConnectorCard('microsoft_graph');
+  const openaev = useConnectorCard('openaev');
   const opencti = useConnectorCard('opencti');
   const defaultThreats = useConnectorCard('default_threats');
   const { data: backfill } = useQuery(trpc.opencti.getBackfillProgress.queryOptions());
-  return { defender, opencti, defaultThreats, backfill };
+  return { defender, openaev, opencti, defaultThreats, backfill };
 };
 
 /** Per outcome id, the categories the outcome reaches; undefined until every outcome's read has landed. */

@@ -32,7 +32,7 @@ export const CweCatalogueDataTable: FunctionComponent = () => {
       accessorKey: 'externalId',
       header: t`CWE`,
       size: 120,
-      sortingFn: (left, right) => compareCweIds(left.original.externalId, right.original.externalId),
+      sortFn: (left, right) => compareCweIds(left.original.externalId, right.original.externalId),
       cell: ({ row }): ReactElement => <span className="font-mono">{row.original.externalId}</span>,
     },
     {

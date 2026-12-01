@@ -27,11 +27,12 @@ the wizard, and the read endpoint and the UI are always reachable. A tenant the 
   Tolerance, Protect, Scenarios, all of which open.
 - A **Company step** editing the name, sector, country, revenue band and employee count of the tenant's
   first risk scope, saved as the reader types (section 10).
-- An **Assets step** that fills the tenant's estate from Microsoft Defender, by hand, by declaring
+- An **Assets step** that fills the tenant's estate from Microsoft Defender, OpenAEV, by hand, by declaring
   orders of magnitude, or any mix of them (section 6).
 - A **Threats step** that gives the tenant threats from the OpenCRQ threat set, OpenCTI, a STIX
   bundle, or any mix of them (section 7).
-- A **Defenses step** that assesses the tenant's controls from Drata, by hand, or both (section 12).
+- A **Defenses step** that assesses the tenant's controls from Drata, OpenAEV, by hand, or any mix of
+  them (section 12).
 - A **Protect step** choosing what the tenant protects: primary assets from six templates or by hand,
   linked to the estate (section 13).
 - A **Finances step** answering the full 21-question financial profile that sizes a loss, saved as the
@@ -173,14 +174,14 @@ stage. A new step or a changed fact is added to both.
   `available: false` displays as "coming soon" whatever the backend reports (`getStepStatus`), until
   its page exists.
 - **A running import never changes a status.** While a source imports behind Assets (Microsoft
-  Defender `syncing`) or Threats (OpenCTI `syncing`, or catching up while its state is neither
+  Defender `syncing`, else OpenAEV `syncing`) or Threats (OpenCTI `syncing`, or catching up while its state is neither
   `failing`, `unavailable` nor `not_configured`, since a stream that cannot connect never reaches its
   live tail; else the OpenCRQ set `syncing`),
   the overview row shows a "Syncing" chip in place of its status chip, with "<source> · <n> imported"
   and, when the percentage is known, the progress line under the label. The row's mark (check or
   number) and the "x of 8" count keep following the rule above: a step that is done stays done and
-  counted while it syncs. The pure `stepSync` (`onboarding-utils.ts`) picks the source, OpenCTI before
-  the OpenCRQ set when both run; the overview lists no durations. The stepper of every step page and of
+  counted while it syncs. The pure `stepSync` (`onboarding-utils.ts`) picks the source, Defender before
+  OpenAEV and OpenCTI before the OpenCRQ set when both run; the overview lists no durations. The stepper of every step page and of
   the finish screen applies the same rule to ring the step's circle (section 10).
 - **The Company step writes through the existing `organizations.updateOrganization`**, which
   already recomputes what depends on the firmography fields. The wizard has no mutation of its
@@ -218,23 +219,24 @@ navigation entry to come back.
 
 ## 6. The Assets step
 
-The step lists its sources as three tiles under "Asset sources" (`SourcesSection`, three columns,
-`components/source-tile.tsx`): **Declared estate**, **Microsoft Defender** and **Manual creation**.
+The step lists its sources as four tiles under "Asset sources" (`SourcesSection`, two columns,
+`components/source-tile.tsx`): **Declared estate**, **Microsoft Defender**, **OpenAEV** and **Manual
+creation**.
 The sources add up: there is no choice to make, so a reader can use all of them. They lead to the
 same status rule: an asset or a part of the declared estate starts the step, and answering the 12 kinds of
 the declared estate, which is what the first tile writes, finishes it (section 4). The Declared estate tile
 comes first (`AssetSourceTiles`): it is the one source that needs no connector and no asset.
 
 - **A tile** (`SourceTile`) holds the source's icon, a state chip at the top right, its name, an optional
-  line under it saying what the source is for (`description`, only the Declared estate tile has one), its own
+  line under it saying what the source is for (`description`, only the Declared estate tile and the Defenses step's OpenAEV tile have one), its own
   count in `title-sm`, a progress line when the percentage is known, and one action at the bottom.
   The counts are `supportingAssets.listSupportingAssets` reads with `limit 1` filtered by source
-  (`microsoft_graph`, `user` for assets created by hand), so each tile counts its own assets and a
+  (`microsoft_graph`, `openaev`, `user` for assets created by hand), so each tile counts its own assets and a
   tile never shows the whole estate (`hooks/use-source-reads.ts`). Counts are worded in assets,
   never in "objects" (`source-labels.ts`).
 - **The header's total is the tenant's real count**, `listSupportingAssets` with no source, never
   the sum of the tiles' counters.
-- **The Defender tile's chip is the connector's state**, read from `connectors.listConnectors`
+- **The Defender and OpenAEV tiles' chip is the connector's state**, read from `connectors.listConnectors`
   (`useConnectorCard`) and drawn by the Integrations page's own `ConnectorStateChip`, hint
   included. Its progress line is `activeRun.processedTotal / expectedTotal` (`runProgressPercent`),
   drawn only when `expectedTotal` is known: otherwise the Syncing chip stands alone.
@@ -285,6 +287,13 @@ comes first (`AssetSourceTiles`): it is the one source that needs no connector a
 - **Sync now** is withheld until a service account is bound and while a run is in flight
   (`canSyncConnector`): the queue hands back the run already going, so a second click would only
   confuse.
+- **The OpenAEV tile** (`OpenaevAssetsTile`) has the Defender tile's shape and counts the assets of
+  source `openaev`, the ones its findings hang on. Configure opens `OpenaevSourceDrawer`, another thin
+  wrapper of `ScheduledSourceDrawer`, whose *unavailable* state shows
+  `CONNECTORS__OPENAEV__<tenantId>__URL=` and `__TOKEN=` (`openaevEnvBlock`) and the OpenAEV section of
+  the documentation (`OPENAEV_DOCUMENTATION_URL`). A connection the deployment provides is bound at
+  boot to the "OpenAEV (deployment)" account (`back/src/features/deployment-integrations/`), so the
+  tile usually opens on a bound connector. The Defenses step opens the same drawer (section 12).
 - **Navigation** is the generic one of section 10: Assets' Back leads to Company and its Next to
   Threats. The step does not gate on its own status: leaving it undone is allowed, and the
   overview keeps showing it as to do.
@@ -482,7 +491,7 @@ shown.
 | Revenue band rule | `module/src/modules/financial-profiles/service.ts` (`saveFinancialProfile`) |
 | Source tiles and their section | `front/src/features/onboarding/components/{source-tile,asset-source-tiles,threat-source-tiles,see-all-link}.tsx`, the reads in `hooks/use-source-reads.ts`, the wording in `source-labels.ts` |
 | Declared estate tile and drawer | `DeclaredEstateTile` and `AssetSourceTiles` (the order) in `front/src/features/onboarding/components/asset-source-tiles.tsx`, `declared-estate-source-drawer.tsx`, over `front/src/features/declared-estate/{declared-estate-questionnaire.tsx,use-declared-estate-form.ts}`, `useDeclaredEstateKindCount` in `hooks/use-source-reads.ts` |
-| Defender drawer | `front/src/features/onboarding/components/defender-source-drawer.tsx`, a thin wrapper of `scheduled-source-drawer.tsx`, with its modes and the environment block in `onboarding-utils.ts` |
+| Defender and OpenAEV drawers | `front/src/features/onboarding/components/{defender-source-drawer,openaev-source-drawer}.tsx`, thin wrappers of `scheduled-source-drawer.tsx`, with their modes and environment blocks in `onboarding-utils.ts` |
 | Defenses tiles, drawers and logic | `front/src/features/onboarding/components/{defense-source-tiles,drata-source-drawer,self-assessment-drawer}.tsx`, `defenses-utils.ts`, `useControlCapabilities` in `hooks/use-source-reads.ts` |
 | Protect templates, graph and logic | `front/src/features/onboarding/components/{protect-templates,protect-assets-graph}.tsx`, `protect-utils.ts` (templates, "Added" by key, the merge of the graphs and the filters), `protect-labels.ts` (translated names) |
 | Scenarios step, cards and logic | `front/src/features/onboarding/components/{scenarios-step,scenario-cards}.tsx`, `scenarios-utils.ts` (suggestions, outcome keys, readiness link), `scenarios-labels.ts` (translated names), `useCompatibleCategoryIds` in `hooks/use-source-reads.ts` |
@@ -503,8 +512,8 @@ barrel: the barrel exports the pages, which import the layout, and the cycle bre
 
 ## 12. The Defenses step
 
-The step lists its sources as two tiles under "Defense sources" (`SourcesSection`, two columns):
-**Drata** and **Assess yourself**. Like the other steps they add up and lead to the same status rule
+The step lists its sources as three tiles under "Defense sources" (`SourcesSection`, three columns):
+**Drata**, **OpenAEV** and **Assess yourself**. Like the other steps they add up and lead to the same status rule
 (`started` once a control is assessed, `done` when all are, section 4). The header's total is the catalogue's real count,
 "N of 51 capabilities assessed", from `controlCapabilities.getControlCapabilities` (the 51 is
 `capabilities.length`, never written in the code, and "assessed" is any assessment row, a declared
@@ -522,6 +531,11 @@ level 0 included).
   Drata section of the configuration documentation (`DRATA_DOCUMENTATION_URL`). *Configure* renders
   the Integrations drawer's form (`useConfigureIntegration`) and Sync now, with the same
   `canSyncConnector` rule.
+- **The OpenAEV tile** (`OpenaevDefensesTile`) is the connector the Assets step shows (section 6),
+  listed here because the capability derivation reads its per-technique test results and its
+  vulnerability scans: once it syncs, the capabilities they bear on are assessed. It says so, "Assesses
+  the controls its simulations test.", and carries no count, for Drata's reason. Configure opens the
+  same `OpenaevSourceDrawer`.
 - **The Assess yourself tile** counts the capabilities assessed by hand (`countAssessedByHand`: an
   assessment with at least one axis in manual mode, so a capability both axes of which a connector or a
   published framework derives is not counted) and shows an "Active" chip once there is one. Assess opens

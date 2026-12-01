@@ -22,12 +22,23 @@ import {
   useSortable,
 } from '@dnd-kit/sortable'
 import type { Transform } from '@dnd-kit/utilities';
+import { flexRender } from '@tanstack/react-table'
+import type { RowData, SortDirection, StringOrTemplateHeader, TableState } from '@tanstack/react-table';
 import {
-  flexRender,
   getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
-import type { Cell, Column, ColumnDef, Header, Row, SortDirection, StringOrTemplateHeader, Table as TableType, TableOptions, TableState } from '@tanstack/react-table';
+  useLegacyTable,
+} from '@tanstack/react-table/legacy'
+import type {
+  LegacyCell as Cell,
+  LegacyColumn as Column,
+  LegacyColumnDef as ColumnDef,
+  LegacyFeatures,
+  LegacyHeader as Header,
+  LegacyReactTable as ReactTableType,
+  LegacyRow as Row,
+  LegacyTable as TableType,
+  LegacyTableOptions as TableOptions,
+} from '@tanstack/react-table/legacy';
 import {
   createContext,
   useCallback,
@@ -72,15 +83,15 @@ import {
 } from './table'
 import { Checkbox } from './checkbox'
 
-type ColumnDefWithOptionsHeader<TData, TValue> = ColumnDef<TData, TValue> & {
-  optionsHeader?: StringOrTemplateHeader<TData, TValue>,
+type ColumnDefWithOptionsHeader<TData extends RowData, TValue = unknown> = ColumnDef<TData, TValue> & {
+  optionsHeader?: StringOrTemplateHeader<LegacyFeatures, TData, TValue>,
 }
 
-interface DataTableProps<TData extends { id: string }, TValue> {
+interface DataTableProps<TData extends RowData & { id: string }, TValue> {
   columns: Array<ColumnDefWithOptionsHeader<TData, TValue>>,
   data: Array<TData>,
   toolbar?: ReactNode,
-  tableState?: Partial<TableState>,
+  tableState?: Partial<TableState<LegacyFeatures>>,
   tableOptions?: Partial<TableOptions<TData>>,
   onClickRow?: (row: Row<TData>) => void,
   isLoading?: boolean,
@@ -117,15 +128,15 @@ const defaultI18nKey: DatatableI18nKey = {
   'Reset table': 'Reset table',
 }
 
-interface TableContextProps<TData> {
-  table: TableType<TData>,
+interface TableContextProps<TData extends RowData> {
+  table: ReactTableType<TData>,
   t_i18n: (key: string) => string,
   onResetTable?: () => void,
   selectionHandlers?: DataTableSelectionHandlers<TData>,
 }
 
 const TableContext = createContext<TableContextProps<any>>({
-  table: {} as TableType<any>,
+  table: {} as ReactTableType<any>,
   t_i18n: (key) => key,
   onResetTable: () => {},
   selectionHandlers: undefined,
@@ -230,7 +241,7 @@ const SortIcon = ({ sortState }: { sortState: SortDirection | false }) => {
   return iconMapping[sortState] || iconMapping.default
 }
 
-const DataTableOptionsHeader = <TData, TValue>({
+const DataTableOptionsHeader = <TData extends RowData, TValue>({
   column,
   menuItems,
   className,
@@ -284,7 +295,7 @@ const DataTableOptionsHeader = <TData, TValue>({
     </div>
   )
 }
-const DraggableTableHeader = <TData, TValue>({
+const DraggableTableHeader = <TData extends RowData, TValue>({
   header,
   sticky,
 }: {
@@ -381,7 +392,7 @@ const DraggableTableHeader = <TData, TValue>({
 }
 
 // eslint-disable-next-line @stylistic/comma-dangle -- a generic arrow function in TSX needs this comma
-const DragAlongCell = <TData,>({
+const DragAlongCell = <TData extends RowData,>({
   cell,
 }: {
   cell: Cell<TData, unknown>,
@@ -449,7 +460,7 @@ const DataTableHeadBarOptions = () => {
 }
 
 // eslint-disable-next-line @stylistic/comma-dangle -- a generic arrow function in TSX needs this comma
-const LoadingRows = <TData,>({ table }: { table: TableType<TData> }) => (
+const LoadingRows = <TData extends RowData,>({ table }: { table: TableType<TData> }) => (
   <>
     {Array(30)
       .fill({})
@@ -463,7 +474,7 @@ const LoadingRows = <TData,>({ table }: { table: TableType<TData> }) => (
 )
 
 // eslint-disable-next-line @stylistic/comma-dangle -- a generic arrow function in TSX needs this comma
-const LoadingRow = <TData,>({ table }: { table: TableType<TData> }) => (
+const LoadingRow = <TData extends RowData,>({ table }: { table: TableType<TData> }) => (
   <>
     {table.getHeaderGroups().map((headerGroup) => (
       <TableRow
@@ -485,7 +496,7 @@ export interface SelectionState {
   excludedIds: Set<string>,
 }
 
-export interface DataTableSelectionHandlers<TData> {
+export interface DataTableSelectionHandlers<TData extends RowData> {
   isRowSelected: (row: Row<TData>) => boolean,
   toggleRow: (row: Row<TData>) => void,
   toggleSelectAll: () => void,
@@ -495,7 +506,7 @@ export interface DataTableSelectionHandlers<TData> {
   isSomeSelected: (table: TableType<TData>) => boolean,
 }
 
-export function useRowSelection<TData>(selection: SelectionState, setSelection: Dispatch<SetStateAction<SelectionState>>): DataTableSelectionHandlers<TData> {
+export function useRowSelection<TData extends RowData>(selection: SelectionState, setSelection: Dispatch<SetStateAction<SelectionState>>): DataTableSelectionHandlers<TData> {
 
   const isRowSelected = useCallback(
     (row: Row<TData>): boolean => {
@@ -647,13 +658,13 @@ const DefaultSelectionHeader =
     </div>);
   }
 
-export function createDefaultSelectionColumn<TData>(
+export function createDefaultSelectionColumn<TData extends RowData>(
 ): ColumnDefWithOptionsHeader<TData, unknown> {
   return {
     id: 'select',
     size: 40,
     header: ({ table }) => {
-      const { selectionHandlers } = useContext(TableContext);
+      const { selectionHandlers } = useContext(TableContext) as TableContextProps<TData>;
       if (! selectionHandlers) {
         return null;
       }
@@ -673,7 +684,7 @@ export function createDefaultSelectionColumn<TData>(
       )
     },
     cell: ({ row }) => {
-      const { selectionHandlers } = useContext(TableContext);
+      const { selectionHandlers } = useContext(TableContext) as TableContextProps<TData>;
       if (!selectionHandlers) {
         return null;
       }
@@ -693,7 +704,7 @@ export function createDefaultSelectionColumn<TData>(
   };
 }
 
-export interface DataTableSelectionConfig<TData> {
+export interface DataTableSelectionConfig<TData extends RowData> {
   createSelectionColumn?: boolean,
   totalSelectableCount?: number,
   selectionState?: {
@@ -719,7 +730,7 @@ export interface DataTableSelectionConfig<TData> {
   },
 }
 
-function GenericDataTable<TData extends { id: string }, TValue>(
+function GenericDataTable<TData extends RowData & { id: string }, TValue>(
   {
     columns,
     data,
@@ -736,17 +747,17 @@ function GenericDataTable<TData extends { id: string }, TValue>(
   ref?: any,
 ) {
   if (selectionOptions && selectionOptions?.createSelectionColumn !== false) {
-    columns.unshift(createDefaultSelectionColumn());
+    columns.unshift(createDefaultSelectionColumn<TData>() as ColumnDefWithOptionsHeader<TData, TValue>);
     if (!tableState) {
       tableState = {};
     }
     if (!tableState.columnPinning) {
-      tableState.columnPinning = {};
+      tableState.columnPinning = { start: [], end: [] };
     }
-    const left = tableState.columnPinning.left ?? [];
-    tableState.columnPinning.left = [
+    const start = tableState.columnPinning.start ?? [];
+    tableState.columnPinning.start = [
       'select',
-      ...left.filter((c) => c !== 'select'),
+      ...start.filter((c) => c !== 'select'),
     ];
   }
 
@@ -758,9 +769,11 @@ function GenericDataTable<TData extends { id: string }, TValue>(
     const mergeI18n: { [index: string]: string } = { ...defaultI18nKey, ...i18nKey }
     return mergeI18n[key] || key
   }
-  const table = useReactTable({
+  // useLegacyTable reads the get*RowModel options once, on the first render: a row model option switched
+  // on after mount is ignored.
+  const table = useLegacyTable({
     data,
-    columns,
+    columns: columns as Array<ColumnDef<TData, unknown>>,
     columnResizeMode: 'onChange',
     getCoreRowModel: getCoreRowModel(),
     onColumnOrderChange: setColumnOrder,
@@ -814,7 +827,7 @@ function GenericDataTable<TData extends { id: string }, TValue>(
     actions={selectionOptions?.selectionHeader?.actions}
     selectionState={selectionState} />;
   return (
-    <TableContext.Provider value={{ table, t_i18n, onResetTable, selectionHandlers: selectionHandlers }}>
+    <TableContext.Provider value={{ table, t_i18n, onResetTable, selectionHandlers: selectionHandlers } as TableContextProps<any>}>
       {toolbar ? <>{toolbar}</> : <DefaultToolbar />}
       <DndContext
         id={id}

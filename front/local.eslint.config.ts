@@ -147,8 +147,26 @@ export default defineConfig([
       'react-hooks/exhaustive-deps': 'off',
       'react-hooks/rules-of-hooks': 'off',
       'react-hooks/incompatible-library': 'off',
+      /** Upstream fills `columns` and `tableState` in place before handing them to the table hook */
+      'react-hooks/immutability': 'off',
       /** Fights the indent autofix on a nested JSX ternary */
       'react/jsx-indent': 'off',
+    },
+  },
+  {
+    // The vendored DataTable runs on TanStack Table's v8-compatible entry, deprecated in v9: whoever touches it
+    // names its types and row models, so the rule stays off for these files until the table moves to the design system.
+    files: [
+      'src/components/legacy-ui/**/*.{ts,tsx}',
+      'src/components/ui/data-page-layout.tsx',
+      'src/features/asset-dependencies/components/support-to-primary-links-card.tsx',
+      'src/features/asset-dependencies/components/support-to-support-links-card.tsx',
+      'src/features/supporting-assets/components/supporting-asset-ttps.test.tsx',
+      'src/utils/table-sorting-utils.ts',
+      'src/utils/table-sorting-utils.test.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-deprecated': 'off',
     },
   },
   {
