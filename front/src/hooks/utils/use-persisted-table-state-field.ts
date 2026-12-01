@@ -1,5 +1,5 @@
 import { eq, useLiveQuery } from '@tanstack/react-db';
-import type { Updater } from '@tanstack/table-core';
+import type { Updater } from '@tanstack/react-table';
 import type { LocalTableState } from '../../stores';
 import { localTableStateCollection } from '../../stores';
 

@@ -1,4 +1,4 @@
-import type { ColumnOrderState, OnChangeFn } from '@tanstack/table-core';
+import type { ColumnOrderState, OnChangeFn } from '@tanstack/react-table';
 import { localTableStateCollection } from '../../stores';
 import { usePersistedTableStateField } from './use-persisted-table-state-field';
 
