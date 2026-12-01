@@ -10,7 +10,9 @@ export const usageTelemetryCounters = pgTable('usage_telemetry_counters', {
   series: text('series').notNull(),
   /** A UTC day, `YYYY-MM-DD`. */
   day: date('day', { mode: 'string' }).notNull(),
+  /** What a labelled series counts by (a page, say), the empty string for a series without one. */
+  label: text('label').notNull().default(''),
   value: integer('value').notNull(),
 }, (t) => [
-  primaryKey({ name: 'usage_telemetry_counters_pk', columns: [t.series, t.day] }),
+  primaryKey({ name: 'usage_telemetry_counters_pk', columns: [t.series, t.day, t.label] }),
 ]);

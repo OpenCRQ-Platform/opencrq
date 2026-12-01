@@ -1,5 +1,5 @@
 {
-  "id": "03a6fbb1-f737-45b4-939a-3e34f5141723",
+  "id": "cb3aa4f4-2ec6-4cb1-b70e-bb96610be3fb",
   "prevId": "560e8a3a-e58c-4202-a6af-f3795ae23156",
   "version": "7",
   "dialect": "postgresql",
@@ -14506,6 +14506,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "value": {
           "name": "value",
           "type": "integer",
@@ -14520,7 +14527,8 @@
           "name": "usage_telemetry_counters_pk",
           "columns": [
             "series",
-            "day"
+            "day",
+            "label"
           ]
         }
       },

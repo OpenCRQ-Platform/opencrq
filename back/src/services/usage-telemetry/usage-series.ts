@@ -4,6 +4,8 @@ export interface DayValue {
   /** A UTC day, `YYYY-MM-DD`. */
   day: string,
   value: number,
+  /** The value of the series' label (a page, say), absent on a series without one. */
+  label?: string,
 }
 
 interface DailySeriesBase {

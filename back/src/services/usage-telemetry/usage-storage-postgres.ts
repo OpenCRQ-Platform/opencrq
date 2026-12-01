@@ -17,18 +17,18 @@ const utcToday = sql`(now() at time zone 'utc')::date`;
 const isOutcome = (value: string | undefined): value is ExportOutcome => value === 'sent' || value === 'unreachable' || value === 'failed';
 
 export const createPostgresUsageStorage = (db: DrizzleDB): UsageTelemetryStorage => ({
-  increment: async (series) => {
+  increment: async (series, { label = '', by = 1 } = {}) => {
     await db.insert(counters)
-      .values({ series, day: utcToday, value: 1 })
-      .onConflictDoUpdate({ target: [counters.series, counters.day], set: { value: sql`${counters.value} + 1` } });
+      .values({ series, day: utcToday, label, value: by })
+      .onConflictDoUpdate({ target: [counters.series, counters.day, counters.label], set: { value: sql`${counters.value} + ${by}::integer` } });
   },
 
   readDays: async (series, days) => {
-    const rows = await db.select({ day: counters.day, value: counters.value })
+    const rows = await db.select({ day: counters.day, label: counters.label, value: counters.value })
       .from(counters)
       .where(and(eq(counters.series, series), sql`${counters.day} > ${utcToday} - ${days}::integer`))
-      .orderBy(asc(counters.day));
-    return rows;
+      .orderBy(asc(counters.day), asc(counters.label));
+    return rows.map(({ day, label, value }) => (label === '' ? { day, value } : { day, value, label }));
   },
 
   deleteDaysBeyond: async (days) => {
