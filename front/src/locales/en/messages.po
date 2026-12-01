@@ -8651,8 +8651,8 @@ msgstr "No XTM One account yet: XTM One will invite them"
 msgid "No year found"
 msgstr "No year found"
 
-msgid "Nobody has access to this OpenCRQ yet"
-msgstr "Nobody has access to this OpenCRQ yet"
+msgid "Nobody has access to OpenCRQ yet"
+msgstr "Nobody has access to OpenCRQ yet"
 
 msgid "Non-human identity"
 msgstr "Non-human identity"

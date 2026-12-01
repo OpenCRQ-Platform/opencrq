@@ -27,7 +27,7 @@ const Step: FunctionComponent<{ number: number, children: ReactNode }> = ({ numb
 /** A platform nobody belongs to yet opens to XTM One's platform administrator only, so the person setting it up is told which account to sign in with. */
 export const NobodyHasAccessYet: FunctionComponent<NobodyHasAccessYetProps> = ({ user, action }) => (
   <AuthNotice
-    title={t`Nobody has access to this OpenCRQ yet`}
+    title={t`Nobody has access to OpenCRQ yet`}
     description={t`A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else.`}
     action={action}
   >
