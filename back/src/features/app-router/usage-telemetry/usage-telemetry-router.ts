@@ -32,7 +32,6 @@ export const usageTelemetryRouter = (
   telemetry: AppRouterTelemetry = {},
 ) => router({
   getStatus: procedure
-    .meta({ reads: [] })
     .output(StatusSchema)
     .query(async (): Promise<UsageTelemetryStatus> => await telemetry.readUsageTelemetryStatus?.() ?? NOT_SENT_YET),
   recordPageOpens: procedure
