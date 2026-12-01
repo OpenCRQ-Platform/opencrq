@@ -15,6 +15,7 @@ import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
 import { createChildExitHandling } from './utils/child-exit';
+import { runWithDeadline } from './utils/run-with-deadline';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
 import { createLogger } from './utils/logger';
 import { onRemoteEntitlementGranted, sendRemoteEntitlement } from './features/edition/entitlement-ipc';
@@ -70,26 +71,25 @@ const checkFinalCleanup = async () => {
   if (stopping && allChildrenFinished) {
     logTrace('All children exited. Final cleanup...');
 
-    const signal = AbortSignal.timeout(30_000);
-    signal.addEventListener('abort', () => {
-      logError('Force process exit');
-      process.exit();
-    });
-
     if (childrenSigkillTimeout) {
       clearTimeout(childrenSigkillTimeout);
     }
-    if (metricsServer) {
-      // A scraper's idle keep-alive otherwise holds `close()` until the 30 s force-exit above,
-      // and `stopTelemetry` never runs.
-      metricsServer.server.closeAllConnections();
-      await new Promise<void>((resolve) => metricsServer?.server.close(() => resolve()));
-    }
-    try {
-      await stopTelemetry(signal);
-    } catch (e) {
-      logFromError(e, 'Error during final telemetry stop');
-    }
+    await runWithDeadline(async (signal) => {
+      if (metricsServer) {
+        // A scraper's idle keep-alive otherwise holds `close()` until the 30 s force-exit,
+        // and `stopTelemetry` never runs.
+        metricsServer.server.closeAllConnections();
+        await new Promise<void>((resolve) => metricsServer?.server.close(() => resolve()));
+      }
+      try {
+        await stopTelemetry(signal);
+      } catch (e) {
+        logFromError(e, 'Error during final telemetry stop');
+      }
+    }, 30_000, () => {
+      logError('Force process exit');
+      process.exit();
+    });
   }
 };
 
