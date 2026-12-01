@@ -12,7 +12,7 @@ import { observeQueryProcedure } from './features/events/query-dependency-index'
 import { authenticateXtmOneJwt, looksLikeJwt, XTM_ONE_SESSION_ID } from './features/xtm-one/xtm-one-auth';
 import { isAdminToken } from './features/xtm-peer-tokens/peer-tokens-routes';
 import { MAX_RESPONSE_ITEMS_DEFAULT } from './config-schema';
-import { instrumentTrpcCall } from './utils/trpc-telemetry';
+import { instrumentTrpcCall, instrumentTrpcContext } from './utils/trpc-telemetry';
 
 // Re-exported from the shared auth surface so plain HTTP routes (e.g. the threat upload
 // route) can reject the synthetic XTM One JWT session without importing the xtm-one feature.
@@ -159,8 +159,8 @@ export const resolveRequestAuth = (db: DrizzleDB) => async (req: FastifyRequest,
 
 export const createContext = (db: DrizzleDB) => {
   const resolveAuth = resolveRequestAuth(db);
-  return async ({ req, res }: CreateFastifyContextOptions) => {
-    await resolveAuth(req, res);
+  return async ({ req, res, info }: CreateFastifyContextOptions) => {
+    await instrumentTrpcContext(info.calls.map(({ path }) => path), () => resolveAuth(req, res));
     const tenantIdHeader = req.headers['x-tenant-id'];
     const tenantId = Array.isArray(tenantIdHeader) ? tenantIdHeader[0] : tenantIdHeader;
     return { req, res, user: req.authUser, session: req.authSession, serviceAccount: req.authServiceAccount, tenantId };
