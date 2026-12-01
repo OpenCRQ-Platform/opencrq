@@ -96,14 +96,14 @@ Only the browser sees which page is open, so it counts the pages and sends them 
 
 ## Status in the settings
 
-The usage telemetry card of **Settings > Parameters** shows whether the telemetry is on and when it last reached the collector, and no figure it counts. It reads one of five states:
+The usage telemetry card of **Settings > Parameters** shows whether the telemetry is on and when it last reached the collector, and no figure it counts. It reads one of six states:
 
 | State | Meaning |
 |:------|:--------|
 | Disabled | The configuration turns the telemetry off (`TELEMETRY__USAGE__ENABLED=false`). This follows the configuration as soon as the platform restarts, whatever the sender last wrote. |
 | Not sent yet | The sender has made no attempt yet. |
 | Late | The last attempt is older than the export interval plus 15 minutes: no process that runs jobs is sending. |
-| Enabled | The last attempt reached the collector. |
+| Enabled | The last attempt reached the collector. A series that could not be read is left out of the export and logged by the worker, so this state does not guarantee that every series was in it. |
 | Collector unreachable | The last attempt could not reach the collector. The next one is made an export interval later. |
 | Export failed | The last export failed inside OpenCRQ before it could be delivered, not because of the collector. The next attempt is made an export interval later, and the worker logs hold the error. |
 
