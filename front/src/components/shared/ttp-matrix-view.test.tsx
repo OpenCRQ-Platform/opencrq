@@ -42,8 +42,9 @@ afterEach(() => {
   cleanup();
 });
 
-const renderMatrix = (tacticIds?: ReadonlyArray<string>): void => {
-  renderWithTrpc(<TtpMatrixView highlightedTechniques={[]} tacticIds={tacticIds} />, {
+const renderMatrix = (tacticIds?: ReadonlyArray<string>, highlightedIds: ReadonlyArray<string> = []): void => {
+  const highlighted = highlightedIds.map((id) => ({ id, color: 'blue' as const }));
+  renderWithTrpc(<TtpMatrixView highlightedTechniques={highlighted} tacticIds={tacticIds} filterHighlightedOnly={highlightedIds.length > 0} />, {
     answers: { 'mitreAttack.getMatrix': MATRIX },
   });
 };
@@ -66,5 +67,14 @@ describe('TtpMatrixView', () => {
     expect(screen.queryByText('Initial Access')).toBeNull();
     expect(screen.queryByText('Execution')).toBeNull();
     expect(screen.queryByText('Valid Accounts')).toBeNull();
+  });
+
+  it('should drop the tactic columns left empty by the highlighted-only filter', async () => {
+    renderMatrix(undefined, ['t1110']);
+
+    expect(await screen.findByText('Credential Access')).toBeTruthy();
+    expect(screen.getByText('Brute Force')).toBeTruthy();
+    expect(screen.queryByText('Initial Access')).toBeNull();
+    expect(screen.queryByText('Execution')).toBeNull();
   });
 });

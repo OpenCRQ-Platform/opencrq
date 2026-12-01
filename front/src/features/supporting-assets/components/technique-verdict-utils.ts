@@ -15,7 +15,7 @@ export interface TechniqueReadings {
 /** Worst first: the order the list sorts on and the legend reads in. */
 export const VERDICT_ORDER: ReadonlyArray<TechniqueVerdict> = ['exposed', 'open_untested', 'not_held', 'held', 'not_assessed', 'out_of_category'];
 
-export const TILE_VERDICTS = ['exposed', 'open_untested', 'not_held', 'out_of_category'] as const satisfies ReadonlyArray<TechniqueVerdict>;
+export const TILE_VERDICTS = ['exposed', 'open_untested', 'not_held', 'held', 'not_assessed'] as const satisfies ReadonlyArray<TechniqueVerdict>;
 
 export type TileVerdict = (typeof TILE_VERDICTS)[number];
 

@@ -202,13 +202,15 @@ describe('SupportingAssetTtps', () => {
   describe('the tiles', () => {
     const tile = (name: RegExp) => screen.getByRole('button', { name });
 
-    it('should count each verdict, the out-of-category technique in its own tile only', async () => {
+    it('should count every verdict but out of category, which has no tile', async () => {
       await renderTab({ techniques: [scored('t1190', 'T1190', 82), scored('t1078', 'T1078', 40)], findings: [] }, TESTS);
 
       expect(tile(/^Exposed/).textContent).toContain('1');
       expect(tile(/^Not held/).textContent).toContain('1');
       expect(tile(/^Open, untested/).textContent).toContain('1');
-      expect(tile(/^Out of category/).textContent).toContain('1');
+      expect(tile(/^Held/).textContent).toContain('0');
+      expect(tile(/^Not assessed/).textContent).toContain('0');
+      expect(screen.queryByRole('button', { name: /^Out of category/ })).toBeNull();
     });
 
     it('should filter the matrix and the list to a verdict, and clear it on a second click', async () => {

@@ -3471,6 +3471,9 @@ msgstr "Les données de porteur et de paiement qu'un attaquant peut utiliser pou
 msgid "Cards view"
 msgstr "Vue cartes"
 
+msgid "carried by the category, no finding and no test here"
+msgstr "portées par la catégorie, sans finding ni test ici"
+
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Insensible à la casse. Un motif avec jokers doit correspondre au nom entier."
 
@@ -8575,9 +8578,6 @@ msgstr "les techniques d'un mode opératoire"
 msgid "No technique resolved for this CVE"
 msgstr "Aucune technique résolue pour cette CVE"
 
-msgid "No techniques"
-msgstr "Aucune technique"
-
 msgid "No techniques found"
 msgstr "Aucune technique trouvée"
 
@@ -12571,6 +12571,9 @@ msgstr "Techniques testées ({testedCount})"
 msgid "Tested within 12 months"
 msgstr "Testé au cours des 12 derniers mois"
 
+msgid "tested, every prevention or every detection test held"
+msgstr "testées, tous les tests de prévention ou tous les tests de détection tenus"
+
 msgid "tested, neither prevented nor detected"
 msgstr "testées, ni bloquées ni détectées"
 
@@ -14881,9 +14884,6 @@ msgstr "Avec un résultat OpenAEV"
 
 msgid "With no published vector the factor is the exposure weight alone. And that weight is a setting: changing it rescores the whole estate, not this finding."
 msgstr "Sans vecteur publié, le facteur vaut le poids d'exposition seul. Et ce poids est un réglage : le changer rescore tout le parc, pas seulement ce finding."
-
-msgid "with OpenAEV results, not carried by this asset's category"
-msgstr "avec des résultats OpenAEV, hors de la catégorie de l'actif"
 
 msgid "With the detection accumulator off"
 msgstr "Avec l'accumulateur de détection désactivé"

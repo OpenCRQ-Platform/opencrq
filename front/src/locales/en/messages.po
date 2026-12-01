@@ -3471,6 +3471,9 @@ msgstr "Cardholder and payment data an attacker can use to carry out fraud: PANs
 msgid "Cards view"
 msgstr "Cards view"
 
+msgid "carried by the category, no finding and no test here"
+msgstr "carried by the category, no finding and no test here"
+
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Case-insensitive. A wildcard pattern matches the whole name."
 
@@ -8575,9 +8578,6 @@ msgstr "no technique of an intrusion set"
 msgid "No technique resolved for this CVE"
 msgstr "No technique resolved for this CVE"
 
-msgid "No techniques"
-msgstr "No techniques"
-
 msgid "No techniques found"
 msgstr "No techniques found"
 
@@ -12571,6 +12571,9 @@ msgstr "Tested techniques ({testedCount})"
 msgid "Tested within 12 months"
 msgstr "Tested within 12 months"
 
+msgid "tested, every prevention or every detection test held"
+msgstr "tested, every prevention or every detection test held"
+
 msgid "tested, neither prevented nor detected"
 msgstr "tested, neither prevented nor detected"
 
@@ -14881,9 +14884,6 @@ msgstr "With an OpenAEV result"
 
 msgid "With no published vector the factor is the exposure weight alone. And that weight is a setting: changing it rescores the whole estate, not this finding."
 msgstr "With no published vector the factor is the exposure weight alone. And that weight is a setting: changing it rescores the whole estate, not this finding."
-
-msgid "with OpenAEV results, not carried by this asset's category"
-msgstr "with OpenAEV results, not carried by this asset's category"
 
 msgid "With the detection accumulator off"
 msgstr "With the detection accumulator off"

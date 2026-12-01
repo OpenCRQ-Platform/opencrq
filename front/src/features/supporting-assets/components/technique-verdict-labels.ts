@@ -24,7 +24,8 @@ export const tileSubtitle = (verdict: TileVerdict): string => {
     case 'exposed': return t`opened by a vulnerability, neither prevented nor detected`;
     case 'open_untested': return t`opened by a vulnerability, never tested here`;
     case 'not_held': return t`tested, neither prevented nor detected`;
-    case 'out_of_category': return t`with OpenAEV results, not carried by this asset's category`;
+    case 'held': return t`tested, every prevention or every detection test held`;
+    case 'not_assessed': return t`carried by the category, no finding and no test here`;
   }
 };
 

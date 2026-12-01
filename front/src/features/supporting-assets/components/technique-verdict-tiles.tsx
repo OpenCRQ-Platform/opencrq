@@ -39,7 +39,7 @@ interface TechniqueVerdictTilesProps {
 }
 
 export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps> = ({ counts, active, onToggle }) => (
-  <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-3">
+  <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-3">
     {TILE_VERDICTS.map((verdict) => {
       const family = verdictFamily(verdict);
       const isActive = active === verdict;
