@@ -2802,6 +2802,9 @@ msgstr "Évaluation renommée avec succès."
 msgid "Assessment reopened successfully."
 msgstr "Évaluation rouverte avec succès."
 
+msgid "Assessment unavailable"
+msgstr "Évaluation indisponible"
+
 msgid "Assessment updated successfully."
 msgstr "Évaluation mise à jour avec succès."
 
@@ -3361,6 +3364,9 @@ msgstr "Dérogation métier"
 msgid "Business function"
 msgstr "Fonction métier"
 
+msgid "Business resource unavailable"
+msgstr "Ressource métier indisponible"
+
 msgid "Business resources"
 msgstr "Ressources métier"
 
@@ -3886,6 +3892,9 @@ msgstr "État confirmé par le connecteur (non exposé)."
 
 msgid "Connector state reset."
 msgstr "État du connecteur réinitialisé."
+
+msgid "Connector unavailable"
+msgstr "Connecteur indisponible"
 
 msgid "Connects devices inside a network"
 msgstr "Relie les équipements au sein d’un réseau"
@@ -4455,6 +4464,9 @@ msgstr "Valeur quotidienne des paiements électroniques sortants"
 
 msgid "Dark"
 msgstr "Sombre"
+
+msgid "Dashboard unavailable"
+msgstr "Tableau de bord indisponible"
 
 msgid "Dashboards"
 msgstr "Tableaux de bord"
@@ -6774,6 +6786,9 @@ msgstr "Type de tâche"
 msgid "Job title"
 msgstr "Titre du poste"
 
+msgid "Job unavailable"
+msgstr "Tâche indisponible"
+
 msgid "Jobs"
 msgstr "Tâches"
 
@@ -7146,6 +7161,9 @@ msgstr "Informations sur l'inducteur de pertes"
 
 msgid "Loss driver split"
 msgstr "Répartition des inducteurs de pertes"
+
+msgid "Loss driver unavailable"
+msgstr "Inducteur de pertes indisponible"
 
 msgid "Loss drivers"
 msgstr "Inducteurs de pertes"
@@ -7582,6 +7600,9 @@ msgstr "Minimum"
 
 msgid "minutes"
 msgstr "minutes"
+
+msgid "Mitigation unavailable"
+msgstr "Mesure d'atténuation indisponible"
 
 msgid "Mitigations"
 msgstr "Mesures d'atténuation"
@@ -10850,6 +10871,9 @@ msgstr "Exécution remise en file pour une nouvelle tentative."
 msgid "Run results"
 msgstr "Résultats de la simulation"
 
+msgid "Run unavailable"
+msgstr "Exécution indisponible"
+
 msgid "Running"
 msgstr "En cours"
 
@@ -11192,14 +11216,32 @@ msgstr "Voir toutes les issues d'attaque"
 msgid "See all budget reviews"
 msgstr "Voir tous les bilans budgétaires"
 
+msgid "See all business resources"
+msgstr "Voir toutes les ressources métier"
+
 msgid "See all controls"
 msgstr "Voir tous les contrôles"
+
+msgid "See all dashboards"
+msgstr "Voir tous les tableaux de bord"
 
 msgid "See all findings"
 msgstr "Voir tous les findings"
 
 msgid "See all in Risk treatment"
 msgstr "Voir tous dans Traitement du risque"
+
+msgid "See all integrations"
+msgstr "Voir toutes les intégrations"
+
+msgid "See all jobs"
+msgstr "Voir toutes les tâches"
+
+msgid "See all loss drivers"
+msgstr "Voir tous les inducteurs de pertes"
+
+msgid "See all mitigations"
+msgstr "Voir toutes les mesures d'atténuation"
 
 msgid "See all primary assets"
 msgstr "Voir tous les actifs primaires"
@@ -11210,8 +11252,17 @@ msgstr "Voir tous les scénarios de risque"
 msgid "See all risk scopes"
 msgstr "Voir tous les périmètres de risque"
 
+msgid "See all runs"
+msgstr "Voir toutes les exécutions"
+
 msgid "See all scenarios"
 msgstr "Voir tous les scénarios"
+
+msgid "See all service accounts"
+msgstr "Voir tous les comptes de service"
+
+msgid "See all tactics"
+msgstr "Voir toutes les tactiques"
 
 msgid "See all techniques"
 msgstr "Voir toutes les techniques"
@@ -11224,6 +11275,9 @@ msgstr "Voir tous les plans de traitement"
 
 msgid "See all unique findings"
 msgstr "Voir tous les findings uniques"
+
+msgid "See all users"
+msgstr "Voir tous les utilisateurs"
 
 msgid "See assessments"
 msgstr "Voir les évaluations"
@@ -11442,11 +11496,11 @@ msgstr "Groupes du compte de service"
 msgid "Service account name"
 msgstr "Nom du compte de service"
 
-msgid "Service account not found"
-msgstr "Compte de service introuvable"
-
 msgid "Service account roles"
 msgstr "Rôles du compte de service"
+
+msgid "Service account unavailable"
+msgstr "Compte de service indisponible"
 
 msgid "Service account updated successfully."
 msgstr "Compte de service mis à jour avec succès."
@@ -12188,6 +12242,9 @@ msgstr "Tablette"
 
 msgid "Tablet running iOS or Android"
 msgstr "Tablette sous iOS ou Android"
+
+msgid "Tactic unavailable"
+msgstr "Tactique indisponible"
 
 msgid "Tactics"
 msgstr "Tactiques"
@@ -13239,6 +13296,9 @@ msgstr "Client léger"
 msgid "This answer changed since you opened it. It now shows the saved version with your changes on top: review it and save again."
 msgstr "Cette réponse a changé depuis que vous l'avez ouverte. Elle affiche maintenant la version enregistrée, avec vos modifications par-dessus : relisez-la et enregistrez à nouveau."
 
+msgid "This assessment has been deleted or is no longer accessible."
+msgstr "Cette évaluation a été supprimée ou n'est plus accessible."
+
 msgid "This assessment is published: its answers can no longer change until it is reopened."
 msgstr "Cette évaluation est publiée : ses réponses ne peuvent plus changer tant qu'elle n'est pas rouverte."
 
@@ -13260,6 +13320,9 @@ msgstr "Cet axe est déjà à son plafond, il n'y a plus rien à relever."
 msgid "This budget review has been deleted or is no longer accessible."
 msgstr "Ce bilan budgétaire a été supprimé ou n'est plus accessible."
 
+msgid "This business resource has been deleted or is no longer accessible."
+msgstr "Cette ressource métier a été supprimée ou n'est plus accessible."
+
 msgid "This buys nothing until the control also declares a strength."
 msgstr "Cela n'apporte rien tant que le contrôle ne déclare pas aussi une robustesse."
 
@@ -13268,6 +13331,9 @@ msgstr "Cela n'apporte rien tant que le contrôle n'a pas aussi une couverture."
 
 msgid "This concerns you"
 msgstr "Cela vous concerne"
+
+msgid "This connector has been deleted or is no longer accessible."
+msgstr "Ce connecteur a été supprimé ou n'est plus accessible."
 
 msgid "This connector has never run."
 msgstr "Ce connecteur n'a jamais été exécuté."
@@ -13295,6 +13361,9 @@ msgstr "Cette CVE a changé depuis le dernier calcul de la valeur des CVE : nouv
 
 msgid "This CVE is already attached to this asset"
 msgstr "Cette CVE est déjà associée à cet actif"
+
+msgid "This dashboard has been deleted or is no longer accessible."
+msgstr "Ce tableau de bord a été supprimé ou n'est plus accessible."
 
 msgid "This dependency was removed in the meantime."
 msgstr "Cette dépendance a été supprimée entre-temps."
@@ -13356,11 +13425,17 @@ msgstr "Cette instance ne peut pas vérifier qu'elle est signée par Filigran. L
 msgid "This is your gap, and the one you can close: a control from the catalogue exists for each of these pairs."
 msgstr "C'est votre lacune, et celle que vous pouvez combler : un contrôle du catalogue existe pour chacune de ces paires."
 
+msgid "This job has been deleted or is no longer accessible."
+msgstr "Cette tâche a été supprimée ou n'est plus accessible."
+
 msgid "This job has never run."
 msgstr "Cette tâche n'a jamais été exécutée."
 
 msgid "This Live Stream no longer exists in OpenCTI"
 msgstr "Ce flux en direct n'existe plus dans OpenCTI"
+
+msgid "This loss driver has been deleted or is no longer accessible."
+msgstr "Cet inducteur de pertes a été supprimé ou n'est plus accessible."
 
 msgid "This map cannot be displayed: its map data could not be loaded."
 msgstr "Cette carte ne peut pas s'afficher : ses données cartographiques n'ont pas pu être chargées."
@@ -13370,6 +13445,9 @@ msgstr "Cette carte ne peut pas s'afficher : votre navigateur ne prend pas en ch
 
 msgid "This mitigation addresses no technique."
 msgstr "Cette mesure ne traite aucune technique."
+
+msgid "This mitigation has been deleted or is no longer accessible."
+msgstr "Cette mesure d'atténuation a été supprimée ou n'est plus accessible."
 
 msgid "This name is already taken"
 msgstr "Ce nom est déjà pris"
@@ -13443,6 +13521,9 @@ msgstr "Ce périmètre de risque ne fait pas partie du tenant {tenantName}. Il a
 msgid "This risk treatment plan has been deleted or is no longer accessible."
 msgstr "Ce plan de traitement du risque a été supprimé ou n'est plus accessible."
 
+msgid "This run has been deleted or is no longer accessible."
+msgstr "Cette exécution a été supprimée ou n'est plus accessible."
+
 msgid "This scenario has never been simulated."
 msgstr "Ce scénario n'a jamais été simulé."
 
@@ -13463,6 +13544,9 @@ msgstr "Ce score est calculé à partir de tous les objets répliqués depuis Op
 
 msgid "This search only finds outcomes this threat does not match."
 msgstr "Cette recherche ne trouve que des issues sans correspondance avec cette menace."
+
+msgid "This service account has been deleted or is no longer accessible."
+msgstr "Ce compte de service a été supprimé ou n'est plus accessible."
 
 msgid "This stream cannot supply the connector"
 msgstr "Ce flux ne peut pas alimenter le connecteur"
@@ -13493,6 +13577,9 @@ msgstr "Ce flux ne rejoue aucun historique"
 
 msgid "This stream's state could not be read."
 msgstr "L'état de ce flux n'a pas pu être lu."
+
+msgid "This tactic has been deleted or is no longer accessible."
+msgstr "Cette tactique a été supprimée ou n'est plus accessible."
 
 msgid "This technique belongs to no tactic."
 msgstr "Cette technique n'appartient à aucune tactique."
@@ -13541,6 +13628,9 @@ msgstr "Cette menace n'existe plus, ou vous ne pouvez pas la voir."
 
 msgid "This threat was not deleted: it is no longer an import, or it was already removed."
 msgstr "Cette menace n'a pas été supprimée : elle ne provient plus d'un import, ou elle l'était déjà."
+
+msgid "This user has been deleted or is no longer accessible."
+msgstr "Cet utilisateur a été supprimé ou n'est plus accessible."
 
 msgid "This vector"
 msgstr "Ce vecteur"
@@ -14137,9 +14227,6 @@ msgstr "Groupes de l'utilisateur mis à jour avec succès."
 msgid "User interaction"
 msgstr "Interaction utilisateur"
 
-msgid "User not found"
-msgstr "Utilisateur introuvable"
-
 msgid "User platform groups updated successfully."
 msgstr "Groupes de plateforme de l'utilisateur mis à jour avec succès."
 
@@ -14148,6 +14235,9 @@ msgstr "Nom d'utilisateur principal"
 
 msgid "User removed from tenant."
 msgstr "Utilisateur retiré du tenant."
+
+msgid "User unavailable"
+msgstr "Utilisateur indisponible"
 
 msgid "User, service account, group or role"
 msgstr "Utilisateur, compte de service, groupe ou rôle"

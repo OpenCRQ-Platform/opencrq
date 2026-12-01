@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { canonicalExternalIdHref } from '../../../../../../../../features/mitre-attack/external-id-path-utils';
 import { trpcClient, useTRPC } from '../../../../../../../../lib';
@@ -8,6 +8,7 @@ import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../..
 import { EmptyValue } from '../../../../../../../../components/ui/empty-value';
 import { MitreDescription } from '../../../../../../../../features/mitre-attack/components/mitre-description';
 import { RelatedTechniquesTable } from '../../../../../../../../features/mitre-attack/components/related-techniques-table';
+import { EntityUnavailable } from '../../../../../../../../components/layout';
 
 const TacticDetail = () => {
   const trpc = useTRPC();
@@ -19,7 +20,7 @@ const TacticDetail = () => {
   ));
 
   if (!tactic) {
-    return null;
+    throw notFound();
   }
 
   return (
@@ -58,6 +59,15 @@ const TacticDetail = () => {
   );
 };
 
+const TacticNotFound = () => (
+  <EntityUnavailable
+    title={t`Tactic unavailable`}
+    description={t`This tactic has been deleted or is no longer accessible.`}
+    listLabel={t`See all tactics`}
+    listLink={linkOptions({ from: '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/tactics/$tacticExternalId', to: '..' })}
+  />
+);
+
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/tactics/$tacticExternalId')({
   beforeLoad: ({ params, location }) => {
     const href = canonicalExternalIdHref(location, params.tacticExternalId);
@@ -73,4 +83,5 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     return { tactic, crumb: tactic.name };
   },
   component: TacticDetail,
+  notFoundComponent: TacticNotFound,
 });

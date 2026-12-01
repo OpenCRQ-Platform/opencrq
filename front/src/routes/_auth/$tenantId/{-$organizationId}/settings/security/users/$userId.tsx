@@ -5,12 +5,26 @@ import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { Loader } from '../../../../../../../components/ui';
+import { EntityUnavailable } from '../../../../../../../components/layout';
 import { EffectivePermissions, PlatformUserDetails, UserManageDrawer } from '../../../../../../../features';
 import { withSuperAdministratorTag } from '../../../../../../../features/users/utils';
 import { trpcClient, useTRPC } from '../../../../../../../lib';
 import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../components/shared';
 import { securityScopeHref } from '../../../../../../../components/shared/security-scope-utils';
 import { EmptyValue } from '../../../../../../../components/ui/empty-value';
+
+const UserNotFound = () => {
+  const { tenantId, organizationId } = Route.useParams();
+  const { securityScope } = Route.useRouteContext();
+  return (
+    <EntityUnavailable
+      title={t`User unavailable`}
+      description={t`This user has been deleted or is no longer accessible.`}
+      listLabel={t`See all users`}
+      listLink={{ href: securityScopeHref(tenantId, organizationId, securityScope, 'users') }}
+    />
+  );
+};
 
 type TenantUserLoaderData = Extract<ReturnType<typeof Route.useLoaderData>, { scope: 'tenant' }>;
 
@@ -42,7 +56,7 @@ const TenantUserDetails: FunctionComponent<TenantUserDetailsProps> = ({ initial,
   if (isLoading) {
     return <div>{t`Loading`}</div>;
   } else if (!user) {
-    return <div>{t`User not found`}</div>;
+    throw notFound();
   }
 
   const effectiveName = tenantProfile?.name ?? user.name;
@@ -118,6 +132,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     const effectiveName = tenantProfile?.name ?? user.name;
     return { scope: 'tenant' as const, user, tenantProfile, crumb: effectiveName ?? user.email };
   },
+  notFoundComponent: UserNotFound,
   component: function UserComponent() {
     const data = Route.useLoaderData();
     const { userId } = Route.useParams();
