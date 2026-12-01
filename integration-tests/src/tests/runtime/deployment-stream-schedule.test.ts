@@ -63,7 +63,7 @@ describe('deployment OpenCTI stream schedule against the queue', () => {
       kind: KIND,
       triggeredBy: 'scheduler',
       interactive: false,
-      maxAttempts: 1,
+      maxAttempts: 3,
       idempotencyKey: openctiDeploymentStreamKey(tenantId),
     });
   });
@@ -85,6 +85,21 @@ describe('deployment OpenCTI stream schedule against the queue', () => {
 
     expect(await tick()).toEqual({ outcome: 'skipped' });
     expect(await listJobs(tenantId)).toHaveLength(0);
+  });
+
+  it('replaces a dead-lettered last run of a tenant bound to the deployment stream, at the retry pace, then leaves it alone', async () => {
+    await tick();
+    await bindDeploymentStream();
+    await finishTheJob(new Date(nowMs - 1000));
+
+    expect(await tick()).toEqual({ outcome: 'skipped' });
+    nowMs += DEPLOYMENT_STREAM_RETRY_MS;
+    expect(await tick()).toEqual({ outcome: 'enqueued' });
+
+    await finishTheJob(new Date(nowMs), 'succeeded');
+    nowMs += DEPLOYMENT_STREAM_RETRY_MS;
+    expect(await tick()).toEqual({ outcome: 'skipped' });
+    expect(await listJobs(tenantId)).toHaveLength(2);
   });
 
   it('asks again once the deployment stream stopped authenticating', async () => {
