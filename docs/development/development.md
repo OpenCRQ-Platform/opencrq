@@ -286,8 +286,8 @@ as its administrator, on its Settings › License page. To give every stack the 
 export its PEM as `XTM_ONE_ENTERPRISE_LICENSE` in your shell before `yarn env:up`, which hands it to
 the stack's XTM One as its `ENTERPRISE_LICENSE`; set, it takes precedence over the Settings page, and
 a stack already running picks it up at its next `yarn env:up`. OpenCRQ receives it at its next registration, within the 5-minute heartbeat, or at once
-with **Check now** on the XTM One card of Settings › Parameters (behind the
-`enterprise-edition-status` feature flag), and checks it exactly as a deployment does. A `ci`
+with **Check now** on the XTM One card of Settings › Parameters, and checks it exactly as a
+deployment does. A `ci`
 license entitles only for the first 45 minutes after the OpenCRQ instance was created, so it does
 not carry a stack that lives for days. Filigran issues these licenses; without one, a stack stays on
 Community Edition, which is enough for any work on a single tenant.

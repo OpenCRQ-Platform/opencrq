@@ -41,7 +41,7 @@ export const renderEditionCard = (card: FunctionComponent, {
   installedLicense = null,
 }: EditionCardState = {}) => {
   const responses: Record<string, unknown> = {
-    authStatus: { edition, featureFlags: ['enterprise-edition-status'] },
+    authStatus: { edition, featureFlags: [] },
     'xtmOne.getSettings': { configured: xtmOneConfigured, url: xtmOneConfigured ? XTM_ONE_URL : null, entitlementRefusal, registration, failingSince, lastAnsweredAt },
     'edition.getStatus': { edition, endsAt, licenseExpiresAt, licenseSource, licenseType },
     'platformCapabilities.hasPlatformCapability': canManagePlatform,
