@@ -19,26 +19,52 @@ const {
   threatAnalyses,
 } = schema;
 
+interface TenantFacts {
+  hasSupportingAsset: boolean,
+  hasThreat: boolean,
+}
+
+const NO_TENANT_FACTS: TenantFacts = { hasSupportingAsset: false, hasThreat: false };
+
+/**
+ * What a tenant's wizards share, read once per tenant: a probe correlated on each wizard is planned
+ * as a sequential scan that reads the whole table for a tenant owning no row, once per wizard. The
+ * outer select is over a `distinct` subquery, which the planner does not flatten, so each probe runs
+ * once per tenant. The subquery's column is named in the SQL: Drizzle writes it unqualified, and inside
+ * the probe it would then read the probed table's own `tenant_id`.
+ */
+const readTenantFacts = async (db: DrizzleDB): Promise<Map<string, TenantFacts>> => {
+  const wizardTenants = db.selectDistinct({ tenantId: onboardingWizards.tenantId }).from(onboardingWizards).as('wizard_tenants');
+  const rows = await db
+    .select({
+      tenantId: wizardTenants.tenantId,
+      hasSupportingAsset: sql<boolean>`exists (select 1 from ${supportingAssets} where ${supportingAssets.tenantId} = wizard_tenants.tenant_id)`,
+      hasThreat: sql<boolean>`exists (select 1 from ${threatAnalyses} where ${threatAnalyses.tenantId} = wizard_tenants.tenant_id)`,
+    })
+    .from(wizardTenants);
+  return new Map(rows.map(({ tenantId, ...facts }) => [tenantId, facts]));
+};
+
 /**
  * What every wizard's steps are computed from, across tenants. The facts are the ones the Get
  * started page reads for a tenant, and `stepStatusesOf` decides the status for both, so the two
- * cannot drift apart. Each fact is an `exists` or a `count` probe correlated on the wizard's tenant
- * or scope, served by the indexes the page's own reads use.
+ * cannot drift apart. Each fact is an `exists` or a `count` probe, per tenant (`readTenantFacts`) or
+ * correlated on the wizard's scope, served by the indexes the page's own reads use.
  *
  * It reads under no tenant, so it sees what a member cleared for every marking would see.
  */
 export const readWizardFacts = async (db: DrizzleDB): Promise<Array<WizardFacts>> => {
   const [catalogue] = await db.select({ total: sql<number>`count(*)::int` }).from(controlCapabilities);
   const total = catalogue?.total ?? 0;
+  const tenantFacts = await readTenantFacts(db);
   const wizard = onboardingWizards;
 
   const rows = await db
     .select({
+      tenantId: wizard.tenantId,
       sectorId: organizations.sectorId,
       countryId: organizations.countryId,
       declaredKinds: sql<number>`(select count(*) from ${declaredEstate} where ${declaredEstate.organizationId} = ${wizard.organizationId})::int`,
-      hasSupportingAsset: sql<boolean>`exists (select 1 from ${supportingAssets} where ${supportingAssets.tenantId} = ${wizard.tenantId})`,
-      hasThreat: sql<boolean>`exists (select 1 from ${threatAnalyses} where ${threatAnalyses.tenantId} = ${wizard.tenantId})`,
       assessed: sql<number>`(
         select count(*) from ${controlCapabilities}
         where exists (
@@ -69,10 +95,11 @@ export const readWizardFacts = async (db: DrizzleDB): Promise<Array<WizardFacts>
     .innerJoin(organizations, eq(organizations.id, wizard.organizationId))
     .leftJoin(financialProfiles, eq(financialProfiles.organizationId, wizard.organizationId));
 
-  return rows.map(({ assessed, profile, ...facts }) => {
+  return rows.map(({ tenantId, assessed, profile, ...facts }) => {
     const progress = profile === null ? undefined : computeProgress(profile);
     return {
       ...facts,
+      ...(tenantFacts.get(tenantId) ?? NO_TENANT_FACTS),
       capabilities: { assessed, total },
       financeProgress: progress && { answered: progress.answeredCount, total: progress.totalCount },
     };

@@ -758,6 +758,19 @@ describe('Onboarding Wizards Service', () => {
       expect(facts.filter((wizard) => wizard.hasThreat)).toHaveLength(1);
     });
 
+    it('should read the assets and the threats of a tenant for every one of its wizards, and none for a tenant that has none', async () => {
+      await createAsset(adminOrigin);
+      await createThreat(adminOrigin, tenantId);
+      await db.insert(onboardingWizards).values({ id: uuidv7(), tenantId, organizationId: await createOtherScope() });
+      await createTenant(services, adminId, PROVISION);
+
+      const facts = await readWizardFacts(db);
+
+      expect(facts).toHaveLength(3);
+      expect(facts.filter((wizard) => wizard.hasSupportingAsset && wizard.hasThreat)).toHaveLength(2);
+      expect(facts.filter((wizard) => !wizard.hasSupportingAsset && !wizard.hasThreat)).toHaveLength(1);
+    });
+
     it('should read nothing for a tenant without a wizard', async () => {
       await createTenant(services, adminId);
 
