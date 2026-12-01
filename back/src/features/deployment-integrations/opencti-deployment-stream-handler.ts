@@ -7,16 +7,18 @@ import { createLogger } from '../../utils/logger';
 import { fetchOpenCtiStreams } from '../app-router/opencti/opencti-router';
 import { provisionOpencti } from './deployment-integrations';
 import { ensureManagedStream, openctiManagedStreamCalls, provisioningSignal } from './opencti-managed-stream';
+import { rethrowPeerError } from './opencti-peer-errors';
 
 const { logTrace } = createLogger({ feature: 'deployment-integrations' });
 
 /**
  * Connects a tenant to the OpenCTI the deployment provides: finds or creates the managed Live
- * Stream and binds it, or moves the deployment's own binding to it. One attempt only: the job
- * scheduler asks again while the tenant is not connected, which suits an OpenCTI that takes minutes
- * to come up better than the runtime's retries, which give up in seconds. Runs as `system`: the
- * methods it calls are reserved to that origin, and it writes deployment configuration, not a value
- * computed from other tables.
+ * Stream and binds it, or moves the deployment's own binding to it. A peer error that a later
+ * attempt may not meet (5xx, connection refused, timeout) is left retryable, so an OpenCTI still
+ * starting is met again within the run's attempts; a refused token or call fails the run at once.
+ * Past the attempts, the job scheduler asks again at its own pace. Runs as `system`: the methods it
+ * calls are reserved to that origin, and it writes deployment configuration, not a value computed
+ * from other tables.
  */
 export const openctiDeploymentStreamHandler: JobHandler = async (ctx) => {
   if (ctx.signal.aborted) {
@@ -54,7 +56,7 @@ export const openctiDeploymentStreamHandler: JobHandler = async (ctx) => {
     recordOpenctiMissingCapability: (tenantId, capability) =>
       services.openctiConnector.recordStreamMissingCapability(tenantId, capability),
     logTrace,
-  }, ctx.tenantId, connection);
+  }, ctx.tenantId, connection).catch(rethrowPeerError);
 
   if (outcome === 'locked') {
     throw new InputsNotReadyError('Another run is provisioning the managed stream of this OpenCTI');
