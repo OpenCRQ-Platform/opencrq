@@ -12,14 +12,15 @@ import type { CellReading, HighlightedTechnique } from '../../../components/shar
 import type { DrawerTechnique } from './technique-reading-drawer';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
 import type { TechniqueTests, TestTally } from './technique-tests-utils';
-import type { TileVerdict } from './technique-verdict-utils';
 import { MetricInfo } from '../../../components/shared';
 import { DataPageWithTtpMatrix } from '../../../components/ui/data-page-layout';
+import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { cn, getAssetCategoryLabel } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { tacticNamesByTechnique } from '../../finding-detail/attack-groups-utils';
 import { feedbackFillColor, ScoreGaugeMark, severityBandFigureColor, severityBandFillColor } from '../../finding-score';
+import { supportingAssetTtpsListSearchSchema } from '../supporting-asset-ttps-list-search';
 import { TechniqueReadingDrawer } from './technique-reading-drawer';
 import { gaugeLabel } from './technique-score-labels';
 import { holdingFindingOf, ratePercent } from './technique-scores-utils';
@@ -154,7 +155,7 @@ const testColumn = (type: ExpectationType): ColumnDefWithOptionsHeader<DrawerTec
 export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = ({ categoryId, supportingAssetId, assetName }) => {
   const trpc = useTRPC();
   const [drawer, setDrawer] = useState<{ id: string, open: boolean } | null>(null);
-  const [verdictFilter, setVerdictFilter] = useState<TileVerdict | null>(null);
+  const { filters: { verdict: verdictFilter }, setFilters } = useUrlListFilters(supportingAssetTtpsListSearchSchema);
   const defaultPercent = ratePercent(DEFAULT_PHISHING_SUSCEPTIBILITY);
   const categoryLabel = getAssetCategoryLabel(categoryId);
   const categoryQuery = useQuery(trpc.supportingAssets.getTechniquesByCategory.queryOptions({ categoryId }));
@@ -205,7 +206,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
     }];
   });
   const counts = countVerdicts(techniques.map((technique) => technique.verdict));
-  const shown = verdictFilter === null ? techniques : techniques.filter((technique) => technique.verdict === verdictFilter);
+  const shown = verdictFilter === undefined ? techniques : techniques.filter((technique) => technique.verdict === verdictFilter);
   const drawerTechnique = drawer === null ? null : techniques.find((technique) => technique.id === drawer.id) ?? null;
   const openDrawer = (id: string) => setDrawer({ id, open: true });
 
@@ -269,8 +270,8 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       {!isLoading && (
         <TechniqueVerdictTiles
           counts={counts}
-          active={verdictFilter}
-          onToggle={(verdict) => setVerdictFilter((current) => (current === verdict ? null : verdict))}
+          active={verdictFilter ?? null}
+          onToggle={(verdict) => setFilters({ verdict: verdictFilter === verdict ? undefined : verdict })}
         />
       )}
       <DataPageWithTtpMatrix
@@ -279,7 +280,8 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
         storageKey="supporting-asset-ttps"
         sortingStorageKey="supporting-asset-ttps-verdict"
         highlightedTechniques={highlightedTechniques}
-        forceHighlightedOnly={verdictFilter !== null}
+        forceHighlightedOnly={verdictFilter !== undefined}
+        expandHighlightedSubTechniques={verdictFilter !== undefined}
         matrixHeader={<TechniqueVerdictLegend categoryLabel={categoryLabel} />}
         initialSorting={[{ id: 'verdict', desc: false }]}
         leftHeaderContent={

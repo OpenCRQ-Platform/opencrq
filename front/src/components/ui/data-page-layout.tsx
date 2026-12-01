@@ -897,6 +897,8 @@ interface DataPageWithTtpMatrixProps<T extends { id: string }> {
    * forced, since it could no longer do anything.
    */
   forceHighlightedOnly?: boolean,
+  /** Opens every matrix cell holding a highlighted sub-technique, also when the highlighted set changes later. */
+  expandHighlightedSubTechniques?: boolean,
   /** Absent from the table view: for what only the matrix needs said. */
   matrixFooter?: ReactNode,
   /** Absent from the table view, above the matrix: a legend of what its cells carry. */
@@ -925,6 +927,7 @@ export const DataPageWithTtpMatrix = <T extends { id: string }>({
   onSegmentChange,
   segmentsLabel,
   forceHighlightedOnly,
+  expandHighlightedSubTechniques,
   matrixFooter,
   matrixHeader,
   matrixTacticIds,
@@ -988,6 +991,7 @@ export const DataPageWithTtpMatrix = <T extends { id: string }>({
           defaultColor={defaultColor}
           isLoading={isLoading}
           filterHighlightedOnly={isHighlightedOnly}
+          expandHighlightedSubTechniques={expandHighlightedSubTechniques}
           tacticIds={matrixTacticIds}
         />
         {matrixFooter}

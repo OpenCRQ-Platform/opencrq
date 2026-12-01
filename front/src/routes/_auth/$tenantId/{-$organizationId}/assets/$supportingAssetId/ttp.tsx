@@ -4,6 +4,7 @@ import { ASSET_CATEGORY_VALUES } from '@app/module/client';
 import { useQuery } from '@tanstack/react-query';
 import { SupportingAssetTtps } from '../../../../../../features';
 import { useTRPC } from '../../../../../../lib';
+import { supportingAssetTtpsListSearchSchema } from '../../../../../../features/supporting-assets/supporting-asset-ttps-list-search';
 import { assetNameText } from '../../../../../../utils/asset-name-utils';
 import { Route as SupportingAssetRoute } from '../$supportingAssetId';
 
@@ -33,6 +34,7 @@ const SupportingAssetTtpsPage = () => {
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/ttp')({
+  validateSearch: supportingAssetTtpsListSearchSchema,
   loader: () => ({ crumb: t`TTP` }),
   component: SupportingAssetTtpsPage,
 });

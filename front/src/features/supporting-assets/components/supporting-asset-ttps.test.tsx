@@ -6,6 +6,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { getCoreRowModel, getSortedRowModel, useLegacyTable } from '@tanstack/react-table/legacy';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import type { z } from 'zod';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
 import { FAILED, NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
@@ -19,6 +20,7 @@ interface PageProps {
   matrixHeader?: ReactNode,
   highlightedTechniques: Array<HighlightedTechnique>,
   forceHighlightedOnly?: boolean,
+  expandHighlightedSubTechniques?: boolean,
 }
 
 const pageProps: { current: PageProps | null } = { current: null };
@@ -29,6 +31,17 @@ vi.mock('../../../components/ui/data-page-layout', () => ({
     return <div data-testid="page">{props.leftHeaderContent}{props.matrixHeader}</div>;
   },
 }));
+
+vi.mock('../../../hooks', async (importOriginal) => {
+  const { useState } = await import('react');
+  return {
+    ...await importOriginal<Record<string, unknown>>(),
+    useUrlListFilters: (schema: z.ZodType<Record<string, unknown>>) => {
+      const [search, setSearch] = useState<Record<string, unknown>>({});
+      return { filters: schema.parse(search), setFilters: (patch: Record<string, unknown>) => setSearch((prev) => ({ ...prev, ...patch })) };
+    },
+  };
+});
 
 vi.mock('./technique-reading-drawer', () => ({
   TechniqueReadingDrawer: () => null,
@@ -223,11 +236,13 @@ describe('SupportingAssetTtps', () => {
       expect(pageProps.current?.data.map((row) => row.id)).toEqual(['t1190']);
       expect(pageProps.current?.highlightedTechniques.map((technique) => technique.id)).toEqual(['t1190']);
       expect(pageProps.current?.forceHighlightedOnly).toBe(true);
+      expect(pageProps.current?.expandHighlightedSubTechniques).toBe(true);
       expect(tile(/^Exposed/).getAttribute('aria-pressed')).toBe('true');
 
       fireEvent.click(tile(/^Exposed/));
       expect(pageProps.current?.data).toHaveLength(4);
       expect(pageProps.current?.forceHighlightedOnly).toBe(false);
+      expect(pageProps.current?.expandHighlightedSubTechniques).toBe(false);
     });
   });
 

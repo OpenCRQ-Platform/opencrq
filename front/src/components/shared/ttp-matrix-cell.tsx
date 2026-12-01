@@ -233,11 +233,12 @@ const accentBorderStyle = (accent: string): CSSProperties => ({
   borderColor: `color-mix(in srgb, ${accent} 40%, transparent)`,
 });
 
-const accentStyle = (accent: string): CSSProperties => ({
-  ...accentBorderStyle(accent),
+const accentFillStyle = (accent: string): CSSProperties => ({
   background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 22%, transparent), color-mix(in srgb, ${accent} 4%, transparent))`,
   boxShadow: `inset 3px 0 0 0 ${accent}`,
 });
+
+const accentStyle = (accent: string): CSSProperties => ({ ...accentBorderStyle(accent), ...accentFillStyle(accent) });
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const accentOf = (highlight: HighlightedTechnique | undefined): string | undefined =>
@@ -366,7 +367,14 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
 
   const shownSubTechniques = highlightedSubTechniquesOnly === true ? highlightedSubs : subTechniques;
 
-  const [expanded, setExpanded] = useState(expandHighlightedSubTechniques === true && hasHighlightedSubs);
+  const autoExpanded = expandHighlightedSubTechniques === true && hasHighlightedSubs;
+  const [expanded, setExpanded] = useState(autoExpanded);
+  // A mounted cell follows a later change of the highlighted set, as a filter above the matrix makes.
+  const [followedAutoExpanded, setFollowedAutoExpanded] = useState(autoExpanded);
+  if (followedAutoExpanded !== autoExpanded) {
+    setFollowedAutoExpanded(autoExpanded);
+    setExpanded(autoExpanded);
+  }
 
   const totalHighlighted = highlightedSubCount + (isHighlighted ? 1 : 0);
 
@@ -384,6 +392,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
   // A folded cell carrying only accented sub-techniques frames itself in theirs, as their own
   // rows do once it opens.
   const subAccent = isHighlighted ? undefined : highlightedSubs.map((sub) => accentOf(highlightMap.get(sub.id))).find((accent) => accent !== undefined);
+  const frameAccent = ownAccent ?? subAccent;
 
   return (
     <div
@@ -392,7 +401,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
         hasBorder && !isAccented && subAccent === undefined && !isNeutralCell(highlight) ? styles.border : 'border-border',
         highlight?.outlined === true && 'border-dashed',
       )}
-      style={ownAccent !== undefined ? accentStyle(ownAccent) : subAccent !== undefined ? accentBorderStyle(subAccent) : undefined}
+      style={frameAccent === undefined ? undefined : accentBorderStyle(frameAccent)}
     >
       <CellTooltip highlight={highlight} externalId={externalId} name={name}>
         <div
@@ -401,6 +410,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
             isAccented && 'pl-2.5',
             isHighlighted && highlight.outlined !== true && !isAccented && !isNeutralCell(highlight) && styles.bg,
           )}
+          style={ownAccent === undefined ? undefined : accentFillStyle(ownAccent)}
         >
           {shownSubTechniques.length > 0 && (
             <button
