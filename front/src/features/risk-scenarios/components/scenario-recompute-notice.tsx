@@ -1,4 +1,4 @@
-import { Spinner } from '@filigran/design-system';
+import { Spinner, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 
@@ -19,9 +19,9 @@ export const ScenarioRecomputeNotice: FunctionComponent<ScenarioRecomputeNoticeP
   return (
     <div role="status" className="flex items-center gap-2 rounded-l-sm border-l-2 border-l-highlight bg-card px-4 py-3">
       <Spinner size="sm" />
-      <p className="txt-sub-content">
+      <Text variant="content-compact">
         <Trans>Recomputing from the financial questionnaire. The amounts below are the previous ones until it finishes.</Trans>
-      </p>
+      </Text>
     </div>
   );
 };

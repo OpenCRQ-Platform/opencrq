@@ -1,5 +1,5 @@
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { Button, Chip, Icon, Paper } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -23,9 +23,9 @@ const RangeBar: FunctionComponent<TefRange> = ({ low, likely, high }) => (
       />
       <span className="absolute -inset-y-1 w-0.5 rounded-full bg-filigran-brand-primary" style={{ left: `${rangePercent(likely)}%` }} />
     </span>
-    <span className="flex justify-between txt-mini text-muted-foreground">
+    <Text variant="content-caption" className="flex justify-between text-muted-foreground">
       {RANGE_SCALE_DECADES.map((decade) => <span key={decade}>{formatNumber(decade)}</span>)}
-    </span>
+    </Text>
   </span>
 );
 
@@ -78,15 +78,15 @@ const Panel: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
 );
 
 const PanelTitle: FunctionComponent<{ children: ReactNode, hint: string, hintLabel: string }> = ({ children, hint, hintLabel }) => (
-  <span className="flex items-center gap-1 txt-sub-content text-muted-foreground">
+  <Text as="span" variant="content-compact" className="flex items-center gap-1 text-muted-foreground">
     {children}
     <InfoTooltip label={hintLabel}>{hint}</InfoTooltip>
-  </span>
+  </Text>
 );
 
 const ProfileField: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-2">
-    <span className="flex min-h-7 items-center txt-sub-content text-muted-foreground">{label}</span>
+    <Text as="span" variant="content-compact" className="flex min-h-7 items-center text-muted-foreground">{label}</Text>
     <span className="flex min-h-7 flex-wrap items-center gap-1">{children}</span>
   </div>
 );
@@ -114,7 +114,7 @@ const ProfileCard: FunctionComponent<ProfileCardProps> = ({ total, labels, notes
             <PanelTitle hintLabel={t`How this number is built`} hint={t`The sum of the most likely values of the attack outcomes below.`}>
               {t`Attack attempts per year`}
             </PanelTitle>
-            <span className="txt-jumbo font-medium leading-none text-filigran-brand-primary">{attempts}</span>
+            <Text as="span" variant="title-jumbo" className="leading-none text-filigran-brand-primary">{attempts}</Text>
             {totalRecurrence !== undefined && <span className="text-muted-foreground">{totalRecurrence}</span>}
           </Panel>
           <Panel>
@@ -122,7 +122,7 @@ const ProfileCard: FunctionComponent<ProfileCardProps> = ({ total, labels, notes
               {t`Range`}
             </PanelTitle>
             <span className="flex items-baseline gap-2">
-              <span className="txt-title font-mono tabular-nums">{range}</span>
+              <Text as="span" variant="title-md" className="font-mono tabular-nums">{range}</Text>
               <span className="text-muted-foreground">{t`per year`}</span>
             </span>
             <span className="mt-1.5"><RangeBar {...total} /></span>
@@ -277,7 +277,7 @@ const OutcomesSection: FunctionComponent<OutcomesSectionProps> = ({ reading, sco
   return (
     <SectionCard title={t`Attack outcomes`}>
       {rows.length === 0
-        ? <p className="txt-sub-content text-muted-foreground"><Trans>No attack outcome to show.</Trans></p>
+        ? <Text variant="content-compact" className="text-muted-foreground"><Trans>No attack outcome to show.</Trans></Text>
         : (
           <div className="flex flex-col gap-4">
             <DataPageLayout
@@ -287,9 +287,9 @@ const OutcomesSection: FunctionComponent<OutcomesSectionProps> = ({ reading, sco
               search={{ placeholder: t`Search attack outcomes...`, texts: (outcome) => [outcome.name] }}
               initialSorting={[{ id: 'attempts', desc: true }]}
             />
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>An attempt is an attack carried out, whether it succeeds or not.</Trans>
-            </p>
+            </Text>
           </div>
         )}
     </SectionCard>

@@ -304,7 +304,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
 
   const laterRow = (item: ScopeLaterItem): MissingDataRow => {
     const action = isFrozen ? undefined : (
-      <button type="button" className={MISSING_DATA_ACTION_CLASS} onClick={() => goToStep(stepIndex(LATER_ITEM_STEP[item]))}>{t`Edit`}</button>
+      <Text as="button" variant="content-compact" type="button" className={MISSING_DATA_ACTION_CLASS} onClick={() => goToStep(stepIndex(LATER_ITEM_STEP[item]))}>{t`Edit`}</Text>
     );
     switch (item) {
       case 'reaction-time':

@@ -84,7 +84,7 @@ a Chip labels, a Badge marks.
 
 `Chip` takes `label: string`, so JSX children have to be flattened (an icon moves to `startIcon`,
 a `<Trans>` becomes a `t` macro). It has no outlined form (`disabled` is the one recessed
-rendering), it is fixed at 24px high with a 14px label, so `txt-*` and `px-*` overrides on a call
+rendering), it is fixed at 24px high with a 14px label, so typography and `px-*` overrides on a call
 site stop doing anything, and it truncates its own label at 250px behind the library's Tooltip.
 An `onClick` turns it into a `<button>`; an `onDelete` adds a delete control as a DOM sibling.
 

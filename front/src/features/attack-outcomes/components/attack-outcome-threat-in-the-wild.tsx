@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -42,9 +42,9 @@ export const AttackOutcomeThreatInTheWild: FunctionComponent<AttackOutcomeThreat
   if (isError) {
     return (
       <SectionCard title={t`Threat in the wild`}>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Matching threats could not be loaded.</Trans>
-        </p>
+        </Text>
       </SectionCard>
     );
   }
@@ -53,9 +53,9 @@ export const AttackOutcomeThreatInTheWild: FunctionComponent<AttackOutcomeThreat
     return (
       <SectionCard title={t`Threat in the wild`}>
         <HiddenThreatsAlert />
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No threat matches this outcome yet.</Trans>
-        </p>
+        </Text>
       </SectionCard>
     );
   }

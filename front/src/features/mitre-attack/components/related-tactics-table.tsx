@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
+import { Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 
@@ -36,7 +37,7 @@ export const RelatedTacticsTable: FunctionComponent<RelatedTacticsTableProps> = 
       header: t`ID`,
       size: compact === true ? 110 : 140,
       cell: ({ row }): ReactElement => (
-        <span className="font-mono txt-sub-content text-muted-foreground">{row.original.externalId}</span>
+        <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.externalId}</Text>
       ),
     },
     {

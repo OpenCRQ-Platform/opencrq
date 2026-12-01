@@ -1,4 +1,4 @@
-import { Button, Icon } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ConnectorSource } from '@app/module/client';
@@ -85,7 +85,7 @@ export const ConnectorHeader: FunctionComponent<{ connector: ConnectorDetail }> 
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <img src={icon} alt="" aria-hidden="true" className="size-[60px] shrink-0 rounded object-contain" />
-          <h1 className="min-w-0 truncate">{name}</h1>
+          <Text as="h1" variant="title-md" className="min-w-0 truncate">{name}</Text>
           <ConnectorStateChip state={connector.state} enabled={connector.enabled} />
         </div>
         <div className="flex shrink-0 items-center gap-2">

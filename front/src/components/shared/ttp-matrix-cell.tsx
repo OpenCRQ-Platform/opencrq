@@ -1,4 +1,4 @@
-import { Icon, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
@@ -133,7 +133,7 @@ const CellTooltip = ({ highlight, externalId, name, children }: {
         </TooltipTrigger>
         <TooltipContent side="right" className="flex w-[17rem] flex-col gap-2 p-[10px_12px]">
           <span className="flex flex-col">
-            <span className="font-mono txt-mini text-muted-foreground">{externalId}</span>
+            <Text variant="content-caption" className="font-mono text-muted-foreground">{externalId}</Text>
             <span className="font-medium">{name}</span>
           </span>
           {highlight.tooltipContent}
@@ -196,16 +196,16 @@ export const CellBars: FunctionComponent<{ bars: Array<CellBar>, named?: boolean
           )}
         >
           {bar.icon !== undefined && <span aria-hidden="true" className="flex text-muted-foreground">{bar.icon}</span>}
-          {name !== undefined && <span aria-hidden="true" className="truncate txt-sub-content text-muted-foreground">{name}</span>}
+          {name !== undefined && <Text as="span" variant="content-compact" aria-hidden="true" className="truncate text-muted-foreground">{name}</Text>}
           <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full" style={{ backgroundColor: BAR_TRACK_COLOR }}>
             <span
               className="block h-full rounded-full"
               style={{ width: `${Math.min(100, Math.max(0, bar.ratio * 100))}%`, backgroundColor: bar.fillColor }}
             />
           </span>
-          <span aria-hidden="true" className="text-right txt-sub-content font-medium leading-none tabular-nums" style={{ color: bar.figureColor }}>
+          <Text as="span" variant="content-compact-medium" aria-hidden="true" className="text-right leading-none tabular-nums" style={{ color: bar.figureColor }}>
             {bar.figure}
-          </span>
+          </Text>
         </span>
       );
     })}
@@ -217,7 +217,7 @@ export const CellReadings: FunctionComponent<{ readings: Array<CellReading>, cla
     {readings.map((reading, index) => (
       <span key={index} role="img" aria-label={reading.label} className="inline-flex items-center gap-[3px]" style={{ color: reading.color }}>
         <span aria-hidden="true" className="flex">{reading.icon}</span>
-        {reading.figure !== '' && <span aria-hidden="true" className="txt-mini font-semibold leading-none tabular-nums">{reading.figure}</span>}
+        {reading.figure !== '' && <Text variant="content-caption" aria-hidden="true" className="font-semibold leading-none tabular-nums">{reading.figure}</Text>}
       </span>
     ))}
   </span>
@@ -266,42 +266,46 @@ const TechniqueLabel = ({ externalId, name, highlight }: {
       ? (
         <span className="flex items-start justify-between gap-2">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-mono txt-mini text-muted-foreground">{externalId}</span>
-            <span
-              className={cn('txt-sub-content line-clamp-2 min-h-8', highlight!.outlined === true && 'text-muted-foreground')}
+            <Text variant="content-caption" className="font-mono text-muted-foreground">{externalId}</Text>
+            <Text
+              as="span"
+              variant="content-compact"
+              className={cn('line-clamp-2 min-h-8', highlight!.outlined === true && 'text-muted-foreground')}
             >
               {name}
-            </span>
+            </Text>
           </span>
           {highlight!.marker !== undefined && (
             // Text colour ignores the accent: a magnitude-dimmed accent is too faint to read text
             // in. A cell with no figure carries a reason instead, so it stays at the small size.
-            <span
+            <Text
+              as="span"
+              variant={highlight!.outlined === true ? 'content-caption' : 'title-sm'}
               aria-hidden="true"
               className={cn(
                 'shrink-0 font-medium',
                 highlight!.outlined === true
-                  ? 'max-w-[52%] txt-mini text-right text-muted-foreground'
-                  : 'whitespace-nowrap txt-subtitle2 leading-none',
+                  ? 'max-w-[52%] text-right text-muted-foreground'
+                  : 'whitespace-nowrap leading-none',
               )}
               style={highlight!.markerColor === undefined ? undefined : { color: highlight!.markerColor }}
             >
               {highlight!.marker}
-            </span>
+            </Text>
           )}
         </span>
       )
       : (
         <>
-          <span className="font-mono txt-mini text-muted-foreground">{externalId}</span>
+          <Text variant="content-caption" className="font-mono text-muted-foreground">{externalId}</Text>
           <br />
-          <span className="txt-sub-content">{name}</span>
+          <Text as="span" variant="content-compact">{name}</Text>
           {/* The category label below already speaks the marker's figure, so the visible mark stays
               silent to assistive technology. */}
           {highlight?.marker !== undefined && (
-            <span aria-hidden="true" className={cn('block txt-mini font-medium', MARKER_CLASSES[highlight.markerTone ?? 'default'])}>
+            <Text variant="content-caption" aria-hidden="true" className={cn('block font-medium', MARKER_CLASSES[highlight.markerTone ?? 'default'])}>
               {highlight.marker}
-            </span>
+            </Text>
           )}
         </>
       )}
@@ -436,14 +440,16 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
               sub-techniques are highlighted one by one, not once the set is folded to parent
               techniques. */}
           {!isOwnedCell(highlight) && (isHighlighted || hasHighlightedSubs) && subTechniques.length > 0 && (
-            <div
+            <Text
+              as="div"
+              variant="content-caption"
               className={cn(
-                'absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 txt-mini text-white',
+                'absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 text-white',
                 styles.indicator,
               )}
             >
               {totalHighlighted}/{subTechniques.length + 1}
-            </div>
+            </Text>
           )}
         </div>
       </CellTooltip>

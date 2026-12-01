@@ -1,5 +1,6 @@
 import { i18n } from '@lingui/core';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { RecommendationCell } from '../scenario-loss-utils';
 import { InfoTooltip } from '../../../components/shared';
 import { businessResourceName } from '../../business-value-categories';
@@ -32,7 +33,7 @@ export const LossDriverInfo: FunctionComponent<LossDriverInfoProps> = ({ lossDri
   return (
     <InfoTooltip label={i18n._({ id: 'About {lossDriverName}', message: 'About {lossDriverName}', values: { lossDriverName } })}>
       {description && <p>{description}</p>}
-      {reason && <p className="txt-sub-content">{reason}</p>}
+      {reason && <Text variant="content-compact">{reason}</Text>}
     </InfoTooltip>
   );
 };

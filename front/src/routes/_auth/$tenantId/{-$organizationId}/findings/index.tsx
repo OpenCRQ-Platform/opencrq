@@ -1,5 +1,5 @@
 import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Text } from '@filigran/design-system';
 import { createFileRoute, Link, stripSearchParams, useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
@@ -143,9 +143,9 @@ const FindingsPage = () => {
               className="w-80"
             />
             {unscored > 0 && (
-              <span className="txt-sub-content text-muted-foreground">
+              <Text as="span" variant="content-compact" className="text-muted-foreground">
                 {plural(unscored, { one: '# finding is still being scored.', other: '# findings are still being scored.' })}
-              </span>
+              </Text>
             )}
             <Select
               value={filters.state}

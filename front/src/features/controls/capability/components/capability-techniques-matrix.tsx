@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
@@ -167,16 +167,16 @@ export const CapabilityTechniquesMatrix = ({
     const emptyState = (
       <div className="flex flex-col items-center gap-4 py-12">
         <div className="text-center">
-          <p className="txt-subtitle2">
+          <Text as="p" variant="title-sm">
             {isPrevention
               ? <Trans>This control does not prevent any technique.</Trans>
               : <Trans>This control does not detect any technique.</Trans>}
-          </p>
-          <p className="txt-sub-content text-muted-foreground">
+          </Text>
+          <Text variant="content-compact" className="text-muted-foreground">
             {isPrevention
               ? <Trans>The catalogue credits it with no prevention. If your deployment prevents something the catalogue does not credit, link it.</Trans>
               : <Trans>The catalogue credits it with no detection. If your deployment detects something the catalogue does not credit, link it.</Trans>}
-          </p>
+          </Text>
         </div>
         {addButton}
         {dialogs}
@@ -253,7 +253,7 @@ export const CapabilityTechniquesMatrix = ({
       size: 280,
       cell: ({ row }) => (
         <span className={cn(isRemoved(row.original) && 'line-through text-muted-foreground')}>
-          <span className="font-mono txt-sub-content text-muted-foreground">{row.original.techniqueExternalId}</span>
+          <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.techniqueExternalId}</Text>
           {' '}{row.original.techniqueName}
         </span>
       ),

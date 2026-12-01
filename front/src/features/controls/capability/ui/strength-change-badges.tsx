@@ -1,5 +1,6 @@
 import type { StrengthRung } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { StrengthBadge } from './strength-badge';
 
 interface StrengthChangeBadgesProps {
@@ -10,7 +11,7 @@ interface StrengthChangeBadgesProps {
 export const StrengthChangeBadges: FunctionComponent<StrengthChangeBadgesProps> = ({ oldValue, newValue }) => (
   <div className="flex items-center gap-x-2">
     <StrengthBadge value={oldValue ?? 'L0'} />
-    <span className="text-muted-foreground txt-sub-content">→</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">→</Text>
     <StrengthBadge value={newValue ?? 'L0'} />
   </div>
 );

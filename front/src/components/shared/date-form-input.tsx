@@ -1,4 +1,4 @@
-import { Icon, inputVariants } from '@filigran/design-system';
+import { Icon, inputVariants, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -19,14 +19,14 @@ const CALENDAR_CLASS_NAMES = {
   months: 'flex flex-col',
   month: 'flex flex-col gap-2',
   month_caption: 'flex h-7 items-center px-1',
-  caption_label: 'txt-sub-content font-medium capitalize',
+  caption_label: 'content-compact-medium capitalize',
   nav: 'absolute right-3 top-3 flex h-7 items-center gap-1',
   button_previous: 'inline-flex size-7 items-center justify-center rounded-sm text-default-secondary hover:text-primary disabled:opacity-30',
   button_next: 'inline-flex size-7 items-center justify-center rounded-sm text-default-secondary hover:text-primary disabled:opacity-30',
   month_grid: 'w-full border-collapse',
-  weekday: 'txt-sub-content size-9 font-normal text-muted-foreground',
+  weekday: 'content-compact size-9 font-normal text-muted-foreground',
   day: 'size-9 p-0 text-center',
-  day_button: 'txt-sub-content size-9 rounded-sm hover:bg-accent',
+  day_button: 'content-compact size-9 rounded-sm hover:bg-accent',
   selected: '[&_button]:bg-primary [&_button]:text-primary-foreground',
   today: '[&_button]:font-semibold [&_button]:text-primary',
   outside: 'text-muted-foreground/50',
@@ -164,13 +164,15 @@ export const DateFormInput: FunctionComponent<DateFormInputProps> = ({
             }}
           />
           {value !== null && !isRequired && (
-            <button
+            <Text
+              as="button"
+              variant="content-compact"
               type="button"
               onClick={() => commit(undefined)}
-              className="txt-sub-content w-full border-t p-2 text-center text-default-secondary hover:text-primary"
+              className="w-full border-t p-2 text-center text-default-secondary hover:text-primary"
             >
               <Trans>Clear the date</Trans>
-            </button>
+            </Text>
           )}
         </PopoverContent>
       </Popover>

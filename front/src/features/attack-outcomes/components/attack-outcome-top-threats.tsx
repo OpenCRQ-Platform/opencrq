@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { OUTCOME_WEIGHT_THRESHOLD } from '@app/module/client';
 import type { ThreatEntityType } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { MetricInfo } from '../../../components/shared';
 import { formatFractionAsPercent } from '../../../utils/format-number';
 import { MatchingOutcomeTable } from '../../threats/components/matching-outcome-table';
@@ -53,9 +54,9 @@ export const AttackOutcomeTopThreats: FunctionComponent<AttackOutcomeTopThreatsP
             from="/$tenantId/{-$organizationId}"
             to="threat-center/threats/$threatId"
             params={{ threatId: threat.analysisId }}
-            className="txt-default font-medium text-foreground rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="text-foreground rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            {name}
+            <Text as="span" variant="content-base-medium">{name}</Text>
           </Link>
         ),
       }))}
@@ -64,9 +65,9 @@ export const AttackOutcomeTopThreats: FunctionComponent<AttackOutcomeTopThreatsP
           from="/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId"
           to="/$tenantId/{-$organizationId}/threat-center"
           search={{ outcomeId: attackOutcomeId }}
-          className="txt-body2 text-primary hover:underline mt-2 inline-block"
+          className="text-primary hover:underline mt-2 inline-block"
         >
-          <Trans>View all</Trans>
+          <Text as="span" variant="content-compact"><Trans>View all</Trans></Text>
         </Link>
       )}
     />

@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -58,7 +58,7 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
   const outcomeName = outcome.name;
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 txt-body2 text-muted-foreground">
+    <Text as="div" variant="content-compact" className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-muted-foreground">
       {manual
         ? (
           <span className="flex flex-wrap items-center gap-2.5">
@@ -87,6 +87,6 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
         {t`See it in the threat event frequency`}
         <Icon name="arrow-right" size={16} />
       </Link>
-    </div>
+    </Text>
   );
 };

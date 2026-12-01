@@ -1,4 +1,4 @@
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { CSSProperties, FunctionComponent } from 'react';
 import type { TechniqueVerdict, TileVerdict } from './technique-verdict-utils';
@@ -73,7 +73,7 @@ export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps
 );
 
 export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }> = ({ categoryLabel }) => (
-  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 txt-sub-content text-muted-foreground">
+  <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
     {VERDICT_ORDER.map((verdict) => (
       <span key={verdict} className="flex items-center gap-1.5">
         <Swatch verdict={verdict} />
@@ -93,5 +93,5 @@ export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }
       <Icon name="eye" size={LEGEND_ICON_SIZE} />
       <Trans>Detection</Trans>
     </span>
-  </div>
+  </Text>
 );

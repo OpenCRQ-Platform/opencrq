@@ -1,4 +1,5 @@
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../legacy-ui';
 import { EmptyValue } from '../ui/empty-value';
 
@@ -18,7 +19,7 @@ export const CollapsibleField: FunctionComponent<CollapsibleFieldProps> = ({ tit
     <Accordion type="single" collapsible>
       <AccordionItem value="field" className="border-none">
         <AccordionTrigger className="px-0 hover:no-underline!">
-          <p className="text-muted-foreground txt-sub-content">{title}</p>
+          <Text variant="content-compact" className="text-muted-foreground">{title}</Text>
         </AccordionTrigger>
         <AccordionContent className="px-0">
           <p className="whitespace-pre-wrap">{value ?? <EmptyValue />}</p>

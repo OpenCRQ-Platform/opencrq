@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
@@ -69,15 +69,17 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/compli
           <div className="flex items-center gap-2">
             <Chip label={framework.tag} />
             {drataUrl !== null && (
-              <a
+              <Text
+                as="a"
+                variant="content-compact"
                 href={drataUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="flex items-center gap-1 underline txt-sub-content"
+                className="flex items-center gap-1 underline"
               >
                 <Icon name="external-link" size={16} className="shrink-0" />
                 <Trans>Open in Drata</Trans>
-              </a>
+              </Text>
             )}
           </div>
         )}
@@ -89,14 +91,14 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/compli
                 {readiness?.percent == null ? <EmptyValue /> : formatPointsAsPercent(readiness.percent, 0)}
               </span>
               {readiness && readiness.percent !== null && (
-                <span className="txt-sub-content text-muted-foreground">
+                <Text as="span" variant="content-compact" className="text-muted-foreground">
                   {t({
                     message: plural(inScopeCount, {
                       one: `${readyCount} of # in-scope requirement ready`,
                       other: `${readyCount} of # in-scope requirements ready`,
                     }),
                   })}
-                </span>
+                </Text>
               )}
             </div>
             <ReadinessBar

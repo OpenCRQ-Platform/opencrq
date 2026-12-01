@@ -60,8 +60,8 @@ const clip = (text: string, available: number, fontSize: number): string => {
 
 /**
  * Type scale borrowed from OpenAEV's command-center visualizations, which run captions at
- * 9.5px letterspaced and secondary text at 10px rather than at body size. The `txt-*` scale
- * has no rung between `txt-mini` (9px) and `txt-sub-content` (12px), so these stay numeric:
+ * 9.5px letterspaced and secondary text at 10px rather than at body size. The `Text` scale
+ * has no rung between `content-caption` (10px) and `content-compact` (12px), so these stay numeric:
  * the same latitude every hand-rolled SVG viz needs, and the reason the chart components set
  * their own sizes too.
  */
@@ -172,8 +172,8 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
       className="mx-auto block h-auto w-full"
       /*
        * A viewBox scales EVERYTHING with the element, so `w-full` with no cap stretched this
-       * drawing to the full-width card and rendered 11px labels near 20px while every `txt-*`
-       * class around them stayed put. The geometry is rebuilt for the measured width instead, and
+       * drawing to the full-width card and rendered 11px labels near 20px while every `Text`
+       * around them stayed put. The geometry is rebuilt for the measured width instead, and
        * capped here, so the drawing fills the card at exactly 1:1. `minWidth` holds the base width
        * as a floor, which is what forces a horizontal scroll on narrow screens rather than
        * shrinking the type into illegibility.

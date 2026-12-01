@@ -1,6 +1,6 @@
 import type { MaturitySummary } from '@app/module/client';
 import { summariseMaturity } from '@app/module/client';
-import { Button, Icon, ProgressBar } from '@filigran/design-system';
+import { Button, Icon, ProgressBar, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -53,15 +53,19 @@ const ProgressCard: FunctionComponent<{ maturity: MaturitySummary }> = ({ maturi
       cardClassName={HEADER_PAPER_CLASS_NAME}
       contentClassName="gap-3"
     >
-      <span className="txt-title font-semibold tabular-nums">
-        <Trans>{completed} <span className="txt-default font-normal text-default-secondary">/ {total} requirements</span></Trans>
+      <span>
+        <Trans>
+          <Text as="span" variant="title-md" className="font-semibold tabular-nums">{completed}</Text>
+          {' '}
+          <Text as="span" variant="content-base" className="text-default-secondary">/ {total} requirements</Text>
+        </Trans>
       </span>
       <ProgressBar value={completionPercent(maturity)} aria-label={t`Progress`} />
-      <span className="txt-sub-content text-default-secondary">
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         {t({ message: plural(answered, { one: '# answered', other: '# answered' }) })}
         {' · '}
         {t({ message: plural(notApplicable, { one: '# not applicable', other: '# not applicable' }) })}
-      </span>
+      </Text>
     </SectionCard>
   );
 };
@@ -96,8 +100,12 @@ const ControlsFedCard: FunctionComponent<{ fed: number, reached: number }> = ({ 
     className={HEADER_CARD_CLASS_NAME}
     cardClassName={HEADER_PAPER_CLASS_NAME}
   >
-    <span className="txt-title font-semibold tabular-nums">
-      <Trans>{fed} <span className="txt-default font-normal text-default-secondary">/ {reached} controls</span></Trans>
+    <span>
+      <Trans>
+        <Text as="span" variant="title-md" className="font-semibold tabular-nums">{fed}</Text>
+        {' '}
+        <Text as="span" variant="content-base" className="text-default-secondary">/ {reached} controls</Text>
+      </Trans>
     </span>
   </SectionCard>
 );

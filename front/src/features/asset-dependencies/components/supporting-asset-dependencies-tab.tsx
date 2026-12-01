@@ -1,4 +1,4 @@
-import { Button, Chip, Icon, Paper } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory } from '@app/module/client';
@@ -69,7 +69,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
         <div className="flex flex-col gap-6">
           {categoryId && (
             <div className="space-y-2">
-              <p className="txt-sub-content"><Trans>Category</Trans></p>
+              <Text variant="content-compact"><Trans>Category</Trans></Text>
               <div className="flex flex-wrap gap-2">
                 <Chip label={getAssetCategoryLabel(categoryId)} />
               </div>
@@ -83,12 +83,12 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
-            <p className="txt-subtitle font-medium">
+            <Text as="p" variant="title-sm" className="font-medium">
               <Trans>Failed to load the dependency graph</Trans>
-            </p>
-            <p className="txt-sub-content text-muted-foreground">
+            </Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>An error occurred while computing the dependency chain. Please try again.</Trans>
-            </p>
+            </Text>
           </div>
         </Paper>
       )}

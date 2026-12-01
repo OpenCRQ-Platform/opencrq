@@ -1,4 +1,4 @@
-import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Icon, IconButton, Input } from '@filigran/design-system';
+import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Icon, IconButton, Input, Text } from '@filigran/design-system';
 import { SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils/service-account-token';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -44,7 +44,7 @@ const TokenRevealDialog: FunctionComponent<{
         </DialogDescription>
 
         <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-2">
-          <code className="txt-body2 flex-1 break-all font-mono">{token}</code>
+          <Text as="code" variant="content-compact" className="flex-1 break-all font-mono">{token}</Text>
           <IconButton
             priority="tertiary"
             size="sm"
@@ -206,19 +206,19 @@ const TokenRow: FunctionComponent<{
   return (
     <TableRow>
       <TableCell>
-        <span className="txt-body2 font-medium block truncate">{token.name}</span>
-        <span className="txt-sub-content text-muted-foreground font-mono">
+        <Text as="span" variant="content-compact-medium" className="block truncate">{token.name}</Text>
+        <Text as="span" variant="content-compact" className="text-muted-foreground font-mono">
           {SERVICE_ACCOUNT_TOKEN_PREFIX}{token.tokenId}…
-        </span>
+        </Text>
       </TableCell>
       <TableCell>
         <TokenStatusBadge status={status} />
       </TableCell>
-      <TableCell className="txt-body2">{formatTokenDate(token.lastUsedAt)}</TableCell>
-      <TableCell className="txt-body2">
+      <Text as={TableCell} variant="content-compact">{formatTokenDate(token.lastUsedAt)}</Text>
+      <Text as={TableCell} variant="content-compact">
         {token.expiresAt ? formatTokenDate(token.expiresAt) : t`Never`}
-      </TableCell>
-      <TableCell className="txt-body2">{formatTokenDate(token.createdAt)}</TableCell>
+      </Text>
+      <Text as={TableCell} variant="content-compact">{formatTokenDate(token.createdAt)}</Text>
       <TableCell onClick={(e) => e.stopPropagation()}>
         <IconActions disabled={!isActive} icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
           {isActive && (
@@ -337,22 +337,22 @@ export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string 
         }
       >
         {isLoading && (
-          <p className="txt-body2 text-muted-foreground">{t`Loading tokens…`}</p>
+          <Text variant="content-compact" className="text-muted-foreground">{t`Loading tokens…`}</Text>
         )}
         {!isLoading && (!tokens || tokens.length === 0) && (
-          <p className="txt-body2 text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>No tokens yet. Generate one to allow API access for this service account.</Trans>
-          </p>
+          </Text>
         )}
         {tokens && tokens.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead><span className="txt-container-title"><Trans>Name</Trans></span></TableHead>
-                <TableHead><span className="txt-container-title"><Trans>Status</Trans></span></TableHead>
-                <TableHead><span className="txt-container-title"><Trans>Last used</Trans></span></TableHead>
-                <TableHead><span className="txt-container-title"><Trans>Expires</Trans></span></TableHead>
-                <TableHead><span className="txt-container-title"><Trans>Created</Trans></span></TableHead>
+                <TableHead><Trans>Name</Trans></TableHead>
+                <TableHead><Trans>Status</Trans></TableHead>
+                <TableHead><Trans>Last used</Trans></TableHead>
+                <TableHead><Trans>Expires</Trans></TableHead>
+                <TableHead><Trans>Created</Trans></TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>

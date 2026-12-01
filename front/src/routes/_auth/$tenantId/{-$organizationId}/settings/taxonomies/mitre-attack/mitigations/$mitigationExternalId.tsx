@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, linkOptions, notFound, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import { canonicalExternalIdHref } from '../../../../../../../../features/mitre-attack/external-id-path-utils';
 import { trpcClient, useTRPC } from '../../../../../../../../lib';
 import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../../components/shared';
@@ -49,9 +50,9 @@ const MitigationDetail = () => {
           showGrain
           filterable
           emptyState={(
-            <p className="txt-sub-content text-default-secondary">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>This mitigation addresses no technique.</Trans>
-            </p>
+            </Text>
           )}
         />
       </SectionCard>

@@ -1,4 +1,4 @@
-import { Button, Icon } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { getRouteApi, useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -22,10 +22,10 @@ export const OrganizationNotFound: FunctionComponent = () => {
           <Icon name="building-2" size={24} className="text-red/80" />
         </div>
       </div>
-      <h1 className="mb-s">{t`Risk scope not found`}</h1>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text as="h1" variant="title-md" className="mb-s">{t`Risk scope not found`}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>This risk scope is not part of {tenantName}. It may have been deleted, or the link may come from another tenant.</Trans>
-      </p>
+      </Text>
       <div className="mt-l flex justify-center gap-s">
         <Button onClick={() => void navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: tenant.id, organizationId: undefined } })}>
           <Trans>Go to {tenantName}</Trans>

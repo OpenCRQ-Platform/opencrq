@@ -5,6 +5,7 @@ import type { FunctionComponent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { CONTROL_DOMAINS } from '@app/module/client';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import type { ListedCapability } from '../types/capability';
 import type { AssessmentFilter } from '../capability-data-utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
@@ -104,8 +105,8 @@ export const CapabilitiesDataTable: FunctionComponent = () => {
           order: CONTROL_DOMAINS,
           renderHeader: (domain, count) => (
             <>
-              <span className="txt-category">{controlDomainLabel(domain)}</span>
-              <span className="txt-sub-content text-muted-foreground"> · {count}</span>
+              <Text as="span" variant="title-xs">{controlDomainLabel(domain)}</Text>
+              <Text as="span" variant="content-compact" className="text-muted-foreground"> · {count}</Text>
             </>
           ),
         }}

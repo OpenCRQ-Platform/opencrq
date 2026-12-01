@@ -1,6 +1,6 @@
 import type { CsfFunction } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
-import { Paper } from '@filigran/design-system';
+import { Paper, Text } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { useId, useState } from 'react';
 import type { CsfFunctionSpend, CsfLine } from '../budget-review-csf-utils';
@@ -40,10 +40,10 @@ const lineShare = (lineCount: number, share: number): string => (lineCount === 0
   : plural(lineCount, { one: `# line, ${share} %`, other: `# lines, ${share} %` }));
 
 const Swatch: FunctionComponent<{ opacity: number, label: string }> = ({ opacity, label }) => (
-  <span className="inline-flex items-center gap-1.5 txt-sub-content text-default-secondary">
+  <Text as="span" variant="content-compact" className="inline-flex items-center gap-1.5 text-default-secondary">
     <span aria-hidden="true" className="inline-block size-2.5 rounded-[2px] bg-current" style={{ opacity }} />
     {label}
-  </span>
+  </Text>
 );
 
 interface GaugeRowProps {
@@ -75,27 +75,27 @@ const GaugeRow: FunctionComponent<GaugeRowProps> = ({ entry, total, active, dimm
         onBlur={onLeave}
         className={cn('grid w-full grid-cols-[6rem_minmax(0,1fr)_3.5rem] items-center gap-3 text-left', lineCount === 0 && 'text-default-secondary')}
       >
-        <span className="flex items-center gap-2 txt-body2 font-medium">
+        <Text as="span" variant="content-compact-medium" className="flex items-center gap-2">
           <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: color }} />
           {csfFunctionLabel(entry.csfFunction)}
-        </span>
+        </Text>
         <span className="flex h-2 overflow-hidden rounded-[2px] bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)]">
           <span className="h-full" style={{ width: width(entry.build), backgroundColor: color }} />
           <span className="h-full" style={{ width: width(entry.run), backgroundColor: color, opacity: RUN_OPACITY }} />
         </span>
-        <span className="text-right txt-body2 font-medium">{entry.touched > 0 ? formatDollar(entry.touched) : EMPTY_VALUE}</span>
+        <Text as="span" variant="content-compact-medium" className="text-right">{entry.touched > 0 ? formatDollar(entry.touched) : EMPTY_VALUE}</Text>
       </button>
       {active && lineCount > 0 && (
         <ul className="flex flex-col gap-1.5">
           {entry.lines.map((line) => {
             const others = line.csfFunctions.filter((other) => other !== entry.csfFunction).map(csfFunctionLabel).join(', ');
             return (
-              <li key={line.id} className="flex flex-wrap items-center gap-x-1.5 txt-sub-content text-default-secondary">
+              <Text as="li" variant="content-compact" key={line.id} className="flex flex-wrap items-center gap-x-1.5 text-default-secondary">
                 <span aria-hidden="true" className="inline-block size-2 rounded-[2px]" style={{ backgroundColor: color, opacity: natureOpacity(line.nature) }} />
                 <span className="text-default-primary">{line.name}</span>
                 <span>{formatDollar(line.amountSpent)}</span>
                 {others.length > 0 && <span>{t`also ${others}`}</span>}
-              </li>
+              </Text>
             );
           })}
         </ul>
@@ -140,15 +140,17 @@ const CsfWheel: FunctionComponent<CsfWheelProps> = ({ lines, size }) => {
   const label = (csfFunction: CsfFunction, labelPathId: string) => {
     const spent = spendOf.get(csfFunction)!.touched > 0;
     return (
-      <text
-        className={cn('txt-body2 font-semibold tracking-wider', !spent && 'fill-current text-default-secondary')}
+      <Text
+        as="text"
+        variant="content-compact-bold"
+        className={cn('tracking-wider', !spent && 'fill-current text-default-secondary')}
         style={{ fontSize: fontSize(WHEEL_TEXT.label) }}
         fill={spent ? WHEEL_INK : undefined}
       >
         <textPath href={`#${labelPathId}`} startOffset="50%" textAnchor="middle">
           {csfFunctionLabel(csfFunction).toLocaleUpperCase()}
         </textPath>
-      </text>
+      </Text>
     );
   };
   const fillProps = (csfFunction: CsfFunction) => ({
@@ -185,20 +187,22 @@ const CsfWheel: FunctionComponent<CsfWheelProps> = ({ lines, size }) => {
           {label('GV', `${pathId}-GV`)}
         </g>
         <g className="pointer-events-none" textAnchor="middle">
-          <text
+          <Text
+            as="text"
+            variant="content-compact-bold"
             x={centre}
             y={centre - fontSize(14)}
-            className="txt-sub-content fill-current font-semibold uppercase tracking-wider text-default-secondary"
+            className="fill-current uppercase tracking-wider text-default-secondary"
             style={{ fontSize: fontSize(WHEEL_TEXT.caption) }}
           >
             {centreEntry === null ? t`Spent` : csfFunctionLabel(centreEntry.csfFunction)}
-          </text>
-          <text x={centre} y={centre + fontSize(6)} className="txt-subtitle2 fill-current font-semibold text-default-primary" style={{ fontSize: fontSize(WHEEL_TEXT.amount) }}>
+          </Text>
+          <Text as="text" variant="title-sm" x={centre} y={centre + fontSize(6)} className="fill-current font-semibold text-default-primary" style={{ fontSize: fontSize(WHEEL_TEXT.amount) }}>
             {centreAmount > 0 ? formatDollar(centreAmount) : EMPTY_VALUE}
-          </text>
-          <text x={centre} y={centre + fontSize(22)} className="txt-sub-content fill-current text-default-secondary" style={{ fontSize: fontSize(WHEEL_TEXT.lines) }}>
+          </Text>
+          <Text as="text" variant="content-compact" x={centre} y={centre + fontSize(22)} className="fill-current text-default-secondary" style={{ fontSize: fontSize(WHEEL_TEXT.lines) }}>
             {centreEntry === null ? plural(centreLines, { one: '# line', other: '# lines' }) : lineShare(centreLines, centreShare)}
-          </text>
+          </Text>
         </g>
       </svg>
       <ul className="flex w-full flex-col gap-0.5">
@@ -224,7 +228,7 @@ const CSF_WHEEL_SIZE = 240;
 export const BudgetReviewCsfPanel: FunctionComponent<{ lines: ReadonlyArray<CsfLine> }> = ({ lines }) => (
   <Paper elevation={2} padding={16} className="flex flex-col gap-4">
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <span className="inline-flex items-center gap-1.5 txt-body2 font-medium">
+      <Text as="span" variant="content-compact-medium" className="inline-flex items-center gap-1.5">
         {t`Spend by NIST CSF function`}
         <MetricInfo
           title={t`Spend by NIST CSF function`}
@@ -232,7 +236,7 @@ export const BudgetReviewCsfPanel: FunctionComponent<{ lines: ReadonlyArray<CsfL
           how={t`A line takes every function its controls map to in the CSF 2.0 crosswalk, and counts its whole spend in each.`}
           caveat={t`A line touching several functions counts in each, so the amounts do not add up to the review's spend.`}
         />
-      </span>
+      </Text>
       <span className="inline-flex gap-4">
         <Swatch opacity={natureOpacity('build')} label={lineNatureLabel('build')} />
         <Swatch opacity={natureOpacity('run')} label={lineNatureLabel('run')} />

@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { DEFAULT_PHISHING_SUSCEPTIBILITY, utcCalendarDay } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -42,20 +42,20 @@ export const CrqSettingsPhishingSimulationsSection: FunctionComponent<CrqSetting
 
   return (
     <SectionCard title={t`Phishing simulations`}>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>
           The share of your people caught by your last phishing simulation campaign. Without a
           declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials
           or enable a macro on a phishing email, before any awareness training.
         </Trans>
-      </p>
-      <p className="txt-sub-content text-muted-foreground">
+      </Text>
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>
           The rate is read as measured under the awareness training declared today: update it when
           the training changes. Once the campaign is older than the validity of a test result, the
           engine reads the default again.
         </Trans>
-      </p>
+      </Text>
       <div className="grid grid-cols-2 gap-4">
         <Controller
           control={control}

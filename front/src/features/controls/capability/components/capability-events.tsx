@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
-import { Avatar, Chip, Icon } from '@filigran/design-system';
+import { Avatar, Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useParams } from '@tanstack/react-router';
 import { Trans } from '@lingui/react/macro';
@@ -36,12 +36,12 @@ const showsCoverage = (event: CapabilityEvent) => (isScopeEvent(event)
   ? event.oldCoverage !== event.newCoverage
   : event.type === 'coverage_change' || event.type === 'assessment_set' || event.type === 'assessment_change');
 
-const Inherited = () => <span className="txt-sub-content text-muted-foreground"><Trans>Inherited from the tenant</Trans></span>;
+const Inherited = () => <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>;
 
 const ScopeAxisChange = ({ from, to }: { from: ReactNode, to: ReactNode }) => (
   <div className="flex items-center gap-x-2">
     {from}
-    <span className="text-muted-foreground txt-sub-content">→</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">→</Text>
     {to}
   </div>
 );
@@ -53,7 +53,7 @@ const EventSources = ({ sources }: { sources: CapabilityEvent['sources'] }) => {
   }
   return (
     <div className="space-y-1">
-      <p className="txt-sub-content"><Trans>Sources</Trans></p>
+      <Text variant="content-compact"><Trans>Sources</Trans></Text>
       {byAxis.map(({ axis, names: axisNames }) => {
         // In French, joinSourceNames only reads after "de", which "derived from" ends in.
         const names = joinSourceNames(axisNames);
@@ -71,7 +71,7 @@ const EventContent = ({ event }: { event: CapabilityEvent }) => (
   <div className="space-y-4">
     {showsStrength(event) && (
       <div className="space-y-2">
-        <p className="txt-sub-content"><Trans>Strength</Trans></p>
+        <Text variant="content-compact"><Trans>Strength</Trans></Text>
         {isScopeEvent(event)
           ? (
             <ScopeAxisChange
@@ -84,7 +84,7 @@ const EventContent = ({ event }: { event: CapabilityEvent }) => (
     )}
     {showsCoverage(event) && (
       <div className="space-y-2">
-        <p className="txt-sub-content"><Trans>Coverage</Trans></p>
+        <Text variant="content-compact"><Trans>Coverage</Trans></Text>
         {isScopeEvent(event)
           ? (
             <ScopeAxisChange
@@ -98,7 +98,7 @@ const EventContent = ({ event }: { event: CapabilityEvent }) => (
     <EventSources sources={event.sources} />
     {event.comment && (
       <div>
-        <p className="txt-sub-content"><Trans>Comment</Trans></p>
+        <Text variant="content-compact"><Trans>Comment</Trans></Text>
         <p className="mt-1 italic">"{event.comment}"</p>
       </div>
     )}
@@ -145,7 +145,7 @@ const EventAuthor = ({ event }: { event: CapabilityEvent }) => (
     {event.userId !== null && event.userName && <Avatar name={event.userName} showName />}
     {event.connector !== null && <Chip label={event.connector === DERIVATION_WRITER ? t`Derivation` : formatConnectorName(event.connector)} />}
     {/* `user_id` is set null when the user is deleted, and a null connector means a user wrote the line. */}
-    {event.userId === null && event.connector === null && <span className="txt-sub-content text-muted-foreground">{t`Deleted user`}</span>}
+    {event.userId === null && event.connector === null && <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Deleted user`}</Text>}
   </>
 );
 
@@ -174,7 +174,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
                   {moves.map((move) => <AxisMovePill key={move.axis} move={move} inScope={isScopeEvent(event)} />)}
                 </div>
               )}
-              {event.comment && <p className="txt-sub-content italic text-muted-foreground">"{event.comment}"</p>}
+              {event.comment && <Text variant="content-compact" className="italic text-muted-foreground">"{event.comment}"</Text>}
             </div>
           </div>
         );
@@ -186,9 +186,9 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
         const event = row.original;
         return (
           <div className="py-3">
-            <p className="flex h-7 items-center justify-end whitespace-nowrap txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="flex h-7 items-center justify-end whitespace-nowrap text-muted-foreground">
               {formatDateTime(event.createdAt)}
-            </p>
+            </Text>
           </div>
         );
       },
@@ -231,9 +231,9 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
                 <EventAuthor event={selectedEvent} />
                 {inScope && <EventLevelTag event={selectedEvent} />}
               </span>
-              <p className="txt-sub-content text-muted-foreground">
+              <Text variant="content-compact" className="text-muted-foreground">
                 {formatDateTime(selectedEvent.createdAt)}
-              </p>
+              </Text>
             </div>
             <EventContent event={selectedEvent} />
           </div>

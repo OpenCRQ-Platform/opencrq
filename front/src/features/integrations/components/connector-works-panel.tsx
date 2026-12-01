@@ -4,6 +4,7 @@ import { CONNECTOR_INVENTORY } from '@app/module/client';
 import { useQuery } from '@tanstack/react-query';
 import type { ConnectorSource } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { useTRPC } from '../../../lib';
 import { RunHistoryPanel } from '../../jobs/components/run-history-panel';
 
@@ -24,9 +25,9 @@ export const ConnectorWorksPanel: FunctionComponent<{ source: ConnectorSource }>
 
   if (!producesRuns) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>This connector ingests continuously and produces no runs.</Trans>
-      </p>
+      </Text>
     );
   }
 

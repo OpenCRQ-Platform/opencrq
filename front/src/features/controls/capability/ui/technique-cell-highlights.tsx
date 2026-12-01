@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityFunction } from '@app/module/client';
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import type { ReactNode } from 'react';
 import type { ControlTechniqueTestReading, CoveredTechniqueTestReading, TechniqueTestOutcome } from '../types/validation';
 import type { CellBar, HighlightedTechnique } from '../../../../components/shared/ttp-matrix-cell';
@@ -78,36 +78,36 @@ const TestedCellTooltip = ({ verdict, verdictColor, efficacy, efficacyColor, bar
   origin?: string,
 }): ReactNode => (
   <>
-    <span className="flex items-center gap-1.5 txt-sub-content font-medium" style={{ color: verdictColor }}>
+    <Text as="span" variant="content-compact-medium" className="flex items-center gap-1.5" style={{ color: verdictColor }}>
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: verdictColor }} />
       {verdict}
-    </span>
+    </Text>
     {efficacy !== undefined && (
       <span className="flex items-baseline gap-2">
-        <span className="txt-title font-medium leading-none tabular-nums" style={efficacyColor === undefined ? undefined : { color: efficacyColor }}>{efficacy}</span>
-        <span className="txt-sub-content text-muted-foreground"><Trans>Engine efficacy</Trans></span>
+        <Text as="span" variant="title-md" className="leading-none tabular-nums" style={efficacyColor === undefined ? undefined : { color: efficacyColor }}>{efficacy}</Text>
+        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Engine efficacy</Trans></Text>
       </span>
     )}
     <CellBars bars={bars} named />
-    <span className="txt-sub-content text-muted-foreground">{result}</span>
-    {origin !== undefined && <span className="txt-sub-content text-muted-foreground">{origin}</span>}
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{result}</Text>
+    {origin !== undefined && <Text as="span" variant="content-compact" className="text-muted-foreground">{origin}</Text>}
   </>
 );
 
 /** What a tested cell carries, said once above the matrix. */
 export const MatrixLegend = (): ReactNode => (
-  <div className="flex flex-wrap items-center gap-3.5 txt-sub-content text-muted-foreground">
+  <div className="flex flex-wrap items-center gap-3.5 text-muted-foreground">
     <span className="flex items-center gap-1.5">
-      <span aria-hidden="true" className="txt-subtitle2 leading-none text-default-primary">%</span>
-      <Trans>Engine efficacy, on the tested techniques</Trans>
+      <Text as="span" variant="title-sm" aria-hidden="true" className="leading-none text-default-primary">%</Text>
+      <Text as="span" variant="content-compact"><Trans>Engine efficacy, on the tested techniques</Trans></Text>
     </span>
     <span className="flex items-center gap-1.5">
       <GapIcon name="pen-line" size={BAR_ICON_SIZE} />
-      <Trans context="engine efficacy">Declared</Trans>
+      <Text as="span" variant="content-compact"><Trans context="engine efficacy">Declared</Trans></Text>
     </span>
     <span className="flex items-center gap-1.5">
       <Icon name="flask-conical" size={BAR_ICON_SIZE} />
-      <Trans>OpenAEV result</Trans>
+      <Text as="span" variant="content-compact"><Trans>OpenAEV result</Trans></Text>
     </span>
   </div>
 );

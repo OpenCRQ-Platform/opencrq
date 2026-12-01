@@ -19,7 +19,7 @@ describe('SectionCard', () => {
 
     const label = screen.getByText('Details');
     expect(label.tagName).toBe('P');
-    expect(label.className).toContain('txt-sub-content');
+    expect(label.className).toContain('text-content-compact');
     expect(screen.queryByRole('heading')).toBeNull();
     expect(card(container).contains(label)).toBe(false);
     expect(card(container).contains(screen.getByText('Body'))).toBe(true);

@@ -1,4 +1,4 @@
-import { Button, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -24,7 +24,7 @@ const HitList: FunctionComponent<{ title: string, page: HitPage, render: (hit: H
   >
     <ul className="flex flex-col gap-1">
       {page.hits.map((hit) => (
-        <li key={hit.id} className="txt-body2 truncate">{render(hit)}</li>
+        <Text as="li" variant="content-compact" key={hit.id} className="truncate">{render(hit)}</Text>
       ))}
     </ul>
   </SectionCard>
@@ -60,7 +60,7 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
   if (isPending) {
     return <GlobalSearchPending />;
   }
-  const title = <h1 className="txt-title font-semibold">{t`Results for “${search}”`}</h1>;
+  const title = <Text as="h1" variant="title-md" className="font-semibold">{t`Results for “${search}”`}</Text>;
   const total = data === undefined ? 0 : data.riskScenarios.total + data.primaryAssets.total + data.supportingAssets.total
     + data.threats.total + data.organizations.total + data.controls.total;
   if (data === undefined || total === 0) {

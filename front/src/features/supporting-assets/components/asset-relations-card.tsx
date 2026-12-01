@@ -2,6 +2,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationSource, AssetSubcategory } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { AssetRelationDirection } from '../asset-relations-utils';
 import { CardField } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
@@ -45,12 +46,12 @@ const RelationRow: FunctionComponent<{ relation: AssetRelationEntry, isLast: boo
         <Link
           to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
           params={{ tenantId, supportingAssetId: otherAsset.id }}
-          className="txt-default break-words font-medium text-primary underline-offset-4 hover:underline"
+          className="break-words text-primary underline-offset-4 hover:underline"
         >
-          <AssetName name={otherAsset.name} derivedName={otherAsset.derivedName} />
+          <Text as="span" variant="content-base-medium"><AssetName name={otherAsset.name} derivedName={otherAsset.derivedName} /></Text>
         </Link>
-        <span className="txt-sub-content text-muted-foreground">{family}</span>
-        <span className="txt-sub-content text-muted-foreground"><Trans>{source}, last seen {lastSeen}</Trans></span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{family}</Text>
+        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{source}, last seen {lastSeen}</Trans></Text>
       </span>
       <span className="shrink-0">
         <AssetCriticalityChip criticality={otherAsset.criticality} />

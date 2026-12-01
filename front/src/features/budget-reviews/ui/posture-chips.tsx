@@ -14,7 +14,7 @@ export const PostureChips: FunctionComponent<{ posture: ControlPosture }> = ({ p
 export const PostureMove: FunctionComponent<{ start: ControlPosture, end: ControlPosture }> = ({ start, end }) => (
   <span className="inline-flex flex-wrap items-center gap-1.5">
     <PostureChips posture={start} />
-    <span aria-hidden="true" className="txt-sub-content text-default-secondary">&rarr;</span>
+    <span aria-hidden="true" className="text-default-secondary">&rarr;</span>
     <PostureChips posture={end} />
   </span>
 );

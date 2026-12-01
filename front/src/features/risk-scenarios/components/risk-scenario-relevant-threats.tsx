@@ -7,7 +7,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
@@ -96,26 +96,26 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
         <HiddenThreatsAlert />
         <EmptyStatePanel>
           <div className="text-center">
-            <p className="txt-subtitle font-medium">
+            <Text as="p" variant="title-sm" className="font-medium">
               {emptyState === 'no-analyses'
                 ? <Trans>No threats imported yet</Trans>
                 : <Trans>No relevant threats found</Trans>}
-            </p>
-            <p className="txt-sub-content text-muted-foreground">
+            </Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               {emptyState === 'no-analyses'
                 ? <Trans>Upload a STIX bundle to start analyzing threats.</Trans>
                 : <WeighingRuleSentence />}
-            </p>
+            </Text>
           </div>
           <Link
             from="/$tenantId/{-$organizationId}"
             to="threat-center"
-            className="txt-body2 text-primary hover:underline"
+            className="text-primary hover:underline"
           >
-            <span className="inline-flex items-center gap-1.5">
+            <Text as="span" variant="content-compact" className="inline-flex items-center gap-1.5">
               <Icon name="upload" size={16} />
               <Trans>Upload a bundle</Trans>
-            </span>
+            </Text>
           </Link>
         </EmptyStatePanel>
       </SectionCard>
@@ -130,7 +130,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 180,
       cell: ({ row }): ReactElement => (
         <span className="inline-flex items-center gap-2">
-          <span className="txt-default font-medium text-foreground">{row.original.name}</span>
+          <Text as="span" variant="content-base-medium" className="text-foreground">{row.original.name}</Text>
           <XtmRowMarks counterparts={counterparts.filter((c) => c.key === row.original.stixId.toLowerCase())} />
         </span>
       ),

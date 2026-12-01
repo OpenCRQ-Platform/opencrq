@@ -89,12 +89,9 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 ## Typography boundary
 
-- Existing legacy surfaces follow [Typography](.github/instructions/typography.instructions.md)
-  (`txt-*` classes) until they migrate.
-- FDS surfaces use the FDS `Text` component; read the current variant list from the
-  `Text` contract, never from memory.
-- In both worlds, Tailwind's native size classes (`text-sm`, `text-base`, ...) are
-  forbidden for typography.
+- All text uses the FDS `Text` component, per [Typography](.github/instructions/typography.instructions.md);
+  read the current variant list from the `Text` contract, never from memory.
+- Tailwind's native size classes (`text-sm`, `text-base`, ...) are forbidden for typography.
 
 ## Implementation bridge
 
@@ -152,7 +149,7 @@ responsive switch of `display` against one of them is dead on arrival.
 The fix is to stop pairing a variant against a shared plain name. State the value the wide
 viewport needs as the base class and, if the narrow case genuinely differs, use a `max-*` variant
 for it. On a desktop-first surface, dropping the responsive switch entirely is usually the honest
-answer: `wizard-step-indicator.tsx` carried `hidden txt-body2 sm:inline` on its step labels, which
+answer: `wizard-step-indicator.tsx` carried `hidden sm:inline` on its step labels, which
 meant no wizard in the app had ever shown them.
 
 The bridge that makes this so, and what to check after a version bump, are in the `fds-migration`

@@ -5,6 +5,7 @@ import { notFound } from '@tanstack/react-router';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { DescriptionField, DetailPageLayout, InfoField, SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { getDwellSensitivityLabel, getScalingVariableLabel } from '../loss-driver-labels';
@@ -36,9 +37,9 @@ export const LossDriverBody: FunctionComponent<LossDriverBodyProps> = ({ lossDri
 
     <LossDriverActivationMatrix lossDriverId={lossDriver.id} />
 
-    <p className="txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="text-muted-foreground">
       <Trans>Loss drivers are platform reference data and cannot be edited.</Trans>
-    </p>
+    </Text>
   </div>
 );
 

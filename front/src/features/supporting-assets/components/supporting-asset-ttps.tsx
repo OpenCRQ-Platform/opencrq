@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, ExpectationType } from '@app/module/client';
@@ -101,9 +101,9 @@ const techniqueColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown>
   size: 320,
   cell: ({ row }) => (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate font-mono txt-sub-content text-muted-foreground">
+      <Text as="span" variant="content-compact" className="truncate font-mono text-muted-foreground">
         {[row.original.externalId, ...row.original.tactics].join(' · ')}
-      </span>
+      </Text>
       <span className="truncate">{row.original.name}</span>
     </span>
   ),
@@ -243,9 +243,9 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
 
   if (isUnreadable) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>The technique readings could not be loaded.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -254,12 +254,12 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
         <Icon name="shield" size={24} className="text-muted-foreground" />
         <div className="text-center">
-          <p className="txt-subtitle2">
+          <Text as="p" variant="title-sm">
             <Trans>No ATT&CK techniques associated</Trans>
-          </p>
-          <p className="txt-sub-content text-muted-foreground">
+          </Text>
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>Techniques are managed on the supporting asset category configuration.</Trans>
-          </p>
+          </Text>
         </div>
       </div>
     );
@@ -286,9 +286,9 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
         initialSorting={[{ id: 'verdict', desc: false }]}
         leftHeaderContent={
           <div className="flex items-start gap-1.5">
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>Techniques identified as enabling compromise of this asset.</Trans>
-            </p>
+            </Text>
             <MetricInfo
               className="mt-0.5"
               title={t`Technique verdict`}

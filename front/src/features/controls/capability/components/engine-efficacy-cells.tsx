@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -24,7 +24,7 @@ export const OpenAevResult: FunctionComponent<{ reading: TechniqueTestReading | 
   return (
     <span className="flex flex-col">
       <span>{testResultText(reading.function, reading.tested)}</span>
-      <span className="txt-sub-content text-default-secondary">{hostResultText(reading.tested)}</span>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{hostResultText(reading.tested)}</Text>
     </span>
   );
 };
@@ -58,7 +58,7 @@ export const EngineEfficacyFigure: FunctionComponent<{
   return (
     <span className="flex flex-col">
       <span className="font-medium" style={color === undefined ? undefined : { color }}>{formatEnginePercent(reading.efficacy)}</span>
-      <span className="txt-sub-content text-default-secondary"><Trans>Declared {declared}</Trans></span>
+      <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Declared {declared}</Trans></Text>
     </span>
   );
 };

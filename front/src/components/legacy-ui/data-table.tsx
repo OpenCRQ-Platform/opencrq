@@ -47,6 +47,7 @@ import {
   useImperativeHandle, useMemo, useState,
 } from 'react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { Text } from '@filigran/design-system';
 import {
   ArrowNextIcon,
   ArrowPreviousIcon, CloseIcon,
@@ -435,14 +436,14 @@ const DataTableHeadBarOptions = () => {
           aria-label={t_i18n('Go to previous page')}>
           <ArrowPreviousIcon className="size-3 text-primary" />
         </Button>
-        <div className="px-s leading-none text-text-secondary txt-sub-content ">
+        <Text as="div" variant="content-compact" className="px-s leading-none text-text-secondary">
           <span className="text-foreground">
             {table.getRowCount() > 0 ? pageIndex * pageSize + 1 : 0}
             {' - '}
             {Math.min((pageIndex + 1) * pageSize, table.getRowCount())}
           </span>{' '}
           / {table.getRowCount()}
-        </div>
+        </Text>
         <Button
           variant="ghost"
           size="icon"

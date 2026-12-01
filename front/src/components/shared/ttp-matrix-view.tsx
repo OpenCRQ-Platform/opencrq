@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -107,7 +107,7 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
   const shownColumns = filterHighlightedOnly ? columns.filter(({ techniques }) => techniques.length > 0) : columns;
 
   if (shownColumns.length === 0) {
-    return <p className="p-2 text-center txt-sub-content text-muted-foreground">{t`No highlighted techniques`}</p>;
+    return <Text variant="content-compact" className="p-2 text-center text-muted-foreground">{t`No highlighted techniques`}</Text>;
   }
 
   return (
@@ -125,16 +125,16 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
         <div className="flex gap-1" style={{ minWidth: `${shownColumns.length * 180}px` }}>
           {shownColumns.map(({ tactic, techniques }) => (
             <div key={tactic.id} className="flex w-44 flex-shrink-0 flex-col">
-              <div className="px-2 py-2 text-center txt-sub-content font-semibold">
+              <div className="px-2 py-2 text-center">
                 <Link
                   from="/$tenantId/{-$organizationId}"
                   to="settings/taxonomies/mitre-attack/tactics/$tacticExternalId"
                   params={{ tacticExternalId: tactic.externalId }}
                   className="hover:text-primary hover:underline"
                 >
-                  {tactic.name}
+                  <Text as="span" variant="content-compact-bold">{tactic.name}</Text>
                 </Link>
-                <span className="ml-1 txt-mini text-muted-foreground">({techniques.length})</span>
+                <Text variant="content-caption" className="ml-1 text-muted-foreground">({techniques.length})</Text>
               </div>
               <div className="flex-1">
                 {techniques.map((tech) => (

@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton } from '@filigran/design-system';
+import { Button, Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
@@ -34,13 +34,13 @@ export const XtmOneMcpCard: FunctionComponent = () => {
   return (
     <SectionCard title={t`XTM One MCP server`}>
       <div className="flex flex-col gap-4">
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {t`This platform is connected to XTM One, which natively exposes an MCP (Model Context Protocol) server for OpenCRQ. AI clients such as Cursor or Claude Desktop can work with frameworks, controls, assessments and risk scenarios with your own permissions.`}
-        </p>
+        </Text>
         <div className="flex items-center gap-2">
-          <code className="txt-body2 flex-1 truncate rounded border bg-muted px-3 py-2 font-mono select-all">
+          <Text as="code" variant="content-compact" className="flex-1 truncate rounded border bg-muted px-3 py-2 font-mono select-all">
             {mcpEndpointUrl}
-          </code>
+          </Text>
           <TooltipHintProvider>
             <TooltipHint hint={t`Copy MCP endpoint URL`}>
               <IconButton
@@ -56,9 +56,9 @@ export const XtmOneMcpCard: FunctionComponent = () => {
             </TooltipHint>
           </TooltipHintProvider>
         </div>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {t`Authenticate with a personal XTM One API key passed as a bearer token. Your endpoint, connection status and ready-to-copy client configuration are available in your XTM One profile.`}
-        </p>
+        </Text>
         <div className="flex justify-end">
           <Button priority="secondary" asChild>
             <a href={xtmOneProfileUrl} target="_blank" rel="noopener noreferrer">

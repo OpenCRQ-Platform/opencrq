@@ -1,6 +1,6 @@
 import type { MaturityLevel } from '@app/module/client';
 import { MATURITY_LEVELS } from '@app/module/client';
-import { Button, DrawerBody, Icon, Textarea } from '@filigran/design-system';
+import { Button, DrawerBody, Icon, Text, Textarea } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -70,15 +70,15 @@ const LevelPicker: FunctionComponent<{
 }> = ({ value, notApplicable, onPick }) => (
   <div className="flex flex-col gap-3">
     <span className="flex flex-col gap-0.5">
-      <span className="flex items-center gap-1.5 txt-default font-medium">
+      <Text as="span" variant="content-base-medium" className="flex items-center gap-1.5">
         <Trans>What is the maturity level?</Trans>
         <InfoTooltip label={t`What each maturity level requires`} side="bottom">
           <LevelDefinitions />
         </InfoTooltip>
-      </span>
-      <span className="txt-sub-content text-default-secondary">
+      </Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         <Trans>Maturity scale, from 0 to 5</Trans>
-      </span>
+      </Text>
     </span>
     <div role="group" aria-label={t`Maturity level`} className="grid grid-cols-3 gap-2">
       {MATURITY_LEVELS.map((level) => {
@@ -115,9 +115,9 @@ const FedControls: FunctionComponent<{ controls: ReadonlyArray<AssessmentControl
   const count = controls.length;
   return (
     <section className="flex flex-col gap-2 border-t border-[var(--fds-border-elevation-subtle-soft)] pt-4">
-      <h3 className="txt-container-title text-default-secondary"><Trans>Controls fed · {count}</Trans></h3>
+      <Text as="h3" variant="content-compact" className="uppercase text-default-secondary"><Trans>Controls fed · {count}</Trans></Text>
       {count === 0
-        ? <p className="txt-sub-content text-default-secondary"><Trans>This requirement feeds no OpenCRQ control.</Trans></p>
+        ? <Text variant="content-compact" className="text-default-secondary"><Trans>This requirement feeds no OpenCRQ control.</Trans></Text>
         : (
           <ul className="flex flex-col gap-2">
             {controls.map((control) => (
@@ -129,7 +129,7 @@ const FedControls: FunctionComponent<{ controls: ReadonlyArray<AssessmentControl
                   className="flex items-center gap-3 rounded border border-[var(--fds-border-elevation-subtle-soft)] px-3 py-2 hover:bg-elevation-hover"
                 >
                   <ControlIdPill externalId={control.externalId} />
-                  <span className="txt-default min-w-0 flex-1 truncate text-primary">{control.name}</span>
+                  <Text as="span" variant="content-base" className="min-w-0 flex-1 truncate text-primary">{control.name}</Text>
                   <Icon name="chevron-right" size={16} className="text-primary" />
                 </Link>
               </li>
@@ -149,7 +149,7 @@ const toValues = (answer: AssessmentAnswer | undefined): ComplianceAnswerFormVal
 });
 
 const RequirementLocation: FunctionComponent<{ target: AnswerDrawerTarget }> = ({ target }) => (
-  <p className="txt-sub-content text-default-secondary">{target.path.map((node) => node.title).join(' · ')}</p>
+  <Text variant="content-compact" className="text-default-secondary">{target.path.map((node) => node.title).join(' · ')}</Text>
 );
 
 const AnswerForm: FunctionComponent<{ assessmentId: string, target: AnswerDrawerTarget }> = ({ assessmentId, target }) => {
@@ -320,9 +320,9 @@ const AnswerForm: FunctionComponent<{ assessmentId: string, target: AnswerDrawer
 
 const PublishedAnswer: FunctionComponent<{ answer: AssessmentAnswer | undefined, controls: ReadonlyArray<AssessmentControlLink> }> = ({ answer, controls }) => (
   <div className="flex flex-col gap-5">
-    <p className="txt-sub-content text-default-secondary">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>This assessment is published: its answers can no longer change until it is reopened.</Trans>
-    </p>
+    </Text>
     <div className="grid grid-cols-2 gap-4">
       <InfoField title={t`Owner`} value={answer?.owner?.name ?? answer?.owner?.email} />
       <InfoField title={t`Due date`} value={answer?.dueDate ? formatDate(answer.dueDate) : null} />

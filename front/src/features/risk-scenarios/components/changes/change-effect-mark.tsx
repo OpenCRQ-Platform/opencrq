@@ -1,6 +1,7 @@
 import type { ChangeDirection } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { cn } from '../../../../utils';
 
 const MARK: Record<ChangeDirection, { symbol: string, className: string, label: () => string }> = {
@@ -12,12 +13,14 @@ const MARK: Record<ChangeDirection, { symbol: string, className: string, label: 
 export const EffectMark: FunctionComponent<{ direction: ChangeDirection }> = ({ direction }) => {
   const mark = MARK[direction];
   return (
-    <span
+    <Text
+      as="span"
+      variant="content-compact"
       role="img"
       aria-label={mark.label()}
-      className={cn('inline-flex size-5.5 shrink-0 items-center justify-center rounded-full txt-sub-content', mark.className)}
+      className={cn('inline-flex size-5.5 shrink-0 items-center justify-center rounded-full', mark.className)}
     >
       {mark.symbol}
-    </span>
+    </Text>
   );
 };

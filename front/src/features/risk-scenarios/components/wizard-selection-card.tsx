@@ -1,5 +1,5 @@
 import type { FunctionComponent } from 'react';
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 
 const getInitials = (name: string): string => {
   const trimmed = name.trim();
@@ -38,17 +38,19 @@ export const WizardSelectionCard: FunctionComponent<WizardSelectionCardProps> = 
         : 'hover:border-primary/50 hover:shadow-sm'
     } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
   >
-    <div
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md txt-body2 font-semibold ${
+    <Text
+      as="div"
+      variant="content-compact-bold"
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${
         selected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
       }`}
     >
       {getInitials(name)}
-    </div>
+    </Text>
     <div className="min-w-0 flex-1">
-      <p className="txt-body2 font-medium leading-tight">{name}</p>
+      <Text variant="content-compact-medium" className="leading-tight">{name}</Text>
       {description && (
-        <p className="mt-0.5 line-clamp-2 txt-sub-content text-muted-foreground">{description}</p>
+        <Text variant="content-compact" className="mt-0.5 line-clamp-2 text-muted-foreground">{description}</Text>
       )}
     </div>
     {selected && (

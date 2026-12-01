@@ -2,7 +2,7 @@ import type { ScenarioFindingSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Button, Chip, Icon, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { SCENARIO_FINDING_SORT_KEYS } from '@app/module/client';
@@ -94,7 +94,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
         <span className="flex items-baseline gap-2 min-w-0">
           <span className="font-mono font-medium shrink-0">{row.original.cveId}</span>
           {row.original.cveTitle && (
-            <span className="txt-sub-content text-muted-foreground truncate">{row.original.cveTitle}</span>
+            <Text as="span" variant="content-compact" className="text-muted-foreground truncate">{row.original.cveTitle}</Text>
           )}
         </span>
       ),
@@ -168,7 +168,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
             <Chip label={depth === 0 ? t`Direct` : t`Transitive (${depth})`} />
             <AssetName name={first.viaAssetName} derivedName={first.viaAssetDerivedName} className="text-muted-foreground truncate" />
             {pathCount > 1 && (
-              <span className="txt-sub-content text-muted-foreground">+{pathCount - 1}</span>
+              <Text as="span" variant="content-compact" className="text-muted-foreground">+{pathCount - 1}</Text>
             )}
           </div>
         );
@@ -188,7 +188,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <span className="truncate font-medium">{threats[0].name}</span>
             {threats.length > 1 && (
-              <span className="txt-sub-content text-muted-foreground">+{threats.length - 1}</span>
+              <Text as="span" variant="content-compact" className="text-muted-foreground">+{threats.length - 1}</Text>
             )}
           </div>
         );
@@ -245,12 +245,12 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
         <Icon name="triangle-alert" size={24} className="text-destructive" />
         <div className="text-center">
-          <p className="txt-subtitle font-medium">
+          <Text as="p" variant="title-sm" className="font-medium">
             <Trans>Findings could not be loaded</Trans>
-          </p>
-          <p className="txt-sub-content text-muted-foreground">
+          </Text>
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>The findings for this scenario are unavailable, so this is not a clean scenario.</Trans>
-          </p>
+          </Text>
         </div>
         <Button priority="secondary" onClick={() => void refetch()}>
           <Trans>Retry</Trans>
@@ -264,12 +264,12 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
         <Icon name="shield-check" size={24} className="text-muted-foreground" />
         <div className="text-center">
-          <p className="txt-subtitle font-medium">
+          <Text as="p" variant="title-sm" className="font-medium">
             <Trans>No findings on this scenario</Trans>
-          </p>
-          <p className="txt-sub-content text-muted-foreground">
+          </Text>
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
-          </p>
+          </Text>
         </div>
       </Paper>
     );
@@ -366,11 +366,11 @@ export const RiskScenarioFindings: FunctionComponent<RiskScenarioFindingsProps> 
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 flex-wrap">
         <IconButtonGroup items={viewItems} value={filters.view} onChange={(view) => setFilters({ view })} />
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {filters.view === 'unique'
             ? <Trans>CVEs of the risk scope, ranked by what fixing each one removes from the annual loss exposure.</Trans>
             : <Trans>Findings on the assets this scenario's primary assets depend on.</Trans>}
-        </span>
+        </Text>
         {filters.view === 'unique' && <div className="ml-auto"><FigureFamilyDate riskScenarioId={riskScenarioId} family="cves" /></div>}
       </div>
       {filters.view === 'unique'

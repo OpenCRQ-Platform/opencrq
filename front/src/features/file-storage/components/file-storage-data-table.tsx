@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { ActorName } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -61,7 +61,7 @@ export const FileStorageDataTable: FunctionComponent = () => {
       header: t`Type`,
       size: 180,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground txt-sub-content">{row.original.mimeType}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{row.original.mimeType}</Text>
       ),
     },
     {
@@ -82,9 +82,9 @@ export const FileStorageDataTable: FunctionComponent = () => {
           createdByServiceAccountId === null ? null : { id: createdByServiceAccountId, name: createdByServiceAccountName },
         );
         return (
-          <span className="text-muted-foreground txt-sub-content">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             {actor === null ? <EmptyValue /> : <ActorName actor={actor} />}
-          </span>
+          </Text>
         );
       },
     },
@@ -94,9 +94,9 @@ export const FileStorageDataTable: FunctionComponent = () => {
       header: t`Uploaded At`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {formatDateTime(row.original.createdAt)}
-        </span>
+        </Text>
       ),
     },
     ...(downloadEnabled ? [downloadColumn] : []),

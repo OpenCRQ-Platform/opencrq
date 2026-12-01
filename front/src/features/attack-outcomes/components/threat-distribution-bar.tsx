@@ -4,6 +4,7 @@ import type { FunctionComponent } from 'react';
 import { useId } from 'react';
 import type { VocabularyField } from '../data/stix-vocabulary-definitions';
 import { roundPercentPoints } from '@app/utils/decimals';
+import { Text } from '@filigran/design-system';
 import { notStatedDefinition, vocabularyDefinition } from '../data/stix-vocabulary-definitions';
 import { categoricalChartColor } from '../../../components/shared/chart-utils';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
@@ -55,7 +56,7 @@ export const ThreatDistributionBar: FunctionComponent<ThreatDistributionBarProps
 
   return (
     <div>
-      <p id={labelId} className="txt-sub-content text-muted-foreground mb-1">{label}</p>
+      <Text variant="content-compact" id={labelId} className="text-muted-foreground mb-1">{label}</Text>
       <SegmentBar
         ariaDescribedBy={legendId}
         ariaLabelledBy={labelId}
@@ -70,7 +71,7 @@ export const ThreatDistributionBar: FunctionComponent<ThreatDistributionBarProps
             const sharePercent = roundPercentPoints(bucket.share, 0);
             const count = bucket.count;
             return (
-              <li key={bucketKey(bucket.value)} className="txt-sub-content flex items-center gap-1.5">
+              <Text as="li" variant="content-compact" key={bucketKey(bucket.value)} className="flex items-center gap-1.5">
                 <ChartSwatch color={colorByKey.get(bucketKey(bucket.value))} />
                 <TooltipHint hint={bucket.value === null ? notStatedDefinition(field) : vocabularyDefinition(field, bucket.value)}>
                   <span tabIndex={0} className="decoration-dotted underline-offset-2 cursor-default">
@@ -80,7 +81,7 @@ export const ThreatDistributionBar: FunctionComponent<ThreatDistributionBarProps
                 <span className="text-muted-foreground">
                   <Trans>{count} ({sharePercent}%)</Trans>
                 </span>
-              </li>
+              </Text>
             );
           })}
         </ul>

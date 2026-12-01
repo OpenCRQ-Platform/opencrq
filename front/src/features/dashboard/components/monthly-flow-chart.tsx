@@ -17,7 +17,7 @@ interface MonthlyFlowChartProps {
 
 /* eslint-disable lingui/no-unlocalized-strings -- tooltip markup, not copy */
 const monthTooltip = (heading: string, rows: Array<{ label: string, value: string }>): string =>
-  '<div class="txt-sub-content" style="padding:9px 11px; min-width:180px;">'
+  '<div class="content-compact" style="padding:9px 11px; min-width:180px;">'
   + `<div style="font-weight:600; margin-bottom:5px;">${escapeHtml(heading)}</div>`
   + `${rows.map((row) => chartTooltipRow(row)).join('')}</div>`;
 /* eslint-enable lingui/no-unlocalized-strings */

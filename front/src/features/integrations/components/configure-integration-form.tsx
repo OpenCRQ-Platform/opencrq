@@ -1,4 +1,4 @@
-import { Input } from '@filigran/design-system';
+import { Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -51,7 +51,7 @@ export const ScheduleFields: FunctionComponent<ScheduleFieldsProps> = ({ control
   const nextRun = schedule === null ? null : nextOccurrence(schedule, openedAtMs);
   return (
     <div className="flex flex-col gap-4 border-t border-elevation-subtle-soft pt-5">
-      <span className="txt-category"><Trans>Schedule</Trans></span>
+      <Text as="span" variant="title-xs"><Trans>Schedule</Trans></Text>
       <Controller
         control={control}
         name="cadence"

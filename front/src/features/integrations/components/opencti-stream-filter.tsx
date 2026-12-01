@@ -1,4 +1,4 @@
-import { Chip, Tabs, TabsContent, TabsList, TabsTrigger } from '@filigran/design-system';
+import { Chip, Tabs, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -33,8 +33,8 @@ export const OpenctiStreamFilterPrecis: FunctionComponent<{ precis: StreamFilter
 
 const Clause: FunctionComponent<{ clause: StreamFilterClause }> = ({ clause }) => (
   <div className="flex flex-wrap items-center gap-1.5">
-    <span className="txt-sub-content text-muted-foreground">{streamFilterKeyLabel(clause.key[0] ?? '')}</span>
-    <span className="txt-sub-content italic text-muted-foreground">{streamFilterOperatorLabel(clause.operator)}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{streamFilterKeyLabel(clause.key[0] ?? '')}</Text>
+    <Text as="span" variant="content-compact" className="italic text-muted-foreground">{streamFilterOperatorLabel(clause.operator)}</Text>
     {clause.values.map((value) => (
       <Chip key={value} severity="neutral" label={value} />
     ))}
@@ -46,9 +46,9 @@ const Group: FunctionComponent<{ group: StreamFilterGroup }> = ({ group }) => {
   return (
     <div className="flex flex-col gap-2">
       {parts > 1 && (
-        <span className="txt-category text-muted-foreground">
+        <Text as="span" variant="title-xs" className="text-muted-foreground">
           {group.mode === 'and' ? t`All of` : t`Any of`}
-        </span>
+        </Text>
       )}
       <div className={parts > 1 ? 'flex flex-col gap-2.5 border-l pl-3.5' : 'flex flex-col gap-2.5'}>
         {group.filters.map((clause, index) => (
@@ -75,20 +75,20 @@ interface OpenctiStreamFilterProps {
 export const OpenctiStreamFilter: FunctionComponent<OpenctiStreamFilterProps> = ({ filterGroup, rawFilter }) => {
   if (rawFilter === null) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>This stream carries no filter. Everything its token can see passes through it.</Trans>
-      </p>
+      </Text>
     );
   }
 
-  const raw = <pre className="txt-sub-content overflow-x-auto whitespace-pre font-mono">{formatRawFilter(rawFilter)}</pre>;
+  const raw = <Text as="pre" variant="content-compact" className="overflow-x-auto whitespace-pre font-mono">{formatRawFilter(rawFilter)}</Text>;
 
   if (filterGroup === null) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>This filter could not be read. It is shown here as OpenCTI stores it.</Trans>
-        </p>
+        </Text>
         {raw}
       </div>
     );

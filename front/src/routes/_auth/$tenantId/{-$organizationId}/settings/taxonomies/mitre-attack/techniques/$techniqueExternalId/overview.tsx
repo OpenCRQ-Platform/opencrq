@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import { useTRPC } from '../../../../../../../../../lib';
 import { CardField, InfoField, SectionCard } from '../../../../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../../../../components/ui/empty-value';
@@ -52,9 +53,9 @@ const TechniqueOverview = () => {
             storageKey="technique.tactics"
             compact
             emptyState={(
-              <p className="txt-sub-content text-default-secondary">
+              <Text variant="content-compact" className="text-default-secondary">
                 <Trans>This technique belongs to no tactic.</Trans>
-              </p>
+              </Text>
             )}
           />
         </SectionCard>
@@ -65,9 +66,9 @@ const TechniqueOverview = () => {
             storageKey="technique.subTechniques"
             compact
             emptyState={(
-              <p className="txt-sub-content text-default-secondary">
+              <Text variant="content-compact" className="text-default-secondary">
                 <Trans>This technique has no sub-technique.</Trans>
-              </p>
+              </Text>
             )}
           />
         </SectionCard>
@@ -78,9 +79,9 @@ const TechniqueOverview = () => {
             storageKey="technique.mitigations"
             compact
             emptyState={(
-              <p className="txt-sub-content text-default-secondary">
+              <Text variant="content-compact" className="text-default-secondary">
                 <Trans>MITRE ATT&CK recommends no mitigation for this technique.</Trans>
-              </p>
+              </Text>
             )}
           />
         </SectionCard>

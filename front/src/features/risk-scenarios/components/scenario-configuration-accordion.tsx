@@ -1,6 +1,7 @@
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { MissingDataItem } from './use-missing-data-items';
 import { MISSING_DATA_ACTION_CLASS, MissingDataAccordion } from '../../../components/shared';
 
@@ -22,7 +23,7 @@ export const ScenarioConfigurationAccordion: FunctionComponent<ScenarioConfigura
       description: item.description,
       action: item.action && (
         <Link from={item.action.from} to={item.action.to} className={MISSING_DATA_ACTION_CLASS}>
-          {item.action.text}
+          <Text as="span" variant="content-compact">{item.action.text}</Text>
         </Link>
       ),
     }))}

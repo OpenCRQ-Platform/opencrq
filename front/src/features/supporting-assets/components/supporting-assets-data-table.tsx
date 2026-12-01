@@ -1,4 +1,4 @@
-import { Button, Chip, Icon } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
@@ -528,11 +528,11 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
               count={activeFilterCount}
               onClearAll={() => applyFilters(SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS)}
             />
-            <span className="txt-sub-content text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-muted-foreground">
               {plural(total, { one: '# asset', other: '# assets' })}
               {' · '}
               {plural(observationCount, { one: '# source observation', other: '# source observations' })}
-            </span>
+            </Text>
           </div>
         )}
         onCreate={() => setCreateSheetOpen(true)}

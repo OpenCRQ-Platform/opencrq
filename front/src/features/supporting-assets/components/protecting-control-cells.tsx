@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { PostureSource } from '@app/module/client';
@@ -45,7 +45,7 @@ const LevelCell: FunctionComponent<{
       <StrengthCells filled={filled} large />
       <span>{value}</span>
     </span>
-    {note !== null && <span className="txt-sub-content text-muted-foreground">{note}</span>}
+    {note !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{note}</Text>}
   </span>
 );
 
@@ -100,7 +100,7 @@ export const EffectivenessCell: FunctionComponent<{ control: ProtectingControl }
   return (
     <span className={cn('flex items-baseline gap-1.5', effectivenessTextClass(band))}>
       <span className="font-semibold tabular-nums">{formatEffectivenessPercent(score)}</span>
-      <span className="txt-sub-content">{effectivenessLabel(band)}</span>
+      <Text as="span" variant="content-compact">{effectivenessLabel(band)}</Text>
     </span>
   );
 };
@@ -122,7 +122,7 @@ export const TestedOnAssetCell: FunctionComponent<{ control: ProtectingControl, 
         {tested.prevention !== null && <span>{preventionText(tested.prevention)}</span>}
         {tested.detection !== null && <span>{detectionText(tested.detection)}</span>}
       </span>
-      {caption !== '' && <span className="txt-sub-content text-muted-foreground">{caption}</span>}
+      {caption !== '' && <Text as="span" variant="content-compact" className="text-muted-foreground">{caption}</Text>}
     </span>
   );
 };

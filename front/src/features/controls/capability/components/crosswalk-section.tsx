@@ -1,5 +1,5 @@
 import type { FunctionComponent } from 'react';
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityCrosswalk } from '../types/capability';
@@ -17,20 +17,20 @@ export const CrosswalkSection: FunctionComponent<CrosswalkSectionProps> = ({ cro
     <SectionCard title={t`Crosswalk to external frameworks`}>
       <div className="flex items-start gap-2">
         <Icon name="waypoints" size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>
             This control is equivalent to the requirements and controls listed below in external
             frameworks and standards. Use them to map your existing compliance work onto this catalogue.
           </Trans>
-        </p>
+        </Text>
       </div>
 
       <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
         {groups.map((group) => (
           <div key={group.framework} className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
-              <span className="txt-category">{group.label}</span>
-              <span className="txt-sub-content text-muted-foreground">{group.externalIds.length}</span>
+              <Text as="span" variant="title-xs">{group.label}</Text>
+              <Text as="span" variant="content-compact" className="text-muted-foreground">{group.externalIds.length}</Text>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {group.externalIds.map((externalId) => (

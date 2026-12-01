@@ -1,4 +1,4 @@
-import { Icon, IconButton, Paper } from '@filigran/design-system';
+import { Icon, IconButton, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -129,17 +129,17 @@ export const RunLogsPanel: FunctionComponent<{
 
   if (error || !data) {
     return (
-      <p role="alert" className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-muted-foreground">
         <Trans>These logs could not be read.</Trans>
-      </p>
+      </Text>
     );
   }
 
   if (data.groups.length === 0) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>No logs available</Trans>
-      </p>
+      </Text>
     );
   }
 

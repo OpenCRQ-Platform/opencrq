@@ -1,6 +1,7 @@
 import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { useTRPC } from '../../../lib';
 import { truncateDescription } from '../../../utils';
@@ -55,10 +56,10 @@ export const LossDriversDataTable: FunctionComponent<LossDriversDataTableProps> 
   return (
     <>
       <div>
-        <h1>{t`Loss Drivers`}</h1>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text as="h1" variant="title-md">{t`Loss Drivers`}</Text>
+        <Text variant="content-compact" className="text-muted-foreground">
           {t`Browse the reference catalog of loss drivers, grouped by loss category.`}
-        </p>
+        </Text>
       </div>
 
       <div className="mt-4">
@@ -89,7 +90,7 @@ export const LossDriversDataTable: FunctionComponent<LossDriversDataTableProps> 
                 className="overflow-hidden rounded-lg border"
               >
                 <AccordionTrigger className="px-4 py-3 hover:no-underline">
-                  <span className="txt-category">{category.name}</span>
+                  <Text as="span" variant="title-xs">{category.name}</Text>
                 </AccordionTrigger>
 
                 <AccordionContent className="px-0 pb-0">

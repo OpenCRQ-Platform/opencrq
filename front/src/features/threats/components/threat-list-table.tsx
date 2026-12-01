@@ -1,6 +1,6 @@
 import type { ThreatEntityType, ThreatSourceKind } from '@app/module/client';
 import { activityGradeFor } from '@app/module/client';
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ColumnVisibilityState } from '@tanstack/react-table';
 import type { DataPageLayoutPaging } from '../../../components/ui/data-page-layout';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -40,7 +40,7 @@ export interface ThreatListRow {
 // (see `ThreatListRow`) — distinct from `EmptyValue`, which marks a value the data genuinely
 // has none of.
 const PendingValue: FunctionComponent = () => (
-  <span className="txt-sub-content text-muted-foreground italic">{t`Calculating…`}</span>
+  <Text as="span" variant="content-compact" className="text-muted-foreground italic">{t`Calculating…`}</Text>
 );
 
 const DateCell: FunctionComponent<{ date: Date | string, title?: string }> = ({ date, title }) => (
@@ -272,9 +272,9 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
       header: t`Original Creation Date`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {row.original.stixCreated ? formatDate(row.original.stixCreated) : <EmptyValue />}
-        </span>
+        </Text>
       ),
     },
     {
@@ -283,9 +283,9 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
       header: t`Last Updated`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {formatDate(row.original.updatedAt)}
-        </span>
+        </Text>
       ),
     },
   ];

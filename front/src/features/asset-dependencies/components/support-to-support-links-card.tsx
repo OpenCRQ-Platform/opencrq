@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table/legacy';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
@@ -59,7 +59,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
         const label = row.original.direction === 'provides' ? t`Provides` : t`Depends on`;
         return (
           <span className="flex items-center gap-1.5">
-            <span className="txt-default text-muted-foreground">{arrow}</span>
+            <Text as="span" variant="content-base" className="text-muted-foreground">{arrow}</Text>
             <span>{label}</span>
           </span>
         );

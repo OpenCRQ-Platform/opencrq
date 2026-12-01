@@ -8,7 +8,7 @@ import {
   SUBCATEGORY_TO_CATEGORY,
   SUPPORT_TO_PRIMARY_LINK_ROLES,
 } from '@app/module/client';
-import { Input, Switch } from '@filigran/design-system';
+import { Input, Switch, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -149,8 +149,8 @@ const RuleForm: FunctionComponent<{ rule: DependencyRule | null }> = ({ rule }) 
 
       <section className="flex flex-col gap-4" aria-labelledby="dependency-rule-conditions">
         <div className="flex flex-col gap-1">
-          <h3 id="dependency-rule-conditions" className="txt-category">{t`Conditions`}</h3>
-          <p className="txt-sub-content text-muted-foreground">{t`A supporting asset matches when it meets every condition set here.`}</p>
+          <Text as="h3" variant="title-xs" id="dependency-rule-conditions">{t`Conditions`}</Text>
+          <Text variant="content-compact" className="text-muted-foreground">{t`A supporting asset matches when it meets every condition set here.`}</Text>
         </div>
         <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
           <Controller

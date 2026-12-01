@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Icon } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -121,9 +121,9 @@ export const TreatmentPlanControlsCard: FunctionComponent<TreatmentPlanControlsC
           params: { controlId: row.original.capabilityId },
         })}
         emptyState={(
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>This plan moves no control yet.</Trans>
-          </p>
+          </Text>
         )}
       />
     </SectionCard>

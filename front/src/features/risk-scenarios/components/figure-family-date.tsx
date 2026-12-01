@@ -1,4 +1,4 @@
-import { Button, Icon } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -34,9 +34,9 @@ export const FigureFamilyDate: FunctionComponent<FigureFamilyDateProps> = ({ ris
 
   return (
     <div className="flex items-center gap-2">
-      <span className="txt-sub-content text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-muted-foreground">
         <Trans>Computed on {computedAt}, before the current ALE.</Trans>
-      </span>
+      </Text>
       <Button
         priority="tertiary"
         size="sm"

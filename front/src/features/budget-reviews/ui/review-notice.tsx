@@ -1,4 +1,4 @@
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 
 type NoticeTone = 'warning' | 'info';
@@ -22,10 +22,10 @@ export const ReviewNotice: FunctionComponent<ReviewNoticeProps> = ({ children, a
       className="flex items-center justify-between gap-4 rounded-[var(--fds-radius-sm)] px-4 py-3"
       style={{ background: colors.background }}
     >
-      <span className="flex items-center gap-2.5 txt-body2">
+      <Text as="span" variant="content-compact" className="flex items-center gap-2.5">
         <Icon name={tone === 'info' ? 'info' : 'triangle-alert'} size={16} className={colors.icon} />
         {children}
-      </span>
+      </Text>
       {action}
     </div>
   );

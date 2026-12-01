@@ -7,6 +7,7 @@ import type { HeldPlanMove, PlanLever } from '../treatment-plan-utils';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { useForm, useFormState } from 'react-hook-form';
+import { Text } from '@filigran/design-system';
 import {
   DrawerFormActions,
   DrawerFormBody,
@@ -170,7 +171,7 @@ const TreatmentPlanAddForm: FunctionComponent<TreatmentPlanAddFormProps> = ({ or
 
       {choice === NEW_PLAN && <TreatmentPlanIdentityFields control={form.control} />}
 
-      <span className="txt-category"><Trans>Controls</Trans></span>
+      <Text as="span" variant="title-xs"><Trans>Controls</Trans></Text>
       <DataPageLayout
         data={moveRows}
         columns={columns}

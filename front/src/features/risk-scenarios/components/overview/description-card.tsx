@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -18,9 +18,9 @@ export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ descr
     <div className="flex flex-wrap items-center gap-4">
       {primaryAssets.length > 0 && (
         <div className="flex items-center gap-2">
-          <span className="txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             <Trans>Primary Assets</Trans>:
-          </span>
+          </Text>
           <div className="flex flex-wrap gap-1">
             {primaryAssets.map((asset) => (
               <Chip key={asset.id} label={asset.name} />
@@ -30,17 +30,17 @@ export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ descr
       )}
       {attackOutcome && (
         <div className="flex items-center gap-2">
-          <span className="txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             <Trans>Attack Outcome</Trans>:
-          </span>
+          </Text>
           <Chip label={attackOutcome.name} />
         </div>
       )}
       <div className="flex items-center gap-2">
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           <Trans>Owner</Trans>:
-        </span>
-        {owner?.name ? <Chip label={owner.name} /> : <span className="txt-body2">{EMPTY_VALUE}</span>}
+        </Text>
+        {owner?.name ? <Chip label={owner.name} /> : <Text as="span" variant="content-compact">{EMPTY_VALUE}</Text>}
       </div>
     </div>
   </SectionCard>

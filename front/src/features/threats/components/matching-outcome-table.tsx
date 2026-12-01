@@ -1,6 +1,7 @@
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId } from 'react';
+import { Text } from '@filigran/design-system';
 import { OutcomeScoreBadge } from '../../../components/shared';
 
 export interface MatchingOutcomeRow {
@@ -43,21 +44,21 @@ export const MatchingOutcomeTable: FunctionComponent<MatchingOutcomeTableProps> 
     <div>
       {heading && (
         <div className="flex items-center gap-1.5 mb-2">
-          <p id={labelId} className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" id={labelId} className="text-muted-foreground">
             {heading}
-          </p>
+          </Text>
           {headingInfo}
         </div>
       )}
       <table className="w-full" aria-labelledby={heading ? labelId : undefined} aria-label={heading ? undefined : ariaLabel}>
         <thead>
           <tr>
-            <th scope="col" className="txt-sub-content text-muted-foreground text-left font-normal">
+            <Text as="th" variant="content-compact" scope="col" className="text-muted-foreground text-left">
               {entityColumnLabel}
-            </th>
-            <th scope="col" className="txt-sub-content text-muted-foreground text-left font-normal">
+            </Text>
+            <Text as="th" variant="content-compact" scope="col" className="text-muted-foreground text-left">
               <Trans>Probability</Trans>
-            </th>
+            </Text>
           </tr>
         </thead>
         <tbody>

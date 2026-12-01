@@ -1,4 +1,4 @@
-import { Avatar, Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Icon, Input } from '@filigran/design-system';
+import { Avatar, Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Icon, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { createFileRoute, notFound, useBlocker } from '@tanstack/react-router';
@@ -172,8 +172,8 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
         <div className="flex items-center gap-4 -mt-2">
           <Avatar name={displayName} size="lg" aria-hidden />
           <div className="flex flex-col">
-            {effectiveTitle && <span className="txt-sub-content text-muted-foreground">{effectiveTitle}</span>}
-            <span className="txt-sub-content text-muted-foreground">{data.email}</span>
+            {effectiveTitle && <Text as="span" variant="content-compact" className="text-muted-foreground">{effectiveTitle}</Text>}
+            <Text as="span" variant="content-compact" className="text-muted-foreground">{data.email}</Text>
           </div>
         </div>
 

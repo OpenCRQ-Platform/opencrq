@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro';
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
 import { SectionCard } from '../../../components/shared';
 import { cn } from '../../../utils';
@@ -17,19 +17,20 @@ import { cn } from '../../../utils';
 
 /** Micro caption above a figure. Letterspaced, because 12px uppercase without it reads as noise. */
 export const Caption: FunctionComponent<{ children: ReactNode, className?: string }> = ({ children, className }) => (
-  <p className={cn('txt-container-title text-muted-foreground', className)} style={{ letterSpacing: '0.08em' }}>
+  <Text variant="content-compact" className={cn('uppercase text-muted-foreground', className)} style={{ letterSpacing: '0.08em' }}>
     {children}
-  </p>
+  </Text>
 );
 
 /** A quiet pill for a categorical value: dimension, mode, unit. */
 export const MetaChip: FunctionComponent<{ children: ReactNode, className?: string }> = ({ children, className }) => (
-  <span
-    className={cn('txt-mini bg-muted/70 text-muted-foreground inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-medium uppercase', className)}
+  <Text
+    variant="content-caption"
+    className={cn('bg-muted/70 text-muted-foreground inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-medium uppercase', className)}
     style={{ letterSpacing: '0.06em' }}
   >
     {children}
-  </span>
+  </Text>
 );
 
 /** A number in its own right, tabular so a column of them lines up. */
@@ -51,12 +52,13 @@ export const MagnitudeBar: FunctionComponent<{ ratio: number, className?: string
 
 /** Rank chip for an ordered list. Zero-padded so 1 and 10 occupy the same width. */
 export const RankChip: FunctionComponent<{ rank: number }> = ({ rank }) => (
-  <span
-    className="txt-mini bg-muted text-muted-foreground inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-semibold"
+  <Text
+    variant="content-caption"
+    className="bg-muted text-muted-foreground inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-semibold"
     style={{ fontVariantNumeric: 'tabular-nums' }}
   >
     {String(rank).padStart(2, '0')}
-  </span>
+  </Text>
 );
 
 /**
@@ -162,7 +164,7 @@ export const RankedList: FunctionComponent<{
     );
   }
   if (rows.length === 0) {
-    return <p className="txt-sub-content text-muted-foreground py-10 text-center">{empty}</p>;
+    return <Text variant="content-compact" className="text-muted-foreground py-10 text-center">{empty}</Text>;
   }
   return (
     <div className="flex flex-col gap-0.5">
@@ -171,11 +173,11 @@ export const RankedList: FunctionComponent<{
           <>
             <span className="flex w-full items-center gap-2">
               <RankChip rank={index + 1} />
-              <span className="txt-table min-w-0 flex-1 truncate font-medium group-hover:underline">{row.label}</span>
+              <Text as="span" variant="content-base-medium" className="min-w-0 flex-1 truncate group-hover:underline">{row.label}</Text>
               <span className="flex shrink-0 flex-col items-end">
-                <Figure className="txt-table">{row.value}</Figure>
+                <Text as={Figure} variant="content-base-bold">{row.value}</Text>
                 {row.valueMeta !== undefined && (
-                  <span className="txt-mini text-muted-foreground">{row.valueMeta}</span>
+                  <Text variant="content-caption" className="text-muted-foreground">{row.valueMeta}</Text>
                 )}
               </span>
             </span>

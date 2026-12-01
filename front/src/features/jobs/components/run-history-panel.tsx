@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { RunUnit } from '@app/module/client';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import type { JobRunHistory, JobRunListItem } from '../run-types';
 import type { RunReferencesLookup } from '../use-run-references';
 import { SectionCard } from '../../../components/shared';
@@ -55,17 +56,17 @@ export const RunHistoryPanel: FunctionComponent<{
 
   if (error || !data) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>These runs could not be read.</Trans>
-      </p>
+      </Text>
     );
   }
 
   if (data.inProgressCount === 0 && data.completedCount === 0) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         {neverRanLabel}
-      </p>
+      </Text>
     );
   }
 

@@ -1,6 +1,6 @@
 import type { ThreatEntityType } from '@app/module/client';
 import { includesFolded } from '@app/utils/text-fold';
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -136,9 +136,9 @@ export const ThreatAttributionsTable: FunctionComponent<ThreatAttributionsTableP
           />
         )}
         emptyState={(
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             {isEmpty ? t`No known threat is attributed to it, nor is it attributed to one.` : t`No threat matches this search.`}
-          </p>
+          </Text>
         )}
         onClickRow={(row) => {
           void navigate({

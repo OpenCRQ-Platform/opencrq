@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { formatDollar, formatFractionAsPercent } from '../../../utils';
 import { aleShare } from '../cve-gain-utils';
 
@@ -20,7 +21,7 @@ export const AleReductionFigure: FunctionComponent<AleReductionFigureProps> = ({
       <span className="text-green-600">
         -{formatDollar(mean)}{share !== null && ` (${formatFractionAsPercent(share, 1)})`}
       </span>
-      <span className="txt-mini text-muted-foreground">{spread}</span>
+      <Text variant="content-caption" className="text-muted-foreground">{spread}</Text>
     </div>
   );
 };

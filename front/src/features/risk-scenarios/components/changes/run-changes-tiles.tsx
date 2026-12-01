@@ -1,4 +1,4 @@
-import { Button, Chip, Icon } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import type { ChangeCategoryKey } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -19,7 +19,7 @@ export const RunChangesTiles: FunctionComponent<RunChangesTilesProps> = ({ tiles
   return (
     <section className="flex flex-col gap-2.5" aria-label={t`Changes by category`}>
       <div className="flex items-baseline justify-between gap-4">
-        <h2>{selectedTiles.length === 0 ? <Trans>All changes · {total}</Trans> : <Trans>Selected changes · {total}</Trans>}</h2>
+        <Text as="h2" variant="title-sm">{selectedTiles.length === 0 ? <Trans>All changes · {total}</Trans> : <Trans>Selected changes · {total}</Trans>}</Text>
         <Button priority="tertiary" size="sm" className={cn(selected.length === 0 && 'invisible')} onClick={() => onSelect([])}>
           <Trans>Show all</Trans>
         </Button>
@@ -42,9 +42,9 @@ export const RunChangesTiles: FunctionComponent<RunChangesTilesProps> = ({ tiles
               )}
             >
               {isSelected && <Icon name="check" size={16} aria-hidden className="absolute top-2 right-2 text-primary" />}
-              <span className="txt-body2 text-muted-foreground">{CATEGORY_VIEWS[tile.key].label()}</span>
+              <Text as="span" variant="content-compact" className="text-muted-foreground">{CATEGORY_VIEWS[tile.key].label()}</Text>
               <span className="flex min-h-6 items-center gap-1.5">
-                {empty && <span className="txt-sub-content text-muted-foreground"><Trans>No change</Trans></span>}
+                {empty && <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>No change</Trans></Text>}
                 {tile.up > 0 && <Chip label={`↑ ${tile.up}`} severity="critical" className="tabular-nums" />}
                 {tile.down > 0 && <Chip label={`↓ ${tile.down}`} severity="low" className="tabular-nums" />}
                 {tile.neutral > 0 && <Chip label={`${tile.neutral}`} severity="neutral" className="tabular-nums" />}

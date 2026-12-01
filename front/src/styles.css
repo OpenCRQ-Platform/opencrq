@@ -80,26 +80,6 @@
 
   * {
     @apply border-border;
-    font-family: var(--font-ibm-plex-sans), system-ui, sans-serif;
-  }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: var(--font-geologica), system-ui, sans-serif;
-  }
-
-  h1 {
-    @apply txt-title;
-  }
-  h2 {
-    @apply txt-subtitle;
-  }
-
-  p {
-    @apply txt-default;
   }
 
   /* TW4 removed cursor:pointer from Preflight for buttons — restore it */
@@ -108,8 +88,15 @@
     cursor: pointer;
   }
 
+  /* The Named Style of `Text variant="content-base"`, read from its tokens: whatever carries no
+     `Text` of its own inherits it. */
   body {
     @apply bg-background text-foreground;
+    font-family: var(--fds-font-content-base);
+    font-size: var(--fds-text-content-base);
+    font-weight: var(--fds-font-weight-content-base);
+    line-height: var(--fds-leading-content-base);
+    letter-spacing: var(--fds-tracking-content-base);
     min-width: 900px;
     overflow-x: auto;
     overflow-y: hidden;

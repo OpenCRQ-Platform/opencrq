@@ -1,6 +1,7 @@
 import type { CoverageBucket, StrengthRung } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactElement } from 'react';
+import { Text } from '@filigran/design-system';
 import { cn } from '../../../../utils';
 import { computeSoloEffectiveness, formatEffectivenessPercent } from '../utils/capability-effectiveness';
 import { coverageLabel } from './coverage-label';
@@ -38,7 +39,7 @@ export const EffectivenessCell: FunctionComponent<DimensionCellProps> = ({ readi
   return (
     <span className={cn('flex items-baseline gap-1.5', effectivenessTextClass(band))}>
       <span className="font-semibold tabular-nums">{formatEffectivenessPercent(score)}</span>
-      <span className="txt-sub-content">{effectivenessLabel(band)}</span>
+      <Text as="span" variant="content-compact">{effectivenessLabel(band)}</Text>
     </span>
   );
 };

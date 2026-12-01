@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityFunction, TechniqueFunctionCoverage } from '@app/module/client';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
 import type { SegmentedCount } from '../../../components/ui/segmented-counts';
 import type { CellContext } from '../../controls/capability/ui/technique-cell-highlights';
@@ -52,13 +53,13 @@ const statusText = (status: OtherControlStatus, efficacy: number | null): string
 };
 
 const ControlLine: FunctionComponent<{ line: OtherControlLine }> = ({ line }) => (
-  <span className="flex items-baseline justify-between gap-2 txt-sub-content">
+  <Text as="span" variant="content-compact" className="flex items-baseline justify-between gap-2">
     <span className="min-w-0 truncate" title={line.capabilityName}>
       <span className="font-mono">{line.capabilityExternalId}</span>
       {' '}{line.capabilityName}
     </span>
     <span className="shrink-0 text-muted-foreground">{statusText(line.status, line.efficacy)}</span>
-  </span>
+  </Text>
 );
 
 interface ControlLines {
@@ -72,14 +73,14 @@ const OtherControls: FunctionComponent<ControlLines & { note: string | null }> =
   const hidden = lines.length - OTHER_CONTROLS_SHOWN;
   return (
     <span className="flex flex-col gap-1 border-t border-border pt-1.5">
-      {lines.length > 0 && <span className="txt-sub-content text-muted-foreground">{heading}</span>}
+      {lines.length > 0 && <Text as="span" variant="content-compact" className="text-muted-foreground">{heading}</Text>}
       {lines.slice(0, OTHER_CONTROLS_SHOWN).map((line) => <ControlLine key={line.capabilityId} line={line} />)}
       {hidden > 0 && (
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {plural(hidden, { one: '# more control', other: '# more controls' })}
-        </span>
+        </Text>
       )}
-      {note !== null && <span className="txt-sub-content text-muted-foreground">{note}</span>}
+      {note !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{note}</Text>}
     </span>
   );
 };
@@ -279,7 +280,7 @@ export const CoverageControlCell: FunctionComponent<{ coverage: TechniqueFunctio
   }
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="font-mono txt-sub-content text-muted-foreground">{reading.capabilityExternalId}</span>
+      <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{reading.capabilityExternalId}</Text>
       <span className="truncate" title={reading.capabilityName}>{reading.capabilityName}</span>
     </span>
   );

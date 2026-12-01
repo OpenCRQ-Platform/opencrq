@@ -139,7 +139,7 @@ export const describeHistoryRow = (
 };
 
 /** The test date of a late result, under its row; nothing for any other row. */
-export const HistoryTestedOn: FunctionComponent<{ testedAt: Date | null, className: string }> = ({ testedAt, className }) => {
+export const HistoryTestedOn: FunctionComponent<{ testedAt: Date | null, className?: string }> = ({ testedAt, className }) => {
   if (testedAt === null) {
     return null;
   }

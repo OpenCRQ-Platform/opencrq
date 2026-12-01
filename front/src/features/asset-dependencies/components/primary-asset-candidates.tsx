@@ -4,6 +4,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useLayoutEffect, useMemo, useState } from 'react';
+import { Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { LinkListValue } from '../link-list-store';
 import type { LinkDelta, LinkState, ShowFilter, StoredLink } from '../manage-dependencies-utils';
@@ -173,9 +174,9 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
     <div className="flex flex-col gap-3">
       <div>
         <p>{sentence}</p>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Pick a role to link a primary asset, and remove its last role to unlink it.</Trans>
-        </p>
+        </Text>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <DebouncedSearchField
@@ -245,7 +246,7 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
             pageIndex={currentPage - 1}
             enableSorting={false}
             onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
-            leftHeaderContent={<span className="txt-sub-content text-muted-foreground">{leftHeader}</span>}
+            leftHeaderContent={<Text as="span" variant="content-compact" className="text-muted-foreground">{leftHeader}</Text>}
             emptyState={show === 'pending' ? <Trans>No pending change.</Trans> : <Trans>No primary asset matches.</Trans>}
           />
         </LinkRoleChipWidths>

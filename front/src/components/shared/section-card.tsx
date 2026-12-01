@@ -24,9 +24,11 @@ interface SectionCardBaseProps {
 }
 
 type SectionCardProps = SectionCardBaseProps & (
-  | { titleVariant?: 'label', titleAdornment?: never }
+  | { titleVariant?: 'label', titleAdornment?: never, titlePrefix?: never }
   | {
     titleVariant: 'heading' | 'inside',
+    /** Set before the title, outside the heading element, which is already a `Text`: a badge, a number. */
+    titlePrefix?: ReactNode,
     /** Set beside the title, outside the heading element: a chip, a count, an info. */
     titleAdornment?: ReactNode,
   }
@@ -37,23 +39,25 @@ interface HeaderProps {
   title: ReactNode,
   variant: SectionCardTitleVariant,
   titleAdornment: ReactNode,
+  titlePrefix: ReactNode,
   headerAction: ReactNode,
 }
 
-const SectionCardHeader: FunctionComponent<HeaderProps> = ({ titleId, title, variant, titleAdornment, headerAction }) => {
+const SectionCardHeader: FunctionComponent<HeaderProps> = ({ titleId, title, variant, titleAdornment, titlePrefix, headerAction }) => {
   if (variant === 'label') {
     return headerAction ? (
       <div className="flex items-center justify-between">
-        <p id={titleId} className="txt-sub-content">{title}</p>
+        <Text variant="content-compact" id={titleId}>{title}</Text>
         {headerAction}
       </div>
     ) : (
-      <p id={titleId} className="txt-sub-content">{title}</p>
+      <Text variant="content-compact" id={titleId}>{title}</Text>
     );
   }
   return (
     <div className="flex min-h-9 items-center justify-between gap-4">
       <div className="flex min-w-0 items-center gap-3">
+        {titlePrefix}
         <Text variant="title-md" as="h2" id={titleId} className="flex min-w-0 items-center gap-3">{title}</Text>
         {titleAdornment}
       </div>
@@ -74,11 +78,12 @@ export const SectionCard: FunctionComponent<SectionCardProps> = ({
   elevation,
   titleVariant,
   titleAdornment,
+  titlePrefix,
 }) => {
   const titleId = useId();
   const variant = titleVariant ?? 'label';
   const header = (
-    <SectionCardHeader titleId={titleId} title={title} variant={variant} titleAdornment={titleAdornment} headerAction={headerAction} />
+    <SectionCardHeader titleId={titleId} title={title} variant={variant} titleAdornment={titleAdornment} titlePrefix={titlePrefix} headerAction={headerAction} />
   );
   const content = (
     <div className={cn('flex flex-col gap-6', contentClassName)}>

@@ -5,6 +5,7 @@ import type { AssetCategory } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ProtectingControlRow } from '../protected-by-utils';
 import { ControlIdPill } from '../../../components/shared';
@@ -112,9 +113,9 @@ export const SupportingAssetProtectedBy: FunctionComponent<SupportingAssetProtec
       />
       {testedOutside.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="txt-container-title text-muted-foreground">
+          <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">
             <Trans>Tested on this asset, outside the {category} category</Trans>
-          </span>
+          </Text>
           <DataPageLayout
             data={testedOutside}
             columns={protectingControlColumns(true)}
