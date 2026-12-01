@@ -98,7 +98,13 @@ which is `false` by default and which `back` always sets.
 ## 4. Step status
 
 Status is computed from application data, never stored, and the computation lives in the module
-service (`onboardingWizards.getOnboardingWizard`), never in the front.
+service (`onboardingWizards.getOnboardingWizard`), never in the front. The rule that turns the facts
+of a wizard into its eight statuses is one pure function, `stepStatusesOf`
+(`onboarding-wizards/wizard-steps.ts`), and the usage telemetry applies the same one across tenants
+(`readWizardFacts`, `wizard-telemetry.ts`): a rule below changes there, and its facts are read twice,
+per tenant by the repository and across tenants by `readWizardFacts`, which
+`integration-tests/src/tests/service/onboarding-wizards.test.ts` holds equal to the page at every
+stage. A new step or a changed fact is added to both.
 
 - Company is `done` when the scope has both a sector and a country. The name stays editable but
   does not count; the revenue band is optional.
@@ -455,7 +461,7 @@ shown.
 | --- | --- |
 | Table, policy, name constant | `module/src/modules/onboarding-wizards/{schema,constants}.ts` |
 | Template key on the primary asset | `onboardingTemplate` in `module/src/modules/primary-assets/schema.ts`, `PRIMARY_ASSET_ONBOARDING_TEMPLATES` in `constants.ts`, the option of `createPrimaryAsset` in `back/src/features/app-router/primary-assets/primary-assets-router.ts` |
-| Status computation | `module/src/modules/onboarding-wizards/service.ts` |
+| Status computation | `module/src/modules/onboarding-wizards/service.ts`, the rule in `wizard-steps.ts` (`stepStatusesOf`), also read across tenants by `wizard-telemetry.ts` (`readWizardFacts`) |
 | Provisioning | `module/src/modules/tenants/{repository,service}.ts` (`CreateTenantOptions`) |
 | Provisioning option wiring | `back/src/features/app-router/tenants/tenants-router.ts` |
 | Endpoint | `back/src/features/app-router/onboarding-wizard/onboarding-wizard-router.ts` |

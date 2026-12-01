@@ -2,6 +2,11 @@ import type { CounterSeriesName, DayValue } from './usage-series';
 
 export type ExportOutcome = 'sent' | 'unreachable';
 
+export interface IncrementOptions {
+  label?: string,
+  by?: number,
+}
+
 export interface ExportStatus {
   outcome: ExportOutcome,
   /** ISO date of the last attempt, successful or not. */
@@ -15,9 +20,12 @@ export interface ExportStatus {
  * implementation is meant to sit beside it, so nothing here may assume a SQL database.
  */
 export interface UsageTelemetryStorage {
-  /** Adds one to the series' row of the current UTC day. */
-  increment: (series: CounterSeriesName) => Promise<void>,
-  /** The series' days among the last `days` UTC days, today included, oldest first. A day without an event has no entry. */
+  /** Adds `by` (one by default) to the series' row of the current UTC day, the row of `label` for a labelled series. */
+  increment: (series: CounterSeriesName, options?: IncrementOptions) => Promise<void>,
+  /**
+   * The series' days among the last `days` UTC days, today included, oldest first, one entry per
+   * label of a labelled series. A day without an event has no entry.
+   */
   readDays: (series: string, days: number) => Promise<Array<DayValue>>,
   /** Drops the counter days older than the last `days` UTC days. */
   deleteDaysBeyond: (days: number) => Promise<void>,

@@ -1,4 +1,5 @@
 import { schema } from '@app/module';
+import { PAGE_BATCH_MAX_OPENS_PER_PAGE } from '@app/utils';
 import { usageTelemetryHooks } from '@app/back/src/features/app-router/usage-telemetry-hooks';
 import { createCount } from '@app/back/src/services/usage-telemetry/create-count';
 import { createPostgresUsageStorage } from '@app/back/src/services/usage-telemetry/usage-storage-postgres';
@@ -33,8 +34,8 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
       isEnabled: () => true,
       storage: () => ({
         ...real,
-        increment: (series) => {
-          const write = refusing ? Promise.reject(new Error('refused')) : real.increment(series);
+        increment: (series, options) => {
+          const write = refusing ? Promise.reject(new Error('refused')) : real.increment(series, options);
           writes.push(write.catch(() => undefined));
           return write;
         },
@@ -130,5 +131,53 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
 
     expect(res.status).toBe(200);
     expect(errors).toHaveLength(1);
+  });
+
+  it('should count one edit per request, whichever procedure changes the scenario and however many fields, and none for a refused one', async () => {
+    const riskScenarioId = await createScenario();
+
+    await client.mutation('riskScenarios.updateRiskScenario', { id: riskScenarioId, name: 'Renamed', description: 'Edited' }, { tenantId });
+    await client.mutation('riskScenarios.updateRiskScenario', { id: riskScenarioId, name: '' }, { tenantId });
+    await client.mutation('riskScenarios.setRiskTolerance', { riskScenarioId, tolerance: null }, { tenantId });
+    await client.mutation('crqIndicators.setTefMode', { riskScenarioId, tefMode: 'manual' }, { tenantId });
+
+    expect(await counted()).toEqual({ risk_scenarios_created_by_day: 1, risk_scenarios_updated_by_day: 3 });
+  });
+
+  describe('pages opened', () => {
+    const PAGE = '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/overview';
+
+    it('should add each page of a batch to its own row, a page named twice once', async () => {
+      const res = await client.mutation('usageTelemetry.recordPageOpens', {
+        pages: [{ page: PAGE, count: 3 }, { page: '/platform/security', count: 1 }, { page: PAGE, count: 2 }],
+      });
+
+      expect(res.status).toBe(200);
+      expect(await counted()).toEqual({ [`pages_opened_by_day:${PAGE}`]: 5, 'pages_opened_by_day:/platform/security': 1 });
+    });
+
+    it('should refuse a batch naming a page outside the closed list, and write nothing of it', async () => {
+      const res = await client.mutation('usageTelemetry.recordPageOpens', {
+        pages: [{ page: PAGE, count: 1 }, { page: '/$tenantId/some-tenant/risk-scenarios/0192-abc', count: 1 }],
+      });
+
+      expect(res.status).toBe(400);
+      expect(await counted()).toEqual({});
+    });
+
+    it('should add at most the cap to a page whatever the count sent', async () => {
+      await client.mutation('usageTelemetry.recordPageOpens', { pages: [{ page: PAGE, count: 1_000_000 }] });
+
+      expect(await counted()).toEqual({ [`pages_opened_by_day:${PAGE}`]: PAGE_BATCH_MAX_OPENS_PER_PAGE });
+    });
+
+    it('should refuse a call without a session', async () => {
+      const anonymous = createTrpcTestClient(server);
+
+      const res = await anonymous.mutation('usageTelemetry.recordPageOpens', { pages: [{ page: PAGE, count: 1 }] });
+
+      expect(res.status).toBe(401);
+      expect(await counted()).toEqual({});
+    });
   });
 });

@@ -55,6 +55,14 @@
   watches:
     - back/src/features/usage-telemetry-sender/**
     - back/src/services/usage-telemetry/**
+    - back/src/features/app-router/usage-telemetry/**
+    - back/src/features/app-router/usage-telemetry-hooks.ts
+    - back/src/features/app-router/risk-scenarios/risk-scenarios-router.ts
+    - back/src/features/app-router/crq-indicators/crq-indicators-router.ts
+    - back/src/trpc.ts
+    - front/src/features/usage-telemetry/**
+    - utils/src/telemetry-pages.ts
+    - module/src/modules/onboarding-wizards/wizard-*.ts
 
 - doc: docs/development/README.md
   watches:

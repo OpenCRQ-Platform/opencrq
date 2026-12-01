@@ -96,6 +96,13 @@ export const setAdminBearer = (value: AdminBearer | null): void => {
   adminBearer = value;
 };
 
+let onXtmOneCall: (() => void) | undefined;
+
+/** Injected by the feature that owns the usage telemetry, so this module stays free of its storage. */
+export const setXtmOneCallHook = (hook: (() => void) | undefined): void => {
+  onXtmOneCall = hook;
+};
+
 const authenticateServiceAccountToken = (db: DrizzleDB, rawToken: string) =>
   createServices([serviceAccountTokensService], db)
     .withOrigin({ type: 'system' })
@@ -146,6 +153,11 @@ export const resolveRequestAuth = (db: DrizzleDB) => async (req: FastifyRequest,
           userId: xtmAuth.user.id,
           expiresAt: xtmAuth.expiresAt,
         };
+        try {
+          onXtmOneCall?.();
+        } catch {
+          // Telemetry must never break a request.
+        }
         return;
       }
     }

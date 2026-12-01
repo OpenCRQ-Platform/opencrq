@@ -15,21 +15,27 @@ export interface TickDeps {
   catalogue: ReadonlyArray<DailySeries>,
   now: () => Date,
   onPurgeError: (error: unknown) => void,
+  /** A series whose read failed is left out of the export, as a failed count is. */
+  onSeriesError: (error: unknown, seriesName: string) => void,
 }
 
 export type TickResult = ExportOutcome | 'not-leader';
 
-const exportAndRecord = async ({ storage, probe, readInventory, readSeries, send, catalogue, now }: TickDeps): Promise<ExportOutcome> => {
+const exportAndRecord = async ({ storage, probe, readInventory, readSeries, send, catalogue, now, onSeriesError }: TickDeps): Promise<ExportOutcome> => {
   if (!(await probe())) {
     await storage.recordAttempt('unreachable', now());
     return 'unreachable';
   }
   const inventory = await readInventory();
-  const series = await Promise.all(catalogue.map(async (entry) => ({
-    name: entry.name,
-    description: entry.description,
-    days: await readSeries(entry),
-  })));
+  const read = await Promise.all(catalogue.map(async (entry): Promise<DailySeriesExport | undefined> => {
+    try {
+      return { name: entry.name, description: entry.description, labelName: entry.labelName, days: await readSeries(entry) };
+    } catch (error) {
+      onSeriesError(error, entry.name);
+      return undefined;
+    }
+  }));
+  const series = read.filter((entry) => entry !== undefined);
   const outcome: ExportOutcome = await send(inventory, series) ? 'sent' : 'unreachable';
   await storage.recordAttempt(outcome, now());
   return outcome;

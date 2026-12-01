@@ -12,7 +12,8 @@
     "./text-fold": "./src/text-fold.ts",
     "./xtm-sign-in": "./src/xtm-sign-in.ts",
     "./service-account-token": "./src/service-account-token.ts",
-    "./reader-scope": "./src/reader-scope.ts"
+    "./reader-scope": "./src/reader-scope.ts",
+    "./telemetry-pages": "./src/telemetry-pages.ts"
   },
   "scripts": {
     "lint": "run lint:lint",

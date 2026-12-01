@@ -29,7 +29,15 @@ describe('count', () => {
 
     count('user_sign_ins_by_day');
 
-    expect(increment).toHaveBeenCalledExactlyOnceWith('user_sign_ins_by_day');
+    expect(increment).toHaveBeenCalledExactlyOnceWith('user_sign_ins_by_day', undefined);
+  });
+
+  it('adds a batch to the row of a label', () => {
+    const { count, increment } = build();
+
+    count('pages_opened_by_day', { label: '/platform', by: 3 });
+
+    expect(increment).toHaveBeenCalledExactlyOnceWith('pages_opened_by_day', { label: '/platform', by: 3 });
   });
 
   it('counts nothing once the operator has turned the usage telemetry off', () => {

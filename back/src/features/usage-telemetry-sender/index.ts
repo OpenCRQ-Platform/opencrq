@@ -3,9 +3,11 @@ import { resourceFromAttributes } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { ATTR_SERVICE_INSTANCE_ID } from '@opentelemetry/semantic-conventions/incubating';
 import { config } from '../../config';
+import { WORKER_HEARTBEAT_STALE_AFTER_MS } from '../../config-schema';
 import { dbEngine } from '../../engines/db';
 import { registerEngine } from '../../engines/engines-manager';
 import { createPostgresUsageStorage, DAILY_SERIES, isUsageTelemetryEnabled } from '../../services/usage-telemetry';
+import { SENDER_TICK_INTERVAL_MS, usageExportIntervalMs } from '../../services/usage-telemetry/usage-schedule';
 import { createLogger } from '../../utils/logger';
 import { ensureInstanceIdentity } from '../../utils/platform-identity';
 import { platformVersion } from '../../utils/platform-version';
@@ -14,6 +16,7 @@ import { probeTelemetryEndpoint } from './telemetry-probe';
 import { normalizeTelemetryTags } from './telemetry-tags';
 import { buildResourceMetrics, sendMetrics } from './usage-export';
 import { readInventory } from './usage-inventory';
+import { readLabelledInventory } from './usage-labelled-gauges';
 import { runExportTick, seriesReader } from './usage-sender';
 
 /**
@@ -32,20 +35,6 @@ const { logTrace, logFromError } = createLogger({ feature: SENDER_KEY });
 const PRODUCTION_ENDPOINT = 'https://telemetry.ocrq.filigran.io/v1/metrics';
 const STAGING_ENDPOINT = 'https://telemetry.ocrq.staging.filigran.io/v1/metrics';
 
-const HOUR_MS = 60 * 60 * 1000;
-// The dev window is deliberately NOT tighter than hours: the staging collector persists one object per
-// export per instance, and a minutes-long dev cadence floods it when many long-lived dev/CI instances export at once.
-const PROD_EXPORT_INTERVAL_MS = 6 * HOUR_MS;
-const DEV_EXPORT_INTERVAL_MS = 3 * HOUR_MS;
-
-/**
- * Far shorter than the lease, so that the first tick after it expires goes on and a worker restarted
- * more often than the interval still sends. The first tick comes one period after the start, not at
- * it: the edition reaches a worker from the process that registers with XTM One, and an export
- * before that would report Community Edition.
- */
-const TICK_INTERVAL_MS = 5 * 60 * 1000;
-
 const tick = async (): Promise<void> => {
   const { usage } = config().telemetry ?? {};
   // Only an explicit NODE_ENV=production targets the production collector: anything else
@@ -55,13 +44,21 @@ const tick = async (): Promise<void> => {
 
   const result = await runExportTick({
     storage,
-    intervalMs: config().inDev ? DEV_EXPORT_INTERVAL_MS : PROD_EXPORT_INTERVAL_MS,
+    intervalMs: usageExportIntervalMs(config().inDev),
     probe: () => probeTelemetryEndpoint(endpoint),
-    readInventory: () => readInventory(dbEngine.db, (error, gauge) => logFromError(error, 'Telemetry count failed, leaving it out of the export', { gauge })),
+    readInventory: async () => {
+      const onError = (error: unknown, gauge: string) => logFromError(error, 'Telemetry count failed, leaving it out of the export', { gauge });
+      const workerStaleAfterSeconds = (config().jobs?.heartbeat_stale_after_ms ?? WORKER_HEARTBEAT_STALE_AFTER_MS) / 1000;
+      return [
+        ...await readInventory(dbEngine.db, onError, { workerStaleAfterSeconds }),
+        ...await readLabelledInventory(dbEngine.db, onError),
+      ];
+    },
     readSeries: seriesReader(storage, dbEngine.db),
     catalogue: DAILY_SERIES,
     now: () => new Date(),
     onPurgeError: (error) => logFromError(error, 'Usage telemetry counter days not purged'),
+    onSeriesError: (error, series) => logFromError(error, 'Telemetry series failed, leaving it out of the export', { series }),
     send: async (inventory, series) => {
       const { instanceId, instanceCreation } = await ensureInstanceIdentity(dbEngine.db);
       const attributes: Record<string, string> = {
@@ -120,7 +117,7 @@ registerEngine({
 
     return {
       onEnginesStarted: () => {
-        timer = setInterval(run, TICK_INTERVAL_MS);
+        timer = setInterval(run, SENDER_TICK_INTERVAL_MS);
         timer.unref();
       },
       stop: () => {

@@ -1,6 +1,6 @@
 import type { DrizzleDB } from '@app/module';
 import { schema } from '@app/module';
-import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import type { ExportOutcome, ExportStatus, UsageTelemetryStorage } from './usage-storage';
 
 const LEASE_KEY = 'usage_telemetry_lease_expires_at';
@@ -16,19 +16,30 @@ const utcToday = sql`(now() at time zone 'utc')::date`;
 
 const isOutcome = (value: string | undefined): value is ExportOutcome => value === 'sent' || value === 'unreachable';
 
+// A labelled series stores one row per label under `<series>:<label>`: no series name holds the
+// separator, so a key splits at its first one.
+const LABEL_SEPARATOR = ':';
+
+const counterKey = (series: string, label: string | undefined): string =>
+  (label === undefined ? series : `${series}${LABEL_SEPARATOR}${label}`);
+
 export const createPostgresUsageStorage = (db: DrizzleDB): UsageTelemetryStorage => ({
-  increment: async (series) => {
+  increment: async (series, { label, by = 1 } = {}) => {
     await db.insert(counters)
-      .values({ series, day: utcToday, value: 1 })
-      .onConflictDoUpdate({ target: [counters.series, counters.day], set: { value: sql`${counters.value} + 1` } });
+      .values({ series: counterKey(series, label), day: utcToday, value: by })
+      .onConflictDoUpdate({ target: [counters.series, counters.day], set: { value: sql`${counters.value} + ${by}::integer` } });
   },
 
   readDays: async (series, days) => {
-    const rows = await db.select({ day: counters.day, value: counters.value })
+    const prefix = `${series}${LABEL_SEPARATOR}`;
+    const rows = await db.select({ key: counters.series, day: counters.day, value: counters.value })
       .from(counters)
-      .where(and(eq(counters.series, series), sql`${counters.day} > ${utcToday} - ${days}::integer`))
-      .orderBy(asc(counters.day));
-    return rows;
+      .where(and(
+        or(eq(counters.series, series), sql`starts_with(${counters.series}, ${prefix})`),
+        sql`${counters.day} > ${utcToday} - ${days}::integer`,
+      ))
+      .orderBy(asc(counters.day), asc(counters.series));
+    return rows.map(({ key, day, value }) => (key === series ? { day, value } : { day, value, label: key.slice(prefix.length) }));
   },
 
   deleteDaysBeyond: async (days) => {

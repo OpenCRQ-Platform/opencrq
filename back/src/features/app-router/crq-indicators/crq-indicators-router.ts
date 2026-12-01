@@ -30,6 +30,7 @@ import { CveGainSchema } from '../cve-gain';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { withNotFoundOn } from '../structured-error-conflict';
+import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 import { crqSimulationIdempotencyKey, enqueueRequestedCrqSimulation } from '../../crq-indicators/crq-simulation-queue';
 import { FINANCIAL_ESTIMATES_RECOMPUTE_JOB } from '../../financial-estimates-recompute/financial-estimates-recompute-queue';
 
@@ -445,11 +446,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: AppRo
       services.withOrigin(origin).crqIndicators.getTefMode(input.riskScenarioId)),
   setTefMode: procedure
     .input(z.object({ riskScenarioId: z.uuid(), tefMode: TefModeEnum }))
-    .mutation(({ input, ctx: { services, origin } }) => {
+    .mutation(async ({ input, ctx: { services, origin } }) => {
       if (!origin.tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      return services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, origin.tenantId);
+      await services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, origin.tenantId);
+      countRiskScenarioEdit(telemetry);
     }),
   getAutoTefEstimate: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))

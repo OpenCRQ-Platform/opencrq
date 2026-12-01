@@ -215,6 +215,10 @@ export const FIRST_PARTY = [
     files: [`${MODULES}/tef-catalog/data/opencrq-open-data.json`],
   },
   {
+    reason: 'The routes of the OpenCRQ interface, listed from its own route tree.',
+    files: ['utils/src/telemetry-pages.ts'],
+  },
+  {
     reason: 'Filigran and OpenCRQ brand assets.',
     files: [
       '.github/img/logo_opencrq.svg',

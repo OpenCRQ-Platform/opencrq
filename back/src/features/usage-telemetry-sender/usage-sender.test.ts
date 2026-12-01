@@ -34,6 +34,7 @@ const build = ({ lease = true, reachable = true, sent = true }: { lease?: boolea
     catalogue: [counter('a_by_day'), counter('bb_by_day')],
     now: () => new Date('2026-12-01T06:00:00.000Z'),
     onPurgeError: vi.fn(),
+    onSeriesError: vi.fn(),
   };
   return { storage, deps };
 };
@@ -110,6 +111,22 @@ describe('runExportTick', () => {
     expect(deps.send).toHaveBeenCalledOnce();
     expect(storage.recordAttempt).toHaveBeenCalledExactlyOnceWith('sent', new Date('2026-12-01T06:00:00.000Z'));
     expect(deps.onPurgeError).toHaveBeenCalledExactlyOnceWith(failure);
+  });
+
+  it('leaves a series whose read fails out of the export, reports it and still records the success', async () => {
+    const { deps, storage } = build();
+    const failure = new Error('first runs unreadable');
+    deps.readSeries.mockImplementation((series: DailySeries) =>
+      series.name === 'a_by_day' ? Promise.reject(failure) : Promise.resolve([{ day: '2026-12-01', value: 2 }]));
+
+    expect(await runExportTick(deps)).toBe('sent');
+
+    expect(deps.send).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      [{ name: 'bb_by_day', description: 'bb_by_day', labelName: undefined, days: [{ day: '2026-12-01', value: 2 }] }],
+    );
+    expect(deps.onSeriesError).toHaveBeenCalledExactlyOnceWith(failure, 'a_by_day');
+    expect(storage.recordAttempt).toHaveBeenCalledExactlyOnceWith('sent', new Date('2026-12-01T06:00:00.000Z'));
   });
 
   it('purges and rethrows when a step of the export fails', async () => {

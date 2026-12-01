@@ -10,6 +10,8 @@ import { EDITION_GAUGE } from './usage-inventory';
 export interface DailySeriesExport {
   name: string,
   description: string,
+  /** The attribute a labelled series carries its label under. */
+  labelName?: string,
   days: Array<DayValue>,
 }
 
@@ -28,12 +30,20 @@ const SCOPE = { name: 'opencrq-telemetry' };
  */
 export const buildResourceMetrics = ({ resource, isEnterpriseEdition, inventory, series }: UsageExport): ResourceMetrics => {
   const now = hrTime();
-  const gauge = (name: string, description: string, points: Array<{ value: number, date?: string }>): GaugeMetricData => ({
+  const gauge = (name: string, description: string, points: Array<{ value: number, attributes?: Record<string, string> }>): GaugeMetricData => ({
     descriptor: { name, description, unit: '', valueType: ValueType.INT },
     aggregationTemporality: AggregationTemporality.DELTA,
     dataPointType: DataPointType.GAUGE,
-    dataPoints: points.map(({ value, date }) => ({ startTime: now, endTime: now, value, attributes: date ? { date } : {} })),
+    dataPoints: points.map(({ value, attributes }) => ({ startTime: now, endTime: now, value, attributes: attributes ?? {} })),
   });
+
+  // A labelled gauge arrives as one entry per combination: one metric holds them all.
+  const inventoryGauges = new Map<string, { description: string, points: Array<{ value: number, attributes?: Record<string, string> }> }>();
+  for (const { name, description, value, attributes } of inventory) {
+    const entry = inventoryGauges.get(name) ?? { description, points: [] };
+    entry.points.push({ value, attributes });
+    inventoryGauges.set(name, entry);
+  }
 
   return {
     resource,
@@ -41,8 +51,11 @@ export const buildResourceMetrics = ({ resource, isEnterpriseEdition, inventory,
       scope: SCOPE,
       metrics: [
         gauge(EDITION_GAUGE.name, EDITION_GAUGE.description, [{ value: isEnterpriseEdition ? 1 : 0 }]),
-        ...inventory.map(({ name, description, value }) => gauge(name, description, [{ value }])),
-        ...series.map(({ name, description, days }) => gauge(name, description, days.map(({ day, value }) => ({ value, date: day })))),
+        ...[...inventoryGauges].map(([name, { description, points }]) => gauge(name, description, points)),
+        ...series.map(({ name, description, labelName, days }) => gauge(name, description, days.map(({ day, value, label }) => ({
+          value,
+          attributes: labelName && label !== undefined ? { date: day, [labelName]: label } : { date: day },
+        })))),
       ],
     }],
   };

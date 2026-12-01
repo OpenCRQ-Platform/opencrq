@@ -3,7 +3,8 @@ import { allServiceDefinitions, createServices, PlatformCapability_ManageUsers }
 import { TRPCError } from '@trpc/server';
 import type { PublicProcedure } from '../../trpc';
 import type { ServedProcedureManifest } from './procedure-manifest';
-import { authenticatedProcedure, router, tenantScopedProcedure } from '../../trpc';
+import type { UsageTelemetryStatus } from '../../services/usage-telemetry/usage-status';
+import { authenticatedProcedure, protectedProcedure, router, tenantScopedProcedure } from '../../trpc';
 import { platformVersion } from '../../utils/platform-version';
 import { config } from '../../config';
 import { aleChangeExplainRouter } from './ale-change-explain';
@@ -56,6 +57,7 @@ import { treatmentPlansRouter } from './treatment-plans';
 import { budgetReviewsRouter } from './budget-reviews';
 import { complianceAssessmentsRouter } from './compliance-assessments';
 import { usersRouter } from './users';
+import { usageTelemetryRouter } from './usage-telemetry/usage-telemetry-router';
 
 import { isTenantReachableOnce } from './tenant-edition-utils';
 import { readerMarkings, withReaderScope } from './xtm/reader-markings';
@@ -161,10 +163,16 @@ export type TenantSecurityProcedure = ReturnType<typeof createTenantSecurityProc
  * Anonymous usage telemetry hooks, injected by the feature (see
  * app-router-feature.ts) so the tRPC routers stay engine-free - same pattern
  * as the auth-service session hook. Every hook is optional and counts a
- * feature activation event only (no identity, no content).
+ * event only (no identity, no content).
  */
 export interface AppRouterTelemetry {
+  /** The telemetry's state for the settings card, read from the database by the feature. */
+  readUsageTelemetryStatus?: () => Promise<UsageTelemetryStatus>,
   onRiskScenarioCreated?: () => void,
+  /** One per edit request, wherever it changes a scenario. */
+  onRiskScenarioUpdated?: () => void,
+  /** Page counts the browser batched, each page already checked against the closed list. */
+  onPagesOpened?: (pages: ReadonlyArray<{ page: string, count: number }>) => void,
   onCrqSimulationLaunched?: () => void,
   onConnectorSyncLaunched?: () => void,
 }
@@ -248,6 +256,7 @@ export const appRouter = (
     treatmentPlans: treatmentPlansRouter(authProcedure),
     budgetReviews: budgetReviewsRouter(authProcedure),
     complianceAssessments: complianceAssessmentsRouter(authProcedure),
+    usageTelemetry: usageTelemetryRouter(protectedProcedure, telemetry),
   });
 };
 

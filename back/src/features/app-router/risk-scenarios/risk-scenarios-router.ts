@@ -38,6 +38,7 @@ import { CveGainSchema } from '../cve-gain';
 import { resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { UniqueFindingRowSchema } from '../unique-finding-row';
+import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 import { createLogger } from '../../../utils/logger';
 import { RiskToleranceSchema } from '../risk-tolerance';
 import { enqueueScenarioRecompute } from '../../financial-estimates-recompute/financial-estimates-recompute-queue';
@@ -504,14 +505,18 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: AppRo
       primaryAssetIds: z.array(z.uuid()).optional(),
       businessValueCategoryIds: z.array(z.uuid()).optional(),
     }).strict())
-    .mutation(async ({ input: { id, ...values }, ctx: { services, origin } }) => services.withOrigin(origin)
-      .riskScenarios.updateRiskScenario(id, values)),
+    .mutation(async ({ input: { id, ...values }, ctx: { services, origin } }) => {
+      const result = await services.withOrigin(origin).riskScenarios.updateRiskScenario(id, values);
+      countRiskScenarioEdit(telemetry);
+      return result;
+    }),
   setRiskTolerance: procedure
     .input(z.object({ riskScenarioId: z.uuid(), tolerance: RiskToleranceSchema.nullable() }))
     .mutation(async ({ input, ctx: { services, origin } }) => {
       if (!await services.withOrigin(origin).riskScenarios.setRiskTolerance(input.riskScenarioId, input.tolerance)) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Risk scenario not found' });
       }
+      countRiskScenarioEdit(telemetry);
     }),
   deleteRiskScenarios: procedure
     .input(z.array(z.uuid()))

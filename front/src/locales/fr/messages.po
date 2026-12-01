@@ -3730,6 +3730,9 @@ msgstr "Tout replier"
 msgid "Collapse section"
 msgstr "Replier la section"
 
+msgid "Collector unreachable"
+msgstr "Collecteur injoignable"
+
 msgid "Columns"
 msgstr "Colonnes"
 
@@ -6927,6 +6930,9 @@ msgstr "Vu pour la dernière fois : {lastSeen}"
 msgid "Last simulation"
 msgstr "Dernière simulation"
 
+msgid "Last successful export"
+msgstr "Dernier export réussi"
+
 msgid "Last synced"
 msgstr "Dernière synchronisation"
 
@@ -6944,6 +6950,9 @@ msgstr "Dernière mise à jour"
 
 msgid "Last used"
 msgstr "Dernière utilisation"
+
+msgid "Late"
+msgstr "En retard"
 
 msgid "Later run"
 msgstr "Simulation d'après"
@@ -8156,6 +8165,12 @@ msgstr "Sans expiration"
 msgid "No exploitation technique stands in reach, so nothing is counted as held back, and the side still counts."
 msgstr "Aucune technique d'exploitation n'est à portée : rien n'est compté comme retenu, et ce côté compte quand même."
 
+msgid "No export has been attempted yet."
+msgstr "Aucun export n'a encore été tenté."
+
+msgid "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
+msgstr "Aucun export n'a été tenté depuis plus longtemps que l'intervalle d'export : aucun processus qui exécute des jobs ne semble envoyer."
+
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "Aucun chiffre n'affiche de variation : ni l'indicateur d'exploitation connue ni l'exposition d'un actif ne gardent d'historique."
 
@@ -8843,6 +8858,9 @@ msgstr "Non noté"
 
 msgid "Not scored yet"
 msgstr "Pas encore scoré"
+
+msgid "Not sent yet"
+msgstr "Pas encore envoyé"
 
 msgid "not set"
 msgstr "non renseignée"
@@ -11454,6 +11472,9 @@ msgstr "Sélectionne par {keys}, et ne nomme aucun type."
 msgid "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 msgstr "Envoyez-lui plutôt ce lien d'invitation : il lui permet de créer son compte XTM One, puis ouvre OpenCRQ."
 
+msgid "Sending"
+msgstr "Envoi en cours"
+
 msgid "Sensitive records"
 msgstr "Enregistrements sensibles"
 
@@ -12608,6 +12629,9 @@ msgstr "La chance que ce contrôle arrête la technique quand un attaquant l'uti
 msgid "The claims behind this threat's relevance could not be read. Close the panel and open it again."
 msgstr "Les allégations derrière la pertinence de cette menace n'ont pas pu être lues. Fermez le panneau et rouvrez-le."
 
+msgid "The configuration turns the usage telemetry off: nothing is counted or sent."
+msgstr "La configuration désactive la télémétrie d'usage : rien n'est compté ni envoyé."
+
 msgid "The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there."
 msgstr "La constante enregistrée par le calcul. Ce qu'elle vaut sur un tirage donné dépend du mélange d'actifs sur lesquels l'obstacle peut être atteint, puisque le poids y est normalisé."
 
@@ -12772,6 +12796,12 @@ msgstr "L'intégration s'exécute avec un compte que le tenant possède déjà."
 
 msgid "The kind of asset this is."
 msgstr "Le type de cet actif."
+
+msgid "The last export attempt could not reach the collector. The next one is made an export interval later."
+msgstr "La dernière tentative d'export n'a pas joint le collecteur. La suivante a lieu un intervalle d'export plus tard."
+
+msgid "The last export attempt reached the collector."
+msgstr "La dernière tentative d'export a joint le collecteur."
 
 msgid "The last run landed in the dead-letter queue."
 msgstr "La dernière exécution a atterri dans la file des erreurs irrécupérables."
@@ -14190,6 +14220,9 @@ msgstr "URL"
 
 msgid "Usage"
 msgstr "Usage"
+
+msgid "Usage telemetry"
+msgstr "Télémétrie d'usage"
 
 msgid "USD"
 msgstr "USD"
