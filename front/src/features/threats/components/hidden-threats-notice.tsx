@@ -27,6 +27,11 @@ const noticeText = (issue: ThreatAccessIssue): { title: string, description: str
         title: t`Some threats are hidden for now.`,
         description: t`OpenCRQ could not read OpenCTI with the connector's access, so it shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once OpenCTI answers. If this lasts, tell an administrator.`,
       };
+    case 'no_connection':
+      return {
+        title: t`Some threats are hidden because OpenCTI is no longer connected.`,
+        description: t`This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again.`,
+      };
   }
 };
 

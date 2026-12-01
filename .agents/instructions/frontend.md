@@ -284,7 +284,9 @@ token XTM One signed for the reader as nobody (`AUTH_REQUIRED`) is `no_account`:
 missing account from another way of not recognising the token, and the former is far likelier. In a
 tenant that shows every member what the connector reads, an unresolved scope is the connector's own
 read failing, whatever the cause: the category is `connector_unavailable`, which words no cause in
-the member and asks an administrator, never a member's `not_linked` or `no_account`. The rows hanging off a threat follow it, so the
+the member and asks an administrator, never a member's `not_linked` or `no_account`. A tenant with
+no OpenCTI connection left reads its mirrored threats as an unresolved scope, and its category is
+`no_connection`, which asks an administrator to connect OpenCTI again. The rows hanging off a threat follow it, so the
 detail of a threat the member can read (hero, outcomes, CVE tab, techniques, relevance proof) is
 complete and carries no message, and a link to a threat they may not read opens a page saying it is
 hidden (`threats.isHidden`, the route's `notFoundComponent`), never "not found", unless that lookup fails. The page words why by `xtm.readerAccess`'s

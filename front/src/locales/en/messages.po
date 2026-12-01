@@ -11742,6 +11742,9 @@ msgstr "Solid"
 msgid "Some of the XTM Platform could not be read"
 msgstr "Some of the XTM Platform could not be read"
 
+msgid "Some threats are hidden because OpenCTI is no longer connected."
+msgstr "Some threats are hidden because OpenCTI is no longer connected."
+
 msgid "Some threats are hidden because you have no OpenCTI account."
 msgstr "Some threats are hidden because you have no OpenCTI account."
 
@@ -13514,6 +13517,9 @@ msgstr "This tenant has no threat from another source."
 
 msgid "This tenant isn't available."
 msgstr "This tenant isn't available."
+
+msgid "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
+msgstr "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
 
 msgid "this threat"
 msgstr "this threat"
