@@ -35,6 +35,7 @@ const UNGUARDED_TABLES: Record<string, string> = {
   security_platform_families: SHARED_CATALOGUE,
   security_platform_family_controls: SHARED_CATALOGUE,
   sessions: PLATFORM_RUNTIME,
+  usage_telemetry_counters: PLATFORM_RUNTIME,
   workers: PLATFORM_RUNTIME,
 };
 

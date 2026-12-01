@@ -15,7 +15,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 describe('engine barrels expose only their <engine>Engine object', () => {
   it.each([
     { engine: 'db', surface: 'dbEngine' },
-    { engine: 'filigran-telemetry', surface: 'filigranTelemetryEngine' },
     { engine: 'http-server', surface: 'httpServerEngine' },
     { engine: 'job-runtime', surface: 'jobRuntimeEngine' },
   ])('$engine re-exports only $surface', ({ engine, surface }) => {

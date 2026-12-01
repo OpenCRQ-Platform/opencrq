@@ -308,9 +308,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: AppRo
       }
       const { jobId } = await enqueueRequestedCrqSimulation(services.withOrigin(origin), origin, input.riskScenarioId);
       try {
-        // Anonymous usage telemetry: one successful CRQ simulation launch,
-        // no content. Recorded after the enqueue so failures don't count.
-        telemetry.onCrqSimulationLaunched?.();
+        // Anonymous usage telemetry: one successful CRQ simulation launch, no content, recorded
+        // after the enqueue so failures don't count. The UI's automatic first simulation is not a
+        // launch by a person: only the router can tell it, a `jobs` row cannot.
+        if (!input.onlyIfNoRun) {
+          telemetry.onCrqSimulationLaunched?.();
+        }
       } catch {
         // Telemetry must never break the business flow.
       }

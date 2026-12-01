@@ -486,3 +486,33 @@ describe('pmConfig http_server.https_cert', () => {
     expect(pmConfig.http_server?.https_cert).toEqual({ key: undefined, crt: undefined });
   });
 });
+
+describe('pmConfig telemetry.usage in a process entry', () => {
+  const withProcessTelemetry = (telemetry: Record<string, unknown>) => ({
+    ...baseConfig(),
+    process_manager: {
+      profile: 'split',
+      heartbeat_timeout: 1000,
+      split: { http: { script: 'http.js', memory: 512, telemetry }, worker: { script: 'worker.js', memory: 512 } },
+    },
+  });
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.restoreAllMocks();
+  });
+
+  it('fails the boot parse, naming the setting, so that no process disagrees with the others on the opt-out', async () => {
+    rawConfig = withProcessTelemetry({ usage: { enabled: false } });
+
+    await expect(import('./config')).rejects.toThrow(/telemetry\.usage cannot be set per process/);
+  });
+
+  it('boots with a process entry that carries no usage setting', async () => {
+    rawConfig = withProcessTelemetry({});
+
+    const { pmConfig } = await import('./config');
+
+    expect(pmConfig.process_manager.profile).toBe('split');
+  });
+});

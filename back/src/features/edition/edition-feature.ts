@@ -15,15 +15,13 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
 import { dbEngine } from '../../engines/db';
 import { registerEngine } from '../../engines/engines-manager';
-import { filigranTelemetryEngine } from '../../engines/filigran-telemetry';
 import { createLogger } from '../../utils/logger';
 import { registerFeature } from '../features-manager';
-import { onRemoteEntitlement } from './entitlement-ipc';
+import { onRemoteEntitlement, requestRemoteEntitlement } from './entitlement-ipc';
 import { loadInstalledFiligranLicense } from './edition-license';
 import {
   getEdition,
   isEditionResolutionPending,
-  isEnterpriseEdition,
   markEditionResolved,
   setLocalEntitlementExpiry,
   setRemoteEntitlementExpiry,
@@ -49,7 +47,6 @@ const EDITION_BOOT_BUDGET_MS = 5_000;
  * register it, and a second process binding the API port fails to listen.
  */
 const activateEdition = (): void => {
-  filigranTelemetryEngine.setEditionResolver(isEnterpriseEdition);
   // Only the process that registers with XTM One hears the grant; the parent
   // relays it to the others (see entitlement-ipc).
   process.on('message', onRemoteEntitlement(({ expiresAt, licenseExpiresAt, licenseType, slot }) => {
@@ -63,6 +60,8 @@ const activateEdition = (): void => {
     setRemoteEntitlementExpiry(expiresAt, licenseExpiresAt, type);
     markEditionResolved();
   }));
+  // After the listener, so the parent's answer to a process started after the grant is not lost.
+  requestRemoteEntitlement();
 
   registerEngine({
     key: EDITION_FEATURE_KEY,

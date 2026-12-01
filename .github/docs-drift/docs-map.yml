@@ -44,7 +44,7 @@
 
 - doc: docs/deployment/metrics.md
   watches:
-    - back/src/engines/filigran-telemetry/**
+    - back/src/features/usage-telemetry-sender/**
     - back/src/config-schema.ts
 
 - doc: docs/deployment/opencti-connector.md
@@ -53,7 +53,8 @@
 
 - doc: docs/deployment/usage-telemetry.md
   watches:
-    - back/src/engines/filigran-telemetry/**
+    - back/src/features/usage-telemetry-sender/**
+    - back/src/services/usage-telemetry/**
 
 - doc: docs/development/README.md
   watches:

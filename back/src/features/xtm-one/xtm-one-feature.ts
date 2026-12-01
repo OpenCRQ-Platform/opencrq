@@ -1,12 +1,13 @@
 import { createServices, jobsService, tenantsService } from '@app/module';
 import { registerEngine } from '../../engines/engines-manager';
 import { dbEngine } from '../../engines/db';
-import { filigranTelemetryEngine } from '../../engines/filigran-telemetry';
 import { httpServerEngine } from '../../engines/http-server';
+import { count } from '../../services/usage-telemetry';
 import { createLogger } from '../../utils/logger';
 import { beginEditionResolution } from '../edition';
 import { servedProcedureManifest } from '../app-router/served-procedure-manifest';
 import { registerFeature } from '../features-manager';
+import { usageTelemetryHooks } from '../app-router/usage-telemetry-hooks';
 import { registerXtmSignInRoutes } from '../xtm-sign-in/xtm-sign-in-routes';
 import { provideRegistrationRun, serializeRuns } from './xtm-one-check';
 import { registerWithXtmOne } from './xtm-one-client';
@@ -33,7 +34,7 @@ const activateXtmOne = (): void => {
 
   httpServerEngine.registerHttpRoutes((server) => {
     registerXtmOneRoutes(server, dbEngine.db);
-    registerXtmSignInRoutes(server, dbEngine.db, settings, () => filigranTelemetryEngine.addUserLoginCount());
+    registerXtmSignInRoutes(server, dbEngine.db, settings, usageTelemetryHooks(count).onSignIn);
   });
 
   // This registration is what decides the platform edition, so the gates wait

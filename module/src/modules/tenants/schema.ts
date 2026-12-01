@@ -1,4 +1,4 @@
-import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { SupportedLocale } from '../users/validation';
 import { defineSecurityPolicies, tenantMembershipPolicy, tenantUpdatePolicy, tenantUserRowsPolicy } from '../../security';
 import { users } from '../users';
@@ -8,6 +8,8 @@ export const tenants = pgTable('tenants', {
   name: text('name').notNull(),
   /** Null is Automatic: each member's browser decides. */
   defaultLocale: text('default_locale').$type<SupportedLocale>(),
+  /** Null for a tenant created before the column existed: the id is client-sent, so it dates nothing. */
+  createdAt: timestamp('created_at', { withTimezone: true }),
 });
 
 defineSecurityPolicies(tenants, tenantMembershipPolicy, tenantUpdatePolicy);

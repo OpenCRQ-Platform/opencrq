@@ -375,6 +375,11 @@ const partialConfigSchema = z.object({
   http_server: featureConfigs.http_server.partial().optional(),
   front_path: featureConfigs.front_path.optional(),
   jobs: featureConfigs.jobs.optional(),
+  // The usage opt-out is the platform's alone: a process entry is merged over the global
+  // configuration, so `http` could count while the worker sends nothing, or the reverse.
+  telemetry: z.object({
+    usage: z.never({ error: 'telemetry.usage cannot be set per process: set it in the global configuration' }).optional(),
+  }).optional(),
 });
 
 export const configSchema = z.object({

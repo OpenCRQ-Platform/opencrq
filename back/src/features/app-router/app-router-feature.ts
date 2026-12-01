@@ -1,22 +1,20 @@
 import { dbEngine } from '../../engines/db';
-import { filigranTelemetryEngine } from '../../engines/filigran-telemetry';
 import { httpServerEngine } from '../../engines/http-server';
+import { count } from '../../services/usage-telemetry';
 import { registerFeature } from '../features-manager';
 import { appRouter } from './app-router-router';
 import { servedProcedureManifest } from './served-procedure-manifest';
+import { usageTelemetryHooks } from './usage-telemetry-hooks';
 
 const APP_ROUTER_FEATURE_KEY = 'app-router';
 
 const activateAppRouter = () => {
   const { db, checkConnection } = dbEngine;
 
-  httpServerEngine.registerRouter(({ publicProcedure }) => appRouter({ publicProcedure }, db, checkConnection, {
-    // Anonymous usage telemetry hooks (feature activation counts only) -
-    // injected here so the tRPC routers stay engine-free.
-    onRiskScenarioCreated: () => filigranTelemetryEngine.addRiskScenarioCreatedCount(),
-    onCrqSimulationLaunched: () => filigranTelemetryEngine.addCrqSimulationLaunchedCount(),
-    onConnectorSyncLaunched: () => filigranTelemetryEngine.addConnectorSyncLaunchedCount(),
-  }, servedProcedureManifest));
+  // Anonymous usage telemetry hooks (feature activation counts only), injected so the tRPC routers
+  // stay free of the telemetry storage.
+  const { appRouter: telemetry } = usageTelemetryHooks(count);
+  httpServerEngine.registerRouter(({ publicProcedure }) => appRouter({ publicProcedure }, db, checkConnection, telemetry, servedProcedureManifest));
 };
 
 registerFeature({

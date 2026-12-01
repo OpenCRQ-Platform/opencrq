@@ -9,14 +9,13 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { uuidv7 } from 'uuidv7';
-import type { RemoteEntitlement } from './features/edition/entitlement-ipc';
 import type { HealthStatus } from './utils/health-check';
 import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
 import { createLogger } from './utils/logger';
-import { onRemoteEntitlementGranted, sendRemoteEntitlement } from './features/edition/entitlement-ipc';
+import { createRemoteEntitlementMemory, relayEntitlements } from './features/edition/entitlement-ipc';
 import { onMetricsCollected, sendMetricsCollect } from './utils/metrics-ipc';
 import { createMetricsServer } from './utils/metrics-server';
 import { recordCollectionOutcome, registerProcessSupervisionMetrics } from './utils/pm-metrics';
@@ -92,16 +91,10 @@ const checkFinalCleanup = async () => {
 };
 
 /**
- * Fans a child's remote entitlement out to its siblings. Only the process that
- * registers with XTM One learns the answer, and every other one gates on it.
+ * Only the process that registers with XTM One learns the remote entitlement, and every other one
+ * gates on it: its grants fan out to the siblings, and a child that starts after one is given it.
  */
-const relayRemoteEntitlement = (from: string, entitlement: RemoteEntitlement) => {
-  for (const [processName, child] of childProcessRefs.entries()) {
-    if (processName !== from) {
-      sendRemoteEntitlement(child, entitlement);
-    }
-  }
-};
+const remoteEntitlementMemory = createRemoteEntitlementMemory();
 
 const startChild = (processName: string, { script, memory }: { script: string, memory: number }): ChildProcessControl | undefined => {
   logTrace('Starting process', { processName, script, memory });
@@ -125,7 +118,7 @@ const startChild = (processName: string, { script, memory }: { script: string, m
     logTrace('Process started', { processName });
 
     child.on('message', onHealthReport((status) => updateChildrenHealthState(processName, status)));
-    child.on('message', onRemoteEntitlementGranted((entitlement) => relayRemoteEntitlement(processName, entitlement)));
+    relayEntitlements(child, processName, remoteEntitlementMemory, () => childProcessRefs.entries());
 
     // `metricsEnabled` is declared below, after the collision guards it folds in.
     if (metricsEnabled) {

@@ -1,11 +1,11 @@
 const PROBE_TIMEOUT_MS = 10_000;
 
 /**
- * Startup connectivity probe (OpenCTI model): POST an empty OTLP payload to
- * the collector and require an HTTP 200. When the collector is unreachable
- * (air-gapped install, egress blocked, collector down), telemetry
- * self-disables for the lifetime of the process instead of retrying and
- * logging export errors every cycle.
+ * Connectivity probe before each export (OpenCTI model): POST an empty OTLP
+ * payload to the collector and require an HTTP 200. When the collector is
+ * unreachable (air-gapped install, egress blocked, collector down), the sender
+ * records it and tries again one interval later instead of logging export
+ * errors every cycle.
  */
 export const probeTelemetryEndpoint = async (
   url: string,

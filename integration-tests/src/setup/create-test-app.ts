@@ -9,6 +9,7 @@ import {
 import type { AnyTRPCRouter } from '@trpc/server';
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify';
 import { fastify } from 'fastify';
+import type { AppRouterTelemetry } from '@app/back/src/features/app-router/app-router-router';
 import { appRouter } from '@app/back/src/features/app-router/app-router-router';
 import { createServedProcedureManifest } from '@app/back/src/features/app-router/procedure-manifest';
 import { authServiceRouter } from '@app/back/src/features/auth-service/auth-service-router';
@@ -26,7 +27,7 @@ export const setTestEdition = (edition: 'ce' | 'ee'): void => {
   grantRemoteEntitlement(edition === 'ee' ? Number.POSITIVE_INFINITY : 0, null, null);
 };
 
-export const createTestApp = async (db: DrizzleDB) => {
+export const createTestApp = async (db: DrizzleDB, telemetry?: AppRouterTelemetry) => {
   const server = fastify({ routerOptions: { maxParamLength: 5000 } });
 
   await server.register(cookie, {
@@ -43,7 +44,7 @@ export const createTestApp = async (db: DrizzleDB) => {
   // The manifest describes the router served below, which needs the main router built first.
   let servedRouter: AnyTRPCRouter | null = null;
   const procedureManifest = createServedProcedureManifest(() => servedRouter);
-  const mainRouter = appRouter({ publicProcedure }, db, undefined, undefined, procedureManifest);
+  const mainRouter = appRouter({ publicProcedure }, db, undefined, telemetry, procedureManifest);
   const fullRouter = trpcInstance.mergeRouters(authRouter, mainRouter);
   servedRouter = fullRouter;
 

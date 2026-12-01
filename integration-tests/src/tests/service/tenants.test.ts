@@ -29,6 +29,21 @@ describe('Tenants Service', () => {
       expect(tenant.id).toBe(tenantId);
     });
 
+    it('should date a tenant at its creation, and leave a tenant inserted without a date undated', async () => {
+      const admin = await createAdminUser(services);
+      const before = Date.now();
+      const tenantId = await createTenant(services, admin.userId);
+      const undatedId = uuidv7();
+      await db.insert(tenantsTable).values({ id: undatedId, name: 'Created before the column existed' });
+
+      const [created] = await db.select({ createdAt: tenantsTable.createdAt }).from(tenantsTable).where(eq(tenantsTable.id, tenantId));
+      const [undated] = await db.select({ createdAt: tenantsTable.createdAt }).from(tenantsTable).where(eq(tenantsTable.id, undatedId));
+
+      expect(created?.createdAt?.getTime()).toBeGreaterThanOrEqual(before - 1000);
+      expect(created?.createdAt?.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+      expect(undated?.createdAt).toBeNull();
+    });
+
     it('should reject tenant creation without CREATE_TENANTS capability', async () => {
       const admin = await createAdminUser(services);
       const tenantId = await createTenant(services, admin.userId);

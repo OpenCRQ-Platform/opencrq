@@ -134,13 +134,13 @@ type Account = {
 describe('Sign in with XTM One (HTTP)', () => {
   let xtmOne: Awaited<ReturnType<typeof startXtmOne>>;
   let app: FastifyInstance;
-  const onSessionCreated = vi.fn();
+  const onSignIn = vi.fn();
 
   beforeAll(async () => {
     xtmOne = await startXtmOne();
     app = fastify();
     await app.register(cookie, { hook: 'onRequest' });
-    registerXtmSignInRoutes(app, db, { url: xtmOne.issuer, token: 'registration-token', platformUrl: PLATFORM_URL }, onSessionCreated);
+    registerXtmSignInRoutes(app, db, { url: xtmOne.issuer, token: 'registration-token', platformUrl: PLATFORM_URL }, onSignIn);
     await app.ready();
   });
 
@@ -159,7 +159,7 @@ describe('Sign in with XTM One (HTTP)', () => {
     resetXtmOneAnswering();
     xtmOne.answerDiscovery(true);
     recordSignInClientId(CLIENT_ID);
-    onSessionCreated.mockClear();
+    onSignIn.mockClear();
     logWarn.mockClear();
   });
 
@@ -497,10 +497,9 @@ describe('Sign in with XTM One (HTTP)', () => {
   });
 
   it('should count the sign-in', async () => {
-
     await signIn({ sub: 'xtm-user-1', email: 'jane@example.com' });
 
-    expect(onSessionCreated).toHaveBeenCalledOnce();
+    expect(onSignIn).toHaveBeenCalledOnce();
   });
 
   it('should tell a sign-in cancelled in XTM One', async () => {
@@ -548,6 +547,16 @@ describe('Sign in with XTM One (HTTP)', () => {
 
     expect(renewed.session).toBeTruthy();
     expect((await db.execute(sql`SELECT id FROM sessions WHERE id = ${signedIn.session}`)).rows).toHaveLength(0);
+  });
+
+  it('should not count a renewal as a sign-in', async () => {
+    const signedIn = await signIn({ sub: 'xtm-user-1', email: 'jane@example.com' });
+    onSignIn.mockClear();
+    const started = await startSignIn();
+
+    await finishSignIn(started, { sub: 'xtm-user-1', email: 'jane@example.com' }, { session: signedIn.session });
+
+    expect(onSignIn).not.toHaveBeenCalled();
   });
 
   it('should leave the session alone on a callback this browser did not start', async () => {

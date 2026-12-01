@@ -24,7 +24,7 @@ interface EditionInstance {
 
 /**
  * The platform's durable anonymous identity, bootstrapped first-boot-wins by
- * `ensureInstanceIdentity` and shared with the telemetry engine. XTM One knows
+ * `ensureInstanceIdentity` and shared with the usage telemetry. XTM One knows
  * this platform by its id and an XTM license sub-licenses it by that id, which
  * is why it has to survive a database reset; its creation opens the window of
  * a `ci` license.
