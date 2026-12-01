@@ -20,11 +20,11 @@ export const bundleOrigin = (file: ThreatBundlePayload, tenantId: string) => 'us
 export const bundleSourceKind = (file: ThreatBundlePayload) => 'userId' in file ? 'stix-import' as const : 'connector' as const;
 
 /**
- * The file is read as the job it is: a bundle is hidden from a reader not cleared for its threats,
- * which includes its own uploader, and the analysis must read it before its markings are recorded
- * as well as after.
+ * The file is read and marked as the job it is: a bundle is hidden from a reader not cleared for its
+ * threats, which includes its own uploader, and the analysis must read it before its markings are
+ * recorded as well as after.
  */
-const fileReaderOrigin = (file: ThreatBundlePayload, tenantId: string) =>
+export const fileReaderOrigin = (file: ThreatBundlePayload, tenantId: string) =>
   ({ ...bundleOrigin(file, tenantId), job: { jobKind: 'threat-bundle-analysis', interactive: false } });
 
 /** Throws a `NonRetryableError` for a file that is gone or is not JSON, which no retry can fix. */

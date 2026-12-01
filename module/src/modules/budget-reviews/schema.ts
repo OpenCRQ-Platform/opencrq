@@ -2,7 +2,7 @@ import { date, doublePrecision, foreignKey, index, integer, pgTable, text, times
 import type { ToleranceSource } from '../dashboard/loss-exceedance';
 import type { BudgetLineNature, BudgetReviewBasket, BudgetReviewFigureState, BudgetReviewStatus } from './constants';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import { budgetReviewTenantIsolationPolicy, defineSecurityPolicies, organizationTenantIsolationPolicy } from '../../security';
+import { budgetReviewTenantIsolationPolicy, defineSecurityPolicies, organizationTenantIsolationPolicy, riskScenarioMarkingPolicy } from '../../security';
 import { controlCapabilities } from '../controls/capability/schema';
 import { organizations } from '../organizations/schema';
 import { riskScenarios } from '../risk-scenarios/schema';
@@ -136,4 +136,4 @@ export const budgetReviewClosedTolerances = pgTable('budget_review_closed_tolera
   index('budget_review_closed_tolerances_risk_scenario_idx').on(table.riskScenarioId),
 ]);
 
-defineSecurityPolicies(budgetReviewClosedTolerances, budgetReviewTenantIsolationPolicy);
+defineSecurityPolicies(budgetReviewClosedTolerances, budgetReviewTenantIsolationPolicy, riskScenarioMarkingPolicy);

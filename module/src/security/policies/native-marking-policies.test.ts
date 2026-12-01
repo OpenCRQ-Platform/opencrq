@@ -103,6 +103,7 @@ describe('riskScenarioMarkingPolicy.read', () => {
   it('should keep a run only when its scenario is in the reader\'s clearance or the reader is super administrator', () => {
     const { sql, params } = render(riskScenarioMarkingPolicy.read?.(client, crqIndicatorRuns));
 
+    expect(sql).toContain('"crq_indicator_runs"."risk_scenario_id" is null or exists');
     expect(sql).toContain('from risk_scenarios as marked_scenario where marked_scenario.id = "crq_indicator_runs"."risk_scenario_id"');
     expect(sql).toContain('marked_scenario.marking_refs <@ array(select cleared.stix_id');
     expect(sql).toContain('is_super_admin');
@@ -158,8 +159,8 @@ describe('storedFileMarkingPolicy', () => {
     expect(storedFileMarkingPolicy.read?.({ type: 'job', tenantId, jobKind: 'threat-bundle-analysis', interactive: false }, storedFiles)).toBeUndefined();
   });
 
-  it('should keep the tenant rules on update and delete, since the analysis marks a file its uploader may not read', () => {
-    expect(storedFileMarkingPolicy.update?.(client, storedFiles)).toBeUndefined();
-    expect(storedFileMarkingPolicy.delete?.(client, storedFiles)).toBeUndefined();
+  it('should leave update and delete to the read rule, so nobody changes a file they cannot read', () => {
+    expect(storedFileMarkingPolicy.update).toBeUndefined();
+    expect(storedFileMarkingPolicy.delete).toBeUndefined();
   });
 });

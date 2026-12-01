@@ -91,9 +91,8 @@ export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportin
  * An uploaded file follows the markings of the threats it created, as those threats do
  * (`readableImportedThreat`): a person reads it only when every one of its markings that the tenant
  * defines is in their clearance, so a marking defined after the upload restricts it from the next
- * read and a deleted one no longer does. A job reading it on the uploader's behalf is not narrowed.
- * `update` and `delete` keep their tenant rules: the analysis records the markings on a file its
- * uploader may be cleared for no longer.
+ * read and a deleted one no longer does. A job reading it on the uploader's behalf is not narrowed,
+ * and records the markings as that job. `update` and `delete` fall back to `read`.
  */
 export const storedFileMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings> = {
   read: (origin, table): GatekeeperResult => {
@@ -102,8 +101,6 @@ export const storedFileMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings
       ? undefined
       : sql`(${userIsSuperAdmin(reader.userId)} or ${tenantDefinedMarkings(table.markingRefs, reader.tenantId)} <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
   },
-  update: (): GatekeeperResult => undefined,
-  delete: (): GatekeeperResult => undefined,
 };
 
 type TableWithRiskScenarioId = PgTableWithColumns<any> & { riskScenarioId: PgUUID<any> };
@@ -114,15 +111,15 @@ type TableWithRunId = PgTableWithColumns<any> & { runId: PgUUID<any> };
  * person who cannot read the scenario, its markings being out of their clearance, reads none of what
  * was computed for it, so its id alone never returns an annual loss. The scenario is named in raw SQL,
  * as `supportingAssetMarkingPolicy` names its asset, since the scenario schema imports this module.
- * `update` and `delete` fall back to `read`; jobs and connectors are not narrowed, so a figure still
- * blends every scenario.
+ * A row whose scenario was deleted (a null id) hides nothing. `update` and `delete` fall back to
+ * `read`; jobs and connectors are not narrowed, so a figure still blends every scenario.
  */
 export const riskScenarioMarkingPolicy: SecurityPolicyRule<TableWithRiskScenarioId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from risk_scenarios as marked_scenario where marked_scenario.id = ${table.riskScenarioId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`(${userIsSuperAdmin(reader.userId)} or ${table.riskScenarioId} is null or exists(select 1 from risk_scenarios as marked_scenario where marked_scenario.id = ${table.riskScenarioId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
   },
 };
 

@@ -142,7 +142,6 @@ const PARENT_SCOPED_TABLES = [
  * markings may still read, each with the reason no marked figure or name is in it.
  */
 const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
-  budget_review_closed_tolerances: 'A closed budget review freezes its scenarios\' figures and names, a stated limit leaves unnarrowed.',
   crq_budget_review_annual_losses: 'A budget review blends scenarios into one figure a stated limit leaves unnarrowed.',
   crq_budget_review_results: 'A budget review blends scenarios into one figure a stated limit leaves unnarrowed.',
   crq_plan_what_if_results: 'A treatment plan blends scenarios into one figure a stated limit leaves unnarrowed.',

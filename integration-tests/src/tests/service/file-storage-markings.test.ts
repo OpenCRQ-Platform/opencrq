@@ -1,6 +1,6 @@
 import type { EventOrigin } from '@app/module';
-import { markingStixId } from '@app/module';
-import { sql } from 'drizzle-orm';
+import { markingStixId, storedFiles } from '@app/module';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
@@ -22,6 +22,8 @@ describe('Stored files follow the markings of the threats they created', () => {
   let red: EventOrigin;
   let files: { open: string, green: string, red: string };
 
+  const analysis = (): EventOrigin => ({ type: 'job', tenantId, jobKind: 'threat-bundle-analysis', interactive: false });
+
   const clearedFor = async (definition: string): Promise<EventOrigin> => {
     const { userId, origin } = await createTenantUser(services, db, adminOrigin);
     const scoped = services.withOrigin(adminOrigin);
@@ -33,12 +35,15 @@ describe('Stored files follow the markings of the threats they created', () => {
     return origin;
   };
 
+  const stixOf = async (definition: string): Promise<string> =>
+    (await services.withOrigin(adminOrigin).markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!.stixId;
+
   const store = async (name: string, definition?: string): Promise<string> => {
     const scoped = services.withOrigin(adminOrigin);
     const file = await scoped.fileStorage.registerFile(tenantId, { storageKey: uuidv7(), originalName: name, mimeType: 'application/json', sizeBytes: 1 });
     if (definition !== undefined) {
       const stixId = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!.stixId;
-      await scoped.fileStorage.setFileMarkings(file.id, [stixId]);
+      await services.withOrigin(analysis()).fileStorage.setFileMarkings(file.id, [stixId]);
     }
     return file.id;
   };
@@ -77,18 +82,31 @@ describe('Stored files follow the markings of the threats they created', () => {
   });
 
   it('should leave a background job reading every file', async () => {
-    const job: EventOrigin = { type: 'job', tenantId, jobKind: 'threat-bundle-analysis', interactive: false };
-    expect(await readable(job)).toEqual(['open', 'green', 'red']);
+    expect(await readable(analysis())).toEqual(['open', 'green', 'red']);
   });
 
-  it('should let the analysis record the markings on a file its uploader cannot read', async () => {
+  it('should let the analysis record the markings on a file its uploader then cannot read', async () => {
     const { origin } = await createTenantUser(services, db, adminOrigin);
     const uploaded = await services.withOrigin(origin).fileStorage.registerFile(tenantId, { storageKey: uuidv7(), originalName: 'mine.json', mimeType: 'application/json', sizeBytes: 1 });
     const stixId = (await services.withOrigin(adminOrigin).markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
 
-    await services.withOrigin(origin).fileStorage.setFileMarkings(uploaded.id, [stixId]);
+    await services.withOrigin(analysis()).fileStorage.setFileMarkings(uploaded.id, [stixId]);
 
     expect(await services.withOrigin(origin).fileStorage.getFile(uploaded.id)).toBeUndefined();
+  });
+
+  it('should not let a member change or delete a file they cannot read', async () => {
+    await services.withOrigin(uncleared).fileStorage.setFileMarkings(files.red, []);
+    await services.withOrigin(uncleared).fileStorage.deleteFile(files.red);
+
+    const [kept] = await db.select().from(storedFiles).where(eq(storedFiles.id, files.red));
+    expect(kept.markingRefs).toEqual([await stixOf('TLP:RED')]);
+  });
+
+  it('should let the uploader of an unmarked file remove it, as a duplicate upload is', async () => {
+    await services.withOrigin(uncleared).fileStorage.deleteFile(files.open);
+
+    expect(await db.select().from(storedFiles).where(eq(storedFiles.id, files.open))).toEqual([]);
   });
 
   describe('a marking the tenant defines after the upload, or deletes', () => {
@@ -96,7 +114,7 @@ describe('Stored files follow the markings of the threats they created', () => {
 
     const markedBeforeItIsDefined = async (): Promise<string> => {
       const file = await store('custom.json');
-      await services.withOrigin(adminOrigin).fileStorage.setFileMarkings(file, [markingStixId(CUSTOM.definitionType, CUSTOM.definition)]);
+      await services.withOrigin(analysis()).fileStorage.setFileMarkings(file, [markingStixId(CUSTOM.definitionType, CUSTOM.definition)]);
       return file;
     };
 

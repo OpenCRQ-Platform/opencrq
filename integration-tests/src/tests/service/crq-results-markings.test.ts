@@ -1,5 +1,7 @@
 import type { EventOrigin } from '@app/module';
 import {
+  budgetReviewClosedTolerances,
+  budgetReviewsRepository,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
   crqIndicatorRuns,
@@ -32,6 +34,7 @@ interface MarkedScenario {
 describe('Simulation results follow the markings of their scenario', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
+  let adminUserId: string;
   let uncleared: EventOrigin;
   let amber: EventOrigin;
   let red: EventOrigin;
@@ -105,6 +108,7 @@ describe('Simulation results follow the markings of their scenario', () => {
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
     tenantId = setup.tenantId;
+    adminUserId = setup.userId;
     uncleared = (await createTenantUser(services, db, adminOrigin)).origin;
     amber = await clearedFor('TLP:AMBER');
     red = await clearedFor('TLP:RED');
@@ -135,5 +139,36 @@ describe('Simulation results follow the markings of their scenario', () => {
   it('should leave a background job blending every scenario', async () => {
     const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
     expect(await readResults(job, marked)).toEqual(everything);
+  });
+
+  describe('the frozen tolerances of a closed budget review', () => {
+    let reviewId: string;
+
+    const frozenNames = async (origin: EventOrigin) =>
+      (await budgetReviewsRepository.findClosedTolerances(repositoryContextOf(db, origin), reviewId)).map((row) => row.scenarioName).sort();
+
+    beforeEach(async () => {
+      const scoped = services.withOrigin(adminOrigin);
+      const organizationId = uuidv7();
+      await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Review organization' }]);
+      reviewId = await scoped.budgetReviews.createBudgetReview({ organizationId, name: 'Review', periodStart: '2026-01-01', ownerId: adminUserId, context: null });
+      await db.insert(budgetReviewClosedTolerances).values([
+        { id: uuidv7(), reviewId, riskScenarioId: green.scenarioId, scenarioName: 'Green scenario' },
+        { id: uuidv7(), reviewId, riskScenarioId: marked.scenarioId, scenarioName: 'Red scenario' },
+        { id: uuidv7(), reviewId, riskScenarioId: null, scenarioName: 'Deleted scenario' },
+      ]);
+    });
+
+    it('should name every scenario to a reader cleared for all of them', async () => {
+      expect(await frozenNames(red)).toEqual(['Deleted scenario', 'Green scenario', 'Red scenario']);
+    });
+
+    it('should leave out a TLP:RED scenario for a member cleared for TLP:AMBER, which ranks above TLP:GREEN', async () => {
+      expect(await frozenNames(amber)).toEqual(['Deleted scenario', 'Green scenario']);
+    });
+
+    it('should name only the scenarios a member with no clearance may see, and one that no longer exists', async () => {
+      expect(await frozenNames(uncleared)).toEqual(['Deleted scenario']);
+    });
   });
 });
