@@ -29,6 +29,14 @@ export const nativeClearanceReader = (origin: EventOrigin): { userId: string, te
  */
 export const clearedMarkings = (userId: string, tenantId: string): SQL => sql`array(select cleared.stix_id from marking_definitions as cleared where cleared.tenant_id = ${tenantId} and exists(select 1 from group_marking_definitions as clearance inner join marking_definitions as held on held.id = clearance.marking_definition_id and held.tenant_id = clearance.tenant_id inner join group_users as member on member.group_id = clearance.group_id where clearance.tenant_id = ${tenantId} and member.user_id = ${userId} and (held.id = cleared.id or (held.definition_type = cleared.definition_type and held."order" >= cleared."order"))))`;
 
+/**
+ * The markings of an imported row the tenant defines, as a SQL array: a STIX file names whatever
+ * markings its producer used (the MITRE ATT&CK copyright statement on every MITRE object), and only
+ * a marking the tenant defines, created here or synced from its OpenCTI, can be held by a group.
+ */
+export const tenantDefinedMarkings = (markingRefs: SQL | PgColumn, tenantId: string): SQL =>
+  sql`array(select imported_ref from unnest(coalesce(${markingRefs}, '{}'::text[])) as imported_ref where exists(select 1 from marking_definitions as defined_marking where defined_marking.tenant_id = ${tenantId} and defined_marking.stix_id = imported_ref))`;
+
 const textArray = (values: ReadonlyArray<string>): SQL =>
   (values.length === 0
     ? sql`'{}'::text[]`
@@ -80,13 +88,20 @@ export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportin
 };
 
 /**
- * An uploaded file follows the markings of the threats it created: it is read only by a person cleared
- * for every one of them. A job reading it on the uploader's behalf is not narrowed. `update` and
- * `delete` keep their tenant rules: the analysis records the markings on a file its uploader may be
- * cleared for no longer.
+ * An uploaded file follows the markings of the threats it created, as those threats do
+ * (`readableImportedThreat`): a person reads it only when every one of its markings that the tenant
+ * defines is in their clearance, so a marking defined after the upload restricts it from the next
+ * read and a deleted one no longer does. A job reading it on the uploader's behalf is not narrowed.
+ * `update` and `delete` keep their tenant rules: the analysis records the markings on a file its
+ * uploader may be cleared for no longer.
  */
 export const storedFileMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings> = {
-  read: nativeMarkingPolicy.read,
+  read: (origin, table): GatekeeperResult => {
+    const reader = nativeClearanceReader(origin);
+    return reader === undefined
+      ? undefined
+      : sql`(${userIsSuperAdmin(reader.userId)} or ${tenantDefinedMarkings(table.markingRefs, reader.tenantId)} <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
+  },
   update: (): GatekeeperResult => undefined,
   delete: (): GatekeeperResult => undefined,
 };

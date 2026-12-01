@@ -9,6 +9,9 @@ export const fileStorageRepository = defineRepository({
   updateStoredFileMarkings: ({ db }, id: string, markingRefs: Array<string>) =>
     db.update(storedFiles).set({ markingRefs }).where(eq(storedFiles.id, id)),
 
+  deleteStoredFile: ({ db }, id: string) =>
+    db.delete(storedFiles).where(eq(storedFiles.id, id)),
+
   findStoredFileNamesByIds: async ({ db, views }, ids: Array<string>) => {
     if (ids.length === 0) {
       return [];

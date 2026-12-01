@@ -49,10 +49,6 @@ export const readStoredBundle = async (file: ThreatBundlePayload, tenantId: stri
   return parseThreatBundle(bundle);
 };
 
-/**
- * Every marking the bundle's threats carry. Only the markings the tenant defines restrict a threat
- * (`readableImportedThreat`), so the caller keeps those alone: a STIX file names whatever its
- * producer used, and a marking nobody can hold would hide the file from everyone.
- */
+/** Every marking the bundle's threats carry, whether or not the tenant defines it yet: the file's read policy applies the defined ones at each read. */
 export const bundleMarkingRefs = (parsed: ReadonlyArray<ParsedThreat>): Array<string> =>
   [...new Set(parsed.flatMap((entry) => entry.threat.markingRefs ?? []))];

@@ -34,6 +34,9 @@ export const fileStorageService = defineService(
   setFileMarkings: async ({ repo }, id: string, markingRefs: Array<string>) =>
     repo.updateStoredFileMarkings(id, markingRefs),
 
+  deleteFile: async ({ repo }, id: string) =>
+    repo.deleteStoredFile(id),
+
   getFile: async ({ repo }, id: string) =>
     repo.findStoredFileById(id),
 

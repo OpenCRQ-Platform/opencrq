@@ -143,10 +143,12 @@ describe('crqIndicatorRunMarkingPolicy.read', () => {
 });
 
 describe('storedFileMarkingPolicy', () => {
-  it('should keep a file only when all the markings recorded on it are in the reader\'s clearance or the reader is super administrator', () => {
+  it('should keep a file only when all the recorded markings the tenant defines are in the reader\'s clearance or the reader is super administrator', () => {
     const { sql, params } = render(storedFileMarkingPolicy.read?.(client, storedFiles));
 
-    expect(sql).toContain('"stored_files"."marking_refs" <@ array(select cleared.stix_id');
+    expect(sql).toContain('unnest(coalesce("stored_files"."marking_refs"');
+    expect(sql).toContain('marking_definitions as defined_marking');
+    expect(sql).toContain('<@ array(select cleared.stix_id');
     expect(sql).toContain('is_super_admin');
     expect(params).toContain(userId);
     expect(params).toContain(tenantId);

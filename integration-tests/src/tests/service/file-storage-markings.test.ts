@@ -1,7 +1,9 @@
 import type { EventOrigin } from '@app/module';
+import { markingStixId } from '@app/module';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { createTenantUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -87,5 +89,38 @@ describe('Stored files follow the markings of the threats they created', () => {
     await services.withOrigin(origin).fileStorage.setFileMarkings(uploaded.id, [stixId]);
 
     expect(await services.withOrigin(origin).fileStorage.getFile(uploaded.id)).toBeUndefined();
+  });
+
+  describe('a marking the tenant defines after the upload, or deletes', () => {
+    const CUSTOM = { definitionType: 'CUSTOM', definition: 'CUSTOM:SECRET' };
+
+    const markedBeforeItIsDefined = async (): Promise<string> => {
+      const file = await store('custom.json');
+      await services.withOrigin(adminOrigin).fileStorage.setFileMarkings(file, [markingStixId(CUSTOM.definitionType, CUSTOM.definition)]);
+      return file;
+    };
+
+    const canRead = async (origin: EventOrigin, id: string) => (await services.withOrigin(origin).fileStorage.getFile(id)) !== undefined;
+
+    it('should not hide a file for a marking nobody can hold yet, then hide it from the next read once the tenant defines it', async () => {
+      const file = await markedBeforeItIsDefined();
+      expect(await canRead(uncleared, file)).toBe(true);
+
+      await services.withOrigin(adminOrigin).markingDefinitions.createMarkingDefinition(CUSTOM);
+
+      expect(await canRead(uncleared, file)).toBe(false);
+    });
+
+    it('should serve the file again to a member with no clearance once the marking is deleted', async () => {
+      const file = await markedBeforeItIsDefined();
+      const created = await services.withOrigin(adminOrigin).markingDefinitions.createMarkingDefinition(CUSTOM);
+      expect(await canRead(uncleared, file)).toBe(false);
+      const superAdminId = (await createUser(db)).userId;
+      await db.execute(sql`UPDATE users SET is_super_admin = true WHERE id = ${superAdminId}`);
+
+      await services.withOrigin({ type: 'client', userId: superAdminId, tenantId }).markingDefinitions.deleteMarkingDefinition(created.id);
+
+      expect(await canRead(uncleared, file)).toBe(true);
+    });
   });
 });

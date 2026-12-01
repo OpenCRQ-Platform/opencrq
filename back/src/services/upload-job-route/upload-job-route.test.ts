@@ -7,6 +7,7 @@ import type * as AppModule from '@app/module';
 // ── Stubs ────────────────────────────────────────────────────────────────────────────
 
 const mockWriteFile = vi.fn();
+const mockRemoveFile = vi.fn();
 const mockEnqueueJob = vi.fn();
 const mockLogFromError = vi.fn();
 
@@ -26,7 +27,7 @@ vi.mock('../../trpc', () => ({
 }));
 
 vi.mock('../file-storage', () => ({
-  fileStorageOperations: { writeFile: mockWriteFile },
+  fileStorageOperations: { writeFile: mockWriteFile, removeFile: mockRemoveFile },
 }));
 
 // Real `originTrigger`, so the pair asserted below is the one it derives rather than a stub's.
@@ -95,9 +96,9 @@ describe('registerUploadJobRoute', () => {
       for await (const _chunk of input.stream) {
         // drain only
       }
-      return { id: 'stored-file-1' };
+      return { id: 'stored-file-1', storageKey: 'key-1' };
     });
-    mockEnqueueJob.mockResolvedValue({ jobId: 'job-1' });
+    mockEnqueueJob.mockResolvedValue({ jobId: 'job-1', alreadyExisted: false });
   });
 
   it('rejects with 401 when there is no authenticated user', async () => {
@@ -191,6 +192,19 @@ describe('registerUploadJobRoute', () => {
       triggeredById: 'user-1',
     }));
     expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-1' });
+    expect(mockRemoveFile).not.toHaveBeenCalled();
+  });
+
+  // The job that already holds this content marks its own file, so a second copy would stay readable by every member.
+  it('removes the stored file and answers the running job when the same content is already being analysed', async () => {
+    mockEnqueueJob.mockResolvedValue({ jobId: 'job-running', alreadyExisted: true });
+    const handler = registerHandler();
+    const reply = makeReply();
+
+    await handler(makeReq(), reply);
+
+    expect(mockRemoveFile).toHaveBeenCalledExactlyOnceWith(expect.anything(), { type: 'client', userId: 'user-1', tenantId: 'tenant-1' }, { id: 'stored-file-1', storageKey: 'key-1' });
+    expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-running' });
   });
 
   it('responds with 500 and logs the error when storing the file fails', async () => {

@@ -23,8 +23,7 @@ export const threatBundleAnalysisHandler: JobHandler<ThreatBundlePayload> = asyn
 
   const services = createServices([...allServiceDefinitions], dbEngine.db).withOrigin(bundleOrigin(ctx.payload, ctx.tenantId));
   // Recorded before the threats exist, so no reader can fetch the file while they are being created.
-  const definedMarkings = new Set((await services.markingDefinitions.listMarkingDefinitions()).map((marking) => marking.stixId));
-  await services.fileStorage.setFileMarkings(ctx.payload.storedFileId, bundleMarkingRefs(parsed).filter((ref) => definedMarkings.has(ref)));
+  await services.fileStorage.setFileMarkings(ctx.payload.storedFileId, bundleMarkingRefs(parsed));
   const moved: Array<string> = [];
   let result;
   try {

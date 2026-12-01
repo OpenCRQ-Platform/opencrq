@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockRegisterFile = vi.fn();
 const mockGetFile = vi.fn();
+const mockDeleteFile = vi.fn();
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   fileStorage: {
     registerFile: mockRegisterFile,
     getFile: mockGetFile,
+    deleteFile: mockDeleteFile,
   },
 });
 
@@ -172,5 +174,37 @@ describe('fileStorageOperations.readFile', () => {
     mockGetObject.mockRejectedValue(new Error('storage outage'));
 
     await expect(fileStorageOperations.readFile(db, CLIENT_ORIGIN, FILE_ID)).rejects.toThrow('File storage is unavailable');
+  });
+});
+
+describe('fileStorageOperations.removeFile', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockDeleteFile.mockResolvedValue(undefined);
+    mockDeleteObject.mockResolvedValue(undefined);
+  });
+
+  it('deletes the row, then the tenant-scoped object', async () => {
+    const order: Array<string> = [];
+    mockDeleteFile.mockImplementation(() => {
+      order.push('row');
+      return Promise.resolve();
+    });
+    mockDeleteObject.mockImplementation(() => {
+      order.push('object');
+      return Promise.resolve();
+    });
+
+    await fileStorageOperations.removeFile(db, CLIENT_ORIGIN, { id: FILE_ID, storageKey: STORAGE_KEY });
+
+    expect(mockDeleteFile).toHaveBeenCalledExactlyOnceWith(FILE_ID);
+    expect(mockDeleteObject).toHaveBeenCalledExactlyOnceWith(`${TENANT_ID}/${STORAGE_KEY}`);
+    expect(order).toEqual(['row', 'object']);
+  });
+
+  it('does not fail once the row is gone when the object cannot be deleted', async () => {
+    mockDeleteObject.mockRejectedValue(new Error('storage down'));
+
+    await expect(fileStorageOperations.removeFile(db, CLIENT_ORIGIN, { id: FILE_ID, storageKey: STORAGE_KEY })).resolves.toBeUndefined();
   });
 });

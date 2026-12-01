@@ -10,7 +10,6 @@ const mockIngestBundle = vi.fn();
 const mockUpdateProgress = vi.fn();
 const mockMarkAttributedChildren = vi.fn();
 const mockSetFileMarkings = vi.fn();
-const mockListMarkingDefinitions = vi.fn();
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   threatAnalyses: {
@@ -20,7 +19,6 @@ const mockWithOrigin = vi.fn().mockReturnValue({
     markAttributedChildren: mockMarkAttributedChildren,
   },
   fileStorage: { setFileMarkings: mockSetFileMarkings },
-  markingDefinitions: { listMarkingDefinitions: mockListMarkingDefinitions },
 });
 
 vi.mock('../../utils/logger', () => ({
@@ -78,7 +76,6 @@ describe('threatBundleAnalysisHandler', () => {
     vi.clearAllMocks();
     mockIngestBundle.mockResolvedValue({ created: 0, updated: 0, unchanged: 0 });
     mockMarkAttributedChildren.mockResolvedValue(0);
-    mockListMarkingDefinitions.mockResolvedValue([]);
   });
 
   it('returns immediately without reading the file when signal is already aborted', async () => {
@@ -172,7 +169,7 @@ describe('threatBundleAnalysisHandler', () => {
   });
 
   // A file is hidden from a reader not cleared for the threats it created, which only its analysis can say.
-  it('records on the file the markings its threats carry that the tenant defines, before it creates them', async () => {
+  it('records on the file every marking its threats carry, before it creates them', async () => {
     const bundle = {
       type: 'bundle',
       id: 'bundle--1',
@@ -182,7 +179,6 @@ describe('threatBundleAnalysisHandler', () => {
       ],
     };
     mockReadFile.mockResolvedValueOnce({ stream: Readable.from([JSON.stringify(bundle)]) });
-    mockListMarkingDefinitions.mockResolvedValue([{ stixId: 'marking-definition--red' }]);
     const order: Array<string> = [];
     mockSetFileMarkings.mockImplementation(() => {
       order.push('markings');
@@ -195,7 +191,7 @@ describe('threatBundleAnalysisHandler', () => {
 
     await threatBundleAnalysisHandler(makeCtx());
 
-    expect(mockSetFileMarkings).toHaveBeenCalledExactlyOnceWith('file-1', ['marking-definition--red']);
+    expect(mockSetFileMarkings).toHaveBeenCalledExactlyOnceWith('file-1', ['marking-definition--red', 'marking-definition--statement']);
     expect(order).toEqual(['markings', 'ingest']);
   });
 
