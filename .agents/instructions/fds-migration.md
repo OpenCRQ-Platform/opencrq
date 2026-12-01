@@ -128,8 +128,12 @@ believing it owns the body. An FDS menu that opens a legacy Sheet then restores 
 close, and the Sheet, which captured `none`, writes `none` back when it closes, leaving the whole
 page unclickable.
 
-The root `resolutions` entry collapses it to one copy. Keep it while the legacy folder holds a
-Radix component, and raise it rather than drop it when either side moves: any package holding a
+The root `resolutions` entries for `@radix-ui/react-dismissable-layer` and
+`@radix-ui/react-focus-scope` force one copy whatever the two sides pin, since nothing else fails
+when they drift: Renovate bumps `@radix-ui/*` on its own, and Radix pins its internals exactly. Keep
+them while the legacy folder holds a Radix component, and raise them when FDS moves. The vendored
+components also pin each `@radix-ui/*` package to the version FDS resolves, so the rest of Radix
+installs once too: after a bump, `yarn.lock` holds no Radix package twice. Any package holding a
 cross-component stack, focus scope or body state has the same requirement.
 
 ## The vendored legacy library

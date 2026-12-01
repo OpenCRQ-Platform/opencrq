@@ -3,5 +3,6 @@
 // server reads, never a client query; `workers` is rewritten on a few-second heartbeat and
 // `job_logs` takes a row per captured log line, while the doorbell invalidates every client's whole
 // query cache on each event; `job_dependencies` is rewritten row by row on every observed run, and
-// only the dispatcher reads it, from its own load at start.
-export const TABLES_WITHOUT_DATA_CHANGED_TRIGGER = new Set(['sessions', 'platform_metadata', 'workers', 'job_logs', 'job_dependencies']);
+// only the dispatcher reads it, from its own load at start; `usage_telemetry_counters` takes a write
+// per sign-in or click, which would invalidate every client's whole query cache, and no client reads it.
+export const TABLES_WITHOUT_DATA_CHANGED_TRIGGER = new Set(['sessions', 'platform_metadata', 'workers', 'job_logs', 'job_dependencies', 'usage_telemetry_counters']);

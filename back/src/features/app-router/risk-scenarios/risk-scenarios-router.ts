@@ -32,7 +32,8 @@ import {
 import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import type { AppRouterTelemetry, TenantProcedure } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
+import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { resolveMappedOrganizationId } from '../estate';
@@ -455,7 +456,7 @@ const TOP_FINDINGS_CAP = 20;
 const NAMES_BY_IDS_CAP = 200;
 const NameByIdSchema = z.object({ id: z.string(), name: z.string() });
 
-export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: AppRouterTelemetry = {}) => router({
+export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   createRiskScenario: procedure
     .input(z.object({
       id: z.uuid(),

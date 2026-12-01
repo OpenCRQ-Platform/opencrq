@@ -88,3 +88,14 @@ describe('boot entrypoints read the database table statistics from one process p
     expect(getStaticImportSpecifiers(join(here, 'index-http.ts'))).not.toContain('./features/db-table-metrics');
   });
 });
+
+describe('boot entrypoints send the usage telemetry from the job-running processes only', () => {
+  it('index-worker.ts and index.ts import the sender', () => {
+    expect(getStaticImportSpecifiers(join(here, 'index-worker.ts'))).toContain('./features/usage-telemetry-sender');
+    expect(getStaticImportSpecifiers(join(here, 'index.ts'))).toContain('./features/usage-telemetry-sender');
+  });
+
+  it('index-http.ts does not, so the http process counts and never exports', () => {
+    expect(getStaticImportSpecifiers(join(here, 'index-http.ts'))).not.toContain('./features/usage-telemetry-sender');
+  });
+});

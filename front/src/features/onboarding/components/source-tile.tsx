@@ -24,7 +24,7 @@ export const SourceGlyph: FunctionComponent<{ icon: LucideIcon }> = ({ icon: Ico
   </span>
 );
 
-type ConnectorTileSource = 'microsoft_graph' | 'opencti' | 'default_threats' | 'drata';
+type ConnectorTileSource = 'microsoft_graph' | 'openaev' | 'opencti' | 'default_threats' | 'drata';
 
 /** The icon a connector carries on the Integrations page. */
 export const ConnectorSourceIcon: FunctionComponent<{ source: ConnectorTileSource }> = ({ source }) => (

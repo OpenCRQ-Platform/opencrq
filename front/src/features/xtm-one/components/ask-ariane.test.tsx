@@ -31,7 +31,6 @@ afterEach(() => {
 
 interface LauncherState {
   edition?: 'ce' | 'ee',
-  flags?: Array<string>,
   configured?: boolean,
   canManagePlatform?: boolean,
   url?: string,
@@ -39,13 +38,12 @@ interface LauncherState {
 
 const renderLauncher = ({
   edition = 'ce',
-  flags = [],
   configured = true,
   canManagePlatform = false,
   url = 'https://xtm.example.test',
 }: LauncherState = {}) => {
   const answers = {
-    authStatus: { edition, featureFlags: flags },
+    authStatus: { edition, featureFlags: [] },
     'xtmOne.getSettings': { configured, url },
     'platformCapabilities.hasPlatformAccess': true,
     'platformCapabilities.hasPlatformCapability': canManagePlatform,
@@ -83,12 +81,6 @@ describe('the Ask Ariane launcher', () => {
     const { queryClient } = renderLauncher({ edition: 'ce' });
     await settled(queryClient);
     expect(launcher()).not.toBeNull();
-    expect(eeChip()).not.toBeNull();
-  });
-
-  it('should not be swayed by the edition-status flag, which gates the Settings card alone', async () => {
-    const { queryClient } = renderLauncher({ edition: 'ce', flags: ['enterprise-edition-status'] });
-    await settled(queryClient);
     expect(eeChip()).not.toBeNull();
   });
 

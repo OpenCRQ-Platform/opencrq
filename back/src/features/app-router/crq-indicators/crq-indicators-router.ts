@@ -24,7 +24,8 @@ import type { CrqRunProfile } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import type { AppRouterTelemetry, TenantProcedure } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
+import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
@@ -284,7 +285,7 @@ const CveScenarioGainsSchema = z.object({
   })),
 });
 
-export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: AppRouterTelemetry = {}) => router({
+export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   enqueueSimulation: procedure
     .input(z.object({
       riskScenarioId: z.uuid(),
@@ -308,9 +309,12 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: AppRo
       }
       const { jobId } = await enqueueRequestedCrqSimulation(services.withOrigin(origin), origin, input.riskScenarioId);
       try {
-        // Anonymous usage telemetry: one successful CRQ simulation launch,
-        // no content. Recorded after the enqueue so failures don't count.
-        telemetry.onCrqSimulationLaunched?.();
+        // Anonymous usage telemetry: one successful CRQ simulation launch, no content, recorded
+        // after the enqueue so failures don't count. The UI's automatic first simulation is not a
+        // launch by a person: only the router can tell it, a `jobs` row cannot.
+        if (!input.onlyIfNoRun) {
+          telemetry.onCrqSimulationLaunched?.();
+        }
       } catch {
         // Telemetry must never break the business flow.
       }

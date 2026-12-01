@@ -1,7 +1,10 @@
 import type { DrizzleDB } from '@app/module';
 import { describe, expect, it, vi } from 'vitest';
-import { EVENT_COUNTERS } from './telemetry-events';
-import { COUNT_GAUGES, EDITION_GAUGE, getSnapshotValue, refreshSnapshot } from './telemetry-snapshot';
+import { DAILY_SERIES } from '../../services/usage-telemetry';
+import { COUNT_GAUGES, EDITION_GAUGE, readInventory } from './usage-inventory';
+
+// The barrel also holds `count`, which reads the configuration and the database engine.
+vi.mock('../../services/usage-telemetry/usage-count', () => ({}));
 
 const buildDb = (
   behavior: (gaugeIndex: number) => number | Error,
@@ -36,10 +39,10 @@ const buildDb = (
   } as unknown as DrizzleDB;
 };
 
-describe('telemetry snapshot', () => {
+describe('usage inventory', () => {
   it('names every exported series in snake case, without a product prefix, once', () => {
-    const counts = [...COUNT_GAUGES, ...EVENT_COUNTERS].map(({ name }) => name);
-    const names = [EDITION_GAUGE.name, ...counts];
+    const counts = COUNT_GAUGES.map(({ name }) => name);
+    const names = [EDITION_GAUGE.name, ...counts, ...DAILY_SERIES.map(({ name }) => name)];
     for (const name of counts) {
       expect(name).toMatch(/_count$/);
     }
@@ -58,34 +61,25 @@ describe('telemetry snapshot', () => {
     ]));
   });
 
-  it('refreshes every count and exposes it through getSnapshotValue', async () => {
-    await refreshSnapshot(buildDb((index) => index + 10));
-    COUNT_GAUGES.forEach(({ name }, index) => {
-      expect(getSnapshotValue(name)).toBe(index + 10);
-    });
+  it('reads every count', async () => {
+    const counts = await readInventory(buildDb((index) => index + 10));
+
+    expect(counts.map(({ name, value }) => [name, value])).toEqual(COUNT_GAUGES.map(({ name }, index) => [name, index + 10]));
   });
 
-  it('keeps the previous value when an individual count fails', async () => {
-    await refreshSnapshot(buildDb(() => 42));
-    expect(getSnapshotValue(COUNT_GAUGES[0].name)).toBe(42);
-
-    // First gauge read fails, the others succeed with a new value.
+  it('leaves a count that fails out of the inventory, and reports it', async () => {
     const onError = vi.fn();
-    await refreshSnapshot(buildDb((index) => (index === 0 ? new Error('db down') : 7)), onError);
 
-    expect(getSnapshotValue(COUNT_GAUGES[0].name)).toBe(42);
-    expect(getSnapshotValue(COUNT_GAUGES[1].name)).toBe(7);
+    const counts = await readInventory(buildDb((index) => (index === 0 ? new Error('db down') : 7)), onError);
+
+    expect(counts.map(({ name }) => name)).toEqual(COUNT_GAUGES.slice(1).map(({ name }) => name));
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenCalledWith(expect.any(Error), COUNT_GAUGES[0].name);
   });
 
-  it('reports 0 for a gauge that was never refreshed', () => {
-    expect(getSnapshotValue('unknown_gauge')).toBe(0);
-  });
-
   it('applies the filter of filtered counts and skips it for plain counts', async () => {
     const whereCalls: Array<number> = [];
-    await refreshSnapshot(buildDb(() => 1, (index) => whereCalls.push(index)));
+    await readInventory(buildDb(() => 1, (index) => whereCalls.push(index)));
     const filteredIndexes = COUNT_GAUGES
       .map(({ filter }, index) => (filter ? index : -1))
       .filter((index) => index >= 0);

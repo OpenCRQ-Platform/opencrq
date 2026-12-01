@@ -180,11 +180,11 @@ describe('pmConfig feature_flags', () => {
   });
 
   it('parses a declared flag and the wildcard', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: ['*', 'enterprise-edition-status'] };
+    rawConfig = { ...baseConfig(), feature_flags: ['*', 'technique-coverage-changes'] };
 
     const { pmConfig } = await import('./config');
 
-    expect(pmConfig.feature_flags).toEqual(['*', 'enterprise-edition-status']);
+    expect(pmConfig.feature_flags).toEqual(['*', 'technique-coverage-changes']);
   });
 
   it('fails the boot parse on a flag name absent from the registry', async () => {
@@ -194,19 +194,19 @@ describe('pmConfig feature_flags', () => {
   });
 
   it('parses the numeric-keyed object nconf builds from FEATURE_FLAGS__n', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: { 0: 'enterprise-edition-status', 1: '*' } };
+    rawConfig = { ...baseConfig(), feature_flags: { 0: 'technique-coverage-changes', 1: '*' } };
 
     const { pmConfig } = await import('./config');
 
-    expect(pmConfig.feature_flags).toEqual(['enterprise-edition-status', '*']);
+    expect(pmConfig.feature_flags).toEqual(['technique-coverage-changes', '*']);
   });
 
   it('parses the comma-separated string a single FEATURE_FLAGS env var reaches the schema as', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: 'enterprise-edition-status, *' };
+    rawConfig = { ...baseConfig(), feature_flags: 'technique-coverage-changes, *' };
 
     const { pmConfig } = await import('./config');
 
-    expect(pmConfig.feature_flags).toEqual(['enterprise-edition-status', '*']);
+    expect(pmConfig.feature_flags).toEqual(['technique-coverage-changes', '*']);
   });
 
   it('fails the boot parse on an unknown name whatever the spelling it arrives in', async () => {
@@ -216,7 +216,7 @@ describe('pmConfig feature_flags', () => {
   });
 
   it('fails the boot parse on an object that is not the indexed form', async () => {
-    rawConfig = { ...baseConfig(), feature_flags: { foo: 'enterprise-edition-status' } };
+    rawConfig = { ...baseConfig(), feature_flags: { foo: 'technique-coverage-changes' } };
 
     await expect(import('./config')).rejects.toThrow();
   });
@@ -484,5 +484,35 @@ describe('pmConfig http_server.https_cert', () => {
     const { pmConfig } = await import('./config');
 
     expect(pmConfig.http_server?.https_cert).toEqual({ key: undefined, crt: undefined });
+  });
+});
+
+describe('pmConfig telemetry.usage in a process entry', () => {
+  const withProcessTelemetry = (telemetry: Record<string, unknown>) => ({
+    ...baseConfig(),
+    process_manager: {
+      profile: 'split',
+      heartbeat_timeout: 1000,
+      split: { http: { script: 'http.js', memory: 512, telemetry }, worker: { script: 'worker.js', memory: 512 } },
+    },
+  });
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.restoreAllMocks();
+  });
+
+  it('fails the boot parse, naming the setting, so that no process disagrees with the others on the opt-out', async () => {
+    rawConfig = withProcessTelemetry({ usage: { enabled: false } });
+
+    await expect(import('./config')).rejects.toThrow(/telemetry\.usage cannot be set per process/);
+  });
+
+  it('boots with a process entry that carries no usage setting', async () => {
+    rawConfig = withProcessTelemetry({});
+
+    const { pmConfig } = await import('./config');
+
+    expect(pmConfig.process_manager.profile).toBe('split');
   });
 });

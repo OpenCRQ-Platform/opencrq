@@ -5,7 +5,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
-import { DrataTile, SelfAssessmentTile } from './defense-source-tiles';
+import { DrataTile, OpenaevDefensesTile, SelfAssessmentTile } from './defense-source-tiles';
 
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ theme: 'light', effectiveTheme: 'light' }),
@@ -79,6 +79,32 @@ describe('DrataTile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Configure' }));
 
     expect(await within(await screen.findByRole('dialog')).findByRole('heading', { name: 'Drata' })).toBeTruthy();
+  });
+});
+
+describe('OpenaevDefensesTile', () => {
+  const renderOpenaev = () => renderWithTrpc(<OpenaevDefensesTile tenantId="tenant-id" />, {
+    answers: {
+      'connectors.listConnectors': [{ source: 'openaev', state: 'healthy', enabled: true, activeRun: null }],
+      'connectors.getConnector': { platformConfigured: false, tenantConfigured: false, state: 'unavailable', activeRunId: null },
+      'capabilities.hasManageSecurity': true,
+    },
+  });
+
+  it('says what it assesses, with the connector state and no count', async () => {
+    renderOpenaev();
+
+    expect(await screen.findByText('Healthy')).toBeTruthy();
+    expect(screen.getByText('Assesses the controls its simulations test.')).toBeTruthy();
+    expect(screen.queryByText(/capabilit|assets/)).toBeNull();
+  });
+
+  it('opens the OpenAEV drawer on Configure', async () => {
+    renderOpenaev();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure' }));
+
+    expect(await within(await screen.findByRole('dialog')).findByRole('heading', { name: 'OpenAEV' })).toBeTruthy();
   });
 });
 

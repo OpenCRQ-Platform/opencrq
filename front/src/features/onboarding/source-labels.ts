@@ -10,9 +10,9 @@ export const threatsTotalLabel = (count: number): string => plural(count, { one:
 
 export const assetsTotalLabel = (count: number): string => plural(count, { one: '# asset in this tenant', other: '# assets in this tenant' });
 
-/** A source's items worded with their unit: Defender delivers assets, the other sources threats. */
+/** A source's items worded with their unit: Defender and OpenAEV deliver assets, the other sources threats. */
 export const sourceCountLabel = (source: StepSyncSource, count: number): string =>
-  source === 'microsoft_graph' ? assetsCountLabel(count) : threatsCountLabel(count);
+  source === 'microsoft_graph' || source === 'openaev' ? assetsCountLabel(count) : threatsCountLabel(count);
 
 export const capabilitiesByHandLabel = (count: number): string => plural(count, { one: '# capability assessed by hand', other: '# capabilities assessed by hand' });
 

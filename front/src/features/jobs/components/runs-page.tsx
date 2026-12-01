@@ -191,7 +191,7 @@ export const RunsPage: FunctionComponent = () => {
     },
     {
       id: 'ranFor',
-      // No single field of its own — `sortingFn`/`getSortedRowModel` never run under `manualSorting`,
+      // No single field of its own — `sortFn`/`getSortedRowModel` never run under `manualSorting`,
       // so this accessor exists only to make `column.getCanSort()` true for a server-sorted column.
       accessorFn: (row) => runTimings(row, Date.now()).ranForMs,
       header: t`Ran for`,

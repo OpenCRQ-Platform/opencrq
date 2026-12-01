@@ -353,7 +353,7 @@ export const crqPlanWhatIfResults = pgTable('crq_plan_what_if_results', {
   index('crq_plan_what_if_results_plan_idx').on(table.planId),
 ]);
 
-defineSecurityPolicies(crqPlanWhatIfResults, treatmentPlanTenantIsolationPolicy);
+defineSecurityPolicies(crqPlanWhatIfResults, treatmentPlanTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * What one figure of a budget review is worth on one run: a paired difference between two postures
@@ -382,7 +382,7 @@ export const crqBudgetReviewResults = pgTable('crq_budget_review_results', {
   index('crq_budget_review_results_line_idx').on(table.lineId),
 ]);
 
-defineSecurityPolicies(crqBudgetReviewResults, budgetReviewTenantIsolationPolicy);
+defineSecurityPolicies(crqBudgetReviewResults, budgetReviewTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * The annual loss of one run at each posture a budget review's risk tolerance is read at, in the shape
@@ -407,7 +407,7 @@ export const crqBudgetReviewAnnualLosses = pgTable('crq_budget_review_annual_los
   check('crq_budget_review_annual_losses_posture_ck', sql`${table.posture} IN ('reference', 'without-build')`),
 ]);
 
-defineSecurityPolicies(crqBudgetReviewAnnualLosses, budgetReviewTenantIsolationPolicy);
+defineSecurityPolicies(crqBudgetReviewAnnualLosses, budgetReviewTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * What interdicting one technique is worth, one row per technique the run scored, summed over the

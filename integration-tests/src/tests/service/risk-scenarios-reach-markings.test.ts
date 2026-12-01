@@ -65,6 +65,7 @@ describe('The reach of a scenario follows the markings of its assets', () => {
       input('oaev-green', 'srv-green', [await stixIdOf('TLP:GREEN')]),
       input('oaev-red', 'srv-red', [await stixIdOf('TLP:RED')]),
       input('oaev-behind', 'srv-behind-red'),
+      input('oaev-provider', 'srv-hidden-provider', [await stixIdOf('TLP:RED')]),
     ]);
 
     const organizationId = uuidv7();
@@ -78,6 +79,7 @@ describe('The reach of a scenario follows the markings of its assets', () => {
     )));
     await scoped.assetDependencies.createSupportToSupportLinks([
       { id: uuidv7(), providerAssetId: ids.get('oaev-behind')!, dependentAssetId: ids.get('oaev-red')! },
+      { id: uuidv7(), providerAssetId: ids.get('oaev-provider')!, dependentAssetId: ids.get('oaev-open')! },
     ]);
     await db.insert(cve).values({ id: uuidv7(), tenantId, cveId: CVE_ID });
 
@@ -118,7 +120,7 @@ describe('The reach of a scenario follows the markings of its assets', () => {
   };
 
   it('should list and count every asset for a reader cleared for all of them', async () => {
-    expectReach(await read(red), ['srv-behind-red', 'srv-green', 'srv-open', 'srv-red'], 3);
+    expectReach(await read(red), ['srv-behind-red', 'srv-green', 'srv-hidden-provider', 'srv-open', 'srv-red'], 3);
   });
 
   it('should leave the TLP:RED asset, and what is reached only through it, out for a member cleared for TLP:AMBER', async () => {
@@ -127,12 +129,13 @@ describe('The reach of a scenario follows the markings of its assets', () => {
     expectReach(reach, ['srv-green', 'srv-open'], 2);
     expect(reach.everything).not.toContain('srv-red');
     expect(reach.everything).not.toContain('srv-behind-red');
+    expect(reach.everything).not.toContain('srv-hidden-provider');
   });
 
   it('should leave every marked asset out for a member with no clearance', async () => {
     const reach = await read(uncleared);
 
     expectReach(reach, ['srv-open'], 1);
-    expect(reach.everything).not.toMatch(/srv-(green|red|behind-red)/);
+    expect(reach.everything).not.toMatch(/srv-(green|red|behind-red|hidden-provider)/);
   });
 });

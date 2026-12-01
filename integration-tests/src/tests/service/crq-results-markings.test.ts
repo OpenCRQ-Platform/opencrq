@@ -2,13 +2,17 @@ import type { EventOrigin } from '@app/module';
 import {
   budgetReviewClosedTolerances,
   budgetReviewsRepository,
+  crqBudgetReviewAnnualLosses,
+  crqBudgetReviewResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
   crqIndicatorRuns,
   crqIndicatorsRepository,
   crqIndicatorTefInputs,
+  crqPlanWhatIfResults,
   deriveSeedId,
   LossDriver_ForensicsIncidentManagement,
+  riskScenarioRiskTolerances,
   riskScenarios,
   scenarioLossEstimates,
 } from '@app/module';
@@ -139,6 +143,56 @@ describe('Simulation results follow the markings of their scenario', () => {
   it('should leave a background job blending every scenario', async () => {
     const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
     expect(await readResults(job, marked)).toEqual(everything);
+  });
+
+  describe('what a review, a plan and a tolerance hold per run or scenario', () => {
+    const readByIds = async (origin: EventOrigin, { scenarioId, runId }: MarkedScenario) => {
+      const { db: context, views } = repositoryContextOf(db, origin);
+      return {
+        reviewResults: (await context.select().from(views.crqBudgetReviewResults).where(eq(views.crqBudgetReviewResults.runId, runId))).length,
+        reviewAnnualLosses: (await context.select().from(views.crqBudgetReviewAnnualLosses).where(eq(views.crqBudgetReviewAnnualLosses.runId, runId))).length,
+        planResults: (await context.select().from(views.crqPlanWhatIfResults).where(eq(views.crqPlanWhatIfResults.runId, runId))).length,
+        tolerances: (await context.select().from(views.riskScenarioRiskTolerances).where(eq(views.riskScenarioRiskTolerances.riskScenarioId, scenarioId))).length,
+      };
+    };
+
+    beforeEach(async () => {
+      const scoped = services.withOrigin(adminOrigin);
+      const organizationId = uuidv7();
+      await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Figures organization' }]);
+      const reviewId = await scoped.budgetReviews.createBudgetReview({ organizationId, name: 'Review', periodStart: '2026-01-01', ownerId: adminUserId, context: null });
+      const planId = await scoped.treatmentPlans.createTreatmentPlan({ organizationId, name: 'Plan' });
+      for (const { scenarioId, runId } of [green, marked]) {
+        await db.insert(crqBudgetReviewResults).values({ id: uuidv7(), runId, reviewId, reviewVersion: 1, basket: 'build', aleReductionMean: 1 });
+        await db.insert(crqBudgetReviewAnnualLosses).values({
+          id: uuidv7(), runId, reviewId, reviewVersion: 1, posture: 'reference', years: 1, mean: 1, lossYearShare: 1, lossEventYearShare: 1, probabilities: [0.5], losses: [1],
+        });
+        await db.insert(crqPlanWhatIfResults).values({ id: uuidv7(), runId, planId, planScopeVersion: 1, aleReductionMean: 1 });
+        await db.insert(riskScenarioRiskTolerances).values({ id: uuidv7(), riskScenarioId: scenarioId, annualLoss: 1_000_000, maxExceedanceProbability: 0.1 });
+      }
+    });
+
+    const all = { reviewResults: 1, reviewAnnualLosses: 1, planResults: 1, tolerances: 1 };
+    const none = { reviewResults: 0, reviewAnnualLosses: 0, planResults: 0, tolerances: 0 };
+
+    it('should return them for a marked scenario to a reader cleared for its marking', async () => {
+      expect(await readByIds(red, marked)).toEqual(all);
+    });
+
+    it('should return none of them for a TLP:RED scenario to a member cleared for TLP:AMBER, and the TLP:GREEN ones', async () => {
+      expect(await readByIds(amber, marked)).toEqual(none);
+      expect(await readByIds(amber, green)).toEqual(all);
+    });
+
+    it('should return none of them for a marked scenario to a member with no clearance', async () => {
+      expect(await readByIds(uncleared, marked)).toEqual(none);
+      expect(await readByIds(uncleared, green)).toEqual(none);
+    });
+
+    it('should leave a background job reading all of them', async () => {
+      const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
+      expect(await readByIds(job, marked)).toEqual(all);
+    });
   });
 
   describe('the frozen tolerances of a closed budget review', () => {

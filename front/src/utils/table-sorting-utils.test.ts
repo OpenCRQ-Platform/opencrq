@@ -1,12 +1,13 @@
 import { compareText } from '@app/utils/text-fold';
-import type { ColumnDef, Row } from '@tanstack/react-table';
-import { sortingFns } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
+import { sortFns } from '@tanstack/react-table';
+import type { LegacyColumnDef as ColumnDef, LegacyRow as Row } from '@tanstack/react-table/legacy';
 import { describe, expect, it } from 'vitest';
 import { textAwareSortingFn, withTextAwareSorting } from './table-sorting-utils';
 
 // A minimal row: the sorting functions only ever call `getValue(columnId)`.
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the sorting functions only call `getValue`
-const rowOf = (value: unknown): Row<unknown> => ({ getValue: () => value }) as unknown as Row<unknown>;
+const rowOf = (value: unknown): Row<RowData> => ({ getValue: () => value }) as unknown as Row<RowData>;
 const compare = (first: unknown, second: unknown): number => textAwareSortingFn(rowOf(first), rowOf(second), 'col');
 const sortValues = <V>(values: Array<V>): Array<V> => values.toSorted((first, second) => compare(first, second));
 
@@ -25,11 +26,11 @@ describe('textAwareSortingFn', () => {
 
   it('should delegate numbers to the basic sorting function', () => {
     expect(sortValues([10, 2, 33])).toEqual([2, 10, 33]);
-    expect(compare(1, 2)).toBe(sortingFns.basic(rowOf(1), rowOf(2), 'col'));
+    expect(compare(1, 2)).toBe(sortFns.basic(rowOf(1), rowOf(2), 'col'));
   });
 
   it('should delegate booleans to the basic sorting function', () => {
-    expect(compare(true, false)).toBe(sortingFns.basic(rowOf(true), rowOf(false), 'col'));
+    expect(compare(true, false)).toBe(sortFns.basic(rowOf(true), rowOf(false), 'col'));
   });
 
   it('should delegate dates to the datetime sorting function', () => {
@@ -59,22 +60,22 @@ describe('textAwareSortingFn', () => {
 describe('withTextAwareSorting', () => {
   const explicit = (): number => 0;
   const columns: Array<ColumnDef<{ id: string }, unknown>> = [
-    { id: 'explicit', accessorFn: () => '', sortingFn: explicit },
-    { id: 'named', accessorFn: () => '', sortingFn: 'basic' },
-    { id: 'auto', accessorFn: () => '', sortingFn: 'auto' },
+    { id: 'explicit', accessorFn: () => '', sortFn: explicit },
+    { id: 'named', accessorFn: () => '', sortFn: 'basic' },
+    { id: 'auto', accessorFn: () => '', sortFn: 'auto' },
     { id: 'unset', accessorFn: () => '' },
     {
       id: 'group',
       header: 'Group',
       columns: [
-        { id: 'leafAuto', accessorFn: () => '', sortingFn: 'auto' },
-        { id: 'leafExplicit', accessorFn: () => '', sortingFn: 'alphanumeric' },
+        { id: 'leafAuto', accessorFn: () => '', sortFn: 'auto' },
+        { id: 'leafExplicit', accessorFn: () => '', sortFn: 'alphanumeric' },
         { id: 'leafUnset', accessorFn: () => '' },
       ],
     },
   ];
 
-  const byId = (list: Array<ColumnDef<{ id: string }, unknown>>, id: string): ColumnDef<{ id: string }, unknown> => {
+  const byId = (list: ReadonlyArray<ColumnDef<{ id: string }, unknown>>, id: string): ColumnDef<{ id: string }, unknown> => {
     const found = list.find((column) => column.id === id);
     if (found === undefined) {
       throw new Error(`no column ${id}`);
@@ -84,28 +85,28 @@ describe('withTextAwareSorting', () => {
 
   it('should set the text-aware function on unset and auto columns', () => {
     const result = withTextAwareSorting(columns);
-    expect(byId(result, 'auto').sortingFn).toBe(textAwareSortingFn);
-    expect(byId(result, 'unset').sortingFn).toBe(textAwareSortingFn);
+    expect(byId(result, 'auto').sortFn).toBe(textAwareSortingFn);
+    expect(byId(result, 'unset').sortFn).toBe(textAwareSortingFn);
   });
 
-  it('should keep a column with any other explicit sortingFn unchanged', () => {
+  it('should keep a column with any other explicit sortFn unchanged', () => {
     const result = withTextAwareSorting(columns);
     expect(byId(result, 'explicit')).toBe(columns[0]);
     expect(byId(result, 'named')).toBe(columns[1]);
   });
 
-  it('should give a sortingFn to the leaves of a group, not to the group', () => {
+  it('should give a sortFn to the leaves of a group, not to the group', () => {
     const group = byId(withTextAwareSorting(columns), 'group');
-    expect('sortingFn' in group).toBe(false);
+    expect('sortFn' in group).toBe(false);
     const leaves = 'columns' in group ? group.columns ?? [] : [];
-    expect(byId(leaves, 'leafAuto').sortingFn).toBe(textAwareSortingFn);
-    expect(byId(leaves, 'leafUnset').sortingFn).toBe(textAwareSortingFn);
-    expect(byId(leaves, 'leafExplicit').sortingFn).toBe('alphanumeric');
+    expect(byId(leaves, 'leafAuto').sortFn).toBe(textAwareSortingFn);
+    expect(byId(leaves, 'leafUnset').sortFn).toBe(textAwareSortingFn);
+    expect(byId(leaves, 'leafExplicit').sortFn).toBe('alphanumeric');
   });
 
   it('should not mutate its input', () => {
     withTextAwareSorting(columns);
-    expect('sortingFn' in columns[3]).toBe(false);
-    expect(columns[2].sortingFn).toBe('auto');
+    expect('sortFn' in columns[3]).toBe(false);
+    expect(columns[2].sortFn).toBe('auto');
   });
 });

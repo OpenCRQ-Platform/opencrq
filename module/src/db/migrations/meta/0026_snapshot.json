@@ -1,5 +1,5 @@
 {
-  "id": "2315835e-cf4a-48c8-a15f-cc392875a846",
+  "id": "cb3aa4f4-2ec6-4cb1-b70e-bb96610be3fb",
   "prevId": "560e8a3a-e58c-4202-a6af-f3795ae23156",
   "version": "7",
   "dialect": "postgresql",
@@ -973,6 +973,12 @@
         "default_locale": {
           "name": "default_locale",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
@@ -14484,6 +14490,53 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.usage_telemetry_counters": {
+      "name": "usage_telemetry_counters",
+      "schema": "",
+      "columns": {
+        "series": {
+          "name": "series",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "value": {
+          "name": "value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "usage_telemetry_counters_pk": {
+          "name": "usage_telemetry_counters_pk",
+          "columns": [
+            "series",
+            "day",
+            "label"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.stored_files": {
       "name": "stored_files",
       "schema": "",
@@ -14542,13 +14595,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "marking_refs": {
-          "name": "marking_refs",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         }
       },
       "indexes": {},
@@ -20635,13 +20681,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "scenario_marking_refs": {
-          "name": "scenario_marking_refs",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "tolerance_annual_loss": {
           "name": "tolerance_annual_loss",

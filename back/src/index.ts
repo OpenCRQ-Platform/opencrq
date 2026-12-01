@@ -14,7 +14,7 @@ import './features/default-threats';
 import './features/cve-first';
 import './features/cve-nist';
 import './features/drata-sync';
-import './features/filigran-telemetry';
+import './features/usage-telemetry-sender';
 import './features/asset-criticality-lift';
 import './features/dependency-rules';
 import './features/primary-asset-reach';

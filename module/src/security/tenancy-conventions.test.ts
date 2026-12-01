@@ -36,6 +36,7 @@ const UNGUARDED_TABLES: Record<string, string> = {
   security_platform_families: SHARED_CATALOGUE,
   security_platform_family_controls: SHARED_CATALOGUE,
   sessions: PLATFORM_RUNTIME,
+  usage_telemetry_counters: PLATFORM_RUNTIME,
   workers: PLATFORM_RUNTIME,
 };
 
@@ -142,12 +143,8 @@ const PARENT_SCOPED_TABLES = [
  * markings may still read, each with the reason no marked figure or name is in it.
  */
 const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
-  crq_budget_review_annual_losses: 'A budget review blends scenarios into one figure a stated limit leaves unnarrowed.',
-  crq_budget_review_results: 'A budget review blends scenarios into one figure a stated limit leaves unnarrowed.',
-  crq_plan_what_if_results: 'A treatment plan blends scenarios into one figure a stated limit leaves unnarrowed.',
   risk_scenario_business_value_categories: 'Holds ids of shared categories, no figure.',
   risk_scenario_primary_assets: 'Holds ids of the assets a scenario targets, which the asset views filter on their own.',
-  risk_scenario_risk_tolerances: 'Holds ids of shared tolerances, no figure.',
 };
 
 type Table = PgTableWithColumns<TableConfig>;

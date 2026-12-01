@@ -40,6 +40,7 @@ export * from './integration-settings/schema';
 export * from './service-accounts/schema';
 export * from './service-account-tokens/schema';
 export * from './platform-metadata/schema';
+export * from './usage-telemetry/schema';
 export * from './file-storage/schema';
 export * from './threat-analyses/schema';
 export * from './opencti-connector/schema';
