@@ -20,14 +20,17 @@ export const AuthNotice: FunctionComponent<AuthNoticeProps> = ({ title, descript
   const { effectiveTheme } = useTheme();
   return (
     <div className="absolute inset-0 flex">
-      <main className="relative z-[2] flex min-w-0 flex-1 flex-col items-center justify-center gap-8 bg-background px-4 shadow-[8px_0_9px_0_#0000002f] md:min-w-[500px]">
-        <div className="w-[180px] [&_img]:h-auto [&_img]:w-full"><DisplayLogo /></div>
-        <Paper className="flex w-[440px] max-w-full flex-col gap-4">
-          {title && <Text as="h1" variant="title-md">{title}</Text>}
-          {description && <Text as="p" variant="content-base" className="text-default-secondary">{description}</Text>}
-          {children}
-          <div className="flex flex-col [&>*]:w-full">{action}</div>
-        </Paper>
+      {/* The body never scrolls vertically, so a notice taller than the window scrolls here, centered only while it fits. */}
+      <main className="relative z-[2] flex min-w-0 flex-1 flex-col overflow-y-auto bg-background px-4 shadow-[8px_0_9px_0_#0000002f] md:min-w-[500px]">
+        <div className="my-auto flex shrink-0 flex-col items-center gap-8 py-8">
+          <div className="w-[180px] [&_img]:h-auto [&_img]:w-full"><DisplayLogo /></div>
+          <Paper className="flex w-[440px] max-w-full flex-col gap-4">
+            {title && <Text as="h1" variant="title-md">{title}</Text>}
+            {description && <Text as="p" variant="content-base" className="text-default-secondary">{description}</Text>}
+            {children}
+            <div className="flex flex-col [&>*]:w-full">{action}</div>
+          </Paper>
+        </div>
       </main>
       <aside className="relative flex-1 overflow-hidden max-md:hidden bg-[linear-gradient(100deg,#eaeaed_0%,#fefeff_100%)] dark:bg-[linear-gradient(100deg,#050a14_0%,#0c1728_100%)]">
         <img
