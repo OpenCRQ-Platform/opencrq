@@ -93,7 +93,7 @@ describe('enqueueOpenctiProvisioning', () => {
     ...overrides,
   });
 
-  it('asks once per tenant under its key, folding into a run already under way, with one attempt', async () => {
+  it('asks once per tenant under its key, folding into a run already under way, with three attempts', async () => {
     const deps = fakeEnqueueDeps();
     await enqueueOpenctiProvisioning(deps);
     expect(deps.enqueueJob).toHaveBeenCalledWith({
@@ -104,7 +104,7 @@ describe('enqueueOpenctiProvisioning', () => {
       triggeredBy: 'system',
       interactive: false,
       skipIfActive: true,
-      maxAttempts: 1,
+      maxAttempts: 3,
     });
   });
 

@@ -25,6 +25,12 @@ import { deriveSeedId } from '@app/module';
 
 export const OPENCTI_DEPLOYMENT_STREAM_JOB = 'opencti-deployment-stream';
 
+/**
+ * The attempts of one provisioning run, spaced by the job runtime's backoff: an OpenCTI still starting
+ * answers 5xx or refuses the connection for a while, which the handler throws as retryable.
+ */
+export const DEPLOYMENT_STREAM_MAX_ATTEMPTS = 3;
+
 /** One run per tenant at a time, whoever asks: the boot of any worker or the scheduler. */
 export const openctiDeploymentStreamKey = (tenantId: string): string => `${tenantId}:${OPENCTI_DEPLOYMENT_STREAM_JOB}`;
 
@@ -222,7 +228,7 @@ export const enqueueOpenctiProvisioning = async (deps: OpenctiProvisioningEnqueu
         triggeredBy: 'system',
         interactive: false,
         skipIfActive: true,
-        maxAttempts: 1,
+        maxAttempts: DEPLOYMENT_STREAM_MAX_ATTEMPTS,
       });
     } catch (error) {
       deps.logFromError(error, 'Enqueuing the OpenCTI provisioning of a deployment-provided integration failed', { tenantId });

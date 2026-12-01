@@ -1,6 +1,12 @@
 import type { EnqueueJobOptions, EnqueueJobResult, RunSummary } from '@app/module';
 import type { DeploymentConnection, OpenctiBindingSettings } from '../deployment-integrations/deployment-integrations';
-import { deploymentServiceAccountId, OPENCTI_DEPLOYMENT_STREAM_JOB, openctiBindingKind, openctiDeploymentStreamKey } from '../deployment-integrations/deployment-integrations';
+import {
+  DEPLOYMENT_STREAM_MAX_ATTEMPTS,
+  deploymentServiceAccountId,
+  OPENCTI_DEPLOYMENT_STREAM_JOB,
+  openctiBindingKind,
+  openctiDeploymentStreamKey,
+} from '../deployment-integrations/deployment-integrations';
 import { retryDue } from './connector-schedule';
 
 /** How long a tenant not connected waits after a provisioning run before the next one. */
@@ -38,7 +44,23 @@ export interface DeploymentStreamScheduleDeps {
 
 export type DeploymentStreamScheduleReport = { outcome: 'skipped' | 'skipped_active' | 'enqueued' };
 
-/** Asks for the tenant's provisioning again while it is not connected or its binding awaits adoption, at most once per retry period. */
+/**
+ * Whether a tenant that owes no provisioning still gets a run: an admin binding awaiting adoption until
+ * a run has succeeded, and a deployment binding whose last run did not succeed, so a run that failed
+ * while the peer was starting is replaced and the kind does not read as failing for good.
+ */
+const retryOwedWhenConnected = (tenantId: string, settings: OpenctiBindingSettings | null | undefined, summary: RunSummary | undefined): boolean => {
+  const lastStatus = summary?.lastTerminalRun?.status;
+  if (mayAdoptDeploymentStream(tenantId, settings)) {
+    return lastStatus !== 'succeeded';
+  }
+  return openctiBindingKind(settings) === 'deployment' && lastStatus !== undefined && lastStatus !== 'succeeded';
+};
+
+/**
+ * Asks for the tenant's provisioning again while it is not connected, its binding awaits adoption, or
+ * the deployment's binding has a last run that did not succeed, at most once per retry period.
+ */
 export const runDeploymentStreamSchedule = async (
   tenantId: string,
   deps: DeploymentStreamScheduleDeps,
@@ -48,11 +70,11 @@ export const runDeploymentStreamSchedule = async (
   }
   const settings = await deps.getSettings(tenantId);
   const owed = needsDeploymentStream(settings);
-  if (!owed && !mayAdoptDeploymentStream(tenantId, settings)) {
+  if (!owed && !mayAdoptDeploymentStream(tenantId, settings) && openctiBindingKind(settings) !== 'deployment') {
     return { outcome: 'skipped' };
   }
   const [summary] = await deps.jobs.getRunSummariesByKind(tenantId, [OPENCTI_DEPLOYMENT_STREAM_JOB]);
-  if ((!owed && summary?.lastTerminalRun?.status === 'succeeded') || !retryDue(summary, deps.now(), DEPLOYMENT_STREAM_RETRY_MS)) {
+  if ((!owed && !retryOwedWhenConnected(tenantId, settings, summary)) || !retryDue(summary, deps.now(), DEPLOYMENT_STREAM_RETRY_MS)) {
     return { outcome: 'skipped' };
   }
   const enqueued = await deps.jobs.enqueueJob({
@@ -63,7 +85,7 @@ export const runDeploymentStreamSchedule = async (
     triggeredBy: 'scheduler',
     interactive: false,
     skipIfActive: true,
-    maxAttempts: 1,
+    maxAttempts: DEPLOYMENT_STREAM_MAX_ATTEMPTS,
   });
   return { outcome: enqueued.alreadyExisted ? 'skipped_active' : 'enqueued' };
 };

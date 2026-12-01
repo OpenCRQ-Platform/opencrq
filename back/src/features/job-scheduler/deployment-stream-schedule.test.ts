@@ -110,7 +110,7 @@ describe('runDeploymentStreamSchedule', () => {
       idempotencyKey: openctiDeploymentStreamKey(TENANT),
       triggeredBy: 'scheduler',
       skipIfActive: true,
-      maxAttempts: 1,
+      maxAttempts: 3,
     }));
   });
 
@@ -120,10 +120,28 @@ describe('runDeploymentStreamSchedule', () => {
     expect(deps.jobs.enqueueJob).not.toHaveBeenCalled();
   });
 
-  it('does nothing for a tenant already connected', async () => {
+  it('does nothing for a tenant already connected whose last run succeeded', async () => {
+    const deps = fakeDeps({ getSettings: vi.fn().mockResolvedValue(settings({})) });
+    vi.mocked(deps.jobs.getRunSummariesByKind).mockResolvedValue([summary(new Date(NOW - DEPLOYMENT_STREAM_RETRY_MS), false, 'succeeded')]);
+    await expect(runDeploymentStreamSchedule(TENANT, deps)).resolves.toEqual({ outcome: 'skipped' });
+    expect(deps.jobs.enqueueJob).not.toHaveBeenCalled();
+  });
+
+  it('does nothing for a tenant already connected with no run on record', async () => {
     const deps = fakeDeps({ getSettings: vi.fn().mockResolvedValue(settings({})) });
     await expect(runDeploymentStreamSchedule(TENANT, deps)).resolves.toEqual({ outcome: 'skipped' });
     expect(deps.jobs.enqueueJob).not.toHaveBeenCalled();
+  });
+
+  it('replaces a dead-lettered last run of a connected deployment binding, at the retry pace', async () => {
+    const deps = fakeDeps({ getSettings: vi.fn().mockResolvedValue(settings({})) });
+    vi.mocked(deps.jobs.getRunSummariesByKind).mockResolvedValue([summary(new Date(NOW - DEPLOYMENT_STREAM_RETRY_MS), false, 'dlq')]);
+    await expect(runDeploymentStreamSchedule(TENANT, deps)).resolves.toEqual({ outcome: 'enqueued' });
+
+    const recent = fakeDeps({ getSettings: vi.fn().mockResolvedValue(settings({})) });
+    vi.mocked(recent.jobs.getRunSummariesByKind).mockResolvedValue([summary(new Date(NOW - DEPLOYMENT_STREAM_RETRY_MS + 1), false, 'dlq')]);
+    await expect(runDeploymentStreamSchedule(TENANT, recent)).resolves.toEqual({ outcome: 'skipped' });
+    expect(recent.jobs.enqueueJob).not.toHaveBeenCalled();
   });
 
   it('waits out the retry period after a run', async () => {
