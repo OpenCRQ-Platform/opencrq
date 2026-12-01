@@ -10,8 +10,6 @@ export const FEATURE_FLAG_ALL = '*';
  */
 export const FEATURE_FLAGS = [
   FEATURE_FLAG_ALL,
-  /** The Settings card reporting which edition the platform runs and what its XTM One contract covers. */
-  'enterprise-edition-status',
   /** The technique and asset family pairs entering or leaving the reach gaps, listed among a scenario's changes between two runs. */
   'technique-coverage-changes',
 ] as const;

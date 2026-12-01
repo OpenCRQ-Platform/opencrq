@@ -12,7 +12,6 @@ import type { XtmOneRegistration, XtmOneRegistrationFailure } from '../hooks/use
 import { useEditionStatus } from '../../edition/hooks/use-edition-status';
 import { useEnterpriseEdition } from '../../edition/hooks/use-enterprise-edition';
 import { xtmOneOutageConsequence, xtmOneOutageEdition } from '../../edition/xtm-one-outage-consequence';
-import { useFeatureFlag } from '../../feature-flags';
 import { useXtmOneSettings } from '../hooks/use-xtm-one-settings';
 
 const CAUSE_MESSAGE: Record<XtmOneRegistrationFailure, MessageDescriptor> = {
@@ -55,10 +54,9 @@ export const XtmOneRegistrationToast: FunctionComponent = () => {
   const { toast, toasts } = useToast();
   const navigate = useNavigate();
   const { tenantId, organizationId } = useParams({ strict: false });
-  const detailsFlagOn = useFeatureFlag('enterprise-edition-status');
   const { pathname } = useLocation();
   // A link to the page the reader is on leads nowhere.
-  const linkTenantId = detailsFlagOn && !pathname.includes('/settings/parameters') ? tenantId : undefined;
+  const linkTenantId = !pathname.includes('/settings/parameters') ? tenantId : undefined;
 
   const isEnterpriseEdition = useEnterpriseEdition();
   const { data: editionStatus, isPending: editionPending } = useEditionStatus();

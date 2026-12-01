@@ -17,7 +17,7 @@ const { trpcInstance } = await import('../../trpc');
 // A real router built on the gate, called through tRPC itself: what the gate does to a procedure is the behaviour under test.
 const gatedRouter = trpcInstance.router({
   gated: trpcInstance.procedure
-    .use(featureFlagged('enterprise-edition-status'))
+    .use(featureFlagged('technique-coverage-changes'))
     .query(() => 'reached the resolver'),
 });
 
@@ -30,27 +30,27 @@ beforeEach(() => {
 
 describe('isFeatureEnabled', () => {
   it('should read a flag as off when nothing is configured', () => {
-    expect(isFeatureEnabled('enterprise-edition-status')).toBe(false);
+    expect(isFeatureEnabled('technique-coverage-changes')).toBe(false);
   });
 
   it('should read a flag as on when it is listed', () => {
-    currentFlags = ['enterprise-edition-status'];
+    currentFlags = ['technique-coverage-changes'];
 
-    expect(isFeatureEnabled('enterprise-edition-status')).toBe(true);
+    expect(isFeatureEnabled('technique-coverage-changes')).toBe(true);
   });
 
   it('should read every flag as on behind the wildcard', () => {
     currentFlags = ['*'];
 
-    expect(isFeatureEnabled('enterprise-edition-status')).toBe(true);
+    expect(isFeatureEnabled('technique-coverage-changes')).toBe(true);
   });
 });
 
 describe('enabledFeatureFlags', () => {
   it('should publish the enabled flags, and nothing about the registry', () => {
-    currentFlags = ['enterprise-edition-status'];
+    currentFlags = ['technique-coverage-changes'];
 
-    expect(enabledFeatureFlags()).toEqual(['enterprise-edition-status']);
+    expect(enabledFeatureFlags()).toEqual(['technique-coverage-changes']);
   });
 });
 
@@ -58,12 +58,12 @@ describe('featureFlagged', () => {
   it('should answer FORBIDDEN when the flag is off', async () => {
     await expect(callGated()).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: 'Feature enterprise-edition-status is disabled',
+      message: 'Feature technique-coverage-changes is disabled',
     });
   });
 
   it('should reach the resolver when the flag is on', async () => {
-    currentFlags = ['enterprise-edition-status'];
+    currentFlags = ['technique-coverage-changes'];
 
     await expect(callGated()).resolves.toBe('reached the resolver');
   });
