@@ -1,12 +1,18 @@
+import { EventEmitter } from 'node:events';
+import * as winston from 'winston';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Logger } from './logger';
 import type * as PgConnection from './pg-connection';
+import { createLogger } from './logger';
 import { startPgListenLoop } from './pg-listen-loop';
 
-const failures: { connect?: Error, listen?: Error } = {};
+const failures: { connect?: Error, listening?: Error } = {};
 let controller: AbortController;
 
-vi.mock('../config', () => ({ config: () => ({}) }));
+vi.mock('../config', () => ({
+  config: () => ({}),
+  pmConfig: { telemetry: undefined },
+  getProcessName: vi.fn(() => 'test'),
+}));
 
 vi.mock('./pg-connection', async (importOriginal) => ({
   ...await importOriginal<typeof PgConnection>(),
@@ -14,77 +20,87 @@ vi.mock('./pg-connection', async (importOriginal) => ({
   checkReleaseOnConnect: () => Promise.resolve(),
 }));
 
-// One connection attempt per test: the failure stops the loop, as the process stopping would.
+// One connection per test: the failure also stops the loop, as the process stopping would.
 vi.mock('pg', () => ({
-  Client: class {
-    on() {}
-    off() {}
+  Client: class extends EventEmitter {
     connect() {
-      return this.failWith(failures.connect);
+      if (failures.connect) {
+        controller.abort();
+        return Promise.reject(failures.connect);
+      }
+      return Promise.resolve();
     }
     query() {
-      return this.failWith(failures.listen);
+      const failure = failures.listening;
+      if (failure) {
+        setImmediate(() => {
+          this.emit('error', failure);
+          controller.abort();
+        });
+      }
+      return Promise.resolve();
     }
     end() {
       return Promise.resolve();
     }
-    private failWith(failure: Error | undefined) {
-      if (!failure) {
-        return Promise.resolve();
-      }
-      controller.abort();
-      return Promise.reject(failure);
-    }
   },
 }));
 
-const fakeLogger = (): Logger => {
-  const logger: Logger = {
-    logTrace: vi.fn(),
-    logTraceFromError: vi.fn(),
-    logWarn: vi.fn(),
-    logWarnFromError: vi.fn(),
-    logError: vi.fn(),
-    logFromError: vi.fn(),
-    logFatalError: vi.fn<Logger['logFatalError']>(),
-    logFromFatalError: vi.fn<Logger['logFromFatalError']>(),
-    enrich: () => logger,
-  };
-  return logger;
-};
+const emitted: Array<{ level: string, message: string }> = [];
 
-const runOnce = async (logger: Logger) => startPgListenLoop({
-  channel: 'data_changed',
-  signal: controller.signal,
-  parse: (payload) => payload,
-  onNotify: () => {},
-  logger,
+beforeEach(() => {
+  controller = new AbortController();
+  delete failures.connect;
+  delete failures.listening;
+  emitted.length = 0;
+  vi.spyOn(winston.transports.Console.prototype, 'log').mockImplementation((...args: Array<unknown>) => {
+    const [info, next] = args;
+    if (typeof info === 'object' && info !== null && 'level' in info && 'message' in info) {
+      emitted.push({ level: String(info.level), message: String(info.message) });
+    }
+    if (typeof next === 'function') {
+      next();
+    }
+  });
 });
 
-describe('a LISTEN connection lost while the loop awaits it', () => {
-  beforeEach(() => {
-    controller = new AbortController();
-    delete failures.connect;
-    delete failures.listen;
+const runOnce = async () => {
+  await startPgListenLoop({
+    channel: 'data_changed',
+    signal: controller.signal,
+    parse: (payload) => payload,
+    onNotify: () => {},
+    logger: createLogger({ feature: 'listen-test' }),
+  });
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+};
+
+describe('a LISTEN connection lost, through the real logger', () => {
+  it('should warn when the server terminates it while it listens', async () => {
+    failures.listening = Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' });
+
+    await runOnce();
+
+    expect(emitted).toContainEqual({ level: 'warn', message: 'LISTEN client error' });
+    expect(emitted.filter(({ level }) => level === 'error')).toEqual([]);
   });
 
-  it('should log a warning when the server terminated it', async () => {
-    failures.listen = Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' });
-    const logger = fakeLogger();
+  it('should warn when the connection drops without a code', async () => {
+    failures.listening = new Error('Connection terminated unexpectedly');
 
-    await runOnce(logger);
+    await runOnce();
 
-    expect(logger.logWarnFromError).toHaveBeenCalledWith(failures.listen, 'LISTEN listener loop error');
-    expect(logger.logFromError).not.toHaveBeenCalled();
+    expect(emitted).toContainEqual({ level: 'warn', message: 'LISTEN client error' });
+    expect(emitted.filter(({ level }) => level === 'error')).toEqual([]);
   });
 
   it('should log an error when the database cannot be reached', async () => {
     failures.connect = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
-    const logger = fakeLogger();
 
-    await runOnce(logger);
+    await runOnce();
 
-    expect(logger.logFromError).toHaveBeenCalledWith(failures.connect, 'LISTEN listener loop error');
-    expect(logger.logWarnFromError).not.toHaveBeenCalled();
+    expect(emitted).toContainEqual({ level: 'error', message: 'LISTEN listener loop error' });
   });
 });

@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 import type { Logger } from './logger';
-import { buildPgConnectionConfig, checkReleaseOnConnect, isTerminatedByServer } from './pg-connection';
+import { buildPgConnectionConfig, checkReleaseOnConnect } from './pg-connection';
 import { sleep } from './utils';
 
 const MAX_RECONNECT_DELAY_MS = 30_000;
@@ -23,17 +23,8 @@ export const startPgListenLoop = async <T>({ channel, signal, parse, onNotify, o
   const initialReconnectDelayMs = reconnectDelayMs ?? 1_000;
   let currentReconnectDelayMs = initialReconnectDelayMs;
 
-  // A connection that fails to come back is logged as an error by the loop's own reconnection.
-  const logClientError = (err: unknown, message: string) => {
-    if (isTerminatedByServer(err)) {
-      logger.logWarnFromError(err, message);
-    } else {
-      logger.logFromError(err, message);
-    }
-  };
-
   const swallowPlaceholderError = (err: Error) => {
-    logClientError(err, 'LISTEN client error (no active handler)');
+    logger.logFromError(err, 'LISTEN client error (no active handler)');
   };
 
   const buildClient = (): Client => {
@@ -74,7 +65,7 @@ export const startPgListenLoop = async <T>({ channel, signal, parse, onNotify, o
       });
       onEnd = () => resolveDisconnected();
       onError = (err: Error) => {
-        logClientError(err, 'LISTEN client error');
+        logger.logFromError(err, 'LISTEN client error');
         resolveDisconnected();
       };
       client.off('error', swallowPlaceholderError);
@@ -101,7 +92,7 @@ export const startPgListenLoop = async <T>({ channel, signal, parse, onNotify, o
 
       await Promise.race([disconnected, aborted]);
     } catch (err) {
-      logClientError(err, 'LISTEN listener loop error');
+      logger.logFromError(err, 'LISTEN listener loop error');
     } finally {
       if (client) {
         if (onError) {

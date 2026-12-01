@@ -2,6 +2,7 @@ import { OpenTelemetryTransportV3 } from '@opentelemetry/winston-transport';
 import type { LeveledLogMethod } from 'winston';
 import * as winston from 'winston';
 import { getProcessName, pmConfig } from '../config';
+import { isLostConnection } from './lost-connection';
 import { isCausedByReleaseFence } from './release-fence';
 
 const { combine, timestamp, json, printf } = winston.format;
@@ -149,6 +150,14 @@ const errorToObject = (maybeError: unknown): Record<string, unknown> => {
   };
 };
 
+/**
+ * A failure the release fence caused is how an older release ends during a deployment, and a lost
+ * database connection is how it starts, before the fence is detected: both are warnings. Whether
+ * the database is really gone is the reconnection's to decide, and one failing for another reason
+ * stays an error.
+ */
+export const levelOfError = (e: unknown): 'warn' | 'error' => (isCausedByReleaseFence(e) || isLostConnection(e) ? 'warn' : 'error');
+
 export const createLogger = (tags?: { engine: string } | { feature: string }): Logger => {
   const processName = getProcessName();
 
@@ -192,12 +201,9 @@ export const createLogger = (tags?: { engine: string } | { feature: string }): L
     emitToSink('error', message, e);
   };
 
-  /**
-   * A failure the release fence caused is how an older release ends during a deployment, so it is a
-   * warning. A fatal one stays an error: that is an older release refused at boot, a stale image.
-   */
+  // A fatal one stays an error whatever its cause: `logFromFatalError` writes through `writeFromError`.
   const logFromError: Logger['logFromError'] = (e, message, data) => {
-    if (isCausedByReleaseFence(e)) {
+    if (levelOfError(e) === 'warn') {
       logWarnFromError(e, message, data);
       return;
     }

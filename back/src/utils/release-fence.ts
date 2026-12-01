@@ -1,5 +1,6 @@
 import type { ClientBase, Pool } from 'pg';
 import type { ImageRelease } from './platform-version';
+import { hasCause } from './error-cause';
 
 /*
  * Two releases writing to one database can corrupt it even without a schema change, since a release
@@ -35,19 +36,7 @@ export class ReleaseFencedError extends Error {
   }
 }
 
-// Deep enough for a query error wrapping the connection's refusal, bounded against a cyclic cause.
-const MAX_CAUSE_DEPTH = 5;
-
-export const isCausedByReleaseFence = (error: unknown): boolean => {
-  let current = error;
-  for (let depth = 0; depth <= MAX_CAUSE_DEPTH && current instanceof Error; depth++) {
-    if (current instanceof ReleaseFencedError) {
-      return true;
-    }
-    current = current.cause;
-  }
-  return false;
-};
+export const isCausedByReleaseFence = (error: unknown): boolean => hasCause(error, (cause) => cause instanceof ReleaseFencedError);
 
 /** The exit code of a process that stopped because a newer release took over the database. */
 export const RELEASE_FENCED_EXIT_CODE = 75;

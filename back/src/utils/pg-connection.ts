@@ -37,36 +37,49 @@ export const buildPgConnectionConfig = () => {
 
 export const buildPgControlConnectionConfig = () => ({ ...buildPgConnectionConfig(), max: DB_CONTROL_POOL_MAX });
 
-// PostgreSQL's admin_shutdown: a backend terminated by another session or by the server shutting down.
-const ADMIN_SHUTDOWN = '57P01';
-
-/**
- * The server ended the connection: a newer release taking the database over, an operator, or a
- * shutdown. Whoever reconnects decides whether the database is gone, and logs that as an error.
- */
-export const isTerminatedByServer = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === ADMIN_SHUTDOWN;
-
+let running = false;
 let fenced = false;
+
+/** Called once the engines have started: a refusal before that is the boot's own failure to report. */
+export const markProcessRunning = (): void => {
+  running = true;
+};
 
 export const isProcessFenced = (): boolean => fenced;
 
 /**
  * Run on every new connection, before anything uses it. Once a newer release has taken over the
  * database, every connection this process opened has been terminated and every new one is refused,
- * so the process stops, through the same path as on a SIGTERM.
+ * so a running process stops, through the same path as on a SIGTERM. A process still booting only
+ * has the connection refused: it is a stale image, which the boot reports as its start error.
  */
-export const checkReleaseOnConnect = async (client: ClientBase, logger: Pick<Logger, 'logFromError'>): Promise<void> => {
+export const checkReleaseOnConnect = async (client: Pick<ClientBase, 'query'>, logger: Pick<Logger, 'logFromError'>): Promise<void> => {
   if (processRelease === undefined) {
     return;
   }
   try {
     await assertNotFenced(client, processRelease);
   } catch (error) {
-    if (error instanceof ReleaseFencedError && !fenced) {
+    if (error instanceof ReleaseFencedError && running && !fenced) {
       fenced = true;
       logger.logFromError(error, 'A newer release has taken over the database, stopping', { recorded: error.recorded.version });
       process.kill(process.pid, 'SIGTERM');
     }
     throw error;
   }
+};
+
+type PoolClientEvents = Pick<ClientBase, 'query'> & { on: (event: 'error', listener: (error: Error) => void) => unknown };
+
+const ignoreCheckedOutClientError = () => {};
+
+/**
+ * A pool's `onConnect`. pg-pool listens for a client's errors only while it sits idle in the pool,
+ * so a connection lost under a client checked out between two statements (a transaction, a session
+ * lock) would throw where nothing catches it, and end the process. The statement that next uses it
+ * fails instead, and its caller logs that.
+ */
+export const onPoolClientConnect = (client: PoolClientEvents, logger: Pick<Logger, 'logFromError'>): Promise<void> => {
+  client.on('error', ignoreCheckedOutClientError);
+  return checkReleaseOnConnect(client, logger);
 };

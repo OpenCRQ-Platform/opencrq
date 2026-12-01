@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { armExitDeadline, stopEngines } from './stop-engines';
+import { RELEASE_FENCED_EXIT_CODE } from '../utils/release-fence';
+import { armExitDeadline, stopEngines, stopExitCode } from './stop-engines';
 
 const deferred = () => {
   let resolve = (): void => {};
@@ -80,5 +81,17 @@ describe('armExitDeadline', () => {
     } finally {
       clearTimeout(timer);
     }
+  });
+});
+
+describe('the exit code of a stop', () => {
+  it('should tell a stop a newer release caused, once the stop went through', () => {
+    expect(stopExitCode({ stopped: true, fenced: true })).toBe(RELEASE_FENCED_EXIT_CODE);
+    expect(stopExitCode({ stopped: true, fenced: false })).toBe(0);
+  });
+
+  it('should report a stop that failed as a failure, fenced or not', () => {
+    expect(stopExitCode({ stopped: false, fenced: true })).toBe(1);
+    expect(stopExitCode({ stopped: false, fenced: false })).toBe(1);
   });
 });

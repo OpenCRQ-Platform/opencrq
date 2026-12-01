@@ -14,7 +14,7 @@ import type { HealthStatus } from './utils/health-check';
 import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
-import { RELEASE_FENCED_EXIT_CODE } from './utils/release-fence';
+import { planAfterChildExit } from './utils/child-exit';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
 import { createLogger } from './utils/logger';
 import { onRemoteEntitlementGranted, sendRemoteEntitlement } from './features/edition/entitlement-ipc';
@@ -31,6 +31,21 @@ const bootId = uuidv7();
 
 let stopping = false;
 let childrenSigkillTimeout: NodeJS.Timeout | undefined;
+let fencedHold: NodeJS.Timeout | undefined;
+
+/**
+ * Once a newer release has taken the database over, a process manager that exited would be started
+ * again by its supervisor (a container's restart policy), and its older image refused at boot. It
+ * waits to be stopped instead, its health check failing while no child runs.
+ */
+const waitToBeStopped = () => {
+  fencedHold = setInterval(() => {}, 60 * 60 * 1000);
+};
+
+const endWaitToBeStopped = () => {
+  clearInterval(fencedHold);
+  fencedHold = undefined;
+};
 
 logTrace('Process Manager is starting', {
   tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -152,12 +167,14 @@ const startChild = (processName: string, { script, memory }: { script: string, m
           childProcessRefs.delete(processName);
           stopProcessManager(
             () => {
-              if (code === RELEASE_FENCED_EXIT_CODE) {
-                logWarn('A newer release has taken over the database, stopping sibling processes', { processName, script });
+              const plan = planAfterChildExit(code);
+              if (plan.fenced) {
+                logWarn('A newer release has taken over the database, stopping sibling processes and waiting to be stopped', { processName, script });
+                waitToBeStopped();
               } else {
                 logError('Process unexpectedly exited, stopping sibling processes', { processName, script, code, signal });
+                process.exitCode = plan.exitCode;
               }
-              process.exitCode = code || 1; // ensure exit code will be different from 0
             },
             () => logTrace('Process exited', { processName, script, code, signal }),
           );
@@ -364,6 +381,7 @@ childProcesses.forEach(({ onExit, onError }) => {
 const stopOnFatal = (error: unknown, message: string) => {
   logFromError(error, message);
   process.exitCode = 1;
+  endWaitToBeStopped();
   stopProcessManager();
 };
 
@@ -393,6 +411,7 @@ if (hasChildProcessStartError) {
 
 ['SIGTERM', 'SIGINT'].forEach((signal) => {
   process.on(signal, () => {
+    endWaitToBeStopped();
     stopProcessManager(
       () => logTrace(`${signal} signal received, stopping server...`),
       () => logTrace(`${signal} signal received, stopping server already in progress...`),

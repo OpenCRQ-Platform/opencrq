@@ -1,6 +1,6 @@
 import * as winston from 'winston';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLogger } from './logger';
+import { createLogger, levelOfError } from './logger';
 import { ReleaseFencedError } from './release-fence';
 
 // vi.mock is hoisted before any import resolves, so it is active when logger.ts reads the
@@ -129,5 +129,32 @@ describe('a failure the release fence caused', () => {
 
     await settled();
     expect(emitted).toEqual([{ level: 'error', message: 'Could not reconnect to the database. Retrying in 5 seconds...' }]);
+  });
+});
+
+describe('a database connection lost under the process', () => {
+  const terminated = () => Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' });
+
+  it('should be a warning, behind the query error that wraps it too', () => {
+    expect(levelOfError(terminated())).toBe('warn');
+    expect(levelOfError(new Error('Failed query: select 1', { cause: terminated() }))).toBe('warn');
+    expect(levelOfError(new Error('Connection terminated unexpectedly'))).toBe('warn');
+  });
+
+  it('should leave a database that cannot be reached an error', () => {
+    expect(levelOfError(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }))).toBe('error');
+  });
+
+  it('should be written as a warning by every site that logs it', async () => {
+    const logger = createLogger({ feature: 'logger-test' });
+
+    logger.logFromError(terminated(), 'A database error occurred. The pool will attempt to reconnect.');
+    logger.logFromError(new Error('Failed query', { cause: terminated() }), 'claimNext failed');
+
+    await settled();
+    expect(emitted).toEqual([
+      { level: 'warn', message: 'A database error occurred. The pool will attempt to reconnect.' },
+      { level: 'warn', message: 'claimNext failed' },
+    ]);
   });
 });
