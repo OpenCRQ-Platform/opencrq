@@ -20,6 +20,10 @@ export const platformCapabilitiesRouter = (authProcedure: PlatformProcedure, sec
   hasPlatformAccess: authProcedure
     .query(({ ctx: { origin, services } }) =>
       services.withOrigin(origin).platformCapabilities.hasPlatformAccess()),
+  nobodyHasAccessYet: authProcedure
+    .output(z.boolean())
+    .query(({ ctx: { origin, services } }) =>
+      services.withOrigin(origin).platformCapabilities.nobodyHasAccessYet()),
   // bounded-by: one user's platform groups x their roles x PLATFORM_CAPABILITIES, one set for every tenant, plus PLATFORM_CAPABILITIES once for a super administrator
   getUserPlatformEffectivePermissions: securityProcedure
     .input(z.object({ userId: z.uuid() }))

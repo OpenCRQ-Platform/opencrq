@@ -46,6 +46,8 @@ export const platformCapabilitiesService = defineService(
     const userId = originUserId(eventOrigin);
     return userId ? repo.hasPlatformCapability(userId, PlatformCapability_PlatformAccess) : false;
   },
+  // A super administrator is a member of nothing, so signing in as one leaves this true.
+  nobodyHasAccessYet: async ({ repo }) => !await repo.platformHasMember(),
   getUserPlatformEffectivePermissions: async ({ repo }, userId: string) => withGrantProvenance(
     await repo.findUserPlatformEffectivePermissions(userId),
     await repo.findSuperAdministratorPlatformCapabilities(userId),

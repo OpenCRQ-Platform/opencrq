@@ -8,6 +8,7 @@ import { useTheme } from '../../../providers';
 interface AuthNoticeProps {
   title?: string,
   description?: string,
+  children?: ReactNode,
   action: ReactNode,
 }
 
@@ -15,7 +16,7 @@ interface AuthNoticeProps {
  * A page of its own around signing in, outside the application layout: what happened, and the one
  * thing to do. Laid out as OpenCTI's and OpenAEV's login, so the products read as one family.
  */
-export const AuthNotice: FunctionComponent<AuthNoticeProps> = ({ title, description, action }) => {
+export const AuthNotice: FunctionComponent<AuthNoticeProps> = ({ title, description, children, action }) => {
   const { effectiveTheme } = useTheme();
   return (
     <div className="absolute inset-0 flex">
@@ -24,6 +25,7 @@ export const AuthNotice: FunctionComponent<AuthNoticeProps> = ({ title, descript
         <Paper className="flex w-[440px] max-w-full flex-col gap-4">
           {title && <Text as="h1" variant="title-md">{title}</Text>}
           {description && <Text as="p" variant="content-base" className="text-default-secondary">{description}</Text>}
+          {children}
           <div className="flex flex-col [&>*]:w-full">{action}</div>
         </Paper>
       </main>

@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import { defineRepository } from '../../registry';
 import { platformCapabilityHeld, userIsSuperAdmin } from '../../security/policies';
+import { tenantUsers } from '../tenants/schema';
 
 /**
  * The `platformGroupUsers → platformGroupRoles → platformRoleCapabilities` join every "who holds
@@ -56,6 +57,18 @@ export const platformCapabilitiesRepository = defineRepository({
     .innerJoin(views.platformRoleCapabilities, eq(views.platformGroupRoles.platformRoleId, views.platformRoleCapabilities.platformRoleId))
     .innerJoin(views.platformCapabilities, eq(views.platformRoleCapabilities.capabilityId, views.platformCapabilities.id))
     .where(eq(views.platformGroupUsers.userId, userId)),
+
+  platformHasMember: async ({ db, views, rawDb }) => {
+    // eslint-disable-next-line no-restricted-syntax -- the caller's own tenant_users policy hides the tenants they are not in, and the answer is a boolean that names no row
+    const raw = rawDb();
+    // eslint-disable-next-line app/no-raw-table-in-reads -- every tenant counts, whatever the caller's memberships
+    const tenantMember = await raw.select({ userId: tenantUsers.userId }).from(tenantUsers).limit(1);
+    if (tenantMember.length > 0) {
+      return true;
+    }
+    const platformMember = await db.select({ userId: views.platformGroupUsers.userId }).from(views.platformGroupUsers).limit(1);
+    return platformMember.length > 0;
+  },
 
   platformCapabilityHasHolder: async (ctx, capabilityId: string) => {
     const result = await platformCapabilityHolders(ctx)

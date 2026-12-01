@@ -79,6 +79,9 @@ msgstr "« uses » d'un acteur individuel vers un motif d'attaque"
 msgid "\"uses\" from an intrusion set to an attack pattern"
 msgstr "« uses » d'un mode opératoire vers un motif d'attaque"
 
+msgid "(opens in a new tab)"
+msgstr "(s'ouvre dans un nouvel onglet)"
+
 msgid "(this concerns you)"
 msgstr "(cela vous concerne)"
 
@@ -698,6 +701,9 @@ msgstr "{elapsed}s"
 #. js-lingui-explicit-id
 msgid "{email} was not added"
 msgstr "{email} n'a pas été ajouté"
+
+msgid "{email}, through XTM One"
+msgstr "{email}, via XTM One"
 
 msgid "{employeeCount, plural, one {# employee} other {# employees}}"
 msgstr "{employeeCount, plural, one {# employé} other {# employés}}"
@@ -1884,6 +1890,9 @@ msgstr "Une lacune du modèle, pas la vôtre : elle ne dit rien de votre posture
 msgid "A name is required"
 msgstr "Un nom est requis"
 
+msgid "A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else."
+msgstr "Un nouvel OpenCRQ ne s'ouvre qu'à un seul compte : l'administrateur de la plateforme XTM One, le compte avec lequel XTM One a été installé. C'est ce compte qui ajoute tous les autres."
+
 msgid "A new service account is created with the integration, in the Connectors group."
 msgstr "Un nouveau compte de service est créé avec l'intégration, dans le groupe Connecteurs."
 
@@ -2224,6 +2233,9 @@ msgstr "Ajoutez vos commentaires ici..."
 
 msgid "Add your own"
 msgstr "Ajouter le vôtre"
+
+msgid "Add yourself and your team to the <0>Admin</0> group, or to a group with fewer rights."
+msgstr "Ajoutez-vous, ainsi que votre équipe, au groupe <0>Admin</0>, ou à un groupe aux droits plus restreints."
 
 msgid "Added"
 msgstr "Ajoutée"
@@ -8639,6 +8651,9 @@ msgstr "Pas encore de compte XTM One : XTM One l'invitera"
 msgid "No year found"
 msgstr "Aucune année trouvée"
 
+msgid "Nobody has access to this OpenCRQ yet"
+msgstr "Personne n'a encore accès à cet OpenCRQ"
+
 msgid "Non-human identity"
 msgstr "Identité non humaine"
 
@@ -9080,6 +9095,9 @@ msgstr "Findings {label} ouverts à la fin de chaque mois"
 
 msgid "Open {primaryAssetName}"
 msgstr "Ouvrir {primaryAssetName}"
+
+msgid "Open <0>Settings > Security > Users</0> and click <1>Add members</1>."
+msgstr "Ouvrez <0>Paramètres > Sécurité > Utilisateurs</0> et cliquez sur <1>Ajouter des membres</1>."
 
 msgid "Open assets"
 msgstr "Ouvrir les actifs"
@@ -10199,6 +10217,9 @@ msgstr "Lire l'entrée dans le catalogue CISA KEV"
 
 msgid "Read the errors, then retry."
 msgstr "Lisez les erreurs, puis relancez."
+
+msgid "Read the setup guide"
+msgstr "Lire le guide d'installation"
 
 msgid "Read the techniques by"
 msgstr "Lire les techniques par"
@@ -11693,6 +11714,9 @@ msgstr "Affichée à chaque utilisateur qui n'a pas choisi sa propre langue. Aut
 msgid "SIEM"
 msgstr "SIEM"
 
+msgid "Sign in with <0>XTM One's platform administrator</0> account."
+msgstr "Connectez-vous avec le compte <0>administrateur de la plateforme XTM One</0>."
+
 msgid "Sign in with XTM One"
 msgstr "Se connecter avec XTM One"
 
@@ -11704,6 +11728,9 @@ msgstr "Signaux"
 
 msgid "Signature"
 msgstr "Signature"
+
+msgid "Signed in as {shownName}"
+msgstr "Connecté en tant que {shownName}"
 
 msgid "Simulate"
 msgstr "Simuler"
@@ -13814,6 +13841,9 @@ msgstr "Montant du seuil"
 
 msgid "Threshold applied"
 msgstr "Seuil appliqué"
+
+msgid "Through XTM One"
+msgstr "Via XTM One"
 
 msgid "Tier {tierNumber}"
 msgstr "Palier {tierNumber}"
