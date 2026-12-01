@@ -1,8 +1,9 @@
+import { sql } from 'drizzle-orm';
 import { date, doublePrecision, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { ToleranceSource } from '../dashboard/loss-exceedance';
 import type { BudgetLineNature, BudgetReviewBasket, BudgetReviewFigureState, BudgetReviewStatus } from './constants';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import { budgetReviewTenantIsolationPolicy, defineSecurityPolicies, organizationTenantIsolationPolicy, riskScenarioMarkingPolicy } from '../../security';
+import { budgetReviewTenantIsolationPolicy, defineSecurityPolicies, frozenScenarioMarkingPolicy, organizationTenantIsolationPolicy } from '../../security';
 import { controlCapabilities } from '../controls/capability/schema';
 import { organizations } from '../organizations/schema';
 import { riskScenarios } from '../risk-scenarios/schema';
@@ -117,13 +118,15 @@ defineSecurityPolicies(budgetReviewClosedPostures, budgetReviewTenantIsolationPo
  * Each scenario of the scope as the closing read it against its risk tolerance: the tolerance applied
  * then, null when none was, and both exceedance curves as losses paired by position with their
  * probabilities, null for a scenario the closing found unpriced. A scenario deleted afterwards keeps
- * its row, its name as it was then and a null id, since the review's frozen figures still count it.
+ * its row, its name and markings as they were then and a null id, since the review's frozen figures
+ * still count it.
  */
 export const budgetReviewClosedTolerances = pgTable('budget_review_closed_tolerances', {
   id: uuid('id').primaryKey(),
   reviewId: uuid('review_id').notNull().references(() => budgetReviews.id, { onDelete: 'cascade' }),
   riskScenarioId: uuid('risk_scenario_id').references(() => riskScenarios.id, { onDelete: 'set null' }),
   scenarioName: text('scenario_name').notNull(),
+  scenarioMarkingRefs: text('scenario_marking_refs').array().notNull().default(sql`'{}'::text[]`),
   toleranceAnnualLoss: doublePrecision('tolerance_annual_loss'),
   toleranceMaxExceedanceProbability: doublePrecision('tolerance_max_exceedance_probability'),
   toleranceSource: text('tolerance_source').$type<ToleranceSource>(),
@@ -136,4 +139,4 @@ export const budgetReviewClosedTolerances = pgTable('budget_review_closed_tolera
   index('budget_review_closed_tolerances_risk_scenario_idx').on(table.riskScenarioId),
 ]);
 
-defineSecurityPolicies(budgetReviewClosedTolerances, budgetReviewTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(budgetReviewClosedTolerances, budgetReviewTenantIsolationPolicy, frozenScenarioMarkingPolicy);

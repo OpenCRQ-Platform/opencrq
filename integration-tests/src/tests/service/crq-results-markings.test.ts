@@ -152,22 +152,31 @@ describe('Simulation results follow the markings of their scenario', () => {
       const organizationId = uuidv7();
       await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Review organization' }]);
       reviewId = await scoped.budgetReviews.createBudgetReview({ organizationId, name: 'Review', periodStart: '2026-01-01', ownerId: adminUserId, context: null });
+      const redStixId = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
       await db.insert(budgetReviewClosedTolerances).values([
         { id: uuidv7(), reviewId, riskScenarioId: green.scenarioId, scenarioName: 'Green scenario' },
-        { id: uuidv7(), reviewId, riskScenarioId: marked.scenarioId, scenarioName: 'Red scenario' },
+        { id: uuidv7(), reviewId, riskScenarioId: marked.scenarioId, scenarioName: 'Red scenario', scenarioMarkingRefs: [redStixId] },
         { id: uuidv7(), reviewId, riskScenarioId: null, scenarioName: 'Deleted scenario' },
+        { id: uuidv7(), reviewId, riskScenarioId: null, scenarioName: 'Deleted red scenario', scenarioMarkingRefs: [redStixId] },
       ]);
     });
 
     it('should name every scenario to a reader cleared for all of them', async () => {
-      expect(await frozenNames(red)).toEqual(['Deleted scenario', 'Green scenario', 'Red scenario']);
+      expect(await frozenNames(red)).toEqual(['Deleted red scenario', 'Deleted scenario', 'Green scenario', 'Red scenario']);
     });
 
-    it('should leave out a TLP:RED scenario for a member cleared for TLP:AMBER, which ranks above TLP:GREEN', async () => {
+    it('should leave out a TLP:RED scenario, live or deleted, for a member cleared for TLP:AMBER, which ranks above TLP:GREEN', async () => {
       expect(await frozenNames(amber)).toEqual(['Deleted scenario', 'Green scenario']);
     });
 
-    it('should name only the scenarios a member with no clearance may see, and one that no longer exists', async () => {
+    it('should keep hiding the row of a marked scenario once the scenario is deleted, on the markings frozen with it', async () => {
+      await db.delete(riskScenarios).where(eq(riskScenarios.id, marked.scenarioId));
+
+      expect(await frozenNames(amber)).toEqual(['Deleted scenario', 'Green scenario']);
+      expect(await frozenNames(red)).toEqual(['Deleted red scenario', 'Deleted scenario', 'Green scenario', 'Red scenario']);
+    });
+
+    it('should name only the scenarios a member with no clearance may see, and an unmarked one that no longer exists', async () => {
       expect(await frozenNames(uncleared)).toEqual(['Deleted scenario']);
     });
   });

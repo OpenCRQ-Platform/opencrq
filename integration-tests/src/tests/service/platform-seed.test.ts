@@ -39,6 +39,7 @@ import { assetEvidence,
   financialProfiles,
   findingMetricDaily,
   findingScoreHistory,
+  frozenScenarioMarkingPolicy,
   getSecurityPolicies,
   groupRoles,
   groups,
@@ -1745,6 +1746,7 @@ describe('Platform Seed', () => {
       riskScenarioMarkingPolicy,
       crqIndicatorRunMarkingPolicy,
       storedFileMarkingPolicy,
+      frozenScenarioMarkingPolicy,
     ];
     const tableKeys: ReadonlyArray<string> = Object.entries(schema).flatMap(([key, value]) => (is(value, PgTable) ? [key] : []));
     const isTableKey = (key: string): key is keyof SecuredSchema => tableKeys.includes(key);

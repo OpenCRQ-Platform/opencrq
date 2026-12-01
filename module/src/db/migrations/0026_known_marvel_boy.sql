@@ -1,1 +1,0 @@
-ALTER TABLE "stored_files" ADD COLUMN "marking_refs" text[] DEFAULT '{}'::text[] NOT NULL;

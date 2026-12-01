@@ -782,6 +782,7 @@ export const riskScenariosRepository = defineRepository({
         id: scenario.id,
         organizationId: scenario.organizationId,
         name: scenario.name,
+        markingRefs: scenario.markingRefs,
         tefMode: scenario.tefMode,
         noMappedAsset: noMappedAssetOf({ db, views }),
         lastRunAt: latestRun.createdAt,

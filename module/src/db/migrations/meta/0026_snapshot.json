@@ -1,5 +1,5 @@
 {
-  "id": "20e934c5-cf54-460b-9e22-66926e1be276",
+  "id": "2315835e-cf4a-48c8-a15f-cc392875a846",
   "prevId": "560e8a3a-e58c-4202-a6af-f3795ae23156",
   "version": "7",
   "dialect": "postgresql",
@@ -20635,6 +20635,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "scenario_marking_refs": {
+          "name": "scenario_marking_refs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         "tolerance_annual_loss": {
           "name": "tolerance_annual_loss",

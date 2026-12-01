@@ -4,6 +4,7 @@ import {
   BudgetReviewClosedError,
   budgetReviewClosedFigures,
   budgetReviewClosedPostures,
+  budgetReviewClosedTolerances,
   BudgetReviewInvalidInputError,
   BudgetReviewNotClosedError,
   BudgetReviewNotFoundError,
@@ -16,8 +17,9 @@ import {
   deriveSeedId,
   LossDriver_LostMarginFromDowntime,
   reviewFigureSlots,
+  riskScenarios,
 } from '@app/module';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin, createUser } from '../../helpers/factories';
@@ -337,6 +339,22 @@ describe('Budget Reviews Service', () => {
       await expect(scoped().budgetReviews.updateBudgetReview(id, { periodStart: LAST_YEAR_START })).rejects.toBeInstanceOf(BudgetReviewClosedError);
       await expect(scoped().budgetReviews.closeBudgetReview(id)).rejects.toBeInstanceOf(BudgetReviewClosedError);
       expect(await scoped().budgetReviews.getBudgetReview(id)).toMatchObject({ periodStart: THIS_YEAR_START });
+    });
+
+    // A scenario deleted afterwards leaves its row, which keeps hiding it from a reader not cleared for the markings it carried.
+    it('should freeze the markings of each scenario on its tolerance row', async () => {
+      const id = await createReview();
+      await scoped().budgetReviews.createBudgetReviewLine(id, { name: 'Licences', nature: 'run', amountSpent: 1, capabilityIds: [capabilityIds[0]] });
+      await priceReview(id);
+      const stixId = (await scoped().markingDefinitions.listMarkingDefinitions()).find((marking) => marking.definition === 'TLP:RED')!.stixId;
+      await db.update(riskScenarios).set({ markingRefs: [stixId] }).where(eq(riskScenarios.id, pricingScenarioId!));
+      // The closing reads the scope as its caller, who must read the marked scenario to close over it.
+      await db.execute(sql`UPDATE users SET is_super_admin = true WHERE id = ${adminUserId}`);
+
+      await scoped().budgetReviews.closeBudgetReview(id);
+
+      const rows = await db.select().from(budgetReviewClosedTolerances).where(eq(budgetReviewClosedTolerances.reviewId, id));
+      expect(rows.map((row) => row.scenarioMarkingRefs)).toEqual([[stixId]]);
     });
 
     it('should refuse closing a review without any budget line, and store nothing', async () => {

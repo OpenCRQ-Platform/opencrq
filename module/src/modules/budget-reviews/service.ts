@@ -148,6 +148,7 @@ const linesWithControls = <L extends { id: string }>(lines: ReadonlyArray<L>, co
 interface ScenarioReadinessRow {
   id: string,
   name: string,
+  markingRefs: Array<string>,
   organizationId: string,
   readiness: { status: ScenarioReadinessStatus },
 }
@@ -631,8 +632,14 @@ export const budgetReviewsService = defineService('budgetReviews', budgetReviews
           scopeScenarioCount: reviewScenarios.length,
           pricedAt: figure.pricedAt,
         })));
+        const markingsOf = new Map(scenarios.map((scenario) => [scenario.id, scenario.markingRefs]));
         await repo.insertClosedTolerances(buildReviewTolerance(reviewScenarios, tolerances, annualLossRows, review.version, new Set(olderThanHeadline))
-          .map((scenario) => ({ id: uuidv7(), reviewId, ...closedToleranceColumnsOf(scenario) })));
+          .map((scenario) => ({
+            id: uuidv7(),
+            reviewId,
+            ...closedToleranceColumnsOf(scenario),
+            scenarioMarkingRefs: markingsOf.get(scenario.scenarioId ?? '') ?? [],
+          })));
         const [atStart, atEnd] = history.postures;
         const funded = new Set(controls.map((control) => control.capabilityId));
         await repo.insertClosedPostures([...atEnd.keys()].flatMap((capabilityId) => {
