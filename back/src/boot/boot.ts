@@ -6,6 +6,8 @@ import { isFeatureEnabled } from '../features/feature-flags/feature-flags';
 import { listFeatures } from '../features';
 import { sendHealthStatus } from '../utils/health-check';
 import { createLogger } from '../utils/logger';
+import { isProcessFenced } from '../utils/pg-connection';
+import { RELEASE_FENCED_EXIT_CODE } from '../utils/release-fence';
 import { CHILD_EXIT_DEADLINE_MS } from '../utils/shutdown-budget';
 import { platformVersion } from '../utils/platform-version';
 import { armExitDeadline, stopEngines } from './stop-engines';
@@ -109,6 +111,10 @@ export const boot = () => {
     } catch (e) {
       logFromError(e, 'Engines stop error');
     } finally {
+      // Tells the process manager this stop was a newer release taking over, not a crash.
+      if (isProcessFenced()) {
+        exitCode = RELEASE_FENCED_EXIT_CODE;
+      }
       reportHealthStatus('STOPPED');
       logTrace('Server has been stopped');
       process.exit(exitCode);

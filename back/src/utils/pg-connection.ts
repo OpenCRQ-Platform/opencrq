@@ -37,7 +37,18 @@ export const buildPgConnectionConfig = () => {
 
 export const buildPgControlConnectionConfig = () => ({ ...buildPgConnectionConfig(), max: DB_CONTROL_POOL_MAX });
 
+// PostgreSQL's admin_shutdown: a backend terminated by another session or by the server shutting down.
+const ADMIN_SHUTDOWN = '57P01';
+
+/**
+ * The server ended the connection: a newer release taking the database over, an operator, or a
+ * shutdown. Whoever reconnects decides whether the database is gone, and logs that as an error.
+ */
+export const isTerminatedByServer = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === ADMIN_SHUTDOWN;
+
 let fenced = false;
+
+export const isProcessFenced = (): boolean => fenced;
 
 /**
  * Run on every new connection, before anything uses it. Once a newer release has taken over the

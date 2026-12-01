@@ -10,7 +10,7 @@ import { config } from '../../config';
 import { seedDefaultThreatsLoad } from '../../features/default-threats/default-threats-dataset';
 import { sleep } from '../../utils';
 import { createLogger } from '../../utils/logger';
-import { buildPgConnectionConfig, buildPgControlConnectionConfig, checkReleaseOnConnect, processRelease } from '../../utils/pg-connection';
+import { buildPgConnectionConfig, buildPgControlConnectionConfig, checkReleaseOnConnect, isTerminatedByServer, processRelease } from '../../utils/pg-connection';
 import { registerEngine } from '../engines-manager';
 import { imageLacksCommitTime, imageVersion } from '../../utils/platform-version';
 import { claimDatabase, DB_INITIALIZATION_LOCK, ReleaseFencedError } from '../../utils/release-fence';
@@ -24,7 +24,7 @@ import { xtmOneSeedDirectoryFromConfig } from './xtm-one-seed-accounts';
 
 const DB_ENGINE_KEY = 'db';
 const logger = createLogger({ engine: DB_ENGINE_KEY });
-const { logTrace, logWarn, logError, logFromError, logFromFatalError } = logger;
+const { logTrace, logWarn, logWarnFromError, logError, logFromError, logFromFatalError } = logger;
 
 const reconnecting = new Set<Pool>();
 
@@ -239,7 +239,8 @@ const startDbEngine = async () => {
    * on the Pool itself, and a Pool with no listener for it throws where nothing can catch it.
    */
   const watch = (target: Pool, name: string) => target.on('error', (e) => {
-    logFromError(e, 'A database error occurred. The pool will attempt to reconnect.', { pool: name });
+    const log = isTerminatedByServer(e) ? logWarnFromError : logFromError;
+    log(e, 'A database error occurred. The pool will attempt to reconnect.', { pool: name });
     reconnect(target, name);
   });
   watch(pool, SHARED_POOL_NAME);

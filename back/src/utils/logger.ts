@@ -2,6 +2,7 @@ import { OpenTelemetryTransportV3 } from '@opentelemetry/winston-transport';
 import type { LeveledLogMethod } from 'winston';
 import * as winston from 'winston';
 import { getProcessName, pmConfig } from '../config';
+import { isCausedByReleaseFence } from './release-fence';
 
 const { combine, timestamp, json, printf } = winston.format;
 
@@ -185,10 +186,22 @@ export const createLogger = (tags?: { engine: string } | { feature: string }): L
     emitToSink('error', message);
   };
 
-  const logFromError: Logger['logFromError'] = (e, message, data) => {
+  const writeFromError: Logger['logFromError'] = (e, message, data) => {
     const technicalLogData = { data: { ...data, error: errorToObject(e) }, processName, ...tags };
     technicalLogger.error(message, technicalLogData);
     emitToSink('error', message, e);
+  };
+
+  /**
+   * A failure the release fence caused is how an older release ends during a deployment, so it is a
+   * warning. A fatal one stays an error: that is an older release refused at boot, a stale image.
+   */
+  const logFromError: Logger['logFromError'] = (e, message, data) => {
+    if (isCausedByReleaseFence(e)) {
+      logWarnFromError(e, message, data);
+      return;
+    }
+    writeFromError(e, message, data);
   };
 
   const logger: Omit<Logger, 'enrich'> = {
@@ -204,7 +217,7 @@ export const createLogger = (tags?: { engine: string } | { feature: string }): L
       return process.exit(1);
     },
     logFromFatalError: (e, message, data) => {
-      logFromError(e, message, data);
+      writeFromError(e, message, data);
       logError('Fatal error, exiting process');
       return process.exit(1);
     },

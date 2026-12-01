@@ -1,6 +1,7 @@
 import * as winston from 'winston';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLogger } from './logger';
+import { ReleaseFencedError } from './release-fence';
 
 // vi.mock is hoisted before any import resolves, so it is active when logger.ts reads the
 // deployment configuration at module load. Only that configuration is stubbed: the winston logger
@@ -86,5 +87,47 @@ describe('the technical levels the logger writes at', () => {
 
     await settled();
     expect(emitted).toContainEqual({ level: 'warn', message: '[prefix] An enriched warning' });
+  });
+});
+
+describe('a failure the release fence caused', () => {
+  const fenced = new ReleaseFencedError(
+    { version: '0.261127.0', committedAt: 1_764_250_000 },
+    { version: '0.261130.0', committedAt: 1_764_500_000 },
+  );
+
+  it('should be written as a warning, even behind the error that wraps it', async () => {
+    const logger = createLogger({ feature: 'logger-test' });
+
+    logger.logFromError(fenced, 'A newer release has taken over the database, stopping');
+    logger.logFromError(new Error('Failed query', { cause: fenced }), 'OpenCTI stream final flush failed');
+
+    await settled();
+    expect(emitted).toEqual([
+      { level: 'warn', message: 'A newer release has taken over the database, stopping' },
+      { level: 'warn', message: 'OpenCTI stream final flush failed' },
+    ]);
+  });
+
+  it('should stay an error when it is fatal: an older release refused at boot', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit ${code}`);
+    });
+    const logger = createLogger({ feature: 'logger-test' });
+
+    expect(() => logger.logFromFatalError(fenced, 'Engines start error')).toThrow('exit 1');
+
+    await settled();
+    expect(emitted).toContainEqual({ level: 'error', message: 'Engines start error' });
+    exit.mockRestore();
+  });
+
+  it('should leave every other failure an error', async () => {
+    const logger = createLogger({ feature: 'logger-test' });
+
+    logger.logFromError(new Error('connect ECONNREFUSED'), 'Could not reconnect to the database. Retrying in 5 seconds...');
+
+    await settled();
+    expect(emitted).toEqual([{ level: 'error', message: 'Could not reconnect to the database. Retrying in 5 seconds...' }]);
   });
 });

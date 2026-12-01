@@ -42,3 +42,12 @@ describe('buildPgConnectionConfig', () => {
     expect(() => buildPgConnectionConfig()).toThrow('Missing postgres config');
   });
 });
+
+describe('a connection the server terminated', () => {
+  it('is told by PostgreSQL admin_shutdown code, and only by it', async () => {
+    const { isTerminatedByServer } = await import('./pg-connection');
+    expect(isTerminatedByServer(Object.assign(new Error('terminating connection due to administrator command'), { code: '57P01' }))).toBe(true);
+    expect(isTerminatedByServer(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }))).toBe(false);
+    expect(isTerminatedByServer(new Error('Connection terminated unexpectedly'))).toBe(false);
+  });
+});

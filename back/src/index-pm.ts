@@ -14,6 +14,7 @@ import type { HealthStatus } from './utils/health-check';
 import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
+import { RELEASE_FENCED_EXIT_CODE } from './utils/release-fence';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
 import { createLogger } from './utils/logger';
 import { onRemoteEntitlementGranted, sendRemoteEntitlement } from './features/edition/entitlement-ipc';
@@ -23,7 +24,7 @@ import { recordCollectionOutcome, registerProcessSupervisionMetrics } from './ut
 import { findReservedProcessNameCollision } from './utils/process-profile';
 
 const logger = createLogger();
-const { logTrace, logError, logFromError, logFatalError } = logger;
+const { logTrace, logWarn, logError, logFromError, logFatalError } = logger;
 
 // One id per start of the process manager, shared by all its children.
 const bootId = uuidv7();
@@ -151,7 +152,11 @@ const startChild = (processName: string, { script, memory }: { script: string, m
           childProcessRefs.delete(processName);
           stopProcessManager(
             () => {
-              logError('Process unexpectedly exited, stopping sibling processes', { processName, script, code, signal });
+              if (code === RELEASE_FENCED_EXIT_CODE) {
+                logWarn('A newer release has taken over the database, stopping sibling processes', { processName, script });
+              } else {
+                logError('Process unexpectedly exited, stopping sibling processes', { processName, script, code, signal });
+              }
               process.exitCode = code || 1; // ensure exit code will be different from 0
             },
             () => logTrace('Process exited', { processName, script, code, signal }),
