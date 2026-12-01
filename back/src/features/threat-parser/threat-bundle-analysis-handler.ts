@@ -3,7 +3,7 @@ import { allServiceDefinitions, createServices } from '@app/module';
 import type { ThreatBundlePayload } from './stored-bundle';
 import { dbEngine } from '../../engines/db';
 import { createLogger } from '../../utils/logger';
-import { bundleOrigin, bundleSourceKind, readStoredBundle } from './stored-bundle';
+import { bundleMarkingRefs, bundleOrigin, bundleSourceKind, readStoredBundle } from './stored-bundle';
 
 const { logTrace } = createLogger({ feature: 'threats' });
 
@@ -22,6 +22,9 @@ export const threatBundleAnalysisHandler: JobHandler<ThreatBundlePayload> = asyn
   const parsed = await readStoredBundle(ctx.payload, ctx.tenantId);
 
   const services = createServices([...allServiceDefinitions], dbEngine.db).withOrigin(bundleOrigin(ctx.payload, ctx.tenantId));
+  // Recorded before the threats exist, so no reader can fetch the file while they are being created.
+  const definedMarkings = new Set((await services.markingDefinitions.listMarkingDefinitions()).map((marking) => marking.stixId));
+  await services.fileStorage.setFileMarkings(ctx.payload.storedFileId, bundleMarkingRefs(parsed).filter((ref) => definedMarkings.has(ref)));
   const moved: Array<string> = [];
   let result;
   try {

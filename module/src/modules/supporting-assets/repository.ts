@@ -677,6 +677,8 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(views.supportingAssetSources)
       .innerJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
+      // The sources carry no marking policy of their own: the join keeps an asset the reader cannot see out of the count.
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetSources.supportingAssetId))
       .where(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId))
       .groupBy(views.integrationSettings.source);
 

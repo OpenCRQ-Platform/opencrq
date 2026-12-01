@@ -209,7 +209,7 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
           {stream.reachedLiveTail ? <Trans>Reached</Trans> : <Trans>Not reached</Trans>}
         </CardField>
         <div />
-        {source === 'opencti' && (
+        {source === 'opencti' && hasManageSecurity && (
           <CardField title={t`Stream filter`} className="col-span-2">
             <OpenctiConfiguredStream streamId={stream.streamId} />
           </CardField>

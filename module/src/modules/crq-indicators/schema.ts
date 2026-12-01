@@ -14,8 +14,10 @@ import { cve } from '../cve/schema';
 import { mitreTechniques } from '../mitre-attack/schema';
 import {
   budgetReviewTenantIsolationPolicy,
+  crqIndicatorRunMarkingPolicy,
   crqIndicatorRunTenantIsolationPolicy,
   defineSecurityPolicies,
+  riskScenarioMarkingPolicy,
   riskScenarioTenantIsolationPolicy,
   treatmentPlanTenantIsolationPolicy,
 } from '../../security';
@@ -197,7 +199,7 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
   index('crq_indicator_runs_risk_scenario_created_idx').on(table.riskScenarioId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 
-defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy);
+defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
 
 /**
  * One row per attacker the run simulated, with its share, its own vulnerability and the facts
@@ -234,7 +236,7 @@ export const crqIndicatorGroupScores = pgTable('crq_indicator_group_scores', {
   index('crq_indicator_group_scores_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorGroupScores, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqIndicatorGroupScores, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * Which of the two reach gaps a pair fell into. `estate`: a playable pair the tenant's declared
@@ -253,7 +255,7 @@ export const crqIndicatorRunReachGaps = pgTable('crq_indicator_run_reach_gaps', 
   index('crq_indicator_run_reach_gaps_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * One obstacle an attacker's repertoire could not play at all, per attacker. An attack run stops
@@ -269,7 +271,7 @@ export const crqIndicatorRunUnplayableObstacles = pgTable('crq_indicator_run_unp
   index('crq_indicator_run_unplayable_obstacles_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunUnplayableObstacles, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqIndicatorRunUnplayableObstacles, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 export type CrqControlWhatIfKind = 'capability';
 
@@ -319,7 +321,7 @@ export const crqControlWhatIfResults = pgTable('crq_control_what_if_results', {
   index('crq_control_what_if_results_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqControlWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqControlWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 export const CRQ_PLAN_WHAT_IF_RUN_PLAN_UNIQUE = 'crq_plan_what_if_results_run_plan_uniq';
 
@@ -425,7 +427,7 @@ export const crqTechniqueWhatIfResults = pgTable('crq_technique_what_if_results'
   index('crq_technique_what_if_results_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * What fixing one flaw is worth, one row per CVE of the run's door whose threat rises above a
@@ -455,7 +457,7 @@ export const crqCveWhatIfResults = pgTable('crq_cve_what_if_results', {
   index('crq_cve_what_if_results_cve_idx').on(table.cveId),
 ]);
 
-defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * The distribution of one run's annual loss, one row per run, its `id` reusing the run's. The
@@ -479,7 +481,7 @@ export const crqIndicatorRunAnnualLosses = pgTable('crq_indicator_run_annual_los
   foreignKey({ name: 'crq_indicator_run_annual_losses_run_fk', columns: [table.runId], foreignColumns: [crqIndicatorRuns.id] }).onDelete('cascade'),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunAnnualLosses, crqIndicatorRunTenantIsolationPolicy);
+defineSecurityPolicies(crqIndicatorRunAnnualLosses, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 export const crqIndicatorTefInputs = pgTable('crq_indicator_tef_inputs', {
   riskScenarioId: uuid('risk_scenario_id').primaryKey().references(() => riskScenarios.id, { onDelete: 'cascade' }),
@@ -489,7 +491,7 @@ export const crqIndicatorTefInputs = pgTable('crq_indicator_tef_inputs', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-defineSecurityPolicies(crqIndicatorTefInputs, riskScenarioTenantIsolationPolicy);
+defineSecurityPolicies(crqIndicatorTefInputs, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
 
 export const TEF_FALLBACK_REASONS = ['incomplete_firmography', 'unmapped_sector', 'unmapped_country'] as const;
 export type TefFallbackReason = typeof TEF_FALLBACK_REASONS[number];
@@ -540,4 +542,4 @@ export const tefEstimates = pgTable('tef_estimates', {
   )`),
 ]);
 
-defineSecurityPolicies(tefEstimates, riskScenarioTenantIsolationPolicy);
+defineSecurityPolicies(tefEstimates, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);

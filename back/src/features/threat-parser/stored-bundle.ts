@@ -19,11 +19,19 @@ export const bundleOrigin = (file: ThreatBundlePayload, tenantId: string) => 'us
  */
 export const bundleSourceKind = (file: ThreatBundlePayload) => 'userId' in file ? 'stix-import' as const : 'connector' as const;
 
+/**
+ * The file is read as the job it is: a bundle is hidden from a reader not cleared for its threats,
+ * which includes its own uploader, and the analysis must read it before its markings are recorded
+ * as well as after.
+ */
+const fileReaderOrigin = (file: ThreatBundlePayload, tenantId: string) =>
+  ({ ...bundleOrigin(file, tenantId), job: { jobKind: 'threat-bundle-analysis', interactive: false } });
+
 /** Throws a `NonRetryableError` for a file that is gone or is not JSON, which no retry can fix. */
 export const readStoredBundle = async (file: ThreatBundlePayload, tenantId: string): Promise<Array<ParsedThreat>> => {
   let stream;
   try {
-    ({ stream } = await fileStorageOperations.readFile(dbEngine.db, bundleOrigin(file, tenantId), file.storedFileId));
+    ({ stream } = await fileStorageOperations.readFile(dbEngine.db, fileReaderOrigin(file, tenantId), file.storedFileId));
   } catch (err) {
     if (err instanceof FileNotFoundError) {
       throw new NonRetryableError('STIX bundle file not found in storage', { cause: err });
@@ -40,3 +48,11 @@ export const readStoredBundle = async (file: ThreatBundlePayload, tenantId: stri
   }
   return parseThreatBundle(bundle);
 };
+
+/**
+ * Every marking the bundle's threats carry. Only the markings the tenant defines restrict a threat
+ * (`readableImportedThreat`), so the caller keeps those alone: a STIX file names whatever its
+ * producer used, and a marking nobody can hold would hide the file from everyone.
+ */
+export const bundleMarkingRefs = (parsed: ReadonlyArray<ParsedThreat>): Array<string> =>
+  [...new Set(parsed.flatMap((entry) => entry.threat.markingRefs ?? []))];

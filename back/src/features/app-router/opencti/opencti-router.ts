@@ -121,6 +121,11 @@ export const openctiRouter = (procedure: TenantProcedure, db: DrizzleDB) => rout
       if (!(await isOriginAuthorizedForItsTenant(origin, (t) => services.withOrigin(origin).tenants.callerReachesTenant(t)))) {
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
+      // The deployment's token lists every stream, whatever markings the reader holds: only a person
+      // who configures the connector may see them.
+      if (!(await services.withOrigin(origin).capabilities.hasManageSecurity())) {
+        throw new TRPCError({ code: 'FORBIDDEN' });
+      }
       const openctiConfig = config().connectors?.opencti?.[origin.tenantId];
       if (!openctiConfig) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'OpenCTI is not configured for this tenant.' });

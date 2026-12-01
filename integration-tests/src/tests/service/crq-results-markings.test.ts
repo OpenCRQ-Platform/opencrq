@@ -1,0 +1,139 @@
+import type { EventOrigin } from '@app/module';
+import {
+  crqIndicatorGroupScores,
+  crqIndicatorRunAnnualLosses,
+  crqIndicatorRuns,
+  crqIndicatorsRepository,
+  crqIndicatorTefInputs,
+  deriveSeedId,
+  LossDriver_ForensicsIncidentManagement,
+  riskScenarios,
+  scenarioLossEstimates,
+} from '@app/module';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+interface MarkedScenario {
+  scenarioId: string,
+  runId: string,
+}
+
+/**
+ * What a simulation computed for a scenario (its runs, their scores and loss distribution, its
+ * frequency and loss inputs) follows the scenario's markings: an id alone never returns an annual
+ * loss, and a clearance ranked above the marking reads it (TLP:AMBER reads TLP:GREEN, not TLP:RED).
+ */
+describe('Simulation results follow the markings of their scenario', () => {
+  let adminOrigin: EventOrigin;
+  let tenantId: string;
+  let uncleared: EventOrigin;
+  let amber: EventOrigin;
+  let red: EventOrigin;
+  let green: MarkedScenario;
+  let marked: MarkedScenario;
+
+  const clearedFor = async (definition: string): Promise<EventOrigin> => {
+    const { userId, origin } = await createTenantUser(services, db, adminOrigin);
+    const scoped = services.withOrigin(adminOrigin);
+    const marking = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!;
+    const groupId = uuidv7();
+    await scoped.groups.createGroup({ id: groupId, name: `Cleared for ${definition}` });
+    await scoped.markingDefinitions.addMarkingToGroup(groupId, marking.id);
+    await scoped.groups.addUserToGroup(groupId, userId);
+    return origin;
+  };
+
+  const seedScenario = async (name: string, definition: string): Promise<MarkedScenario> => {
+    const scoped = services.withOrigin(adminOrigin);
+    const stixId = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!.stixId;
+    const organizationId = uuidv7();
+    await scoped.organizations.createOrganizations([{ id: organizationId, name: `${name} organization` }]);
+    const primaryAssetId = uuidv7();
+    await scoped.primaryAssets.createPrimaryAsset({
+      id: primaryAssetId, organizationId, name: `${name} data`, description: null, ownerId: null, businessValueCategoryIds: [],
+    });
+    const attackOutcomeId = (await scoped.attackOutcomes.getAttackOutcomes())[0].id;
+    const scenarioId = uuidv7();
+    await scoped.riskScenarios.createRiskScenario({
+      id: scenarioId, organizationId, name, description: null, attackOutcomeId, primaryAssetIds: [primaryAssetId],
+    });
+    await db.update(riskScenarios).set({ markingRefs: [stixId] }).where(eq(riskScenarios.id, scenarioId));
+
+    const runId = uuidv7();
+    await db.insert(crqIndicatorRuns).values({
+      id: runId, riskScenarioId: scenarioId, iterations: 1, vulnerabilityP5: 0, vulnerabilityP50: 0, vulnerabilityP95: 0, techniqueCount: 0, coveredTechniqueCount: 0, aleMean: 500_000,
+    });
+    await db.insert(crqIndicatorGroupScores).values({
+      id: uuidv7(), runId, share: 1, vulnerabilityP5: 0, vulnerabilityP50: 0, vulnerabilityP95: 0, vulnerabilityMean: 0, aleMean: 500_000,
+    });
+    await db.insert(crqIndicatorRunAnnualLosses).values({
+      id: uuidv7(), runId, years: 1, mean: 500_000, lossYearShare: 1, lossEventYearShare: 1, probabilities: [0.5], losses: [500_000],
+    });
+    await db.insert(crqIndicatorTefInputs).values({ riskScenarioId: scenarioId, min: 1, likely: 2, max: 3 });
+    await db.insert(scenarioLossEstimates).values({
+      id: uuidv7(), riskScenarioId: scenarioId, lossDriverId: deriveSeedId(tenantId, LossDriver_ForensicsIncidentManagement), minValue: 1, likelyValue: 2, maxValue: 3,
+    });
+    return { scenarioId, runId };
+  };
+
+  const readResults = async (origin: EventOrigin, { scenarioId, runId }: MarkedScenario) => {
+    const scoped = services.withOrigin(origin);
+    const context = repositoryContextOf(db, origin);
+    return {
+      history: (await scoped.crqIndicators.getRunHistory(scenarioId)).length,
+      timeline: (await scoped.crqIndicators.getRunTimeline(scenarioId, 30)).latest.length,
+      latest: (await scoped.crqIndicators.getLatestRun(scenarioId)) !== undefined,
+      run: (await scoped.crqIndicators.getRunWithScores(runId)) !== undefined,
+      groupScores: (await crqIndicatorsRepository.findGroupScoresByRunId(context, runId)).length,
+      annualLoss: (await crqIndicatorsRepository.findAnnualLossByRunId(context, runId)) !== undefined,
+      tefInput: (await scoped.crqIndicators.getTefInput(scenarioId)) !== undefined,
+      lossEstimates: (await scoped.scenarioLossEstimates.getScenarioLossEstimates(scenarioId)).length,
+    };
+  };
+
+  const everything = { history: 1, timeline: 1, latest: true, run: true, groupScores: 1, annualLoss: true, tefInput: true, lossEstimates: 1 };
+  const nothing = { history: 0, timeline: 0, latest: false, run: false, groupScores: 0, annualLoss: false, tefInput: false, lossEstimates: 0 };
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    tenantId = setup.tenantId;
+    uncleared = (await createTenantUser(services, db, adminOrigin)).origin;
+    amber = await clearedFor('TLP:AMBER');
+    red = await clearedFor('TLP:RED');
+    green = await seedScenario('Green scenario', 'TLP:GREEN');
+    marked = await seedScenario('Red scenario', 'TLP:RED');
+  });
+
+  it('should return the results of a marked scenario to a reader cleared for its marking', async () => {
+    expect(await readResults(red, marked)).toEqual(everything);
+  });
+
+  it('should return no result of a marked scenario to a member with no clearance', async () => {
+    expect(await readResults(uncleared, marked)).toEqual(nothing);
+  });
+
+  it('should return no result of a TLP:RED scenario to a member cleared for TLP:AMBER', async () => {
+    expect(await readResults(amber, marked)).toEqual(nothing);
+  });
+
+  it('should return the results of a TLP:GREEN scenario to a member cleared for TLP:AMBER, which ranks above it', async () => {
+    expect(await readResults(amber, green)).toEqual(everything);
+  });
+
+  it('should return no result of a TLP:GREEN scenario to a member with no clearance', async () => {
+    expect(await readResults(uncleared, green)).toEqual(nothing);
+  });
+
+  it('should leave a background job blending every scenario', async () => {
+    const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
+    expect(await readResults(job, marked)).toEqual(everything);
+  });
+});

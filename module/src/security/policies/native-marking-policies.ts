@@ -79,4 +79,46 @@ export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportin
   },
 };
 
+/**
+ * An uploaded file follows the markings of the threats it created: it is read only by a person cleared
+ * for every one of them. A job reading it on the uploader's behalf is not narrowed. `update` and
+ * `delete` keep their tenant rules: the analysis records the markings on a file its uploader may be
+ * cleared for no longer.
+ */
+export const storedFileMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings> = {
+  read: nativeMarkingPolicy.read,
+  update: (): GatekeeperResult => undefined,
+  delete: (): GatekeeperResult => undefined,
+};
+
+type TableWithRiskScenarioId = PgTableWithColumns<any> & { riskScenarioId: PgUUID<any> };
+type TableWithRunId = PgTableWithColumns<any> & { runId: PgUUID<any> };
+
+/**
+ * A row hanging off a risk scenario (its runs, its loss and frequency inputs) follows its scenario: a
+ * person who cannot read the scenario, its markings being out of their clearance, reads none of what
+ * was computed for it, so its id alone never returns an annual loss. The scenario is named in raw SQL,
+ * as `supportingAssetMarkingPolicy` names its asset, since the scenario schema imports this module.
+ * `update` and `delete` fall back to `read`; jobs and connectors are not narrowed, so a figure still
+ * blends every scenario.
+ */
+export const riskScenarioMarkingPolicy: SecurityPolicyRule<TableWithRiskScenarioId> = {
+  read: (origin, table): GatekeeperResult => {
+    const reader = nativeClearanceReader(origin);
+    return reader === undefined
+      ? undefined
+      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from risk_scenarios as marked_scenario where marked_scenario.id = ${table.riskScenarioId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+  },
+};
+
+/** A row hanging off a simulation run follows the markings of the run's scenario, as `riskScenarioMarkingPolicy`. */
+export const crqIndicatorRunMarkingPolicy: SecurityPolicyRule<TableWithRunId> = {
+  read: (origin, table): GatekeeperResult => {
+    const reader = nativeClearanceReader(origin);
+    return reader === undefined
+      ? undefined
+      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from crq_indicator_runs as marked_run inner join risk_scenarios as marked_scenario on marked_scenario.id = marked_run.risk_scenario_id where marked_run.id = ${table.runId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+  },
+};
+
 /* eslint-enable @typescript-eslint/no-explicit-any */
