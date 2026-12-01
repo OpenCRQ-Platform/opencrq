@@ -11,9 +11,9 @@ const { usageTelemetryRouter } = await import('./usage-telemetry-router');
 const user = { id: 'user-1', email: 'admin@acme.com', name: 'Admin' };
 const PAGE = '/platform/security';
 
-const callerOf = (telemetry: Parameters<typeof usageTelemetryRouter>[1], context: { session: { id: string } | null }) =>
+const callerOf = (telemetry: Parameters<typeof usageTelemetryRouter>[1], context: { session: { id: string } | null }, readStatus?: Parameters<typeof usageTelemetryRouter>[2]) =>
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the router reads only the context fields set here
-  usageTelemetryRouter(protectedProcedure, telemetry).createCaller({ user, serviceAccount: null, ...context } as never);
+  usageTelemetryRouter(protectedProcedure, telemetry, readStatus).createCaller({ user, serviceAccount: null, ...context } as never);
 
 describe('usageTelemetry.recordPageOpens', () => {
   it('should hand a signed-in user\'s pages to the counter', async () => {
@@ -47,6 +47,6 @@ describe('usageTelemetry.getStatus', () => {
   it('should answer with what the injected reader reads', async () => {
     const status = { state: 'late' as const, lastSuccessAt: '2026-12-01T06:00:00.000Z' };
 
-    expect(await callerOf({ readUsageTelemetryStatus: () => Promise.resolve(status) }, { session: { id: 'session-1' } }).getStatus()).toEqual(status);
+    expect(await callerOf({}, { session: { id: 'session-1' } }, () => Promise.resolve(status)).getStatus()).toEqual(status);
   });
 });

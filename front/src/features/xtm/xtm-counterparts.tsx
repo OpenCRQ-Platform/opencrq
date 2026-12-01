@@ -1,6 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Button, Chip, IconButton, Paper, Separator, Skeleton } from '@filigran/design-system';
-import { Popover, PopoverContent, PopoverTrigger } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -8,6 +7,7 @@ import { Link } from '@tanstack/react-router';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ReaderAccessIssue } from './use-reader-access';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/legacy-ui';
 import { TooltipHint, TooltipHintProvider } from '../../components/shared/tooltip-hint';
 import { useHasManageSecurity } from '../../hooks/utils/use-has-manage-security';
 import { useTRPC } from '../../lib';

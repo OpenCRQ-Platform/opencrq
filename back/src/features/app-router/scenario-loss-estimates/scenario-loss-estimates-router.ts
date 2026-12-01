@@ -2,7 +2,8 @@ import { lossDrivers, PROVENANCE_VALUES, scenarioLossEstimates, StaleWriteError,
 import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import type { AppRouterTelemetry, TenantProcedure } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
+import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 
@@ -125,7 +126,7 @@ const EstimateEntrySchema = z.discriminatedUnion('action', [SetEstimateEntrySche
   { error: 'Values must satisfy: min ≤ likely ≤ max' },
 );
 
-export const scenarioLossEstimatesRouter = (procedure: TenantProcedure, telemetry: AppRouterTelemetry = {}) => router({
+export const scenarioLossEstimatesRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   // bounded-by: one estimate per loss driver of one scenario, unique on (scenario, driver)
   getScenarioLossEstimates: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))

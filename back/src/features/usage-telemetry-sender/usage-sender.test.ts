@@ -33,7 +33,7 @@ const build = ({ lease = true, reachable = true, sent = true }: { lease?: boolea
     send: vi.fn().mockResolvedValue(sent),
     catalogue: [counter('a_by_day'), counter('bb_by_day')],
     now: () => new Date('2026-12-01T06:00:00.000Z'),
-    onPurgeError: vi.fn(),
+    onBookkeepingError: vi.fn(),
     onSeriesError: vi.fn(),
   };
   return { storage, deps };
@@ -110,7 +110,7 @@ describe('runExportTick', () => {
 
     expect(deps.send).toHaveBeenCalledOnce();
     expect(storage.recordAttempt).toHaveBeenCalledExactlyOnceWith('sent', new Date('2026-12-01T06:00:00.000Z'));
-    expect(deps.onPurgeError).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(deps.onBookkeepingError).toHaveBeenCalledExactlyOnceWith(failure);
   });
 
   it('leaves a series whose read fails out of the export, reports it and still records the success', async () => {
@@ -129,15 +129,31 @@ describe('runExportTick', () => {
     expect(storage.recordAttempt).toHaveBeenCalledExactlyOnceWith('sent', new Date('2026-12-01T06:00:00.000Z'));
   });
 
-  it('purges and rethrows when a step of the export fails', async () => {
+  it.each([
+    ['the inventory', (deps: ReturnType<typeof build>['deps'], failure: Error) => deps.readInventory.mockRejectedValue(failure)],
+    ['the send', (deps: ReturnType<typeof build>['deps'], failure: Error) => deps.send.mockRejectedValue(failure)],
+  ])('records a failed attempt, purges and rethrows when %s fails', async (_step, breakStep) => {
     const { deps, storage } = build();
-    const failure = new Error('inventory unreadable');
-    deps.readInventory.mockRejectedValue(failure);
+    const failure = new Error('step refused');
+    breakStep(deps, failure);
 
     await expect(runExportTick(deps)).rejects.toBe(failure);
 
+    expect(storage.recordAttempt).toHaveBeenCalledExactlyOnceWith('failed', new Date('2026-12-01T06:00:00.000Z'));
     expect(storage.deleteDaysBeyond).toHaveBeenCalledExactlyOnceWith(40);
-    expect(storage.recordAttempt).not.toHaveBeenCalled();
+  });
+
+  it('rethrows the step\'s own error when the failed attempt cannot be recorded either', async () => {
+    const { deps, storage } = build();
+    const failure = new Error('inventory unreadable');
+    const bookkeepingFailure = new Error('database down');
+    deps.readInventory.mockRejectedValue(failure);
+    storage.recordAttempt.mockRejectedValue(bookkeepingFailure);
+
+    await expect(runExportTick(deps)).rejects.toBe(failure);
+
+    expect(deps.onBookkeepingError).toHaveBeenCalledExactlyOnceWith(bookkeepingFailure);
+    expect(storage.deleteDaysBeyond).toHaveBeenCalledOnce();
   });
 });
 

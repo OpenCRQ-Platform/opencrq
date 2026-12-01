@@ -14,7 +14,7 @@ export interface TickDeps {
   send: (inventory: Array<InventoryCount>, series: Array<DailySeriesExport>) => Promise<boolean>,
   catalogue: ReadonlyArray<DailySeries>,
   now: () => Date,
-  onPurgeError: (error: unknown) => void,
+  onBookkeepingError: (error: unknown) => void,
   /** A series whose read failed is left out of the export, as a failed count is. */
   onSeriesError: (error: unknown, seriesName: string) => void,
 }
@@ -41,12 +41,21 @@ const exportAndRecord = async ({ storage, probe, readInventory, readSeries, send
   return outcome;
 };
 
+/** A write that only keeps the books: its failure is reported, never allowed to replace the tick's own outcome or error. */
+const bookkeeping = async ({ onBookkeepingError }: TickDeps, write: () => Promise<void>): Promise<void> => {
+  try {
+    await write();
+  } catch (error) {
+    onBookkeepingError(error);
+  }
+};
+
 /**
  * One tick of the sender. Only the process that takes the lease goes on, and the lease is never
  * released: the next export is a full interval away, however many processes tick.
  *
- * The purge comes last and cannot fail the tick: a lost interval is the price of any step failing
- * after the lease, and housekeeping must not be the one that spends it.
+ * A step failing after the lease loses that interval, and is recorded as a `failed` attempt so the
+ * status still says the sender ran. The purge comes last and cannot fail the tick.
  */
 export const runExportTick = async (deps: TickDeps): Promise<TickResult> => {
   if (!(await deps.storage.takeLease(deps.intervalMs))) {
@@ -54,12 +63,11 @@ export const runExportTick = async (deps: TickDeps): Promise<TickResult> => {
   }
   try {
     return await exportAndRecord(deps);
+  } catch (error) {
+    await bookkeeping(deps, () => deps.storage.recordAttempt('failed', deps.now()));
+    throw error;
   } finally {
-    try {
-      await deps.storage.deleteDaysBeyond(RETAINED_DAYS);
-    } catch (error) {
-      deps.onPurgeError(error);
-    }
+    await bookkeeping(deps, () => deps.storage.deleteDaysBeyond(RETAINED_DAYS));
   }
 };
 

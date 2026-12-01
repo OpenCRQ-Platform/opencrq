@@ -3,7 +3,7 @@ import { isTelemetryPage, PAGE_BATCH_MAX_PAGES } from '@app/utils';
 import { z } from 'zod';
 import type { UsageTelemetryStatus } from '../../../services/usage-telemetry/usage-status';
 import type { ProtectedProcedure } from '../../../trpc';
-import type { AppRouterTelemetry } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
 import { router, XTM_ONE_SESSION_ID } from '../../../trpc';
 import { USAGE_TELEMETRY_STATES } from '../../../services/usage-telemetry/usage-status';
 import { boundedPageOpens } from './page-opens';
@@ -29,11 +29,12 @@ const PageOpensSchema = z.object({
  */
 export const usageTelemetryRouter = (
   procedure: ProtectedProcedure,
-  telemetry: AppRouterTelemetry = {},
+  telemetry: ActivityHooks = {},
+  readUsageTelemetryStatus?: () => Promise<UsageTelemetryStatus>,
 ) => router({
   getStatus: procedure
     .output(StatusSchema)
-    .query(async (): Promise<UsageTelemetryStatus> => await telemetry.readUsageTelemetryStatus?.() ?? NOT_SENT_YET),
+    .query(async (): Promise<UsageTelemetryStatus> => await readUsageTelemetryStatus?.() ?? NOT_SENT_YET),
   recordPageOpens: procedure
     .input(PageOpensSchema)
     .mutation(({ input, ctx: { session } }) => {

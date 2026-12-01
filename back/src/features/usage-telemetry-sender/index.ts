@@ -55,7 +55,7 @@ const tick = async (): Promise<void> => {
     readSeries: seriesReader(storage, dbEngine.db),
     catalogue: DAILY_SERIES,
     now: () => new Date(),
-    onPurgeError: (error) => logFromError(error, 'Usage telemetry counter days not purged'),
+    onBookkeepingError: (error) => logFromError(error, 'Usage telemetry bookkeeping failed'),
     onSeriesError: (error, series) => logFromError(error, 'Telemetry series failed, leaving it out of the export', { series }),
     send: async (inventory, series) => {
       const { instanceId, instanceCreation } = await ensureInstanceIdentity(dbEngine.db);

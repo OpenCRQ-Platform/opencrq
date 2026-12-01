@@ -1,10 +1,10 @@
-import { useToast } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { MutationCache, QueryCache, QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
+import { useToast } from '../components/legacy-ui';
 import { getCommittedTenantId, i18n, runInTenant, trpcClient, TRPCProvider } from '../lib';
 import { clientReportQueue } from '../stores';
 import '../lib/mutation-meta';

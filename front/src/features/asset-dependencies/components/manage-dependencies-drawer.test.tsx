@@ -11,7 +11,7 @@ const toast = vi.fn();
 const release = vi.fn();
 const holdDoorbells = vi.fn(() => release);
 
-vi.mock('@filigran/ui', async (importOriginal) => ({
+vi.mock('../../../components/legacy-ui', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useToast: () => ({ toast }),
 }));

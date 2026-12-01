@@ -6,7 +6,6 @@ import {
   ProgressBar,
   Text,
 } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import type { DeclaredEstateKind } from '@app/module/client';
 import { computeProgress, DEFAULT_REACTION_TIME_HOURS, isQuestionAnswered, QUESTION_IDS } from '@app/module/client';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -25,6 +24,7 @@ import type { DeclaredEstateDraft } from '../../declared-estate/declared-estate-
 import type { OptionalToleranceValues } from '../../risk-tolerance';
 import type { ScopeCreationShortfall, ScopeLaterItem } from '../risk-scope-wizard-utils';
 import type { ScopeFormValues } from './scope-form-fields';
+import { useToast } from '../../../components/legacy-ui';
 import { InfoField, InfoTooltip, MISSING_DATA_ACTION_CLASS, MissingDataAccordion, SectionCard, UnsavedChangesDialog } from '../../../components/shared';
 import { WizardStepIndicator } from '../../../components/shared/wizard-step-indicator';
 import { useTRPC } from '../../../lib';

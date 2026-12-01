@@ -1,6 +1,12 @@
 import type { CounterSeriesName, DayValue } from './usage-series';
 
-export type ExportOutcome = 'sent' | 'unreachable';
+/** `failed` is a step of the export that threw, as opposed to a collector that could not be reached. */
+export type ExportOutcome = 'sent' | 'unreachable' | 'failed';
+
+export interface IncrementOptions {
+  label?: string,
+  by?: number,
+}
 
 export interface IncrementOptions {
   label?: string,

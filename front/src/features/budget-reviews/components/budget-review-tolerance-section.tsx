@@ -1,6 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Button, Paper } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -9,6 +8,7 @@ import type { ExceedanceReading } from '@app/module/client';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { AssessedScenario } from '../budget-review-tolerance-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { CardField, MetricInfo } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';

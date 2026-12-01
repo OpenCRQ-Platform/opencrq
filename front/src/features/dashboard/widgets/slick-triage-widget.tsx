@@ -1,5 +1,4 @@
 import { Chip } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -7,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { SeverityBucketKey } from '../findings-dashboard-utils';
 import type { RankedRow } from '../components/slick-primitives';
+import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';

@@ -55,6 +55,20 @@ describe('Usage telemetry storage (PostgreSQL)', () => {
       expect([before, after]).toContain(row?.day);
     });
 
+    it('should keep one row per label, add `by` to it, and give an unlabelled row no label', async () => {
+      await storage.increment(SERIES, { label: '/risks' });
+      await storage.increment(SERIES, { label: '/risks' });
+      await storage.increment(SERIES, { label: '/assets', by: 5 });
+      await storage.increment(SERIES, { label: '/assets', by: 2 });
+      await storage.increment(SERIES);
+
+      const days = await storage.readDays(SERIES, 30);
+
+      expect(days.map(({ label, value }) => [label ?? null, value])).toEqual([[null, 1], ['/assets', 7], ['/risks', 2]]);
+      expect(days[0]).not.toHaveProperty('label');
+      expect((await readRows(SERIES)).map(({ label }) => label).toSorted()).toEqual(['', '/assets', '/risks']);
+    });
+
     it('should read the last 30 UTC days, today included, oldest first', async () => {
       await seedDay(SERIES, -30, 1);
       await seedDay(SERIES, -29, 2);
@@ -123,6 +137,16 @@ describe('Usage telemetry storage (PostgreSQL)', () => {
 
       await storage.recordAttempt('unreachable', failed);
       expect(await storage.readStatus()).toEqual({ outcome: 'unreachable', attemptedAt: failed.toISOString(), lastSuccessAt: sent.toISOString() });
+    });
+
+    it('should read a failed attempt back as such, and keep the date of the last success', async () => {
+      const sent = new Date('2026-12-01T06:00:00.000Z');
+      const failed = new Date('2026-12-01T12:00:00.000Z');
+
+      await storage.recordAttempt('sent', sent);
+      await storage.recordAttempt('failed', failed);
+
+      expect(await storage.readStatus()).toEqual({ outcome: 'failed', attemptedAt: failed.toISOString(), lastSuccessAt: sent.toISOString() });
     });
 
     it('should carry no success date while none has reached the collector', async () => {

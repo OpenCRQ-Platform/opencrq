@@ -1,8 +1,8 @@
-import type { DatatableI18nKey } from '@filigran/ui';
+import type { DatatableI18nKey } from '../legacy-ui';
 import { t } from '@lingui/core/macro';
 
 /**
- * `@filigran/ui`'s `DataTable` renders its own labels, pagination and column menu included, through
+ * The legacy `DataTable` renders its own labels, pagination and column menu included, through
  * this dictionary and falls back to its English source for any key it is not handed.
  */
 export const getDataTableI18nKey = (): DatatableI18nKey => ({

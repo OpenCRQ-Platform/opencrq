@@ -1,9 +1,9 @@
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { Skeleton } from '@filigran/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';
 import { ControlIdPill, MetricInfo } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn, formatDollar, formatFixed } from '../../../utils';

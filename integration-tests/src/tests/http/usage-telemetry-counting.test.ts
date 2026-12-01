@@ -1,6 +1,6 @@
 import { schema } from '@app/module';
 import { PAGE_BATCH_MAX_OPENS_PER_PAGE } from '@app/utils';
-import { usageTelemetryHooks } from '@app/back/src/features/app-router/usage-telemetry-hooks';
+import { usageTelemetryHooks } from '@app/back/src/services/usage-telemetry/usage-hooks';
 import { createCount } from '@app/back/src/services/usage-telemetry/create-count';
 import { createPostgresUsageStorage } from '@app/back/src/services/usage-telemetry/usage-storage-postgres';
 import type { FastifyInstance } from 'fastify';
@@ -77,7 +77,7 @@ describe('usage telemetry counting (HTTP/tRPC)', () => {
     // calls above made is in `writes` by now, and a failure has been reported once it settles.
     await Promise.allSettled(writes);
     const rows = await db.select().from(schema.usageTelemetryCounters);
-    return Object.fromEntries(rows.map(({ series, value }) => [series, value]));
+    return Object.fromEntries(rows.map(({ series, label, value }) => [label === '' ? series : `${series}:${label}`, value]));
   };
 
   const createScenario = async (): Promise<string> => {

@@ -20,6 +20,7 @@ const STATE_SEVERITY: Record<UsageTelemetryState, ChipSeverity> = {
   late: 'high',
   sending: 'low',
   collector_unreachable: 'high',
+  export_failed: 'high',
 };
 
 const stateLabel = (state: UsageTelemetryState): string => {
@@ -29,6 +30,7 @@ const stateLabel = (state: UsageTelemetryState): string => {
     case 'late': return t`Late`;
     case 'sending': return t`Enabled`;
     case 'collector_unreachable': return t`Collector unreachable`;
+    case 'export_failed': return t`Export failed`;
   }
 };
 
@@ -39,6 +41,7 @@ const stateDescription = (state: UsageTelemetryState): string => {
     case 'late': return t`No export was attempted for longer than the export interval: no process that runs jobs seems to be sending.`;
     case 'sending': return t`The last export attempt reached the collector.`;
     case 'collector_unreachable': return t`The last export attempt could not reach the collector. The next one is made an export interval later.`;
+    case 'export_failed': return t`The last export failed inside OpenCRQ, not because of the collector. The next attempt is made an export interval later. The worker logs hold the error.`;
   }
 };
 

@@ -1,8 +1,8 @@
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Skeleton } from '@filigran/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { HiddenThreatsAlert } from '../../threats';

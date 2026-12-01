@@ -1,6 +1,6 @@
 ---
-applyTo: "front/src/components/layout/main-layout/fds-navbar/**,front/src/styles/**,front/scripts/generate-fds-css.ts,front/src/styles.css,front/src/providers/theme-provider.tsx,package.json"
-description: 'The FDS cohabitation bridge: why both stylesheets cannot load as-is, and how the generated sheet keeps composing'
+applyTo: "front/src/components/layout/main-layout/fds-navbar/**,front/src/components/legacy-ui/**,front/src/styles/**,front/scripts/generate-fds-css.ts,front/src/styles.css,front/src/providers/theme-provider.tsx,package.json"
+description: 'The FDS cohabitation bridge and the vendored legacy library: why both stylesheets cannot load as-is, how the generated sheet keeps composing, and how the legacy folder shrinks'
 ---
 
 <!-- Generated from .agents/instructions/fds-migration.md by scripts/render-agent-files.mjs. Edit the source, not this file. -->
@@ -8,8 +8,10 @@ description: 'The FDS cohabitation bridge: why both stylesheets cannot load as-i
 # The FDS cohabitation bridge
 
 
-How to adopt `@filigran/design-system` (FDS) components in front while `@filigran/ui`
-keeps powering the rest of the app. Written from the Navbar pilot, and every count below was
+How to adopt `@filigran/design-system` (FDS) components in front while the legacy library,
+vendored from `@filigran/ui` into `front/src/components/legacy-ui/` (see
+[The vendored legacy library](#the-vendored-legacy-library)), keeps powering the rest of the
+app. Written from the Navbar pilot, and every count below was
 measured at `@filigran/design-system` 1.0.0: read the installed pin from `front/package.json` and
 re-measure rather than quoting a figure from here. The upstream reference is
 `process/PRODUCT-IMPLEMENTATION-PLAYBOOK.md` in `XTM-Foundation/filigran-design-system`; this
@@ -18,7 +20,7 @@ host, this one wins.
 
 ## Why both stylesheets cannot be loaded as-is
 
-`@filigran/ui/theme.css` (774 tokens) and the FDS token sheet (402 tokens) define **199
+The legacy theme (`front/src/components/legacy-ui/theme.css`, 774 tokens) and the FDS token sheet (402 tokens) define **199
 identical custom-property names with incompatible formats**:
 
 - Color primitives: old = bare HSL triplets consumed via `hsl(var(--x))`, new = final hex
@@ -41,11 +43,11 @@ never `@source`-scan the FDS package into it.**
    `dist/index.css` that renames the design system's tokens to `--fds-*` in declaration
    names, `var()` references (fallbacks included) and `@property` params. The FDS source
    declares 413 custom properties, **none of them prefixed upstream**; 154 of those names
-   also exist in `@filigran/ui`, and 117 of the overlaps carry an incompatible format
+   also exist in the legacy theme, and 117 of the overlaps carry an incompatible format
    (bare HSL triplet consumed as `hsl(var(--x))` on one side, finished hex consumed as
    `var(--x)` on the other). Unrenamed, the losing side produces *invalid* declarations
    that the browser drops entirely, so this pass is what makes the two sheets loadable
-   together. It becomes unnecessary the day `@filigran/ui` leaves the repo.
+   together. It becomes unnecessary the day the legacy theme leaves the repo.
    Selectors are never touched: arbitrary-value utilities embed var names in class
    selectors (`.z-\[var\(--fds-z-overlay\,50\)\]`) that must keep matching the class
    strings compiled into the FDS JS bundle. Three namespaces are preserved: `--fds-*`
@@ -57,7 +59,7 @@ never `@source`-scan the FDS package into it.**
    Tokens stay on `:root`, so FDS surfaces portalled into `<body>` (tooltips, flyouts) remain
    themed.
 3. **Theme classes**: `theme-provider.tsx` toggles BOTH `.dark` and `.light` on
-   `document.documentElement`. `.light` is inert for `@filigran/ui` (backward compatible)
+   `document.documentElement`. `.light` is inert for the legacy theme (backward compatible)
    and required by FDS (absence of class = dark).
 4. **Fonts**: FDS ships no `@font-face` and expects `Geologica` / `IBM Plex Sans`.
    `styles.css` overrides `--fds-font-sans-geologica`, `--fds-font-sans-plex`,
@@ -82,7 +84,7 @@ can prefix them (that ask is listed by the `adopt-fds-component` skill).
 **The decision: the design system wins every shared name.** `fds.css` is imported unlayered,
 and unlayered rules beat layered ones whatever the import order, so the shared names resolve
 to FDS values across the whole app. This is deliberate: FDS is the system the app is migrating
-onto, and `@filigran/ui` is on its way out. Our own build still supplies everything FDS does
+onto, and the legacy library is on its way out. Our own build still supplies everything FDS does
 not ship, which is roughly 80% of the utilities we use (1178 generated, 946 absent from
 `fds.css`).
 
@@ -120,7 +122,7 @@ the neutral `oklch()` hue notation and a `:-moz-focusring` selector.
 
 ## Radix must resolve to exactly one copy
 
-Both libraries depend on Radix, and Radix pins its own internals to exact versions, so a plain
+FDS and the vendored legacy components both depend on Radix, and Radix pins its own internals to exact versions, so a plain
 install gives each library its own physical copy of packages the two are meant to share. That is
 fine for rendering and fatal for `@radix-ui/react-dismissable-layer`, whose layer stack and saved
 `document.body` pointer-events are module-level state: two copies keep two independent stacks, each
@@ -128,9 +130,33 @@ believing it owns the body. An FDS menu that opens a legacy Sheet then restores 
 close, and the Sheet, which captured `none`, writes `none` back when it closes, leaving the whole
 page unclickable.
 
-The root `resolutions` entry collapses it to one copy. Keep it until `@filigran/ui` leaves the
-repo, and raise it rather than drop it when either library moves: any package holding a
+The root `resolutions` entry collapses it to one copy. Keep it while the legacy folder holds a
+Radix component, and raise it rather than drop it when either side moves: any package holding a
 cross-component stack, focus scope or body state has the same requirement.
+
+## The vendored legacy library
+
+`@filigran/ui` and `@filigran/icon` were archived upstream at 1.6.13 and 0.24.3 and are no longer
+dependencies. The part the front used lives in `front/src/components/legacy-ui/`, copied from the
+published sources. It is the existing legacy library moved in-tree, not a local version of an FDS
+component, and it only shrinks.
+
+- **What it holds**: the components and icons the app imported, behind the folder's `index.ts`
+  (deliberately not re-exported from `components/index.ts`), and the legacy theme `theme.css`
+  (tokens and `txt-*` utilities), imported first by `src/styles.css`. Each file opens with a header
+  naming its upstream path.
+- **No new consumer**: `legacy-ui-ratchet.test.ts` lists the files importing the folder, and that
+  list only shrinks. A component FDS ships is used instead. One FDS lacks is reported upstream through
+  its *Component gap* form and listed in `fds-migration/LIBRARY-FEEDBACK.md`.
+- **Kept as upstream wrote it**: the folder keeps its own `cn` (the app's `cn` merges `txt-*`
+  differently, which would change rendering), is excluded from the React Compiler through its
+  `sources` option in `front/vite.config.ts` (the package ran uncompiled), and lint relaxes the rules
+  of its override block in `front/local.eslint.config.ts`. Fix a bug in place when one must be fixed;
+  never refactor a file there, replace it.
+- **Removing a component**: switch its consumers to the FDS component, take them out of the ratchet,
+  delete the file and its export, drop the dependencies only it used (`@radix-ui/*`, `@dnd-kit/*`),
+  and its `LIBRARY-FEEDBACK.md` entry. The theme leaves last, once no `txt-*` class and no legacy
+  colour utility remains, and the token renaming of `generate-fds-css.ts` goes with it.
 
 ### Verifying after a version bump
 

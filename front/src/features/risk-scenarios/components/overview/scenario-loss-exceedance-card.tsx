@@ -1,6 +1,6 @@
-import { Skeleton } from '@filigran/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../../components/legacy-ui';
 import { useTRPC } from '../../../../lib';
 import { useRiskTreatmentSeries } from '../../../dashboard/use-risk-treatment-series';
 import { LossExceedanceCard } from '../../../dashboard/widgets/loss-exceedance-card';

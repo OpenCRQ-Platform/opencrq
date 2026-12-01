@@ -1,5 +1,5 @@
 import { newError, withTransactionLock } from '@app/utils';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { Transaction } from '../../db';
 import type { SupportedLocale } from '../users/validation';
@@ -42,7 +42,7 @@ export interface CreateTenantOptions {
 
 /** Inserts a tenant with its Admin role and group, its Connectors group and its reference data, and no member. Returns the Admin group id. */
 const provisionTenant = async (tx: Transaction, tenant: typeof tenants.$inferInsert, options: CreateTenantOptions = { provisionOnboarding: false }): Promise<string> => {
-  await tx.insert(tenants).values({ createdAt: sql`now()`, ...tenant });
+  await tx.insert(tenants).values(tenant);
 
   const adminRoleId = uuidv7();
   await tx.insert(roles).values({ id: adminRoleId, name: 'Admin', tenantId: tenant.id });

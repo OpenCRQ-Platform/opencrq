@@ -1,5 +1,4 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,6 +9,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ScopeDrawerTab } from '../scope-drawer-tabs';
 import type { ScopeSaveOutcome } from './scope-drawer-utils';
 import type { ScopeFormValues } from './scope-form-fields';
+import { useToast } from '../../../components/legacy-ui';
 import {
   DrawerFormActions,
   DrawerFormBody,

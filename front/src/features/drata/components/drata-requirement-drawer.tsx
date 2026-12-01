@@ -1,5 +1,4 @@
 import { Chip, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -7,6 +6,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { Activity, FileCheck, ScrollText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';
 import { CardField, DescriptionField, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn } from '../../../utils';

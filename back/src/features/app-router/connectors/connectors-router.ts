@@ -27,7 +27,8 @@ import {
 import type { ConnectorSource, IntegrationSource } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import type { AppRouterTelemetry, TenantProcedure } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
+import type { TenantProcedure } from '../app-router-router';
 import { config, workerStaleAfterSeconds } from '../../../config';
 import { STREAM_LOG_RETENTION_LINES } from '../../../config-schema';
 import { router } from '../../../trpc';
@@ -195,7 +196,7 @@ const isIntegrationSource = (source: ConnectorSource): source is IntegrationSour
 
 export const connectorsRouter = (
   procedure: TenantProcedure,
-  telemetry: AppRouterTelemetry = {},
+  telemetry: ActivityHooks = {},
 ) => router({
   getPipelineSnapshot: procedure
     .output(PipelineSnapshotSchema)

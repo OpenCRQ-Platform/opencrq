@@ -1,5 +1,4 @@
 import { postureBandForScore, postureSeverityBand } from '@app/module/client';
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -8,6 +7,7 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared';
 import type { PostureHistoryLine, PostureMark } from '../posture-lifeline-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import {
   changePointsLabel,
   DEFAULT_PERIOD_WINDOW,

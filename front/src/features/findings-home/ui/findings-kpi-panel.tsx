@@ -1,5 +1,4 @@
 import { TooltipProvider } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -8,6 +7,7 @@ import { FINDING_TREND_WINDOW_DAYS, SEVERITY_BANDS } from '@app/module/client';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { KpiTileTone } from '../../../components/shared/kpi-icon-tile';
 import type { FindingBaselines, FindingsPanelCounts, UniqueFindingsPanelCounts } from '../findings-panel-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { severityBandLabel } from '../../finding-score/ui/severity-ramp';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { formatNumber } from '../../../utils/format-number';

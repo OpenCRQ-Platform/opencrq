@@ -1,7 +1,7 @@
 import { Paper } from '@filigran/design-system';
-import { DataTable } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../legacy-ui';
 import type { ReactNode } from 'react';
+import { DataTable } from '../legacy-ui';
 import { getDataTableI18nKey } from '../ui/data-table-i18n';
 
 interface AuditLogTableProps<T extends { id: string }> {

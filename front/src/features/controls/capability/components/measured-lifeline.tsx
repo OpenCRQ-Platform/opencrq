@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import type { CapabilityFunction } from '@app/module/client';
 import { roundPercentPoints } from '@app/utils/decimals';
 import { plural, t } from '@lingui/core/macro';
@@ -10,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { PeriodWindowId } from '../../../../components/shared';
 import type { LifelineGuide } from '../hooks/use-lifeline-guide';
 import type { ProvenPostureMark } from '../utils/proven-posture-lifeline-utils';
+import { Skeleton } from '../../../../components/legacy-ui';
 import {
   DEFAULT_PERIOD_WINDOW,
   directionBetween,

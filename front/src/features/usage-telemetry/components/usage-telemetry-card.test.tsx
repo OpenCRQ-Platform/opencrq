@@ -26,6 +26,7 @@ describe('UsageTelemetryCard', () => {
     ['late', 'Late'],
     ['sending', 'Enabled'],
     ['collector_unreachable', 'Collector unreachable'],
+    ['export_failed', 'Export failed'],
   ])('should show the %s state as %s', async (state, label) => {
     renderCard({ state, lastSuccessAt: null });
 

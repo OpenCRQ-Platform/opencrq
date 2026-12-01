@@ -19,7 +19,7 @@ import { PlatformCapability_CreateTenants } from '@app/module/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { EllipsisVertical } from 'lucide-react';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { uuidv7 } from 'uuidv7';

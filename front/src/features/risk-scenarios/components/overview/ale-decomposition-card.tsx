@@ -1,5 +1,4 @@
 import { Button, Paper } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import type { ChangeTab } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -8,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PeriodWindowId } from '../../../../components/shared';
 import type { AleDecomposition, FactorReading, RunTimeline, TimeAxis } from './ale-decomposition-utils';
+import { Skeleton } from '../../../../components/legacy-ui';
 import { directionBetween, Lifeline, LIFELINE_TONE_CLASS, PeriodSelect } from '../../../../components/shared';
 import { useDelayedFlag } from '../../../../hooks';
 import { cn, formatDate, formatDollar, formatDollarChange, formatSignedNumber } from '../../../../utils';

@@ -1,5 +1,4 @@
 import { Button } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
@@ -8,6 +7,7 @@ import type { ChangeEvent, FunctionComponent } from 'react';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
+import { useToast } from '../../../components/legacy-ui';
 import { useJobStatus } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 

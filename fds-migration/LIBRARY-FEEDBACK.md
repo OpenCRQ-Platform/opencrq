@@ -1,14 +1,18 @@
 # Design system library feedback
 
-What OpenCRQ needs from the Filigran Design System (`@filigran/design-system`) and `@filigran/ui`
-that the libraries do not offer yet. Each entry names the stopgap OpenCRQ carries until the library
-ships it, so the stopgap is removed in one place.
+What OpenCRQ needs from the Filigran Design System (`@filigran/design-system`) that it does not
+offer yet. Each entry names the stopgap OpenCRQ carries until the library ships it, so the stopgap is
+removed in one place. A stopgap taken from the archived `@filigran/ui` lives in the vendored legacy
+library, `front/src/components/legacy-ui/`, which only shrinks.
 
-## DataTable (FDS ROADMAP priority 1, todo)
+## DataTable (`@filigran/design-system@1.14.0`, `planned`)
 
-The FDS has no DataTable. OpenCRQ renders `@filigran/ui` `DataTable` through its single adapter,
+1.14.0 ships `DataTable` on the `@filigran/design-system/data-table` entry as `planned`: not ready for
+products until FDS Pagination and Popover exist, so it does not ship yet in the sense of the usage
+policy. OpenCRQ renders the vendored legacy `DataTable` (`front/src/components/legacy-ui/data-table.tsx`,
+on `@tanstack/react-table` 8) through its single adapter,
 `front/src/components/ui/data-page-layout.tsx` (`DataPageLayout`): the switch to the FDS table is a
-renderer swap in that file. What a records list needs from the library table, stated here so this file
+renderer swap in that file, once the FDS one reaches `beta`. What a records list needs from the library table, stated here so this file
 stands alone: the table fits the viewport and its body is the page's only vertical scroller, under a
 pinned header; each filter is a typed pill reading "Label" unset and "Label: value" set, cut with its
 full text in a tooltip, with an active-filter count and one Clear all; a search or filter that matched
@@ -51,6 +55,33 @@ teaser that carries a "Connect" link. Stopgap: `keepOpenOnPress` on `TooltipHint
 (`front/src/components/shared/tooltip-hint.tsx`), used by `front/src/features/xtm/xtm-counterparts.tsx`.
 Ask: a `Popover` (trigger, content, open on hover, focus and press, dismiss on Escape and outside press)
 so the stopgap goes.
+
+The vendored legacy `Popover` (`front/src/components/legacy-ui/popover.tsx`) is the other stopgap, for
+the panels a tooltip cannot hold: the notification list (`front/src/features/notifications/components/notification-bell.tsx`),
+the date picker (`front/src/components/shared/date-form-input.tsx`), the metric explanation
+(`front/src/components/shared/metric-info.tsx`) and `front/src/features/xtm/xtm-counterparts.tsx`. Both
+go once the FDS `Popover`, reported upstream as a *Component gap*, ships.
+
+## Accordion
+
+The FDS has no Accordion. Stopgap: the vendored legacy `Accordion*`
+(`front/src/components/legacy-ui/accordion.tsx`), used by `front/src/components/shared/collapsible-field.tsx`,
+`front/src/components/shared/missing-data-accordion.tsx`,
+`front/src/components/layout/settings-layout/nav-toolbar-menu.tsx` and four feature files. Ask: an
+`Accordion` (single or multiple open items, a header row with a trailing chevron, keyboard support
+per the WAI-ARIA accordion pattern), reported upstream as a *Component gap*.
+
+## Table
+
+The FDS has no plain table outside `DataTable`: a small read-only grid (a few rows, no sorting,
+filtering or pagination) has nothing to render with. Stopgap: the vendored legacy `Table*`
+(`front/src/components/legacy-ui/table.tsx`), used by
+`front/src/features/service-accounts/components/service-account-tokens.tsx`,
+`front/src/features/risk-scenarios/components/scenario-loss-estimates-page.tsx`,
+`front/src/features/risk-scenarios/components/crq-technique-breakdown.tsx` and
+`front/src/features/loss-drivers/components/loss-drivers-data-table.tsx`. Ask: a `Table` (head, body,
+row, cell) styled on the FDS tokens, or a `DataTable` mode without its toolbar and pagination,
+reported upstream as a *Component gap*.
 
 ## Chip (`@filigran/design-system@1.12.1`)
 

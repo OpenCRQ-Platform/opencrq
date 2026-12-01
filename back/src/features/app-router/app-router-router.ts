@@ -2,6 +2,7 @@ import type { DrizzleDB, OpenctiThreatVisibility } from '@app/module';
 import { allServiceDefinitions, createServices, PlatformCapability_ManageUsers } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import type { PublicProcedure } from '../../trpc';
+import type { ActivityHooks } from '../../services/usage-telemetry';
 import type { ServedProcedureManifest } from './procedure-manifest';
 import type { UsageTelemetryStatus } from '../../services/usage-telemetry/usage-status';
 import { authenticatedProcedure, protectedProcedure, router, tenantScopedProcedure } from '../../trpc';
@@ -159,30 +160,13 @@ export const createTenantSecurityProcedure = (services: ReturnType<typeof instan
 
 export type TenantSecurityProcedure = ReturnType<typeof createTenantSecurityProcedure>;
 
-/**
- * Anonymous usage telemetry hooks, injected by the feature (see
- * app-router-feature.ts) so the tRPC routers stay engine-free - same pattern
- * as the auth-service session hook. Every hook is optional and counts a
- * event only (no identity, no content).
- */
-export interface AppRouterTelemetry {
-  /** The telemetry's state for the settings card, read from the database by the feature. */
-  readUsageTelemetryStatus?: () => Promise<UsageTelemetryStatus>,
-  onRiskScenarioCreated?: () => void,
-  /** One per edit request, wherever it changes a scenario. */
-  onRiskScenarioUpdated?: () => void,
-  /** Page counts the browser batched, each page already checked against the closed list. */
-  onPagesOpened?: (pages: ReadonlyArray<{ page: string, count: number }>) => void,
-  onCrqSimulationLaunched?: () => void,
-  onConnectorSyncLaunched?: () => void,
-}
-
 export const appRouter = (
   { publicProcedure }: { publicProcedure: PublicProcedure },
   db: DrizzleDB,
   checkDbConnection: () => boolean = () => true,
-  telemetry: AppRouterTelemetry = {},
+  telemetry: ActivityHooks = {},
   procedureManifest: () => ServedProcedureManifest | null = () => null,
+  readUsageTelemetryStatus?: () => Promise<UsageTelemetryStatus>,
 ) => {
   const services = instantiateServices(db);
   const authProcedure = createTenantProcedure(services, db);
@@ -256,7 +240,7 @@ export const appRouter = (
     treatmentPlans: treatmentPlansRouter(authProcedure),
     budgetReviews: budgetReviewsRouter(authProcedure),
     complianceAssessments: complianceAssessmentsRouter(authProcedure),
-    usageTelemetry: usageTelemetryRouter(protectedProcedure, telemetry),
+    usageTelemetry: usageTelemetryRouter(protectedProcedure, telemetry, readUsageTelemetryStatus),
   });
 };
 

@@ -1,7 +1,7 @@
-import type { AppRouterTelemetry } from '../app-router-router';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
 
 /** Called after the write has committed, so a failed write counts nothing. */
-export const countRiskScenarioEdit = (telemetry: AppRouterTelemetry): void => {
+export const countRiskScenarioEdit = (telemetry: ActivityHooks): void => {
   try {
     telemetry.onRiskScenarioUpdated?.();
   } catch {

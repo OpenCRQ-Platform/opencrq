@@ -1,5 +1,4 @@
 import { Button, Chip, Textarea } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { Suspense, useEffect, useId } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,6 +13,7 @@ import type { CoverageBucket, StrengthRung } from '@app/module/client';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { PostureDimension, ScopeDeclaration, ScopeSave } from '../utils/scope-posture-utils';
 import type { AxisState, ModeSwitch } from '../utils/assessment-axes-utils';
+import { useToast } from '../../../../components/legacy-ui';
 import { useTRPC } from '../../../../lib';
 import { Loader } from '../../../../components/ui/loader';
 import { ControlIdPill, DrawerForm, DrawerFormActions, FormDrawer, InfoTooltip, useFormDrawerContext } from '../../../../components/shared';

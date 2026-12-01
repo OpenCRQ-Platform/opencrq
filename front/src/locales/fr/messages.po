@@ -5532,6 +5532,9 @@ msgstr "Exploitation, impact principal et impact secondaire se suivent dans l'at
 msgid "Exploited By"
 msgstr "Exploitée par"
 
+msgid "Export failed"
+msgstr "Échec de l'export"
+
 msgid "Exposed assets"
 msgstr "Actifs exposés"
 
@@ -12799,6 +12802,9 @@ msgstr "La dernière tentative d'export n'a pas joint le collecteur. La suivante
 
 msgid "The last export attempt reached the collector."
 msgstr "La dernière tentative d'export a joint le collecteur."
+
+msgid "The last export failed inside OpenCRQ, not because of the collector. The next attempt is made an export interval later. The worker logs hold the error."
+msgstr "Le dernier export a échoué dans OpenCRQ, pas à cause du collecteur. La prochaine tentative a lieu un intervalle d'export plus tard. Les journaux du worker contiennent l'erreur."
 
 msgid "The last run landed in the dead-letter queue."
 msgstr "La dernière exécution a atterri dans la file des erreurs irrécupérables."

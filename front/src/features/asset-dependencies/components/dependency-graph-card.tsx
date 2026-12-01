@@ -1,5 +1,4 @@
 import { Button, Paper, Spinner, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetRelationKind } from '@app/module/client';
@@ -17,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { AssetDomain, DependencyGraphEdge, DependencyGraphModel, DependencyGraphSelection, GraphGrammar } from '../dependency-graph-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
+import { Skeleton } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useTRPC } from '../../../lib';
