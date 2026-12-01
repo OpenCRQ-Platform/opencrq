@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { declaredEstateKindLabel } from '../../declared-estate/declared-estate-labels';
-import { AssetSourceTiles, DeclaredEstateTile, DefenderTile, ManualAssetsTile } from './asset-source-tiles';
+import { AssetSourceTiles, DeclaredEstateTile, DefenderTile, ManualAssetsTile, OpenaevAssetsTile } from './asset-source-tiles';
 
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ theme: 'light', effectiveTheme: 'light' }),
@@ -28,7 +28,7 @@ afterEach(() => {
   cleanup();
 });
 
-const assetsList = (counts: { microsoft_graph?: number, user?: number }) => (input: { source?: 'microsoft_graph' | 'user' | null }) => ({
+const assetsList = (counts: { microsoft_graph?: number, openaev?: number, user?: number }) => (input: { source?: 'microsoft_graph' | 'openaev' | 'user' | null }) => ({
   items: [],
   total: input.source === undefined || input.source === null ? 0 : counts[input.source] ?? 0,
   page: 1,
@@ -73,6 +73,39 @@ describe('DefenderTile', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Configure' }));
 
     expect(await screen.findByRole('heading', { name: 'Microsoft Defender' })).toBeTruthy();
+  });
+});
+
+describe('OpenaevAssetsTile', () => {
+  const renderOpenaev = (activeRun: { processedTotal: number, expectedTotal: number | null } | null) => renderWithTrpc(<OpenaevAssetsTile tenantId="tenant-id" />, {
+    answers: {
+      'connectors.listConnectors': [{ source: 'openaev', state: activeRun === null ? 'healthy' : 'syncing', enabled: true, activeRun }],
+      'connectors.getConnector': { platformConfigured: false, tenantConfigured: false, state: 'unavailable', activeRunId: null },
+      'supportingAssets.listSupportingAssets': assetsList({ microsoft_graph: 184, openaev: 27, user: 3 }),
+      'capabilities.hasManageSecurity': true,
+    },
+  });
+
+  it('counts the assets OpenAEV brought in, and no other source', async () => {
+    renderOpenaev(null);
+
+    expect(await screen.findByText('27 assets')).toBeTruthy();
+    expect(screen.getByText('Healthy')).toBeTruthy();
+  });
+
+  it('draws the run progress when the run knows its expected total', async () => {
+    renderOpenaev({ processedTotal: 3, expectedTotal: 4 });
+
+    const bar = await screen.findByRole('progressbar', { name: 'OpenAEV import progress' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('75');
+  });
+
+  it('opens the OpenAEV drawer on Configure', async () => {
+    renderOpenaev(null);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure' }));
+
+    expect(await screen.findByRole('heading', { name: 'OpenAEV' })).toBeTruthy();
   });
 });
 
@@ -146,7 +179,7 @@ describe('DeclaredEstateTile', () => {
 });
 
 describe('AssetSourceTiles', () => {
-  it('lists the Declared estate first, then Microsoft Defender and Manual creation', async () => {
+  it('lists the Declared estate first, then the two connectors and Manual creation', async () => {
     renderWithTrpc(<AssetSourceTiles tenantId="tenant-id" organizationId="scope-id" />, {
       answers: {
         'declaredEstate.get': [],
@@ -156,6 +189,6 @@ describe('AssetSourceTiles', () => {
     });
 
     await screen.findByText('0 of 12 kinds declared');
-    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Declared estate', 'Microsoft Defender', 'Manual creation']);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Declared estate', 'Microsoft Defender', 'OpenAEV', 'Manual creation']);
   });
 });
