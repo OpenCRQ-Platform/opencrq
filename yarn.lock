@@ -105,7 +105,7 @@ __metadata:
     babel-plugin-react-compiler: "npm:1.0.0"
     clsx: "npm:2.1.1"
     jsdom: "npm:31.0.1"
-    lucide-react: "npm:1.82.0"
+    lucide-react: "npm:1.83.0"
     maplibre-gl: "npm:6.19.0"
     nconf: "npm:0.13.0"
     pmtiles: "npm:4.5.0"
@@ -12001,16 +12001,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lucide-react@npm:1.82.0":
-  version: 1.82.0
-  resolution: "lucide-react@npm:1.82.0"
+"lucide-react@npm:1.83.0":
+  version: 1.83.0
+  resolution: "lucide-react@npm:1.83.0"
   peerDependencies:
     "@types/react": "*"
     react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 10c0/2c5d30f17828de11a317bb2d6f46efc8a843eb05ebd59bf4613bc03181b33ae354b84245af6ade8534707afcf2727201d79c54dafb9ad598d5273e9e07fe21c4
+  checksum: 10c0/13fbe826b945b457c0eb9649aabc54d360b8126fee4c76f8fea9d236a99d5cbd3f648adae48e03da03bf10ae900da65d33b94d4cbc6f4866243fed083eb8457e
   languageName: node
   linkType: hard
 
