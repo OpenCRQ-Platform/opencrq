@@ -1,9 +1,9 @@
 import { t } from '@lingui/core/macro';
-import { Skeleton } from '@filigran/ui';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { HighlightColor, HighlightedTechnique } from './ttp-matrix-cell';
+import { Skeleton } from '../legacy-ui';
 import { useDragToScroll } from '../../hooks';
 import { useTRPC } from '../../lib';
 import { TtpMatrixCell } from './ttp-matrix-cell';

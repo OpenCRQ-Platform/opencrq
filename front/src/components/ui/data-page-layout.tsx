@@ -1,6 +1,5 @@
 import { IconButton, Spinner } from '@filigran/design-system';
-import { DataTable, DataTableHeadBarOptions } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader, DataTableSelectionConfig, SelectionState } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader, DataTableSelectionConfig, SelectionState } from '../legacy-ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CellContext, ColumnOrderState, ExpandedState, PaginationState, Row, SortingState, Updater, VisibilityState } from '@tanstack/react-table';
@@ -13,6 +12,7 @@ import type { DataPageFilter, DataPageSearch } from './data-page-filters';
 import type { IconButtonGroupItem } from './icon-button-group';
 import type { SegmentedCount } from './segmented-counts';
 import type { HighlightColor, HighlightedTechnique } from '../shared/ttp-matrix-cell';
+import { DataTable, DataTableHeadBarOptions } from '../legacy-ui';
 import { useDelayedFlag, usePersistedColumnVisibility, usePersistedPageSize, usePersistedSorting, usePersistedView, useTableColumnOrdering } from '../../hooks';
 import { DeleteConfirmDialog } from '../shared/delete-confirm-dialog';
 import { TtpMatrixView } from '../shared/ttp-matrix-view';

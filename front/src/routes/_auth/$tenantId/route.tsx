@@ -1,10 +1,10 @@
-import { toast } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 import { z } from 'zod';
+import { toast } from '../../../components/legacy-ui';
 import { useRefetchTenantsOnEditionChange } from '../../../features/edition';
 import { trpcClient, useTRPC } from '../../../lib';
 import { TenantProvider } from '../../../providers';

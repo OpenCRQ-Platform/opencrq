@@ -1,9 +1,9 @@
 import { TooltipProvider } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PlanKpiRow } from '../treatment-plan-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { formatDollar } from '../../../utils/format-currency';
 import { planKpis } from '../treatment-plan-utils';

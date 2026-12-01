@@ -12,8 +12,8 @@ Design system routing: where to read Filigran Design System (FDS) tokens and com
 
 The visual reference for all new UI and design work is `@filigran/design-system` (FDS),
 the design system shared across Filigran products (OpenCTI, OpenAEV, OpenCRQ, XTM One,
-XTM Hub). `@filigran/ui` is the legacy library: it still powers most existing surfaces,
-but it is on its way out.
+XTM Hub). The legacy library, vendored from the archived `@filigran/ui` into
+`front/src/components/legacy-ui/`, still powers most existing surfaces, but it is on its way out.
 
 This document intentionally contains **no design values**. Colors, typography, radii,
 spacing, component variants: every value lives in the design system's own generated
@@ -74,8 +74,12 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 ## Non-negotiable rules
 
+- **A component FDS ships** (`beta` or `stable` in its `llms.txt`) is the one to use, even
+  where the legacy folder has its own.
 - **Missing component or pattern**: flag the gap upstream (issue on the design system
-  repo). Never create a local fork or approximation of an FDS component.
+  repo). Never create a local fork or approximation of an FDS component. The vendored legacy
+  library is the one exception, because it is the former dependency moved in-tree: nothing new
+  goes into it (see the FDS migration conventions).
 - **Dark is the default theme.** No theme class means dark; `.light` must be set
   explicitly. Mockups default to dark and should show both themes when theming is at stake.
 - **Fonts**: FDS ships no font files. Geologica and IBM Plex Sans are host-loaded; a
@@ -88,7 +92,7 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 ## Typography boundary
 
-- Existing `@filigran/ui` surfaces follow [Typography](.github/instructions/typography.instructions.md)
+- Existing legacy surfaces follow [Typography](.github/instructions/typography.instructions.md)
   (`txt-*` classes) until they migrate.
 - FDS surfaces use the FDS `Text` component; read the current variant list from the
   `Text` contract, never from memory.
@@ -97,8 +101,8 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 ## Implementation bridge
 
-Cohabitation of the FDS and `@filigran/ui` stylesheets, install and version-bump mechanics,
-adapter patterns: [FDS Migration](.github/instructions/fds-migration.instructions.md).
+Cohabitation of the FDS and legacy stylesheets, the vendored legacy library, install and
+version-bump mechanics, adapter patterns: [FDS Migration](.github/instructions/fds-migration.instructions.md).
 
 ## Two FDS class collisions that fail silently
 

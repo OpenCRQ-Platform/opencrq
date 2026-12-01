@@ -1,5 +1,4 @@
 import { Button, Chip, Icon, IconButton, Paper, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,6 +9,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GapScale } from '../tolerance-gap-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { tileTonePaint } from '../../../components/shared/tile-tone';
 import { useTRPC } from '../../../lib';

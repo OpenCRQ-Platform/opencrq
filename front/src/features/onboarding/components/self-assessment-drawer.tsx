@@ -1,4 +1,3 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@filigran/ui';
 import { Button, Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -8,6 +7,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import type { AxisLevels, AxisPick } from '../defenses-utils';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../../components/legacy-ui';
 import { ControlIdPill, DisplayDrawer, InfoTooltip } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { controlDomainLabel } from '../../controls/capability/ui/control-domain-label';

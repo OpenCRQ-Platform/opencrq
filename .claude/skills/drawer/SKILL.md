@@ -5,7 +5,7 @@ description: Build or change a drawer, the right-side sliding panel used to crea
 
 # Drawer Components
 
-The right-side sliding panel used for creating, editing, and viewing data is called a **Drawer**. It wraps `@filigran/ui` Sheet primitives behind generic, opinionated components defined in `src/components/shared/`.
+The right-side sliding panel used for creating, editing, and viewing data is called a **Drawer**. It wraps the legacy `Sheet` primitives (`src/components/legacy-ui/`, vendored from `@filigran/ui`) behind generic, opinionated components defined in `src/components/shared/`.
 
 ## Component Hierarchy
 
@@ -37,7 +37,7 @@ The right-side sliding panel used for creating, editing, and viewing data is cal
 
 ## Rules
 
-1. **Always use generic wrappers** — never import `Sheet`, `SheetContent`, `SheetTrigger`, `SheetHeader`, `SheetTitle`, or `SheetFooter` from `@filigran/ui` in feature code. An ESLint `no-restricted-imports` rule enforces this.
+1. **Always use generic wrappers** — never import `Sheet`, `SheetContent`, `SheetTrigger`, `SheetHeader`, or `SheetTitle` from `components/legacy-ui` in feature code. An ESLint `no-restricted-imports` rule enforces this.
 
 2. **Only `src/components/shared/` may use raw Sheet primitives** — the ESLint rule whitelists only the wrapper files.
 
@@ -54,10 +54,10 @@ Form fields inside drawers use `@filigran/design-system` components (`Input`, `T
 asterisk, `helperText` and `error`. They bind to react-hook-form through its own
 `Controller`, whose `fieldState` supplies the error message:
 
-- No `@filigran/ui` form wrappers around a design-system field: `FormItem`, `FormLabel`,
+- No legacy `@filigran/ui` form wrappers around a design-system field (the vendored library does not carry them): `FormItem`, `FormLabel`,
   `FormControl` and `FormMessage` are replaced by the field's own props, and `FormControl`
   is a Slot that would re-inject props the field already manages.
-- `FormField` from `@filigran/ui` is replaced by `Controller` from `react-hook-form` with
+- The legacy `FormField` is replaced by `Controller` from `react-hook-form` with
   an explicit `control={form.control}`.
 - `error` takes `fieldState.error?.message` (a string, never a boolean).
 - `label` is a string: use the `t` macro, not `<Trans>`.

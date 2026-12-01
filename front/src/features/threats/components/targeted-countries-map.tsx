@@ -1,7 +1,7 @@
-import { Skeleton } from '@filigran/ui';
 import type { FunctionComponent } from 'react';
 import { lazy, Suspense } from 'react';
 import type { TargetedCountryLocation } from './targeted-countries-map-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 
 // MapLibre is heavy: only a page that shows a map loads it.
 const LazyTargetedCountriesMapCanvas = lazy(() =>

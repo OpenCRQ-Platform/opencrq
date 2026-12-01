@@ -1,9 +1,9 @@
-import { Sheet, SheetTrigger } from '@filigran/ui';
 import { useBlocker } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useFormState } from 'react-hook-form';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
+import { Sheet, SheetTrigger } from '../legacy-ui';
 import { DrawerFormHeader } from './drawer-form-header';
 import { DrawerContent } from './drawer-content';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';

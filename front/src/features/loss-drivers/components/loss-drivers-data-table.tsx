@@ -1,7 +1,7 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@filigran/ui';
 import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { useTRPC } from '../../../lib';
 import { truncateDescription } from '../../../utils';
 import { getDwellSensitivityLabel } from '../loss-driver-labels';

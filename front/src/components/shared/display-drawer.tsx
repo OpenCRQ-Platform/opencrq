@@ -1,5 +1,5 @@
-import { Sheet, SheetTrigger } from '@filigran/ui';
 import type { ComponentPropsWithRef, FunctionComponent, ReactNode } from 'react';
+import { Sheet, SheetTrigger } from '../legacy-ui';
 import { DrawerFormHeader } from './drawer-form-header';
 import { DrawerContent } from './drawer-content';
 import { useDrawerOpenState } from './use-drawer-open-state';

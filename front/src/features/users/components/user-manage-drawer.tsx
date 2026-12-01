@@ -1,4 +1,3 @@
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -6,6 +5,7 @@ import { Suspense, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useToast } from '../../../components/legacy-ui';
 import { FormDrawer, MultiSelectField } from '../../../components/shared';
 import { Loader } from '../../../components/ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';

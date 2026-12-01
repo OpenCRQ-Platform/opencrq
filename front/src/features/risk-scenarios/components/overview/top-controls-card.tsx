@@ -1,7 +1,7 @@
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { TopControlToImprove } from '../../use-scenario-control-rows';
+import { Skeleton } from '../../../../components/legacy-ui';
 import { ControlIdPill, SectionCard } from '../../../../components/shared';
 import { formatDollar } from '../../../../utils';
 import { ControlEvolutionBadges } from '../control-evolution-badges';

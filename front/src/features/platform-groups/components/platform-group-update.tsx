@@ -1,11 +1,11 @@
 import { Input } from '@filigran/design-system';
-import { Separator } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { Separator } from '../../../components/legacy-ui';
 import { DrawerForm, DrawerFormActions, EditEntityDrawer, MultiSelectField, useFormDrawerContext } from '../../../components/shared';
 import { useBatchPlatformMutation } from '../../../hooks';
 import { useTRPC } from '../../../lib';

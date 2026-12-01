@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -7,6 +6,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared/period-window';
 import type { BandMove, ScoreHistoryLine, ScoreLifelineLine, ScoreMark } from '../score-history-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { changePointsLabel } from '../../../components/shared/change-points-label';
 import { LifelinePlot } from '../../../components/shared/lifeline-plot';
 import { directionBetween, LIFELINE_TONE_CLASS } from '../../../components/shared/lifeline-utils';

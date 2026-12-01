@@ -15,15 +15,11 @@
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 
-@import '@filigran/ui/theme.css';
+@import './components/legacy-ui/theme.css';
 @import 'tw-animate-css';
 @import 'tailwindcss';
 @import './styles/fds.css';
 @import './styles/fds-patches.css';
-
-@reference '@filigran/ui/index.css';
-
-@source '../../node_modules/@filigran/ui/dist/**/*.{js,ts,jsx,tsx}';
 
 @variant dark (.dark &);
 
@@ -37,7 +33,7 @@
 }
 
 /*
- * TW4 fix: @filigran/ui SheetHeader uses `z-1` which was a no-op in TW3 but
+ * TW4 fix: the legacy SheetHeader uses `z-1` which was a no-op in TW3 but
  * now generates `z-index: 1`, covering the close button. Give the close button
  * (always the last direct child of the dialog) a higher z-index.
  */
@@ -48,7 +44,7 @@
 /*
  * Discreet thin scrollbar for scrollable widget bodies (dashboard tables/lists).
  * scrollbar-width/color override the global ::-webkit-scrollbar theming from
- * @filigran/ui on these elements (Chromium 121+ and Firefox).
+ * the legacy theme on these elements (Chromium 121+ and Firefox).
  */
 .scrollbar-discreet {
   scrollbar-width: thin;
@@ -69,7 +65,7 @@
 
   /*
    * Design system flyouts and tooltips portal with z-[var(--fds-z-overlay,50)].
-   * 50 keeps them above the app header (z-20) and level with @filigran/ui dialogs.
+   * 50 keeps them above the app header (z-20) and level with the legacy dialogs.
    */
   --fds-z-overlay: 50;
 }

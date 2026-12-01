@@ -1,6 +1,5 @@
 import { Button, Card, CardHeader, CardTitle, Chip } from '@filigran/design-system';
-import { DataTable } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { resolveSeverityBand } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -11,6 +10,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { DataTable } from '../../../components/legacy-ui';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ControlIdPill, DashboardGroup, MetricInfo } from '../../../components/shared';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';

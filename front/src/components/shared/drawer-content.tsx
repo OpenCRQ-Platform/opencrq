@@ -1,5 +1,5 @@
-import { SheetContent } from '@filigran/ui';
 import type { ComponentPropsWithRef, FunctionComponent } from 'react';
+import { SheetContent } from '../legacy-ui';
 import { cn } from '../../utils';
 
 type DrawerContentProps = ComponentPropsWithRef<typeof SheetContent>;

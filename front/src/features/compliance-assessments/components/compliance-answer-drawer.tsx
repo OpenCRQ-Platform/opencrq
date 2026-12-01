@@ -1,7 +1,6 @@
 import type { MaturityLevel } from '@app/module/client';
 import { MATURITY_LEVELS } from '@app/module/client';
 import { Button, Textarea } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -14,6 +13,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { AssessmentAnswer, AssessmentControlLink, AssessmentNodeRow } from './compliance-assessment-types';
 import type { ComplianceAnswerFormValues } from './compliance-answer-schema';
 import type { AnswerDraftField } from '../compliance-assessments-utils';
+import { useToast } from '../../../components/legacy-ui';
 import {
   CardField,
   ControlIdPill,
