@@ -8,7 +8,7 @@ import { JOB_RELEASE_HOLD_MS, JOB_RELEASE_SETTLE_MS } from '../../utils/shutdown
 import { createJobContext } from './job-context-factory';
 
 export const LEASE_MS = JOB_LEASE_MS;
-const DEFAULT_LEASE_RENEW_INTERVAL_MS = 10_000;
+export const DEFAULT_LEASE_RENEW_INTERVAL_MS = 10_000;
 const DEFAULT_ABORT_POLL_INTERVAL_MS = 2_000;
 
 const ABORT_CANCEL = 'cancellation-requested';
