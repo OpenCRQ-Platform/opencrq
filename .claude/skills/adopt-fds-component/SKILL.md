@@ -1,6 +1,6 @@
 ---
 name: adopt-fds-component
-description: Install, adopt or bump a Filigran Design System component alongside the legacy @filigran/ui. Use when replacing a legacy component with its FDS counterpart, when adding the design system to a surface, or when raising the FDS version.
+description: Install, adopt or bump a Filigran Design System component alongside the legacy library vendored from @filigran/ui (front/src/components/legacy-ui). Use when replacing a legacy component with its FDS counterpart, when adding the design system to a surface, or when raising the FDS version.
 ---
 
 # Adopting an FDS component
@@ -77,7 +77,7 @@ per-field overrides.
 
 ### The legacy `Badge` maps onto `Chip`, never onto the FDS `Badge`
 
-The two libraries give the name to different things. `@filigran/ui`'s `Badge` is a label pill;
+The two libraries give the name to different things. The legacy `@filigran/ui` `Badge` was a label pill;
 the FDS `Badge` is a notification marker (a count or a dot pinned onto another element, the MUI
 `Badge` replacement). The label pill is the FDS `Chip`, and the system states the boundary itself:
 a Chip labels, a Badge marks.

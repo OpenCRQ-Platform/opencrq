@@ -77,10 +77,6 @@
       commitMessageTopic: 'PostgreSQL major version of the XTM bundle',
     },
     {
-      matchPackageNames: ['@filigran/icon', '@filigran/ui'],
-      minimumReleaseAge: null // Ignore minimumReleaseAge for preapproved packages
-    },
-    {
       // Both families share @smithy/core, which the backend bundle can only ever resolve to one
       // copy. Updating them apart lets their ranges drift onto two versions.
       matchPackageNames: ['@aws-sdk/**', '@smithy/**'],

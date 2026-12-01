@@ -1,4 +1,4 @@
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { Button, Chip, Icon, Paper } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';

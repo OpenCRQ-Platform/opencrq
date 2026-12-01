@@ -1,10 +1,6 @@
 import { includesFolded } from '@app/utils/text-fold';
 import { SearchField, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { Check, Info, X } from 'lucide-react';
-import {
-  Accordion, AccordionContent, AccordionItem, AccordionTrigger,
-  Separator,
-} from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
@@ -12,6 +8,10 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { EffectivePermissionRow, Provenance } from '../effective-permissions-utils';
+import {
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger,
+  Separator,
+} from '../../../components/legacy-ui';
 import { TooltipHintProvider } from '../../../components/shared';
 import { provenanceByCapability, provenanceKey, summarizeEffectivePermissions } from '../effective-permissions-utils';
 

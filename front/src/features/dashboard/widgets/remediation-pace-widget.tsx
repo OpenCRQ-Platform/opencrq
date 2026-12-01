@@ -1,13 +1,13 @@
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Skeleton } from '@filigran/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FindingsFlowWindow } from '../findings-dashboard-utils';
 import type { RemediationPacePayload } from '../remediation-pace-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { Lifeline } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn, formatFractionAsPercent, formatNumber } from '../../../utils';

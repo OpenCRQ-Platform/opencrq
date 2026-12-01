@@ -1,12 +1,12 @@
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
+import { useToast } from '../../../components/legacy-ui';
 import { useTRPC } from '../../../lib';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { LinkRolesField } from './link-roles-field';

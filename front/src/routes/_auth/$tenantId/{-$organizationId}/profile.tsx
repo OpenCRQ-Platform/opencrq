@@ -1,6 +1,5 @@
 import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input } from '@filigran/design-system';
 import { ExternalLink, Pencil, RotateCcw } from 'lucide-react';
-import { Avatar } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { createFileRoute, notFound, useBlocker } from '@tanstack/react-router';
@@ -9,6 +8,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { SupportedLocale } from '../../../../lib';
+import { Avatar } from '../../../../components/legacy-ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { CardField, DetailPageLayout, InfoField, LocaleSettingSelect, SectionCard } from '../../../../components/shared';
 import { EmptyValue } from '../../../../components/ui/empty-value';

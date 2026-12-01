@@ -1,5 +1,4 @@
 import { Button, Card, CardHeader, CardTitle, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -9,6 +8,7 @@ import type { LossExceedanceThreshold } from '../components/loss-exceedance-char
 import type { ExceedanceHistory, ToleranceSince } from '../exceedance-history-utils';
 import type { RiskTreatmentCardData, RiskTreatmentSeriesData } from './risk-treatment-scenario-card';
 import { buildExceedanceCurve, isOutsideTolerance, readExceedance, resolveAppliedTolerance } from '@app/module/client';
+import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { cn, formatDateWith, formatDollar } from '../../../utils';
 import { CARD_CONTENT_FILLS } from '../../../components/ui/card-content-fills';

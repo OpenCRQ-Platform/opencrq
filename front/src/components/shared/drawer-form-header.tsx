@@ -1,5 +1,5 @@
-import { SheetHeader, SheetTitle } from '@filigran/ui';
 import type { FunctionComponent, ReactNode } from 'react';
+import { SheetHeader, SheetTitle } from '../legacy-ui';
 
 interface DrawerFormHeaderProps {
   category?: ReactNode,

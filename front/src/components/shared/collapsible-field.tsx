@@ -1,5 +1,5 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@filigran/ui';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../legacy-ui';
 import { EmptyValue } from '../ui/empty-value';
 
 interface CollapsibleFieldProps {

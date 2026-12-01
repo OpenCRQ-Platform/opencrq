@@ -1,5 +1,5 @@
 import { compareText } from '@app/utils/text-fold';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../components/legacy-ui';
 import type { Row } from '@tanstack/react-table';
 import { sortingFns } from '@tanstack/react-table';
 

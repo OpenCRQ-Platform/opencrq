@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
@@ -8,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { PeriodWindowId } from '../../../../components/shared';
 import type { LifelineGuide } from '../hooks/use-lifeline-guide';
 import type { EffectivenessMark } from '../utils/effectiveness-lifeline-utils';
+import { Skeleton } from '../../../../components/legacy-ui';
 import {
   DEFAULT_PERIOD_WINDOW,
   directionBetween,

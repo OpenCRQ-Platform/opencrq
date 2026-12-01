@@ -1,5 +1,4 @@
 import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, IconButton, Input } from '@filigran/design-system';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@filigran/ui';
 import { SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils/service-account-token';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,6 +9,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { Select, SelectContent, SelectHelperText, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { DrawerForm, DrawerFormActions, FormDrawer, SectionCard } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';

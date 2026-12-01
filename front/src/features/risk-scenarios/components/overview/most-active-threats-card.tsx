@@ -1,9 +1,9 @@
-import { Skeleton } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../../components/legacy-ui';
 import { SectionCard } from '../../../../components/shared';
 import { ActivityGradeBadge, HiddenThreatsAlert, ThreatTypeBadge } from '../../../threats';
 import { useTRPC } from '../../../../lib';

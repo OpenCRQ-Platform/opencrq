@@ -56,6 +56,7 @@ const appLayer = ['./routes', './router.ts', './router-context.ts', './routeTree
 // A module imports its own layer or a lower one. A folder in no layer is above all but the app layer,
 // so a new one has to be listed here before a lower layer can import it.
 const layers = [
+  { name: 'components/legacy-ui', paths: ['./components/legacy-ui'] },
   { name: 'utils', paths: ['./utils'] },
   { name: 'lib and stores', paths: ['./lib', './stores'] },
   { name: 'providers', paths: ['./providers'] },
@@ -128,6 +129,29 @@ export default defineConfig([
     },
   },
   {
+    // Quasi-verbatim copy of an archived library: reviewed against upstream, so only style is fixed.
+    files: ['src/components/legacy-ui/**/*.{ts,tsx}'],
+    rules: {
+      /** Upstream's English texts (aria-labels, sr-only, toast variants): translating them would change what is rendered */
+      'lingui/no-unlocalized-strings': 'off',
+      /** Upstream declares function statements */
+      'func-style': 'off',
+      /** Upstream's loose typings (generic table, forwardRef helper, column ordering) */
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-type-assertion': 'off',
+      '@typescript-eslint/ban-ts-comment': 'off',
+      '@typescript-eslint/no-shadow': 'off',
+      /** The folder is excluded from the React Compiler, so its manual memoisation and its React.* types stay */
+      'no-restricted-syntax': 'off',
+      /** Same exclusion: these hooks rules judge code the compiler never sees, and TanStack calls header/cell as components */
+      'react-hooks/exhaustive-deps': 'off',
+      'react-hooks/rules-of-hooks': 'off',
+      'react-hooks/incompatible-library': 'off',
+      /** Fights the indent autofix on a nested JSX ternary */
+      'react/jsx-indent': 'off',
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
       'src/components/shared/form-drawer.tsx',
@@ -137,16 +161,12 @@ export default defineConfig([
       'src/components/shared/drawer-form-footer.tsx',
     ],
     rules: {
-      /** Enforce usage of generic drawer wrappers instead of raw @filigran/ui Sheet primitives */
+      /** Enforce usage of generic drawer wrappers instead of raw Sheet primitives */
       'no-restricted-imports': ['error', {
-        paths: [{
-          name: '@filigran/ui',
-          importNames: ['Sheet', 'SheetContent', 'SheetTrigger', 'SheetHeader', 'SheetTitle', 'SheetFooter'],
+        patterns: [{
+          group: ['**/legacy-ui'],
+          importNames: ['Sheet', 'SheetContent', 'SheetTrigger', 'SheetHeader', 'SheetTitle'],
           message: 'Use FormDrawer, DisplayDrawer, or EditEntityDrawer from components/shared instead of raw Sheet primitives. If you need a new drawer variant, create it in components/shared/.',
-        }, {
-          name: '@filigran/ui',
-          importNames: ['DatePicker'],
-          message: 'Its dates, placeholder and calendar stay in English whatever the application language is, since it formats with no locale. Use DateFormInput from components/shared.',
         }],
       }],
     },

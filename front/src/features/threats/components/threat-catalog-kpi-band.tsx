@@ -1,11 +1,11 @@
 import { ACTIVITY_ACTIVE_WINDOW_DAYS, STRONG_OUTCOME_MATCH_SCORE } from '@app/module/client';
 import { TooltipProvider } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { useTRPC } from '../../../lib';
 import { formatPanelCount } from '../../findings-home/findings-panel-utils';

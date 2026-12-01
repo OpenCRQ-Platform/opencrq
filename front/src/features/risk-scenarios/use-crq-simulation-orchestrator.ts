@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '@lingui/core/macro';
-import { useToast } from '@filigran/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useToast } from '../../components/legacy-ui';
 import { useJobStatus } from '../../hooks';
 import { useTRPC } from '../../lib';
 

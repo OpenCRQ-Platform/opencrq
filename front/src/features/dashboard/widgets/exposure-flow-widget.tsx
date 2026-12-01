@@ -1,7 +1,6 @@
 import { Chip } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { Skeleton } from '@filigran/ui';
 import { Link, linkOptions, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
@@ -9,6 +8,7 @@ import type { ExposureFlowData, ScenarioRef } from '../use-exposure-flow-data';
 import type { MissingDataRow } from '../../../components/shared';
 import type { PositionedNode } from '../exposure-flow-utils';
 import type { FlowNodeLink } from '../components/sankey-flow';
+import { Skeleton } from '../../../components/legacy-ui';
 import { buildExposureFlow } from '../exposure-flow-utils';
 import { useTRPC } from '../../../lib';
 import { MetricInfo, MISSING_DATA_ACTION_CLASS, MissingDataAccordion } from '../../../components/shared';

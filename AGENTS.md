@@ -7,7 +7,7 @@ written. Claude Code, the development assistant, loads it through the `@AGENTS.m
 > **Deep-dive references** — read the relevant doc before touching the related code:
 > - [Frontend Architecture](.github/instructions/frontend.instructions.md) — before working on `front` (testability, hooks, shared components, test utils)
 > - [Backend Architecture](.github/instructions/backend.instructions.md) — before working on `back` (Fastify, tRPC routers, feature modules, engines)
-> - [Typography](.github/instructions/typography.instructions.md) — before writing or reviewing text/font styling on legacy `@filigran/ui` surfaces (`txt-*` classes)
+> - [Typography](.github/instructions/typography.instructions.md) — before writing or reviewing text/font styling on legacy surfaces (`txt-*` classes of the theme vendored from `@filigran/ui`)
 > - [Design System](.github/instructions/design-system.instructions.md) — before styling any `.tsx` and before any design/UX research or mockup: where to read FDS tokens and component contracts, never from memory
 > - [FDS cohabitation bridge](.github/instructions/fds-migration.instructions.md) — before touching the generated `fds.css`, the styles or the theme provider
 > - [Domain Modules & Security](.github/instructions/domain-modules.instructions.md) — before working on `module`

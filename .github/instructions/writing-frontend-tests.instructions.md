@@ -64,14 +64,10 @@ describe('useConfirmationDialog', () => {
 ### Component render tests
 
 Reserved for shared components carrying real logic (value mapping, guards), not for page layout.
-Written as `.test.tsx`, they need three things:
+Written as `.test.tsx`, they need two things:
 
 - `/** @vitest-environment jsdom */` on the first line.
 - `cleanup()` from `@testing-library/react` in `afterEach`, because several renders share the same document.
-- `server.deps.inline: [/@filigran\/ui/]` in `front/vitest.config.ts`. Vitest externalises bare
-  dependencies by default and hands them to Node, which cannot resolve the `.css` imports `@filigran/ui`
-  ships. Inlining routes the package through Vite instead, which can. The flag is already set repo-wide,
-  so a new component test only needs the first two points.
 
 Test files share their worker's jsdom (`isolate: false`). `front/vitest.setup.ts` gives each file a
 fresh module registry (`vi.resetModules()`) and puts back the properties a file added, changed or

@@ -1,5 +1,4 @@
 import { Button } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { plural, t } from '@lingui/core/macro';
@@ -8,6 +7,7 @@ import type { ThreatListSortKey } from '@app/module/client';
 import { THREAT_ENTITY_TYPES, THREAT_SOURCE_KINDS } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
+import { useToast } from '../../../components/legacy-ui';
 import { OpenctiBackfillIndicator } from '../../integrations';
 import { THREAT_ANALYSES_LIST_SEARCH_DEFAULTS, threatAnalysesListSearchSchema } from '../threat-analyses-list-search';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';

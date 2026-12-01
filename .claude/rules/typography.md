@@ -5,15 +5,15 @@ paths:
 
 <!-- Generated from .agents/instructions/typography.md by scripts/render-agent-files.mjs. Edit the source, not this file. -->
 
-Legacy @filigran/ui typography (txt-* classes) for existing surfaces; FDS surfaces use the Text component instead. Never Tailwind text-* size classes. The conventions below apply to the file being read.
+Legacy typography (txt-* classes of the vendored @filigran/ui theme) for existing surfaces; FDS surfaces use the Text component instead. Never Tailwind text-* size classes. The conventions below apply to the file being read.
 
-# Typography (legacy `@filigran/ui` surfaces): `txt-*` Utility Classes
+# Typography (legacy surfaces): `txt-*` Utility Classes
 
-**Scope**: surfaces still styled by the legacy `@filigran/ui` library, which is most of the existing app. Surfaces built on `@filigran/design-system` (FDS) use the FDS `Text` component instead; read its variant list from the design system, per [Design System routing](.github/instructions/design-system.instructions.md). The rules below stay mandatory wherever `@filigran/ui` powers the surface.
+**Scope**: surfaces still styled by the legacy library vendored from `@filigran/ui` (`front/src/components/legacy-ui/`), which is most of the existing app. Surfaces built on `@filigran/design-system` (FDS) use the FDS `Text` component instead; read its variant list from the design system, per [Design System routing](.github/instructions/design-system.instructions.md). The rules below stay mandatory wherever the legacy library powers the surface.
 
-The legacy surfaces use custom typography utility classes provided by `@filigran/ui`'s CSS. **Never use Tailwind's native `text-sm`, `text-base`, `text-lg`, `text-xl`, etc. to control font size or font family.** Always use the `txt-*` classes below.
+The legacy surfaces use custom typography utility classes provided by the legacy theme. **Never use Tailwind's native `text-sm`, `text-base`, `text-lg`, `text-xl`, etc. to control font size or font family.** Always use the `txt-*` classes below.
 
-The `txt-*` classes are defined in `@filigran/ui/index.css` and made available via `@reference '@filigran/ui/index.css'` in `styles.css`. Do not re-declare them locally.
+The `txt-*` classes are defined in `front/src/components/legacy-ui/theme.css`, which `styles.css` imports. Do not re-declare them elsewhere.
 
 ## Class Reference
 
