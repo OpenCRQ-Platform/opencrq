@@ -1,6 +1,5 @@
 import { Card, CardHeader, CardTitle, Chip, Text } from '@filigran/design-system';
-import { DataTable, Skeleton } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -11,6 +10,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { TopRisksNode, TopRisksScenarioInput } from '../top-risks-flow-utils';
+import { DataTable, Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTRPC } from '../../../lib';

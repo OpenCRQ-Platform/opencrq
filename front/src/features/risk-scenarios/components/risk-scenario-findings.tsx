@@ -1,9 +1,8 @@
 import type { ScenarioFindingSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
 import { Button, Chip, Paper } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { SCENARIO_FINDING_SORT_KEYS } from '@app/module/client';
@@ -13,6 +12,7 @@ import { Bug, List, ShieldCheck, TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import { Skeleton } from '../../../components/legacy-ui';
 import { riskScenarioFindingsListSearchSchema } from '../risk-scenario-findings-list-search';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { SourceStack } from '../../integrations/components/source-stack';

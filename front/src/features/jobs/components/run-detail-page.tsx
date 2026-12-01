@@ -3,13 +3,12 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Link } from '@tanstack/react-router';
+import { Link, notFound } from '@tanstack/react-router';
 import { Merge } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ResolvedReference } from '../run-references-utils';
 import { CardField, DetailPageLayout, InfoField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
-import { Loader } from '../../../components/ui';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useNow } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -208,7 +207,7 @@ export const RunDetailPage: FunctionComponent<{ initialRun: RunDetail }> = ({ in
   );
 
   if (!run) {
-    return <Loader />;
+    throw notFound();
   }
 
   return (

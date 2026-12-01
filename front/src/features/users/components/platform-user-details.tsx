@@ -1,9 +1,10 @@
 import { Button, Chip } from '@filigran/design-system';
-import { Separator } from '@filigran/ui';
 import type { FunctionComponent } from 'react';
 import { Suspense } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
+import { notFound } from '@tanstack/react-router';
+import { Separator } from '../../../components/legacy-ui';
 import { Loader } from '../../../components/ui';
 import { useTRPC } from '../../../lib';
 import { getInitials, withSuperAdministratorTag } from '../utils';
@@ -39,7 +40,7 @@ export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = 
   if (isLoading) {
     return <Loader />;
   } else if (!user) {
-    return <div>{t`User not found`}</div>;
+    throw notFound();
   }
 
   const groups = withSuperAdministratorTag((userGroups ?? []).map(({ group }) => group), user.isSuperAdmin);

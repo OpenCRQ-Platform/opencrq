@@ -1,6 +1,6 @@
 import { Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader } from '../../../../../../../components/ui';
@@ -9,6 +9,7 @@ import { useHasManageSecurity } from '../../../../../../../hooks';
 import { trpcClient, useTRPC } from '../../../../../../../lib';
 import { CardField, DescriptionField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../../components/ui/empty-value';
+import { EntityUnavailable } from '../../../../../../../components/layout';
 
 const ServiceAccountDetails = () => {
   const trpc = useTRPC();
@@ -24,7 +25,7 @@ const ServiceAccountDetails = () => {
   if (isLoading) {
     return <Loader />;
   } else if (!sa) {
-    return <div>{t`Service account not found`}</div>;
+    throw notFound();
   }
 
   return (
@@ -87,6 +88,15 @@ const ServiceAccountDetails = () => {
   );
 };
 
+const ServiceAccountNotFound = () => (
+  <EntityUnavailable
+    title={t`Service account unavailable`}
+    description={t`This service account has been deleted or is no longer accessible.`}
+    listLabel={t`See all service accounts`}
+    listLink={linkOptions({ from: '/$tenantId/{-$organizationId}/settings/security/service-accounts/$serviceAccountId', to: '..' })}
+  />
+);
+
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts/$serviceAccountId')({
   loader: async ({ params }) => {
     const serviceAccount = await trpcClient.serviceAccounts.getServiceAccount.query({ id: params.serviceAccountId });
@@ -95,6 +105,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     }
     return { serviceAccount, crumb: serviceAccount.name };
   },
+  notFoundComponent: ServiceAccountNotFound,
   component: function ServiceAccountComponent() {
     return (
       <Suspense fallback={<Loader />}>

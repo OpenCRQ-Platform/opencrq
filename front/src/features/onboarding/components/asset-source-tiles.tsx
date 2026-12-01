@@ -11,6 +11,7 @@ import { runProgressPercent } from '../onboarding-utils';
 import { assetsCountLabel, declaredKindsOfLabel } from '../source-labels';
 import { DeclaredEstateSourceDrawer } from './declared-estate-source-drawer';
 import { DefenderSourceDrawer } from './defender-source-drawer';
+import { OpenaevSourceDrawer } from './openaev-source-drawer';
 import { ActiveChip, ConnectorSourceIcon, ConnectorTileChip, SourceGlyph, SourceTile } from './source-tile';
 
 export const DefenderTile: FunctionComponent<{ tenantId: string }> = ({ tenantId }) => {
@@ -29,6 +30,28 @@ export const DefenderTile: FunctionComponent<{ tenantId: string }> = ({ tenantId
         <>
           <Button type="button" priority="secondary" onClick={() => setConfiguring(true)}>{t`Configure`}</Button>
           <DefenderSourceDrawer tenantId={tenantId} open={configuring} onClose={() => setConfiguring(false)} />
+        </>
+      )}
+    />
+  );
+};
+
+export const OpenaevAssetsTile: FunctionComponent<{ tenantId: string }> = ({ tenantId }) => {
+  const [configuring, setConfiguring] = useState(false);
+  const connector = useConnectorCard('openaev');
+  const count = useAssetCount('openaev');
+
+  return (
+    <SourceTile
+      icon={<ConnectorSourceIcon source="openaev" />}
+      chip={<ConnectorTileChip state={connector?.state} enabled={connector?.enabled ?? true} />}
+      name={getConnectors().openaev.name}
+      count={count === undefined ? undefined : assetsCountLabel(count)}
+      percent={runProgressPercent(connector?.activeRun ?? null)}
+      action={(
+        <>
+          <Button type="button" priority="secondary" onClick={() => setConfiguring(true)}>{t`Configure`}</Button>
+          <OpenaevSourceDrawer tenantId={tenantId} open={configuring} onClose={() => setConfiguring(false)} />
         </>
       )}
     />
@@ -83,6 +106,7 @@ export const AssetSourceTiles: FunctionComponent<{ tenantId: string, organizatio
   <>
     <DeclaredEstateTile organizationId={organizationId} />
     <DefenderTile tenantId={tenantId} />
+    <OpenaevAssetsTile tenantId={tenantId} />
     <ManualAssetsTile organizationId={organizationId} />
   </>
 );

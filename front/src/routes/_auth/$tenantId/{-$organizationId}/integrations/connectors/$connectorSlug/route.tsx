@@ -1,8 +1,9 @@
 import { t } from '@lingui/core/macro';
-import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
 import { scopePath } from '../../../../../../../utils';
 import { ConnectorDetailShell, connectorSourceFromSlug, getConnectors } from '../../../../../../../features/integrations';
 import { trpcClient } from '../../../../../../../lib';
+import { EntityUnavailable } from '../../../../../../../components/layout';
 
 const RouteComponent = () => {
   const { connectorSlug } = Route.useParams();
@@ -18,8 +19,18 @@ const RouteComponent = () => {
   );
 };
 
+const ConnectorNotFound = () => (
+  <EntityUnavailable
+    title={t`Connector unavailable`}
+    description={t`This connector has been deleted or is no longer accessible.`}
+    listLabel={t`See all integrations`}
+    listLink={linkOptions({ from: '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug', to: '../..' })}
+  />
+);
+
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug')({
   component: RouteComponent,
+  notFoundComponent: ConnectorNotFound,
   beforeLoad: ({ params }) => {
     if (connectorSourceFromSlug(params.connectorSlug) === null) {
       throw notFound();

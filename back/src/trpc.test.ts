@@ -5,7 +5,8 @@ vi.mock('./utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn() }),
 }));
 
-const { publicProcedure, resolveRequestAuth, router, sessionExpirySignal, setAdminBearer } = await import('./trpc');
+const { createContext, publicProcedure, resolveRequestAuth, router, sessionExpirySignal, setAdminBearer } = await import('./trpc');
+const { createLogger } = await import('./utils/logger');
 const { schema } = await import('@app/module');
 const { installQueryDependencyIndex, QueryDependencyIndex } = await import('./features/events/query-dependency-index');
 
@@ -38,6 +39,7 @@ describe('the admin token bearer', () => {
 
   afterEach(() => {
     setAdminBearer(null);
+    vi.restoreAllMocks();
   });
 
   it('authenticates APP__ADMIN__TOKEN as the account it acts as, without reading the database', async () => {
@@ -46,6 +48,20 @@ describe('the admin token bearer', () => {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the admin path reads no database and no reply
     await resolveRequestAuth({} as never)(req as never, {} as never);
     expect(req.authServiceAccount).toEqual({ id: 'sa-admin', tenantId: 'tenant-1' });
+  });
+
+  it('logs a slow session lookup, naming the procedures of the request that waited on it', async () => {
+    setAdminBearer(BEARER);
+    vi.spyOn(process.hrtime, 'bigint').mockReturnValueOnce(0n).mockReturnValueOnce(600_000_000n);
+    const info = { calls: [{ path: 'notifications.getUnreadCount' }, { path: 'dashboard.getScenarioSummaries' }] };
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the admin path reads no database and no reply, and the context reads only the paths of `info`
+    const context = await createContext({} as never)({ req: request(`Bearer ${ADMIN_TOKEN}`), res: {}, info } as never);
+
+    expect(context.serviceAccount).toEqual({ id: 'sa-admin', tenantId: 'tenant-1' });
+    expect(createLogger().logTrace).toHaveBeenCalledWith('Slow tRPC context', expect.objectContaining({
+      procedures: ['notifications.getUnreadCount', 'dashboard.getScenarioSummaries'],
+      durationMs: 600,
+    }));
   });
 
   it('is off until the account is provisioned', async () => {

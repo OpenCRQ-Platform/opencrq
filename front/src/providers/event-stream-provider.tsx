@@ -1,10 +1,10 @@
 import type { FunctionComponent, ReactNode } from 'react';
-import { useToast } from '@filigran/ui';
 import { msg } from '@lingui/core/macro';
 import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useSubscription } from '@trpc/tanstack-react-query';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useToast } from '../components/legacy-ui';
 import { i18n, useTRPC } from '../lib';
 import { useAuth } from './auth-context';
 import { createDoorbellGate, planDoorbellInvalidations } from './event-stream-utils';

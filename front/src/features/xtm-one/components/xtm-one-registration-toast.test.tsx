@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
-import { toast, Toaster } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createElement, Fragment } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { XtmOneRegistration } from '../hooks/use-xtm-one-settings';
+import { toast, Toaster } from '../../../components/legacy-ui';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { XtmOneRegistrationToast } from './xtm-one-registration-toast';
 
@@ -41,10 +41,10 @@ interface EditionState {
 
 const COMMUNITY: EditionState = { edition: 'ce', licenseSource: null, endsAt: null };
 
-const renderToast = (registration: XtmOneRegistration, flags: Array<string> = [], editionState: EditionState = COMMUNITY) => {
+const renderToast = (registration: XtmOneRegistration, editionState: EditionState = COMMUNITY) => {
   const settings = { configured: true, url: 'https://xtm.example.test', registration };
   const answers = {
-    authStatus: { edition: editionState.edition, featureFlags: flags },
+    authStatus: { edition: editionState.edition, featureFlags: [] },
     'edition.getStatus': { ...editionState, licenseExpiresAt: null },
     'xtmOne.getSettings': () => ({ ...settings }),
   };
@@ -79,12 +79,12 @@ describe('XtmOneRegistrationToast', () => {
   });
 
   it('tells a platform entitled by XTM One that Enterprise Edition is no longer extended, and until when', async () => {
-    renderToast('unreachable', [], { edition: 'ee', licenseSource: 'remote', endsAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString() });
+    renderToast('unreachable', { edition: 'ee', licenseSource: 'remote', endsAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString() });
     await screen.findByText(/^XTM One cannot be reached\. Ask Ariane is unavailable and Enterprise Edition is no longer extended: it ends on .*, or at the next restart\.$/);
   });
 
   it('tells a platform entitled by an installed license that only Ask Ariane is unavailable', async () => {
-    renderToast('refused', [], { edition: 'ee', licenseSource: 'local', endsAt: new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString() });
+    renderToast('refused', { edition: 'ee', licenseSource: 'local', endsAt: new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString() });
     await screen.findByText('This platform\'s registration with XTM One is refused. Ask Ariane is unavailable.');
     expect(screen.queryByText(/ends on/)).toBeNull();
   });
@@ -146,21 +146,15 @@ describe('XtmOneRegistrationToast', () => {
     expect(await screen.findByText(/XTM One cannot be reached/)).toBeDefined();
   });
 
-  it('offers no details link without the enterprise-edition-status flag', async () => {
+  it('offers no details link on the page it would open', async () => {
+    pathname = '/tenant-1/settings/parameters';
     renderToast('unreachable');
     await screen.findByText(/XTM One cannot be reached/);
     expect(screen.queryByRole('button', { name: 'Go to details' })).toBeNull();
   });
 
-  it('offers no details link on the page it would open', async () => {
-    pathname = '/tenant-1/settings/parameters';
-    renderToast('unreachable', ['enterprise-edition-status']);
-    await screen.findByText(/XTM One cannot be reached/);
-    expect(screen.queryByRole('button', { name: 'Go to details' })).toBeNull();
-  });
-
   it('drops the details link once the reader reaches that page, and brings it back when they leave', async () => {
-    const { rerender } = renderToast('unreachable', ['enterprise-edition-status']);
+    const { rerender } = renderToast('unreachable');
     await screen.findByRole('button', { name: 'Go to details' });
 
     pathname = '/tenant-1/settings/parameters';
@@ -173,7 +167,7 @@ describe('XtmOneRegistrationToast', () => {
   });
 
   it('navigates to the tenant\'s settings/parameters when the details link is pressed', async () => {
-    renderToast('unreachable', ['enterprise-edition-status']);
+    renderToast('unreachable');
     await screen.findByText(/XTM One cannot be reached/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to details' }));

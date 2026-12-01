@@ -68,7 +68,7 @@ export const FindingActivityChart: FunctionComponent<FindingActivityChartProps> 
     cells.push({ date, isFuture, fill: getCellFill(state), opacity: 1, tooltip });
   }
 
-  // Legacy `txt-*` typography: the chart is also rendered by two @filigran/ui surfaces, and the
+  // Legacy `txt-*` typography: the chart is also rendered by two surfaces on the legacy library, and the
   // migration moves a surface whole rather than one shared component ahead of its callers.
   const legend = (
     <div className="flex items-center gap-3">

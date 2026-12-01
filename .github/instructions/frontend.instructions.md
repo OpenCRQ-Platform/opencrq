@@ -8,7 +8,7 @@ description: 'Frontend architecture: React 19, Vite, TanStack Router, tRPC clien
 # Frontend Architecture (`front`)
 
 - **Framework**: React 19 + Vite + TanStack Router (file-based routing with auto code-splitting).
-- **UI**: `@filigran/ui` component library + Tailwind CSS 4 (`@import 'tailwindcss'` in `src/styles.css`). Layer semantics, `@theme` and `@reference` all differ from v3, so a v3 answer is a wrong answer here.
+- **UI**: `@filigran/design-system` (FDS) components, the legacy library vendored from `@filigran/ui` in `src/components/legacy-ui/` for the surfaces not moved to FDS yet (no new consumer: see the FDS migration conventions), and Tailwind CSS 4 (`@import 'tailwindcss'` in `src/styles.css`). Layer semantics, `@theme` and `@reference` all differ from v3, so a v3 answer is a wrong answer here.
 - **tRPC client**: `src/lib/trpc.ts` — creates the typed tRPC client and the `useTRPC()` hook components build their TanStack Query options from. Sends `x-tenant-id` header. Backend type imported from `@app/back/src/types/trpc-router`.
 - **Routing**: `src/routes/` — file-based. `_auth/` is the authenticated layout. `$tenantId/` is a dynamic segment for tenant-scoped pages. Route tree is auto-generated in `routeTree.gen.ts`.
 - **Features**: `src/features/<domain>/` — domain-specific components and hooks, organized by feature.
@@ -23,14 +23,15 @@ A module imports only from its own layer or a lower one, `import type` included.
 
 | Rank | Layer |
 |---|---|
-| 0 | `utils/` |
-| 1 | `lib/`, `stores/` |
-| 2 | `providers/` |
-| 3 | `hooks/` |
-| 4 | `components/ui/`, `components/shared/` |
-| 5 | `features/` |
-| 6 | `components/layout/` |
-| 7 | app: `routes/`, `router.ts`, `router-context.ts`, `routeTree.gen.ts`, `app.tsx`, `main.tsx` |
+| 0 | `components/legacy-ui/` (vendored, imports nothing else) |
+| 1 | `utils/` |
+| 2 | `lib/`, `stores/` |
+| 3 | `providers/` |
+| 4 | `hooks/` |
+| 5 | `components/ui/`, `components/shared/` |
+| 6 | `features/` |
+| 7 | `components/layout/` |
+| 8 | app: `routes/`, `router.ts`, `router-context.ts`, `routeTree.gen.ts`, `app.tsx`, `main.tsx` |
 
 Same-layer imports are allowed (`features/a` to `features/b`, `ui` and `shared` both ways). Two
 features that import each other must not both go through each other's barrel, since the two barrels
@@ -103,7 +104,7 @@ Reusable UI building blocks composed with hooks. Must be generic (no domain impo
 | `UnsavedChangesDialog` | The "discard or stay" question on leaving a modified form: `open`, `onStay` (every way out but Discard) and `onDiscard` | `FormDrawer`, a router blocker (`useSaveOnNext` hands its props) |
 | `CreateNameForm` | Simple "create with name" form, used inside `FormDrawer` for entities needing only a name on creation | `FormDrawer` (must be rendered inside) |
 | `ColumnSelector` | Column visibility/ordering panel | `useTableColumnOrdering` hook |
-| `RouteTabs` | Tabs navigation for content pages with sub-routes (uses TanStack Router `linkOptions` + `@filigran/ui` `Tabs`) | Any page with a title and tab-based sub-navigation |
+| `RouteTabs` | Tabs navigation for content pages with sub-routes (uses TanStack Router `linkOptions` + FDS `Tabs`) | Any page with a title and tab-based sub-navigation |
 | `DetailPageLayout` | Top-level wrapper for any content page with a title and optional action bar | Detail pages, settings pages, configuration pages |
 | `SectionCard` | Titled card section: a muted label above the card by default, `titleVariant="heading"` for a section title above it, `"inside"` for a section title within it (FDS `Text` `title-md`) | Inside `DetailPageLayout` children |
 | `CardField` | Base labeled field primitive (muted title + arbitrary children) | Inside `SectionCard` — for custom content (badges, lists, chips) |
@@ -139,10 +140,10 @@ DetailPageLayout          ← page wrapper (title + action buttons)
 - Use `InfoField` for simple string values — it handles `null | undefined` by displaying `'-'`.
 - Use `DescriptionField` for long text that may overflow — it wraps content in `ExpandableText`.
 - Use `CardField` only when the value requires custom rendering (badges, links, formatted numbers) — pass children directly.
-- Never use raw `Card`/`CardContent` from `@filigran/ui` for entity detail sections — always use `SectionCard`.
+- Never use a raw `Card` for entity detail sections — always use `SectionCard`.
 - A settings page made of independent cards in a grid (Settings > Parameters) uses `SettingsCard` and `SettingsField` instead, so the fields of one grid row line up across its cards.
 - Use `grid grid-cols-2 gap-6` on a wrapper `div` for multi-column section layouts.
-- A detail route with child routes (tabs) whose loader throws `notFound()` declares a `notFoundComponent` rendering `EntityUnavailable` (`components/layout`): a title, one sentence, and a link to the entity's list built with `linkOptions`. Without it, the route still renders its layout with no loader data, and the page crashes. The threat route is the exception: it renders its own hidden state (see *Screens that read threats*).
+- A detail route whose loader throws `notFound()` declares a `notFoundComponent` rendering `EntityUnavailable` (`components/layout`): a title, one sentence, and a link to the entity's list built with `linkOptions`. Without it, the page falls back to the full-screen "Page not found", without the sidebar or the header, or crashes, as some routes with tabs did. `entity-unavailable-coverage.test.ts` fails on a route file that calls `notFound()` without it. A component re-reading the entity throws `notFound()` too when it disappears, rather than rendering `null`. The threat route is the exception: it renders its own hidden state (see *Screens that read threats*).
 
 **Example:**
 ```tsx
@@ -168,7 +169,7 @@ DetailPageLayout          ← page wrapper (title + action buttons)
 
 ### Data page components (`src/components/ui/`)
 
-Standardized layout components for list/grid pages. **All data tables must use these** — never use raw `DataTable` from `@filigran/ui` directly in feature code.
+Standardized layout components for list/grid pages. **All data tables must use these** — never use the raw legacy `DataTable` directly in feature code.
 
 | Component | Purpose | When to use |
 |---|---|---|
@@ -286,7 +287,9 @@ token XTM One signed for the reader as nobody (`AUTH_REQUIRED`) is `no_account`:
 missing account from another way of not recognising the token, and the former is far likelier. In a
 tenant that shows every member what the connector reads, an unresolved scope is the connector's own
 read failing, whatever the cause: the category is `connector_unavailable`, which words no cause in
-the member and asks an administrator, never a member's `not_linked` or `no_account`. The rows hanging off a threat follow it, so the
+the member and asks an administrator, never a member's `not_linked` or `no_account`. A tenant with
+no OpenCTI connection left reads its mirrored threats as an unresolved scope, and its category is
+`no_connection`, which asks an administrator to connect OpenCTI again. The rows hanging off a threat follow it, so the
 detail of a threat the member can read (hero, outcomes, CVE tab, techniques, relevance proof) is
 complete and carries no message, and a link to a threat they may not read opens a page saying it is
 hidden (`threats.isHidden`, the route's `notFoundComponent`), never "not found", unless that lookup fails. The page words why by `xtm.readerAccess`'s

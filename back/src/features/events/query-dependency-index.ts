@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { StatementTables } from '@app/module';
 import { collectPlanTables, NON_PLANNABLE, TABLES_WITHOUT_DATA_CHANGED_TRIGGER } from '@app/module';
 import type { Logger } from 'drizzle-orm';
+import { currentDbCallProfile, outsideDbCallProfile, startPlanWait } from '../../utils/db-call-profile';
 import { EVERY_TABLE } from './data-changed-hub';
 
 interface ObservedCall {
@@ -129,7 +130,10 @@ export class QueryDependencyIndex implements Logger {
     try {
       result = await currentCall.run(call, invoke);
     } finally {
+      const profile = currentDbCallProfile();
+      const endPlanWait = profile && call.pending.length > 0 ? startPlanWait(profile) : undefined;
       await Promise.all(call.pending);
+      endPlanWait?.();
     }
     if (result.ok) {
       this.served.add(procedure);
@@ -244,7 +248,9 @@ export class QueryDependencyIndex implements Logger {
 
   private async explainShape(query: string): Promise<Shape> {
     try {
-      const plan = await this.options.explain(`EXPLAIN (GENERIC_PLAN, FORMAT JSON) ${query}`);
+      // Out of the issuing call's profile: every call of the shape waits on this plan, the first and
+      // any concurrent one alike, and that wait is what each profile records.
+      const plan = await outsideDbCallProfile(() => this.options.explain(`EXPLAIN (GENERIC_PLAN, FORMAT JSON) ${query}`));
       const tables: StatementTables = { reads: new Set(), writes: new Set() };
       collectPlanTables(plan, tables);
       this.explainsOk += 1;

@@ -1,10 +1,11 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { DescriptionField, DetailPageLayout, SectionCard } from '../../../../../../../components/shared';
 import { trpcClient, useTRPC } from '../../../../../../../lib';
 import { businessResourceName, businessResourcePickerLine } from '../../../../../../../features/business-value-categories';
+import { EntityUnavailable } from '../../../../../../../components/layout';
 
 const BusinessValueCategoryDetail = () => {
   const trpc = useTRPC();
@@ -16,7 +17,7 @@ const BusinessValueCategoryDetail = () => {
   ));
 
   if (!businessValueCategory) {
-    return null;
+    throw notFound();
   }
 
   return (
@@ -32,6 +33,15 @@ const BusinessValueCategoryDetail = () => {
   );
 };
 
+const BusinessValueCategoryNotFound = () => (
+  <EntityUnavailable
+    title={t`Business resource unavailable`}
+    description={t`This business resource has been deleted or is no longer accessible.`}
+    listLabel={t`See all business resources`}
+    listLink={linkOptions({ from: '/$tenantId/{-$organizationId}/settings/taxonomies/business-value-categories/$businessValueCategoryId', to: '..' })}
+  />
+);
+
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/taxonomies/business-value-categories/$businessValueCategoryId')({
   loader: async ({ params }) => {
     const businessValueCategory = await trpcClient.businessValueCategories.getBusinessValueCategory.query({
@@ -43,4 +53,5 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     return { businessValueCategory, crumb: businessResourceName(businessValueCategory) };
   },
   component: BusinessValueCategoryDetail,
+  notFoundComponent: BusinessValueCategoryNotFound,
 });

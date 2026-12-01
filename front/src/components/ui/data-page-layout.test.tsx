@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../legacy-ui';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -385,6 +385,24 @@ describe('DataPageLayout row groups', () => {
   });
 });
 
+describe('DataPageLayout custom sort', () => {
+  const LENGTH_ROWS: Array<Row> = [{ id: '1', name: 'Zz' }, { id: '2', name: 'Aaaa' }, { id: '3', name: 'M' }];
+  const BY_LENGTH: Array<ColumnDefWithOptionsHeader<Row, unknown>> = [
+    { id: 'name', accessorKey: 'name', header: 'Name', sortFn: (rowA, rowB) => rowA.original.name.length - rowB.original.name.length },
+  ];
+  const bodyRows = (container: HTMLElement) => Array.from(container.querySelectorAll('tbody > tr')).map((row) => row.textContent);
+
+  it('should order the rows with the sort a column declares, not by their text, both ways', () => {
+    const { container } = render(<DataPageLayout data={LENGTH_ROWS} columns={BY_LENGTH} storageKey="data-page-layout-custom-sort" />);
+
+    fireEvent.click(screen.getByText('Name'));
+    expect(bodyRows(container)).toEqual(['M', 'Zz', 'Aaaa']);
+
+    fireEvent.click(screen.getByText('Name'));
+    expect(bodyRows(container)).toEqual(['Aaaa', 'Zz', 'M']);
+  });
+});
+
 describe('DataPageLayout pagination', () => {
   const manyRows: Array<Row> = Array.from({ length: 60 }, (_, index) => ({ id: String(index), name: `Scope ${index}` }));
   const pager = () => screen.queryByRole('button', { name: 'Go to previous page' });
@@ -688,5 +706,25 @@ describe('DataPageLayout search and filters', () => {
 
     expect(screen.getByText('No rules yet.')).toBeTruthy();
     expect(screen.queryByTestId('data-page-no-results')).toBeNull();
+  });
+});
+
+describe('DataPageLayout row selection', () => {
+  it('should keep the selection column first, whatever the order of the other columns', () => {
+    render(
+      <DataPageLayout
+        data={ROWS}
+        total={ROWS.length}
+        pageIndex={0}
+        isFetching={false}
+        columns={[...COLUMNS, { id: 'id', accessorKey: 'id', header: 'Identifier' }]}
+        storageKey="data-page-layout-selection-test"
+        onDeleteItems={vi.fn()}
+      />,
+    );
+
+    const [first, ...others] = screen.getAllByRole('columnheader');
+    expect(first?.querySelector('[role="checkbox"], input[type="checkbox"]')).not.toBeNull();
+    expect(others.some((header) => header.querySelector('[role="checkbox"], input[type="checkbox"]') !== null)).toBe(false);
   });
 });

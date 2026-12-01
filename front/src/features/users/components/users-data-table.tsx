@@ -1,5 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { useNavigate } from '@tanstack/react-router';
 import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';

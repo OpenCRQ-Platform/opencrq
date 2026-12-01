@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import { Globe, Layers } from 'lucide-react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,6 +6,7 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';

@@ -1,5 +1,4 @@
 import { Button, Paper, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import type { ChangeCategoryKey, ChangeTab } from '@app/module/client';
 import { CHANGE_TABS } from '@app/module/client';
 import { i18n } from '@lingui/core';
@@ -11,6 +10,7 @@ import { ArrowRight, ChevronLeft, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { ChangePeriod, ChangesRun, CurveRange } from './run-changes-utils';
+import { Skeleton } from '../../../../components/legacy-ui';
 import { DetailPageLayout, directionBetween, TooltipHintProvider } from '../../../../components/shared';
 import { useDelayedFlag, useReaderTimeZone } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';

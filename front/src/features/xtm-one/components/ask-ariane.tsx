@@ -26,13 +26,13 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@filigran/design-system';
-import { LogoXtmOneIcon } from '@filigran/icon';
 import { t } from '@lingui/core/macro';
 import { useLocation } from '@tanstack/react-router';
 import { ExternalLink } from 'lucide-react';
 import type { CSSProperties, FunctionComponent, Ref } from 'react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { LogoXtmOneIcon } from '../../../components/legacy-ui';
 import { FDS_HEADER_HEIGHT } from '../../../components/ui/fds-header-height';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTheme } from '../../../providers';

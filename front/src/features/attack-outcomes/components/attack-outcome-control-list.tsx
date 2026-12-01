@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';import { Skeleton } from '@filigran/ui';import type { FunctionComponent } from 'react';
-import { ControlIdPill, MetricInfo, SectionCard } from '../../../components/shared';
+import { Link } from '@tanstack/react-router';import type { FunctionComponent } from 'react';
+import { Skeleton } from '../../../components/legacy-ui';import { ControlIdPill, MetricInfo, SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 
 interface AttackOutcomeControlListProps {

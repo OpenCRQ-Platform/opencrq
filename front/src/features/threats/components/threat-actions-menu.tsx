@@ -1,10 +1,10 @@
-import { useToast } from '@filigran/ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { EllipsisVertical, Trash2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { useToast } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dialog';

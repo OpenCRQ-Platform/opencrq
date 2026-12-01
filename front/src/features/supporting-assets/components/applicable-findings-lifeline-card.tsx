@@ -1,4 +1,3 @@
-import { Skeleton } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -6,6 +5,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { PeriodWindowId } from '../../../components/shared';
 import type { CountMark, DailyCount } from '../applicable-findings-lifeline-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { formatSignedPoints, LIFELINE_TONE_CLASS, LifelinePlot, PeriodSelect, SectionCard } from '../../../components/shared';
 import { useReaderTimeZone } from '../../../hooks';
 import { useTRPC } from '../../../lib';

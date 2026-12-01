@@ -16,7 +16,7 @@ afterEach(() => {
 
 /** Renders the gated content against a bootstrap payload carrying `featureFlags`, or one that never arrives. */
 const renderGated = async (featureFlags: Array<string> | undefined) => {
-  const { queryClient } = renderWithTrpc(<FeatureFlagged flag="enterprise-edition-status">gated content</FeatureFlagged>, {
+  const { queryClient } = renderWithTrpc(<FeatureFlagged flag="technique-coverage-changes">gated content</FeatureFlagged>, {
     answers: { authStatus: featureFlags === undefined ? NEVER : { initialized: true, featureFlags } },
   });
   if (featureFlags !== undefined) {
@@ -38,7 +38,7 @@ describe('FeatureFlagged', () => {
   });
 
   it('should render the children when the flag is on', async () => {
-    await renderGated(['enterprise-edition-status']);
+    await renderGated(['technique-coverage-changes']);
 
     expect(await screen.findByText('gated content')).toBeTruthy();
   });

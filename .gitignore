@@ -47,7 +47,3 @@ infra/local/compose.local.yml
 ### Python ###
 __pycache__/
 *.pyc
-
-### filigran-ui local link state ###
-.filigran-ui-link-state.json
-

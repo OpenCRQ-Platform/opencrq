@@ -1,12 +1,11 @@
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
-import { Form } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Pencil, Sparkles } from 'lucide-react';
 import type { Control } from 'react-hook-form';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useDebouncedCallback } from 'use-debounce';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -177,7 +176,7 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
           <ReadOnlyTefField label={t`Max (events/year)`} value={formatEventsPerYear(autoEstimate?.max)} />
         </div>
       ) : (
-        <Form {...form}>
+        <FormProvider {...form}>
           <form>
             <div className="grid grid-cols-3 gap-4">
               <TefNumberField
@@ -203,7 +202,7 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
               />
             </div>
           </form>
-        </Form>
+        </FormProvider>
       )}
       {tefMode !== undefined && (
         <ScenarioCatalogLine

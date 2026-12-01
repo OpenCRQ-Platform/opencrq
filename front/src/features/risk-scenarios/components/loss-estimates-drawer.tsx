@@ -8,7 +8,6 @@ import {
   IconButton,
   Input,
 } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +18,7 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import type { Control } from 'react-hook-form';
 import type { AutomaticEstimate, DraftEstimateRow, EstimateSource, LossEstimateRow, RecommendationCell } from '../scenario-loss-utils';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import { useToast } from '../../../components/legacy-ui';
 import {
   ComboboxPanel,
   DrawerFormActions,

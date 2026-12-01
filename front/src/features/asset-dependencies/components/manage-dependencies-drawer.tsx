@@ -1,5 +1,4 @@
 import { Spinner, Tabs, TabsContent, TabsList, TabsTrigger, Text } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -11,6 +10,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { DependencyWrite, LinkDelta, PendingCounts, SaveOperation, StoredLink } from '../manage-dependencies-utils';
 import type { PrimaryCandidateRow } from './primary-asset-candidates';
 import type { SupportingCandidateRow } from './supporting-asset-candidates';
+import { useToast } from '../../../components/legacy-ui';
 import { formatList } from '../../../utils';
 import {
   DrawerFormActions,

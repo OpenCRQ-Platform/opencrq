@@ -1,5 +1,4 @@
 import { inputVariants } from '@filigran/design-system';
-import { Popover, PopoverContent, PopoverTrigger } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,10 +6,11 @@ import { CalendarIcon } from 'lucide-react';
 import type { FunctionComponent, Ref } from 'react';
 import { useId, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
+import { Popover, PopoverContent, PopoverTrigger } from '../legacy-ui';
 import { cn, firstDayOfWeek, formatDate, parseCalendarDate, toCalendarDate } from '../../utils';
 
 /**
- * Drawn here rather than taken from `@filigran/ui`, whose `Calendar` still names the react-day-picker
+ * Drawn here rather than taken from the legacy library's `Calendar`, which still names the react-day-picker
  * v8 parts (`head_row`, `cell`, `day_selected`) the installed version no longer renders, leaving the
  * weekday row unstyled. Back to its `Calendar` once it targets the current part names.
  */

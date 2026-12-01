@@ -1,4 +1,3 @@
-import { ToastAction, useToast } from '@filigran/ui';
 import { i18n } from '@lingui/core';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
@@ -9,10 +8,10 @@ import { useEffect, useRef } from 'react';
 import type { XtmOneRegistration, XtmOneRegistrationFailure } from '../hooks/use-xtm-one-settings';
 // Direct module imports: the edition barrel reaches the edition cards, which read the XTM One
 // settings, and the cycle would break at boot.
+import { ToastAction, useToast } from '../../../components/legacy-ui';
 import { useEditionStatus } from '../../edition/hooks/use-edition-status';
 import { useEnterpriseEdition } from '../../edition/hooks/use-enterprise-edition';
 import { xtmOneOutageConsequence, xtmOneOutageEdition } from '../../edition/xtm-one-outage-consequence';
-import { useFeatureFlag } from '../../feature-flags';
 import { useXtmOneSettings } from '../hooks/use-xtm-one-settings';
 
 const CAUSE_MESSAGE: Record<XtmOneRegistrationFailure, MessageDescriptor> = {
@@ -47,7 +46,7 @@ const detailsLink = (navigate: ReturnType<typeof useNavigate>, tenantId: string,
  * matching that hook's own silence on a failed request, and while the edition has not settled: what
  * the outage takes away depends on it (see `xtmOneOutageConsequence`).
  *
- * `@filigran/ui` keeps one toast at a time, so the next one evicts this notice. It comes back at the
+ * The legacy toaster keeps one toast at a time, so the next one evicts this notice. It comes back at the
  * next poll that still reports the outage, not at once, which would evict that other toast in turn.
  */
 export const XtmOneRegistrationToast: FunctionComponent = () => {
@@ -55,10 +54,9 @@ export const XtmOneRegistrationToast: FunctionComponent = () => {
   const { toast, toasts } = useToast();
   const navigate = useNavigate();
   const { tenantId, organizationId } = useParams({ strict: false });
-  const detailsFlagOn = useFeatureFlag('enterprise-edition-status');
   const { pathname } = useLocation();
   // A link to the page the reader is on leads nowhere.
-  const linkTenantId = detailsFlagOn && !pathname.includes('/settings/parameters') ? tenantId : undefined;
+  const linkTenantId = !pathname.includes('/settings/parameters') ? tenantId : undefined;
 
   const isEnterpriseEdition = useEnterpriseEdition();
   const { data: editionStatus, isPending: editionPending } = useEditionStatus();

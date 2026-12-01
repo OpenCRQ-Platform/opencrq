@@ -1,11 +1,11 @@
 import { Chip } from '@filigran/design-system';
-import { DataTable } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
+import { DataTable } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ScenarioAleChangeCell, ScenarioBand } from '../../risk-scenarios/components/list';

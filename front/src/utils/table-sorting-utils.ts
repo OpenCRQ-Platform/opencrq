@@ -1,7 +1,8 @@
 import { compareText } from '@app/utils/text-fold';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
-import type { Row } from '@tanstack/react-table';
-import { sortingFns } from '@tanstack/react-table';
+import type { ColumnDefWithOptionsHeader } from '../components/legacy-ui';
+import type { RowData } from '@tanstack/react-table';
+import { sortFns } from '@tanstack/react-table';
+import type { LegacyRow as Row } from '@tanstack/react-table/legacy';
 
 const isDate = (value: unknown): value is Date => Object.prototype.toString.call(value) === '[object Date]';
 
@@ -10,7 +11,7 @@ const isDate = (value: unknown): value is Date => Object.prototype.toString.call
  * through `compareText`, and a null facing a string reads as `''` so the answer is the same in both
  * directions; every other value keeps what `auto` picks for it (`datetime` for dates, `basic` otherwise).
  */
-export const textAwareSortingFn = <T>(rowA: Row<T>, rowB: Row<T>, columnId: string): number => {
+export const textAwareSortingFn = <T extends RowData>(rowA: Row<T>, rowB: Row<T>, columnId: string): number => {
   const first: unknown = rowA.getValue(columnId);
   const second: unknown = rowB.getValue(columnId);
   if (typeof first === 'string' && typeof second === 'string') {
@@ -23,21 +24,21 @@ export const textAwareSortingFn = <T>(rowA: Row<T>, rowB: Row<T>, columnId: stri
     return compareText('', second);
   }
   if (isDate(first) && isDate(second)) {
-    return sortingFns.datetime(rowA, rowB, columnId);
+    return sortFns.datetime(rowA, rowB, columnId);
   }
-  return sortingFns.basic(rowA, rowB, columnId);
+  return sortFns.basic(rowA, rowB, columnId);
 };
 
-/** Gives `textAwareSortingFn` to every leaf column whose `sortingFn` is unset or `'auto'`, groups included. */
-export const withTextAwareSorting = <T>(
-  columns: Array<ColumnDefWithOptionsHeader<T, unknown>>,
+/** Gives `textAwareSortingFn` to every leaf column whose `sortFn` is unset or `'auto'`, groups included. */
+export const withTextAwareSorting = <T extends RowData>(
+  columns: ReadonlyArray<ColumnDefWithOptionsHeader<T, unknown>>,
 ): Array<ColumnDefWithOptionsHeader<T, unknown>> =>
   columns.map((column) => {
     if ('columns' in column && column.columns !== undefined) {
       return { ...column, columns: withTextAwareSorting(column.columns) };
     }
-    if (column.sortingFn === undefined || column.sortingFn === 'auto') {
-      return { ...column, sortingFn: textAwareSortingFn };
+    if (column.sortFn === undefined || column.sortFn === 'auto') {
+      return { ...column, sortFn: textAwareSortingFn };
     }
     return column;
   });

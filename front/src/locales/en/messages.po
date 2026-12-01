@@ -1902,6 +1902,9 @@ msgstr "A platform administrator enables Drata for this tenant: set the variable
 msgid "A platform administrator enables Microsoft Defender for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables Microsoft Defender for this tenant: set the variables below in the platform's environment, then restart the platform."
 
+msgid "A platform administrator enables OpenAEV for this tenant: set the variables below in the platform's environment, then restart the platform."
+msgstr "A platform administrator enables OpenAEV for this tenant: set the variables below in the platform's environment, then restart the platform."
+
 msgid "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 msgstr "A platform administrator enables OpenCTI for this tenant: set the variables below in the platform's environment, then restart the platform."
 
@@ -2775,6 +2778,9 @@ msgstr "Assess yourself against NIST CSF 2.0"
 msgid "Assessed by OpenCRQ's internal model"
 msgstr "Assessed by OpenCRQ's internal model"
 
+msgid "Assesses the controls its simulations test."
+msgstr "Assesses the controls its simulations test."
+
 msgid "Assessment"
 msgstr "Assessment"
 
@@ -2801,6 +2807,9 @@ msgstr "Assessment renamed successfully."
 
 msgid "Assessment reopened successfully."
 msgstr "Assessment reopened successfully."
+
+msgid "Assessment unavailable"
+msgstr "Assessment unavailable"
 
 msgid "Assessment updated successfully."
 msgstr "Assessment updated successfully."
@@ -3361,6 +3370,9 @@ msgstr "Business exception"
 msgid "Business function"
 msgstr "Business function"
 
+msgid "Business resource unavailable"
+msgstr "Business resource unavailable"
+
 msgid "Business resources"
 msgstr "Business resources"
 
@@ -3886,6 +3898,9 @@ msgstr "Connector confirmed the state (not exposed)."
 
 msgid "Connector state reset."
 msgstr "Connector state reset."
+
+msgid "Connector unavailable"
+msgstr "Connector unavailable"
 
 msgid "Connects devices inside a network"
 msgstr "Connects devices inside a network"
@@ -4455,6 +4470,9 @@ msgstr "Daily value of outbound electronic payments"
 
 msgid "Dark"
 msgstr "Dark"
+
+msgid "Dashboard unavailable"
+msgstr "Dashboard unavailable"
 
 msgid "Dashboards"
 msgstr "Dashboards"
@@ -6774,6 +6792,9 @@ msgstr "Job kind"
 msgid "Job title"
 msgstr "Job title"
 
+msgid "Job unavailable"
+msgstr "Job unavailable"
+
 msgid "Jobs"
 msgstr "Jobs"
 
@@ -7146,6 +7167,9 @@ msgstr "Loss Driver Information"
 
 msgid "Loss driver split"
 msgstr "Loss driver split"
+
+msgid "Loss driver unavailable"
+msgstr "Loss driver unavailable"
 
 msgid "Loss drivers"
 msgstr "Loss drivers"
@@ -7582,6 +7606,9 @@ msgstr "Minimum"
 
 msgid "minutes"
 msgstr "minutes"
+
+msgid "Mitigation unavailable"
+msgstr "Mitigation unavailable"
 
 msgid "Mitigations"
 msgstr "Mitigations"
@@ -8945,6 +8972,9 @@ msgstr "of {total} findings"
 
 msgid "of which {buildSpent} build, {runSpent} run"
 msgstr "of which {buildSpent} build, {runSpent} run"
+
+msgid "Of which {techniques} technique findings, with no score."
+msgstr "Of which {techniques} technique findings, with no score."
 
 msgid "Of which {techniques} techniques, with no score and no history."
 msgstr "Of which {techniques} techniques, with no score and no history."
@@ -10850,6 +10880,9 @@ msgstr "Run queued for another attempt."
 msgid "Run results"
 msgstr "Run results"
 
+msgid "Run unavailable"
+msgstr "Run unavailable"
+
 msgid "Running"
 msgstr "Running"
 
@@ -11192,14 +11225,32 @@ msgstr "See all attack outcomes"
 msgid "See all budget reviews"
 msgstr "See all budget reviews"
 
+msgid "See all business resources"
+msgstr "See all business resources"
+
 msgid "See all controls"
 msgstr "See all controls"
+
+msgid "See all dashboards"
+msgstr "See all dashboards"
 
 msgid "See all findings"
 msgstr "See all findings"
 
 msgid "See all in Risk treatment"
 msgstr "See all in Risk treatment"
+
+msgid "See all integrations"
+msgstr "See all integrations"
+
+msgid "See all jobs"
+msgstr "See all jobs"
+
+msgid "See all loss drivers"
+msgstr "See all loss drivers"
+
+msgid "See all mitigations"
+msgstr "See all mitigations"
 
 msgid "See all primary assets"
 msgstr "See all primary assets"
@@ -11210,8 +11261,17 @@ msgstr "See all risk scenarios"
 msgid "See all risk scopes"
 msgstr "See all risk scopes"
 
+msgid "See all runs"
+msgstr "See all runs"
+
 msgid "See all scenarios"
 msgstr "See all scenarios"
+
+msgid "See all service accounts"
+msgstr "See all service accounts"
+
+msgid "See all tactics"
+msgstr "See all tactics"
 
 msgid "See all techniques"
 msgstr "See all techniques"
@@ -11224,6 +11284,9 @@ msgstr "See all treatment plans"
 
 msgid "See all unique findings"
 msgstr "See all unique findings"
+
+msgid "See all users"
+msgstr "See all users"
 
 msgid "See assessments"
 msgstr "See assessments"
@@ -11442,11 +11505,11 @@ msgstr "Service account groups"
 msgid "Service account name"
 msgstr "Service account name"
 
-msgid "Service account not found"
-msgstr "Service account not found"
-
 msgid "Service account roles"
 msgstr "Service account roles"
+
+msgid "Service account unavailable"
+msgstr "Service account unavailable"
 
 msgid "Service account updated successfully."
 msgstr "Service account updated successfully."
@@ -11741,6 +11804,9 @@ msgstr "Solid"
 
 msgid "Some of the XTM Platform could not be read"
 msgstr "Some of the XTM Platform could not be read"
+
+msgid "Some threats are hidden because OpenCTI is no longer connected."
+msgstr "Some threats are hidden because OpenCTI is no longer connected."
 
 msgid "Some threats are hidden because you have no OpenCTI account."
 msgstr "Some threats are hidden because you have no OpenCTI account."
@@ -12185,6 +12251,9 @@ msgstr "Tablet"
 
 msgid "Tablet running iOS or Android"
 msgstr "Tablet running iOS or Android"
+
+msgid "Tactic unavailable"
+msgstr "Tactic unavailable"
 
 msgid "Tactics"
 msgstr "Tactics"
@@ -13236,6 +13305,9 @@ msgstr "Thin client"
 msgid "This answer changed since you opened it. It now shows the saved version with your changes on top: review it and save again."
 msgstr "This answer changed since you opened it. It now shows the saved version with your changes on top: review it and save again."
 
+msgid "This assessment has been deleted or is no longer accessible."
+msgstr "This assessment has been deleted or is no longer accessible."
+
 msgid "This assessment is published: its answers can no longer change until it is reopened."
 msgstr "This assessment is published: its answers can no longer change until it is reopened."
 
@@ -13257,6 +13329,9 @@ msgstr "This axis is already at its ceiling, so there is nothing left to raise."
 msgid "This budget review has been deleted or is no longer accessible."
 msgstr "This budget review has been deleted or is no longer accessible."
 
+msgid "This business resource has been deleted or is no longer accessible."
+msgstr "This business resource has been deleted or is no longer accessible."
+
 msgid "This buys nothing until the control also declares a strength."
 msgstr "This buys nothing until the control also declares a strength."
 
@@ -13265,6 +13340,9 @@ msgstr "This buys nothing until the control also has a coverage."
 
 msgid "This concerns you"
 msgstr "This concerns you"
+
+msgid "This connector has been deleted or is no longer accessible."
+msgstr "This connector has been deleted or is no longer accessible."
 
 msgid "This connector has never run."
 msgstr "This connector has never run."
@@ -13292,6 +13370,9 @@ msgstr "This CVE changed since the CVE values were last computed: a new threat s
 
 msgid "This CVE is already attached to this asset"
 msgstr "This CVE is already attached to this asset"
+
+msgid "This dashboard has been deleted or is no longer accessible."
+msgstr "This dashboard has been deleted or is no longer accessible."
 
 msgid "This dependency was removed in the meantime."
 msgstr "This dependency was removed in the meantime."
@@ -13353,11 +13434,17 @@ msgstr "This instance cannot verify it as signed by Filigran. The backend log gi
 msgid "This is your gap, and the one you can close: a control from the catalogue exists for each of these pairs."
 msgstr "This is your gap, and the one you can close: a control from the catalogue exists for each of these pairs."
 
+msgid "This job has been deleted or is no longer accessible."
+msgstr "This job has been deleted or is no longer accessible."
+
 msgid "This job has never run."
 msgstr "This job has never run."
 
 msgid "This Live Stream no longer exists in OpenCTI"
 msgstr "This Live Stream no longer exists in OpenCTI"
+
+msgid "This loss driver has been deleted or is no longer accessible."
+msgstr "This loss driver has been deleted or is no longer accessible."
 
 msgid "This map cannot be displayed: its map data could not be loaded."
 msgstr "This map cannot be displayed: its map data could not be loaded."
@@ -13367,6 +13454,9 @@ msgstr "This map cannot be displayed: your browser does not support WebGL2 or ha
 
 msgid "This mitigation addresses no technique."
 msgstr "This mitigation addresses no technique."
+
+msgid "This mitigation has been deleted or is no longer accessible."
+msgstr "This mitigation has been deleted or is no longer accessible."
 
 msgid "This name is already taken"
 msgstr "This name is already taken"
@@ -13440,6 +13530,9 @@ msgstr "This risk scope is not part of {tenantName}. It may have been deleted, o
 msgid "This risk treatment plan has been deleted or is no longer accessible."
 msgstr "This risk treatment plan has been deleted or is no longer accessible."
 
+msgid "This run has been deleted or is no longer accessible."
+msgstr "This run has been deleted or is no longer accessible."
+
 msgid "This scenario has never been simulated."
 msgstr "This scenario has never been simulated."
 
@@ -13460,6 +13553,9 @@ msgstr "This score is computed from every object mirrored from OpenCTI, includin
 
 msgid "This search only finds outcomes this threat does not match."
 msgstr "This search only finds outcomes this threat does not match."
+
+msgid "This service account has been deleted or is no longer accessible."
+msgstr "This service account has been deleted or is no longer accessible."
 
 msgid "This stream cannot supply the connector"
 msgstr "This stream cannot supply the connector"
@@ -13491,6 +13587,9 @@ msgstr "This stream replays no history"
 msgid "This stream's state could not be read."
 msgstr "This stream's state could not be read."
 
+msgid "This tactic has been deleted or is no longer accessible."
+msgstr "This tactic has been deleted or is no longer accessible."
+
 msgid "This technique belongs to no tactic."
 msgstr "This technique belongs to no tactic."
 
@@ -13515,6 +13614,9 @@ msgstr "This tenant has no threat from another source."
 msgid "This tenant isn't available."
 msgstr "This tenant isn't available."
 
+msgid "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
+msgstr "This tenant still holds threats its OpenCTI connection brought in, but with no OpenCTI left to ask what you are allowed to see, OpenCRQ shows them only when they carry no marking and no sharing restriction. Ask an administrator to connect OpenCTI again."
+
 msgid "this threat"
 msgstr "this threat"
 
@@ -13535,6 +13637,9 @@ msgstr "This threat no longer exists, or you cannot see it."
 
 msgid "This threat was not deleted: it is no longer an import, or it was already removed."
 msgstr "This threat was not deleted: it is no longer an import, or it was already removed."
+
+msgid "This user has been deleted or is no longer accessible."
+msgstr "This user has been deleted or is no longer accessible."
 
 msgid "This vector"
 msgstr "This vector"
@@ -14131,9 +14236,6 @@ msgstr "User groups updated successfully."
 msgid "User interaction"
 msgstr "User interaction"
 
-msgid "User not found"
-msgstr "User not found"
-
 msgid "User platform groups updated successfully."
 msgstr "User platform groups updated successfully."
 
@@ -14142,6 +14244,9 @@ msgstr "User principal name"
 
 msgid "User removed from tenant."
 msgstr "User removed from tenant."
+
+msgid "User unavailable"
+msgstr "User unavailable"
 
 msgid "User, service account, group or role"
 msgstr "User, service account, group or role"

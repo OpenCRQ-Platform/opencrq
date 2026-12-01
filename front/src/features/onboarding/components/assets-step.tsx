@@ -22,7 +22,7 @@ const AssetsForm: FunctionComponent<{ organizationId: string }> = ({ organizatio
       <SourcesSection
         title={t`Asset sources`}
         total={total === undefined ? undefined : assetsTotalLabel(total)}
-        columns={3}
+        columns={2}
         seeAll={<SeeAllLink to="/$tenantId/{-$organizationId}/assets" label={t`See all assets`} />}
       >
         <AssetSourceTiles tenantId={tenantId} organizationId={organizationId} />

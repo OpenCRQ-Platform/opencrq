@@ -229,6 +229,28 @@ The per-procedure breakdown lives on `opencrq.trpc.server.calls` alone: the dura
 
 A call at or above 500ms is also written to the log as `Slow tRPC call`, carrying its procedure, duration and item count: the histogram says calls got slower in aggregate, that line says which call did and how much data it was carrying.
 
+The line also says where the call spent its time, under `data.db`:
+
+| Field | Meaning |
+| --- | --- |
+| `statements` | Statements the call ran. |
+| `statementMs` | Sum of their durations, each timed from the moment the call issued it to its result: a statement issued while a sibling still runs on the same connection queues behind it first, and that queuing is in its time. The sum exceeds `durationMs` when the call runs statements concurrently. |
+| `poolWaitMs` | Sum of the time the call waited for a pool connection, opening one included when the pool had to. Concurrent waits add up too. |
+| `planWaitMs` | Time the response waited, once the procedure had finished, for the plans the data-change index learns a statement shape's reads from (the `EXPLAIN (GENERIC_PLAN, …)` described above, capped at 250 ms per call). The EXPLAIN itself is not among the call's statements. Every call that issues a shape whose plan is still pending waits on it, the one that started it and any concurrent one alike: a burst of these follows a deploy or a restart, when clients refetch the same shapes, and a refused plan, or one past the index's 5,000-shape cache, is asked for again by a later call. |
+| `wallMs` | Wall-clock time during which at least one of the call's statements, connection waits or plan waits was in flight. Unlike the sums above it never exceeds `durationMs`. |
+| `unfinished` | Statements and waits still running when the line was written, as when a procedure throws while sibling statements run. They are already in the figures above with their time so far, and in `slowest` when they rank. |
+| `slowest` | The three slowest statements, slowest first, each as `{ sql, ms }`. `sql` is the statement as Drizzle generated it, whitespace collapsed and cut to 2,500 characters, enough to reach the table a secured read names after spelling its column list twice: bound values are placeholders (`$1`), never their content. |
+
+Read together they tell the causes apart:
+
+- `durationMs` well above `wallMs`: time spent outside the database, in the process or on an outbound HTTP call.
+- One statement taking most of `wallMs`, with no concurrent sibling on its connection: the database is slow on that statement.
+- Many statements: the procedure makes too many round trips.
+- A large `poolWaitMs`: the call queued behind others for a connection.
+- A large `planWaitMs`: the call waited on the data-change index's first plan of a shape.
+
+The session lookup that authenticates a request runs before any of its procedures starts, once per HTTP request, so neither `durationMs` nor `data.db` holds it. When it takes 500 ms or more it is written as `Slow tRPC context`, carrying `procedures` (every procedure of the request's batch, which all waited on it), `durationMs` and its own `db`, with the fields above.
+
 ## Scrape recipe
 
 One target per container, structurally identical to an OpenCTI scrape block — only the job name differs. The port does not: `14269` is OpenCTI's own default for the same endpoint, and OpenCRQ adopted it deliberately so the two blocks stay interchangeable. The process breakdown arrives as the `process_name` label on every series, not as separate targets: an operator never needs to know how many processes a deployment's profile runs.

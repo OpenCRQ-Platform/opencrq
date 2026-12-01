@@ -10,7 +10,6 @@ import {
   Switch,
 } from '@filigran/design-system';
 import { OPENCTI_THREAT_VISIBILITIES } from '@app/module/client';
-import { useToast } from '@filigran/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -19,6 +18,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { OpenctiStream } from '../opencti-stream-filter-utils';
+import { useToast } from '../../../components/legacy-ui';
 import { ComboboxPanel } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { filterOptionsByLabel } from '../../../utils';

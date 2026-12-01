@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { notFound } from '@tanstack/react-router';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
@@ -54,7 +55,7 @@ export const LossDriverDetail: FunctionComponent<LossDriverDetailProps> = ({ ini
   ));
 
   if (!lossDriver) {
-    return null;
+    throw notFound();
   }
 
   return (

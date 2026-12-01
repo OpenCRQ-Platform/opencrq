@@ -1,6 +1,5 @@
 import { Card, CardHeader, CardTitle, Chip, Paper, Text } from '@filigran/design-system';
-import { DataTable, Skeleton } from '@filigran/ui';
-import type { ColumnDefWithOptionsHeader } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -11,6 +10,7 @@ import { ShieldAlert } from 'lucide-react';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useId } from 'react';
 import type { ScenarioTrendReading } from '../risk-treatment-utils';
+import { DataTable, Skeleton } from '../../../components/legacy-ui';
 import { ControlIdPill, Lifeline, MetricInfo } from '../../../components/shared';
 import { tileTonePaint } from '../../../components/shared/tile-tone';
 import { useSeenOnce } from '../../../hooks';

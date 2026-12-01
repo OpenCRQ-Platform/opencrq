@@ -11,11 +11,12 @@ export const READER_ACCESS_ISSUES = ['not_linked', 'no_account', 'unavailable'] 
 export type ReaderAccessIssue = typeof READER_ACCESS_ISSUES[number];
 
 /**
- * What the threats screens may say: a member's own category, or `connector_unavailable` in a tenant
+ * What the threats screens may say: a member's own category, `connector_unavailable` in a tenant
  * that shows every member what the connector reads, where nothing about the member can be wrong and
- * the connector's own read of OpenCTI failed.
+ * the connector's own read of OpenCTI failed, or `no_connection` in a tenant that still holds the
+ * threats an OpenCTI connection mirrored, with no OpenCTI left to ask.
  */
-export const THREAT_ACCESS_ISSUES = [...READER_ACCESS_ISSUES, 'connector_unavailable'] as const;
+export const THREAT_ACCESS_ISSUES = [...READER_ACCESS_ISSUES, 'connector_unavailable', 'no_connection'] as const;
 export type ThreatAccessIssue = typeof THREAT_ACCESS_ISSUES[number];
 
 /** The category of a failed attempt to obtain the member's token for a sibling product. */

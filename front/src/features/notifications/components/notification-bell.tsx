@@ -1,11 +1,11 @@
 import { Button, IconButton } from '@filigran/design-system';
-import { Popover, PopoverContent, PopoverTrigger } from '@filigran/ui';
 import { Link } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../components/legacy-ui';
 import { NotificationsOutlinedIcon } from '../../../components/shared/top-bar-icons';
 import { useTRPC } from '../../../lib';
 import { useOptionalTenant } from '../../../providers';

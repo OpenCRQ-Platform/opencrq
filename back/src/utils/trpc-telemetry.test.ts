@@ -3,6 +3,7 @@ import type { ResourceMetrics } from '@opentelemetry/sdk-metrics';
 import { AggregationTemporality, DataPointType, MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { ATTR_ERROR_TYPE } from '@opentelemetry/semantic-conventions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { currentDbCallProfile, recordStatement, startStatement } from './db-call-profile';
 import { TRPC_HISTOGRAM_BUCKET_BOUNDARIES } from './metrics-views';
 
 const { logTraceMock, logErrorMock } = vi.hoisted(() => ({ logTraceMock: vi.fn(), logErrorMock: vi.fn() }));
@@ -20,7 +21,7 @@ const provider = new MeterProvider({ readers: [reader] });
 metrics.setGlobalMeterProvider(provider);
 const collect = () => reader.collect().then(({ resourceMetrics }) => resourceMetrics);
 
-const { instrumentTrpcCall, ATTR_TRPC_PROCEDURE, ATTR_TRPC_TYPE, SLOW_CALL_THRESHOLD_SECONDS } = await import('./trpc-telemetry');
+const { instrumentTrpcCall, instrumentTrpcContext, ATTR_TRPC_PROCEDURE, ATTR_TRPC_TYPE, SLOW_CALL_THRESHOLD_SECONDS } = await import('./trpc-telemetry');
 
 // The duration histogram carries no procedure label: every call in a suite run lands on the
 // single series matching its `trpc.type`/`error.type`, so a test isolates its own call by giving
@@ -53,6 +54,8 @@ const withElapsedSeconds = (seconds: number) => {
   spy.mockReturnValueOnce(0n).mockReturnValueOnce(BigInt(Math.round(seconds * 1e9)));
   return spy;
 };
+
+const EMPTY_DB_PROFILE = { statements: 0, statementMs: 0, poolWaitMs: 0, planWaitMs: 0, wallMs: 0, unfinished: 0, slowest: [] };
 
 // A ceiling no case below can reach, so every test that is not about the ceiling ignores it.
 const NO_CEILING = Number.MAX_SAFE_INTEGER;
@@ -136,6 +139,7 @@ describe('instrumentTrpcCall', () => {
       type: 'query',
       durationMs: SLOW_CALL_THRESHOLD_SECONDS * 1000,
       items: undefined,
+      db: EMPTY_DB_PROFILE,
     });
   });
 
@@ -160,7 +164,51 @@ describe('instrumentTrpcCall', () => {
       type: 'query',
       durationMs: SLOW_CALL_THRESHOLD_SECONDS * 1000,
       items: 2,
+      db: EMPTY_DB_PROFILE,
     });
+  });
+
+  it('logs a slow call with the statements recorded while it ran, in a profile only that call holds', async () => {
+    expect(currentDbCallProfile()).toBeUndefined();
+    withElapsedSeconds(SLOW_CALL_THRESHOLD_SECONDS);
+    await call('demo.slowDb', 'query', () => {
+      const profile = currentDbCallProfile();
+      if (!profile) {
+        throw new Error('no profile in scope');
+      }
+      profile.poolWaitMs += 40.4;
+      recordStatement(profile, 'select 1', 120.6);
+      recordStatement(profile, 'select 2', 300.2);
+      return Promise.resolve({ ok: true, data: null });
+    });
+
+    expect(logTraceMock).toHaveBeenCalledWith('Slow tRPC call', expect.objectContaining({
+      procedure: 'demo.slowDb',
+      db: { statements: 2, statementMs: 421, poolWaitMs: 40, planWaitMs: 0, wallMs: 0, unfinished: 0, slowest: [{ sql: 'select 2', ms: 300 }, { sql: 'select 1', ms: 121 }] },
+    }));
+  });
+
+  it('counts a statement still running when the call ends, with its time so far', async () => {
+    // The call starts at 0, the statement at 100 ms, and the call ends and logs at 600 ms.
+    vi.spyOn(process.hrtime, 'bigint')
+      .mockReturnValueOnce(0n)
+      .mockReturnValueOnce(100_000_000n)
+      .mockReturnValueOnce(600_000_000n)
+      .mockReturnValueOnce(600_000_000n);
+    await call('demo.stillRunning', 'query', () => {
+      const profile = currentDbCallProfile();
+      if (!profile) {
+        throw new Error('no profile in scope');
+      }
+      startStatement(profile, 'select still running');
+      return Promise.resolve({ ok: true, data: null });
+    });
+
+    expect(logTraceMock).toHaveBeenCalledWith('Slow tRPC call', expect.objectContaining({
+      procedure: 'demo.stillRunning',
+      durationMs: 600,
+      db: { statements: 1, statementMs: 500, poolWaitMs: 0, planWaitMs: 0, wallMs: 500, unfinished: 1, slowest: [{ sql: 'select still running', ms: 500 }] },
+    }));
   });
 
   it('stays silent for a call below the slow threshold', async () => {
@@ -195,5 +243,41 @@ describe('instrumentTrpcCall', () => {
 
     expect(result).toEqual({ ok: true, data: [1, 2, 3] });
     expect(logErrorMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('instrumentTrpcContext', () => {
+  it('logs a slow context resolution with the procedures of its request and its own database profile', async () => {
+    withElapsedSeconds(SLOW_CALL_THRESHOLD_SECONDS);
+    const resolved = await instrumentTrpcContext(['notifications.getUnreadCount', 'demo.other'], () => {
+      const profile = currentDbCallProfile();
+      if (!profile) {
+        throw new Error('no profile in scope');
+      }
+      profile.poolWaitMs += 480;
+      return Promise.resolve('context');
+    });
+
+    expect(resolved).toBe('context');
+    expect(logTraceMock).toHaveBeenCalledWith('Slow tRPC context', {
+      procedures: ['notifications.getUnreadCount', 'demo.other'],
+      durationMs: SLOW_CALL_THRESHOLD_SECONDS * 1000,
+      db: { ...EMPTY_DB_PROFILE, poolWaitMs: 480 },
+    });
+  });
+
+  it('logs a slow context resolution that throws, then rethrows', async () => {
+    withElapsedSeconds(SLOW_CALL_THRESHOLD_SECONDS);
+    const boom = new Error('session lookup failed');
+
+    await expect(instrumentTrpcContext(['demo.ctx'], () => Promise.reject(boom))).rejects.toBe(boom);
+    expect(logTraceMock).toHaveBeenCalledWith('Slow tRPC context', expect.objectContaining({ procedures: ['demo.ctx'] }));
+  });
+
+  it('stays silent for a context resolved below the slow threshold', async () => {
+    withElapsedSeconds(SLOW_CALL_THRESHOLD_SECONDS - 0.001);
+    await instrumentTrpcContext(['demo.ctx'], () => Promise.resolve(null));
+
+    expect(logTraceMock).not.toHaveBeenCalled();
   });
 });

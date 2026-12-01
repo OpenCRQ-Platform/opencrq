@@ -1,6 +1,6 @@
 import { includesFolded } from '@app/utils/text-fold';
 import { Button, Chip, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
-import type { ColumnDefWithOptionsHeader, SelectionState } from '@filigran/ui';
+import type { ColumnDefWithOptionsHeader, SelectionState } from '../../../components/legacy-ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';

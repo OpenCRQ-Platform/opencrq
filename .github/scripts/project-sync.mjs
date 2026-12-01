@@ -9,12 +9,15 @@
  *                                  of, repeatable
  *     --all --repo <owner>/<repo>  every item of the board from these repositories, and their open
  *                                  issues missing from it; --repo is repeatable
+ *     --docs <owner>/<repo>        the open issues of the documentation repository that concern
+ *                                  OpenCRQ, added to the board in Inbox; repeatable
  *
  * The token is read from GH_TOKEN or GITHUB_TOKEN. `--dry-run` prints the changes and writes nothing.
  * PR_PREVIOUS_BODY, the body a pull request had before an edit, adds the issues it no longer links.
  *
  * A pull request is linked to an issue when it closes it, or when its body says `Part of #n`: every
- * chunk of a change split into several pull requests but the last, which closes the issue.
+ * chunk of a change split into several pull requests but the last, which closes the issue. Both are
+ * read on GitHub's own rendering of the body, so never inside code.
  */
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +34,18 @@ export const STATUS = {
 
 export const TRIAGE_LABEL = 'needs triage';
 
+export const DOCS_FACTORY = 'filigran-docs-factory';
+
+/**
+ * Whether an issue of the documentation repository concerns OpenCRQ: a reader's feedback sent from
+ * an OpenCRQ page, whose form writes the page's product on the `**Version:**` line, or the factory's
+ * issue following the documentation of an OpenCRQ release. An issue about OpenCRQ filed from
+ * another product's page carries neither, and is added by hand.
+ */
+export const concernsOpenCrq = ({ title, body, author }) =>
+  /^\*\*Version:\*\*\s*OpenCRQ\b/m.test(body ?? '') ||
+  (author?.login === DOCS_FACTORY && /^Documentation of opencrq\b/i.test(title ?? ''));
+
 const CLOSING_REFERENCE = new RegExp(
   String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+` +
     String.raw`(?:(?:([\w.-]+\/[\w.-]+))?#|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/)(\d+)\b`,
@@ -39,25 +54,34 @@ const CLOSING_REFERENCE = new RegExp(
 
 const PART_OF_REFERENCE = /\bpart of #(\d+)\b/gi;
 
-// The pull request template's guidance is an HTML comment that itself says "Closes #123".
-const visibleText = (body) => (body ?? '').replace(/<!--[\s\S]*?-->/g, '');
+// GitHub reads no reference inside code, nor inside an HTML comment, which the pull request
+// template's guidance is and which itself says "Closes #123". Its own renderer drops the comments
+// and wraps the code in `pre` or `code`, so no Markdown is parsed here.
+const CODE = /<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>/g;
+const TAG = /<[^>]*>/g;
 
-/** The issue numbers of `repo` that a pull request body closes with a keyword. */
-export const closingNumbers = (body, repo) => {
-  const numbers = new Set();
-  for (const [, shorthandRepo, urlRepo, number] of visibleText(body).matchAll(CLOSING_REFERENCE)) {
+// Neither a word character nor a space, so no number or keyword reads across removed code.
+const REMOVED_CODE = '\u0000';
+
+/**
+ * The issue numbers of `repo` a pull request body closes with a keyword, and those it says it is
+ * part of. The body is rendered by GitHub, one API call, only when its raw text holds a candidate.
+ */
+export const linkedNumbers = async (gh, repo, body) => {
+  if (!body || (body.search(CLOSING_REFERENCE) === -1 && body.search(PART_OF_REFERENCE) === -1)) {
+    return { closing: [], partOf: [] };
+  }
+  const text = (await gh.markdown(body, repo)).replace(CODE, REMOVED_CODE).replace(TAG, '');
+  const closing = new Set();
+  for (const [, shorthandRepo, urlRepo, number] of text.matchAll(CLOSING_REFERENCE)) {
     const target = shorthandRepo ?? urlRepo;
     if (!target || target.toLowerCase() === repo.toLowerCase()) {
-      numbers.add(Number(number));
+      closing.add(Number(number));
     }
   }
-  return [...numbers];
+  const partOf = new Set([...text.matchAll(PART_OF_REFERENCE)].map(([, number]) => Number(number)));
+  return { closing: [...closing], partOf: [...partOf] };
 };
-
-/** The issue numbers, of the pull request's own repository, that a body says it is part of. */
-export const partOfNumbers = (body) => [
-  ...new Set([...visibleText(body).matchAll(PART_OF_REFERENCE)].map(([, number]) => Number(number))),
-];
 
 /**
  * What the board should look like for one issue.
@@ -201,6 +225,33 @@ const PROJECT_ITEMS_QUERY = `query($id: ID!, $after: String) {
   }
 }`;
 
+// An issue of another organization does not list its card on this board, and adding it again
+// unarchives an archived card: only the board's own list, archived cards included, tells.
+const BOARD_ISSUES_QUERY = `query($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on ProjectV2 {
+      items(first: 100, after: $after, archivedStates: [ARCHIVED, NOT_ARCHIVED]) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          isArchived
+          fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+          content { ... on Issue { number repository { nameWithOwner } } }
+        }
+      }
+    }
+  }
+}`;
+
+const DOCS_ISSUES_QUERY = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 50, after: $after, states: OPEN) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number title body author { login } }
+    }
+  }
+}`;
+
 const OPEN_ISSUES_QUERY = `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     issues(first: 100, after: $after, states: OPEN) {
@@ -243,9 +294,19 @@ export const client = (token) => {
         body: JSON.stringify({ query, variables }),
       });
       if (body.errors?.length) {
-        throw new Error(body.errors.map((error) => error.message).join('; '));
+        throw Object.assign(new Error(body.errors.map((error) => error.message).join('; ')), { errors: body.errors });
       }
       return body.data;
+    },
+    markdown: async (text, repo) => {
+      const response = await send('https://api.github.com/markdown', {
+        method: 'POST',
+        body: JSON.stringify({ text, mode: 'gfm', context: repo }),
+      });
+      if (!response.ok) {
+        throw new Error(`POST markdown: HTTP ${response.status}`);
+      }
+      return response.text();
     },
     rest: (method, path, payload) =>
       request(`https://api.github.com/${path}`, { method, body: JSON.stringify(payload) }),
@@ -294,13 +355,24 @@ const linkedPr = (pr, partOf) => ({
   partOf,
 });
 
+// GitHub answers a number that is no issue of the repository, a pull request's included, with
+// a NOT_FOUND error on the issue rather than a null issue alone.
+const isMissingIssue = (error) =>
+  error.errors?.length > 0 &&
+  error.errors.every((entry) => entry.type === 'NOT_FOUND' && entry.path?.join('.') === 'repository.issue');
+
 export const readIssue = async (gh, project, repo, number) => {
   const variables = { ...splitRepo(repo), number };
-  const data = await gh.graphql(ISSUE_QUERY, variables);
-  const node = data.repository.issue;
-  if (!node) {
-    return null;
+  let data;
+  try {
+    data = await gh.graphql(ISSUE_QUERY, variables);
+  } catch (error) {
+    if (isMissingIssue(error)) {
+      return null;
+    }
+    throw error;
   }
+  const node = data.repository.issue;
   const closing = await paginate(
     gh,
     ISSUE_CLOSING_PRS_QUERY,
@@ -316,12 +388,15 @@ export const readIssue = async (gh, project, repo, number) => {
     { cursor: 'referencesAfter', page: node.references },
   );
   const pullRequests = new Map(closing.map((pr) => [pr.number, linkedPr(pr, false)]));
+  // The template's guidance quotes "Part of #123": only a body naming this very issue is rendered.
+  const namesIssue = new RegExp(String.raw`\bpart of #${number}\b`, 'i');
   for (const { source } of references) {
     if (
       source?.__typename === 'PullRequest' &&
       source.repository.nameWithOwner.toLowerCase() === repo.toLowerCase() &&
       !pullRequests.has(source.number) &&
-      partOfNumbers(source.body).includes(number)
+      namesIssue.test(source.body ?? '') &&
+      (await linkedNumbers(gh, repo, source.body)).partOf.includes(number)
     ) {
       pullRequests.set(source.number, linkedPr(source, true));
     }
@@ -365,6 +440,21 @@ const describe = (decision, item) => {
   return parts.length > 0 ? parts.join(', ') : 'nothing to change';
 };
 
+const setStatus = async (gh, project, itemId, status) => {
+  const option = project.options[status];
+  if (!option) {
+    throw new Error(`the board has no "${status}" status`);
+  }
+  await gh.graphql(
+    `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+      updateProjectV2ItemFieldValue(input: {
+        projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
+      }) { projectV2Item { id } }
+    }`,
+    { project: project.id, item: itemId, field: project.statusFieldId, option },
+  );
+};
+
 const apply = async (gh, project, repo, number, { issue, item }, decision) => {
   let itemId = item?.id;
   if (decision.add) {
@@ -385,18 +475,7 @@ const apply = async (gh, project, repo, number, { issue, item }, decision) => {
     );
   }
   if (decision.status) {
-    const option = project.options[decision.status];
-    if (!option) {
-      throw new Error(`the board has no "${decision.status}" status`);
-    }
-    await gh.graphql(
-      `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
-        updateProjectV2ItemFieldValue(input: {
-          projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
-        }) { projectV2Item { id } }
-      }`,
-      { project: project.id, item: itemId, field: project.statusFieldId, option },
-    );
+    await setStatus(gh, project, itemId, decision.status);
   }
   if (decision.removeLabel) {
     await gh.graphql(
@@ -414,7 +493,7 @@ const apply = async (gh, project, repo, number, { issue, item }, decision) => {
 export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun) => {
   const state = await readIssue(gh, project, repo, number);
   if (!state) {
-    console.log(`${repo}#${number}: not an issue, skipped`);
+    console.log(`::warning::${repo}#${number}: not an issue of the repository, skipped`);
     return;
   }
   const decision = decide(state.issue, state.item, { unlinked });
@@ -434,8 +513,53 @@ export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun)
   }
 };
 
+/**
+ * Adds to the board, in Inbox, the open issues of the documentation repository `repo` that concern
+ * OpenCRQ and have no card, archived or not: a card deleted from the board comes back, an archived
+ * one stays archived. A card left without a status, by a run that failed between the two writes,
+ * gets Inbox on the next one. Their cards are not moved otherwise: the rules of `decide` follow the
+ * pull requests and assignees of a repository the App is installed on.
+ */
+export const addDocsIssues = async (gh, project, repo, dryRun) => {
+  const cards = await paginate(gh, BOARD_ISSUES_QUERY, { id: project.id }, (data) => data.node.items);
+  const onBoard = new Map(
+    cards
+      .filter(({ content }) => content?.repository?.nameWithOwner.toLowerCase() === repo.toLowerCase())
+      .map((card) => [card.content.number, card]),
+  );
+  const issues = await paginate(gh, DOCS_ISSUES_QUERY, splitRepo(repo), (data) => data.repository.issues);
+  let changes = 0;
+  for (const issue of issues.filter(concernsOpenCrq).sort((a, b) => a.number - b.number)) {
+    const card = onBoard.get(issue.number);
+    if (card && (card.isArchived || card.fieldValueByName?.name)) {
+      continue;
+    }
+    changes += 1;
+    console.log(
+      `${repo}#${issue.number}: ${dryRun ? '[dry run] ' : ''}${card ? 'status (none)' : 'add to the board'} -> ${STATUS.inbox}`,
+    );
+    if (dryRun) {
+      continue;
+    }
+    let itemId = card?.id;
+    if (!card) {
+      const data = await gh.graphql(
+        `mutation($project: ID!, $content: ID!) {
+          addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } }
+        }`,
+        { project: project.id, content: issue.id },
+      );
+      itemId = data.addProjectV2ItemById.item.id;
+    }
+    await setStatus(gh, project, itemId, STATUS.inbox);
+  }
+  if (changes === 0) {
+    console.log(`${repo}: no OpenCRQ issue missing from the board`);
+  }
+};
+
 const parseArgs = (argv) => {
-  const args = { issues: [], prs: [], repos: [], all: false, dryRun: false, project: null };
+  const args = { issues: [], prs: [], repos: [], docs: [], all: false, dryRun: false, project: null };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = () => {
@@ -453,6 +577,8 @@ const parseArgs = (argv) => {
       args.prs.push(parseRef(value()));
     } else if (flag === '--repo') {
       args.repos.push(value());
+    } else if (flag === '--docs') {
+      args.docs.push(value());
     } else if (flag === '--all') {
       args.all = true;
     } else if (flag === '--dry-run') {
@@ -511,12 +637,13 @@ export const targets = async (gh, project, args) => {
       ...closing
         .filter((issue) => issue.repository.nameWithOwner.toLowerCase() === repo.toLowerCase())
         .map((issue) => issue.number),
-      ...partOfNumbers(pull.body),
+      ...(await linkedNumbers(gh, repo, pull.body)).partOf,
     ]);
     for (const linkedNumber of linked) {
       add(repo, linkedNumber);
     }
-    for (const previous of [...closingNumbers(args.previousBody, repo), ...partOfNumbers(args.previousBody)]) {
+    const previously = await linkedNumbers(gh, repo, args.previousBody);
+    for (const previous of [...previously.closing, ...previously.partOf]) {
       if (!linked.has(previous)) {
         add(repo, previous, true);
       }
@@ -560,6 +687,14 @@ const main = async () => {
     } catch (error) {
       failures += 1;
       console.log(`::error::${target.repo}#${target.number}: ${error.message}`);
+    }
+  }
+  for (const repo of args.docs) {
+    try {
+      await addDocsIssues(gh, project, repo, args.dryRun);
+    } catch (error) {
+      failures += 1;
+      console.log(`::error::${repo}: ${error.message}`);
     }
   }
   if (failures > 0) {

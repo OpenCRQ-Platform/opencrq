@@ -16,7 +16,7 @@ jobs:
     # A docs-drift pull request names its tracking issue in the title and must not close it.
     if: github.event.pull_request.user.login != 'docs-drift[bot]'
     steps:
-      # The board sync's `partOfNumbers` is the one rule that reads `Part of`.
+      # The board sync's `linkedNumbers` is the one rule that reads `Part of`.
       - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
@@ -48,8 +48,9 @@ jobs:
 
           # A pull request that is one step of a larger change leaves its issue open for the last step to close.
           parts=$(BODY=$(jq -r '.body // ""' <<<"$pr") node --input-type=module -e "
-            import { partOfNumbers } from './.github/scripts/project-sync.mjs';
-            console.log(partOfNumbers(process.env.BODY).join('\n'));
+            import { client, linkedNumbers } from './.github/scripts/project-sync.mjs';
+            const { partOf } = await linkedNumbers(client(process.env.GH_TOKEN), process.env.REPO, process.env.BODY);
+            console.log(partOf.join('\n'));
           ")
 
           for number in $parts; do

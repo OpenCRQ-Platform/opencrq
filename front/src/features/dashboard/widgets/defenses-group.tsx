@@ -1,5 +1,4 @@
 import { Chip, Paper, ProgressBar, Text } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
 import type { StrengthRung } from '@app/module/client';
 import { STRENGTH_RUNGS, TECHNIQUE_POSTURE_CHANGE_DAYS } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -12,6 +11,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { TestTally } from '../defenses-utils';
+import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn } from '../../../utils';
