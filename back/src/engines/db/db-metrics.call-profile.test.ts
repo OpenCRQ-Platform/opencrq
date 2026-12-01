@@ -4,9 +4,10 @@ import type { PoolClient, PoolConfig } from 'pg';
 import { Pool } from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDbCallProfile, runWithDbCallProfile, summarizeDbCallProfile } from '../../utils/db-call-profile';
-import { instrumentCallProfiling } from './db-call-profiling';
+import { instrumentPoolAcquisition } from './db-metrics';
 
 const STATEMENT_MS = 20;
+const FAILING_STATEMENT = 'select fail';
 
 // The connection `pg-pool` builds through its `Client` option: the real pool, queue and handover
 // included, with statements that answer after `STATEMENT_MS` instead of reaching a server.
@@ -28,9 +29,14 @@ class FakeClient extends EventEmitter {
       return config;
     }
     const done = typeof values === 'function' ? values : callback;
-    const answer = sleep(STATEMENT_MS).then(() => ({ rows: [] }));
+    const answer = sleep(STATEMENT_MS).then(() => {
+      if (config === FAILING_STATEMENT) {
+        throw new Error('statement refused');
+      }
+      return { rows: [] };
+    });
     if (typeof done === 'function') {
-      void answer.then((result) => done(undefined, result));
+      answer.then((result) => done(undefined, result), (error: unknown) => done(error));
       return undefined;
     }
     return answer;
@@ -39,10 +45,10 @@ class FakeClient extends EventEmitter {
 
 const pools: Array<Pool> = [];
 
-const createPool = (max: number) => {
+const createPool = (max: number, connectionTimeoutMillis?: number) => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test double, implements the subset of pg.Client that pg-pool calls
-  const pool = new Pool({ max, Client: FakeClient as unknown as PoolConfig['Client'] });
-  instrumentCallProfiling(pool);
+  const pool = new Pool({ max, connectionTimeoutMillis, Client: FakeClient as unknown as PoolConfig['Client'] });
+  instrumentPoolAcquisition(pool);
   pools.push(pool);
   return pool;
 };
@@ -51,7 +57,7 @@ afterEach(async () => {
   await Promise.all(pools.splice(0).map((pool) => pool.end()));
 });
 
-describe('instrumentCallProfiling', () => {
+describe('instrumentPoolAcquisition, inside a profiled call', () => {
   it('times the statement and the wait of a pool.query() made inside a profiled call', async () => {
     const pool = createPool(2);
     const profile = createDbCallProfile();
@@ -62,6 +68,18 @@ describe('instrumentCallProfiling', () => {
     expect(profile.statementMs).toBeGreaterThanOrEqual(STATEMENT_MS - 1);
     expect(profile.poolWaitMs).toBeGreaterThan(0);
     expect(profile.slowest.map(({ sql }) => sql)).toEqual(['select from implicit']);
+  });
+
+  it('counts concurrent statements once on the wall clock, where their durations add up', async () => {
+    const pool = createPool(2);
+    const profile = createDbCallProfile();
+
+    await runWithDbCallProfile(profile, () => Promise.all([pool.query('select left'), pool.query('select right')]));
+
+    const summary = summarizeDbCallProfile(profile);
+    expect(summary.statementMs).toBeGreaterThanOrEqual(2 * STATEMENT_MS - 2);
+    expect(summary.wallMs).toBeGreaterThanOrEqual(STATEMENT_MS - 1);
+    expect(summary.wallMs).toBeLessThan(summary.statementMs + summary.poolWaitMs);
   });
 
   it('times the statements run on a connection the call leased explicitly, as a transaction does', async () => {
@@ -77,6 +95,8 @@ describe('instrumentCallProfiling', () => {
 
     expect(profile.statements).toBe(2);
     expect(profile.slowest.map(({ sql }) => sql).sort()).toEqual(['select again', 'select from leased']);
+    expect(profile.poolWaitMs).toBeGreaterThan(0);
+    expect(summarizeDbCallProfile(profile).unfinished).toBe(0);
   });
 
   it('gives each of two overlapping calls only its own statements and its own wait, when one hands the connection to the other', async () => {
@@ -113,7 +133,7 @@ describe('instrumentCallProfiling', () => {
 
     let late: Promise<unknown> = Promise.resolve();
     await runWithDbCallProfile(profile, () => {
-      late = pool.query('explain queued');
+      late = pool.query('select queued');
       return Promise.resolve();
     });
     await sleep(QUEUED_MS);
@@ -153,5 +173,65 @@ describe('instrumentCallProfiling', () => {
     });
 
     expect(profile.statements).toBe(0);
+    expect(summarizeDbCallProfile(profile).unfinished).toBe(0);
+  });
+
+  it('ends the wait of an acquisition that times out, in either form', async () => {
+    const TIMEOUT_MS = 30;
+    const pool = createPool(1, TIMEOUT_MS);
+    const holder = await pool.connect();
+    const leasing = createDbCallProfile();
+    const querying = createDbCallProfile();
+
+    await runWithDbCallProfile(leasing, () => expect(pool.connect()).rejects.toThrow());
+    await runWithDbCallProfile(querying, () => expect(pool.query('select never run')).rejects.toThrow());
+    holder.release();
+
+    [leasing, querying].forEach((profile) => {
+      expect(summarizeDbCallProfile(profile)).toMatchObject({ statements: 0, unfinished: 0 });
+      expect(profile.poolWaitMs).toBeGreaterThanOrEqual(TIMEOUT_MS - 5);
+    });
+  });
+
+  it('counts a statement that fails, in either form', async () => {
+    const pool = createPool(2);
+    const profile = createDbCallProfile();
+
+    await runWithDbCallProfile(profile, async () => {
+      await expect(pool.query(FAILING_STATEMENT)).rejects.toThrow('statement refused');
+      const client = await pool.connect();
+      await expect(client.query(FAILING_STATEMENT)).rejects.toThrow('statement refused');
+      client.release();
+    });
+
+    expect(summarizeDbCallProfile(profile)).toMatchObject({ statements: 2, unfinished: 0 });
+  });
+
+  it('keeps the lease a waiter took in the handover, for statements it issues after it', async () => {
+    const pool = createPool(1);
+    const holder = createDbCallProfile();
+    const waiter = createDbCallProfile();
+
+    const holding = await runWithDbCallProfile(holder, () => pool.connect());
+    const waiting = runWithDbCallProfile(waiter, () => new Promise<void>((resolve, reject) => {
+      pool.connect((err, client, release) => {
+        if (err || !client) {
+          reject(err ?? new Error('no client'));
+          return;
+        }
+        setTimeout(() => {
+          client.query('select after handover', () => {
+            release();
+            resolve();
+          });
+        }, 5);
+      });
+    }));
+    await sleep(5);
+    holding.release();
+    await waiting;
+
+    expect(holder.statements).toBe(0);
+    expect(waiter.slowest.map(({ sql }) => sql)).toEqual(['select after handover']);
   });
 });

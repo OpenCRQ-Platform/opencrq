@@ -14,7 +14,6 @@ import { buildPgConnectionConfig, buildPgControlConnectionConfig, checkReleaseOn
 import { registerEngine } from '../engines-manager';
 import { imageLacksCommitTime, imageVersion } from '../../utils/platform-version';
 import { claimDatabase, DB_INITIALIZATION_LOCK, ReleaseFencedError } from '../../utils/release-fence';
-import { instrumentCallProfiling } from './db-call-profiling';
 import { probeConnection } from './db-connection-probe';
 import { computePoolName, instrumentPoolAcquisition, recordReconnectionAttempt, registerDbPoolMetrics } from './db-metrics';
 import { readDatabaseStatistics, registerDbTableMetrics } from './db-table-metrics';
@@ -37,7 +36,6 @@ const pool = new Pool(postgresConfig);
 const SHARED_POOL_NAME = computePoolName(pool);
 registerDbPoolMetrics(pool, SHARED_POOL_NAME);
 instrumentPoolAcquisition(pool, SHARED_POOL_NAME);
-instrumentCallProfiling(pool);
 
 /*
  * The statements that decide whether a run still owns its job never queue behind the run's own
@@ -49,7 +47,6 @@ const controlPool = new Pool({ ...buildPgControlConnectionConfig(), onConnect })
 const CONTROL_POOL_NAME = `${computePoolName(controlPool)}#control`;
 registerDbPoolMetrics(controlPool, CONTROL_POOL_NAME);
 instrumentPoolAcquisition(controlPool, CONTROL_POOL_NAME);
-instrumentCallProfiling(controlPool);
 
 let statementObserver: StatementObserver | null = null;
 let tableMetricsRegistered = false;

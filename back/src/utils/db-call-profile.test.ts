@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { createDbCallProfile, recordStatement, SLOWEST_STATEMENTS_KEPT, startPoolWait, startStatement, STATEMENT_TEXT_MAX_LENGTH, summarizeDbCallProfile } from './db-call-profile';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createDbCallProfile, recordStatement, SLOWEST_STATEMENTS_KEPT, startPlanWait, startPoolWait, startStatement, STATEMENT_TEXT_MAX_LENGTH, summarizeDbCallProfile } from './db-call-profile';
 
 const MS = 1_000_000n;
+
+// Each start and each end samples the clock once.
+const atMs = (...instants: Array<number>) => {
+  const spy = vi.spyOn(process.hrtime, 'bigint');
+  instants.forEach((ms) => spy.mockReturnValueOnce(BigInt(ms) * MS));
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('recordStatement', () => {
   it('counts and sums every statement, and keeps only the slowest, slowest first', () => {
@@ -30,21 +40,38 @@ describe('recordStatement', () => {
   });
 });
 
-describe('startStatement and startPoolWait', () => {
+describe('startStatement, startPoolWait and startPlanWait', () => {
   it('record their time once ended, and only once', () => {
+    atMs(0, 10, 20, 50, 70, 100);
     const profile = createDbCallProfile();
     const endStatement = startStatement(profile, 'select 1');
     const endWait = startPoolWait(profile);
+    const endPlanWait = startPlanWait(profile);
 
     endStatement();
     endStatement();
     endWait();
     endWait();
+    endPlanWait();
+    endPlanWait();
 
-    expect(profile.statements).toBe(1);
-    expect(profile.pendingStatements.size).toBe(0);
-    expect(profile.pendingWaits.size).toBe(0);
+    expect(profile).toMatchObject({ statements: 1, statementMs: 50, poolWaitMs: 60, planWaitMs: 80, wallMs: 100 });
+    expect(profile.pendingStatements.size + profile.pendingPoolWaits.size + profile.pendingPlanWaits.size).toBe(0);
     expect(profile.slowest.map(({ sql }) => sql)).toEqual(['select 1']);
+  });
+
+  it('count on the wall clock only the time at least one of them was in flight', () => {
+    // A statement from 0 to 30 overlapping a wait from 10 to 40, then nothing until a plan wait from 100 to 120.
+    atMs(0, 10, 30, 40, 100, 120);
+    const profile = createDbCallProfile();
+    const endStatement = startStatement(profile, 'select 1');
+    const endWait = startPoolWait(profile);
+    endStatement();
+    endWait();
+    startPlanWait(profile)();
+
+    expect(profile.wallMs).toBe(60);
+    expect(profile.statementMs + profile.poolWaitMs + profile.planWaitMs).toBe(80);
   });
 });
 
@@ -54,27 +81,30 @@ describe('summarizeDbCallProfile', () => {
     profile.poolWaitMs = 1.6;
     recordStatement(profile, 'select 1', 2.5);
 
-    expect(summarizeDbCallProfile(profile)).toEqual({ statements: 1, statementMs: 3, poolWaitMs: 2, unfinished: 0, slowest: [{ sql: 'select 1', ms: 3 }] });
+    expect(summarizeDbCallProfile(profile)).toEqual({ statements: 1, statementMs: 3, poolWaitMs: 2, planWaitMs: 0, wallMs: 0, unfinished: 0, slowest: [{ sql: 'select 1', ms: 3 }] });
   });
 
   it('describes a call that ran nothing', () => {
-    expect(summarizeDbCallProfile(createDbCallProfile())).toEqual({ statements: 0, statementMs: 0, poolWaitMs: 0, unfinished: 0, slowest: [] });
+    expect(summarizeDbCallProfile(createDbCallProfile())).toEqual({ statements: 0, statementMs: 0, poolWaitMs: 0, planWaitMs: 0, wallMs: 0, unfinished: 0, slowest: [] });
   });
 
   it('counts work still running with its time so far, in every figure', () => {
-    const now = 1_000n * MS;
+    // A statement finished in 30 ms, then from 800 a statement, from 880 a pool wait and from 900 a plan wait, all running at 1,000.
+    atMs(0, 30, 800, 880, 900);
     const profile = createDbCallProfile();
-    recordStatement(profile, 'select finished', 30);
-    profile.poolWaitMs = 5;
-    profile.pendingStatements.add({ sql: 'explain (generic_plan) select running', startedAt: now - 200n * MS });
-    profile.pendingWaits.add({ startedAt: now - 120n * MS });
+    startStatement(profile, 'select finished')();
+    startStatement(profile, 'select running');
+    startPoolWait(profile);
+    startPlanWait(profile);
 
-    expect(summarizeDbCallProfile(profile, now)).toEqual({
+    expect(summarizeDbCallProfile(profile, 1_000n * MS)).toEqual({
       statements: 2,
       statementMs: 230,
-      poolWaitMs: 125,
-      unfinished: 2,
-      slowest: [{ sql: 'explain (generic_plan) select running', ms: 200 }, { sql: 'select finished', ms: 30 }],
+      poolWaitMs: 120,
+      planWaitMs: 100,
+      wallMs: 230,
+      unfinished: 3,
+      slowest: [{ sql: 'select running', ms: 200 }, { sql: 'select finished', ms: 30 }],
     });
   });
 });

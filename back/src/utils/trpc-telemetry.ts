@@ -46,12 +46,31 @@ const elapsedSeconds = (startedAt: bigint): number => Number(process.hrtime.bigi
 type TrpcCallResult = { ok: boolean, data?: unknown, error?: unknown };
 
 /**
+ * Resolves a request's tRPC context, the session lookup included. It runs once per HTTP request,
+ * before any procedure of its batch opens its own measurement, so a slow one is logged on a line of
+ * its own, naming the procedures that waited on it.
+ */
+export const instrumentTrpcContext = async <T>(procedures: Array<string>, resolve: () => Promise<T>): Promise<T> => {
+  const startedAt = process.hrtime.bigint();
+  const dbProfile = createDbCallProfile();
+  try {
+    return await runWithDbCallProfile(dbProfile, resolve);
+  } finally {
+    const elapsed = elapsedSeconds(startedAt);
+    if (elapsed >= SLOW_CALL_THRESHOLD_SECONDS) {
+      logTrace('Slow tRPC context', { procedures, durationMs: Math.round(elapsed * 1000), db: summarizeDbCallProfile(dbProfile) });
+    }
+  }
+};
+
+/**
  * Measures one tRPC procedure resolution: its duration, on a histogram carrying no procedure
  * label, and its call, on a per-procedure counter. Subscriptions pass through unmeasured: their
  * `next()` spans the stream's whole lifetime, which would poison a request-latency histogram.
  *
- * A slow call is logged with its database profile: what it ran, how long that took, and how long
- * it waited for a connection.
+ * A slow call is logged with its database profile: what it ran, how long that took, how long it
+ * waited for a connection or for the data-change index's plans, and how long any of that was in
+ * flight.
  *
  * Over `maxResponseItems` the call is refused: serializing an array sized on a tenant's estate
  * exhausts the heap, and V8 kills the process rather than the request.
