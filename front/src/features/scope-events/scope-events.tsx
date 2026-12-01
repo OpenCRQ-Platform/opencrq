@@ -1,8 +1,7 @@
 import type { AssetMappingChange, EstateMode } from '@app/module/client';
-import { Avatar, Chip } from '@filigran/design-system';
+import { Avatar, Chip, Icon } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Minus, Pencil, Plus } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -118,11 +117,11 @@ const useScopeEventRows = (organizationId: string): { rows: Array<ScopeEventRow>
 
 const EventIcon: FunctionComponent<{ type: ScopeEventType }> = ({ type }) => {
   if (type === 'clear') {
-    return <div className="shrink-0 rounded-full border border-muted-foreground p-2"><Minus className="h-2.5 w-2.5" /></div>;
+    return <div className="shrink-0 rounded-full border border-muted-foreground p-2"><Icon name="minus" size={16} /></div>;
   }
   return (
     <div className="shrink-0 rounded-full border border-green-500 p-2">
-      {type === 'set' ? <Plus className="h-2.5 w-2.5" /> : <Pencil className="h-2.5 w-2.5" />}
+      {type === 'set' ? <Icon name="plus" size={16} /> : <Icon name="pencil" size={16} />}
     </div>
   );
 };

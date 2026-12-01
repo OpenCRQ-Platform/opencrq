@@ -76,7 +76,7 @@ const BriefFigure: FunctionComponent<{ label: ReactNode, value: ReactNode, sub?:
 
 /** The arrow beside an amount, in pixels, sized to the type it stands in: the figure, and the line under it. */
 const FIGURE_ARROW_SIZE = 24;
-const SUB_ARROW_SIZE = 12;
+const SUB_ARROW_SIZE = 16;
 
 interface OutsideToleranceFigureProps {
   tolerance: ReviewTolerance | null | undefined,

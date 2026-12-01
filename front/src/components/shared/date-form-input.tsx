@@ -1,8 +1,7 @@
-import { inputVariants } from '@filigran/design-system';
+import { Icon, inputVariants } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { CalendarIcon } from 'lucide-react';
 import type { FunctionComponent, Ref } from 'react';
 import { useId, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
@@ -132,7 +131,7 @@ export const DateFormInput: FunctionComponent<DateFormInputProps> = ({
             <span className={value === null ? 'text-default-secondary' : undefined}>
               {value === null ? t`Pick a date` : formatDate(value)}
             </span>
-            <CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-default-secondary" />
+            <Icon name="calendar" size={16} className="shrink-0 text-default-secondary" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" sideOffset={4} className="bg-card z-50 w-auto rounded-lg border p-0 shadow-xl">

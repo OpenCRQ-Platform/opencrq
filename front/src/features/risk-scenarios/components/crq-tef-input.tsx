@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Pencil, Sparkles } from 'lucide-react';
 import type { Control } from 'react-hook-form';
 import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -12,6 +11,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import { Icon } from '@filigran/design-system';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { useTRPC } from '../../../lib';
 import { InfoTooltip, NumberFormInput, SectionCard } from '../../../components/shared';
@@ -149,8 +149,8 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
   };
 
   const modeItems: Array<IconButtonGroupItem<TefMode>> = [
-    { value: 'manual', icon: <Pencil className="size-4" />, tooltip: t`Manual` },
-    { value: 'auto', icon: <Sparkles className="size-4" />, tooltip: t`Auto` },
+    { value: 'manual', icon: <Icon name="pencil" size={16} />, tooltip: t`Manual` },
+    { value: 'auto', icon: <Icon name="sparkles" size={16} />, tooltip: t`Auto` },
   ];
 
   return (

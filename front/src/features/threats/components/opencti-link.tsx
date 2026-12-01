@@ -1,5 +1,5 @@
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
+import { Icon } from '@filigran/design-system';
 
 interface OpenCtiLinkProps {
   href: string | null,
@@ -36,7 +36,7 @@ export const OpenCtiLink: FunctionComponent<OpenCtiLinkProps> = ({ href, label, 
         title={label}
         className={className ?? ICON_ONLY_CLASS}
       >
-        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+        <Icon name="external-link" size={16} className="shrink-0" />
       </a>
     );
   }
@@ -49,7 +49,7 @@ export const OpenCtiLink: FunctionComponent<OpenCtiLinkProps> = ({ href, label, 
       aria-label={label}
       className={className ?? FULL_CLASS}
     >
-      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+      <Icon name="external-link" size={16} className="shrink-0" />
       {label}
     </a>
   );

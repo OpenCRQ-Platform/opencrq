@@ -1,5 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
-import { Globe, Layers } from 'lucide-react';
+import { Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { SupportingAssetExposure } from '@app/module/client';
@@ -14,6 +13,7 @@ import { useTRPC } from '../../../lib';
 import { formatFractionAsPercent, getAssetCategoryLabel } from '../../../utils';
 import { Caption, Figure, MagnitudeBar, Panel } from '../components/slick-primitives';
 import { impactedShare } from '../findings-dashboard-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 type EstateAxis = 'exposure' | 'category';
 
@@ -96,8 +96,8 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
   const overall = impactedShare(totalImpacted, totalAssets);
 
   const axisItems: Array<IconButtonGroupItem<EstateAxis>> = [
-    { value: 'exposure', icon: <Globe className="h-4 w-4" />, tooltip: t`Split by network reachability` },
-    { value: 'category', icon: <Layers className="h-4 w-4" />, tooltip: t`Split by asset category` },
+    { value: 'exposure', icon: <GapIcon name="globe" size={16} />, tooltip: t`Split by network reachability` },
+    { value: 'category', icon: <Icon name="layers" size={16} />, tooltip: t`Split by asset category` },
   ];
 
   return (

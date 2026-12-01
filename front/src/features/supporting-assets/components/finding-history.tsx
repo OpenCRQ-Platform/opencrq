@@ -1,10 +1,10 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { DismissalReasonCode, DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
-import { Pencil, Plus } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { FlawKind } from '../../finding-detail/dismissal-vocabulary';
 import type { CauseFacts } from '../../finding-detail/finding-cause-utils';
+import { Icon } from '@filigran/design-system';
 import { dismissalReasonLabel, dismissalTypeLabel } from '../../finding-detail/dismissal-vocabulary';
 import { causeFacts, dismissalCause } from '../../finding-detail/finding-cause-utils';
 import { formatDate } from '../../../utils';
@@ -35,8 +35,8 @@ export interface HistoryRowDescription {
 
 export const HistoryEntryIcon: FunctionComponent<{ state: string, isFirst: boolean }> = ({ state, isFirst }) => {
   const borderColor = state === 'applicable' ? 'border-green-500' : 'border-destructive';
-  const Icon = isFirst ? <Plus className="h-2.5 w-2.5" /> : <Pencil className="h-2.5 w-2.5" />;
-  return <div className={`p-2 rounded-full border ${borderColor}`}>{Icon}</div>;
+  const glyph = isFirst ? <Icon name="plus" size={16} /> : <Icon name="pencil" size={16} />;
+  return <div className={`p-2 rounded-full border ${borderColor}`}>{glyph}</div>;
 };
 
 /**

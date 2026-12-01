@@ -1,7 +1,6 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { CoveredTechniqueTestReading, TechniqueTestReading } from '../types/validation';
@@ -46,7 +45,7 @@ export const EngineEfficacyFigure: FunctionComponent<{
     return (
       <Chip
         severity="high"
-        startIcon={<TriangleAlert aria-hidden="true" className="size-3.5" />}
+        startIcon={<Icon name="triangle-alert" size={16} />}
         label={t({ message: 'Not declared', context: 'engine efficacy' })}
       />
     );

@@ -1,6 +1,5 @@
-import { Button, Text } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Check, Copy } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useCopyToClipboard } from '../../../hooks';
 
@@ -32,7 +31,7 @@ export const ConnectorUnavailableBody: FunctionComponent<ConnectorUnavailableBod
             type="button"
             priority="secondary"
             size="sm"
-            startIcon={copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+            startIcon={copied ? <Icon name="check" size={16} /> : <Icon name="copy" size={16} />}
             onClick={() => {
               void copy(envBlock);
             }}

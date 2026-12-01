@@ -1,9 +1,8 @@
-import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, IconButton, Input } from '@filigran/design-system';
+import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Icon, IconButton, Input } from '@filigran/design-system';
 import { SERVICE_ACCOUNT_TOKEN_PREFIX } from '@app/utils/service-account-token';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, Copy, EllipsisVertical, Plus } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -52,8 +51,8 @@ const TokenRevealDialog: FunctionComponent<{
             className="shrink-0"
             aria-label={t`Copy token`}
             icon={copied
-              ? <Check className="h-3.5 w-3.5 text-green-600" />
-              : <Copy className="h-3.5 w-3.5" />}
+              ? <Icon name="check" size={16} className="text-green-600" />
+              : <Icon name="copy" size={16} />}
             onClick={() => void copy(token)}
           />
         </div>
@@ -221,7 +220,7 @@ const TokenRow: FunctionComponent<{
       </TableCell>
       <TableCell className="txt-body2">{formatTokenDate(token.createdAt)}</TableCell>
       <TableCell onClick={(e) => e.stopPropagation()}>
-        <IconActions disabled={!isActive} icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+        <IconActions disabled={!isActive} icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
           {isActive && (
             <IconActionsItem
               onClick={() => onRotate(token.id)}
@@ -324,7 +323,7 @@ export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string 
             open={generateDrawerOpen}
             onClose={() => setGenerateDrawerOpen(false)}
             trigger={
-              <Button priority="secondary" size="sm" startIcon={<Plus className="h-4 w-4" />} onClick={() => setGenerateDrawerOpen(true)}>
+              <Button priority="secondary" size="sm" startIcon={<Icon name="plus" size={16} />} onClick={() => setGenerateDrawerOpen(true)}>
                 <Trans>Generate token</Trans>
               </Button>
             }

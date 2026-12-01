@@ -1,8 +1,7 @@
-import { Avatar, Chip } from '@filigran/design-system';
+import { Avatar, Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -163,7 +162,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         rel="noreferrer noopener"
                         className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <Icon name="external-link" size={16} className="shrink-0" />
                         {finding.sourceScenarioId}
                       </a>
                     ) : (
@@ -180,7 +179,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         rel="noreferrer noopener"
                         className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <Icon name="external-link" size={16} className="shrink-0" />
                         {finding.sourceSimulationId}
                       </a>
                     ) : (
@@ -197,7 +196,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         rel="noreferrer noopener"
                         className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <Icon name="external-link" size={16} className="shrink-0" />
                         {finding.sourceInjectId}
                       </a>
                     ) : (
@@ -214,7 +213,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         rel="noreferrer noopener"
                         className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <Icon name="external-link" size={16} className="shrink-0" />
                         {primarySource.sourceFindingId}
                       </a>
                     ) : (

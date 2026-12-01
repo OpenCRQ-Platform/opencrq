@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
-import { Avatar, Chip } from '@filigran/design-system';
+import { Avatar, Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useParams } from '@tanstack/react-router';
 import { Trans } from '@lingui/react/macro';
-import { Pencil, Plus } from 'lucide-react';
 import type { CapabilityEvent } from '../types/capability';
 import { COVERAGE_BUCKETS, DERIVATION_WRITER, STRENGTH_RUNGS } from '@app/module/client';
 import { useQuery } from '@tanstack/react-query';
@@ -108,10 +107,10 @@ const EventContent = ({ event }: { event: CapabilityEvent }) => (
 
 const EventIcon = ({ event }: { event: CapabilityEvent }) => {
   const { type, oldStrength, newStrength, oldCoverage, newCoverage } = event;
-  let Icon = <Pencil className="h-2.5 w-2.5" />;
+  let glyph = <Icon name="pencil" size={16} />;
   let borderColor = 'border-green-500';
   if (type === 'assessment_set') {
-    Icon = <Plus className="h-2.5 w-2.5" />;
+    glyph = <Icon name="plus" size={16} />;
   } else if (isScopeEvent(event)) {
     // A null side is the tenant's value, not the undeclared default, so only a move between two declared values has a direction.
     const strengthDown = oldStrength !== null && newStrength !== null && STRENGTH_RUNGS.indexOf(newStrength) < STRENGTH_RUNGS.indexOf(oldStrength);
@@ -130,7 +129,7 @@ const EventIcon = ({ event }: { event: CapabilityEvent }) => {
   }
   return (
     <div className={`shrink-0 p-2 rounded-full border ${borderColor}`}>
-      {Icon}
+      {glyph}
     </div>
   );
 };

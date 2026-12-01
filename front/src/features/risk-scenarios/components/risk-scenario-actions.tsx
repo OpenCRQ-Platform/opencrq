@@ -1,8 +1,7 @@
-import { Input } from '@filigran/design-system';
+import { Icon, Input } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { EllipsisVertical, Pencil } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -43,8 +42,8 @@ interface RiskScenarioActionsProps {
 
 export const RiskScenarioActions: FunctionComponent<RiskScenarioActionsProps> = ({ riskScenario, edit, onEditChange }) => (
   <>
-    <IconActions className="h-9 w-9" icon={<EllipsisVertical className="h-5 w-5 text-primary" />} priority="secondary">
-      <IconActionsItem startIcon={<Pencil className="h-4 w-4" />} onClick={() => onEditChange('name')}>
+    <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-primary" />} priority="secondary">
+      <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => onEditChange('name')}>
         <Trans>Edit</Trans>
       </IconActionsItem>
     </IconActions>

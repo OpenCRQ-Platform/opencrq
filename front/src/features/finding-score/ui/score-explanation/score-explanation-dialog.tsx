@@ -1,8 +1,7 @@
-import { Button, Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@filigran/design-system';
+import { Button, Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ScorePart } from '@app/module/client';
-import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { FindingScoreBreakdown } from '../finding-score-section';
@@ -135,7 +134,7 @@ export const ExplanationDialogButton: FunctionComponent<ExplanationDialogContent
               className,
             )}
           >
-            <Info aria-hidden className="size-[13px]" />
+            <Icon name="info" size={16} />
           </button>
         </DialogTrigger>
       )}

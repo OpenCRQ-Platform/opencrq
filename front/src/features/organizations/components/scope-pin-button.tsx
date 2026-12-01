@@ -1,6 +1,5 @@
-import { IconButton } from '@filigran/design-system';
+import { Icon, IconButton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Pin } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { cn } from '../../../utils';
@@ -21,7 +20,7 @@ export const ScopePinButton: FunctionComponent<ScopePinButtonProps> = ({ pinned,
           className={cn(!pinned && 'text-default-secondary')}
           aria-label={label}
           aria-pressed={pinned}
-          icon={<Pin className="h-4 w-4" fill={pinned ? 'currentColor' : 'none'} />}
+          icon={<Icon name="pin" size={16} className={pinned ? 'fill-current' : undefined} />}
           onClick={(event) => {
             event.stopPropagation();
             onToggle(!pinned);

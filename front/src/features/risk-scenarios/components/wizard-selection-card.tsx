@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 
 const getInitials = (name: string): string => {
   const trimmed = name.trim();
@@ -52,7 +52,7 @@ export const WizardSelectionCard: FunctionComponent<WizardSelectionCardProps> = 
       )}
     </div>
     {selected && (
-      <Check className="h-4 w-4 shrink-0 text-primary" />
+      <Icon name="check" size={16} className="shrink-0 text-primary" />
     )}
   </button>
 );

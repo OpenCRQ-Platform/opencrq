@@ -1,9 +1,8 @@
-import { Button, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Icon, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import type { ChangeTab } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, linkOptions } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PeriodWindowId } from '../../../../components/shared';
 import type { AleDecomposition, FactorReading, RunTimeline, TimeAxis } from './ale-decomposition-utils';
@@ -214,7 +213,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
           </div>
           <div className="flex items-center gap-2">
             {opensChanges && (
-              <Button priority="secondary" size="sm" asChild endIcon={<ArrowRight className="size-3.5" />}>
+              <Button priority="secondary" size="sm" asChild endIcon={<Icon name="arrow-right" size={16} />}>
                 <Link {...changesLink('ale')}>{t`What changed`}</Link>
               </Button>
             )}

@@ -1,11 +1,10 @@
 import { Alert, Hero, HeroBody, HeroHeader, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Cable, Database, Gauge, Hourglass, Play, SatelliteDish } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { Fragment, useState } from 'react';
 import type { RibbonValues } from '../connector-ribbon-utils';
+import type { AnyIconName } from '../../../components/ui/gap-icon';
 import {
   advanceSampleWindow,
   buildRibbonValues,
@@ -14,6 +13,7 @@ import {
   isRibbonFlowing,
   shouldWarnNoWorker,
 } from '../connector-ribbon-utils';
+import { AnyIcon } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
 import { useOptionalTenant } from '../../../providers';
 
@@ -21,7 +21,7 @@ const brandMix = (percent: number): string =>
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS color expression, not copy
   `color-mix(in srgb, var(--fds-color-filigran-brand-primary) ${percent}%, transparent)`;
 
-const RibbonNode: FunctionComponent<{ icon: LucideIcon, value: string, label: string }> = ({ icon: NodeIcon, value, label }) => (
+const RibbonNode: FunctionComponent<{ icon: AnyIconName, value: string, label: string }> = ({ icon, value, label }) => (
   <div className="flex max-w-28 shrink-0 flex-col items-center gap-1.5 text-center">
     <span
       aria-hidden
@@ -33,7 +33,7 @@ const RibbonNode: FunctionComponent<{ icon: LucideIcon, value: string, label: st
         color: 'var(--fds-color-filigran-brand-primary)',
       }}
     >
-      <NodeIcon className="size-[18px]" />
+      <AnyIcon name={icon} size={20} />
     </span>
     <Text as="span" variant="content-base-bold" className="leading-none tabular-nums">{value}</Text>
     <Text as="span" variant="content-compact" className="leading-tight text-default-secondary">{label}</Text>
@@ -93,13 +93,13 @@ const useRibbonState = (): { values: RibbonValues, flowing: boolean, warnNoWorke
 
 export const IntegrationsHero: FunctionComponent = () => {
   const { values, flowing, warnNoWorker } = useRibbonState();
-  const nodes: Array<{ icon: LucideIcon, value: string, label: string }> = [
-    { icon: Cable, value: values.configuredConnectors, label: t`Configured connectors` },
-    { icon: Hourglass, value: values.queuedRuns, label: t`Queued runs` },
-    { icon: Play, value: values.runningNow, label: t`Running now` },
-    { icon: Gauge, value: values.ingestionRate, label: t`Ingestion rate` },
-    { icon: SatelliteDish, value: values.streamCatchup, label: t`Stream catch-up` },
-    { icon: Database, value: values.recordsIngested, label: t`Records ingested` },
+  const nodes: Array<{ icon: AnyIconName, value: string, label: string }> = [
+    { icon: 'cable', value: values.configuredConnectors, label: t`Configured connectors` },
+    { icon: 'hourglass', value: values.queuedRuns, label: t`Queued runs` },
+    { icon: 'play', value: values.runningNow, label: t`Running now` },
+    { icon: 'gauge', value: values.ingestionRate, label: t`Ingestion rate` },
+    { icon: 'satellite-dish', value: values.streamCatchup, label: t`Stream catch-up` },
+    { icon: 'database', value: values.recordsIngested, label: t`Records ingested` },
   ];
   return (
     // One element, so the empty live region below never claims a gap of the page's column.

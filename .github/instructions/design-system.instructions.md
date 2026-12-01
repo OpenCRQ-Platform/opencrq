@@ -157,3 +157,26 @@ meant no wizard in the app had ever shown them.
 
 The bridge that makes this so, and what to check after a version bump, are in the `fds-migration`
 conventions, which load on the stylesheet files themselves.
+
+## Icons
+
+Every icon is drawn by the FDS `<Icon name="...">`, never by `lucide-react`: `ICON_NAMES` holds Lucide's
+glyphs under their kebab-case names, so the drawing is the same. Read the vocabulary from `ICON_NAMES`
+(`dist/components/icon/icon-registry.generated.mjs`), never from memory.
+
+- **Always pass `size`**, one of 16, 20 or 24: the component defaults to 24, which is rarely what a
+  chip, a button or a table row wants. There is no other size, no `strokeWidth` and no `style`: the colour
+  comes from the text colour (`className`), and an icon whose colour is computed sits in a wrapper that
+  carries the `style`.
+- **Decorative by default**: `aria-hidden` is set for you. A standalone icon that carries meaning takes
+  an `aria-label`; one beside a word takes nothing.
+- **A glyph `ICON_NAMES` lacks** goes through `GapIcon` from `components/ui/gap-icon`, the one file allowed to
+  import `lucide-react` (ESLint `no-restricted-imports` forbids it everywhere else). `GapIcon` has `Icon`'s
+  API (`name: GapIconName`, `size`, `className`, `aria-label`). When a release ships the glyph, delete its entry
+  from `GAP_ICONS`: every `<GapIcon name="...">` of it stops compiling and moves to `<Icon>`, and
+  `gap-icon.test.tsx` fails while a name is in both. The missing glyphs are reported upstream, see the Icons
+  entry of `fds-migration/LIBRARY-FEEDBACK.md`; never approximate one with another glyph.
+- **An icon passed around as data** (a map, a prop, a utility's return value) is an icon **name**, never a
+  component: `IconName` when the design system ships every glyph, `AnyIconName` when the map mixes both kinds,
+  rendered with `Icon` or `AnyIcon` (which renders `Icon` for a design system name and `GapIcon` otherwise).
+  A pure `*-utils.ts` returns the name, so it stays free of React.

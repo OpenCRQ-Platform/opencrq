@@ -37,16 +37,28 @@ nothing shows a no-results state that offers to clear them, distinct from the em
 
 ## Icons (`@filigran/design-system@1.9.0`)
 
-Every icon goes through the FDS `<Icon>`, never `lucide-react`. What the settings rails needed that the
-vocabulary and the sizes do not offer yet:
+Every icon goes through the FDS `<Icon>`, never `lucide-react`.
 
-- **Missing glyphs.** `factory` (Sectors), `trending-down` (Loss Drivers), `gauge` (CRQ Indicators) and
-  `crosshair` (MITRE ATT&CK). Stopgaps: `custom/city`, `arrow-down-left`, `chart-column` and
-  `custom/attack-pattern` in `front/src/components/layout/settings-layout/taxonomies-toolbar-menu.tsx` and
-  `front/src/routes/_auth/$tenantId/{-$organizationId}/settings/engine/route.tsx`. Ask: add the four
-  Lucide glyphs to the generated registry.
-- **No `pause` glyph.** Disable on a Dependency Rules row needs `pause`; stopgap `circle-stop` in
-  `front/src/features/asset-dependencies/components/dependency-rules-data-table.tsx`. Ask: add `pause`.
+- **50 Lucide glyphs missing from `ICON_NAMES`** (1.14.0): `app-window`, `banknote`, `cable`, `calculator`,
+  `circle-dot`, `coins`, `cpu`, `crosshair`, `crown`, `diamond`, `dollar-sign`, `droplets`, `factory`,
+  `file-check`, `file-json`, `file-x-corner`, `gauge`, `git-branch`, `git-merge`, `globe`, `heart-pulse`, `hotel`,
+  `lock-open`, `maximize`, `merge`, `move-right`, `pause`, `pen-line`, `pickaxe`, `plane`, `radio-tower`, `rss`,
+  `ruler`, `scan`, `scroll-text`, `search-x`, `server-off`, `shapes`, `shield-alert`, `shield-x`, `shopping-cart`,
+  `smartphone`, `trending-down`, `trending-up`, `truck`, `undo-2`, `user-round`, `wheat`, `zoom-in`, `zoom-out`.
+  Used by the sector icons, the dependency graph, the score and asset histories, the empty and error states, the
+  onboarding tiles, the Integrations ribbon, the settings rails and an asset's technique reading. Stopgap:
+  `GapIcon` / `AnyIcon` in `front/src/components/ui/gap-icon.tsx`, the only file importing `lucide-react`, with
+  `Icon`'s API. Ask: add them to the generated registry. Reported upstream as a *Component gap*.
+- **Sizes above 24 and `strokeWidth`.** Empty and error states drew a 48px glyph (`h-12`) and a few marks a
+  heavier stroke (2.25, 3). `<Icon>` allows 16, 20 and 24 and no stroke: they are 24 and the default stroke.
+  Ask: a larger size for illustration-scale glyphs, if the design wants one.
+- **Two `lucide-react` versions.** `<Icon>` draws the glyphs of the `lucide-react` it bundles (1.23.0), while
+  `GapIcon` and the front's own dependency are 1.84.0. Of the glyphs the front draws through `<Icon>`, five have
+  different path data between the two: `calendar`, `circle-check`, `circle-question-mark`, `satellite-dish` and
+  `zap`. Ask: follow `lucide-react` releases, so the two sources stop drifting. Reported upstream.
+
+What the settings rails needed that the vocabulary and the sizes do not offer yet:
+
 - **18px size.** The OpenAEV scope switch draws its icons at 18px; `<Icon>` allows 16, 20 and 24 only.
   Stopgap: 20px in `front/src/components/layout/settings-layout/scope-switcher.tsx`. Ask: an 18px size, or
   a stated FDS size for the scope switch tile.

@@ -14,11 +14,10 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
 import type { ChipSeverity } from '@filigran/design-system';
-import { Alert, Button, Chip, Text } from '@filigran/design-system';
+import { Alert, Button, Chip, Icon, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { XtmOneRegistration, XtmOneRegistrationFailure } from '../../xtm-one/hooks/use-xtm-one-settings';
@@ -150,7 +149,7 @@ export const XtmOneCard: FunctionComponent = () => {
             <Button priority="secondary" asChild>
               <a href={openUrl} target="_blank" rel="noopener noreferrer">
                 {t`Open XTM One`}
-                <ExternalLink className="size-4" aria-hidden />
+                <Icon name="external-link" size={16} />
               </a>
             </Button>
           )}

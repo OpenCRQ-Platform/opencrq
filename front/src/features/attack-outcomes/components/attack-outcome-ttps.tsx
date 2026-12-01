@@ -2,11 +2,11 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Shield } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
 import type { DisplayCategory } from '../../mitre-attack/components';
+import { Icon } from '@filigran/design-system';
 import { DataPageWithTtpMatrix } from '../../../components/ui/data-page-layout';
 import { useTRPC } from '../../../lib';
 import {
@@ -68,7 +68,7 @@ export const AttackOutcomeTtps: FunctionComponent<AttackOutcomeTtpsProps> = ({ a
   if (!isLoading && techniques.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-        <Shield className="h-12 w-12 text-muted-foreground" />
+        <Icon name="shield" size={24} className="text-muted-foreground" />
         <div className="text-center">
           <p className="txt-subtitle2">
             <Trans>No ATT&CK techniques associated</Trans>

@@ -1,7 +1,6 @@
-import { Chip, Input } from '@filigran/design-system';
+import { Chip, Icon, Input } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { useNavigate } from '@tanstack/react-router';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { Suspense, useState } from 'react';
 import { uuidv7 } from 'uuidv7';
@@ -164,7 +163,7 @@ export const ServiceAccountsDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem onClick={() => void navigate({
               from: '/$tenantId/{-$organizationId}',
               to: 'settings/security/service-accounts/$serviceAccountId',

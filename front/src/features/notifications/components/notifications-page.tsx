@@ -1,5 +1,4 @@
-import { Button, Checkbox, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
-import { Bell } from 'lucide-react';
+import { Button, Checkbox, Icon, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -145,7 +144,7 @@ export const NotificationsPage: FunctionComponent = () => {
 
       {items.length === 0 && !isLoading ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
-          <Bell className="size-12 opacity-20" />
+          <Icon name="bell" size={24} className="opacity-20" />
           <p className="txt-sub-content">
             {filters.status === 'unread'
               ? t`You're all caught up! No unread notifications.`

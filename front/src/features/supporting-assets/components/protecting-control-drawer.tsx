@@ -1,8 +1,7 @@
-import { Paper, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Paper, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ProtectingControl, ProtectingTechnique, Verdicts } from '../protected-by-utils';
 import { ControlIdPill, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
@@ -193,7 +192,7 @@ const OpenAevResults: FunctionComponent<{ children: ReactNode }> = ({ children }
               aria-label={t`About the OpenAEV results`}
               className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-[var(--fds-radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
             >
-              <Info className="size-4" aria-hidden />
+              <Icon name="info" size={16} />
             </button>
           </TooltipTrigger>
           <TooltipContent side="top" className="max-w-75">

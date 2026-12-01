@@ -1,5 +1,4 @@
 import { t } from '@lingui/core/macro';
-import { UserRound } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetObservationProperties } from '@app/module/client';
 import { CardField, CollapsibleField, InfoField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
@@ -18,13 +17,14 @@ import {
 } from '../../../utils';
 import { isManualPropertyValue } from '../asset-manual-attribute-vocabulary';
 import { hasIdentityDetail } from '../identity-detail-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 /** The marker `overview.tsx`'s scalar fields already carry — reused here rather than a second "set by user" mechanism. */
 export const SetByUserMarker: FunctionComponent<{ isManual: boolean }> = ({ isManual }) => (
   isManual
     ? (
       <span title={t`Set by user`}>
-        <UserRound className="h-3.5 w-3.5 text-muted-foreground" aria-label={t`Set by user`} />
+        <GapIcon name="user-round" size={16} className="text-muted-foreground" aria-label={t`Set by user`} />
       </span>
     )
     : null

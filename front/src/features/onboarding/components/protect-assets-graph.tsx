@@ -2,7 +2,6 @@ import { Button, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
 import { useMutationState, useQueries } from '@tanstack/react-query';
-import { ServerOff } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import type { DependencyGraphPayload } from '../../asset-dependencies/dependency-graph-utils';
@@ -12,6 +11,7 @@ import { useTRPC } from '../../../lib';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from '../../asset-dependencies';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
 import { mergeDependencyGraphs, resolveSelectedAsset, toggleHiddenId, visiblePrimaryAssets } from '../protect-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 interface ProtectAssetsGraphProps {
   assets: ReadonlyArray<LinkTarget>,
@@ -71,7 +71,7 @@ export const ProtectAssetsGraph: FunctionComponent<ProtectAssetsGraphProps> = ({
   if (isError) {
     return (
       <Paper elevation={2} padding={16} className="flex items-center gap-3">
-        <ServerOff className="size-5 shrink-0" aria-hidden />
+        <GapIcon name="server-off" size={20} className="shrink-0" />
         <Text as="p" variant="content-compact">{t`The dependency graph could not be loaded.`}</Text>
       </Paper>
     );

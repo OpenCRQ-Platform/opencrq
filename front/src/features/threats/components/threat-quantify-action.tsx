@@ -1,9 +1,9 @@
 import { Button } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
-import { Calculator } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 interface ThreatQuantifyActionProps {
   /** The threat's best matching attack outcome, the one its risk scenario should quantify. */
@@ -25,7 +25,7 @@ export const ThreatQuantifyAction: FunctionComponent<ThreatQuantifyActionProps> 
           to="/$tenantId/{-$organizationId}/risk-scenarios/create"
           search={{ attackOutcomeId }}
         >
-          <Calculator className="h-4 w-4 shrink-0" aria-hidden />
+          <GapIcon name="calculator" size={16} className="shrink-0" />
           {t`Quantify risk`}
         </Link>
       </Button>

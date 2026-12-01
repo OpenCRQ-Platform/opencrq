@@ -1,8 +1,8 @@
-import { EllipsisVertical } from 'lucide-react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { RevenueBand } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { formatCompactCount, formatRevenueBand } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
@@ -68,7 +68,7 @@ export const OrganizationCard: FunctionComponent<OrganizationCardProps> = ({
         <div className="flex items-center gap-2">
           {isCurrent === true && <CurrentMark label={t`Current scope`} />}
           <ScopePinButton pinned={pinned} onToggle={onPinnedChange} />
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();

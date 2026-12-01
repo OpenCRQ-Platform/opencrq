@@ -1,6 +1,5 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { PlanMoveWarning } from '../treatment-plan-utils';
 import { TooltipHintProvider } from '../../../components/shared';
@@ -26,7 +25,7 @@ export const PlanMoveWarningHint: FunctionComponent<{ warning: PlanMoveWarning }
             aria-label={label}
             className="inline-flex shrink-0 cursor-help items-center justify-center text-icon-warning"
           >
-            <TriangleAlert aria-hidden="true" className="size-4" />
+            <Icon name="triangle-alert" size={16} />
           </button>
         </TooltipTrigger>
         <TooltipContent side="left">{label}</TooltipContent>

@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { RefreshCw } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ResimulationControl } from '../treatment-plan-utils';
@@ -136,7 +135,7 @@ export const TreatmentPlanScenariosCard: FunctionComponent<TreatmentPlanScenario
         <Button
           priority="tertiary"
           size="sm"
-          startIcon={<RefreshCw className="size-3" />}
+          startIcon={<Icon name="refresh-cw" size={16} />}
           loading={resimulation === 'running'}
           onClick={onResimulate}
         >

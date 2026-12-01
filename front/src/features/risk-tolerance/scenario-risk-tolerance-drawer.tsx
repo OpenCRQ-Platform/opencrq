@@ -1,9 +1,8 @@
-import { Button, Radio, RadioGroup } from '@filigran/design-system';
+import { Button, Icon, Radio, RadioGroup } from '@filigran/design-system';
 import type { RiskTolerance } from '@app/module/client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { i18n } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
-import { PencilIcon, PlusIcon } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -121,7 +120,7 @@ const ScenarioRiskToleranceForm: FunctionComponent<ScenarioRiskToleranceFormProp
                     type="button"
                     priority="tertiary"
                     size="sm"
-                    startIcon={scopeTolerance === null ? <PlusIcon className="size-3" /> : <PencilIcon className="size-3" />}
+                    startIcon={scopeTolerance === null ? <Icon name="plus" size={16} /> : <Icon name="pencil" size={16} />}
                     onClick={() => setEditingScope(true)}
                   >
                     {scopeTolerance === null ? t`Set the risk scope threshold` : t`Edit the risk scope threshold`}

@@ -1,7 +1,6 @@
 import { DECLARED_ESTATE_KIND_VALUES } from '@app/module/client';
 import { Button } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { PenLine, Ruler } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { getConnectors } from '../../integrations';
@@ -64,7 +63,7 @@ export const ManualAssetsTile: FunctionComponent<{ organizationId: string }> = (
 
   return (
     <SourceTile
-      icon={<SourceGlyph icon={PenLine} />}
+      icon={<SourceGlyph icon="pen-line" />}
       chip={<ActiveChip count={count} />}
       name={t`Manual creation`}
       count={count === undefined ? undefined : assetsCountLabel(count)}
@@ -85,7 +84,7 @@ export const DeclaredEstateTile: FunctionComponent<{ organizationId: string }> =
 
   return (
     <SourceTile
-      icon={<SourceGlyph icon={Ruler} />}
+      icon={<SourceGlyph icon="ruler" />}
       chip={<ActiveChip count={count} />}
       name={t`Declared estate`}
       description={t`Gives every scenario the size of your estate, even before your assets are imported.`}

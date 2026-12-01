@@ -2,7 +2,6 @@ import { Button, Icon } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
-import { EllipsisVertical, Trash2 } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -75,10 +74,10 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
         {currentState === 'applicable' ? t({ message: 'Set aside', context: 'action' }) : t`Mark applicable`}
       </Button>
       {isHandAttached && (
-        <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
           <IconActionsItem
             className="text-feedback-error-primary"
-            startIcon={<Trash2 className="h-4 w-4 text-feedback-error-primary" />}
+            startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
             onClick={() => deleteConfirmation.requestConfirmation(evidenceId)}
           >
             {t`Delete`}

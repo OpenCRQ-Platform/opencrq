@@ -163,7 +163,7 @@ describe('BudgetReviewBriefCard', () => {
     renderCard();
 
     const tile = screen.getByText('Loss avoided per year').closest('span')!.parentElement!;
-    expect(Array.from(tile.querySelectorAll('svg.lucide-arrow-down'), (arrow) => arrow.getAttribute('width'))).toEqual(['24', '12']);
+    expect(Array.from(tile.querySelectorAll('svg.lucide-arrow-down'), (arrow) => arrow.getAttribute('width'))).toEqual(['24', '16']);
   });
 
   it('reads a closed review the same, at closing and without the figure states', () => {

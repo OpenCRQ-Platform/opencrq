@@ -1,8 +1,7 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Icon, Paper } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Pencil } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -211,7 +210,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
           <span className="txt-sub-content text-muted-foreground">
             <Trans>Loss drivers · {estimatedCount} of {shownCount} estimated</Trans>
           </span>
-          <Button startIcon={<Pencil className="size-4" />} onClick={() => openDrawer(null)}>
+          <Button startIcon={<Icon name="pencil" size={16} />} onClick={() => openDrawer(null)}>
             <Trans>Edit estimates</Trans>
           </Button>
         </div>

@@ -1,7 +1,6 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { cn } from '../../utils';
@@ -422,8 +421,8 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
               className={cn('mt-0.5 flex-shrink-0 rounded p-0.5', isHighlighted ? styles.chevronHover : 'hover:bg-muted')}
             >
               {expanded
-                ? <ChevronDown className="h-5 w-5" />
-                : <ChevronRight className="h-5 w-5" />}
+                ? <Icon name="chevron-down" size={20} />
+                : <Icon name="chevron-right" size={20} />}
             </button>
           )}
           <TechniqueLink

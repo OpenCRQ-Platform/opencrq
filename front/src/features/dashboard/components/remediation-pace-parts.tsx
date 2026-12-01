@@ -1,9 +1,8 @@
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Alert } from '@filigran/design-system';
+import { Alert, Icon } from '@filigran/design-system';
 import type { SeverityBand } from '@app/module/client';
-import { Clock } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { OccupancyLevel, PaceFiguresLike } from '../remediation-pace-utils';
 import { MetricInfo } from '../../../components/shared';
@@ -137,7 +136,7 @@ export const NotEnoughHistory: FunctionComponent<{ measurableFrom: string | null
     : formatDateWith(utcDayToTimestamp(measurableFrom), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
     <div className="flex min-h-[340px] flex-col items-center justify-center gap-2.5 text-center">
-      <Clock className="text-muted-foreground h-7 w-7" aria-hidden />
+      <Icon name="clock" size={24} className="text-muted-foreground" />
       <p className="font-medium">
         <Trans>Not enough history yet</Trans>
       </p>

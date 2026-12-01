@@ -1,10 +1,9 @@
 import type { ChipSeverity } from '@filigran/design-system';
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { explainAssetPosture, postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import { Ban, CircleDot, TrendingDown, TrendingUp } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -17,6 +16,7 @@ import { cn, formatDateMinute } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { severityBandFigureColor } from '../../finding-score';
 import { buildPostureEvents, findingsInCause, postureEventPoints } from '../posture-events-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { postureBandLabel } from './posture-band-word';
 import { postureCauseDetail } from './posture-cause-sentence';
 import { PostureReading } from './posture-reading';
@@ -46,11 +46,11 @@ const KIND_SEVERITY: Record<PostureEventKind, ChipSeverity> = {
 
 const KindIcon: FunctionComponent<{ kind: PostureEventKind }> = ({ kind }) => {
   const icons: Record<PostureEventKind, ReactNode> = {
-    rise: <TrendingUp className="size-4" />,
-    fall: <TrendingDown className="size-4" />,
-    lost: <Ban className="size-4" />,
-    first: <CircleDot className="size-4" />,
-    regained: <CircleDot className="size-4" />,
+    rise: <GapIcon name="trending-up" size={16} />,
+    fall: <GapIcon name="trending-down" size={16} />,
+    lost: <Icon name="ban" size={16} />,
+    first: <GapIcon name="circle-dot" size={16} />,
+    regained: <GapIcon name="circle-dot" size={16} />,
   };
   return (
     <span aria-hidden className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-current/15', KIND_TONE[kind])}>

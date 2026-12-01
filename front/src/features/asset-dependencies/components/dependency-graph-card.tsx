@@ -1,4 +1,4 @@
-import { Button, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
+import { Button, Icon, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetRelationKind } from '@app/module/client';
@@ -10,7 +10,6 @@ import {
   SEVERITY_BANDS,
   UNKNOWN_LINK_ROLE,
 } from '@app/module/client';
-import { ArrowRightLeft, ArrowUp, Crown, MoveRight, Rss, Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -34,6 +33,7 @@ import {
 } from '../dependency-graph-utils';
 import { LINK_INK, MARKED_HALO_INK, TINT_ALPHA } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { DependencyGraphCounters } from './dependency-graph-counters';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
@@ -169,7 +169,7 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
           ))}
           {hasLift && (
             <span className="flex items-center gap-1.5">
-              <ArrowUp className="size-3 text-default-primary" strokeWidth={3} aria-hidden />
+              <Icon name="arrow-up" size={16} className="text-default-primary" />
               <Trans>given by the assigned user</Trans>
             </span>
           )}
@@ -180,7 +180,7 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
         <LegendCluster title={t`Impact if compromised`}>
           {SEVERITY_BANDS.map((band) => (
             <span key={band} className="flex items-center gap-1.5">
-              <Crown className="size-[13px]" strokeWidth={2.25} style={{ color: severityBandFillColor(band) }} aria-hidden />
+              <span className="inline-flex" style={{ color: severityBandFillColor(band) }}><GapIcon name="crown" size={16} /></span>
               {severityBandLabel(band)}
             </span>
           ))}
@@ -190,14 +190,14 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
       <LegendCluster title={t`OpenCRQ Posture`}>
         {POSTURE_BANDS.map((band) => (
           <span key={band} className="flex items-center gap-1.5">
-            <Shield className="size-[13px]" strokeWidth={2.25} style={{ color: severityBandFillColor(postureSeverityBand(band)) }} aria-hidden />
+            <span className="inline-flex" style={{ color: severityBandFillColor(postureSeverityBand(band)) }}><Icon name="shield" size={16} /></span>
             {postureBandLabel(band)}
           </span>
         ))}
       </LegendCluster>
 
       <span className="flex items-center gap-1.5 text-content-caption text-default-secondary">
-        <Rss className="size-[13px] text-[color:var(--fds-icon-default)]" strokeWidth={2.25} aria-hidden />
+        <GapIcon name="rss" size={16} className="text-[color:var(--fds-icon-default)]" />
         <Trans>Internet-facing</Trans>
       </span>
 
@@ -221,18 +221,18 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
       <LegendCluster title={t`Links`}>
         {relationKinds === null ? (
           <span className="flex items-center gap-2">
-            <MoveRight className="size-3.5" style={{ color: LINK_INK }} aria-hidden />
+            <span className="inline-flex" style={{ color: LINK_INK }}><GapIcon name="move-right" size={16} /></span>
             <Trans>supports</Trans>
           </span>
         ) : relationKinds.map((kind) => (
           <span key={kind} className="flex items-center gap-2">
-            <MoveRight className="size-3.5" style={{ color: LINK_INK }} aria-hidden />
+            <span className="inline-flex" style={{ color: LINK_INK }}><GapIcon name="move-right" size={16} /></span>
             {assetRelationLegendLabel(kind)}
           </span>
         ))}
         {hasMutualLink && (
           <span className="flex items-center gap-2">
-            <ArrowRightLeft className="size-3.5" aria-hidden />
+            <Icon name="arrow-right-left" size={16} />
             <Trans>support each other</Trans>
           </span>
         )}

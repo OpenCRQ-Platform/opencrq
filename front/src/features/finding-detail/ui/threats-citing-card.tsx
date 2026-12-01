@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { ActivityGradeBadge } from '../../threats/components/activity-grade-badge';
 import { buildOpenCtiObjectLink } from '../../supporting-assets/connectors-utils';
 import { formatDate } from '../../../utils';
@@ -53,7 +53,7 @@ export const ThreatsCitingCard: FunctionComponent<ThreatsCitingCardProps> = ({
           rel="noreferrer noopener"
           className="flex items-center gap-1.5 font-content-compact text-content-compact text-primary underline-offset-4 hover:underline"
         >
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+          <Icon name="external-link" size={16} className="shrink-0" />
           <Trans>Open {cveId} in OpenCTI</Trans>
         </a>
       ) : null}

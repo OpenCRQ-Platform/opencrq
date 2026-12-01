@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { COVERAGE_BUCKETS, STRENGTH_RUNGS } from '@app/module/client';
-import { Chip, Paper } from '@filigran/design-system';
+import { Chip, Icon, Paper } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { ControlIdPill } from '../../../components/shared';
@@ -43,7 +42,7 @@ const ChainFigure: FunctionComponent<{ label: string, sub: ReactNode, className:
   </div>
 );
 
-const ChainArrow: FunctionComponent = () => <ArrowRight aria-hidden="true" className="mt-6 size-3.5 shrink-0 text-default-secondary" />;
+const ChainArrow: FunctionComponent = () => <Icon name="arrow-right" size={16} className="mt-6 shrink-0 text-default-secondary" />;
 
 /** Below 48rem the control spans the row and its two scales sit under it, below their own headers. */
 const ControlsRow: FunctionComponent<{ className: string, children: ReactNode }> = ({ className, children }) => (
@@ -127,7 +126,6 @@ export const BudgetReviewLineCard: FunctionComponent<BudgetReviewLineCardProps> 
   const canExpand = count > 0 && (controls === undefined || controls.length > 0);
   const { shown, more } = firstAndMore(controls ?? []);
   const expired = figure?.state === 'expired';
-  const Chevron = open ? ChevronDown : ChevronRight;
   const csfLabels = line.csfFunctions.map(csfFunctionLabel).join(', ');
 
   return (
@@ -178,7 +176,7 @@ export const BudgetReviewLineCard: FunctionComponent<BudgetReviewLineCardProps> 
           onClick={() => setOpen((current) => !current)}
           className="inline-flex items-center gap-1.5 self-start txt-body2 font-medium text-primary"
         >
-          <Chevron aria-hidden="true" className="size-4" />
+          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
           {open
             ? plural(count, { one: 'Hide its control', other: 'Hide its # controls' })
             : plural(count, { one: 'Show its control', other: 'Show its # controls' })}

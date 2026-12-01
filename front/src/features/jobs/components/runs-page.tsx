@@ -5,7 +5,6 @@ import type { RunSortKey } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { Merge } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -29,6 +28,7 @@ import { runTimings } from '../run-timings';
 import { useRunReferences } from '../use-run-references';
 import { RUN_STATUS_SEVERITY, runStatusLabel } from '../run-vocabulary';
 import { runsListSearchSchema } from '../runs-list-search';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { RunReferenceList } from './run-reference-list';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -120,7 +120,7 @@ export const RunsPage: FunctionComponent = () => {
                   aria-label={t`Absorbed an ask`}
                   className="flex shrink-0 cursor-default text-default-secondary focus-visible:outline-none focus-visible:ring-2 ring-focus"
                 >
-                  <Merge className="h-3 w-3" aria-hidden="true" />
+                  <GapIcon name="merge" size={16} />
                 </span>
               </TooltipHint>
             </TooltipHintProvider>

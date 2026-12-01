@@ -1,9 +1,8 @@
-import { Chip, Paper } from '@filigran/design-system';
+import { Chip, Icon, Paper } from '@filigran/design-system';
 import type { ChangeEvent, ChangeGroup, ScenarioTab } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, linkOptions } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import type { LabelledMarker } from './run-changes-curve';
@@ -81,7 +80,7 @@ const EngineRow: FunctionComponent<{ event: ChangeEvent }> = ({ event }) => {
         : (
           <span className="inline-flex items-center justify-end gap-1.5 tabular-nums">
             <span className="text-muted-foreground">{formatChangeValue(view, event.item, values.format, values.before)}</span>
-            <ArrowRight aria-label={t`to`} className="size-3.5 text-muted-foreground" />
+            <Icon name="arrow-right" size={16} className="text-muted-foreground" aria-label={t`to`} />
             {formatChangeValue(view, event.item, values.format, values.after)}
           </span>
         )}

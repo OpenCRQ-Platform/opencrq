@@ -1,7 +1,6 @@
-import { Button, Paper, Text } from '@filigran/design-system';
+import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
-import { Lightbulb } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { OnboardingStepKey } from '../onboarding-steps';
 import { useOnboardingWizard } from '../hooks/use-onboarding-wizard';
@@ -40,7 +39,7 @@ export const OnboardingStepLayout: FunctionComponent<OnboardingStepLayoutProps> 
               {titleAdornment}
             </div>
             <Paper elevation={2} padding={16} className="flex items-start gap-3">
-              <Lightbulb className="mt-0.5 size-5 shrink-0 text-[var(--fds-icon-info)]" aria-hidden />
+              <Icon name="lightbulb" size={20} className="mt-0.5 shrink-0 text-[var(--fds-icon-info)]" />
               <div className="flex flex-col gap-1">
                 <Text as="h3" variant="content-compact-bold">{t`Why this step?`}</Text>
                 <Text as="p" variant="content-compact">{why}</Text>

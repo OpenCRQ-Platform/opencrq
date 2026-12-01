@@ -1,4 +1,4 @@
-import { IconButton, Spinner } from '@filigran/design-system';
+import { Icon, IconButton, Spinner } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader, DataTableSelectionConfig, SelectionState } from '../legacy-ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -6,7 +6,6 @@ import type { CellContext, ColumnOrderState, ColumnVisibilityState, ExpandedStat
 import { flexRender } from '@tanstack/react-table';
 import type { LegacyFeatures, LegacyRow as Row } from '@tanstack/react-table/legacy';
 import { getPaginationRowModel, getSortedRowModel } from '@tanstack/react-table/legacy';
-import { ChevronDown, ChevronRight, Columns3, LayoutGrid, List, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -87,7 +86,7 @@ const expandColumn = <T extends { id: string }>(
         aria-controls={expanded ? subRowId(row.id) : undefined}
         aria-label={toggleLabel(row.original)}
         data-sub-row-toggle={row.id}
-        icon={expanded ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4" />}
+        icon={expanded ? <Icon name="chevron-down" size={16} /> : <Icon name="chevron-right" size={16} />}
         onClick={(event) => {
           event.stopPropagation();
           row.toggleExpanded();
@@ -552,7 +551,7 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
           <IconButton
             variant="destructive"
             priority="tertiary"
-            icon={<Trash2 className="size-4" />}
+            icon={<Icon name="trash-2" size={16} />}
             aria-label={t`Delete selected items`}
             onClick={() => setBulkDeleteOpen(true)}
           />
@@ -822,8 +821,8 @@ export const DataPageWithCards = <T extends { id: string }>({
   const isGrid = view === 'grid';
 
   const viewItems: Array<IconButtonGroupItem<'grid' | 'table'>> = [
-    { value: 'table', icon: <List className="h-4 w-4" />, tooltip: t`Lines view` },
-    { value: 'grid', icon: <LayoutGrid className="h-4 w-4" />, tooltip: t`Cards view` },
+    { value: 'table', icon: <Icon name="list" size={16} />, tooltip: t`Lines view` },
+    { value: 'grid', icon: <Icon name="layout-grid" size={16} />, tooltip: t`Cards view` },
   ];
 
   const viewToggle = <IconButtonGroup items={viewItems} value={view} onChange={setView} />;
@@ -939,8 +938,8 @@ export const DataPageWithTtpMatrix = <T extends { id: string }>({
   const [filterHighlightedOnly, setFilterHighlightedOnly] = useState(false);
 
   const viewItems: Array<IconButtonGroupItem<'table' | 'matrix'>> = [
-    { value: 'matrix', icon: <Columns3 className="h-4 w-4" />, tooltip: t`Matrix view` },
-    { value: 'table', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'matrix', icon: <Icon name="columns-3" size={16} />, tooltip: t`Matrix view` },
+    { value: 'table', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
   const viewToggle = <IconButtonGroup items={viewItems} value={view} onChange={setView} />;

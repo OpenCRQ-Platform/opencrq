@@ -1,9 +1,8 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { ArrowRight, ArrowUp } from 'lucide-react';
 import type { CoverageBucket, PostureSource, StrengthRung } from '@app/module/client';
 import type { CapabilityAssessment, CapabilityDetail } from '../types/capability';
 import { InfoTooltip } from '../../../../components/shared';
@@ -32,7 +31,7 @@ type ShownPosture = {
 const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null }> = ({ assessment }) => (
   <div aria-hidden className="grid grid-cols-[auto_auto] justify-self-start gap-1.5">
     <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
-      <ArrowUp className="size-2.5" />
+      <Icon name="arrow-up" size={16} />
       <span className="txt-mini uppercase [writing-mode:vertical-rl] rotate-180"><Trans>Strength</Trans></span>
     </div>
     <div className="flex flex-col gap-0.5">
@@ -56,7 +55,7 @@ const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null
     <div />
     <div className="flex items-center justify-center gap-1 text-muted-foreground">
       <span className="txt-mini uppercase"><Trans>Coverage</Trans></span>
-      <ArrowRight className="size-2.5" />
+      <Icon name="arrow-right" size={16} />
     </div>
   </div>
 );

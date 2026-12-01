@@ -1,12 +1,11 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { BUDGET_LINE_MAX_AMORTIZATION_YEARS } from '@app/module/client';
-import { IconButton, Input } from '@filigran/design-system';
+import { Icon, IconButton, Input } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
@@ -181,7 +180,7 @@ const RunControls: FunctionComponent<RunControlsProps> = ({ reviewId, organizati
                 priority="tertiary"
                 size="sm"
                 aria-label={t`Remove ${controlName}`}
-                icon={<X aria-hidden="true" className="size-3.5" />}
+                icon={<Icon name="x" size={16} />}
                 onClick={() => onRemove(control.capabilityId)}
               />
             </li>

@@ -1,7 +1,6 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { daysSince, formatDate } from '../../../utils';
 import { kevCatalogUrl, splitRequiredAction } from '../remediation-utils';
@@ -108,7 +107,7 @@ export const KevRequiredActionBanner: FunctionComponent<KevRequiredActionBannerP
           rel="noreferrer noopener"
           className="flex w-fit items-center gap-1.5 font-content-compact text-content-compact text-primary underline-offset-4 hover:underline"
         >
-          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+          <Icon name="external-link" size={16} className="shrink-0" />
           <Trans>Read the entry in the CISA KEV catalog</Trans>
         </a>
       </div>

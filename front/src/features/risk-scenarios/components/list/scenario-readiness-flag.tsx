@@ -1,6 +1,5 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { ScenarioReadiness } from '@app/module/client';
-import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { TooltipHintProvider } from '../../../../components/shared';
 import { getScenarioInputLabel, getScenarioReadinessExplanation } from './scenario-readiness-labels';
@@ -36,7 +35,7 @@ export const ScenarioReadinessFlag: FunctionComponent<ScenarioReadinessFlagProps
             aria-label={`${explanation} ${inputs.join(', ')}`}
             className="flex shrink-0 cursor-default text-feedback-warning-primary focus-visible:outline-none focus-visible:ring-2 ring-focus"
           >
-            <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+            <Icon name="triangle-alert" size={16} />
           </span>
         </TooltipTrigger>
         <TooltipContent side="top">

@@ -1,5 +1,4 @@
-import { Button, Chip } from '@filigran/design-system';
-import { EllipsisVertical } from 'lucide-react';
+import { Button, Chip, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { EstateMode, RevenueBand } from '@app/module/client';
 import { useNavigate, useParams } from '@tanstack/react-router';
@@ -120,7 +119,7 @@ export const OrganizationsDataTable: FunctionComponent = () => {
             pinned={isPinned(row.original.id)}
             onToggle={(pinned) => setPinned(row.original.id, pinned)}
           />
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();

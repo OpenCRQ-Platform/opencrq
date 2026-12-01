@@ -1,7 +1,6 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { Trans } from '@lingui/react/macro';
-import { Play } from 'lucide-react';
 
 interface RunCrqButtonProps {
   isRunning: boolean,
@@ -16,7 +15,7 @@ interface RunCrqButtonProps {
 export const RunCrqButton: FunctionComponent<RunCrqButtonProps> = ({ isRunning, isDisabled, onRun }) => (
   <Button
     className="relative overflow-hidden"
-    startIcon={<Play className="h-4 w-4 shrink-0" />}
+    startIcon={<Icon name="play" size={16} className="shrink-0" />}
     loading={isRunning}
     disabled={isDisabled}
     onClick={onRun}

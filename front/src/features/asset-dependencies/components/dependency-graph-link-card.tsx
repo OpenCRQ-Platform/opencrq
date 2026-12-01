@@ -1,10 +1,9 @@
-import { Button, IconButton } from '@filigran/design-system';
+import { Button, Icon, IconButton } from '@filigran/design-system';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { X } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DrawnEdge } from '../dependency-graph-utils';
 import { edgeLift, formatWholePercent, isMutualEdge, isStoredLinkKind } from '../dependency-graph-utils';
@@ -235,7 +234,7 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
     <IconButton
       priority="tertiary"
       aria-label={t`Close the panel`}
-      icon={<X className="size-4" aria-hidden />}
+      icon={<Icon name="x" size={16} />}
       onClick={onClose}
     />
   );

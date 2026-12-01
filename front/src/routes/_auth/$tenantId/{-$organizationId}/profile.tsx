@@ -1,5 +1,4 @@
-import { Avatar, Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input } from '@filigran/design-system';
-import { ExternalLink, Pencil, RotateCcw } from 'lucide-react';
+import { Avatar, Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Icon, Input } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { createFileRoute, notFound, useBlocker } from '@tanstack/react-router';
@@ -160,10 +159,10 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
           isEditing ? (
             <div className="flex gap-2">
               <Button priority="secondary" onClick={handleCancel}>{t`Cancel`}</Button>
-              <Button startIcon={<Pencil className="size-4" />} onClick={handleSave}>{t`Save`}</Button>
+              <Button startIcon={<Icon name="pencil" size={16} />} onClick={handleSave}>{t`Save`}</Button>
             </div>
           ) : isTenantMember && (
-            <Button priority="secondary" startIcon={<Pencil className="size-4" />} onClick={() => setIsEditing(true)}>
+            <Button priority="secondary" startIcon={<Icon name="pencil" size={16} />} onClick={() => setIsEditing(true)}>
               {t`Edit profile`}
             </Button>
           )
@@ -187,7 +186,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
               {xtmOneProfileUrl && (
                 <a href={xtmOneProfileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
                   {t`Edit in XTM One`}
-                  <ExternalLink className="size-4" aria-hidden />
+                  <Icon name="external-link" size={16} />
                 </a>
               )}
             </div>
@@ -204,7 +203,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
         <SectionCard
           title={t`Tenant profile`}
           headerAction={hasTenantOverrides && !isEditing && (
-            <Button priority="secondary" startIcon={<RotateCcw className="size-4" />} onClick={handleResetTenantProfile}>
+            <Button priority="secondary" startIcon={<Icon name="rotate-ccw" size={16} />} onClick={handleResetTenantProfile}>
               {t`Reset to global`}
             </Button>
           )}

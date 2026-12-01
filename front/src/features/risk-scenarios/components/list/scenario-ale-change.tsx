@@ -1,7 +1,6 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import type { ScenarioAleChange } from '@app/module/client';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { LifelineDirection } from '../../../../components/shared';
 import { directionOfRelativeChange, LIFELINE_TONE_CLASS } from '../../../../components/shared';
@@ -85,7 +84,7 @@ export const ScenarioAleChangeCell: FunctionComponent<ScenarioAleChangeCellProps
         className,
       )}
     >
-      {rising ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+      {rising ? <Icon name="arrow-up" size={16} /> : <Icon name="arrow-down" size={16} />}
       {formatDollar(Math.abs(change.delta))}
       {change.deltaPct !== null && ` (${formatDeltaPct(change.deltaPct)})`}
       <ScenarioChangeSpan spanDays={change.spanDays} />

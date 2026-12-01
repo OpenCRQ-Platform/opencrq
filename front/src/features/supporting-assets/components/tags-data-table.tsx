@@ -1,7 +1,6 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { EllipsisVertical, GitMerge, Pencil, Trash2, Undo2 } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -18,6 +17,7 @@ import { useConfirmationDialog, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatList, resolveOptionFilter } from '../../../utils';
 import { TAGS_LIST_SEARCH_DEFAULTS, tagsListSearchSchema } from '../tags-list-search';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { AssetTagChip } from './asset-chips';
 import { TagMergeDialog } from './tag-merge-dialog';
 import { TAG_COLUMN_SIZES, TAG_NAME_CHIP_CLASS } from './tags-table-columns';
@@ -133,21 +133,21 @@ export const TagsDataTable: FunctionComponent = () => {
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
-            <IconActionsItem startIcon={<Pencil className="h-4 w-4" />} onClick={() => setAction({ kind: 'rename', tagId: row.original.id })}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+            <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => setAction({ kind: 'rename', tagId: row.original.id })}>
               {t`Rename`}
             </IconActionsItem>
-            <IconActionsItem startIcon={<GitMerge className="h-4 w-4" />} onClick={() => setAction({ kind: 'merge', tagId: row.original.id })}>
+            <IconActionsItem startIcon={<GapIcon name="git-merge" size={16} />} onClick={() => setAction({ kind: 'merge', tagId: row.original.id })}>
               {t`Merge into…`}
             </IconActionsItem>
             {row.original.mergedTags.length > 0 && (
-              <IconActionsItem startIcon={<Undo2 className="h-4 w-4" />} onClick={() => setAction({ kind: 'unmerge', tagId: row.original.id })}>
+              <IconActionsItem startIcon={<GapIcon name="undo-2" size={16} />} onClick={() => setAction({ kind: 'unmerge', tagId: row.original.id })}>
                 {t`Undo a merge…`}
               </IconActionsItem>
             )}
             <IconActionsItem
               className="text-feedback-error-primary"
-              startIcon={<Trash2 className="h-4 w-4 text-feedback-error-primary" />}
+              startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
               onClick={() => requestConfirmation(row.original.id)}
             >
               {t`Delete`}

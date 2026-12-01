@@ -1,6 +1,5 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
-import { RefreshCw } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useTRPC } from '../../../lib';
@@ -41,7 +40,7 @@ export const FigureFamilyDate: FunctionComponent<FigureFamilyDateProps> = ({ ris
       <Button
         priority="tertiary"
         size="sm"
-        startIcon={<RefreshCw className="size-3" />}
+        startIcon={<Icon name="refresh-cw" size={16} />}
         loading={isPending || activeSimulation != null}
         onClick={() => recompute({ riskScenarioId, family })}
       >

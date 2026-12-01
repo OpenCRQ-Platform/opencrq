@@ -1,9 +1,8 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
-import { PencilIcon } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { CardField, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -46,7 +45,7 @@ export const TreatmentPlanReturnCard: FunctionComponent<TreatmentPlanReturnCardP
         </span>
       )}
       headerAction={(
-        <Button priority="tertiary" size="sm" startIcon={<PencilIcon className="size-3" />} onClick={onEditCost}>
+        <Button priority="tertiary" size="sm" startIcon={<Icon name="pencil" size={16} />} onClick={onEditCost}>
           {hasCost ? <Trans>Edit the cost</Trans> : <Trans>Enter the cost</Trans>}
         </Button>
       )}

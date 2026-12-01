@@ -1,10 +1,10 @@
 import { plural, t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
-import { createElement } from 'react';
 import type { TargetedCountryLocation } from './targeted-countries-map-utils';
 import type { OverviewSector } from './threat-overview-utils';
 import { SectionCard } from '../../../components/shared';
+import { AnyIcon } from '../../../components/ui/gap-icon';
 import { cn } from '../../../utils';
 import { sectorIcon } from './sector-icon-utils';
 import { TargetedCountriesMap } from './targeted-countries-map';
@@ -27,11 +27,7 @@ const SectorTile: FunctionComponent<{ sector: OverviewSector }> = ({ sector }) =
       )}
       title={name}
     >
-      {createElement(sectorIcon(name), {
-        'aria-hidden': true,
-        size: 16,
-        className: cn('shrink-0', sector.matchesOrganization ? 'text-icon-alert' : 'text-default-secondary'),
-      })}
+      <AnyIcon name={sectorIcon(name)} size={16} className={sector.matchesOrganization ? 'text-icon-alert' : 'text-default-secondary'} />
       <span className="truncate">{name}</span>
       {sector.matchesOrganization && <span className="sr-only">{t`(this concerns you)`}</span>}
     </li>

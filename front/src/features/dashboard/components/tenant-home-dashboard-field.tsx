@@ -1,8 +1,8 @@
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Info } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { SettingsField, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useHasManageSecurity } from '../../../hooks';
@@ -35,7 +35,7 @@ export const TenantHomeDashboardField: FunctionComponent = () => {
                 aria-label={hint}
                 className="inline-flex size-4 cursor-help items-center justify-center border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
               >
-                <Info className="size-3.5" aria-hidden />
+                <Icon name="info" size={16} />
               </button>
             </TooltipHint>
           </TooltipHintProvider>

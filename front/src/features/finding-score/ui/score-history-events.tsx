@@ -2,7 +2,6 @@ import type { ChipSeverity } from '@filigran/design-system';
 import { Chip } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { CircleDot, MoveRight, TrendingDown, TrendingUp } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +12,7 @@ import { changePointsLabel } from '../../../components/shared/change-points-labe
 import { useTRPC } from '../../../lib';
 import { cn, formatDateMinute } from '../../../utils';
 import { buildScoreEvents, scoreEventBandMove, scoreEventPoints } from '../score-history-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { bandMoveSentence } from './score-history-lifeline';
 import { severityBandLabel } from './severity-ramp';
 
@@ -34,10 +34,10 @@ const KIND_SEVERITY: Record<ScoreEventKind, ChipSeverity> = {
 
 const KindIcon: FunctionComponent<{ kind: ScoreEventKind }> = ({ kind }) => {
   const icons: Record<ScoreEventKind, ReactNode> = {
-    rise: <TrendingUp className="size-4" />,
-    fall: <TrendingDown className="size-4" />,
-    first: <CircleDot className="size-4" />,
-    held: <MoveRight className="size-4" />,
+    rise: <GapIcon name="trending-up" size={16} />,
+    fall: <GapIcon name="trending-down" size={16} />,
+    first: <GapIcon name="circle-dot" size={16} />,
+    held: <GapIcon name="move-right" size={16} />,
   };
   return (
     <span aria-hidden className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-current/15', KIND_TONE[kind])}>

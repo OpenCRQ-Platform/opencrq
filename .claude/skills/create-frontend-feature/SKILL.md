@@ -152,7 +152,7 @@ Navigation is the FDS Navbar. Add a node to `getScopeNavigationNodes` in
 A tenant entry links out of any scope, so it takes the tenant's `params`:
 
 ```tsx
-{ kind: 'single', id: 'my-entities', label: t`My Entities`, icon: Target, link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/my-entities', params })) },
+{ kind: 'single', id: 'my-entities', label: t`My Entities`, icon: 'compass', link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/my-entities', params })) },
 ```
 
 A surface a risk scope owns goes in `scopeEntries` instead, which every scope's submenu repeats.

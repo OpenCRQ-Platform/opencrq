@@ -1,5 +1,4 @@
-import { IconButton } from '@filigran/design-system';
-import { Check, Copy } from 'lucide-react';
+import { Icon, IconButton } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { useCopyToClipboard } from '../../hooks';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
@@ -23,7 +22,7 @@ export const CopyableValue: FunctionComponent<CopyableValueProps> = ({ value, co
             priority="tertiary"
             size="sm"
             aria-label={copyLabel}
-            icon={copied ? <Check className="size-4 text-icon-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+            icon={copied ? <Icon name="check" size={16} className="text-icon-success" /> : <Icon name="copy" size={16} />}
             onClick={() => {
               void copy(value);
             }}
