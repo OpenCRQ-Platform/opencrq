@@ -31,6 +31,7 @@ export interface ServerBandCount {
 
 export interface FindingsPanelCounts {
   findings: number,
+  techniqueFindings: number,
   impactedAssets: number,
   newInWindow: number,
   estateAssetCount: number,

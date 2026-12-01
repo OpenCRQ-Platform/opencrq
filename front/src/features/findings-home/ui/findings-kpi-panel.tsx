@@ -63,9 +63,9 @@ const ExactCountLine: FunctionComponent<{ count: number }> = ({ count }) => {
 };
 
 /** With no trend line and an unabbreviated count there is nothing left to say, and an empty tooltip is a control that opens on nothing. */
-const volumeTooltip = (trend: ReactNode, count: number): ReactNode => (trend === null && !isCountAbbreviated(count)
+const volumeTooltip = (trend: ReactNode, count: number, detail: ReactNode): ReactNode => (trend === null && detail === null && !isCountAbbreviated(count)
   ? null
-  : <>{trend}<ExactCountLine count={count} /></>);
+  : <>{trend}{detail}<ExactCountLine count={count} /></>);
 
 /** Shared by both tabs: the assets unique findings span are the ones findings sit on. */
 const ImpactedAssetsCard: FunctionComponent<{ counts: FindingsPanelCounts, baselines: FindingBaselines | null }> = ({ counts, baselines }) => {
@@ -86,7 +86,7 @@ const ImpactedAssetsCard: FunctionComponent<{ counts: FindingsPanelCounts, basel
         <div>
           <Trans><TrendMark delta={assetsDelta} signed /> assets with at least one finding over the last {days} days ({previousAssets} previously)</Trans>
         </div>
-      ), counts.impactedAssets)}
+      ), counts.impactedAssets, null)}
     />
   );
 };
@@ -119,6 +119,10 @@ export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ cou
   const newDelta = baselines === null ? null : counts.newInWindow - baselines.newInPreviousWindow;
   const previousFindings = baselines === null ? '' : formatNumber(baselines.findingsStockBefore, locale);
   const previousNew = baselines === null ? '' : formatNumber(baselines.newInPreviousWindow, locale);
+  const techniques = formatNumber(counts.techniqueFindings, locale);
+  const techniqueLine = counts.techniqueFindings === 0
+    ? null
+    : <div className="text-default-secondary"><Trans>Of which {techniques} technique findings, with no score.</Trans></div>;
 
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
@@ -134,7 +138,7 @@ export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ cou
             <div>
               <Trans><TrendMark delta={findingsDelta} signed /> findings over the last {days} days ({previousFindings} previously)</Trans>
             </div>
-          ), counts.findings)}
+          ), counts.findings, techniqueLine)}
         />
         <ImpactedAssetsCard counts={counts} baselines={baselines} />
         <KpiCard
@@ -148,7 +152,7 @@ export const FindingsKpiPanel: FunctionComponent<FindingsKpiPanelProps> = ({ cou
             <div>
               <Trans><TrendMark delta={newDelta} signed /> vs the previous {days} days ({previousNew} then)</Trans>
             </div>
-          ), counts.newInWindow)}
+          ), counts.newInWindow, null)}
         />
         {/* No trend on a band: the score is computed on read, so last week's banding does not exist. */}
         {SEVERITY_BANDS.map((band) => (
@@ -242,7 +246,7 @@ export const UniqueFindingsKpiPanel: FunctionComponent<UniqueFindingsKpiPanelPro
             <div>
               <Trans><TrendMark delta={trends.newInWindow} signed /> vs the previous {days} days ({previousNew} then)</Trans>
             </div>
-          ), uniqueCounts.newInWindow)}
+          ), uniqueCounts.newInWindow, null)}
         />
         {SEVERITY_BANDS.map((band) => {
           const delta = trends.bands[band];

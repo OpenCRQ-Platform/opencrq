@@ -512,7 +512,7 @@ export const findingScoreRepository = defineRepository({
    * over applicable findings alone.
    */
   findApplicableStockBefore: async ({ db, views }, before: Date, windowStart: Date) => {
-    // eslint-disable-next-line app/no-distinct-on-subquery -- tenant-wide, joining the CVE findings inside measured no faster
+    // eslint-disable-next-line app/no-distinct-on-subquery -- tenant-wide, the stock reads every finding of the tenant
     const stateBefore = db
       .selectDistinctOn([views.assetEvidenceHistory.assetEvidenceId], {
         assetEvidenceId: views.assetEvidenceHistory.assetEvidenceId,
@@ -536,7 +536,6 @@ export const findingScoreRepository = defineRepository({
       .from(views.assetEvidence)
       .leftJoin(stateBefore, eq(stateBefore.assetEvidenceId, views.assetEvidence.id))
       .where(and(
-        isScoredFinding(views),
         lt(views.assetEvidence.createdAt, before),
         or(isNull(stateBefore.state), eq(stateBefore.state, 'applicable')),
       ));
@@ -2075,15 +2074,17 @@ export const findingScoreRepository = defineRepository({
       .select({ value: count() })
       .from(views.supportingAssets)
       .where(estateFilter({ db, views }, estate, views.supportingAssets.id));
+    // The volumes count what the findings list lists, technique findings included: only the bands need a score.
     const [totals] = await db
       .select({
         findings: count(),
+        techniqueFindings: sql<number>`count(*) filter (where ${isNotNull(views.assetEvidence.mitreTechniqueId)})`,
         impactedAssets: countDistinct(views.assetEvidence.supportingAssetId),
         newInWindow: sql<number>`count(*) filter (where ${gte(views.assetEvidence.createdAt, windowStart)})`,
       })
-      .from(views.findingScores)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.findingScores.assetEvidenceId))
-      .where(and(eq(views.assetEvidence.currentState, 'applicable'), onEstate));
+      .from(views.assetEvidence)
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .where(and(isListedFinding(views), eq(views.assetEvidence.currentState, 'applicable'), onEstate));
 
     const bands = await db
       .select({
@@ -2098,6 +2099,7 @@ export const findingScoreRepository = defineRepository({
 
     return {
       findings: Number(totals?.findings ?? 0),
+      techniqueFindings: Number(totals?.techniqueFindings ?? 0),
       impactedAssets: Number(totals?.impactedAssets ?? 0),
       newInWindow: Number(totals?.newInWindow ?? 0),
       estateAssetCount: Number(estateAssets?.value ?? 0),
@@ -2112,8 +2114,7 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * Present counts only: the known exploited flag and an asset's exposure keep no history. Open is
-   * the applicable score line `findFindingsPanelCounts` counts, so the critical band agrees with the
-   * findings list.
+   * an applicable finding as `findFindingsPanelCounts` counts it, so both agree with the findings list.
    */
   findOpenFindingFigures: async (
     { db, views },
@@ -2129,11 +2130,11 @@ export const findingScoreRepository = defineRepository({
         knownExploited: sql<number>`count(*) filter (where ${cisaListedSql(views.cve)})`,
         aged: sql<number>`count(*) filter (where ${lt(views.assetEvidence.createdAt, params.firstSeenBefore)})`,
       })
-      .from(views.findingScores)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.findingScores.assetEvidenceId))
+      .from(views.assetEvidence)
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
       .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
-      .where(and(isOpen, onEstate));
+      .where(and(isListedFinding(views), isOpen, onEstate));
 
     return {
       open: Number(totals?.open ?? 0),

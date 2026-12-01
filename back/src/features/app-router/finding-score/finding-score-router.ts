@@ -531,6 +531,7 @@ const TopVulnerabilitySchema = z.object({
 const FindingsPanelCountsSchema = z.object({
   windowStart: z.date(),
   findings: z.number().int(),
+  techniqueFindings: z.number().int(),
   impactedAssets: z.number().int(),
   newInWindow: z.number().int(),
   estateAssetCount: z.number().int(),

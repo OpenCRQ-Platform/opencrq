@@ -275,18 +275,21 @@ describe('Finding Score Service', () => {
       expect((await listIn('dismissed')).items.map((row) => row.evidenceId)).toEqual([techniqueFinding]);
     });
 
-    it('should keep a technique finding out of the panel counts', async () => {
+    it('should count a technique finding in the panel volumes as the list does, and in no band', async () => {
       const assetId = await createAsset('Counted host', { exposure: 'internet_facing', criticality: 'high' });
       await attachCve(assetId, await insertCve('CVE-2026-0302', { kev: true }));
       await failedPrevention(assetId);
-      await failedPrevention(await createAsset('Technique-only host'));
+      await failedPrevention(await createAsset('Technique-only host', { exposure: 'internet_facing' }));
       await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
 
-      const counts = await services.withOrigin(adminOrigin).findingScore.getFindingsPanelCounts();
+      const read = services.withOrigin(adminOrigin).findingScore;
+      const counts = await read.getFindingsPanelCounts();
+      const figures = await read.getOpenFindingFigures(null);
 
-      expect(counts.findings).toBe(1);
-      expect(counts.impactedAssets).toBe(1);
+      expect(counts).toMatchObject({ findings: 3, techniqueFindings: 2, impactedAssets: 2, newInWindow: 3, pendingVector: 0 });
+      expect(counts.findings).toBe((await listEstate(adminOrigin)).total);
       expect(counts.bands.reduce((sum, band) => sum + band.total, 0)).toBe(1);
+      expect(figures).toMatchObject({ open: 3, internetExposed: 3, knownExploited: 1 });
     });
 
     it('should read the posture from the worst CVE finding when a failed prevention result stood above it', async () => {
@@ -379,6 +382,23 @@ describe('Finding Score Service', () => {
     it('should count a finding that already existed a week ago and was never dismissed', async () => {
       const assetId = await createAsset('Old host');
       await attachCveAt(assetId, 'CVE-2026-1001', daysAgo(10));
+
+      const baselines = await services.withOrigin(adminOrigin).findingScore.getFindingBaselines();
+
+      expect(baselines.findingsStockBefore).toBe(1);
+      expect(baselines.impactedAssetsStockBefore).toBe(1);
+    });
+
+    it('should count a technique finding in the stock, as the panel counts it', async () => {
+      await db.insert(assetEvidence).values([{
+        id: uuidv7(),
+        supportingAssetId: await createAsset('Tested host'),
+        tenantId: adminTenantId,
+        mitreTechniqueId: TECHNIQUE_T1190,
+        expectationType: 'prevention',
+        evaluatedAt: daysAgo(10),
+        createdAt: daysAgo(10),
+      }]);
 
       const baselines = await services.withOrigin(adminOrigin).findingScore.getFindingBaselines();
 
