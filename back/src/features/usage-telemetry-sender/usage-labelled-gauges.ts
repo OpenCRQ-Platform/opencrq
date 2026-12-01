@@ -77,9 +77,9 @@ const timeToFirstScenarioGauge: LabelledGaugeDefinition = {
   name: 'tenants_by_time_to_first_scenario_count',
   description: 'Tenants by the time from their creation to their first quantified scenario, in ranges; the time includes every wait, a synchronisation or the next day',
   read: async (db) => {
-    // One scan of the scenarios and one index probe each for its first run, then the earliest of a
-    // tenant's: no index leads with `risk_scenarios.tenant_id`, so a probe per tenant would scan the
-    // table again. A tenant without a creation date or without a run is left out.
+    // One scan of the scenarios and one index probe each for its first priced run, then the earliest
+    // of a tenant's: no index leads with `risk_scenarios.tenant_id`, so a probe per tenant would scan
+    // the table again. A tenant without a creation date or without a priced run is left out.
     const result = await db.execute<{ created_at: Date, first_run_at: Date }>(sql`
       select t.created_at, min(first_run.created_at) as first_run_at
       from ${schema.riskScenarios} rs
@@ -87,7 +87,7 @@ const timeToFirstScenarioGauge: LabelledGaugeDefinition = {
       cross join lateral (
         select r.created_at
         from ${schema.crqIndicatorRuns} r
-        where r.risk_scenario_id = rs.id
+        where r.risk_scenario_id = rs.id and r.ale_mean is not null
         order by r.created_at asc
         limit 1
       ) first_run
@@ -96,7 +96,7 @@ const timeToFirstScenarioGauge: LabelledGaugeDefinition = {
     `);
     const ranges = tally(result.rows.map(({ created_at: createdAt, first_run_at: firstRunAt }) =>
       firstScenarioRangeOf(Math.max(0, new Date(firstRunAt).getTime() - new Date(createdAt).getTime()))));
-    return [...ranges].map(([range, value]) => ({ attributes: { range }, value }));
+    return FIRST_SCENARIO_RANGES.map(({ range }) => ({ attributes: { range }, value: ranges.get(range) ?? 0 }));
   },
 };
 

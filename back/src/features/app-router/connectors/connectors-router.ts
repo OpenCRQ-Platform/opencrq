@@ -29,7 +29,8 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { ActivityHooks } from '../../../services/usage-telemetry';
 import type { TenantProcedure } from '../app-router-router';
-import { config, workerStaleAfterSeconds } from '../../../config';
+import { config } from '../../../config';
+import { workerStaleAfterSeconds } from '../../../worker-heartbeat';
 import { STREAM_LOG_RETENTION_LINES } from '../../../config-schema';
 import { router } from '../../../trpc';
 import {

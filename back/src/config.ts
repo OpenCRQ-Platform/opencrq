@@ -3,7 +3,7 @@ import nconf from 'nconf';
 import * as path from 'node:path';
 import { merge } from 'ts-deepmerge';
 import type { z } from 'zod';
-import { configSchema, WORKER_HEARTBEAT_STALE_AFTER_MS } from './config-schema';
+import { configSchema } from './config-schema';
 
 const currentPath = process.env.INIT_CWD || process.cwd();
 const resolveEnvFile = (file: string) => path.join(currentPath, 'config', `${file}.json`);
@@ -82,7 +82,3 @@ export const config = () => {
   }
   return cachedConfig;
 };
-
-/** How long a worker's heartbeat counts as recent, shared by everything that asks whether a worker is alive. */
-export const workerStaleAfterSeconds = (): number =>
-  (config().jobs?.heartbeat_stale_after_ms ?? WORKER_HEARTBEAT_STALE_AFTER_MS) / 1000;

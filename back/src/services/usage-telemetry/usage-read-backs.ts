@@ -7,9 +7,10 @@ import { EXPORTED_DAYS } from './usage-days';
 const { riskScenarios, crqIndicatorRuns } = schema;
 
 /**
- * The first stored run of every scenario, read through `crq_indicator_runs_risk_scenario_created_idx`:
- * one index probe per scenario, whatever the length of its history. A result equal to the latest is
- * never stored, but a first run has none, so it always is.
+ * The first run of every scenario that priced it, read through `crq_indicator_runs_risk_scenario_created_idx`:
+ * one index probe per scenario, which walks past the runs with no figure (a scenario with no TEF or
+ * no loss estimate stores one), as the Get started Scenarios step counts a scenario only once a run
+ * priced it.
  */
 export const readQuantifiedScenariosByDay = async (db: DrizzleDB): Promise<Array<DayValue>> => {
   const result = await db.execute<{ day: string, value: number }>(sql`
@@ -18,7 +19,7 @@ export const readQuantifiedScenariosByDay = async (db: DrizzleDB): Promise<Array
     cross join lateral (
       select r.created_at
       from ${crqIndicatorRuns} r
-      where r.risk_scenario_id = rs.id
+      where r.risk_scenario_id = rs.id and r.ale_mean is not null
       order by r.created_at asc
       limit 1
     ) first_run

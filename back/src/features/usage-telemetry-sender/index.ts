@@ -2,7 +2,8 @@ import { AggregationTemporalityPreference, OTLPMetricExporter } from '@opentelem
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { ATTR_SERVICE_INSTANCE_ID } from '@opentelemetry/semantic-conventions/incubating';
-import { config, workerStaleAfterSeconds } from '../../config';
+import { config } from '../../config';
+import { workerStaleAfterSeconds } from '../../worker-heartbeat';
 import { dbEngine } from '../../engines/db';
 import { registerEngine } from '../../engines/engines-manager';
 import { createPostgresUsageStorage, DAILY_SERIES, isUsageTelemetryEnabled } from '../../services/usage-telemetry';

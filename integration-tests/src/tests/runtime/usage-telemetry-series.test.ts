@@ -40,7 +40,7 @@ describe('Usage telemetry series (PostgreSQL)', () => {
     return id;
   };
 
-  const insertRun = async (riskScenarioId: string, createdAt: Date) => {
+  const insertRun = async (riskScenarioId: string, createdAt: Date, { priced = true }: { priced?: boolean } = {}) => {
     await db.insert(crqIndicatorRuns).values({
       id: uuidv7(),
       riskScenarioId,
@@ -50,7 +50,7 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       vulnerabilityP50: 0.2,
       vulnerabilityP95: 0.3,
       lefMean: 2,
-      aleMean: 100,
+      aleMean: priced ? 100 : null,
       techniqueCount: 10,
       coveredTechniqueCount: 4,
     });
@@ -94,8 +94,24 @@ describe('Usage telemetry series (PostgreSQL)', () => {
     });
   });
 
+  describe('risk_scenarios_quantified_by_day, runs with no figure', () => {
+    it('should count a scenario on the day of its first run that priced it, and not at all while none did', async () => {
+      const tenantId = await createTenant(services, adminId);
+      const priced = await createScenario(tenantId);
+      const never = await createScenario(tenantId);
+      await insertRun(priced, daysAgo(3), { priced: false });
+      await insertRun(priced, daysAgo(1));
+      await insertRun(never, daysAgo(2), { priced: false });
+
+      expect(await readQuantifiedScenariosByDay(db)).toEqual([{ day: utcDay(daysAgo(1)), value: 1 }]);
+    });
+  });
+
   describe('tenants_by_time_to_first_scenario_count', () => {
     const gauge = LABELLED_GAUGES.find(({ name }) => name === 'tenants_by_time_to_first_scenario_count');
+    // Every range is sent, an empty one at 0, as the wizard gauges send theirs.
+    const rangeCounts = (counts: Record<string, number>) =>
+      ['under_1h', 'under_1d', 'under_7d', 'under_30d', 'over_30d'].map((range) => ({ attributes: { range }, value: counts[range] ?? 0 }));
 
     it('should count a tenant once, in the range holding the delay to its first scenario', async () => {
       const tenantId = await createTenant(services, adminId);
@@ -106,7 +122,17 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       await insertRun(second, daysAgo(8));
       await insertRun(second, daysAgo(1));
 
-      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual([{ attributes: { range: 'under_7d' }, value: 1 }]);
+      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual(rangeCounts({ under_7d: 1 }));
+    });
+
+    it('should time a tenant to the first run that priced a scenario, not to an earlier run with no figure', async () => {
+      const tenantId = await createTenant(services, adminId);
+      await db.update(schema.tenants).set({ createdAt: daysAgo(10) }).where(eq(schema.tenants.id, tenantId));
+      const scenario = await createScenario(tenantId);
+      await insertRun(scenario, daysAgo(9.5), { priced: false });
+      await insertRun(scenario, daysAgo(2));
+
+      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual(rangeCounts({ under_30d: 1 }));
     });
 
     it('should leave out a tenant with no creation date and one with no quantified scenario', async () => {
@@ -117,7 +143,7 @@ describe('Usage telemetry series (PostgreSQL)', () => {
       await db.update(schema.tenants).set({ createdAt: daysAgo(3) }).where(eq(schema.tenants.id, idle));
       await createScenario(idle);
 
-      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual([]);
+      expect(await gauge?.read(db, labelledReadsOf(db))).toEqual(rangeCounts({}));
     });
   });
 

@@ -771,6 +771,20 @@ describe('Onboarding Wizards Service', () => {
       expect(facts.filter((wizard) => !wizard.hasSupportingAsset && !wizard.hasThreat)).toHaveLength(1);
     });
 
+    it('should read each scope of a tenant from its own answers', async () => {
+      const answeredScopeId = await createOtherScope();
+      await db.insert(onboardingWizards).values({ id: uuidv7(), tenantId, organizationId: answeredScopeId });
+      await createPrimaryAsset(answeredScopeId);
+      await setTolerance(answeredScopeId);
+      await declareEstate(answeredScopeId);
+
+      const steps = await readWizardStepStatuses(db);
+
+      expect(steps).toHaveLength(2);
+      expect(steps.filter((wizard) => wizard.protect === 'done')).toEqual([expect.objectContaining({ tolerance: 'done', assets: 'started' })]);
+      expect(steps.filter((wizard) => wizard.protect === 'todo')).toEqual([expect.objectContaining({ tolerance: 'todo', assets: 'todo' })]);
+    });
+
     it('should read nothing for a tenant without a wizard', async () => {
       await createTenant(services, adminId);
 

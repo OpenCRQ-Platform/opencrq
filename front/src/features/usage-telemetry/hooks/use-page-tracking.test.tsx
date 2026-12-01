@@ -96,6 +96,27 @@ describe('usePageTracking', () => {
     expect(JSON.stringify(batch?.input)).not.toContain('tenant-id-value');
   });
 
+  it('should send the held pages as the page is hidden, before the timer, in a call that survives a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { calls } = render('sending');
+    await firstReadDone(calls);
+    open('/tenant-id-value/risk-scenarios', '/platform/security/users/$userId');
+    expect(batches(calls)).toHaveLength(0);
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    } finally {
+      visibility.mockRestore();
+    }
+
+    expect(batches(calls)).toHaveLength(1);
+    expect(batches(calls)[0]).toMatchObject({ keepalive: true, input: { pages: [{ page: '/platform/security', count: 1 }, { page: '/platform/security/users/$userId', count: 1 }] } });
+  });
+
   it('should send nothing while the operator has turned the telemetry off', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { calls } = render('disabled');
