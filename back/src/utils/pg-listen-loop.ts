@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import type { Logger } from './logger';
 import { buildPgConnectionConfig, checkReleaseOnConnect } from './pg-connection';
+import { reconnectFailureLevel } from './reconnect-failure';
 import { sleep } from './utils';
 
 const MAX_RECONNECT_DELAY_MS = 30_000;
@@ -22,6 +23,7 @@ export interface PgListenLoopOptions<T> {
 export const startPgListenLoop = async <T>({ channel, signal, parse, onNotify, onListening, reconnectDelayMs, logger }: PgListenLoopOptions<T>): Promise<void> => {
   const initialReconnectDelayMs = reconnectDelayMs ?? 1_000;
   let currentReconnectDelayMs = initialReconnectDelayMs;
+  let failures = 0;
 
   const swallowPlaceholderError = (err: Error) => {
     logger.logFromError(err, 'LISTEN client error (no active handler)');
@@ -75,6 +77,7 @@ export const startPgListenLoop = async <T>({ channel, signal, parse, onNotify, o
       await client.query(`LISTEN ${channel}`);
       // Connection is healthy — reset backoff for the next disconnect.
       currentReconnectDelayMs = initialReconnectDelayMs;
+      failures = 0;
 
       try {
         onListening?.();
@@ -92,7 +95,9 @@ export const startPgListenLoop = async <T>({ channel, signal, parse, onNotify, o
 
       await Promise.race([disconnected, aborted]);
     } catch (err) {
-      logger.logFromError(err, 'LISTEN listener loop error');
+      failures += 1;
+      const log = reconnectFailureLevel(err, failures) === 'warn' ? logger.logWarnFromError : logger.logErrorFromError;
+      log(err, 'LISTEN listener loop error', { channel, failures });
     } finally {
       if (client) {
         if (onError) {

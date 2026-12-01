@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { planAfterChildExit } from './child-exit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createChildExitHandling, planAfterChildExit } from './child-exit';
 import { RELEASE_FENCED_EXIT_CODE } from './release-fence';
 
 describe('what the process manager does once a child has exited on its own', () => {
@@ -11,5 +11,46 @@ describe('what the process manager does once a child has exited on its own', () 
     expect(planAfterChildExit(3)).toEqual({ fenced: false, exitCode: 3 });
     expect(planAfterChildExit(0)).toEqual({ fenced: false, exitCode: 1 });
     expect(planAfterChildExit(null)).toEqual({ fenced: false, exitCode: 1 });
+  });
+});
+
+describe('the process manager after a child exited on its own', () => {
+  const stopProcessManager = (onStop?: () => void) => onStop?.();
+  const logger = () => ({ logTrace: vi.fn(), logWarn: vi.fn(), logError: vi.fn() });
+  const exitCode = process.exitCode;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    process.exitCode = exitCode;
+  });
+
+  it('should hold itself open, warning, until a stop is requested, once a newer release fenced the child', () => {
+    const log = logger();
+    const childExit = createChildExitHandling(log);
+
+    childExit.onChildExit(stopProcessManager, { processName: 'worker', script: 'index-worker.mjs', code: RELEASE_FENCED_EXIT_CODE, signal: null });
+
+    expect(vi.getTimerCount()).toBe(1);
+    expect(log.logWarn).toHaveBeenCalledTimes(1);
+    expect(log.logError).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(exitCode);
+
+    childExit.onStopRequested();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('should set a failing exit code, with an error, after any other exit', () => {
+    const log = logger();
+    const childExit = createChildExitHandling(log);
+
+    childExit.onChildExit(stopProcessManager, { processName: 'worker', script: 'index-worker.mjs', code: 0, signal: null });
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(log.logError).toHaveBeenCalledTimes(1);
+    expect(process.exitCode).toBe(1);
   });
 });

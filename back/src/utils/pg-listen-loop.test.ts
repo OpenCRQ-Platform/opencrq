@@ -5,7 +5,8 @@ import type * as PgConnection from './pg-connection';
 import { createLogger } from './logger';
 import { startPgListenLoop } from './pg-listen-loop';
 
-const failures: { connect?: Error, listening?: Error } = {};
+const failures: { connect?: Error, listening?: Error, connectAttempts: number } = { connectAttempts: 1 };
+let connects = 0;
 let controller: AbortController;
 
 vi.mock('../config', () => ({
@@ -25,7 +26,10 @@ vi.mock('pg', () => ({
   Client: class extends EventEmitter {
     connect() {
       if (failures.connect) {
-        controller.abort();
+        connects += 1;
+        if (connects >= failures.connectAttempts) {
+          controller.abort();
+        }
         return Promise.reject(failures.connect);
       }
       return Promise.resolve();
@@ -52,6 +56,8 @@ beforeEach(() => {
   controller = new AbortController();
   delete failures.connect;
   delete failures.listening;
+  failures.connectAttempts = 1;
+  connects = 0;
   emitted.length = 0;
   vi.spyOn(winston.transports.Console.prototype, 'log').mockImplementation((...args: Array<unknown>) => {
     const [info, next] = args;
@@ -70,6 +76,7 @@ const runOnce = async () => {
     signal: controller.signal,
     parse: (payload) => payload,
     onNotify: () => {},
+    reconnectDelayMs: 1,
     logger: createLogger({ feature: 'listen-test' }),
   });
   await new Promise((resolve) => {
@@ -94,6 +101,18 @@ describe('a LISTEN connection lost, through the real logger', () => {
 
     expect(emitted).toContainEqual({ level: 'warn', message: 'LISTEN client error' });
     expect(emitted.filter(({ level }) => level === 'error')).toEqual([]);
+  });
+
+  it('should log an error once reconnecting keeps failing, whatever the message', async () => {
+    failures.connect = new Error('Connection terminated unexpectedly');
+    failures.connectAttempts = 2;
+
+    await runOnce();
+
+    expect(emitted.filter(({ message }) => message === 'LISTEN listener loop error')).toEqual([
+      { level: 'warn', message: 'LISTEN listener loop error' },
+      { level: 'error', message: 'LISTEN listener loop error' },
+    ]);
   });
 
   it('should log an error when the database cannot be reached', async () => {

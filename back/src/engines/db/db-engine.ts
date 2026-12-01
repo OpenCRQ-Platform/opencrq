@@ -10,6 +10,7 @@ import { config } from '../../config';
 import { seedDefaultThreatsLoad } from '../../features/default-threats/default-threats-dataset';
 import { sleep } from '../../utils';
 import { createLogger } from '../../utils/logger';
+import { reconnectFailureLevel } from '../../utils/reconnect-failure';
 import { buildPgConnectionConfig, buildPgControlConnectionConfig, onPoolClientConnect, processRelease } from '../../utils/pg-connection';
 import { registerEngine } from '../engines-manager';
 import { imageLacksCommitTime, imageVersion } from '../../utils/platform-version';
@@ -24,7 +25,7 @@ import { xtmOneSeedDirectoryFromConfig } from './xtm-one-seed-accounts';
 
 const DB_ENGINE_KEY = 'db';
 const logger = createLogger({ engine: DB_ENGINE_KEY });
-const { logTrace, logWarn, logError, logFromError, logFromFatalError } = logger;
+const { logTrace, logWarn, logWarnFromError, logError, logFromError, logErrorFromError, logFromFatalError } = logger;
 
 const reconnecting = new Set<Pool>();
 
@@ -219,6 +220,7 @@ const startDbEngine = async () => {
     reconnecting.add(target);
     logTrace('Attempting to reconnect to the database...', { pool: name });
 
+    let failures = 0;
     while (true) {
       recordReconnectionAttempt(target, name);
       try {
@@ -228,7 +230,9 @@ const startDbEngine = async () => {
         reconnecting.delete(target);
         return;
       } catch (e) {
-        logFromError(e, 'Could not reconnect to the database. Retrying in 5 seconds...', { pool: name });
+        failures += 1;
+        const log = reconnectFailureLevel(e, failures) === 'warn' ? logWarnFromError : logErrorFromError;
+        log(e, 'Could not reconnect to the database. Retrying in 5 seconds...', { pool: name, failures });
         await sleep(5_000);
       }
     }
