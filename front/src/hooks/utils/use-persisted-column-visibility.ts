@@ -1,12 +1,12 @@
-import type { OnChangeFn, VisibilityState } from '@tanstack/react-table';
+import type { ColumnVisibilityState, OnChangeFn } from '@tanstack/react-table';
 import { usePersistedTableStateField } from './use-persisted-table-state-field';
 
 interface UsePersistedColumnVisibilityResult {
-  columnVisibility: VisibilityState,
-  setColumnVisibility: OnChangeFn<VisibilityState>,
+  columnVisibility: ColumnVisibilityState,
+  setColumnVisibility: OnChangeFn<ColumnVisibilityState>,
 }
 
-const EMPTY_COLUMN_VISIBILITY: VisibilityState = {};
+const EMPTY_COLUMN_VISIBILITY: ColumnVisibilityState = {};
 
 /**
  * Persists a table's column visibility (which columns the user hid) in the shared
@@ -18,7 +18,7 @@ const EMPTY_COLUMN_VISIBILITY: VisibilityState = {};
  */
 export const usePersistedColumnVisibility = (
   tableId: string,
-  defaultVisibility: VisibilityState = EMPTY_COLUMN_VISIBILITY,
+  defaultVisibility: ColumnVisibilityState = EMPTY_COLUMN_VISIBILITY,
 ): UsePersistedColumnVisibilityResult => {
   const [columnVisibility, setColumnVisibility] = usePersistedTableStateField(
     tableId,

@@ -3,7 +3,7 @@ import { EllipsisVertical } from 'lucide-react';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
-import { getSortedRowModel } from '@tanstack/react-table';
+import { getSortedRowModel } from '@tanstack/react-table/legacy';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-ui';
