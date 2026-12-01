@@ -1,4 +1,4 @@
-import type { OnChangeFn, VisibilityState } from '@tanstack/table-core';
+import type { OnChangeFn, VisibilityState } from '@tanstack/react-table';
 import { usePersistedTableStateField } from './use-persisted-table-state-field';
 
 interface UsePersistedColumnVisibilityResult {
