@@ -5,14 +5,15 @@ import type { GraphHistory } from '../../components/shared/graph-history';
 import type { FocusHops, FocusScope } from '../../components/shared/column-graph-focus-hops-utils';
 import type { DependencyGraphSelection } from './dependency-graph-utils';
 import type { GraphChange, GraphEntry, GraphEntryLog } from './graph-view-address-utils';
-import type { DependencyGraphView } from './graph-view-options';
+import type { DependencyGraphLayout, DependencyGraphView } from './graph-view-options';
 import type { UrlWriteOptions } from '../../hooks/utils/use-url-list-filters';
 import { useUrlListFilters } from '../../hooks/utils/use-url-list-filters';
 import { useGraphHistory } from '../../components/shared/graph-history';
-import { viewAfterLeaving } from './blast-scenario-utils';
-import { addressCentres, addressStepLabel, afterHistoryStep, changeReplaces, decodeSelection, encodeSelection, focusPatch, graphWrite, previousGraphEntry, recordGraphEntry, resolveGraphView, viewBeforeBlast } from './graph-view-address-utils';
+import { addressCentres, addressStepLabel, afterHistoryStep, changeReplaces, decodeSelection, encodeSelection, focusPatch, graphWrite, previousGraphEntry, recordGraphEntry, resolveGraphView } from './graph-view-address-utils';
 import { graphViewAddressSchema } from './graph-view-search';
 import { DEPENDENCY_GRAPH_VIEWS } from './graph-view-options';
+
+const EVERY_LAYOUT: ReadonlyArray<DependencyGraphLayout> = [...DEPENDENCY_GRAPH_VIEWS, 'blast'];
 
 type AddressPatch = Partial<z.infer<typeof graphViewAddressSchema>>;
 
@@ -39,30 +40,31 @@ const trackHistory = (history: { subscribe: (callback: (event: { location: Track
     const index = location.state.__TSR_index ?? 0;
     const address = graphViewAddressSchema.parse(defaultParseSearch(location.search));
     entryLog = afterHistoryStep(entryLog, { action: action.type, index, pathname: location.pathname });
-    entryLog = recordGraphEntry(entryLog, index, { graph: location.pathname, view: resolveGraphView(address.view ?? 'columns', address.failing, DEPENDENCY_GRAPH_VIEWS) });
+    entryLog = recordGraphEntry(entryLog, index, { graph: location.pathname, view: resolveGraphView(address.view ?? 'columns', address.failing, EVERY_LAYOUT) });
   });
 };
 
 interface GraphViewOptions {
-  /** `false` keeps the state in React state of this hook: no address read or write, no history entry, no "Previous view". */
+  /** `false` keeps the state in React state of this hook: no address read or write, no history entry. */
   inAddress?: boolean,
   pageFocus?: ReadonlyArray<string>,
-  views?: ReadonlyArray<DependencyGraphView>,
+  /** What the surface draws, everything by default: one without the blast radius shows it elsewhere, or not at all. */
+  layouts?: ReadonlyArray<DependencyGraphLayout>,
   remembered?: DependencyGraphView,
   rememberView?: (view: DependencyGraphView) => void,
 }
 
 interface GraphView {
-  layout: DependencyGraphView,
+  layout: DependencyGraphLayout,
   /** The address's own view, which a blast radius opened from it leaves it as. */
   view: DependencyGraphView,
-  /** The view the blast radius is left for, while it is on screen and one is known. */
-  previousView: Exclude<DependencyGraphView, 'blast'> | null,
+  /** The view the blast radius is left for, while it is on screen. */
+  previousView: DependencyGraphView | null,
   failing: ReadonlyArray<string>,
   reach: FocusHops,
   /** Opens the blast radius of these assets: `reach` left out, the address keeps what it holds. */
   show: (ids: Array<string>, reach?: FocusHops) => void,
-  /** Ends the scenario, going back in the history when that is where it came from. */
+  /** Ends the scenario, giving back the graph it was opened from: going back in the history when that is where it came from. */
   leave: () => void,
   switchView: (next: DependencyGraphView) => void,
   write: (patch: AddressPatch, change: GraphChange) => void,
@@ -103,7 +105,7 @@ export const useGraphSelection = (options?: GraphSelectionOptions): { selection:
 export const useGraphView = (options?: GraphViewOptions): GraphView => {
   const inAddress = options?.inAddress ?? true;
   const pageFocus = options?.pageFocus;
-  const views = options?.views ?? DEPENDENCY_GRAPH_VIEWS;
+  const layouts = options?.layouts ?? EVERY_LAYOUT;
   const remembered = options?.remembered ?? 'columns';
   const rememberView = options?.rememberView;
   const { filters, setFilters } = useGraphViewFilters(inAddress);
@@ -173,8 +175,8 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
 
   // A visit without a view of its own opens on the one remembered, written so a shared address carries it.
   useEffect(() => {
-    const seedView = viewAfterLeaving(remembered);
-    if (decidedRef.current || seedView === 'columns' || !views.includes(seedView)) {
+    const seedView = remembered;
+    if (decidedRef.current || seedView === 'columns' || !layouts.includes(seedView)) {
       return;
     }
     decidedRef.current = true;
@@ -183,10 +185,10 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
     } else {
       setFilters({ view: seedView });
     }
-  }, [navigate, remembered, views, inAddress, setFilters]);
+  }, [navigate, remembered, layouts, inAddress, setFilters]);
 
   const addressView = filters.view ?? 'columns';
-  const layout = resolveGraphView(addressView, filters.failing, views);
+  const layout = resolveGraphView(addressView, filters.failing, layouts);
   useEffect(() => {
     if (!inAddress) {
       return;
@@ -197,8 +199,7 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
   const previous: GraphEntry | null = inAddress ? previousGraphEntry(entryLog, index, graph) : null;
 
   const goBack = (): void => router.history.back();
-  const leaveTo = viewBeforeBlast(addressView, remembered);
-  const previousView = layout !== 'blast' ? null : (addressView === 'blast' ? (previous !== null && previous.view !== 'blast' ? previous.view : null) : addressView);
+  const previousView = layout === 'blast' ? addressView : null;
 
   return {
     layout,
@@ -208,21 +209,17 @@ export const useGraphView = (options?: GraphViewOptions): GraphView => {
     reach: filters.reach,
     show: (ids, reach) => write(reach === undefined ? { failing: ids } : { failing: ids, reach }, 'failing'),
     leave: () => {
-      if (previous !== null && previous.view === leaveTo) {
+      if (previous !== null && previous.view === addressView) {
         goBack();
         return;
       }
-      write({ view: leaveTo, failing: [], reach: 'all' }, 'view');
+      write({ failing: [], reach: 'all' }, 'failing');
     },
     switchView: (next) => {
       if (next === layout) {
         return;
       }
       decidedRef.current = true;
-      if (next === 'blast') {
-        write({ view: 'blast' }, 'view');
-        return;
-      }
       rememberView?.(next);
       write({ view: next, failing: [], reach: 'all' }, 'view');
     },

@@ -21,7 +21,7 @@ describe('graphViewAddressSchema', () => {
   });
 
   it('falls back to the default for what it cannot read, without throwing', () => {
-    expect(graphViewAddressSchema.parse({ view: 'sideways', centres: 5, unfocused: 'yes', selected: { a: 1 }, failing: ['x'], reach: 9 })).toMatchObject({
+    expect(graphViewAddressSchema.parse({ view: 'blast', centres: 5, unfocused: 'yes', selected: { a: 1 }, failing: ['x'], reach: 9 })).toMatchObject({
       centres: [],
       unfocused: false,
       failing: [],

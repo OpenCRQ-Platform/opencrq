@@ -16,7 +16,6 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTenant } from '../../../providers/tenant-provider';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
-import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { weakestText } from '../../asset-dependencies/requirement-layer-labels';
 import { weakestLinkSortKey } from '../../asset-dependencies/stake-table-utils';
@@ -161,7 +160,7 @@ export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionP
               onRequirementsLayerChange={() => undefined}
               hiddenCriteria={[]}
               onHiddenCriteriaChange={() => undefined}
-              views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
+              inSection
               focusRequirementId={requirementId}
               focusHops={{ value: hops, onChange: setHops, options: requirementHopOptions() }}
               focusOn={[requirementId]}

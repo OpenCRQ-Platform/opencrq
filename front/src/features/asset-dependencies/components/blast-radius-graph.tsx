@@ -1,6 +1,5 @@
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
-import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { Building2, ScrollText } from 'lucide-react';
@@ -184,7 +183,7 @@ interface BlastRadiusGraphProps {
   /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
   selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   imageCaption?: () => GraphImageCaption,
-  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  toolbar?: ColumnGraphToolbarSlots,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   status?: ColumnGraphStatus,
 }

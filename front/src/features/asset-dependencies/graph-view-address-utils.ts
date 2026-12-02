@@ -1,8 +1,7 @@
 import { t } from '@lingui/core/macro';
 import type { DependencyGraphSelection } from './dependency-graph-utils';
-import type { DependencyGraphView } from './graph-view-options';
+import type { DependencyGraphLayout, DependencyGraphView } from './graph-view-options';
 import { sameCentreIds } from '../../components/shared/column-graph-focus-hops-utils';
-import { viewAfterLeaving } from './blast-scenario-utils';
 
 /** What a reader does to a graph that the address records. */
 export type GraphChange = 'view' | 'focus' | 'depth' | 'failing' | 'filter' | 'selection';
@@ -29,7 +28,7 @@ interface AddressedView {
 /** What a step from one address to the next did, in the words of the Undo button; `null` when the graph's view did not change. */
 export const addressStepLabel = (before: AddressedView, after: AddressedView): string | null => {
   if (before.view !== after.view) {
-    return t`switch the view`;
+    return after.view === 'layered' ? t`arrange in layers` : t`stop arranging in layers`;
   }
   if (!sameValue(before.failing, after.failing)) {
     return after.failing.length === 0 ? t`leave what falls` : t`show what falls`;
@@ -80,28 +79,24 @@ export const focusPatch = (
 };
 
 /**
- * The view on screen: the blast radius while assets fail, else the address's view. `allowed` leaves
- * out a view a surface does not offer.
+ * What is on screen: the blast radius while assets fail, else the address's view. `allowed` leaves
+ * out what a surface does not offer.
  */
 export const resolveGraphView = (
   view: DependencyGraphView,
   failing: ReadonlyArray<string>,
-  allowed: ReadonlyArray<DependencyGraphView>,
-): DependencyGraphView => {
+  allowed: ReadonlyArray<DependencyGraphLayout>,
+): DependencyGraphLayout => {
   if (failing.length > 0 && allowed.includes('blast')) {
     return 'blast';
   }
-  return allowed.includes(view) ? view : (allowed[0] ?? 'columns');
+  return allowed.includes(view) ? view : 'columns';
 };
-
-/** The view a blast radius is left for: the address's own, and the one the page remembers when that is the blast radius itself. */
-export const viewBeforeBlast = (view: DependencyGraphView, remembered: DependencyGraphView): Exclude<DependencyGraphView, 'blast'> =>
-  view === 'blast' ? viewAfterLeaving(remembered) : view;
 
 /** What the browser's history says of one entry of this tab: the graph it showed and the view it drew. */
 export interface GraphEntry {
   graph: string,
-  view: DependencyGraphView,
+  view: DependencyGraphLayout,
 }
 
 export type GraphEntryLog = Readonly<Record<number, GraphEntry>>;
@@ -111,7 +106,7 @@ export const recordGraphEntry = (log: GraphEntryLog, index: number, entry: Graph
   return known !== undefined && known.graph === entry.graph && known.view === entry.view ? log : { ...log, [index]: entry };
 };
 
-/** The entry before `index`, when it showed the same graph: the one "Previous view" goes back to. */
+/** The entry before `index`, when it showed the same graph: the one leaving a blast radius goes back to. */
 export const previousGraphEntry = (log: GraphEntryLog, index: number, graph: string): GraphEntry | null => {
   const previous = index > 0 ? log[index - 1] : undefined;
   return previous?.graph === graph ? previous : null;

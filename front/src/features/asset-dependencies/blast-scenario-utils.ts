@@ -1,6 +1,5 @@
 import type { SecurityNeedLevel } from '@app/module/client';
 import { compareText, includesFolded } from '@app/utils/text-fold';
-import type { DependencyGraphView } from './graph-view-options';
 
 /** A failing asset once named: a primary asset, or a supporting asset, which fails through the primary assets it supports. */
 export interface FailingSource {
@@ -34,10 +33,6 @@ export const scenarioFailing = (fromAddress: ReadonlyArray<string>, pageAssetId:
   }
   return pageAssetId === undefined ? [] : [pageAssetId];
 };
-
-/** Where ending a scenario goes back to: the view it was reached from, never the blast radius itself. */
-export const viewAfterLeaving = (previous: DependencyGraphView | null): Exclude<DependencyGraphView, 'blast'> =>
-  previous === null || previous === 'blast' ? 'columns' : previous;
 
 /** The chips of the scenario line: the first ones named, the rest behind a count. */
 export const splitFailingChips = <T>(chips: ReadonlyArray<T>, shown = 3): { shown: Array<T>, more: Array<T> } => ({

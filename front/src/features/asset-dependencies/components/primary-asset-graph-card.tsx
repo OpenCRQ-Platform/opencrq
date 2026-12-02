@@ -1,6 +1,6 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Button, Paper, Spinner } from '@filigran/design-system';
+import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -17,9 +17,9 @@ import type { FailingOption } from '../blast-scenario-utils';
 import type { DependencyGraphView } from '../graph-view-options';
 import type { ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow } from '../../../components/shared/column-graph-legend';
-import type { ColumnGraphToolbarSlots, ColumnGraphViews, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
+import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
-import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS } from '../graph-view-options';
 import { useGraphView } from '../use-graph-view';
 import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { usePersistedView } from '../../../hooks';
@@ -56,8 +56,6 @@ const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
 /** Rounded, so a resize of a few pixels does not lay the graph out again. */
 const roundedAspect = (width: number, height: number): number => Math.round((width / Math.max(1, height)) * 10) / 10;
-/* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
 
 const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
@@ -71,7 +69,6 @@ interface PrimaryAssetGraphCardProps {
   /** Draws exactly the links it accepts, for a graph scoped to one concern of a page. */
   keepsLink?: (link: PrimaryGraphLink) => boolean,
   hiddenStrengths: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
-  /** Writes the strengths hidden and, with them, the threshold of the blast radius (`thresholdOfShownLinks`), in one entry of the history. */
   onHiddenStrengthsChange: (hiddenStrengths: Array<PrimaryToPrimaryLinkStrength>) => void,
   resourceType: string,
   onResourceTypeChange: (resourceType: string) => void,
@@ -81,8 +78,8 @@ interface PrimaryAssetGraphCardProps {
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
   /** Draws this requirement alone, its layer always on, for a page about it. */
   focusRequirementId?: string,
-  /** Stands for the card's own views on a page offering views of its own, the card then drawing its columns only. */
-  views?: ColumnGraphViews<DependencyGraphView>,
+  /** One section of a page among others: the card lays its graph out by the forces only and leaves the blast radius to `onShowBlastRadius`, or to the asset's page. */
+  inSection?: boolean,
   /** Where a page offering views of its own shows the blast radius in its own frame; left out, an action leads to the asset's page. */
   onShowBlastRadius?: (assetIds: Array<string>, reach: FocusHops) => void,
   focusHops?: ColumnGraphFocusHopsProps,
@@ -162,7 +159,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   hiddenCriteria,
   onHiddenCriteriaChange,
   focusRequirementId,
-  views,
+  inSection: givenInSection,
   onShowBlastRadius,
   focusHops,
   focusOn,
@@ -175,6 +172,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   instanceKey,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
+  const inSection = givenInSection ?? false;
   const trpc = useTRPC();
   const { effectiveTheme } = useTheme();
   const graphKey = focusRequirementId === undefined ? organizationId : `${organizationId}:${focusRequirementId}`;
@@ -186,8 +184,8 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const graphView = useGraphView({
     inAddress: keepsViewInAddress,
     pageFocus: focusOn,
-    views: views === undefined ? undefined : ['columns'],
-    remembered: views === undefined ? persistedLayout : 'columns',
+    layouts: inSection ? ['columns'] : undefined,
+    remembered: inSection ? 'columns' : persistedLayout,
     rememberView: persistLayout,
   });
   const { selection: ownSelection, setSelection } = graphView;
@@ -208,9 +206,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const [focusScope, setFocusScope] = useState<FocusScope | null>(null);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const failingIds = views === undefined ? graphView.failing : [];
+  const failingIds = inSection ? [] : graphView.failing;
   const reach = graphView.reach;
-  const layout = views !== undefined ? 'columns' : graphView.layout;
+  const layout = inSection ? 'columns' : graphView.layout;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [scenariosLayer, setScenariosLayer] = useState(false);
   const scenariosShown = scenariosLayer || focusRequirementId !== undefined;
@@ -345,25 +343,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       }],
     };
   };
-  const pickedFailing = pickedPrimaryAssets(pickedIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
-  const pickedBlock = failSelectionBlock(pickedFailing.length);
-  const focusedFailing = pickedPrimaryAssets(focusScope?.centreIds ?? [], new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
-  const switchView = (next: DependencyGraphView): void => {
-    if (next === 'blast' && layout !== 'blast') {
-      const failing = pickedFailing.length > 0 ? pickedFailing : focusedFailing;
-      if (failSelectionBlock(failing.length) === null) {
-        graphView.show(failing, focusScope?.hops);
-        return;
-      }
-      if (focusScope !== null) {
-        graphView.write({ view: 'blast', reach: focusScope.hops, selected: '' }, 'view');
-        return;
-      }
-    }
-    graphView.switchView(next);
-  };
-  const toolbar: ColumnGraphToolbarSlots<DependencyGraphView> = { views: views ?? dependencyGraphViews(layout, switchView) };
-  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
+  const toolbar: ColumnGraphToolbarSlots = inSection
+    ? {}
+    : { layered: { on: layout === 'layered', onChange: (on) => graphView.switchView(on ? 'layered' : 'columns') } };
   const { shown: threshold } = useBlastThreshold({ inAddress: keepsViewInAddress });
   const fallCounts = fallingCounts(links ?? [], drawnModel.nodes.map((node) => node.id), new Set(threshold));
   const criteria = criterionCounts(requirements ?? []);
@@ -378,7 +360,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       { id: 'requirements', count: requirementsLayer ? requirementCount : 0, label: plural(requirementCount, { one: '# requirement', other: '# requirements' }) },
       { id: 'broken', count: requirementsLayer ? brokenCount : 0, label: plural(brokenCount, { one: '# broken', other: '# broken' }) },
       { id: 'scenarios', count: model.scenarios.length, label: plural(model.scenarios.length, { one: '# risk scenario', other: '# risk scenarios' }) },
-      { id: 'unlinked', count: model.unlinkedCount, label: plural(model.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' }) },
+      { id: 'unlinked', count: drawnModel.unlinkedCount, label: plural(drawnModel.unlinkedCount, { one: '# without any link, not drawn', other: '# without any link, not drawn' }) },
     ].filter((counter) => counter.count > 0);
 
   const selectedNode = selection?.kind === 'node' ? model.nodes.find((node) => node.id === selection.id) : undefined;
@@ -415,7 +397,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         label: t`Show what falls if it fails (blast radius)`,
         icon: <Zap className="size-4" />,
         onSelect: () => {
-          if (views === undefined) {
+          if (!inSection) {
             graphView.show([node.id], focusScope?.hops);
           } else if (onShowBlastRadius === undefined) {
             pages.showBlastRadius('primary', node.id);
@@ -428,9 +410,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ];
   };
 
-  const canFail = views === undefined || onShowBlastRadius !== undefined;
+  const canFail = !inSection || onShowBlastRadius !== undefined;
   const showFailing = (ids: Array<string>, nextReach: FocusHops = 'all'): void => {
-    if (views === undefined) {
+    if (!inSection) {
       graphView.show(ids, nextReach);
     } else {
       onShowBlastRadius?.(ids, nextReach);
@@ -479,9 +461,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       onFailingIdsChange={(ids) => (ids.length === 0 ? graphView.leave() : graphView.write({ failing: ids }, 'failing'))}
     />
   );
-  const addFailingAction: Array<ToolbarAction> = layout === 'blast' && views === undefined
-    ? [{ id: 'add-failing', group: 'selection', priority: 5, label: t`Add a failing asset`, icon: <Plus className="size-4" aria-hidden />, onSelect: () => setIsPickerOpen(true) }]
-    : [];
+  const addFailingAction: Array<ToolbarAction> = inSection
+    ? []
+    : [{ id: 'add-failing', group: 'create', priority: 5, label: t`Add a failing asset`, icon: <Plus className="size-4" aria-hidden />, onSelect: () => setIsPickerOpen(true) }];
 
   const noType = t`No type`;
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
@@ -517,19 +499,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       onClearFilters();
     },
   };
-
-  const blastPrompt = layout === 'blast' && (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5" style={{ borderBottom: SUBTLE_BORDER }}>
-      <Button priority="secondary" onClick={() => setIsPickerOpen(true)}>
-        <Trans>Choose a failing asset</Trans>
-      </Button>
-      <span className="txt-sub-content text-[color:var(--fds-color-filigran-brand-primary)]">
-        {pickedBlock === 'too-many'
-          ? t`Select at most five assets`
-          : <Trans>Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops.</Trans>}
-      </span>
-    </div>
-  );
 
   const legend: ColumnGraphLegendContent = {
     hiddenIds: legendHiddenIds,
@@ -753,8 +722,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         reach={reach}
         onFailingIdsChange={(ids) => graphView.write({ failing: ids }, 'failing')}
         onLeave={graphView.leave}
-        previousViewLabel={previousViewLabel}
-        toolbar={toolbar}
+        previousViewLabel={graphView.previousView === null ? undefined : t`Graph view`}
         keepsViewInAddress={keepsViewInAddress}
         instanceKey={instanceKey}
       />
@@ -764,7 +732,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const card = (
     <Paper className={`flex flex-col overflow-hidden p-0 ${isFullScreen ? 'fixed inset-0 z-50' : ''}`}>
-      {blastPrompt}
       {body}
       {failingPicker}
     </Paper>

@@ -8,18 +8,18 @@ import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
+import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { DependencyGraphView } from '../graph-view-options';
 import { hopsDepth, hopsFromDepth } from '../../../components/shared/column-graph-focus-hops-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
-import { DEPENDENCY_GRAPH_VIEWS, dependencyGraphViews } from '../graph-view-options';
+import { DEPENDENCY_GRAPH_VIEWS } from '../graph-view-options';
 import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
 import { supportingAssetDependenciesListSearchSchema } from '../supporting-asset-dependencies-list-search';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
-import { scenarioFailing } from '../blast-scenario-utils';
 import { useGraphView } from '../use-graph-view';
 import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { graphWrite } from '../graph-view-address-utils';
@@ -84,8 +84,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     [data, unnamedAsset, internet],
   );
 
-  const toolbar = { views: dependencyGraphViews(layout, graphView.switchView) };
-  const previousViewLabel = toolbar.views?.choices.find((choice) => choice.value === graphView.previousView)?.label;
+  const toolbar: ColumnGraphToolbarSlots = { layered: { on: layout === 'layered', onChange: (on) => graphView.switchView(on ? 'layered' : 'columns') } };
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
     { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
@@ -130,13 +129,12 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
         <BlastRadiusCard
           key={blastScope[0]}
           organizationId={blastScope[0]}
-          failingIds={scenarioFailing(graphView.failing, supportingAssetId)}
+          failingIds={graphView.failing}
           reach={graphView.reach}
           onFailingIdsChange={(failing) => graphView.write({ failing }, 'failing')}
           onLeave={graphView.leave}
-          previousViewLabel={previousViewLabel}
+          previousViewLabel={graphView.previousView === null ? undefined : t`Graph view`}
           supportingPageAsset={{ id: supportingAssetId, name: supportingAssetName }}
-          toolbar={toolbar}
         />
       )}
       {view === 'graph' && drawsChain && (

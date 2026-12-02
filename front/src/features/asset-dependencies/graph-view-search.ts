@@ -3,7 +3,7 @@ import { focusHopsSchema } from '../../components/shared/column-graph-focus-hops
 import { urlBoolean } from '../../utils/url-boolean';
 import { urlSearchText } from '../../utils/url-search-text';
 
-export const GRAPH_VIEW_CHOICES = ['columns', 'layered', 'blast'] as const;
+export const GRAPH_VIEW_CHOICES = ['columns', 'layered'] as const;
 
 /**
  * What a graph holds in the address beyond its filters. `view` has no default stripped from the

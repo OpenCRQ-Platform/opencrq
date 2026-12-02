@@ -23,7 +23,7 @@ export const primaryAssetGraphFilterLines = ({ hiddenStrengths, resourceTypeName
   const strengths = hiddenStrengths.map(getLinkStrengthLabel).join(', ');
   const criteria = REQUIREMENT_CRITERIA.filter((criterion) => !hiddenCriteria.includes(criterion)).map(securityCriterionLabel).join(', ');
   return [
-    ...(hiddenStrengths.length > 0 ? [t`Strengths hidden: ${strengths}`] : []),
+    ...(hiddenStrengths.length > 0 ? [t`Strengths faded: ${strengths}`] : []),
     ...(resourceTypeName === null ? [] : [t`Runs through ${resourceTypeName}`]),
     ...(hiddenCriteria.length > 0 ? [t`Requirements protecting: ${criteria}`] : []),
   ];

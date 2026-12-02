@@ -58,7 +58,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
 }) => {
   const trpc = useTRPC();
   const arrangement = useGraphArrangement('requirements', organizationId);
-  const graphView = useGraphView({ views: ['columns'] });
+  const graphView = useGraphView({ layouts: ['columns'] });
   const ownSelectedId = graphView.selection?.kind === 'node' ? graphView.selection.id : null;
   const setSelectedId = (id: string | null): void => graphView.setSelection(id === null ? null : { kind: 'node', id });
   const [pickedIds, setPickedIds] = useState<ReadonlyArray<string>>([]);

@@ -56,18 +56,10 @@ export interface ToolbarAction {
   menu?: ReadonlyArray<ToolbarMenuEntry>,
 }
 
-interface ColumnGraphViewChoice<V extends string> {
-  value: V,
-  /** Says what the view answers: it is the button's name and its hint. */
-  label: string,
-  icon: ReactNode,
-}
-
-/** The views a graph offers, one on at a time, which sit in the Views group. */
-export interface ColumnGraphViews<V extends string> {
-  choices: ReadonlyArray<ColumnGraphViewChoice<V>>,
-  value: V,
-  onChange: (value: V) => void,
+/** The choice between the forces and the layers, which a caller laying its graph out either way puts in the Arrange group. */
+export interface ColumnGraphLayeredToggle {
+  on: boolean,
+  onChange: (on: boolean) => void,
 }
 
 /** A figure of the drawing the card says in words, after the graph's own counters. */
@@ -77,8 +69,8 @@ export interface ToolbarCounter {
 }
 
 /** What a card puts in its graph's toolbar. */
-export interface ColumnGraphToolbarSlots<V extends string = string> {
-  views?: ColumnGraphViews<V>,
+export interface ColumnGraphToolbarSlots {
+  layered?: ColumnGraphLayeredToggle,
   /** Listed in an info button's tooltip, in place of the toolbar, when the toolbar has no room for them whole. */
   counters?: ReadonlyArray<ToolbarCounter>,
   /** Actions of the card's own, set among the toolbar's by their group and priority. */
@@ -95,10 +87,9 @@ const FILTERS_FOLLOW: ReadonlySet<ToolbarGroupId> = new Set(['export', 'help']);
 const groupLabels = (): Record<ToolbarGroupId, string> => ({
   history: t`History`,
   view: t`View`,
-  views: t`Views`,
   arrange: t`Arrange`,
   selection: t`Selection`,
-  edit: t`Edit`,
+  create: t`Create and delete`,
   export: t`Export`,
   help: t`Help`,
 });

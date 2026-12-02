@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import type { ColumnGraphFilters, ColumnGraphFilterSection } from './column-graph-filters-utils';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow } from './column-graph-legend';
-import type { ColumnGraphViews } from './column-graph-toolbar';
+import type { ColumnGraphLayeredToggle } from './column-graph-toolbar';
 import type { GraphStep } from './graph-history-utils';
 import { stepLabelOf } from './graph-history';
 
@@ -149,19 +149,21 @@ export const undoableFilters = (
   }),
 });
 
-export const undoableViews = <V extends string>(
-  views: ColumnGraphViews<V>,
+export const undoableLayered = (
+  toggle: ColumnGraphLayeredToggle,
   record: Record,
-  latest: () => ColumnGraphViews<V> | undefined,
-): ColumnGraphViews<V> => ({
-  ...views,
-  onChange: (value) => {
-    const before = views.value;
-    if (value === before) {
+  latest: () => ColumnGraphLayeredToggle | undefined,
+): ColumnGraphLayeredToggle => ({
+  ...toggle,
+  onChange: (on) => {
+    if (on === toggle.on) {
       return;
     }
-    views.onChange(value);
-    const view = stepLabelOf(views.choices.find((choice) => choice.value === value)?.label ?? '');
-    record({ label: t`switch to ${view}`, undo: () => latest()?.onChange(before), redo: () => latest()?.onChange(value) });
+    toggle.onChange(on);
+    record({
+      label: on ? t`arrange in layers` : t`stop arranging in layers`,
+      undo: () => latest()?.onChange(!on),
+      redo: () => latest()?.onChange(on),
+    });
   },
 });

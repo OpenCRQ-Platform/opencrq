@@ -15,7 +15,6 @@ import { DependencyGraphCard } from '../../asset-dependencies/components/depende
 import { roleFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { SupportToPrimaryLinksCard } from '../../asset-dependencies/components/support-to-primary-links-card';
 import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepRole } from '../../asset-dependencies/dependency-graph-utils';
-import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../../asset-dependencies/link-roles-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS, primaryAssetPageListSearchSchema } from '../primary-asset-page-list-search';
@@ -104,7 +103,6 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
               declaresDependencies
               blastRadius={{ show: onShowBlastRadius }}
               keepsStateAs={`supports:${primaryAssetId}`}
-              toolbar={{ views: dependencyGraphViews('columns', () => undefined, { views: ['columns'] }) }}
               filters={{
                 sections: roleSections,
                 onClear: () => setFilters({ hops: PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE }),

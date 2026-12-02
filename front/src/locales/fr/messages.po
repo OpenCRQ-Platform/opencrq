@@ -272,7 +272,7 @@ msgstr "{0, plural, one {# technique} other {# techniques}}"
 msgid "{0, plural, one {# threat actor} other {# threat actors}}"
 msgstr "{0, plural, one {# acteur} other {# acteurs}}"
 
-#. placeholder {0}: model.unlinkedCount
+#. placeholder {0}: drawnModel.unlinkedCount
 msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 msgstr "{0, plural, one {# sans lien, non dessiné} other {# sans lien, non dessinés}}"
 
@@ -1033,9 +1033,6 @@ msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
-
-msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
-msgstr "{heldCount, plural, one {Libérer # nœud épinglé} other {Libérer # nœuds épinglés}}"
 
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
@@ -3243,6 +3240,12 @@ msgstr "ranger en colonnes"
 msgid "Arrange in columns"
 msgstr "Ranger en colonnes"
 
+msgid "arrange in layers"
+msgstr "ranger en couches"
+
+msgid "Arrange in layers"
+msgstr "Ranger en couches"
+
 msgid "Artificial intelligence"
 msgstr "Intelligence artificielle"
 
@@ -4222,9 +4225,6 @@ msgstr "Vérifiez que XTM_ONE__URL pointe vers XTM One et que sa version est com
 msgid "Checking"
 msgstr "Vérification en cours"
 
-msgid "Choose a failing asset"
-msgstr "Choisir un actif en panne"
-
 msgid "Choose a plan, or create a new one."
 msgstr "Choisissez un plan, ou créez-en un nouveau."
 
@@ -4233,9 +4233,6 @@ msgstr "Choisissez un actif primaire pour voir les actifs que cette règle lie."
 
 msgid "Choose a strength"
 msgstr "Choisir un niveau de dépendance"
-
-msgid "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
-msgstr "Choisissez un actif, ou sélectionnez-le dans le graphe puis choisissez Les faire tomber, pour voir son rayon d'impact : ce qui tombe s'il s'arrête."
 
 msgid "Choose at least one interested party"
 msgstr "Choisissez au moins une partie intéressée"
@@ -5004,6 +5001,9 @@ msgstr "Créer une partie intéressée"
 
 msgid "Create and compute"
 msgstr "Créer et calculer"
+
+msgid "Create and delete"
+msgstr "Création et suppression"
 
 msgid "Create and manage platform users."
 msgstr "Créer et gérer les utilisateurs de la plateforme."
@@ -5844,12 +5844,6 @@ msgstr "Interruption de service impossible"
 msgid "Draft"
 msgstr "Brouillon"
 
-msgid "Drag a node to pin it"
-msgstr "Faites glisser un nœud pour l'épingler"
-
-msgid "Drag a node to pin it for everyone"
-msgstr "Faites glisser un nœud pour l'épingler pour tous"
-
 msgid "Drag from an asset to what it depends on"
 msgstr "Glisser d'un actif vers ce dont il dépend"
 
@@ -6380,9 +6374,6 @@ msgstr "Tous les nœuds sont masqués"
 
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Toutes les paires qu'une capacité du catalogue pourrait contester, moins les paires qu'au moins un de vos contrôles déployés couvre sur cette famille."
-
-msgid "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
-msgstr "Chaque nœud épinglé retrouve la place que lui donne la disposition, pour tous les membres du périmètre. Cette action est irréversible."
 
 msgid "Every primary asset carrying one of them"
 msgstr "Tout actif primaire qui en porte une"
@@ -7678,9 +7669,6 @@ msgstr "Dans « {heldName} »"
 
 msgid "In brief"
 msgstr "En bref"
-
-msgid "In layers, the same each time"
-msgstr "En couches, identique à chaque fois"
 
 msgid "In progress runs ({count})"
 msgstr "Exécutions en cours ({count})"
@@ -9732,9 +9720,6 @@ msgstr "Aucun autre actif en panne ne peut être ajouté"
 msgid "No new notifications"
 msgstr "Aucune nouvelle notification"
 
-msgid "No node is pinned"
-msgstr "Aucun nœud n'est épinglé"
-
 msgid "No node matches"
 msgstr "Aucun nœud ne correspond"
 
@@ -11760,15 +11745,6 @@ msgstr "Brut"
 msgid "Re-attached to its sources."
 msgstr "Rattaché à ses sources."
 
-msgid "re-layout"
-msgstr "réorganiser"
-
-msgid "Re-layout this view"
-msgstr "Réorganiser cette vue"
-
-msgid "Re-layout this view, which rearranges the free nodes and keeps the pinned ones"
-msgstr "Réorganiser cette vue, ce qui réarrange les nœuds libres et garde les nœuds épinglés"
-
 msgid "Re-simulate scenarios"
 msgstr "Relancer les simulations"
 
@@ -11922,9 +11898,6 @@ msgstr "Prêt à simuler"
 msgid "Realistic pairing, driver not called"
 msgstr "Combinaison réaliste, inducteur non appelé"
 
-msgid "Rearrange the free nodes, pinned nodes stay"
-msgstr "Réarranger les nœuds libres, les nœuds épinglés restent"
-
 msgid "Reason"
 msgstr "Raison"
 
@@ -12062,11 +12035,11 @@ msgstr "Relations"
 msgid "Relays traffic on behalf of clients"
 msgstr "Relaie le trafic pour le compte des clients"
 
-msgid "release the pinned nodes"
-msgstr "libérer les nœuds épinglés"
+msgid "release the nodes"
+msgstr "libérer les nœuds"
 
-msgid "Release the pinned nodes"
-msgstr "Libérer les nœuds épinglés"
+msgid "Release the nodes and re-apply the forces"
+msgstr "Libérer les nœuds et relancer les forces"
 
 msgid "Relevance"
 msgstr "Pertinence"
@@ -12280,9 +12253,6 @@ msgstr "Réinitialiser l'état du connecteur"
 msgid "Reset detection links"
 msgstr "Réinitialiser les liens de détection"
 
-msgid "Reset for everyone"
-msgstr "Réinitialiser pour tous"
-
 msgid "Reset prevention links"
 msgstr "Réinitialiser les liens de prévention"
 
@@ -12291,12 +12261,6 @@ msgstr "Réinitialiser l'état"
 
 msgid "Reset table"
 msgstr "Réinitialiser le tableau"
-
-msgid "Reset the arrangement for everyone"
-msgstr "Réinitialiser la disposition pour tous"
-
-msgid "Reset the arrangement for everyone?"
-msgstr "Réinitialiser la disposition pour tous ?"
 
 msgid "Reset the detection links to catalogue recommendations"
 msgstr "Réinitialiser les liens de détection aux recommandations du catalogue"
@@ -13973,6 +13937,9 @@ msgstr "Import STIX"
 msgid "stop arranging in columns"
 msgstr "ne plus ranger en colonnes"
 
+msgid "stop arranging in layers"
+msgstr "ne plus ranger en couches"
+
 msgid "Stop its failure"
 msgstr "Ne plus le faire tomber"
 
@@ -14093,8 +14060,8 @@ msgstr "Robustesse rattachée à ses sources."
 msgid "Strength returned to the tenant value."
 msgstr "Robustesse revenue à la valeur du tenant."
 
-msgid "Strengths hidden: {strengths}"
-msgstr "Niveaux de dépendance masqués : {strengths}"
+msgid "Strengths faded: {strengths}"
+msgstr "Niveaux de dépendance estompés : {strengths}"
 
 msgid "strong"
 msgstr "forte"
@@ -14238,12 +14205,6 @@ msgstr "Inverser le sens"
 
 msgid "Switch"
 msgstr "Commutateur"
-
-msgid "switch the view"
-msgstr "changer de vue"
-
-msgid "switch to {view}"
-msgstr "passer à {view}"
 
 msgid "Switched off."
 msgstr "Désactivé."
@@ -15199,6 +15160,9 @@ msgstr "La règle « {pendingRuleName} » a écrit cette dépendance. Une fois s
 
 msgid "The run it answers"
 msgstr "L'exécution à laquelle elle répond"
+
+msgid "The same drawing each time"
+msgstr "Le même dessin à chaque fois"
 
 msgid "The scenario is re-evaluated on the same simulated worlds, once with the technique still played but never succeeding, once with its detection fully covered by the controls. The amount adds the two levers, and each technique shows them apart."
 msgstr "Le scénario est réévalué sur les mêmes mondes simulés, une fois avec la technique toujours jouée mais sans jamais réussir, une fois avec sa détection entièrement couverte par les contrôles. Le montant additionne les deux leviers, et chaque technique les montre séparément."
@@ -16669,9 +16633,6 @@ msgstr "Voir les findings"
 msgid "View profile"
 msgstr "Voir le profil"
 
-msgid "Views"
-msgstr "Vues"
-
 msgid "Virtual machine"
 msgstr "Machine virtuelle"
 
@@ -16792,9 +16753,6 @@ msgstr "Ce qui a changé"
 msgid "What coverage measures"
 msgstr "Ce que mesure la couverture"
 
-msgid "What depends on what"
-msgstr "Qui dépend de quoi"
-
 msgid "What each factor contributed"
 msgstr "Ce que chaque facteur a apporté"
 
@@ -16809,9 +16767,6 @@ msgstr "Ce qu'exige chaque échelon de robustesse"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "Ce que chaque technique coûte en perte annuelle attendue, cumulé sur les scénarios de risque du périmètre."
-
-msgid "What falls (blast radius)"
-msgstr "Ce qui tombe (rayon d'impact)"
 
 msgid "What falls if they fail"
 msgstr "Ce qui tombe s'ils tombent"

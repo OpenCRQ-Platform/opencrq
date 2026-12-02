@@ -13,7 +13,7 @@ const schema = z.object({ ...GRAPH_VIEW_SEARCH_SHAPE, failing: z.array(z.uuid())
 
 const rememberView = vi.fn();
 
-const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered' | 'blast', inAddress?: boolean }) => {
+const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered', inAddress?: boolean }) => {
   const graph = useGraphView({ pageFocus: ['page'], remembered, rememberView, inAddress });
   return (
     <div>
@@ -29,7 +29,6 @@ const Surface = ({ remembered, inAddress }: { remembered: 'columns' | 'layered' 
         })}
       </pre>
       <button type="button" data-testid="layered" onClick={() => graph.switchView('layered')}>layered</button>
-      <button type="button" data-testid="blast" onClick={() => graph.switchView('blast')}>blast</button>
       <button type="button" data-testid="show" onClick={() => graph.show([FAILING_ID], 2)}>show</button>
       <button type="button" data-testid="leave" onClick={graph.leave}>leave</button>
       <button type="button" data-testid="select" onClick={() => graph.setSelection({ kind: 'node', id: 'n1' })}>select</button>
@@ -53,7 +52,7 @@ const SelectionCard = ({ id, inAddress }: { id: string, inAddress: boolean }) =>
 };
 
 const rootRoute = createRootRoute();
-const makeRoute = (path: string, remembered: 'columns' | 'layered' | 'blast', inAddress?: boolean) => createRoute({
+const makeRoute = (path: string, remembered: 'columns' | 'layered', inAddress?: boolean) => createRoute({
   getParentRoute: () => rootRoute,
   path,
   validateSearch: schema,
@@ -215,13 +214,13 @@ describe('useGraphView', () => {
     const { router } = await at('/graph');
 
     await click('layered');
-    await waitFor(() => expect(state().undo).toBe('switch the view'));
+    await waitFor(() => expect(state().undo).toBe('arrange in layers'));
 
     await click('undo');
     await waitFor(() => expect(state().layout).toBe('columns'));
     expect(router.history.location.state.__TSR_index).toBe(0);
     expect(state().undo).toBeNull();
-    expect(state().redo).toBe('switch the view');
+    expect(state().redo).toBe('arrange in layers');
 
     await click('redo');
     await waitFor(() => expect(state().layout).toBe('layered'));
@@ -238,12 +237,12 @@ describe('useGraphView', () => {
 
     await click('undo');
     await waitFor(() => expect(state().layout).toBe('layered'));
-    expect(state().undo).toBe('switch the view');
+    expect(state().undo).toBe('arrange in layers');
 
     await act(() => router.history.back());
     await waitFor(() => expect(state().layout).toBe('columns'));
     expect(state().undo).toBeNull();
-    expect(state().redo).toBe('switch the view');
+    expect(state().redo).toBe('arrange in layers');
 
     await act(() => router.history.forward());
     await waitFor(() => expect(state().layout).toBe('layered'));
@@ -257,7 +256,7 @@ describe('useGraphView', () => {
     await waitFor(() => expect(screen.queryByTestId('state')).not.toBeNull());
     await click('layered');
 
-    await waitFor(() => expect(state().undo).toBe('switch the view'));
+    await waitFor(() => expect(state().undo).toBe('arrange in layers'));
     await act(() => router.history.back());
     await waitFor(() => expect(state().layout).toBe('columns'));
     expect(state().undo).toBeNull();
@@ -287,14 +286,23 @@ describe('useGraphView', () => {
     expect(actions).toEqual(['PUSH']);
   });
 
-  it('opens the blast radius without failing assets as a view of its own, from the address', async () => {
-    const { router } = await at('/graph');
+  it('opens the graph on an address naming the blast radius as a view, which only failing assets open', async () => {
+    await at('/graph?view=blast');
 
-    await click('blast');
+    await waitFor(() => expect(state().layout).toBe('columns'));
+    expect(state().previousView).toBeNull();
+  });
 
+  it('keeps the focus the blast radius was opened from when it is left', async () => {
+    await at('/local');
+
+    await click('focus');
+    await click('show');
     await waitFor(() => expect(state().layout).toBe('blast'));
-    expect(params(router).get('view')).toBe('blast');
-    expect(state().failing).toEqual([]);
+
+    await click('leave');
+    await waitFor(() => expect(state().layout).toBe('columns'));
+    expect(state().centres).toEqual(['b']);
   });
 
   describe('with its state out of the address', () => {
@@ -332,7 +340,7 @@ describe('useGraphView', () => {
       const { actions } = await at('/local');
 
       await click('layered');
-      await waitFor(() => expect(state().undo).toBe('switch the view'));
+      await waitFor(() => expect(state().undo).toBe('arrange in layers'));
       await click('undo');
       await waitFor(() => expect(state().layout).toBe('columns'));
       await click('redo');

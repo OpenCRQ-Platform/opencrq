@@ -2,7 +2,6 @@ import { plural, t } from '@lingui/core/macro';
 import { Building2, Earth, Layers, Link2, ScrollText, Shapes, TriangleAlert } from 'lucide-react';
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
-import type { DependencyGraphView } from '../graph-view-options';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetCriticality, AssetRelationKind, SeverityBand, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
@@ -199,7 +198,7 @@ interface DependencyGraphProps {
   /** Bumped once a dependency is declared, so its link appears without moving the drawing. */
   holdPlacesSignal?: number,
   imageCaption?: () => GraphImageCaption,
-  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  toolbar?: ColumnGraphToolbarSlots,
   /** What else the selected nodes can be given to, after what the graph offers itself. */
   extraSelectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
@@ -1152,6 +1151,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       id: 'declare-dependency',
       label: t`Declare a dependency`,
       icon: <Link2 className="size-4" />,
+      toolbarGroup: 'create',
       onSelect: () => {
         if (declares) {
           linkDrawing.onDraw(from.id, to.id);

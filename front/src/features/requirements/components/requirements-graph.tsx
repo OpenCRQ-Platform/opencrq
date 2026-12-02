@@ -1,7 +1,6 @@
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
-import type { DependencyGraphView } from '../../asset-dependencies/graph-view-options';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Building2, Layers, ScrollText, TriangleAlert, Users } from 'lucide-react';
@@ -213,7 +212,7 @@ interface RequirementsGraphProps {
   /** The nodes the address says the graph is centred on, and where its own focus is reported. */
   addressedFocus?: Pick<ColumnGraphFocusHopsProps, 'centres' | 'onFocusChange'>,
   imageCaption?: () => GraphImageCaption,
-  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  toolbar?: ColumnGraphToolbarSlots,
   status?: ColumnGraphStatus,
 }
 

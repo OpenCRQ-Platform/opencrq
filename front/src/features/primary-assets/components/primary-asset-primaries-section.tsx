@@ -9,7 +9,6 @@ import type { PrimaryAssetChain } from '../../asset-dependencies/use-primary-ass
 import type { SectionView } from '../primary-asset-page-list-search';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { PrimaryToPrimaryLinksCard } from '../../asset-dependencies/components/primary-to-primary-links-card';
-import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { chainDistances, stepsAwayFrom } from '../primary-asset-page-utils';
 import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
@@ -66,7 +65,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
               onRequirementsLayerChange={() => undefined}
               hiddenCriteria={[]}
               onHiddenCriteriaChange={() => undefined}
-              views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
+              inSection
               onShowBlastRadius={onShowBlastRadius}
               focusHops={{ value: hops, onChange: setHops }}
               focusOn={[primaryAssetId]}

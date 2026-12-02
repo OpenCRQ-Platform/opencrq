@@ -21,7 +21,7 @@ describe('primaryAssetGraphFilterLines', () => {
     const lines = primaryAssetGraphFilterLines({ hiddenStrengths: ['unknown'], resourceTypeName: 'Personal data', hiddenCriteria: ['availability'] });
 
     expect(lines).toEqual([
-      expect.stringMatching(/^Strengths hidden: .+/),
+      expect.stringMatching(/^Strengths faded: .+/),
       'Runs through Personal data',
       'Requirements protecting: Confidentiality, Integrity',
     ]);

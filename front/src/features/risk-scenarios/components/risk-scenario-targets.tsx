@@ -244,7 +244,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
   const { tenantId } = useTenant();
   const { view, setView } = usePersistedView<'graph' | 'list'>('risk-scenario-targets', 'graph', ['graph', 'list']);
   const { filters, setFilters } = useUrlListFilters(riskScenarioTargetsListSearchSchema);
-  const viewState = useGraphView({ views: ['columns'], pageFocus: [riskScenarioId] });
+  const viewState = useGraphView({ layouts: ['columns'], pageFocus: [riskScenarioId] });
   const hops = hopsFromDepth(filters.depth);
   const depth = scenarioGraphDepth(hops);
   const setHops = (next: FocusHops): void => setFilters({ depth: hopsDepth(next, DEPENDENCY_GRAPH_MAX_DEPTH) }, graphWrite('depth'));

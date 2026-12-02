@@ -1,8 +1,7 @@
 import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Radar, Repeat, Scan, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, WandSparkles, Waypoints, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Radar, Repeat, Scan, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, WandSparkles, Waypoints, Workflow, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -57,7 +56,6 @@ import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
 import { ColumnGraphToolbar, MenuEntries } from './column-graph-toolbar';
 import { GRAPH_TOOLBAR_HEIGHT } from './column-graph-toolbar-utils';
-import { ConfirmDialog } from './confirm-dialog';
 import {
   EMPTY_SELECTION,
   invertedNodes,
@@ -85,7 +83,7 @@ import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spread
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { depthStepLabel, graphHistoryActions, useGraphHistory } from './graph-history';
 import { useLatest } from './use-latest';
-import { legendRowsHidden, showLegendRowsAgain, undoableFilters, undoableLegend, undoableViews } from './column-graph-undoable';
+import { legendRowsHidden, showLegendRowsAgain, undoableFilters, undoableLayered, undoableLegend } from './column-graph-undoable';
 import { boundsOf, freestAngle, layOutAroundCentres } from './radial-layout-utils';
 import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
@@ -215,6 +213,8 @@ export interface ColumnGraphNodeAction {
   disabledReason?: string,
   /** A line under the label in the menu, for what the label leaves out. */
   caption?: string,
+  /** Where the toolbar shows it as an action on the selection: Selection unless it creates something. */
+  toolbarGroup?: 'selection' | 'create',
 }
 
 /** A node's context menu: its name, which titles the menu and which the menu copies, and the caller's actions. */
@@ -261,7 +261,9 @@ const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
 /** How long after the shortcuts dialog closes its scroll lock may still be giving the page its scrollbar back. */
 const DIALOG_SETTLE_MS = 400;
 
-type GenericAction = 'pin' | 'copy-name' | 'expand-neighbours' | 'show-link' | 'release' | 'reset-arrangement' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
+const releaseAllLabel = (): string => t`Release the nodes and re-apply the forces`;
+
+type GenericAction = 'pin' | 'copy-name' | 'expand-neighbours' | 'show-link' | 'release-all' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
   | `selection:${string}`;
 
@@ -578,7 +580,7 @@ export interface ColumnGraphLinkTarget {
   box: Box,
 }
 
-interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink, V extends string> {
+interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink> {
   /** Their identity is the drawing's: a new array with the same signatures keeps everything as drawn. */
   nodes: Array<N>,
   links: Array<L>,
@@ -728,7 +730,7 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink,
   height?: number,
   /** The node the page is about, reachable from the toolbar, since the layout can put it anywhere. */
   markedNodeId?: string,
-  toolbar?: ColumnGraphToolbarSlots<V>,
+  toolbar?: ColumnGraphToolbarSlots,
   /**
    * The furthest the view zooms out, the fit included, `MIN_ZOOM` by default: lower it only for a
    * graph whose labels do not run into each other that far out.
@@ -1005,7 +1007,7 @@ export const toGraphData = <N extends ColumnGraphNode, L extends ColumnGraphLink
  * paints nodes, links and what goes over them, and this frames the drawing, spreads each column,
  * resolves clicks and hovers, and carries the zoom controls and the text equivalent.
  */
-export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink, V extends string = string>({
+export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink>({
   nodes: givenNodes,
   links: givenLinks,
   signature: givenSignature,
@@ -1064,17 +1066,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   holdPlacesSignal,
   status,
   showsLoops: givenShowsLoops,
-}: ColumnGraphProps<N, L, V>): ReactElement => {
+}: ColumnGraphProps<N, L>): ReactElement => {
   const { emptyState, failure, refreshing } = status ?? {};
   const keepsStateAs = instanceKey === undefined || givenKeepsStateAs === undefined ? givenKeepsStateAs : `${instanceKey}:${givenKeepsStateAs}`;
   const showsLoops = givenShowsLoops !== false;
   const history = useGraphHistory();
   const latestToolbar = useLatest(givenToolbar);
-  const toolbar: ColumnGraphToolbarSlots<V> | undefined = givenToolbar === undefined ? undefined : {
+  const toolbar: ColumnGraphToolbarSlots | undefined = givenToolbar === undefined ? undefined : {
     ...givenToolbar,
     legend: givenToolbar.legend === undefined ? undefined : undoableLegend(givenToolbar.legend, history.record, () => latestToolbar()?.legend),
     filters: givenToolbar.filters === undefined ? undefined : undoableFilters(givenToolbar.filters, history.record, () => latestToolbar()?.filters),
-    views: givenToolbar.views === undefined ? undefined : undoableViews(givenToolbar.views, history.record, () => latestToolbar()?.views),
+    layered: givenToolbar.layered === undefined ? undefined : undoableLayered(givenToolbar.layered, history.record, () => latestToolbar()?.layered),
   };
   const sharedViewKey = givenViewKey ?? arrangement?.key;
   const viewKey = instanceKey === undefined || sharedViewKey === undefined ? sharedViewKey : `${instanceKey}:${sharedViewKey}`;
@@ -1231,7 +1233,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const inColumns = isFree && !hasRings && storedInColumns;
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
-  const [heldCount, setHeldCount] = useState(0);
   /** Bumped to lay the layered drawing out again, which pins and unpins nodes by what the reader holds. */
   const [relayoutSignal, setRelayoutSignal] = useState(0);
   /** Raised by a drag, so the click ending it does not also select the node. */
@@ -1243,7 +1244,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const pendingSaveRef = useRef<ReadonlyArray<SavedNodePosition> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenMenu | null>(null);
-  const [resetPending, setResetPending] = useState(false);
   const rightPressRef = useRef<{ x: number, y: number, dragged: boolean } | null>(null);
   const openMenuAtPointRef = useRef<(clientX: number, clientY: number) => void>(() => undefined);
   /** What the layered layout measures each node by, read in effects that must not run again on a new callback. */
@@ -1372,7 +1372,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const arrivals = new Set(draggable ? savedRef.current.map((position) => position.nodeId).filter((id) => present.has(id) && !drawnIds.has(id)) : []);
     arrivals.forEach((id) => heldIds.add(id));
     heldIdsRef.current = heldIds;
-    setHeldCount(heldIds.size);
     const relaid = laidOutAgain && layout === 'columns';
     const targets = layout === 'layered' ? layOutInLayers(nodes, links, halfHeightBy(measuresRef.current), columnGap).positions : undefined;
     const holdsStill = isFree && consumedHoldRef.current !== holdPlacesSignal;
@@ -1475,7 +1474,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     letGo(graphData.nodes, new Set([...heldIdsRef.current].filter((id) => !savedIds.has(id))));
     const pinned = pinSaved(graphData.nodes, incoming);
     heldIdsRef.current = pinned;
-    setHeldCount(pinned.size);
     if (isFirst) {
       placeBesideSavedNeighbours(graphData.nodes, graphData.links, pinned);
       setIsArranged(true);
@@ -2935,7 +2933,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       }
     }
     heldIdsRef.current = new Set(placement.held);
-    setHeldCount(placement.held.size);
     if (focusMemoryRef.current === null) {
       saveArrangement();
     }
@@ -2958,10 +2955,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     });
   };
 
-  const releaseHeld = (): void => {
+  /**
+   * Lets go of every pin, the shared arrangement's for nodes this drawing leaves out included, saves
+   * the arrangement empty for everyone and lays the drawing out again. Undo puts every pin back.
+   */
+  const releaseAll = (): void => {
+    const before = placementNow();
+    const savedBefore = savedRef.current;
+    history.record({
+      label: t`release the nodes`,
+      undo: () => {
+        savedRef.current = savedBefore;
+        restorePlacement(before);
+      },
+      redo: () => releaseAllRef.current(),
+    });
+    zoomedByHandRef.current = false;
+    viewByHandRef.current = false;
+    restoredViewRef.current = undefined;
     letGo(graphData.nodes, heldIdsRef.current);
     heldIdsRef.current = new Set();
-    setHeldCount(0);
     if (isLayered) {
       setRelayoutSignal((signal) => signal + 1);
     } else {
@@ -2976,43 +2989,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   };
 
-  /** Lets go of the pins of this drawing alone, which a shared arrangement then saves like any single unpin, without a dialog. */
-  const releasePins = (): void => {
-    recordPlacement(t`release the pinned nodes`);
-    letGo(graphData.nodes, heldIdsRef.current);
-    heldIdsRef.current = new Set();
-    setHeldCount(0);
-    if (isLayered) {
-      setRelayoutSignal((signal) => signal + 1);
-    } else {
-      glide(graphData.nodes, drawnPositions(graphData.nodes));
-    }
-    saveArrangement();
-  };
-
-  /** The saved arrangement is the whole scope's, so letting all of it go asks first. */
-  const requestReset = (): void => setResetPending(true);
-
-  /**
-   * Lays the free nodes out again by the forces and fits the view once they rest. Every pinned node,
-   * the reader's or the shared arrangement's, stays where it is, so nothing is saved.
-   */
-  const relayout = (): void => {
-    const before = placementNow();
-    history.record({ label: t`re-layout`, undo: () => restorePlacement(before), redo: () => relayoutRef.current() });
-    zoomedByHandRef.current = false;
-    viewByHandRef.current = false;
-    restoredViewRef.current = undefined;
-    if (isLayered) {
-      setRelayoutSignal((signal) => signal + 1);
-    } else {
-      glide(graphData.nodes, drawnPositions(graphData.nodes));
-    }
-  };
-
-  const relayoutRef = useRef(relayout);
+  const releaseAllRef = useRef(releaseAll);
   useEffect(() => {
-    relayoutRef.current = relayout;
+    releaseAllRef.current = releaseAll;
   });
 
   const loopTagAt = (point: Point): LoopTag | undefined =>
@@ -3351,7 +3330,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       node.fy = node.y;
       heldIdsRef.current = new Set([...heldIdsRef.current, nodeId]);
     }
-    setHeldCount(heldIdsRef.current.size);
     saveArrangement();
   };
 
@@ -3790,7 +3768,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         return locate();
       case 'relayout':
         if (draggable && focused === null) {
-          relayout();
+          releaseAll();
         }
         return draggable && focused === null;
       case 'focus':
@@ -4145,6 +4123,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     },
   ];
   /** The selection comes first for a node inside a wider selection and on the empty canvas, else the element does. */
+  const releaseAllCaption = arrangement === undefined ? undefined : t`Pins are shared with everyone`;
   const menuSections = ((): Array<MenuSection> | null => {
     if (menuTarget?.kind === 'node') {
       if (nodeMenuShown === null) {
@@ -4206,20 +4185,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         entries: [
           ...(draggable
             ? [{
-              id: 'release',
-              run: 'release' as const,
-              label: t`Release the pinned nodes`,
-              icon: <PinOff className="size-4" />,
-              disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
-            }]
-            : []),
-          ...(draggable && arrangement !== undefined
-            ? [{
-              id: 'reset-arrangement',
-              run: 'reset-arrangement' as const,
-              label: t`Reset the arrangement for everyone`,
-              icon: <PinOff className="size-4" />,
-              disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount === 0 ? t`No node is pinned` : undefined),
+              id: 'release-all',
+              run: 'release-all' as const,
+              label: releaseAllLabel(),
+              caption: releaseAllCaption,
+              icon: <WandSparkles className="size-4" />,
+              shortcut: 'relayout' as const,
+              disabledReason: focused !== null ? t`Leave the centred view first` : undefined,
             }]
             : []),
           { id: 'recentre', run: 'recentre' as const, label: t`Recentre the graph`, icon: <Scan className="size-4" />, shortcut: 'fit' as const },
@@ -4259,10 +4231,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       startFocusByReader(focused.centreIds, focused.hops, new Set([...focused.extraIds, ...menuNodeNeighbours]));
     } else if (action === 'show-link' && menuLink !== undefined) {
       onLinkClick?.(menuLink);
-    } else if (action === 'release') {
-      releasePins();
-    } else if (action === 'reset-arrangement') {
-      requestReset();
+    } else if (action === 'release-all') {
+      releaseAll();
     } else if (action === 'toggle-picked' && menuNode !== undefined) {
       pick(toggleInSelection(drawnPicked, { kind: 'node', id: menuNode.id }));
     } else if (action === 'select-neighbours' && menuNode !== undefined) {
@@ -4347,10 +4317,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       onSelect: clearSelection,
     },
   ];
-  const releaseLabel = heldCount > 0 ? plural(heldCount, { one: 'Release # pinned node', other: 'Release # pinned nodes' }) : t`Release the pinned nodes`;
-  const noPinReason = arrangement === undefined ? t`Drag a node to pin it` : t`Drag a node to pin it for everyone`;
-  const relayoutNote = t`Rearrange the free nodes, pinned nodes stay`;
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
+  const layeredToggle = toolbar?.layered;
   const toolbarActions: Array<ToolbarAction> = [
     ...graphHistoryActions(history),
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
@@ -4407,16 +4375,18 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onSelect: () => storeLegendVisible(!legendVisible),
       }]
       : []),
-    ...(toolbar?.views?.choices ?? []).map((choice): ToolbarAction => ({
-      id: `view:${choice.value}`,
-      group: 'views',
-      priority: 95,
-      pinned: true,
-      label: choice.label,
-      icon: choice.icon,
-      pressed: choice.value === toolbar?.views?.value,
-      onSelect: () => toolbar?.views?.onChange(choice.value),
-    })),
+    ...(layeredToggle === undefined
+      ? []
+      : [{
+        id: 'layered',
+        group: 'arrange' as const,
+        priority: 61,
+        label: t`Arrange in layers`,
+        note: t`The same drawing each time`,
+        icon: <Workflow className="size-4" aria-hidden />,
+        pressed: layeredToggle.on,
+        onSelect: () => layeredToggle.onChange(!layeredToggle.on),
+      }]),
     ...(isFree && !hasRings
       ? [{
         id: 'columns',
@@ -4459,38 +4429,16 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     },
     ...(draggable
       ? [{
-        id: 'relayout',
+        id: 'release-all',
         group: 'arrange' as const,
         priority: 64,
-        label: t`Re-layout this view`,
-        note: relayoutNote,
-        caption: relayoutNote,
+        label: releaseAllLabel(),
+        note: releaseAllCaption,
+        caption: releaseAllCaption,
         shortcut: 'relayout' as const,
         icon: <WandSparkles className="size-4" aria-hidden />,
         disabledReason: focused !== null ? t`Leave the centred view first` : undefined,
-        onSelect: relayout,
-      }]
-      : []),
-    ...(draggable
-      ? [{
-        id: 'release',
-        group: 'arrange' as const,
-        priority: 50,
-        label: releaseLabel,
-        icon: <PinOff className="size-4" aria-hidden />,
-        disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount > 0 ? undefined : noPinReason),
-        onSelect: releasePins,
-      }]
-      : []),
-    ...(draggable && arrangement !== undefined
-      ? [{
-        id: 'reset-arrangement',
-        group: 'arrange' as const,
-        priority: 48,
-        label: t`Reset the arrangement for everyone`,
-        icon: <PinOff className="size-4" aria-hidden />,
-        disabledReason: focused !== null ? t`Leave the centred view first` : (heldCount > 0 ? undefined : noPinReason),
-        onSelect: requestReset,
+        onSelect: releaseAll,
       }]
       : []),
     ...(selection === undefined
@@ -4509,7 +4457,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         ...(hasPicked
           ? selectionActions.map((action): ToolbarAction => ({
             id: `selection:${action.id}`,
-            group: 'selection',
+            group: action.toolbarGroup ?? 'selection',
             priority: 110,
             label: action.label,
             icon: action.icon,
@@ -4562,7 +4510,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       ? []
       : [{
         id: 'draw-link',
-        group: 'edit' as const,
+        group: 'create' as const,
         priority: 78,
         label: linkDrawing.editLabel,
         icon: <Link2 className="size-4" aria-hidden />,
@@ -4804,7 +4752,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
                   return;
                 }
                 heldIdsRef.current = new Set([...heldIdsRef.current, node.id, ...moved]);
-                setHeldCount(heldIdsRef.current.size);
                 saveArrangement();
               }}
               minZoom={lowestZoom}
@@ -4987,14 +4934,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         available={availableShortcuts}
         isFullScreen={isFullScreen}
         onReturnFocus={returnFocusFromShortcuts}
-      />
-      <ConfirmDialog
-        open={resetPending}
-        onOpenChange={setResetPending}
-        onConfirm={releaseHeld}
-        title={<Trans>Reset the arrangement for everyone?</Trans>}
-        description={<Trans>Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone.</Trans>}
-        submitButtonText={<Trans>Reset for everyone</Trans>}
       />
     </>
   );

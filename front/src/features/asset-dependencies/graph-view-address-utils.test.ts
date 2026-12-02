@@ -12,7 +12,6 @@ import {
   previousGraphEntry,
   recordGraphEntry,
   resolveGraphView,
-  viewBeforeBlast,
 } from './graph-view-address-utils';
 
 describe('changeReplaces', () => {
@@ -85,20 +84,12 @@ describe('resolveGraphView', () => {
 
   it('is the view of the address otherwise', () => {
     expect(resolveGraphView('layered', [], all)).toBe('layered');
-    expect(resolveGraphView('blast', [], all)).toBe('blast');
+    expect(resolveGraphView('columns', [], all)).toBe('columns');
   });
 
   it('falls back to a view the surface offers', () => {
     expect(resolveGraphView('layered', [], ['columns'])).toBe('columns');
     expect(resolveGraphView('columns', ['a'], ['columns'])).toBe('columns');
-  });
-});
-
-describe('viewBeforeBlast', () => {
-  it('is the view of the address, and the remembered one when that is the blast radius', () => {
-    expect(viewBeforeBlast('layered', 'columns')).toBe('layered');
-    expect(viewBeforeBlast('blast', 'layered')).toBe('layered');
-    expect(viewBeforeBlast('blast', 'blast')).toBe('columns');
   });
 });
 

@@ -2,8 +2,7 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
-import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
-import type { DependencyGraphView } from '../graph-view-options';
+import type { ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -71,13 +70,13 @@ interface BlastRadiusCardProps {
   failingIds: ReadonlyArray<string>,
   onFailingIdsChange: (ids: Array<string>) => void,
   onLeave: () => void,
+  /** Names the graph the scenario was opened from, in the button giving it back: no such button when left out. */
   previousViewLabel?: string,
   /** The links from a failing asset the scenario counts, as the focus it was reached from set them: every link when left out. */
   reach?: FocusHops,
   /** The supporting asset a page is about, whose name the supporting assets read below may not hold. */
   supportingPageAsset?: { id: string, name: string },
-  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
-  /** `false` for a card sharing its page with others: the selection stays in the card, and the toolbar offers no "Previous view". */
+  /** `false` for a card sharing its page with others: its selection and its threshold stay in the card. */
   keepsViewInAddress?: boolean,
   /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
   extraHeight?: number,
@@ -106,7 +105,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   previousViewLabel,
   reach: givenReach,
   supportingPageAsset,
-  toolbar,
   keepsViewInAddress: givenKeepsViewInAddress,
   extraHeight,
   instanceKey,
@@ -571,7 +569,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   ];
   const addAction: ToolbarAction = {
     id: 'add-failing',
-    group: 'selection',
+    group: 'create',
     priority: 5,
     label: t`Add a failing asset`,
     icon: <Plus className="size-4" aria-hidden />,
@@ -619,7 +617,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               requirementEnds={requirementEnds}
               nodeActions={nodeActions}
               selectionActions={failSelection}
-              toolbar={{ ...toolbar, legend, filters, actions: [...(toolbar?.actions ?? []), addAction] }}
+              toolbar={{ legend, filters, actions: [addAction] }}
               onFocusBlastRadius={failFocus}
               imageCaption={() => blastRadiusImageCaption({
                 sources: drawnSources,

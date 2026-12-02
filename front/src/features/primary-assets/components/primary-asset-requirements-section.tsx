@@ -22,7 +22,6 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { criteriaText } from '../../asset-dependencies/requirement-layer-labels';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
-import { dependencyGraphViews } from '../../asset-dependencies/graph-view-options';
 import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { securityCriterionLabel } from '../primary-asset-fields-labels';
 import { alongRequirementPaths, directRequirementIds, reachedAssetIds } from '../primary-asset-page-utils';
@@ -227,7 +226,7 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
               onRequirementsLayerChange={() => undefined}
               hiddenCriteria={hiddenCriteria}
               onHiddenCriteriaChange={setHiddenCriteria}
-              views={dependencyGraphViews('columns', () => undefined, { views: ['columns'] })}
+              inSection
               onShowBlastRadius={onShowBlastRadius}
               focusHops={{ value: hops, onChange: setHops }}
               focusOn={[primaryAssetId]}

@@ -272,7 +272,7 @@ msgstr "{0, plural, one {# technique} other {# techniques}}"
 msgid "{0, plural, one {# threat actor} other {# threat actors}}"
 msgstr "{0, plural, one {# threat actor} other {# threat actors}}"
 
-#. placeholder {0}: model.unlinkedCount
+#. placeholder {0}: drawnModel.unlinkedCount
 msgid "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 msgstr "{0, plural, one {# without any link, not drawn} other {# without any link, not drawn}}"
 
@@ -1033,9 +1033,6 @@ msgstr "{held} detection results out of {total} detected the attack"
 
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
-
-msgid "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
-msgstr "{heldCount, plural, one {Release # pinned node} other {Release # pinned nodes}}"
 
 msgid "{hidden, plural, one {# more control} other {# more controls}}"
 msgstr "{hidden, plural, one {# more control} other {# more controls}}"
@@ -3243,6 +3240,12 @@ msgstr "arrange in columns"
 msgid "Arrange in columns"
 msgstr "Arrange in columns"
 
+msgid "arrange in layers"
+msgstr "arrange in layers"
+
+msgid "Arrange in layers"
+msgstr "Arrange in layers"
+
 msgid "Artificial intelligence"
 msgstr "Artificial intelligence"
 
@@ -4222,9 +4225,6 @@ msgstr "Check that XTM_ONE__URL points to XTM One and that its version is compat
 msgid "Checking"
 msgstr "Checking"
 
-msgid "Choose a failing asset"
-msgstr "Choose a failing asset"
-
 msgid "Choose a plan, or create a new one."
 msgstr "Choose a plan, or create a new one."
 
@@ -4233,9 +4233,6 @@ msgstr "Choose a primary asset to see the assets this rule links."
 
 msgid "Choose a strength"
 msgstr "Choose a strength"
-
-msgid "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
-msgstr "Choose an asset, or select it in the graph and choose Make them fail, to see its blast radius: what falls if it stops."
 
 msgid "Choose at least one interested party"
 msgstr "Choose at least one interested party"
@@ -5004,6 +5001,9 @@ msgstr "Create an interested party"
 
 msgid "Create and compute"
 msgstr "Create and compute"
+
+msgid "Create and delete"
+msgstr "Create and delete"
 
 msgid "Create and manage platform users."
 msgstr "Create and manage platform users."
@@ -5844,12 +5844,6 @@ msgstr "Downtime not permitted"
 msgid "Draft"
 msgstr "Draft"
 
-msgid "Drag a node to pin it"
-msgstr "Drag a node to pin it"
-
-msgid "Drag a node to pin it for everyone"
-msgstr "Drag a node to pin it for everyone"
-
 msgid "Drag from an asset to what it depends on"
 msgstr "Drag from an asset to what it depends on"
 
@@ -6380,9 +6374,6 @@ msgstr "Every node is hidden"
 
 msgid "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
 msgstr "Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family."
-
-msgid "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
-msgstr "Every pinned node goes back to the place the layout gives it, for all the members of this scope. This cannot be undone."
 
 msgid "Every primary asset carrying one of them"
 msgstr "Every primary asset carrying one of them"
@@ -7678,9 +7669,6 @@ msgstr "In “{heldName}”"
 
 msgid "In brief"
 msgstr "In brief"
-
-msgid "In layers, the same each time"
-msgstr "In layers, the same each time"
 
 msgid "In progress runs ({count})"
 msgstr "In progress runs ({count})"
@@ -9732,9 +9720,6 @@ msgstr "No more failing assets can be added"
 msgid "No new notifications"
 msgstr "No new notifications"
 
-msgid "No node is pinned"
-msgstr "No node is pinned"
-
 msgid "No node matches"
 msgstr "No node matches"
 
@@ -11760,15 +11745,6 @@ msgstr "Raw"
 msgid "Re-attached to its sources."
 msgstr "Re-attached to its sources."
 
-msgid "re-layout"
-msgstr "re-layout"
-
-msgid "Re-layout this view"
-msgstr "Re-layout this view"
-
-msgid "Re-layout this view, which rearranges the free nodes and keeps the pinned ones"
-msgstr "Re-layout this view, which rearranges the free nodes and keeps the pinned ones"
-
 msgid "Re-simulate scenarios"
 msgstr "Re-simulate scenarios"
 
@@ -11922,9 +11898,6 @@ msgstr "Ready to simulate"
 msgid "Realistic pairing, driver not called"
 msgstr "Realistic pairing, driver not called"
 
-msgid "Rearrange the free nodes, pinned nodes stay"
-msgstr "Rearrange the free nodes, pinned nodes stay"
-
 msgid "Reason"
 msgstr "Reason"
 
@@ -12062,11 +12035,11 @@ msgstr "Relationships"
 msgid "Relays traffic on behalf of clients"
 msgstr "Relays traffic on behalf of clients"
 
-msgid "release the pinned nodes"
-msgstr "release the pinned nodes"
+msgid "release the nodes"
+msgstr "release the nodes"
 
-msgid "Release the pinned nodes"
-msgstr "Release the pinned nodes"
+msgid "Release the nodes and re-apply the forces"
+msgstr "Release the nodes and re-apply the forces"
 
 msgid "Relevance"
 msgstr "Relevance"
@@ -12280,9 +12253,6 @@ msgstr "Reset connector state"
 msgid "Reset detection links"
 msgstr "Reset detection links"
 
-msgid "Reset for everyone"
-msgstr "Reset for everyone"
-
 msgid "Reset prevention links"
 msgstr "Reset prevention links"
 
@@ -12291,12 +12261,6 @@ msgstr "Reset state"
 
 msgid "Reset table"
 msgstr "Reset table"
-
-msgid "Reset the arrangement for everyone"
-msgstr "Reset the arrangement for everyone"
-
-msgid "Reset the arrangement for everyone?"
-msgstr "Reset the arrangement for everyone?"
 
 msgid "Reset the detection links to catalogue recommendations"
 msgstr "Reset the detection links to catalogue recommendations"
@@ -13973,6 +13937,9 @@ msgstr "STIX import"
 msgid "stop arranging in columns"
 msgstr "stop arranging in columns"
 
+msgid "stop arranging in layers"
+msgstr "stop arranging in layers"
+
 msgid "Stop its failure"
 msgstr "Stop its failure"
 
@@ -14093,8 +14060,8 @@ msgstr "Strength re-attached to its sources."
 msgid "Strength returned to the tenant value."
 msgstr "Strength returned to the tenant value."
 
-msgid "Strengths hidden: {strengths}"
-msgstr "Strengths hidden: {strengths}"
+msgid "Strengths faded: {strengths}"
+msgstr "Strengths faded: {strengths}"
 
 msgid "strong"
 msgstr "strong"
@@ -14238,12 +14205,6 @@ msgstr "Swap the direction"
 
 msgid "Switch"
 msgstr "Switch"
-
-msgid "switch the view"
-msgstr "switch the view"
-
-msgid "switch to {view}"
-msgstr "switch to {view}"
 
 msgid "Switched off."
 msgstr "Switched off."
@@ -15199,6 +15160,9 @@ msgstr "The rule “{pendingRuleName}” wrote this dependency. Once you delete 
 
 msgid "The run it answers"
 msgstr "The run it answers"
+
+msgid "The same drawing each time"
+msgstr "The same drawing each time"
 
 msgid "The scenario is re-evaluated on the same simulated worlds, once with the technique still played but never succeeding, once with its detection fully covered by the controls. The amount adds the two levers, and each technique shows them apart."
 msgstr "The scenario is re-evaluated on the same simulated worlds, once with the technique still played but never succeeding, once with its detection fully covered by the controls. The amount adds the two levers, and each technique shows them apart."
@@ -16669,9 +16633,6 @@ msgstr "View findings"
 msgid "View profile"
 msgstr "View profile"
 
-msgid "Views"
-msgstr "Views"
-
 msgid "Virtual machine"
 msgstr "Virtual machine"
 
@@ -16792,9 +16753,6 @@ msgstr "What changed"
 msgid "What coverage measures"
 msgstr "What coverage measures"
 
-msgid "What depends on what"
-msgstr "What depends on what"
-
 msgid "What each factor contributed"
 msgstr "What each factor contributed"
 
@@ -16809,9 +16767,6 @@ msgstr "What each strength rung demands"
 
 msgid "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
 msgstr "What each technique costs in expected annual loss, summed over the scope's risk scenarios."
-
-msgid "What falls (blast radius)"
-msgstr "What falls (blast radius)"
 
 msgid "What falls if they fail"
 msgstr "What falls if they fail"

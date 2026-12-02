@@ -31,7 +31,6 @@ import { businessResourceName } from '../../business-value-categories';
 import { PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS, primaryAssetsListSearchSchema } from '../primary-assets-list-search';
 import { filterPrimaryAssets } from '../primary-assets-utils';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
-import { thresholdOfShownLinks } from '../../asset-dependencies/blast-radius-threshold-utils';
 import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
 import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { PrimaryAssetCreateSheet } from './primary-asset-create-sheet';
@@ -324,7 +323,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
             assets={data}
             keptIds={new Set(rows.map((row) => row.id))}
             hiddenStrengths={filters.hiddenStrengths}
-            onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths, threshold: thresholdOfShownLinks(hiddenStrengths) }, graphWrite('filter'))}
+            onHiddenStrengthsChange={(hiddenStrengths) => setFilters({ hiddenStrengths }, graphWrite('filter'))}
             resourceType={filters.resourceType}
             onResourceTypeChange={(resourceType) => setFilters({ resourceType }, graphWrite('filter'))}
             requirementsLayer={filters.requirements}
@@ -345,7 +344,6 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
               businessFunction: '',
               level: 'all',
               hops: PRIMARY_ASSETS_LIST_SEARCH_DEFAULTS.hops,
-              threshold: undefined,
             }, graphWrite('filter'))}
           />
         </div>

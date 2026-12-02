@@ -7,7 +7,6 @@ import {
   scenarioFailing,
   searchFailingOptions,
   splitFailingChips,
-  viewAfterLeaving,
 } from './blast-scenario-utils';
 
 describe('failingWith', () => {
@@ -44,18 +43,6 @@ describe('scenarioFailing', () => {
     expect(scenarioFailing(['x', 'y'], 'page')).toEqual(['x', 'y']);
     expect(scenarioFailing([], 'page')).toEqual(['page']);
     expect(scenarioFailing([], undefined)).toEqual([]);
-  });
-});
-
-describe('viewAfterLeaving', () => {
-  it('goes back to the view the scenario was reached from', () => {
-    expect(viewAfterLeaving('layered')).toBe('layered');
-    expect(viewAfterLeaving('columns')).toBe('columns');
-  });
-
-  it('falls back to the columns when nothing is known or the blast radius itself was the view', () => {
-    expect(viewAfterLeaving(null)).toBe('columns');
-    expect(viewAfterLeaving('blast')).toBe('columns');
   });
 });
 

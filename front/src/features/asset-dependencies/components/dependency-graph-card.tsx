@@ -5,7 +5,6 @@ import { Trans } from '@lingui/react/macro';
 import type { ColumnGraphFilters } from '../../../components/shared/column-graph-filters-utils';
 import type { ColumnGraphFailure } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
-import type { DependencyGraphView } from '../graph-view-options';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
 import { ArrowUpRight, ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
@@ -121,7 +120,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   arrangement?: ColumnGraphArrangement,
   /** Where the reader can write dependencies: a link drawn from an asset to another declares one. */
   declaresDependencies?: boolean,
-  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  toolbar?: ColumnGraphToolbarSlots,
   filters?: ColumnGraphFilters,
   /** Where the page can show a blast radius in its own frame: opens it for these assets. Left out, the action leads to the asset's page. */
   blastRadius?: { show: (assetIds: Array<string>, reach: FocusHops) => void },
@@ -142,7 +141,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   },
   /** Where the page keeps the selection, in its address: the card keeps its own when left out. */
   selected?: { value: DependencyGraphSelection | null, onChange: (selection: DependencyGraphSelection | null) => void },
-  /** `false` for a card sharing its page with others: `selected` and the focus's centres given by the page are ignored, and the toolbar offers no "Previous view". */
+  /** `false` for a card sharing its page with others: `selected` and the focus's centres given by the page are ignored. */
   keepsViewInAddress?: boolean,
   /** Pixels added to the height the graph fits the screen with, for a card the reader dragged taller. */
   extraHeight?: number,

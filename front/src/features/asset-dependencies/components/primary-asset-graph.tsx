@@ -1,6 +1,5 @@
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
-import type { DependencyGraphView } from '../graph-view-options';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Building2, ScrollText, TriangleAlert } from 'lucide-react';
@@ -143,7 +142,7 @@ interface PrimaryAssetGraphProps {
   /** Free by default; layered draws the same picture for the same graph. */
   layout?: 'free' | 'layered',
   imageCaption?: () => GraphImageCaption,
-  toolbar?: ColumnGraphToolbarSlots<DependencyGraphView>,
+  toolbar?: ColumnGraphToolbarSlots,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
   focusHops?: ColumnGraphFocusHopsProps,
   focusOn?: ReadonlyArray<string>,

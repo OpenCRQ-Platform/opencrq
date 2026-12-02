@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { cloneElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -493,7 +493,7 @@ describe('ColumnGraph', () => {
       renderGraph({ layout: 'free', nodeMenu: menuOf(() => undefined) });
 
       rightClick(canvasOf(), { clientX: 500, clientY: -400 });
-      expect(screen.getByRole('menuitem', { name: /Release the pinned nodes/ }).getAttribute('aria-disabled')).toBe('true');
+      expect(screen.getByRole('menuitem', { name: /Release the nodes and re-apply the forces/ }).getAttribute('aria-disabled')).toBeNull();
       fireEvent.click(screen.getByRole('menuitem', { name: /Recentre the graph/ }));
 
       expect(centerAt).toHaveBeenCalled();
@@ -516,7 +516,7 @@ describe('ColumnGraph', () => {
       rightClick(canvas, pointAt(drawnNode('left')));
       fireEvent.click(screen.getByRole('menuitem', { name: 'Pin in place' }));
       rightClick(canvas, { clientX: 500, clientY: -400 });
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Release the nodes and re-apply the forces/ }));
       expect(drawnNode('left').fx).toBeUndefined();
     });
 
@@ -529,7 +529,7 @@ describe('ColumnGraph', () => {
       const { x, y } = drawnNode('left');
 
       rightClick(canvas, { clientX: 500, clientY: -400 });
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Release the pinned nodes' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /Release the nodes and re-apply the forces/ }));
 
       expect([drawnNode('left').fx, drawnNode('left').fy]).toEqual([x, y]);
       expect(drawnNode('right').fx).toBe(drawnNode('right').x);
@@ -969,7 +969,7 @@ describe('ColumnGraph arrangement', () => {
 
     expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
     expect(graph.drawn.nodes.find((node) => node.id === 'middle')?.fx).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Release the nodes and re-apply the forces' })).toBeDefined();
   });
 
   it('saves the dropped node once the reader pauses, keeping a saved node the drawing leaves out', () => {
@@ -1007,67 +1007,35 @@ describe('ColumnGraph arrangement', () => {
     }
   });
 
-  it('keeps every pinned node, writes nothing and asks nothing when the reader re-lays the view out', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      const arrangement = arrangementWith([{ nodeId: 'left', x: 400, y: -300 }]);
-      render(graphWith(arrangement));
-
-      fireEvent.click(screen.getByRole('button', { name: 'Re-layout this view' }));
-      act(() => vi.advanceTimersByTime(1000));
-
-      expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
-      expect(arrangement.onSave).not.toHaveBeenCalled();
-      expect(arrangement.onReset).not.toHaveBeenCalled();
-      expect(screen.queryByRole('button', { name: 'Reset for everyone' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('resets the saved arrangement once the reader confirms it for everyone', () => {
-    const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
-    render(graphWith(arrangement));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }));
-
-    expect(arrangement.onReset).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset for everyone' }));
-    expect(arrangement.onReset).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }).getAttribute('aria-disabled')).toBe('true');
-  });
-
-  it('keeps the saved arrangement when the reader cancels the reset', () => {
-    const arrangement = arrangementWith([{ nodeId: 'left', x: 10, y: 10 }]);
-    render(graphWith(arrangement));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(arrangement.onReset).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
-  });
-
-  it('lists the release of the pinned nodes beside the reset, disabled until a node is pinned', () => {
-    render(graphWith(arrangementWith([])));
-
-    expect(screen.getByRole('button', { name: 'Release the pinned nodes' }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' })).toBeDefined();
-  });
-
-  it('releases the pinned nodes of the drawing without asking, keeping the saved ones it leaves out', () => {
+  it('releases every pin, the saved ones the drawing leaves out included, and empties the arrangement for everyone without asking', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const arrangement = arrangementWith([{ nodeId: 'left', x: 400, y: -300 }, { nodeId: 'elsewhere', x: 1, y: 2 }]);
       render(graphWith(arrangement));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Release 1 pinned node' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Release the nodes and re-apply the forces' }));
       act(() => vi.advanceTimersByTime(1000));
 
-      expect(arrangement.onSave).toHaveBeenCalledExactlyOnceWith([{ nodeId: 'elsewhere', x: 1, y: 2 }]);
-      expect(arrangement.onReset).not.toHaveBeenCalled();
-      expect(screen.queryByRole('button', { name: 'Reset for everyone' })).toBeNull();
+      expect(arrangement.onReset).toHaveBeenCalledOnce();
+      expect(arrangement.onSave).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('puts every pin back when the release is undone, the saved ones the drawing leaves out included', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const arrangement = arrangementWith([{ nodeId: 'left', x: 400, y: -300 }, { nodeId: 'elsewhere', x: 1, y: 2 }]);
+      render(graphWith(arrangement));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Release the nodes and re-apply the forces' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Undo: release the nodes' }));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(graph.drawn.nodes.find((node) => node.id === 'left')).toMatchObject({ fx: 400, fy: -300 });
+      expect(arrangement.onSave).toHaveBeenLastCalledWith([{ nodeId: 'elsewhere', x: 1, y: 2 }, { nodeId: 'left', x: 400, y: -300 }]);
     } finally {
       vi.useRealTimers();
     }
@@ -1197,7 +1165,7 @@ describe('ColumnGraph loops', () => {
 
 describe('ColumnGraph toolbar', () => {
   interface ToolbarProps {
-    views?: { choices: Array<{ value: string, label: string, icon: ReactNode }>, value: string, onChange: (value: string) => void },
+    layered?: { on: boolean, onChange: (on: boolean) => void },
     isFullScreen?: boolean,
     onToggleFullScreen?: () => void,
     imageCaption?: () => never,
@@ -1225,40 +1193,37 @@ describe('ColumnGraph toolbar', () => {
         current: null,
         labels: { nodes: (count: number) => `${count} nodes`, links: (count: number) => `${count} links`, selected: (count: number, total: number) => `${count} of ${total} selected`, showHidden: (count: number) => `Show ${count}` },
       }}
-      toolbar={{ views: props.views }}
+      toolbar={{ layered: props.layered }}
       imageCaption={props.imageCaption}
     />,
   );
 
-  const VIEWS = {
-    choices: [{ value: 'free', label: 'Free', icon: null }, { value: 'layers', label: 'Layers', icon: null }],
-    value: 'free',
-    onChange: () => undefined,
-  };
+  const LAYERED = { on: false, onChange: () => undefined };
 
   afterEach(() => {
     localStorage.clear();
   });
 
   it('docks one toolbar under the canvas, its groups in order and nothing left of the old rail and bars', () => {
-    renderToolbar({ views: VIEWS });
+    renderToolbar({ layered: LAYERED });
 
     expect(screen.getAllByRole('toolbar').map((toolbar) => toolbar.getAttribute('aria-label'))).toEqual(['Graph toolbar']);
-    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['History', 'View', 'Views', 'Arrange', 'Selection', 'Help']);
+    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['History', 'View', 'Arrange', 'Selection', 'Help']);
     const list = screen.getByRole('list', { name: 'Graph' });
     expect(list.nextElementSibling?.nextElementSibling?.contains(screen.getByRole('toolbar'))).toBe(true);
   });
 
-  it('turns on the view that is current and hands the other one to the caller when pressed', () => {
-    const onChange = vi.fn<(value: string) => void>();
-    renderToolbar({ views: { ...VIEWS, onChange } });
+  it('arranges in layers from the Arrange group, and undoes it', () => {
+    const onChange = vi.fn<(on: boolean) => void>();
+    renderToolbar({ layered: { on: false, onChange } });
 
-    expect(screen.getByRole('button', { name: 'Free' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Layers' }).getAttribute('aria-pressed')).toBe('false');
+    const layers = within(screen.getByRole('group', { name: 'Arrange' })).getByRole('button', { name: 'Arrange in layers' });
+    expect(layers.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(layers);
+    expect(onChange).toHaveBeenLastCalledWith(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
-
-    expect(onChange).toHaveBeenCalledWith('layers');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: arrange in layers' }));
+    expect(onChange).toHaveBeenLastCalledWith(false);
   });
 
   it('selects what a counter counts when it is pressed', () => {
@@ -1295,7 +1260,7 @@ describe('ColumnGraph toolbar', () => {
   });
 
   it('is one tab stop', () => {
-    renderToolbar({ views: VIEWS });
+    renderToolbar({ layered: LAYERED });
 
     const stops = screen.getAllByRole('button').filter((button) => button.closest('[role="toolbar"]') !== null && button.getAttribute('tabindex') === '0');
 
@@ -1853,7 +1818,7 @@ describe('ColumnGraph focus', () => {
       Object.assign(middle, { x: 10, y: 20 });
       act(() => graph.dragEnd?.(middle));
       expect(middle).toMatchObject({ fx: 10, fy: 20 });
-      expect(screen.getByRole('button', { name: 'Reset the arrangement for everyone' }).getAttribute('aria-disabled')).toBe('true');
+      expect(screen.getByRole('button', { name: 'Release the nodes and re-apply the forces' }).getAttribute('aria-disabled')).toBe('true');
       press('Escape');
       act(() => vi.advanceTimersByTime(1000));
 
