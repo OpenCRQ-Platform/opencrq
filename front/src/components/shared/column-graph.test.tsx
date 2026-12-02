@@ -1293,6 +1293,7 @@ describe('ColumnGraph loops', () => {
 describe('ColumnGraph toolbar', () => {
   interface ToolbarProps {
     layered?: { on: boolean, onChange: (on: boolean) => void },
+    layout?: 'free' | 'layered',
     isFullScreen?: boolean,
     onToggleFullScreen?: () => void,
     imageCaption?: () => never,
@@ -1304,7 +1305,7 @@ describe('ColumnGraph toolbar', () => {
       links={LINKS}
       signature="s"
       columnGap={120}
-      layout="free"
+      layout={props.layout ?? 'free'}
       nodeReach={() => 22}
       paintNode={() => undefined}
       paintLink={() => undefined}
@@ -1351,6 +1352,20 @@ describe('ColumnGraph toolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo: arrange in layers' }));
     expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('offers forces, columns and layers as one choice, each reachable from the others', () => {
+    const onChange = vi.fn<(on: boolean) => void>();
+    renderToolbar({ layout: 'layered', layered: { on: true, onChange } });
+    const arrange = within(screen.getByRole('group', { name: 'Arrange' }));
+
+    expect(arrange.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(arrange.getByRole('button', { name: 'Arrange in columns' }));
+    expect(onChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: arrange in columns' }));
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    expect(arrange.getByRole('button', { name: 'Arrange by forces' })).toBeTruthy();
   });
 
   it('selects what a counter counts when it is pressed', () => {

@@ -3266,6 +3266,12 @@ msgstr "ARM64"
 msgid "Arrange"
 msgstr "Arrange"
 
+msgid "arrange by forces"
+msgstr "arrange by forces"
+
+msgid "Arrange by forces"
+msgstr "Arrange by forces"
+
 msgid "arrange in columns"
 msgstr "arrange in columns"
 
@@ -14021,9 +14027,6 @@ msgstr "STIX ID"
 msgid "STIX import"
 msgstr "STIX import"
 
-msgid "stop arranging in columns"
-msgstr "stop arranging in columns"
-
 msgid "stop arranging in layers"
 msgstr "stop arranging in layers"
 
@@ -15225,6 +15228,9 @@ msgstr "The return of the build work alone, across scopes: the loss it avoided m
 
 msgid "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
 msgstr "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
+
+msgid "The rings around the centre place the nodes"
+msgstr "The rings around the centre place the nodes"
 
 msgid "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."
 msgstr "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."

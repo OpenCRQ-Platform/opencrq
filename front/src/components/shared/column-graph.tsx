@@ -1,7 +1,7 @@
 import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { ArrowDownToDot, ArrowDownUp, ArrowUpFromDot, Cable, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Radar, Repeat, Route, Scan, Spline, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, Unlink, WandSparkles, Waypoints, Workflow, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownUp, ArrowUpFromDot, Cable, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, Pin, PinOff, Radar, Repeat, Route, Scan, Spline, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, Unlink, WandSparkles, Waypoints, Workflow, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -85,7 +85,7 @@ import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spread
 import { setGraphInColumns, useGraphInColumns } from './graph-in-columns';
 import { depthStepLabel, graphHistoryActions, useGraphHistory } from './graph-history';
 import { useLatest } from './use-latest';
-import { legendRowsHidden, showLegendRowsAgain, undoableFilters, undoableLayered, undoableLegend } from './column-graph-undoable';
+import { legendRowsHidden, showLegendRowsAgain, undoableFilters, undoableLegend } from './column-graph-undoable';
 import { boundsOf, freestAngle, layOutAroundCentres } from './radial-layout-utils';
 import { downloadCanvasAsPng, graphImageFileName, isoDay, readImagePalette, renderGraphImage } from './graph-image-export';
 
@@ -264,6 +264,16 @@ const BACKWARD_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'PageUp', 'End']);
 const DIALOG_SETTLE_MS = 400;
 
 const releaseAllLabel = (): string => t`Release the nodes and re-apply the forces`;
+
+type GraphArrangement = 'forces' | 'columns' | 'layers';
+
+const arrangementLabel = (arrangement: GraphArrangement): string => {
+  switch (arrangement) {
+    case 'forces': return t`arrange by forces`;
+    case 'columns': return t`arrange in columns`;
+    case 'layers': return t`arrange in layers`;
+  }
+};
 
 type GenericAction = 'pin' | 'copy-name' | 'expand-neighbours' | 'show-link' | 'release-all' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
   | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden' | 'shortest-path'
@@ -1078,7 +1088,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...givenToolbar,
     legend: givenToolbar.legend === undefined ? undefined : undoableLegend(givenToolbar.legend, history.record, () => latestToolbar()?.legend),
     filters: givenToolbar.filters === undefined ? undefined : undoableFilters(givenToolbar.filters, history.record, () => latestToolbar()?.filters),
-    layered: givenToolbar.layered === undefined ? undefined : undoableLayered(givenToolbar.layered, history.record, () => latestToolbar()?.layered),
   };
   const sharedViewKey = givenViewKey ?? arrangement?.key;
   const viewKey = instanceKey === undefined || sharedViewKey === undefined ? sharedViewKey : `${instanceKey}:${sharedViewKey}`;
@@ -4422,6 +4431,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   ];
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
   const layeredToggle = toolbar?.layered;
+  const arrangedAs: GraphArrangement = isLayered ? 'layers' : (inColumns ? 'columns' : 'forces');
+  /** One step of the history whichever of the three it leaves, so an undo returns to the one before. */
+  const applyArrangement = (from: GraphArrangement, target: GraphArrangement): void => {
+    if ((from === 'layers') !== (target === 'layers')) {
+      latestToolbar()?.layered?.onChange(target === 'layers');
+    }
+    setGraphInColumns(target === 'columns', instanceKey);
+  };
+  const arrangeAs = (target: GraphArrangement): void => {
+    const before = arrangedAs;
+    if (target === before) {
+      return;
+    }
+    applyArrangement(before, target);
+    history.record({
+      label: arrangementLabel(target),
+      undo: () => applyArrangement(target, before),
+      redo: () => applyArrangement(before, target),
+    });
+  };
   const toolbarActions: Array<ToolbarAction> = [
     ...graphHistoryActions(history),
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
@@ -4478,36 +4507,40 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onSelect: () => storeLegendVisible(!legendVisible),
       }]
       : []),
-    ...(layeredToggle === undefined
-      ? []
-      : [{
-        id: 'layered',
-        group: 'arrange' as const,
-        priority: 61,
-        label: t`Arrange in layers`,
-        note: t`The same drawing each time`,
-        icon: <Workflow className="size-4" aria-hidden />,
-        pressed: layeredToggle.on,
-        onSelect: () => layeredToggle.onChange(!layeredToggle.on),
-      }]),
-    ...(isFree && !hasRings
-      ? [{
-        id: 'columns',
-        group: 'arrange' as const,
-        priority: 60,
-        label: t`Arrange in columns`,
-        icon: <Columns3 className="size-4" aria-hidden />,
-        pressed: storedInColumns,
-        onSelect: () => {
-          const before = storedInColumns;
-          setGraphInColumns(!before, instanceKey);
-          history.record({
-            label: before ? t`stop arranging in columns` : t`arrange in columns`,
-            undo: () => setGraphInColumns(before, instanceKey),
-            redo: () => setGraphInColumns(!before, instanceKey),
-          });
+    ...(isFree || layeredToggle !== undefined
+      ? [
+        {
+          id: 'forces',
+          group: 'arrange' as const,
+          priority: 62,
+          label: t`Arrange by forces`,
+          icon: <Orbit className="size-4" aria-hidden />,
+          pressed: arrangedAs === 'forces',
+          onSelect: () => arrangeAs('forces'),
         },
-      }]
+        {
+          id: 'columns',
+          group: 'arrange' as const,
+          priority: 60,
+          label: t`Arrange in columns`,
+          icon: <Columns3 className="size-4" aria-hidden />,
+          pressed: arrangedAs === 'columns',
+          disabledReason: hasRings ? t`The rings around the centre place the nodes` : undefined,
+          onSelect: () => arrangeAs('columns'),
+        },
+        ...(layeredToggle === undefined
+          ? []
+          : [{
+            id: 'layered',
+            group: 'arrange' as const,
+            priority: 61,
+            label: t`Arrange in layers`,
+            note: t`The same drawing each time`,
+            icon: <Workflow className="size-4" aria-hidden />,
+            pressed: arrangedAs === 'layers',
+            onSelect: () => arrangeAs('layers'),
+          }]),
+      ]
       : []),
     ...(focused === null || onFocusBlastRadius === undefined
       ? []

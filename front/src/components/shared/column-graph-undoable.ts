@@ -1,7 +1,6 @@
 import { t } from '@lingui/core/macro';
 import type { ColumnGraphFilters, ColumnGraphFilterSection } from './column-graph-filters-utils';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow } from './column-graph-legend';
-import type { ColumnGraphLayeredToggle } from './column-graph-toolbar';
 import type { GraphStep } from './graph-history-utils';
 import { stepLabelOf } from './graph-history';
 
@@ -147,23 +146,4 @@ export const undoableFilters = (
       },
     };
   }),
-});
-
-export const undoableLayered = (
-  toggle: ColumnGraphLayeredToggle,
-  record: Record,
-  latest: () => ColumnGraphLayeredToggle | undefined,
-): ColumnGraphLayeredToggle => ({
-  ...toggle,
-  onChange: (on) => {
-    if (on === toggle.on) {
-      return;
-    }
-    toggle.onChange(on);
-    record({
-      label: on ? t`arrange in layers` : t`stop arranging in layers`,
-      undo: () => latest()?.onChange(!on),
-      redo: () => latest()?.onChange(on),
-    });
-  },
 });
