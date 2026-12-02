@@ -1712,8 +1712,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       }
     }
     const evenCharge = isFree ? (hasRings ? RING_CHARGE_STRENGTH : FREE_CHARGE_STRENGTH) : CHARGE_STRENGTH;
-    const weightOf = isFree && !inColumns ? nodeWeight : undefined;
-    graph.d3Force('charge')?.strength(weightOf === undefined ? evenCharge : (node: PlacedNode<N>) => evenCharge * (1 + WEIGHT_CHARGE_GAIN * weightOf(node)));
+    const weighs = isFree && !inColumns && weightKey !== '';
+    graph.d3Force('charge')?.strength(weighs ? (node: PlacedNode<N>) => evenCharge * (1 + WEIGHT_CHARGE_GAIN * (forceSettingsRef.current.weight?.(node) ?? 0)) : evenCharge);
     const freeDistance = isDense && inColumns ? DENSE_COLUMN_LINK_DISTANCE : FREE_LINK_DISTANCE;
     graph.d3Force('link')?.distance(isFree ? freeDistance : LINK_DISTANCE);
     // d3's own default, which a constant set for another reading would otherwise keep.

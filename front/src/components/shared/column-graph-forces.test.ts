@@ -282,7 +282,7 @@ describe('weightedPullForce', () => {
     const weightless: MovingNode = { x: 100, y: 0, vx: 0, vy: 0 };
     const dropped: MovingNode = { x: 100, y: 0, vx: 0, vy: 0, fx: 100, fy: 0 };
     const weights = new Map([[heavy, 1], [light, 0.25], [weightless, 0], [dropped, 1]]);
-    const force = weightedPullForce<MovingNode>((node) => weights.get(node) ?? 0, 0.1);
+    const force = weightedPullForce<MovingNode>((moving) => weights.get(moving) ?? 0, 0.1);
     force.initialize([heavy, light, weightless, dropped]);
 
     force(1);
