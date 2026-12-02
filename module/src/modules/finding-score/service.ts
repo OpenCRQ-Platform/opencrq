@@ -26,6 +26,7 @@ import type { AssetPosture, AssetPostureHistoryLine } from './asset-posture';
 import type { UniqueScoreComposition } from './unique-score-composition';
 import type { UniqueFindingEvent } from './unique-finding-events';
 import type { UniqueFindingsPanelCounts } from './unique-findings-panel';
+import type { UniqueFindingGraph, UniqueFindingGraphNode } from './unique-finding-graph';
 import type { FindingScoreHistoryLine } from './score-journal';
 import type { UniqueAttack, UniqueAttackInput } from './unique-attack';
 import type { OpenFindingFigures, TechniqueTestPosture } from './estate-figures';
@@ -64,6 +65,7 @@ import { explainUniqueFindingEvents } from './unique-finding-events';
 import { explainPostureHistory } from './posture-cause';
 import { resolveFindingTrendWindow } from './trend-window';
 import { foldUniqueFindingsPanel } from './unique-findings-panel';
+import { AFFECTS_LINK_TYPE, affectsLinkId, UNIQUE_FINDING_NODE_TYPE } from './unique-finding-graph';
 import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHANGE_DAYS } from './estate-figures';
 import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
@@ -1967,6 +1969,47 @@ export const findingScoreService = defineService(
   ) => {
     requireTenantId(eventOrigin);
     return repo.findUniqueTechniqueFinding(params);
+  },
+
+  /**
+   * The unique findings of the estate on the given supporting assets, as graph nodes, each with a
+   * derived link to every one of those assets it is applicable on. A technique group names its
+   * technique, a CVE group its CVE; a group whose CVE or technique the tenant lost is left out.
+   */
+  getUniqueFindingGraph: async (
+    { repo, eventOrigin },
+    params: { supportingAssetIds: ReadonlyArray<string>, mappedToOrganizationId: string | null },
+  ): Promise<UniqueFindingGraph> => {
+    requireTenantId(eventOrigin);
+    const rows = await repo.findUniqueFindingsOnAssets(params);
+    const nodes = new Map<string, UniqueFindingGraphNode>();
+    const links: UniqueFindingGraph['links'] = [];
+    for (const row of rows) {
+      const name = row.cveRef === null ? row.mitreTechniqueExternalId : row.cveId;
+      if (name === null) {
+        continue;
+      }
+      if (!nodes.has(row.id)) {
+        const score = row.uniqueScore === null ? null : truncateScore(row.uniqueScore);
+        nodes.set(row.id, {
+          id: row.id,
+          type: UNIQUE_FINDING_NODE_TYPE,
+          data: {
+            kind: row.cveRef === null ? 'technique' : 'cve',
+            name,
+            title: row.cveRef === null ? row.mitreTechniqueName : row.cveTitle,
+            expectationType: row.expectationType,
+            score,
+            band: score === null ? null : resolveSeverityBand(score),
+            worstScore: row.worstScore === null ? null : truncateScore(row.worstScore),
+            affectedAssetCount: row.affectedAssetCount,
+            firstSeenAt: row.firstSeenAt,
+          },
+        });
+      }
+      links.push({ id: affectsLinkId(row.id, row.supportingAssetId), type: AFFECTS_LINK_TYPE, source: row.id, target: row.supportingAssetId, derived: true });
+    }
+    return { nodes: [...nodes.values()], links };
   },
 
   getUniqueCveFinding: async (

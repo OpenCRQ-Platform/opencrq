@@ -6,7 +6,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DrawnEdge } from '../dependency-graph-utils';
-import { edgeLift, formatWholePercent, isMutualEdge, isStoredLinkKind } from '../dependency-graph-utils';
+import { edgeLift, formatWholePercent, isMutualEdge, isRelationLinkKind } from '../dependency-graph-utils';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { usePrimaryAssetScope } from '../hooks/use-primary-asset-scope';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -105,7 +105,7 @@ interface RelationSectionProps {
 const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, closeButton }) => {
   const holder = byId.get(link.target);
   const other = byId.get(link.source);
-  if (holder === undefined || other === undefined || link.relation === undefined || link.kind === 'depends_on' || !isStoredLinkKind(link.kind)) {
+  if (holder === undefined || other === undefined || link.relation === undefined || !isRelationLinkKind(link.kind)) {
     return null;
   }
   const lift = edgeLift(byId, link);

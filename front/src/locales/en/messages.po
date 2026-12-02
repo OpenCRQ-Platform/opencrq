@@ -730,6 +730,9 @@ msgstr "{count, plural, one {# threat in this tenant} other {# threats in this t
 msgid "{count, plural, one {# threat} other {# threats}}"
 msgstr "{count, plural, one {# threat} other {# threats}}"
 
+msgid "{count, plural, one {# unique finding} other {# unique findings}}"
+msgstr "{count, plural, one {# unique finding} other {# unique findings}}"
+
 msgid "{count, plural, one {# web application} other {# web applications}}"
 msgstr "{count, plural, one {# web application} other {# web applications}}"
 
@@ -2768,6 +2771,9 @@ msgstr "Affected assets: {from} → {to}."
 
 msgid "Affected record count"
 msgstr "Affected record count"
+
+msgid "affects"
+msgstr "affects"
 
 msgid "After"
 msgstr "After"
@@ -5247,6 +5253,9 @@ msgstr "CVE ID"
 
 msgid "CVE Information"
 msgstr "CVE Information"
+
+msgid "CVE or technique"
+msgstr "CVE or technique"
 
 msgid "CVE-YYYY-NNNN"
 msgstr "CVE-YYYY-NNNN"
@@ -9933,6 +9942,9 @@ msgstr "No scenario's likelihood fell over the last month."
 msgid "No scenario's likelihood rose over the last month."
 msgstr "No scenario's likelihood rose over the last month."
 
+msgid "No score"
+msgstr "No score"
+
 msgid "No sector found"
 msgstr "No sector found"
 
@@ -10725,6 +10737,9 @@ msgstr "Open the control"
 
 msgid "Open the Drata connector"
 msgstr "Open the Drata connector"
+
+msgid "Open the finding"
+msgstr "Open the finding"
 
 msgid "Open the interested party"
 msgstr "Open the interested party"
@@ -14465,6 +14480,8 @@ msgstr "Technique values"
 
 msgid "Technique verdict"
 msgstr "Technique verdict"
+msgid "Technique, {expectation}"
+msgstr "Technique, {expectation}"
 
 msgid "Techniques"
 msgstr "Techniques"
@@ -16389,6 +16406,9 @@ msgstr "Uniform"
 msgid "Unique CVE finding"
 msgstr "Unique CVE finding"
 
+msgid "Unique finding"
+msgstr "Unique finding"
+
 msgid "Unique finding score"
 msgstr "Unique finding score"
 
@@ -17242,6 +17262,9 @@ msgstr "Worst outage and costliest incident in the past three years. Neither is 
 
 msgid "Worst performing risk scenarios"
 msgstr "Worst performing risk scenarios"
+
+msgid "Worst score"
+msgstr "Worst score"
 
 msgid "Worth a second look"
 msgstr "Worth a second look"

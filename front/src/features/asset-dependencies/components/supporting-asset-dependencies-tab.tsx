@@ -18,6 +18,7 @@ import { usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
+import { addGraphPayload } from '../dependency-graph-payload-utils';
 import { supportingAssetDependenciesListSearchSchema } from '../supporting-asset-dependencies-list-search';
 import { SUPPORTING_ASSET_DEPENDENCY_LAYOUT } from '../hooks/use-asset-pages';
 import { useGraphView } from '../use-graph-view';
@@ -75,14 +76,19 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
     { enabled: view === 'graph' && drawsChain, placeholderData: keepPreviousData },
   ));
 
+  const { data: findings } = useQuery(trpc.findingScore.getUniqueFindingGraph.queryOptions(
+    { supportingAssetIds: [supportingAssetId], organizationId: null },
+    { enabled: view === 'graph' && drawsChain },
+  ));
+
   const unnamedAsset = t`Unnamed asset`;
   const internet = t`Internet`;
   const levels = usePrimaryAssetLevels([...(data?.primaryAssets ?? []), ...(data?.primaryLinkGraph.primaryAssets ?? [])].map((asset) => asset.id));
   /** Kept stable because the graph hands it to a simulation that owns the node objects it holds. */
   // eslint-disable-next-line no-restricted-syntax -- see above: the model's identity is the simulation's state.
   const model = useMemo(
-    () => (data ? buildDependencyGraph(data.primaryAssets, data, { unnamedAsset, internet }, 'dependencies', data.primaryLinkGraph, levels) : null),
-    [data, unnamedAsset, internet, levels],
+    () => addGraphPayload(data ? buildDependencyGraph(data.primaryAssets, data, { unnamedAsset, internet }, 'dependencies', data.primaryLinkGraph, levels) : null, findings),
+    [data, unnamedAsset, internet, levels, findings],
   );
 
   const toolbar: ColumnGraphToolbarSlots = { layered: { on: layout === 'layered', onChange: (on) => graphView.switchView(on ? 'layered' : 'columns') } };

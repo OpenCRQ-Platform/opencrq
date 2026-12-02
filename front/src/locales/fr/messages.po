@@ -730,6 +730,9 @@ msgstr "{count, plural, one {# menace dans ce tenant} other {# menaces dans ce t
 msgid "{count, plural, one {# threat} other {# threats}}"
 msgstr "{count, plural, one {# menace} other {# menaces}}"
 
+msgid "{count, plural, one {# unique finding} other {# unique findings}}"
+msgstr "{count, plural, one {# finding unique} other {# findings uniques}}"
+
 msgid "{count, plural, one {# web application} other {# web applications}}"
 msgstr "{count, plural, one {# application web} other {# applications web}}"
 
@@ -2768,6 +2771,9 @@ msgstr "Actifs affectés : {from} → {to}."
 
 msgid "Affected record count"
 msgstr "Nombre d'enregistrements affectés"
+
+msgid "affects"
+msgstr "affecte"
 
 msgid "After"
 msgstr "Après"
@@ -5247,6 +5253,9 @@ msgstr "ID CVE"
 
 msgid "CVE Information"
 msgstr "Informations CVE"
+
+msgid "CVE or technique"
+msgstr "CVE ou technique"
 
 msgid "CVE-YYYY-NNNN"
 msgstr "CVE-AAAA-NNNN"
@@ -9933,6 +9942,9 @@ msgstr "Aucun scénario n'a vu sa vraisemblance baisser au cours du dernier mois
 msgid "No scenario's likelihood rose over the last month."
 msgstr "Aucun scénario n'a vu sa vraisemblance augmenter au cours du dernier mois."
 
+msgid "No score"
+msgstr "Sans score"
+
 msgid "No sector found"
 msgstr "Aucun secteur trouvé"
 
@@ -10725,6 +10737,9 @@ msgstr "Ouvrir le contrôle"
 
 msgid "Open the Drata connector"
 msgstr "Ouvrir le connecteur Drata"
+
+msgid "Open the finding"
+msgstr "Ouvrir le finding"
 
 msgid "Open the interested party"
 msgstr "Ouvrir la partie intéressée"
@@ -14465,6 +14480,8 @@ msgstr "Valeur des techniques"
 
 msgid "Technique verdict"
 msgstr "Verdict de la technique"
+msgid "Technique, {expectation}"
+msgstr "Technique, {expectation}"
 
 msgid "Techniques"
 msgstr "Techniques"
@@ -16389,6 +16406,9 @@ msgstr "Uniforme"
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"
 
+msgid "Unique finding"
+msgstr "Finding unique"
+
 msgid "Unique finding score"
 msgstr "Score du finding unique"
 
@@ -17242,6 +17262,9 @@ msgstr "Pire panne et incident le plus coûteux des trois dernières années. Ni
 
 msgid "Worst performing risk scenarios"
 msgstr "Scénarios de risque les moins performants"
+
+msgid "Worst score"
+msgstr "Pire score"
 
 msgid "Worth a second look"
 msgstr "À regarder de plus près"

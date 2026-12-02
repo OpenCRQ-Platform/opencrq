@@ -1958,6 +1958,48 @@ export const findingScoreRepository = defineRepository({
     return catalogued.map((row) => ({ ...row, members: membersByCve.get(row.cveRef) ?? null }));
   },
 
+  /**
+   * Each stored unique finding of the estate one of `supportingAssetIds` carries an applicable member
+   * of, once per such asset. No table links the two: the pair goes through the asset's findings.
+   */
+  findUniqueFindingsOnAssets: async ({ db, views }, params: { supportingAssetIds: ReadonlyArray<string>, mappedToOrganizationId: string | null }) => {
+    if (params.supportingAssetIds.length === 0) {
+      return [];
+    }
+    const stored = views.uniqueFindingScores;
+    const evidence = views.assetEvidence;
+    return db
+      .selectDistinct({
+        supportingAssetId: evidence.supportingAssetId,
+        id: stored.id,
+        cveRef: stored.cveId,
+        cveId: views.cve.cveId,
+        cveTitle: views.cve.cveTitle,
+        mitreTechniqueExternalId: views.mitreTechniques.externalId,
+        mitreTechniqueName: views.mitreTechniques.name,
+        expectationType: stored.expectationType,
+        uniqueScore: stored.score,
+        worstScore: stored.worstScore,
+        affectedAssetCount: stored.affectedAssetCount,
+        firstSeenAt: stored.firstSeenAt,
+      })
+      .from(evidence)
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, evidence.id))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, evidence.supportingAssetId))
+      .innerJoin(stored, and(
+        uniqueFindingInScope(views, params.mappedToOrganizationId),
+        sql`${stored.cveId} is not distinct from ${evidence.cveId}`,
+        sql`${stored.mitreTechniqueId} is not distinct from ${evidence.mitreTechniqueId}`,
+        sql`${stored.expectationType} is not distinct from ${evidence.expectationType}`,
+      ))
+      .leftJoin(views.cve, eq(views.cve.id, stored.cveId))
+      .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, stored.mitreTechniqueId))
+      .where(and(
+        inUuids(evidence.supportingAssetId, params.supportingAssetIds),
+        uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
+      ));
+  },
+
   findCveRef: async ({ db, views }, cveId: string): Promise<string | undefined> => {
     const [row] = await db.select({ id: views.cve.id }).from(views.cve).where(eq(views.cve.cveId, cveId)).limit(1);
     return row?.id;

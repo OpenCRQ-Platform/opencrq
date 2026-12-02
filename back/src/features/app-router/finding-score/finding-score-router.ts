@@ -1,4 +1,5 @@
 import {
+  AFFECTS_LINK_TYPE,
   ASSET_CATEGORY_VALUES,
   ASSET_CRITICALITY_VALUES,
   CAPABILITY_FUNCTIONS,
@@ -17,6 +18,8 @@ import {
   STRENGTH_RUNGS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
   TECHNIQUE_EXTERNAL_ID_PATTERN,
+  UNIQUE_FINDING_GRAPH_MAX_ASSETS,
+  UNIQUE_FINDING_NODE_TYPE,
   UNIQUE_FINDING_PAGE_SORT_KEYS,
   UNKNOWN_EXPOSURE_COUNTS_AS_VALUES,
 } from '@app/module';
@@ -25,6 +28,7 @@ import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { CRITICALITY_ORIGIN_SCHEMA } from '../derived-criticality';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
+import { graphLinkSchema, graphNodeSchema } from '../graph-payload-schema';
 import { UniqueFindingRowSchema } from '../unique-finding-row';
 import { pagedInput, pagedOutput } from '../pagination';
 import { router } from '../../../trpc';
@@ -633,6 +637,32 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         sortBy: input.sortBy ?? 'score',
         sortDesc: input.sortDesc,
+      });
+    }),
+
+  getUniqueFindingGraph: procedure
+    .input(estateInput.extend({
+      supportingAssetIds: z.array(z.uuid()).max(UNIQUE_FINDING_GRAPH_MAX_ASSETS),
+    }))
+    .output(z.object({
+      nodes: z.array(graphNodeSchema(UNIQUE_FINDING_NODE_TYPE, z.object({
+        kind: z.enum(['cve', 'technique']),
+        name: z.string(),
+        title: z.string().nullable(),
+        expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable(),
+        score: z.number().int().nullable(),
+        band: z.enum(SEVERITY_BANDS).nullable(),
+        worstScore: z.number().int().nullable(),
+        affectedAssetCount: z.number().int(),
+        firstSeenAt: z.date(),
+      }))),
+      links: z.array(graphLinkSchema(AFFECTS_LINK_TYPE)),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.getUniqueFindingGraph({
+        supportingAssetIds: input.supportingAssetIds,
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
     }),
 

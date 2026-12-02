@@ -18,6 +18,11 @@ export interface GraphLinkType<TData = unknown> {
   text?: (data: TData) => string | null,
   /** Computed rather than recorded, so drawn dashed. */
   derived?: boolean,
+  /**
+   * The end that suffers when the other one fails, which a graph of dependencies lays out on the
+   * dependent side and points the arrow at: `source` when left out.
+   */
+  dependentEnd?: 'source' | 'target',
   /** What the reader may have the link's colour carry; neutral when none is chosen. */
   colorBy?: ReadonlyArray<GraphScale<TData>>,
 }

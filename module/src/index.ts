@@ -3,6 +3,7 @@ export * from './db';
 export * from './registry';
 export * from './security';
 export { clientErrorReportBatchSchema } from './client-error-reports';
+export type { GraphPayload, GraphPayloadLink, GraphPayloadNode } from './graph-payload';
 export { reconcilePlatformSeedUsers, runPlatformSeed, seedPlatformAt } from './platform-seed/platform-seed';
 export type { XtmOneSeedAccount, XtmOneSeedAccounts, XtmOneSeedDirectory } from './platform-seed/platform-seed-registry';
 export type { SeedDefaultThreatsLoad } from './platform-seed/engine-inputs';

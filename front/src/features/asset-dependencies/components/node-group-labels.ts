@@ -1,6 +1,7 @@
 import { plural, t } from '@lingui/core/macro';
 import type { AssetCategory } from '@app/module/client';
 import type { NodeGroup } from '../dependency-graph-utils';
+import { graphEntityType } from '../../../components/shared/graph-entity-types';
 import { getAssetCategoryLabel } from '../../../utils';
 
 /** The type's name in the plural a count calls for, "118 web applications". */
@@ -26,6 +27,7 @@ export const nodeGroupLabel = (group: NodeGroup): string => {
   switch (group.by) {
     case 'type': return getAssetCategoryLabel(group.categoryId);
     case 'primary': return t`Primary asset`;
+    case 'entity': return graphEntityType(group.type)?.label() ?? group.type;
   }
 };
 
@@ -34,5 +36,9 @@ export const groupNodeName = (group: NodeGroup, count: number, isRest: boolean):
   if (isRest) {
     return t`+ ${count} more`;
   }
-  return group.by === 'type' ? categoryCountLabel(group.categoryId, count) : plural(count, { one: '# primary asset', other: '# primary assets' });
+  switch (group.by) {
+    case 'type': return categoryCountLabel(group.categoryId, count);
+    case 'primary': return plural(count, { one: '# primary asset', other: '# primary assets' });
+    case 'entity': return graphEntityType(group.type)?.countLabel(count) ?? String(count);
+  }
 };

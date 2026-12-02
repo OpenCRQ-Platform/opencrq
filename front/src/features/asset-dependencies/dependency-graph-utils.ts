@@ -221,22 +221,34 @@ export type PrimaryFoldSide = 'provider' | 'dependent';
 
 export const primaryAggregateNodeId = (assetId: string, side: PrimaryFoldSide): string => `aggregate:${side}:${assetId}`;
 
-/** What the assets a group node stands for share: their type, or being primary assets. */
-export type NodeGroup = { by: 'type', categoryId: AssetCategory } | { by: 'primary' };
+/** What the nodes a group stands for share: a supporting asset's category, being primary assets, or another entity type. */
+export type NodeGroup = { by: 'type', categoryId: AssetCategory } | { by: 'primary' } | { by: 'entity', type: string };
 
 /**
  * `internet_exposure` is inferred from an asset's exposure and `beyond_depth` stands for the links the
  * walk left undrawn, past the depth or past what one asset draws. `primary_dependency` is a stored
  * link between two primary assets, selectable but read only on the canvas, the primary asset's list
  * being where it is edited. `scenario_target` runs from a primary asset to the risk scenario targeting
- * it and `scenario_break` from a requirement to the scenario breaking it, both read only. The other kinds are the stored links the reader can select and act on.
+ * it and `scenario_break` from a requirement to the scenario breaking it, both read only. Any other
+ * string is a link type a graph endpoint answers with, read only. The dependency and relation kinds
+ * are the stored links the reader can select and act on.
  */
-export type DependencyEdgeKind = DependencyLinkKind | AssetRelationKind | 'primary_dependency' | GraphTechnicalLinkType | 'scenario_target' | 'scenario_break';
+export type DependencyEdgeKind =
+  | DependencyLinkKind
+  | AssetRelationKind
+  | 'primary_dependency'
+  | GraphTechnicalLinkType
+  | 'scenario_target'
+  | 'scenario_break'
+  | (string & Record<never, never>);
 
 export const isScenarioLinkKind = (kind: DependencyEdgeKind): boolean => kind === 'scenario_target' || kind === 'scenario_break';
 
-export const isStoredLinkKind = (kind: DependencyEdgeKind): kind is DependencyLinkKind | AssetRelationKind =>
-  kind !== 'internet_exposure' && kind !== 'beyond_depth' && kind !== 'primary_dependency' && !isScenarioLinkKind(kind);
+const STORED_LINK_KINDS: ReadonlySet<string> = new Set<DependencyLinkKind | AssetRelationKind>(['depends_on', 'primary_user_of', 'reachable_from']);
+
+export const isStoredLinkKind = (kind: DependencyEdgeKind): kind is DependencyLinkKind | AssetRelationKind => STORED_LINK_KINDS.has(kind);
+
+export const isRelationLinkKind = (kind: DependencyEdgeKind): kind is AssetRelationKind => kind === 'primary_user_of' || kind === 'reachable_from';
 
 export interface DependencyGraphNode {
   id: string,

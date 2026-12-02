@@ -70,8 +70,8 @@ import {
   focusOnNode,
   isDirectedEdge,
   isMutualEdge,
+  isRelationLinkKind,
   isSelectableEdge,
-  isStoredLinkKind,
   mostCriticalMembers,
   nodeNeighbours,
   primaryNeighbours,
@@ -267,7 +267,7 @@ const relationLines = (node: DependencyGraphNode, model: DependencyGraphModel): 
   for (const link of model.links) {
     const direction = link.source === node.id ? 'outgoing' : link.target === node.id ? 'incoming' : null;
     const other = byId.get(direction === 'outgoing' ? link.target : link.source);
-    if (direction === null || other === undefined || !isStoredLinkKind(link.kind) || link.kind === 'depends_on') {
+    if (direction === null || other === undefined || !isRelationLinkKind(link.kind)) {
       continue;
     }
     const key = `${link.kind}:${direction}`;
@@ -321,7 +321,7 @@ const nodeSentence = (node: DependencyGraphNode, model: DependencyGraphModel, gr
 const edgeSentence = (edge: DrawnEdge, model: DependencyGraphModel): string => {
   const byId = new Map(model.nodes.map((node) => [node.id, node]));
   return edge.links.map((link) => {
-    if (link.kind !== 'depends_on' && isStoredLinkKind(link.kind)) {
+    if (isRelationLinkKind(link.kind)) {
       const lift = edgeLift(byId, link);
       return assetRelationSentence(
         link.kind,

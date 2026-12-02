@@ -850,6 +850,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             impactExplanation={impactExplanations?.asset}
             grammar={grammar}
             preview={preview}
+            actionContext={actionContext}
           />
         )}
         {selectedScenarioNode?.scenario !== undefined && scenarioLayer !== undefined && withScenarios !== null && (
