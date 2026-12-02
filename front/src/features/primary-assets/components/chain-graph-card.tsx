@@ -80,6 +80,7 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
           }}
           height={isFullScreen ? undefined : GRAPH_HEIGHT + growth}
           actionContext={actionContext}
+          opensEntityPanel={() => true}
           hops={hops}
           onHopsChange={setHops}
           fadedIds={fadedIds.size === 0 ? undefined : fadedIds}

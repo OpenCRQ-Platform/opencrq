@@ -26,7 +26,8 @@ interface GraphLinkPanelHeaderProps {
   onClose: () => void,
 }
 
-const End: FunctionComponent<{ end: GraphLinkEnd }> = ({ end }) => {
+/** The name of a link's end, a button selecting it when it can be. */
+export const GraphLinkEndName: FunctionComponent<{ end: GraphLinkEnd }> = ({ end }) => {
   const entity = end.node === null ? null : resolveEntity(end.node);
   const content = (
     <>
@@ -68,11 +69,11 @@ export const GraphLinkPanelHeader: FunctionComponent<GraphLinkPanelHeaderProps> 
       <dl className="m-0 flex flex-col px-3.5 pb-3">
         <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
           <dt className="text-default-secondary">{t({ message: 'From', context: 'the start of a link' })}</dt>
-          <dd className="m-0 min-w-0 text-default-primary"><End end={source} /></dd>
+          <dd className="m-0 min-w-0 text-default-primary"><GraphLinkEndName end={source} /></dd>
         </div>
         <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
           <dt className="text-default-secondary">{t({ message: 'To', context: 'the end of a link' })}</dt>
-          <dd className="m-0 min-w-0 text-default-primary"><End end={target} /></dd>
+          <dd className="m-0 min-w-0 text-default-primary"><GraphLinkEndName end={target} /></dd>
         </div>
         <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
           <dt className="text-default-secondary">{t`Origin`}</dt>

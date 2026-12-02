@@ -9,6 +9,7 @@ import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLink
 import type { GraphActionContext } from '../../../components/shared/graph-node-actions';
 import type { GraphEntityNode } from '../../../components/shared/graph-entity-types';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
+import type { GraphLinkEnd } from '../../../components/shared/graph-link-panel-header';
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementEntity } from '../requirement-entity-type';
 import type { PrimaryAssetEntity } from '../../asset-dependencies/asset-entity-types';
@@ -39,7 +40,9 @@ import { BUSINESS_RESOURCE_TYPE } from '../../business-value-categories/business
 import { INTERESTED_PARTY_TYPE } from '../../interested-parties/interested-party-entity-registrations';
 import { RISK_SCENARIO_TYPE, SCENARIO_BREAK_LINK, SCENARIO_TARGET_LINK } from '../../risk-scenarios/graph/scenario-entity-type';
 import { CARRIED_BY_LINK, OWED_TO_LINK, REQUIREMENT_TARGETS_LINK, REQUIREMENT_TYPE } from '../requirement-entity-type';
-import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
+import { GraphLinkEndName, GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
+import { graphLinkType } from '../../../components/shared/graph-link-types';
+import { GraphEntityPanelHeader } from '../../../components/shared/graph-entity-panel-header';
 import { Panel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
@@ -196,6 +199,8 @@ interface RequirementsGraphProps {
   toolbar?: ColumnGraphToolbarSlots,
   status?: ColumnGraphStatus,
   actionContext?: GraphActionContext,
+  /** Which selected nodes open the panel the registries draw, for a type the caller has no panel of its own for. */
+  opensEntityPanel?: (node: RequirementsGraphNode) => boolean,
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -219,6 +224,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   status,
   actionContext,
   markedNodeId,
+  opensEntityPanel,
 }) => {
   const { effectiveTheme } = useTheme();
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
@@ -417,9 +423,34 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       ))}
     />
   );
+  const selectedNode = selectedLinkId === null ? model.nodes.find((node) => node.id === selectedId) : undefined;
+  const linksByType = (node: RequirementsGraphNode): Map<string, Array<{ id: string, end: GraphLinkEnd }>> => {
+    const byType = new Map<string, Array<{ id: string, end: GraphLinkEnd }>>();
+    for (const edge of model.edges.filter((candidate) => candidate.source === node.id || candidate.target === node.id)) {
+      const type = requirementsLinkType(model, edge);
+      byType.set(type, [...(byType.get(type) ?? []), { id: edge.id, end: linkEnd(edge.source === node.id ? edge.target : edge.source) }]);
+    }
+    return byType;
+  };
   return (
     <>
       {graph}
+      {selectedNode !== undefined && actionContext !== undefined && opensEntityPanel?.(selectedNode) === true && (
+        <Panel label={t`Selected node`}>
+          <GraphEntityPanelHeader node={entityOf(selectedNode)} place={actionContext} onClose={() => onSelect(null)} />
+          {[...linksByType(selectedNode)].map(([type, links]) => {
+            const label = graphLinkType(type)?.label() ?? type;
+            return (
+              <section key={type} aria-label={label} className="flex flex-col gap-1 px-3.5 pb-3">
+                <span className="txt-sub-content text-default-secondary">{label}</span>
+                <ul className="m-0 flex list-none flex-col items-start gap-1 p-0 txt-sub-content">
+                  {links.map(({ id, end }) => <li key={id}><GraphLinkEndName end={end} /></li>)}
+                </ul>
+              </section>
+            );
+          })}
+        </Panel>
+      )}
       {selectedLink !== undefined && (
         <Panel label={t`Selected link`}>
           <GraphLinkPanelHeader

@@ -242,6 +242,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
               : undefined,
           }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
+          opensEntityPanel={(node) => node.kind === 'resource' || node.kind === 'party'}
         />
         {selected?.kind === 'scenario' && (
           <ScenarioPanel

@@ -13478,6 +13478,9 @@ msgstr "Lien sélectionné"
 msgid "Selected links"
 msgstr "Liens sélectionnés"
 
+msgid "Selected node"
+msgstr "Nœud sélectionné"
+
 msgid "Selected primary asset"
 msgstr "Actif primaire sélectionné"
 
