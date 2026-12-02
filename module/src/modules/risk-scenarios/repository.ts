@@ -16,7 +16,6 @@ import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
 import { latestRunOf } from '../crq-indicators/latest-run';
-import { supportingAssets } from '../supporting-assets/schema';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { LIFELINE_SAMPLES } from './lifeline';
 import { inputFreshnessOf, noMappedAssetOf } from './readiness-probes';
@@ -404,24 +403,22 @@ export const riskScenariosRepository = defineRepository({
       supportingAssetId: views.supportToPrimaryLinks.supportingAssetId,
       primaryAssetId: views.supportToPrimaryLinks.primaryAssetId,
       roles: views.supportToPrimaryLinks.roles,
-      supportingAssetName: supportingAssets.name,
-      supportingAssetDerivedName: supportingAssets.derivedName,
+      supportingAssetName: views.supportingAssets.name,
+      supportingAssetDerivedName: views.supportingAssets.derivedName,
     })
       .from(views.supportToPrimaryLinks)
-      // eslint-disable-next-line app/no-raw-table-in-reads -- enrichment join for asset name
-      .leftJoin(supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, supportingAssets.id))
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .where(inUuids(views.supportToPrimaryLinks.primaryAssetId, primaryAssetIds)),
 
   findSupportingAssetProviders: async ({ db, views }, dependentAssetIds: Array<string>) =>
     db.select({
       providerAssetId: views.supportToSupportLinks.providerAssetId,
       dependentAssetId: views.supportToSupportLinks.dependentAssetId,
-      providerAssetName: supportingAssets.name,
-      providerAssetDerivedName: supportingAssets.derivedName,
+      providerAssetName: views.supportingAssets.name,
+      providerAssetDerivedName: views.supportingAssets.derivedName,
     })
       .from(views.supportToSupportLinks)
-      // eslint-disable-next-line app/no-raw-table-in-reads -- enrichment join for asset name
-      .leftJoin(supportingAssets, eq(views.supportToSupportLinks.providerAssetId, supportingAssets.id))
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
       .where(inUuids(views.supportToSupportLinks.dependentAssetId, dependentAssetIds))
       // The Targets list names a provider's dependents in this order, and sorts on that text.
       .orderBy(asc(views.supportToSupportLinks.dependentAssetId), asc(views.supportToSupportLinks.providerAssetId)),
@@ -785,6 +782,7 @@ export const riskScenariosRepository = defineRepository({
         id: scenario.id,
         organizationId: scenario.organizationId,
         name: scenario.name,
+        markingRefs: scenario.markingRefs,
         tefMode: scenario.tefMode,
         noMappedAsset: noMappedAssetOf({ db, views }),
         lastRunAt: latestRun.createdAt,

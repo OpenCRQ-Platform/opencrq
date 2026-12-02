@@ -3,8 +3,9 @@
 import '../index';
 import { is } from 'drizzle-orm';
 import type { PgTableWithColumns, TableConfig } from 'drizzle-orm/pg-core';
-import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
+import { getTableConfig, PgDialect, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+import type { EventOrigin } from './policy';
 import * as schema from '../modules/schema';
 import { getSecurityPolicies } from './policy';
 
@@ -137,6 +138,15 @@ const PARENT_SCOPED_TABLES = [
   'treatment_plan_moves', 'treatment_plans',
 ];
 
+/**
+ * Tables hanging off a risk scenario or one of its simulation runs that a reader out of the scenario's
+ * markings may still read, each with the reason no marked figure or name is in it.
+ */
+const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
+  risk_scenario_business_value_categories: 'Holds ids of shared categories, no figure.',
+  risk_scenario_primary_assets: 'Holds ids of the assets a scenario targets, which the asset views filter on their own.',
+};
+
 type Table = PgTableWithColumns<TableConfig>;
 
 const tables = Object.values<unknown>(schema).filter((value): value is Table => is(value, PgTable));
@@ -202,5 +212,21 @@ describe('tenancy conventions', () => {
       sorted(parentScoped),
       'Give the table its own tenant_id and composite foreign keys to its parents, rather than reaching the tenant through them.',
     ).toEqual(sorted(PARENT_SCOPED_TABLES));
+  });
+
+  it('should narrow every table hanging off a risk scenario or a run to the scenario\'s markings, but the ones named', () => {
+    const marked = new Set(['risk_scenarios', 'crq_indicator_runs']);
+    const children = tables.filter((table) => !marked.has(nameOf(table)) && referencesOf(table).some((reference) => marked.has(nameOf(reference.foreignTable))));
+    const reader: EventOrigin = { type: 'client', userId: 'user', tenantId: 'tenant' };
+    const dialect = new PgDialect();
+    const withoutMarkings = children.filter((table) => !policiesOf(table).some((policy) => {
+      const predicate = policy.read?.(reader, table);
+      return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
+    }));
+
+    expect(
+      sorted(withoutMarkings.map(nameOf)),
+      'A table keyed on a scenario or a run gives its figures to a reader the scenario hides. Give it riskScenarioMarkingPolicy or crqIndicatorRunMarkingPolicy, or list it with the reason.',
+    ).toEqual(sorted(Object.keys(SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY)));
   });
 });

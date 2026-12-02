@@ -82,7 +82,7 @@ export const registerUploadJobRoute = (server: FastifyInstance, db: DrizzleDB, o
       const fileHash = sha256.digest('hex');
 
       const services = createServices([jobsService], db).withOrigin(origin);
-      const { jobId } = await services.jobs.enqueueJob({
+      const { jobId, alreadyExisted } = await services.jobs.enqueueJob({
         kind: options.jobKind,
         tenantId,
         payload: { storedFileId: stored.id, userId: user.id },
@@ -90,6 +90,11 @@ export const registerUploadJobRoute = (server: FastifyInstance, db: DrizzleDB, o
         ...originTrigger(origin),
         interactive: true,
       });
+
+      // The job that already holds this content analyses its own file, which is the one the markings are recorded on.
+      if (alreadyExisted) {
+        await fileStorageOperations.removeFile(db, origin, stored);
+      }
 
       reply.send({ jobId });
     } catch (error) {

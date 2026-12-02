@@ -3,7 +3,7 @@ import { allServiceDefinitions, createServices } from '@app/module';
 import type { ThreatBundlePayload } from './stored-bundle';
 import { dbEngine } from '../../engines/db';
 import { createLogger } from '../../utils/logger';
-import { bundleOrigin, bundleSourceKind, readStoredBundle } from './stored-bundle';
+import { bundleMarkingRefs, bundleOrigin, bundleSourceKind, fileReaderOrigin, readStoredBundle } from './stored-bundle';
 
 const { logTrace } = createLogger({ feature: 'threats' });
 
@@ -21,7 +21,10 @@ export const threatBundleAnalysisHandler: JobHandler<ThreatBundlePayload> = asyn
   logTrace('Downloading STIX bundle from RustFS', { jobId: ctx.jobId, storedFileId: ctx.payload.storedFileId });
   const parsed = await readStoredBundle(ctx.payload, ctx.tenantId);
 
-  const services = createServices([...allServiceDefinitions], dbEngine.db).withOrigin(bundleOrigin(ctx.payload, ctx.tenantId));
+  const allServices = createServices([...allServiceDefinitions], dbEngine.db);
+  const services = allServices.withOrigin(bundleOrigin(ctx.payload, ctx.tenantId));
+  // Recorded before the threats exist, so no reader can fetch the file while they are being created.
+  await allServices.withOrigin(fileReaderOrigin(ctx.payload, ctx.tenantId)).fileStorage.setFileMarkings(ctx.payload.storedFileId, bundleMarkingRefs(parsed));
   const moved: Array<string> = [];
   let result;
   try {

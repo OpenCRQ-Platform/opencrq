@@ -465,6 +465,7 @@ export const riskScenariosService = defineService(
       id: row.id,
       organizationId: row.organizationId,
       name: row.name,
+      markingRefs: row.markingRefs,
       readiness: readinessOf(row, row),
     })),
   getTefMode: async ({ repo }, id: string): Promise<TefMode | undefined> => repo.findScenarioTefMode(id),

@@ -2,8 +2,8 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { uuidv7 } from 'uuidv7';
 import { describe, expect, it } from 'vitest';
 import type { EventOrigin, GatekeeperResult } from '../policy';
-import { assetEvidence, riskScenarios, supportingAssets } from '../../modules';
-import { nativeClearanceReader, nativeMarkingPolicy, supportingAssetMarkingPolicy } from './native-marking-policies';
+import { assetEvidence, budgetReviewClosedTolerances, crqIndicatorGroupScores, crqIndicatorRuns, riskScenarios, storedFiles, supportingAssets } from '../../modules';
+import { crqIndicatorRunMarkingPolicy, frozenScenarioMarkingPolicy, nativeClearanceReader, nativeMarkingPolicy, riskScenarioMarkingPolicy, storedFileMarkingPolicy, supportingAssetMarkingPolicy } from './native-marking-policies';
 
 const userId = uuidv7();
 const tenantId = uuidv7();
@@ -96,5 +96,88 @@ describe('nativeMarkingPolicy.create', () => {
 
   it('should not narrow a job creating a marked row', () => {
     expect(nativeMarkingPolicy.create?.({ type: 'job', tenantId, jobKind: 'sync', interactive: false }, { tenantId, markingRefs: [TLP_RED] })).toBeUndefined();
+  });
+});
+
+describe('riskScenarioMarkingPolicy.read', () => {
+  it('should keep a run only when its scenario is in the reader\'s clearance or the reader is super administrator', () => {
+    const { sql, params } = render(riskScenarioMarkingPolicy.read?.(client, crqIndicatorRuns));
+
+    expect(sql).toContain('from risk_scenarios as marked_scenario where marked_scenario.id = "crq_indicator_runs"."risk_scenario_id"');
+    expect(sql).toContain('marked_scenario.marking_refs <@ array(select cleared.stix_id');
+    expect(sql).toContain('is_super_admin');
+    expect(params).toContain(userId);
+    expect(params).toContain(tenantId);
+  });
+
+  it('should not narrow a job or a connector, so a figure still blends every scenario', () => {
+    expect(riskScenarioMarkingPolicy.read?.({ type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false }, crqIndicatorRuns)).toBeUndefined();
+    expect(riskScenarioMarkingPolicy.read?.({ type: 'connector', serviceAccountId: uuidv7(), tenantId }, crqIndicatorRuns)).toBeUndefined();
+  });
+
+  it('should leave update and delete to the read rule', () => {
+    expect(riskScenarioMarkingPolicy.update).toBeUndefined();
+    expect(riskScenarioMarkingPolicy.delete).toBeUndefined();
+  });
+});
+
+describe('crqIndicatorRunMarkingPolicy.read', () => {
+  it('should keep a row of a run only when the run\'s scenario is in the reader\'s clearance or the reader is super administrator', () => {
+    const { sql, params } = render(crqIndicatorRunMarkingPolicy.read?.(client, crqIndicatorGroupScores));
+
+    expect(sql).toContain('from crq_indicator_runs as marked_run inner join risk_scenarios as marked_scenario on marked_scenario.id = marked_run.risk_scenario_id where marked_run.id = "crq_indicator_group_scores"."run_id"');
+    expect(sql).toContain('marked_scenario.marking_refs <@ array(select cleared.stix_id');
+    expect(sql).toContain('is_super_admin');
+    expect(params).toContain(userId);
+    expect(params).toContain(tenantId);
+  });
+
+  it('should not narrow a job, so a figure still blends every scenario', () => {
+    expect(crqIndicatorRunMarkingPolicy.read?.({ type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false }, crqIndicatorGroupScores)).toBeUndefined();
+  });
+
+  it('should leave update and delete to the read rule', () => {
+    expect(crqIndicatorRunMarkingPolicy.update).toBeUndefined();
+    expect(crqIndicatorRunMarkingPolicy.delete).toBeUndefined();
+  });
+});
+
+describe('storedFileMarkingPolicy', () => {
+  it('should keep a file only when all the recorded markings the tenant defines are in the reader\'s clearance or the reader is super administrator', () => {
+    const { sql, params } = render(storedFileMarkingPolicy.read?.(client, storedFiles));
+
+    expect(sql).toContain('unnest(coalesce("stored_files"."marking_refs"');
+    expect(sql).toContain('marking_definitions as defined_marking');
+    expect(sql).toContain('<@ array(select cleared.stix_id');
+    expect(sql).toContain('is_super_admin');
+    expect(params).toContain(userId);
+    expect(params).toContain(tenantId);
+  });
+
+  it('should not narrow a job, so an analysis reads the file whoever uploaded it', () => {
+    expect(storedFileMarkingPolicy.read?.({ type: 'job', tenantId, jobKind: 'threat-bundle-analysis', interactive: false }, storedFiles)).toBeUndefined();
+  });
+
+  it('should leave update and delete to the read rule, so nobody changes a file they cannot read', () => {
+    expect(storedFileMarkingPolicy.update).toBeUndefined();
+    expect(storedFileMarkingPolicy.delete).toBeUndefined();
+  });
+});
+
+describe('frozenScenarioMarkingPolicy', () => {
+  it('should follow the live scenario while it exists and the tenant-defined frozen markings once it is gone', () => {
+    const { sql, params } = render(frozenScenarioMarkingPolicy.read?.(client, budgetReviewClosedTolerances));
+
+    expect(sql).toContain('case when "budget_review_closed_tolerances"."risk_scenario_id" is null then');
+    expect(sql).toContain('unnest(coalesce("budget_review_closed_tolerances"."scenario_marking_refs"');
+    expect(sql).toContain('marking_definitions as defined_marking');
+    expect(sql).toContain('else exists(select 1 from risk_scenarios as marked_scenario where marked_scenario.id = "budget_review_closed_tolerances"."risk_scenario_id"');
+    expect(sql).toContain('is_super_admin');
+    expect(params).toContain(userId);
+    expect(params).toContain(tenantId);
+  });
+
+  it('should not narrow a job or a connector', () => {
+    expect(frozenScenarioMarkingPolicy.read?.({ type: 'job', tenantId, jobKind: 'probe', interactive: false }, budgetReviewClosedTolerances)).toBeUndefined();
   });
 });

@@ -9,6 +9,7 @@ const mockReadFile = vi.fn();
 const mockIngestBundle = vi.fn();
 const mockUpdateProgress = vi.fn();
 const mockMarkAttributedChildren = vi.fn();
+const mockSetFileMarkings = vi.fn();
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   threatAnalyses: {
@@ -17,6 +18,7 @@ const mockWithOrigin = vi.fn().mockReturnValue({
   openctiConnector: {
     markAttributedChildren: mockMarkAttributedChildren,
   },
+  fileStorage: { setFileMarkings: mockSetFileMarkings },
 });
 
 vi.mock('../../utils/logger', () => ({
@@ -164,5 +166,44 @@ describe('threatBundleAnalysisHandler', () => {
     mockReadFile.mockResolvedValueOnce({ stream: Readable.from(['not json']) });
 
     await expect(threatBundleAnalysisHandler(makeCtx())).rejects.toThrow('Invalid STIX bundle: not valid JSON');
+  });
+
+  // A file is hidden from a reader not cleared for the threats it created, which only its analysis can say.
+  it('records on the file every marking its threats carry, before it creates them', async () => {
+    const bundle = {
+      type: 'bundle',
+      id: 'bundle--1',
+      objects: [
+        { type: 'intrusion-set', id: 'intrusion-set--a', spec_version: '2.1', name: 'A', created: '2024-01-01T00:00:00.000Z', modified: '2024-01-01T00:00:00.000Z', object_marking_refs: ['marking-definition--red', 'marking-definition--statement'] },
+        { type: 'intrusion-set', id: 'intrusion-set--b', spec_version: '2.1', name: 'B', created: '2024-01-01T00:00:00.000Z', modified: '2024-01-01T00:00:00.000Z', object_marking_refs: ['marking-definition--red'] },
+      ],
+    };
+    mockReadFile.mockResolvedValueOnce({ stream: Readable.from([JSON.stringify(bundle)]) });
+    const order: Array<string> = [];
+    mockSetFileMarkings.mockImplementation(() => {
+      order.push('markings');
+      return Promise.resolve();
+    });
+    mockIngestBundle.mockImplementation(() => {
+      order.push('ingest');
+      return Promise.resolve({ created: 0, updated: 0, unchanged: 0 });
+    });
+
+    await threatBundleAnalysisHandler(makeCtx());
+
+    expect(mockSetFileMarkings).toHaveBeenCalledExactlyOnceWith('file-1', ['marking-definition--red', 'marking-definition--statement']);
+    expect(order).toEqual(['markings', 'ingest']);
+  });
+
+  it('reads the file as the job, so a reader the bundle is hidden from, its uploader included, does not stop the analysis', async () => {
+    mockReadFile.mockResolvedValueOnce({ stream: Readable.from([JSON.stringify(validBundle)]) });
+
+    await threatBundleAnalysisHandler(makeCtx());
+
+    expect(mockReadFile).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ type: 'client', userId: 'user-123', job: { jobKind: 'threat-bundle-analysis', interactive: false } }),
+      'file-1',
+    );
   });
 });

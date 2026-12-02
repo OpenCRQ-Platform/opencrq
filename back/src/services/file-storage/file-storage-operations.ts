@@ -128,6 +128,15 @@ const writeFile = async (db: DrizzleDB, origin: TenantOrigin, input: WriteFileIn
   }
 };
 
+/** Removes a file whose bytes nothing will read, the row first so no reader is left with a file the storage no longer holds. */
+const removeFile = async (db: DrizzleDB, origin: TenantOrigin, file: Pick<StoredFileResult, 'id' | 'storageKey'>): Promise<void> => {
+  const { tenantId } = origin;
+  await createServices([fileStorageService], db).withOrigin(origin).fileStorage.deleteFile(file.id);
+  await fileStorageClient.deleteObject(`${tenantId}/${file.storageKey}`).catch((err: unknown) => {
+    logFromError(err, 'Failed to delete the object of a removed file', { tenantId, fileId: file.id });
+  });
+};
+
 const readFile = async (db: DrizzleDB, origin: TenantOrigin, fileId: string): Promise<ReadFileResult> => {
   const { tenantId } = origin;
   const services = createServices([fileStorageService], db).withOrigin(origin);
@@ -150,4 +159,4 @@ const readFile = async (db: DrizzleDB, origin: TenantOrigin, fileId: string): Pr
   }
 };
 
-export const fileStorageOperations = { writeFile, readFile };
+export const fileStorageOperations = { writeFile, readFile, removeFile };

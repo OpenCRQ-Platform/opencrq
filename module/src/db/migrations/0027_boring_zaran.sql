@@ -1,0 +1,2 @@
+ALTER TABLE "stored_files" ADD COLUMN "marking_refs" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "budget_review_closed_tolerances" ADD COLUMN "scenario_marking_refs" text[] DEFAULT '{}'::text[] NOT NULL;

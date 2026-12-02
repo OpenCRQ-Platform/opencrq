@@ -411,6 +411,19 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
       expect(opencti.queries[0]).toContain('stream_live');
     });
 
+    it('refuses a tenant member who cannot manage security, without asking OpenCTI with the deployment\'s token', async () => {
+      const regularUser = await createUser(db);
+      await services.withOrigin({ type: 'client', userId: adminId, tenantId })
+        .tenants.addTenantUser(tenantId, regularUser.userId);
+      client.clearCookies();
+      await signInAs(client, regularUser.userId);
+
+      const res = await client.query('opencti.listStreams', undefined, { tenantId });
+
+      expect(res.json.error.data.code).toBe('FORBIDDEN');
+      expect(opencti.queries).toHaveLength(0);
+    });
+
     it('serialises a verdict and a replay flag against every stream, in name order', async () => {
       const res = await client.query('opencti.listStreams', undefined, { tenantId });
 

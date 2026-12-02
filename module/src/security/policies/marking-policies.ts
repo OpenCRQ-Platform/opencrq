@@ -8,7 +8,7 @@ import { exists, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { PgColumn, PgTableWithColumns, PgUUID } from 'drizzle-orm/pg-core';
 import type { EventOrigin, GatekeeperResult, OpenCtiReaderAccess, SecurityPolicyRule } from '../policy';
-import { clearedMarkings, nativeClearanceReader } from './native-marking-policies';
+import { clearedMarkings, nativeClearanceReader, tenantDefinedMarkings } from './native-marking-policies';
 import { userIsSuperAdmin } from './super-admin-policies';
 
 /**
@@ -132,14 +132,6 @@ const readableMirroredThreat = (row: ThreatColumns, markings: ReadonlyArray<stri
  */
 export const mirroredThreatHiddenFromUnresolvedReader = (row: ThreatColumns): SQL =>
   sql`(${row.kind} = 'connector' and not ${readableMirroredThreat(row, null, null)})`;
-
-/**
- * The markings of an imported row the tenant defines, as a SQL array: a STIX file names whatever
- * markings its producer used (the MITRE ATT&CK copyright statement on every MITRE object), and only
- * a marking the tenant defines, created here or synced from its OpenCTI, can be held by a group.
- */
-const tenantDefinedMarkings = (markingRefs: SQL | PgColumn, tenantId: string): SQL =>
-  sql`array(select imported_ref from unnest(coalesce(${markingRefs}, '{}'::text[])) as imported_ref where exists(select 1 from marking_definitions as defined_marking where defined_marking.tenant_id = ${tenantId} and defined_marking.stix_id = imported_ref))`;
 
 /**
  * A row the tenant imported (a STIX file a member uploaded, the default catalog) a person may see
