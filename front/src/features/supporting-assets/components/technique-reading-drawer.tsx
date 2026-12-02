@@ -370,12 +370,11 @@ export const TechniqueReadingDrawer: FunctionComponent<TechniqueReadingDrawerPro
   <DisplayDrawer
     open={open && technique !== null}
     onClose={onClose}
-    category={technique?.externalId}
-    title={technique?.name}
-    className="w-[640px] max-w-[95vw]"
+    overline={technique?.externalId}
+    title={technique?.name ?? ''}
   >
     {technique !== null && (
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-4">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Chip severity={VERDICT_CHIP_SEVERITY[technique.verdict]} label={verdictLabel(technique.verdict)} />
           {technique.tactics.map((tactic) => <Chip key={tactic} label={tactic} />)}
