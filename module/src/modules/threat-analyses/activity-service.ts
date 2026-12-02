@@ -39,17 +39,28 @@ export const threatActivityService = defineService(
    * fold on top of them, and a change-driven run folds the threats those actors date as well, and
    * every threat whose date came from a threat no longer below it. What still waits for the daily
    * pass is the score contribution of a descendant that was not the source of the date.
+   *
+   * An aborted `signal` stops the run before the write transaction opens, and the run returns
+   * `undefined` having written nothing: the whole output goes in that one transaction, so the next
+   * run recomputes from the same watermarks. Once the transaction is open, it completes.
    */
   recomputeActivity: async (
     { repo, atomic, deps, eventOrigin },
-    params: { now: Date, isDailyBooking: boolean },
-  ): Promise<ActivityRecomputeResult> => {
+    params: { now: Date, isDailyBooking: boolean, signal?: AbortSignal },
+  ): Promise<ActivityRecomputeResult | undefined> => {
     if (eventOrigin.type !== 'job') {
       throw newError('Threat activity is recomputed by its job alone', { origin: eventOrigin.type });
     }
     const { tenantId } = eventOrigin;
+    const { signal } = params;
     const { confidenceGate: gate } = await deps.threatRelevanceSettings.getThreatRelevanceSettings();
+    if (signal?.aborted) {
+      return undefined;
+    }
     const watermarks = await repo.findActivityWatermarks();
+    if (signal?.aborted) {
+      return undefined;
+    }
     const stale = new Set(watermarks.filter(isStaleActivity).map((watermark) => watermark.id));
     const staleIds = [...stale];
     const scope = chooseActivityScope({
@@ -57,6 +68,9 @@ export const threatActivityService = defineService(
       isDailyBooking: params.isDailyBooking,
     });
     const edges = await repo.findActivityAttributionEdges(tenantId);
+    if (signal?.aborted) {
+      return undefined;
+    }
     const lineage = buildActivityLineage(edges, gate);
     const { foldIds, anchorReadIds } = selectActivityFoldIds({
       scope,
@@ -72,6 +86,9 @@ export const threatActivityService = defineService(
       claims.actors,
     );
 
+    if (signal?.aborted) {
+      return undefined;
+    }
     const folded = new Set(foldIds);
     await atomic(async ({ repo: tx }) => {
       await tx.deleteActivityAnchorsForAnalyses(staleIds);

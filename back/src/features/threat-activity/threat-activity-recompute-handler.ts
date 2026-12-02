@@ -19,9 +19,14 @@ export const threatActivityRecomputeHandler: JobHandler<{ date?: string }> = asy
   }
   const services = createServices([...allServiceDefinitions], ctx.runDb)
     .withOrigin({ type: 'job', tenantId: ctx.tenantId, jobKind: ctx.kind, interactive: ctx.interactive });
-  const { scope, rebuilt, folded } = await services.threatActivity.recomputeActivity({
+  const result = await services.threatActivity.recomputeActivity({
     now: new Date(),
     isDailyBooking: typeof ctx.payload.date === 'string',
+    signal: ctx.signal,
   });
+  if (result === undefined) {
+    return;
+  }
+  const { scope, rebuilt, folded } = result;
   logTrace('Threat activity recomputed', { tenantId: ctx.tenantId, scope, rebuilt, folded });
 };

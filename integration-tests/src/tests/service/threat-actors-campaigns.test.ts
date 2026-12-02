@@ -323,8 +323,13 @@ describe('Threat actors and campaigns from STIX bundles', () => {
     const attributedTo = (id: string, source: string, target: string, extra: Record<string, unknown> = {}) =>
       ({ ...relationship(id, 'attributed-to', source, target), ...extra });
 
-    const recompute = async (isDailyBooking = false) =>
-      services.withOrigin({ ...job, tenantId }).threatActivity.recomputeActivity({ now: new Date(), isDailyBooking });
+    const recompute = async (isDailyBooking = false) => {
+      const result = await services.withOrigin({ ...job, tenantId }).threatActivity.recomputeActivity({ now: new Date(), isDailyBooking });
+      if (result === undefined) {
+        throw new Error('A recompute without a signal returned no result');
+      }
+      return result;
+    };
 
     const activityOf = async (id: string) => {
       const row = await threatRow(id);
