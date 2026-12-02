@@ -1750,6 +1750,9 @@ msgstr "{step}, incremental read"
 msgid "{stopped, plural, one {Stops the technique # time out of 100 where the control is in place.} other {Stops the technique # times out of 100 where the control is in place.}}"
 msgstr "{stopped, plural, one {Stops the technique # time out of 100 where the control is in place.} other {Stops the technique # times out of 100 where the control is in place.}}"
 
+msgid "{strandedCount, plural, one {hide {names} and # node hanging on it} other {hide {names} and # nodes hanging on it}}"
+msgstr "{strandedCount, plural, one {hide {names} and # node hanging on it} other {hide {names} and # nodes hanging on it}}"
+
 msgid "{strength}, runs through {resource}"
 msgstr "{strength}, runs through {resource}"
 

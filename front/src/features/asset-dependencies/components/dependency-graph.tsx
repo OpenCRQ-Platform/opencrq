@@ -1007,6 +1007,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       markedNodeId={markedNodeId}
+      hideRoots={markedNodeId === undefined ? undefined : [markedNodeId]}
       centreOnMarkedLabel={t`Centre on this asset`}
       linkDrawing={linkDrawing}
       holdPlacesSignal={holdPlacesSignal}

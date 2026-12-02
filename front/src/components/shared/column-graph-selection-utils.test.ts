@@ -14,6 +14,7 @@ import {
   rectangleOf,
   selectionHighlight,
   selectionOf,
+  strandedBy,
   toggleInSelection,
   withNeighbours,
   withNodes,
@@ -204,5 +205,29 @@ describe('selectionHighlight', () => {
     const lit = selectionHighlight({ nodeIds: new Set(), linkIds: new Set(['cd']) }, links);
     expect([...(lit?.nodeIds ?? [])].sort()).toEqual(['c', 'd']);
     expect([...(lit?.linkIds ?? [])]).toEqual(['cd']);
+  });
+});
+
+describe('strandedBy', () => {
+  const nodes = ['root', 'a', 'b', 'c', 'd'];
+  const links = [
+    { source: 'a', target: 'root' },
+    { source: 'b', target: 'a' },
+    { source: 'c', target: 'b' },
+    { source: 'd', target: 'root' },
+    { source: 'c', target: 'd' },
+  ];
+
+  it('keeps what another path still reaches, and strands what hung only on the hidden nodes', () => {
+    expect(strandedBy(new Set(['a']), ['root'], nodes, links)).toEqual(new Set());
+    expect(strandedBy(new Set(['a', 'd']), ['root'], nodes, links)).toEqual(new Set(['b', 'c']));
+  });
+
+  it('leaves a node that no root reached before the hide', () => {
+    expect(strandedBy(new Set(['a', 'd']), ['root'], [...nodes, 'island'], links)).toEqual(new Set(['b', 'c']));
+  });
+
+  it('strands nothing once the roots themselves are hidden', () => {
+    expect(strandedBy(new Set(['root']), ['root'], nodes, links)).toEqual(new Set());
   });
 });

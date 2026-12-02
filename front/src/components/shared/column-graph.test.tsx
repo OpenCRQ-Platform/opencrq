@@ -573,10 +573,11 @@ describe('ColumnGraph selection', () => {
     current: string | null = null,
     actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }>,
     fadedIds?: ReadonlySet<string>,
+    walked?: { hideRoots: ReadonlyArray<string>, links: typeof LINKS },
   ) => (
     <ColumnGraph
       nodes={NODES}
-      links={LINKS}
+      links={walked?.links ?? LINKS}
       signature="s"
       columnGap={120}
       layout="free"
@@ -590,6 +591,7 @@ describe('ColumnGraph selection', () => {
       height={460}
       viewKey="selection-test"
       fadedIds={fadedIds}
+      hideRoots={walked?.hideRoots}
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
       selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS, actions }}
@@ -707,6 +709,21 @@ describe('ColumnGraph selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show hidden (1)' }));
     rerender(graphWith(() => undefined));
 
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
+  });
+
+  it('hides what hung only on the hidden node of a graph walked from its roots, and shows it all again at once', () => {
+    const walked = { hideRoots: ['left'], links: [...LINKS, { id: 'l2', source: 'middle', target: 'right' }] };
+    const { rerender } = render(graphWith(() => undefined, null, undefined, undefined, walked));
+    fireEvent.click(canvasOf(), { ...drawnAt('middle'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    rerender(graphWith(() => undefined, null, undefined, undefined, walked));
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left']);
+    expect(screen.getByRole('button', { name: 'Show hidden (2)' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show hidden (2)' }));
+    rerender(graphWith(() => undefined, null, undefined, undefined, walked));
     expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
   });
 

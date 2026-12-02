@@ -856,6 +856,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       onToggleFullScreen={onToggleFullScreen}
       height={height}
       markedNodeId={sources[0]?.id}
+      hideRoots={sources.map((source) => source.id)}
       centreOnMarkedLabel={isRequirementCentre ? t`Centre on the requirement` : t`Centre on the failing asset`}
       minZoom={LOWEST_ZOOM}
       accessibleLabel={t`Blast radius of ${sourceNames}`}

@@ -572,6 +572,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       layout={layout ?? 'free'}
       nodeReach={nodeReach}
       markedNodeId={markedNodeId !== undefined && nodeIds.has(markedNodeId) ? markedNodeId : undefined}
+      hideRoots={markedNodeId === undefined ? undefined : [markedNodeId]}
       captionDepth={captionDepth}
       denseForces={{
         group: (node) => (isAssetNode(node) ? node.asset.businessFunction ?? undefined : undefined),

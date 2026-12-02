@@ -75,6 +75,7 @@ import {
   selectionHighlight,
   selectionOf,
   selectionSize,
+  strandedBy,
   toggleInSelection,
   withNeighbours,
   withNodes,
@@ -787,6 +788,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    */
   focusOn?: ReadonlyArray<string>,
   /**
+   * The nodes a graph built by walking links starts from: hiding a node also hides what no longer
+   * hangs on them, one undo step for all. Left out for a graph whose nodes come from a query, where
+   * hiding takes the node alone. A focus walks from its centres, so they stand for these meanwhile.
+   */
+  hideRoots?: ReadonlyArray<string>,
+  /**
    * Names this graph for a return to it: the nodes it was centred on and the ones picked when it
    * unmounts are put back when a graph with the same key mounts again.
    */
@@ -1075,6 +1082,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   onFocusBlastRadius,
   focusHops,
   focusOn,
+  hideRoots,
   keepsStateAs: givenKeepsStateAs,
   selection,
   linkDrawing,
@@ -3485,11 +3493,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     const before = ownHiddenIds;
-    const after = new Set([...ownHiddenIds, ...ids]);
+    const roots = focused === null ? hideRoots : focused.centreIds;
+    const stranded = roots === undefined
+      ? new Set<string>()
+      : strandedBy(ids, roots, drawnData.nodes.map((node) => node.id), drawnData.links.map((link) => ({ source: linkEndId(link.source), target: linkEndId(link.target) })));
+    const after = new Set([...ownHiddenIds, ...ids, ...stranded]);
     writeHidden(after);
     pick(EMPTY_SELECTION);
     const names = namesOf(ids);
-    history.record({ label: t`hide ${names}`, undo: () => writeHidden(before), redo: () => writeHidden(after) });
+    const strandedCount = stranded.size;
+    const label = strandedCount === 0
+      ? t`hide ${names}`
+      : plural(strandedCount, { one: `hide ${names} and # node hanging on it`, other: `hide ${names} and # nodes hanging on it` });
+    history.record({ label, undo: () => writeHidden(before), redo: () => writeHidden(after) });
   };
 
   const hideSelection = (): void => hideNodes(drawnPicked.nodeIds);

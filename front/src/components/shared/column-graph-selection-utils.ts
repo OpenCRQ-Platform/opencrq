@@ -101,6 +101,48 @@ export const linksOfNodes = (
   .filter(({ source, target }) => (which !== 'incoming' && nodeIds.has(source)) || (which !== 'outgoing' && nodeIds.has(target)))
   .map(({ id }) => id));
 
+const reachedFrom = (roots: ReadonlyArray<string>, links: ReadonlyArray<{ source: string, target: string }>, excluded: ReadonlySet<string>): Set<string> => {
+  const neighbours = new Map<string, Array<string>>();
+  for (const { source, target } of links) {
+    if (!excluded.has(source) && !excluded.has(target)) {
+      neighbours.set(source, [...(neighbours.get(source) ?? []), target]);
+      neighbours.set(target, [...(neighbours.get(target) ?? []), source]);
+    }
+  }
+  const reached = new Set(roots.filter((id) => !excluded.has(id)));
+  const queue = [...reached];
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    for (const other of neighbours.get(next) ?? []) {
+      if (!reached.has(other)) {
+        reached.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  return reached;
+};
+
+/**
+ * The nodes a root reached along links walked either way until `hiddenIds` cut them off: on a graph
+ * built by walking links from its roots they no longer hang on anything drawn. A node no root
+ * reached before stays, and so does everything once no root is left drawn.
+ */
+export const strandedBy = (
+  hiddenIds: ReadonlySet<string>,
+  rootIds: ReadonlyArray<string>,
+  nodeIds: ReadonlyArray<string>,
+  links: ReadonlyArray<{ source: string, target: string }>,
+): Set<string> => {
+  const drawn = new Set(nodeIds);
+  const roots = rootIds.filter((id) => drawn.has(id));
+  if (roots.every((id) => hiddenIds.has(id))) {
+    return new Set();
+  }
+  const before = reachedFrom(roots, links, new Set());
+  const after = reachedFrom(roots, links, hiddenIds);
+  return new Set(nodeIds.filter((id) => before.has(id) && !after.has(id) && !hiddenIds.has(id)));
+};
+
 /** Links are left out: the inverse of a set of links is rarely what a reader means. */
 export const invertedNodes = (allIds: ReadonlyArray<string>, selected: ReadonlySet<string>): Set<string> =>
   new Set(allIds.filter((id) => !selected.has(id)));
