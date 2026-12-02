@@ -1,3 +1,5 @@
+import { RELEASE_FENCED_EXIT_CODE } from '../utils/release-fence';
+
 export interface RunningEngine {
   key: string,
   onEnginesStopping?: () => void | Promise<void>,
@@ -19,3 +21,14 @@ export const stopEngines = async (engines: Array<RunningEngine>, onStopped: (key
 /** Calls `onExpired` once `deadlineMs` has passed, without holding the process open until then. */
 export const armExitDeadline = (deadlineMs: number, onExpired: () => void): NodeJS.Timeout =>
   setTimeout(onExpired, deadlineMs).unref();
+
+/**
+ * The exit code of a process once its stop has run: `RELEASE_FENCED_EXIT_CODE` tells the process
+ * manager that a newer release took the database over, which only a stop that went through may claim.
+ */
+export const stopExitCode = ({ stopped, fenced }: { stopped: boolean, fenced: boolean }): number => {
+  if (!stopped) {
+    return 1;
+  }
+  return fenced ? RELEASE_FENCED_EXIT_CODE : 0;
+};

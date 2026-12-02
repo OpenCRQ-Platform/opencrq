@@ -6,9 +6,10 @@ import { isFeatureEnabled } from '../features/feature-flags/feature-flags';
 import { listFeatures } from '../features';
 import { sendHealthStatus } from '../utils/health-check';
 import { createLogger } from '../utils/logger';
+import { isProcessFenced, markProcessRunning } from '../utils/pg-connection';
 import { CHILD_EXIT_DEADLINE_MS } from '../utils/shutdown-budget';
 import { platformVersion } from '../utils/platform-version';
-import { armExitDeadline, stopEngines } from './stop-engines';
+import { armExitDeadline, stopEngines, stopExitCode } from './stop-engines';
 
 const logger = createLogger({ engine: 'boot' });
 const { logTrace, logError, logFromError, logFromFatalError } = logger;
@@ -81,6 +82,8 @@ export const boot = () => {
       }));
 
       sealEngineRegistration();
+      // Every engine has passed the database's checks, the release fence's among them.
+      markProcessRunning();
 
       await Promise.all(runningEngines.map(({ onEnginesStarted }) => onEnginesStarted?.()));
       logTrace('Engines started');
@@ -93,7 +96,7 @@ export const boot = () => {
   })();
 
   const stopProcess = async () => {
-    let exitCode = 1;
+    let stopped = false;
     // A handler holding a database client keeps the pool's end waiting, and a SIGKILL would leave no line saying so.
     armExitDeadline(CHILD_EXIT_DEADLINE_MS, () => {
       logError(`Engines did not stop within ${CHILD_EXIT_DEADLINE_MS / 1000} seconds, exiting`);
@@ -105,13 +108,13 @@ export const boot = () => {
       reportHealthStatus('STOPPING');
       logTrace('Stopping engines', { engines: runningEngines.map(({ key }) => key) });
       await stopEngines(runningEngines, (key) => logTrace('Engine is stopped', { key }));
-      exitCode = 0;
+      stopped = true;
     } catch (e) {
       logFromError(e, 'Engines stop error');
     } finally {
       reportHealthStatus('STOPPED');
       logTrace('Server has been stopped');
-      process.exit(exitCode);
+      process.exit(stopExitCode({ stopped, fenced: isProcessFenced() }));
     }
   };
 

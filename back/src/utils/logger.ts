@@ -2,6 +2,8 @@ import { OpenTelemetryTransportV3 } from '@opentelemetry/winston-transport';
 import type { LeveledLogMethod } from 'winston';
 import * as winston from 'winston';
 import { getProcessName, pmConfig } from '../config';
+import { isLostConnection } from './lost-connection';
+import { isCausedByReleaseFence } from './release-fence';
 
 const { combine, timestamp, json, printf } = winston.format;
 
@@ -82,6 +84,8 @@ export interface Logger {
   logWarnFromError: (e: unknown, message: string, data?: LogMethodData) => void,
   logError: (message: string, data?: LogMethodData) => void,
   logFromError: (e: unknown, message: string, data?: LogMethodData) => void,
+  /** An error whatever its cause, for a failure the caller knows to be one, which `logFromError` would write as a warning. */
+  logErrorFromError: (e: unknown, message: string, data?: LogMethodData) => void,
   logFatalError: (message: string, data?: LogMethodData) => never,
   logFromFatalError: (e: unknown, message: string, data?: LogMethodData) => never,
   enrich: (extraData: LogMethodData, prefix?: string) => Logger,
@@ -95,6 +99,7 @@ const enrichLogger = (logger: Omit<Logger, 'enrich'>, extraData: LogMethodData, 
     logWarnFromError: (e, message, data) => logger.logWarnFromError(e, getMessage(message), { ...data, ...extraData }),
     logError: (message, data) => logger.logError(getMessage(message), { ...data, ...extraData }),
     logFromError: (e, message, data) => logger.logFromError(e, getMessage(message), { ...data, ...extraData }),
+    logErrorFromError: (e, message, data) => logger.logErrorFromError(e, getMessage(message), { ...data, ...extraData }),
     logFatalError: (message, data) => logger.logFatalError(getMessage(message), { ...data, ...extraData }),
     logFromFatalError: (e, message, data) => logger.logFromFatalError(e, getMessage(message), { ...data, ...extraData }),
     logTrace: (message, data) => logger.logTrace(getMessage(message), { ...data, ...extraData }),
@@ -148,6 +153,14 @@ const errorToObject = (maybeError: unknown): Record<string, unknown> => {
   };
 };
 
+/**
+ * A failure the release fence caused is how an older release ends during a deployment, and a lost
+ * database connection is how it starts, before the fence is detected: both are warnings. Whether
+ * the database is really gone is the reconnection's to decide, and one failing for another reason
+ * stays an error.
+ */
+export const levelOfError = (e: unknown): 'warn' | 'error' => (isCausedByReleaseFence(e) || isLostConnection(e) ? 'warn' : 'error');
+
 export const createLogger = (tags?: { engine: string } | { feature: string }): Logger => {
   const processName = getProcessName();
 
@@ -185,10 +198,18 @@ export const createLogger = (tags?: { engine: string } | { feature: string }): L
     emitToSink('error', message);
   };
 
-  const logFromError: Logger['logFromError'] = (e, message, data) => {
+  const logErrorFromError: Logger['logErrorFromError'] = (e, message, data) => {
     const technicalLogData = { data: { ...data, error: errorToObject(e) }, processName, ...tags };
     technicalLogger.error(message, technicalLogData);
     emitToSink('error', message, e);
+  };
+
+  const logFromError: Logger['logFromError'] = (e, message, data) => {
+    if (levelOfError(e) === 'warn') {
+      logWarnFromError(e, message, data);
+      return;
+    }
+    logErrorFromError(e, message, data);
   };
 
   const logger: Omit<Logger, 'enrich'> = {
@@ -198,13 +219,15 @@ export const createLogger = (tags?: { engine: string } | { feature: string }): L
     logWarnFromError,
     logError,
     logFromError,
+    logErrorFromError,
     logFatalError: (message, data) => {
       logError(message, data);
       logError('Fatal error, exiting process');
       return process.exit(1);
     },
     logFromFatalError: (e, message, data) => {
-      logFromError(e, message, data);
+      // A fatal error stays one whatever its cause: an older release refused at boot is a stale image.
+      logErrorFromError(e, message, data);
       logError('Fatal error, exiting process');
       return process.exit(1);
     },

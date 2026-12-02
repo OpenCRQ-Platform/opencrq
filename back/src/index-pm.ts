@@ -13,6 +13,8 @@ import type { HealthStatus } from './utils/health-check';
 import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
+import { createChildExitHandling } from './utils/child-exit';
+import { runFinalCleanup } from './utils/final-cleanup';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
 import { createLogger } from './utils/logger';
 import { createRemoteEntitlementMemory, relayEntitlements } from './features/edition/entitlement-ipc';
@@ -29,6 +31,7 @@ const bootId = uuidv7();
 
 let stopping = false;
 let childrenSigkillTimeout: NodeJS.Timeout | undefined;
+const childExit = createChildExitHandling(logger);
 
 logTrace('Process Manager is starting', {
   tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -67,26 +70,16 @@ const checkFinalCleanup = async () => {
   if (stopping && allChildrenFinished) {
     logTrace('All children exited. Final cleanup...');
 
-    const signal = AbortSignal.timeout(30_000);
-    signal.addEventListener('abort', () => {
-      logError('Force process exit');
-      process.exit();
-    });
-
     if (childrenSigkillTimeout) {
       clearTimeout(childrenSigkillTimeout);
     }
-    if (metricsServer) {
-      // A scraper's idle keep-alive otherwise holds `close()` until the 30 s force-exit above,
-      // and `stopTelemetry` never runs.
-      metricsServer.server.closeAllConnections();
-      await new Promise<void>((resolve) => metricsServer?.server.close(() => resolve()));
-    }
-    try {
-      await stopTelemetry(signal);
-    } catch (e) {
-      logFromError(e, 'Error during final telemetry stop');
-    }
+    await runFinalCleanup({
+      metricsServer: metricsServer?.server,
+      stopTelemetry,
+      logger,
+      forceExit: () => process.exit(),
+      isWaitingToBeStopped: childExit.isWaitingToBeStopped,
+    });
   }
 };
 
@@ -142,13 +135,7 @@ const startChild = (processName: string, { script, memory }: { script: string, m
         child.on('exit', async (code, signal) => {
           updateChildrenHealthState(processName, 'EXITED');
           childProcessRefs.delete(processName);
-          stopProcessManager(
-            () => {
-              logError('Process unexpectedly exited, stopping sibling processes', { processName, script, code, signal });
-              process.exitCode = code || 1; // ensure exit code will be different from 0
-            },
-            () => logTrace('Process exited', { processName, script, code, signal }),
-          );
+          childExit.onChildExit(stopProcessManager, { processName, script, code, signal });
           await checkFinalCleanup();
         });
       },
@@ -349,14 +336,8 @@ childProcesses.forEach(({ onExit, onError }) => {
 // Unconditional: a stack cannot say whether a failure is telemetry's, since the build inlines
 // every module into one bundle per entry point. Telemetry contains its own failures at each
 // call site instead.
-const stopOnFatal = (error: unknown, message: string) => {
-  logFromError(error, message);
-  process.exitCode = 1;
-  stopProcessManager();
-};
-
-process.on('uncaughtException', (error) => stopOnFatal(error, 'Uncaught exception in process manager, stopping'));
-process.on('unhandledRejection', (reason) => stopOnFatal(reason, 'Unhandled rejection in process manager, stopping'));
+process.on('uncaughtException', (error) => childExit.onFatalError(stopProcessManager, error, 'Uncaught exception in process manager, stopping'));
+process.on('unhandledRejection', (reason) => childExit.onFatalError(stopProcessManager, reason, 'Unhandled rejection in process manager, stopping'));
 
 startHealthCheckServer();
 // Not gated on the scrape endpoint: supervision state is a fact about the children, and an
@@ -381,6 +362,7 @@ if (hasChildProcessStartError) {
 
 ['SIGTERM', 'SIGINT'].forEach((signal) => {
   process.on(signal, () => {
+    childExit.onStopRequested();
     stopProcessManager(
       () => logTrace(`${signal} signal received, stopping server...`),
       () => logTrace(`${signal} signal received, stopping server already in progress...`),

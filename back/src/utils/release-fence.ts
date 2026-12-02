@@ -1,5 +1,6 @@
 import type { ClientBase, Pool } from 'pg';
 import type { ImageRelease } from './platform-version';
+import { hasCause } from './error-cause';
 
 /*
  * Two releases writing to one database can corrupt it even without a schema change, since a release
@@ -34,6 +35,11 @@ export class ReleaseFencedError extends Error {
     this.name = 'ReleaseFencedError';
   }
 }
+
+export const isCausedByReleaseFence = (error: unknown): boolean => hasCause(error, (cause) => cause instanceof ReleaseFencedError);
+
+/** The exit code of a process that stopped because a newer release took over the database. */
+export const RELEASE_FENCED_EXIT_CODE = 75;
 
 const parseRecorded = (value: string): ImageRelease | null => {
   try {

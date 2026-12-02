@@ -22,6 +22,7 @@ const silentLogger: Logger = {
   logWarnFromError: () => {},
   logError: () => {},
   logFromError: () => {},
+  logErrorFromError: () => {},
   logFatalError: (message) => {
     throw new Error(message);
   },
