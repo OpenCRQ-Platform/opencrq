@@ -1,10 +1,11 @@
 name: Project Sync
 
 # Moves the issues of this repository on the organization's project board as they and their pull
-# requests change. The rules live in `.github/scripts/project-sync.mjs`, and the hourly
-# reconciliation over the whole board catches whatever an event run missed or raced. That
-# reconciliation also adds the documentation's issues about OpenCRQ: their repository belongs to
-# another organization, whose events never reach this workflow.
+# requests change, and labels a closed issue from its close reason. The rules live in
+# `.github/scripts/project-sync.mjs`, and the hourly reconciliation over the whole board catches
+# whatever an event run missed or raced. That reconciliation also adds the documentation's issues
+# about OpenCRQ: their repository belongs to another organization, whose events never reach this
+# workflow.
 #
 # pull_request_target, so a fork's pull request moves its issue at once: the job holds the App
 # token, so it must never run the pull request's code, and reads its text only through `env`.

@@ -12,6 +12,7 @@ import { parse } from 'yaml';
 import {
   addDocsIssues,
   client,
+  CLOSING_LABELS,
   concernsOpenCrq,
   decide,
   DOCS_FACTORY,
@@ -48,8 +49,10 @@ describe('project-sync rules', () => {
     assert.equal(decision.status, STATUS.inbox);
   });
 
-  it('leaves a closed issue missing from the board alone', () => {
-    assert.ok(decide(issue({ state: 'CLOSED' }), null).skip);
+  it('leaves a closed issue missing from the board off it', () => {
+    const decision = decide(issue({ state: 'CLOSED' }), null);
+    assert.equal(decision.add, false);
+    assert.equal(decision.status, null);
   });
 
   it('puts the issue of an open draft pull request in In progress, from any planning status', () => {
@@ -135,7 +138,9 @@ describe('project-sync rules', () => {
     const reopened = decide(issue(), card(STATUS.done, { archived: true }));
     assert.equal(reopened.unarchive, true);
     assert.equal(reopened.status, STATUS.todo);
-    assert.ok(decide(issue({ state: 'CLOSED' }), card(STATUS.done, { archived: true })).skip);
+    const closed = decide(issue({ state: 'CLOSED' }), card(STATUS.done, { archived: true }));
+    assert.equal(closed.unarchive, false);
+    assert.equal(closed.status, null);
   });
 
   it('drops the triage label once the card has left Inbox, and keeps it while it is there', () => {
@@ -175,7 +180,46 @@ describe('project-sync rules', () => {
       status: null,
       removeLabel: false,
       assign: null,
+      addLabels: [],
+      removeLabels: [],
     });
+  });
+
+  it('labels a closed issue from its close reason, merged pull request or not', () => {
+    const closed = (stateReason, overrides) => issue({ state: 'CLOSED', stateReason, ...overrides });
+    assert.deepEqual(decide(closed('COMPLETED', { closedByMergedPr: alice }), card(STATUS.inReview)).addLabels, ['solved']);
+    assert.deepEqual(decide(closed('COMPLETED'), card(STATUS.backlog)).addLabels, ['solved']);
+    assert.deepEqual(decide(closed('NOT_PLANNED'), card(STATUS.backlog)).addLabels, ['wontfix']);
+    assert.deepEqual(decide(closed('DUPLICATE'), card(STATUS.inbox)).addLabels, ['duplicate']);
+  });
+
+  it('labels a closed issue missing from the board or whose card is archived', () => {
+    const closed = issue({ state: 'CLOSED', stateReason: 'COMPLETED' });
+    assert.deepEqual(decide(closed, null).addLabels, ['solved']);
+    assert.deepEqual(decide(closed, card(STATUS.done, { archived: true })).addLabels, ['solved']);
+  });
+
+  it('leaves a closed issue that already carries a closing label as it is', () => {
+    for (const label of Object.values(CLOSING_LABELS)) {
+      const decision = decide(issue({ state: 'CLOSED', stateReason: 'COMPLETED', labels: [label] }), card(STATUS.done));
+      assert.deepEqual([decision.addLabels, decision.removeLabels], [[], []]);
+    }
+  });
+
+  it('adds no label to an issue closed without a known reason', () => {
+    assert.deepEqual(decide(issue({ state: 'CLOSED', stateReason: null }), card(STATUS.done)).addLabels, []);
+  });
+
+  it('drops every closing label from a reopened issue', () => {
+    const reopened = issue({ stateReason: 'REOPENED', labels: ['bug', 'solved', 'wontfix', 'duplicate'] });
+    const decision = decide(reopened, card(STATUS.done));
+    assert.deepEqual(decision.removeLabels, ['solved', 'wontfix', 'duplicate']);
+    assert.deepEqual(decision.addLabels, []);
+  });
+
+  it('leaves the closing label a triager put on an issue never closed', () => {
+    const decision = decide(issue({ stateReason: null, labels: ['duplicate'] }), card(STATUS.backlog));
+    assert.deepEqual([decision.addLabels, decision.removeLabels], [[], []]);
   });
 });
 
@@ -448,6 +492,59 @@ describe('readIssue', () => {
     for (const error of [notFound(['repository']), forbidden, mixed]) {
       await assert.rejects(readIssue(failing(error), { id: 'P' }, 'org/repo', 123));
     }
+  });
+
+  it('labels a closed issue off the board, and removes the closing labels of a reopened one in one call', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = (overrides) => ({
+      repository: {
+        issue: {
+          id: 'I',
+          state: 'CLOSED',
+          stateReason: 'NOT_PLANNED',
+          assignees: { nodes: [{ login: 'owner' }] },
+          labels: { nodes: [] },
+          closedByPullRequestsReferences: page([]),
+          references: page([]),
+          closed: { nodes: [] },
+          projectItems: { nodes: [] },
+          ...overrides,
+        },
+      },
+    });
+    const writes = [];
+    const recording = (issueState) => ({
+      graphql: async (query, variables) => {
+        if (query.includes('projectItems')) {
+          return issueState;
+        }
+        writes.push(['graphql', variables]);
+        return {};
+      },
+      rest: async (method, route, payload) => writes.push([method, route, payload]),
+      markdown,
+    });
+    await syncIssue(recording(state()), { id: 'P' }, { repo: 'org/repo', number: 3 }, false);
+    const triaged = { nodes: ['needs triage', 'solved', 'bug'].map((name) => ({ id: `L-${name}`, name })) };
+    const item = { id: 'item', isArchived: false, project: { id: 'P' }, fieldValueByName: { name: STATUS.backlog } };
+    await syncIssue(
+      recording(state({ state: 'OPEN', stateReason: 'REOPENED', labels: triaged, projectItems: { nodes: [item] } })),
+      { id: 'P' },
+      { repo: 'org/repo', number: 4 },
+      false,
+    );
+    const solved = { nodes: [{ id: 'L-solved', name: 'solved' }] };
+    await syncIssue(
+      recording(state({ state: 'OPEN', stateReason: 'REOPENED', labels: solved, projectItems: { nodes: [item] } })),
+      { id: 'P' },
+      { repo: 'org/repo', number: 5 },
+      false,
+    );
+    assert.deepEqual(writes, [
+      ['POST', 'repos/org/repo/issues/3/labels', { labels: ['wontfix'] }],
+      ['graphql', { issue: 'I', labels: ['L-needs triage', 'L-solved'] }],
+      ['graphql', { issue: 'I', labels: ['L-solved'] }],
+    ]);
   });
 
   it('skips a number that is no issue of the repository with a warning, without failing', async (t) => {

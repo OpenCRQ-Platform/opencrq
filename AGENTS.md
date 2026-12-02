@@ -143,7 +143,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 - **Approvals**: 1 required, **2 required** for security-sensitive changes (auth, permissions, secrets, crypto).
 - **PR description**: must include context, scope, and how to test.
 - **Draft early**: CI runs on pull requests and on `main`, never on a branch push, so open as draft as soon as you want CI to run.
-- **Post-merge**: once the pull request that closes the issue merges, close it and add the `solved` or `wontfix` label; a `Part of` chunk leaves it open.
+- **Post-merge**: the merge closes the issue, and Project Sync labels every closed issue from its close reason (`solved`, `wontfix` or `duplicate`); a `Part of` chunk leaves it open.
 
 ## Database schema
 
