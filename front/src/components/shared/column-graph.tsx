@@ -3545,13 +3545,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       : (queried === undefined ? new Set<string>() : orphanedBy(ids, queried, drawnIds, drawnEnds));
     const after = new Set([...ownHiddenIds, ...ids, ...stranded]);
     writeHidden(after);
-    pick(EMPTY_SELECTION);
     const names = namesOf(ids);
     const strandedCount = stranded.size;
     const label = strandedCount === 0
       ? t`hide ${names}`
       : plural(strandedCount, { one: `hide ${names} and # node hanging on it`, other: `hide ${names} and # nodes hanging on it` });
+    // A gesture's steps join under the first one's label, so the hide records before the selection clears.
     history.record({ label, undo: () => writeHidden(before), redo: () => writeHidden(after) });
+    pick(EMPTY_SELECTION);
   };
 
   const hideSelection = (): void => hideNodes(drawnPicked.nodeIds);

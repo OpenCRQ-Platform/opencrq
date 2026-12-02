@@ -728,15 +728,20 @@ describe('ColumnGraph selection', () => {
     expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
   });
 
-  it('hides with a node of the query the counterparts no other node of the query reaches, and never another node of the query', () => {
+  it('hides with a node of the query the counterparts no other node of the query reaches, and never another node of the query', async () => {
     const queried = { fromQuery: (node: { id: string }) => node.id !== 'middle', links: LINKS };
     const { rerender } = render(graphWith(() => undefined, null, undefined, undefined, queried));
     fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+    // Steps recorded in one task join as one gesture.
+    await act(() => new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
     rerender(graphWith(() => undefined, null, undefined, undefined, queried));
     expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['right']);
     expect(screen.getByRole('button', { name: 'Show hidden (2)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Undo: hide .+ and 1 node hanging on it$/ })).toBeTruthy();
   });
 
   it('keeps the hidden nodes for the session of the tab', () => {
