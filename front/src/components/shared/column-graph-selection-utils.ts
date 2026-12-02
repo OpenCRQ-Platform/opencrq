@@ -123,9 +123,26 @@ const reachedFrom = (roots: ReadonlyArray<string>, links: ReadonlyArray<{ source
 };
 
 /**
- * The nodes a root reached along links walked either way until `hiddenIds` cut them off: on a graph
- * built by walking links from its roots they no longer hang on anything drawn. A node no root
- * reached before stays, and so does everything once no root is left drawn.
+ * The nodes a root reached along links walked either way until `hiddenIds` cut them off. A node no
+ * root reached before stays, and a root only leaves when hidden itself: on a graph drawn from a
+ * query, whose nodes are the roots, hiding the last of them takes every counterpart along.
+ */
+export const orphanedBy = (
+  hiddenIds: ReadonlySet<string>,
+  rootIds: ReadonlyArray<string>,
+  nodeIds: ReadonlyArray<string>,
+  links: ReadonlyArray<{ source: string, target: string }>,
+): Set<string> => {
+  const drawn = new Set(nodeIds);
+  const roots = rootIds.filter((id) => drawn.has(id));
+  const before = reachedFrom(roots, links, new Set());
+  const after = reachedFrom(roots, links, hiddenIds);
+  return new Set(nodeIds.filter((id) => before.has(id) && !after.has(id) && !hiddenIds.has(id)));
+};
+
+/**
+ * `orphanedBy` on a graph built by walking links from its roots, except that everything stays once
+ * no root is left drawn: hiding where the walk started never empties the graph.
  */
 export const strandedBy = (
   hiddenIds: ReadonlySet<string>,
@@ -134,13 +151,9 @@ export const strandedBy = (
   links: ReadonlyArray<{ source: string, target: string }>,
 ): Set<string> => {
   const drawn = new Set(nodeIds);
-  const roots = rootIds.filter((id) => drawn.has(id));
-  if (roots.every((id) => hiddenIds.has(id))) {
-    return new Set();
-  }
-  const before = reachedFrom(roots, links, new Set());
-  const after = reachedFrom(roots, links, hiddenIds);
-  return new Set(nodeIds.filter((id) => before.has(id) && !after.has(id) && !hiddenIds.has(id)));
+  return rootIds.filter((id) => drawn.has(id)).every((id) => hiddenIds.has(id))
+    ? new Set()
+    : orphanedBy(hiddenIds, rootIds, nodeIds, links);
 };
 
 /** Links are left out: the inverse of a set of links is rarely what a reader means. */

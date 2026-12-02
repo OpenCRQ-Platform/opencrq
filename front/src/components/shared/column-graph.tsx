@@ -66,6 +66,7 @@ import {
   keptIn,
   linksOfNodes,
   moveAlong,
+  orphanedBy,
   pinWhereTheyStand,
   pointInPolygon,
   pointInRectangle,
@@ -803,10 +804,17 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   nodeWeight?: (node: N) => number,
   /**
    * The nodes a graph built by walking links starts from: hiding a node also hides what no longer
-   * hangs on them, one undo step for all. Left out for a graph whose nodes come from a query, where
-   * hiding takes the node alone. A focus walks from its centres, so they stand for these meanwhile.
+   * hangs on them, one undo step for all. A focus walks from its centres, so they stand for these
+   * meanwhile.
    */
   hideRoots?: ReadonlyArray<string>,
+  /**
+   * Which nodes a graph without `hideRoots` drew from its query, the others standing there as their
+   * counterparts: hiding a node also hides the counterparts no drawn node of the query still reaches,
+   * one undo step for all. A node of the query only leaves when hidden itself. Left out, hiding takes
+   * the node alone.
+   */
+  fromQuery?: (node: N) => boolean,
   /**
    * Names this graph for a return to it: the nodes it was centred on and the ones picked when it
    * unmounts are put back when a graph with the same key mounts again.
@@ -1096,6 +1104,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   focusHops,
   focusOn,
   hideRoots,
+  fromQuery,
   nodeWeight,
   keepsStateAs: givenKeepsStateAs,
   selection,
@@ -3527,10 +3536,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     const before = ownHiddenIds;
+    const drawnIds = drawnData.nodes.map((node) => node.id);
+    const drawnEnds = drawnData.links.map((link) => ({ source: linkEndId(link.source), target: linkEndId(link.target) }));
     const roots = focused === null ? hideRoots : focused.centreIds;
-    const stranded = roots === undefined
-      ? new Set<string>()
-      : strandedBy(ids, roots, drawnData.nodes.map((node) => node.id), drawnData.links.map((link) => ({ source: linkEndId(link.source), target: linkEndId(link.target) })));
+    const queried = roots === undefined && fromQuery !== undefined ? drawnData.nodes.filter(fromQuery).map((node) => node.id) : undefined;
+    const stranded = roots !== undefined
+      ? strandedBy(ids, roots, drawnIds, drawnEnds)
+      : (queried === undefined ? new Set<string>() : orphanedBy(ids, queried, drawnIds, drawnEnds));
     const after = new Set([...ownHiddenIds, ...ids, ...stranded]);
     writeHidden(after);
     pick(EMPTY_SELECTION);

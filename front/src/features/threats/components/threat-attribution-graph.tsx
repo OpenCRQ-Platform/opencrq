@@ -456,6 +456,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       }}
       height={isFullScreen ? undefined : graphHeight}
       markedNodeId={threat.id}
+      hideRoots={[threat.id]}
       centreOnMarkedLabel={t`Centre on this threat`}
       toolbar={{ legend: withBadgesLegend(legend, threatNodes.flatMap((node) => {
         const entity = entityOf(node);

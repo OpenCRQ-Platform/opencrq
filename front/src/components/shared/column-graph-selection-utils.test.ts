@@ -7,6 +7,7 @@ import {
   keptIn,
   linksOfNodes,
   moveAlong,
+  orphanedBy,
   pinWhereTheyStand,
   pointInPolygon,
   pointInRectangle,
@@ -229,5 +230,30 @@ describe('strandedBy', () => {
 
   it('strands nothing once the roots themselves are hidden', () => {
     expect(strandedBy(new Set(['root']), ['root'], nodes, links)).toEqual(new Set());
+  });
+});
+
+describe('orphanedBy', () => {
+  const queried = ['r1', 'r2'];
+  const nodes = ['r1', 'r2', 'party', 'shared', 'resource', 'island'];
+  const links = [
+    { source: 'r1', target: 'party' },
+    { source: 'r1', target: 'shared' },
+    { source: 'r2', target: 'shared' },
+    { source: 'resource', target: 'party' },
+  ];
+
+  it('takes along what only the hidden node of the query reached, and keeps what another one still reaches', () => {
+    expect(orphanedBy(new Set(['r1']), queried, nodes, links)).toEqual(new Set(['party', 'resource']));
+  });
+
+  it('takes a counterpart alone, unless nodes hung only on it', () => {
+    expect(orphanedBy(new Set(['shared']), queried, nodes, links)).toEqual(new Set());
+    expect(orphanedBy(new Set(['party']), queried, nodes, links)).toEqual(new Set(['resource']));
+  });
+
+  it('never takes a node of the query along, and takes every counterpart once the whole query is hidden', () => {
+    expect(orphanedBy(new Set(['shared', 'party']), queried, nodes, links)).toEqual(new Set(['resource']));
+    expect(orphanedBy(new Set(queried), queried, nodes, links)).toEqual(new Set(['party', 'shared', 'resource']));
   });
 });

@@ -573,7 +573,7 @@ describe('ColumnGraph selection', () => {
     current: string | null = null,
     actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<{ id: string, label: string, icon: null, onSelect: () => void, disabledReason?: string }>,
     fadedIds?: ReadonlySet<string>,
-    walked?: { hideRoots: ReadonlyArray<string>, links: typeof LINKS },
+    walked?: { hideRoots?: ReadonlyArray<string>, fromQuery?: (node: { id: string }) => boolean, links: typeof LINKS },
   ) => (
     <ColumnGraph
       nodes={NODES}
@@ -592,6 +592,7 @@ describe('ColumnGraph selection', () => {
       viewKey="selection-test"
       fadedIds={fadedIds}
       hideRoots={walked?.hideRoots}
+      fromQuery={walked?.fromQuery}
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
       selection={{ current: current === null ? null : { kind: 'node', id: current }, labels: LABELS, actions }}
@@ -725,6 +726,17 @@ describe('ColumnGraph selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show hidden (2)' }));
     rerender(graphWith(() => undefined, null, undefined, undefined, walked));
     expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
+  });
+
+  it('hides with a node of the query the counterparts no other node of the query reaches, and never another node of the query', () => {
+    const queried = { fromQuery: (node: { id: string }) => node.id !== 'middle', links: LINKS };
+    const { rerender } = render(graphWith(() => undefined, null, undefined, undefined, queried));
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    rerender(graphWith(() => undefined, null, undefined, undefined, queried));
+    expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['right']);
+    expect(screen.getByRole('button', { name: 'Show hidden (2)' })).toBeTruthy();
   });
 
   it('keeps the hidden nodes for the session of the tab', () => {
