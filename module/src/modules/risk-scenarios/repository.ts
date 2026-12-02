@@ -462,6 +462,8 @@ export const riskScenariosRepository = defineRepository({
    * What the evidence health of `supportingAssetIds` reads, in four passes the tenant's views bound:
    * each asset's category, its sources (connector, origin, last seen), whether one of its machine
    * sources reports an operating system version, and the newest test verdict over its findings.
+   * The source passes join the asset view, so an asset out of the reader's clearance has no row in
+   * any of them.
    */
   findEvidenceHealthInputs: async ({ db, views }, supportingAssetIds: Array<string>) => {
     if (supportingAssetIds.length === 0) {
@@ -475,9 +477,11 @@ export const riskScenariosRepository = defineRepository({
       // bounded-by: the sources of the scenario's reached assets
       db.select({ supportingAssetId: sources.supportingAssetId, connectorId: sources.connectorId, origin: sources.origin, lastSeenAt: sources.lastSeenAt })
         .from(sources)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, sources.supportingAssetId))
         .where(inUuids(sources.supportingAssetId, supportingAssetIds)),
       db.selectDistinct({ supportingAssetId: sources.supportingAssetId })
         .from(sources)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, sources.supportingAssetId))
         .innerJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, sources.id))
         .where(and(
           inUuids(sources.supportingAssetId, supportingAssetIds),
@@ -563,6 +567,7 @@ export const riskScenariosRepository = defineRepository({
           firstDependentAssetId: sql<string>`(array_agg(${links.dependentAssetId} order by ${links.dependentAssetId}))[1]`,
         })
           .from(links)
+          .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, links.dependentAssetId))
           .innerJoin(reach, and(eq(reach.supportingAssetId, links.dependentAssetId), inUuids(reach.primaryAssetId, primaryAssetIds)))
           .where(or(...reachedAbove))
           .groupBy(links.providerAssetId),

@@ -172,6 +172,26 @@ At the HTTP boundary, `tenantScopedProcedure` rejects a tenant-less call with `B
 
 Read the tenant the same way, with `originTenantId(origin)` or `requireTenantId(origin)`: a service account's token reaches every tenant router as a `connector` origin, so a `client`-only test answers it with a 500 or with data silently missing its tenant's rows. `requireClientTenantId` is for the writes a connector must never make, and their procedures take the `userSessionOnly` middleware (`back/src/features/app-router/user-session-only.ts`) so the refusal reaches the caller as `FORBIDDEN`.
 
+### A table hanging off a marked row without a marking policy
+
+A person reads an asset, a finding or a risk scenario only when its markings are in their clearance
+(`native-marking-policies.ts`). Most tables keyed on a scenario or one of its runs follow it through
+a policy naming the parent (`riskScenarioMarkingPolicy`, `crqIndicatorRunMarkingPolicy`), and a
+finding follows its asset (`supportingAssetMarkingPolicy`). The other tables keyed on an asset or a
+finding (sources, links, reach, tags, groups, scores, histories, postures, lifts, scans) carry the
+tenant policy only: on `supporting_asset_sources` and `asset_evidence_sources`, a marking policy
+repeated, for every source row, the check the asset or finding view already makes, and measured on
+the large estate it made a member's finding and asset reads 1.4 to 21 times slower.
+
+So a read of any of them joins `views.supportingAssets` or `views.assetEvidence` in its own
+statement, on the end it returns or counts, or takes its ids from a read that did; an id the caller
+typed is no such read. A count or a list keyed on the child alone returns the rows of an asset or a
+finding the reader cannot see, and no test fails. A read reachable only from a job or a connector
+origin needs neither, since those read every row whatever its markings.
+`tenancy-conventions.test.ts` names every table keyed on a scenario, a run, an asset or a finding
+that carries no marking policy, with the reason it may, and `asset-children-markings.test.ts` reads
+each guarded statement as a member cleared for nothing.
+
 ### Two locks for a table a capability lookup itself reads through
 
 A capability policy that reads through the very tables it guards (`platformCapabilityHeld`, behind `hasPlatformCapability`, reads `platform_group_users` / `platform_group_roles` / `platform_role_capabilities`) cannot carry a `read` rule: filtering those rows would make every caller — including the capability holder — come back uncapable, locking out the surface fresh installs included. Such a policy declares `create` / `update` / `delete` only, and leaves `read` `undefined` (see `platformSecurityPolicy` in `platform-policies.ts`).

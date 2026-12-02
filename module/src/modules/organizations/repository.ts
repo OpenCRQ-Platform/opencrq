@@ -245,10 +245,19 @@ export const organizationsRepository = defineRepository({
     .map((row) => row.organizationId),
   stampEstateChanged: ({ db }, ids: Array<string>, changedAt: Date) =>
     db.update(organizations).set({ estateChangedAt: changedAt }).where(inArray(organizations.id, ids)),
-  countMappedAssets: async ({ db, views }, organizationId: string) => (await db
-    .select({ value: count() })
-    .from(views.organizationAssets)
-    .where(eq(views.organizationAssets.organizationId, organizationId))).at(0)?.value ?? 0,
+  /**
+   * The mapped assets the caller reads, and whether the scope maps any asset at all: an asset out of
+   * the caller's clearance is left out of the count, never out of the second answer, which decides
+   * whether the scope has an estate to price.
+   */
+  countMappedAssets: async ({ db, views }, organizationId: string) => {
+    const [row] = await db
+      .select({ mappedAssetCount: count(views.supportingAssets.id), mapsAnyAsset: sql<boolean>`count(*) > 0` })
+      .from(views.organizationAssets)
+      .leftJoin(views.supportingAssets, eq(views.supportingAssets.id, views.organizationAssets.supportingAssetId))
+      .where(eq(views.organizationAssets.organizationId, organizationId));
+    return { mappedAssetCount: row?.mappedAssetCount ?? 0, mapsAnyAsset: row?.mapsAnyAsset ?? false };
+  },
   /** Whether the scope maps anything, which is all a skip decision needs: the count walks the whole mapping to answer the same question. */
   existsMappedAsset: async ({ db, views }, organizationId: string) => (await db
     .select({ value: sql<number>`1` })
@@ -264,9 +273,11 @@ export const organizationsRepository = defineRepository({
     .selectDistinct({ organizationId: views.declaredEstate.organizationId })
     .from(views.declaredEstate))
     .map((row) => row.organizationId),
+  /** One row per scope mapping any asset at all, with the mapped assets the caller reads, as `countMappedAssets`. */
   countMappedAssetsByOrganization: ({ db, views }) => db
-    .select({ organizationId: views.organizationAssets.organizationId, mappedAssetCount: count() })
+    .select({ organizationId: views.organizationAssets.organizationId, mappedAssetCount: count(views.supportingAssets.id) })
     .from(views.organizationAssets)
+    .leftJoin(views.supportingAssets, eq(views.supportingAssets.id, views.organizationAssets.supportingAssetId))
     .groupBy(views.organizationAssets.organizationId),
   findUnpinnedOrganizationIds: async ({ db, views }) => (await db
     .select({ organizationId: views.organizationUnpins.organizationId })

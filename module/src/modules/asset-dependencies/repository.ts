@@ -8,6 +8,7 @@ import type { PrimaryToPrimaryLinkStrength } from './link-strengths';
 import type { ReachRow } from './reach';
 import { inUuids, notInUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
+import { assetReadable } from '../supporting-assets/asset-readable';
 import { namePatternRegex } from './rule-matching';
 import { dependencyRules, dependencyRuleSuppressions, primaryAssetReach, primaryToPrimaryLinks, supportToPrimaryLinks, supportToSupportLinks } from './schema';
 
@@ -105,6 +106,7 @@ export const assetDependenciesRepository = defineRepository({
       primaryAssetName: views.primaryAssets.name,
       organizationName: views.organizations.name,
     }).from(views.supportToPrimaryLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .leftJoin(views.primaryAssets, eq(views.supportToPrimaryLinks.primaryAssetId, views.primaryAssets.id))
       .leftJoin(views.organizations, eq(views.primaryAssets.organizationId, views.organizations.id))
       .leftJoin(views.dependencyRules, eq(views.supportToPrimaryLinks.ruleId, views.dependencyRules.id))
@@ -121,7 +123,7 @@ export const assetDependenciesRepository = defineRepository({
       supportingAssetDerivedName: views.supportingAssets.derivedName,
       supportingAssetCategoryId: views.supportingAssets.categoryId,
     }).from(views.supportToPrimaryLinks)
-      .leftJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .leftJoin(views.dependencyRules, eq(views.supportToPrimaryLinks.ruleId, views.dependencyRules.id))
       .where(eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId)),
 
@@ -179,6 +181,7 @@ export const assetDependenciesRepository = defineRepository({
   countRuleLinks: async ({ db, views }) => {
     const rows = await db.select({ ruleId: views.supportToPrimaryLinks.ruleId, linkCount: count() })
       .from(views.supportToPrimaryLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .where(isNotNull(views.supportToPrimaryLinks.ruleId))
       .groupBy(views.supportToPrimaryLinks.ruleId);
     return new Map(rows.map((row) => [row.ruleId!, row.linkCount]));
@@ -215,8 +218,10 @@ export const assetDependenciesRepository = defineRepository({
   /** The supporting assets no rule may link to `primaryAssetId`: a person linked or unlinked the pair. */
   findRuleBlockedSupportingAssetIdsOf: async ({ db, views }, primaryAssetId: string) => {
     const manual = await db.select({ id: views.supportToPrimaryLinks.supportingAssetId }).from(views.supportToPrimaryLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .where(and(eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId), isNull(views.supportToPrimaryLinks.ruleId)));
     const suppressed = await db.select({ id: views.dependencyRuleSuppressions.supportingAssetId }).from(views.dependencyRuleSuppressions)
+      .innerJoin(views.supportingAssets, eq(views.dependencyRuleSuppressions.supportingAssetId, views.supportingAssets.id))
       .where(eq(views.dependencyRuleSuppressions.primaryAssetId, primaryAssetId));
     return {
       manual: new Set(manual.map((row) => row.id)),
@@ -426,6 +431,7 @@ export const assetDependenciesRepository = defineRepository({
       dependentAssetId: views.supportToSupportLinks.dependentAssetId,
       providerCount: count(),
     }).from(views.supportToSupportLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
       .where(and(
         inUuids(views.supportToSupportLinks.dependentAssetId, assetIds),
         drawnProviderIds.length === 0
@@ -441,6 +447,7 @@ export const assetDependenciesRepository = defineRepository({
     }
     return db.select({ providerAssetId: views.supportToSupportLinks.providerAssetId })
       .from(views.supportToSupportLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
       .where(inUuids(views.supportToSupportLinks.dependentAssetId, assetIds));
   },
   findDependentIdsOf: async ({ db, views }, assetIds: Array<string>) => {
@@ -449,6 +456,7 @@ export const assetDependenciesRepository = defineRepository({
     }
     return db.select({ dependentAssetId: views.supportToSupportLinks.dependentAssetId })
       .from(views.supportToSupportLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.dependentAssetId, views.supportingAssets.id))
       .where(inUuids(views.supportToSupportLinks.providerAssetId, assetIds));
   },
   findRelationsTouchingBatch: async ({ db, views }, assetIds: Array<string>) => {
@@ -493,14 +501,16 @@ export const assetDependenciesRepository = defineRepository({
     const [outgoing, incoming] = await Promise.all([
       db.select({ assetId: views.supportingAssetRelations.fromAssetId, relatedId: views.supportingAssetRelations.toAssetId })
         .from(views.supportingAssetRelations)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssetRelations.toAssetId, views.supportingAssets.id))
         .where(inUuids(views.supportingAssetRelations.fromAssetId, assetIds)),
       db.select({ assetId: views.supportingAssetRelations.toAssetId, relatedId: views.supportingAssetRelations.fromAssetId })
         .from(views.supportingAssetRelations)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssetRelations.fromAssetId, views.supportingAssets.id))
         .where(inUuids(views.supportingAssetRelations.toAssetId, assetIds)),
     ]);
     return [...outgoing, ...incoming];
   },
-  /** The lifts of `assetIds` whose identity is still in the inventory, with what decides whether each gives the band. */
+  /** The lifts of `assetIds` whose identity is still in the inventory and readable, with what decides whether each gives the band. */
   findCriticalityLiftsOf: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return { lifts: [], connectorReadings: [], setByHand: [] };
@@ -511,10 +521,8 @@ export const assetDependenciesRepository = defineRepository({
         criticality: views.supportingAssetCriticalityLifts.criticality,
         fromAssetId: views.supportingAssetCriticalityLifts.fromAssetId,
       }).from(views.supportingAssetCriticalityLifts)
-        .where(and(
-          inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds),
-          isNotNull(views.supportingAssetCriticalityLifts.fromAssetId),
-        )),
+        .innerJoin(views.supportingAssets, eq(views.supportingAssetCriticalityLifts.fromAssetId, views.supportingAssets.id))
+        .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds)),
       db.select({
         supportingAssetId: views.supportingAssetSources.supportingAssetId,
         criticality: views.supportingAssetSources.reportedCriticality,
@@ -546,8 +554,8 @@ export const assetDependenciesRepository = defineRepository({
       dependentAssetName: views.supportingAssets.name,
       dependentAssetDerivedName: views.supportingAssets.derivedName,
     }).from(views.supportToSupportLinks)
-      .leftJoin(views.supportingAssets, eq(views.supportToSupportLinks.dependentAssetId, views.supportingAssets.id))
-      .where(eq(views.supportToSupportLinks.providerAssetId, assetId)),
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.dependentAssetId, views.supportingAssets.id))
+      .where(and(eq(views.supportToSupportLinks.providerAssetId, assetId), assetReadable({ db, views }, assetId))),
   findSupportToSupportLinksAsDependent: async ({ db, views }, assetId: string) =>
     db.select({
       id: views.supportToSupportLinks.id,
@@ -556,8 +564,8 @@ export const assetDependenciesRepository = defineRepository({
       providerAssetName: views.supportingAssets.name,
       providerAssetDerivedName: views.supportingAssets.derivedName,
     }).from(views.supportToSupportLinks)
-      .leftJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
-      .where(eq(views.supportToSupportLinks.dependentAssetId, assetId)),
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
+      .where(and(eq(views.supportToSupportLinks.dependentAssetId, assetId), assetReadable({ db, views }, assetId))),
 
   /** The ids of the rows inserted: a row whose pair is already linked is left out, the stored link kept. */
   insertPrimaryToPrimaryLinks: async ({ db }, values: Array<typeof primaryToPrimaryLinks.$inferInsert>) =>
@@ -628,6 +636,7 @@ export const assetDependenciesRepository = defineRepository({
       evidenceRef: views.supportingAssetRelations.evidenceRef,
       lastReportedAt: views.supportingAssetRelations.lastReportedAt,
     }).from(views.supportingAssetRelations)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssetRelations.fromAssetId, views.supportingAssets.id))
       .where(and(
         eq(views.supportingAssetRelations.kind, 'reachable_from'),
         inUuids(views.supportingAssetRelations.toAssetId, assetIds),

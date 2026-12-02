@@ -18,6 +18,7 @@ import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
+import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
 import { findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
@@ -312,11 +313,12 @@ const selectDependencyLinkedIds = (
   dependency: DependencyCandidateScope,
 ) => {
   const s2s = views.supportToSupportLinks;
+  const scopeReadable = assetReadable({ db, views }, dependency.assetId);
   switch (dependency.relation) {
     case 'dependsOn':
-      return db.select({ id: s2s.providerAssetId }).from(s2s).where(eq(s2s.dependentAssetId, dependency.assetId));
+      return db.select({ id: s2s.providerAssetId }).from(s2s).where(and(eq(s2s.dependentAssetId, dependency.assetId), scopeReadable));
     case 'providesTo':
-      return db.select({ id: s2s.dependentAssetId }).from(s2s).where(eq(s2s.providerAssetId, dependency.assetId));
+      return db.select({ id: s2s.dependentAssetId }).from(s2s).where(and(eq(s2s.providerAssetId, dependency.assetId), scopeReadable));
     case 'supportsPrimary':
       return db.select({ id: views.supportToPrimaryLinks.supportingAssetId })
         .from(views.supportToPrimaryLinks)
@@ -1458,11 +1460,14 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetCriticalityLifts)
       .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds));
   },
-  /** An asset's lift with the identity it comes from, for the detail; null when it carries none. */
+  /**
+   * An asset's lift with the identity it comes from, for the detail; null when it carries none. An
+   * identity the caller cannot read gives no id, as a deleted one does.
+   */
   findCriticalityLiftByAssetId: ({ db, views }, assetId: string) => db
     .select({
       criticality: views.supportingAssetCriticalityLifts.criticality,
-      fromAssetId: views.supportingAssetCriticalityLifts.fromAssetId,
+      fromAssetId: views.supportingAssets.id,
       fromAssetName: views.supportingAssets.name,
       fromAssetDerivedName: views.supportingAssets.derivedName,
       fromAssetCriticality: views.supportingAssets.criticality,
@@ -2319,6 +2324,7 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db
       .select({ tagId: views.supportingAssetTags.tagId, assetCount: countDistinct(views.supportingAssetTags.supportingAssetId) })
       .from(views.supportingAssetTags)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetTags.supportingAssetId))
       .groupBy(views.supportingAssetTags.tagId);
     return new Map(rows.map((row) => [row.tagId, row.assetCount]));
   },
@@ -2329,6 +2335,7 @@ export const supportingAssetsRepository = defineRepository({
     return db
       .selectDistinct({ tagId: views.supportingAssetTags.tagId, supportingAssetId: views.supportingAssetTags.supportingAssetId })
       .from(views.supportingAssetTags)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetTags.supportingAssetId))
       .where(inArray(views.supportingAssetTags.tagId, tagIds));
   },
   /**
@@ -2597,6 +2604,7 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db
       .select({ assetGroupId: views.assetGroupMembers.assetGroupId, assets: countDistinct(views.assetGroupMembers.supportingAssetId) })
       .from(views.assetGroupMembers)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetGroupMembers.supportingAssetId))
       .groupBy(views.assetGroupMembers.assetGroupId);
     return new Map(rows.map((row) => [row.assetGroupId, Number(row.assets)]));
   },

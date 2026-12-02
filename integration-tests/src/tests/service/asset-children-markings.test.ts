@@ -1,0 +1,371 @@
+import type { ConnectorAssetInput, EventOrigin } from '@app/module';
+import {
+  assetDependenciesRepository,
+  assetEvidence,
+  assetEvidenceHistory,
+  assetGroupMembers,
+  assetGroups,
+  assetPostureHistory,
+  assetTechniqueScores,
+  crqIndicatorsRepository,
+  cve,
+  dependencyRules,
+  dependencyRuleSuppressions,
+  findingScoreHistory,
+  findingScoreRepository,
+  mitreTechniques,
+  openaevScanMeasurements,
+  organizationAssets,
+  primaryAssetReach,
+  riskScenariosRepository,
+  supportingAssetCriticalityLifts,
+  supportingAssetRelations,
+  supportingAssetsRepository,
+  supportingAssetTags,
+  supportToPrimaryLinks,
+  tags,
+} from '@app/module';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+/**
+ * The tables keyed on a supporting asset or a finding carry the tenant policy only, so each member
+ * read joins the asset or the finding view itself. A member cleared for nothing reads, through each
+ * of those reads, nothing of the TLP:RED asset `srv-red` and its finding: no row, no id, no count.
+ * The administrator, cleared for everything, reads them, which proves each fixture is there.
+ *
+ * `srv-open` provides to `srv-red`, which provides to `srv-open-2`; `srv-red` and `srv-open-2` support
+ * the primary asset directly, so `srv-open` reaches it at depth 1 through `srv-red` alone.
+ */
+describe('Reads of the tables hanging off an asset or a finding follow its markings', () => {
+  let admin: EventOrigin;
+  let adminId: string;
+  let member: EventOrigin;
+  let tenantId: string;
+  let open: string;
+  let openToo: string;
+  let red: string;
+  let redFinding: string;
+  let primaryAssetId: string;
+  let organizationId: string;
+  let connectorId: string;
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    admin = setup.origin;
+    adminId = setup.userId;
+    tenantId = setup.tenantId;
+    member = (await createTenantUser(services, db, admin)).origin;
+    const scoped = services.withOrigin(admin);
+    const redMarking = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
+
+    const serviceAccountId = uuidv7();
+    await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await scoped.integrationSettings.configureIntegration('openaev', serviceAccountId);
+    connectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
+    const input = (sourceAssetId: string, name: string, markingRefs?: Array<string>): ConnectorAssetInput => ({
+      sourceAssetId, categoryId: 'host', connectorId, source: 'openaev', name,
+      ...(markingRefs ? { markingRefs } : {}),
+      properties: { family: 'machine', hostname: `${name}.corp.example` },
+    });
+    const ids = await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).supportingAssets.bulkUpsertAssets([
+      input('oaev-open', 'srv-open'),
+      input('oaev-open-2', 'srv-open-2'),
+      input('oaev-red', 'srv-red', [redMarking]),
+    ]);
+    open = ids.get('oaev-open')!;
+    openToo = ids.get('oaev-open-2')!;
+    red = ids.get('oaev-red')!;
+
+    organizationId = uuidv7();
+    await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Test Organization' }]);
+    primaryAssetId = uuidv7();
+    await scoped.primaryAssets.createPrimaryAsset({
+      id: primaryAssetId, organizationId, name: 'Card Transaction Data', description: null, ownerId: null, businessValueCategoryIds: [],
+    });
+    const ruleId = uuidv7();
+    await db.insert(dependencyRules).values({ id: ruleId, tenantId, name: 'Card hosts', primaryAssetId, categoryId: 'host' });
+    for (const supportingAssetId of [red, openToo]) {
+      await db.insert(supportToPrimaryLinks).values({ id: uuidv7(), tenantId, supportingAssetId, primaryAssetId, ruleId });
+    }
+    await scoped.assetDependencies.createSupportToSupportLinks([
+      { id: uuidv7(), providerAssetId: open, dependentAssetId: red },
+      { id: uuidv7(), providerAssetId: red, dependentAssetId: openToo },
+    ]);
+    await db.insert(primaryAssetReach).values([
+      { tenantId, organizationId, primaryAssetId, supportingAssetId: red, depth: 0 },
+      { tenantId, organizationId, primaryAssetId, supportingAssetId: openToo, depth: 0 },
+      { tenantId, organizationId, primaryAssetId, supportingAssetId: open, depth: 1 },
+    ]);
+    const now = new Date();
+    await db.insert(supportingAssetRelations).values({
+      id: uuidv7(), tenantId, connectorId, fromAssetId: red, toAssetId: open, kind: 'primary_user_of', source: 'entra_registered_owner', firstSeenAt: now, lastReportedAt: now,
+    });
+    await db.insert(supportingAssetCriticalityLifts).values({ tenantId, supportingAssetId: open, criticality: 'high', fromAssetId: red });
+    await db.insert(organizationAssets).values([red, openToo].map((supportingAssetId) => ({ tenantId, organizationId, supportingAssetId })));
+    const groupId = uuidv7();
+    await db.insert(assetGroups).values({ id: groupId, tenantId, name: 'Card estate' });
+    await db.insert(assetGroupMembers).values({ id: uuidv7(), tenantId, assetGroupId: groupId, supportingAssetId: red, source: 'manual' });
+    const rootTagId = uuidv7();
+    const mergedTagId = uuidv7();
+    await db.insert(tags).values({ id: rootTagId, tenantId, name: 'pci' });
+    await db.insert(tags).values({ id: mergedTagId, tenantId, name: 'cardholder', mergedIntoTagId: rootTagId, mergedAt: now });
+    await db.insert(supportingAssetTags).values({ id: uuidv7(), tenantId, supportingAssetId: red, tagId: mergedTagId });
+    await db.insert(openaevScanMeasurements).values({
+      tenantId, connectorId, supportingAssetId: red, scenarioId: 'scan', scenarioName: 'Weekly scan', observationId: 'obs', platformTypes: ['unknown'], result: 'findings', evaluatedAt: now,
+    });
+
+    const cveRowId = uuidv7();
+    await db.insert(cve).values({ id: cveRowId, tenantId, cveId: 'CVE-2026-0001' });
+    redFinding = uuidv7();
+    await db.insert(assetEvidence).values({ id: redFinding, supportingAssetId: red, tenantId, cveId: cveRowId, userId: adminId });
+    await db.insert(assetEvidenceHistory).values({ id: uuidv7(), tenantId, assetEvidenceId: redFinding, state: 'dismissed', stateChangedAt: now, origin: 'user' });
+    await db.insert(findingScoreHistory).values({ id: uuidv7(), assetEvidenceId: redFinding, tenantId, score: 80, band: 'high', changedAt: now });
+    await db.insert(assetPostureHistory).values({ id: uuidv7(), supportingAssetId: red, tenantId, score: 80, changedAt: now, worstAssetEvidenceId: redFinding, highCount: 1 });
+    const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, 'T1190'));
+    await db.insert(assetTechniqueScores).values({ tenantId, supportingAssetId: red, mitreTechniqueId: technique.id, score: 80, assetEvidenceId: redFinding });
+  });
+
+  /** The same read as the administrator and as the member, so a test shows the row is there and hidden. */
+  const asBoth = async <T>(read: (origin: EventOrigin) => Promise<T>) => ({ cleared: await read(admin), uncleared: await read(member) });
+  const repo = (origin: EventOrigin) => repositoryContextOf(db, origin);
+
+  describe('the dependency links', () => {
+    it('should list the links of a primary asset without the hidden supporting asset', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).assetDependencies.getSupportToPrimaryLinksByPrimaryAssetId(primaryAssetId));
+
+      expect(cleared.map((link) => link.supportingAssetId).toSorted()).toEqual([red, openToo].toSorted());
+      expect(uncleared.map((link) => link.supportingAssetId)).toEqual([openToo]);
+    });
+
+    it('should list no primary asset link of a hidden supporting asset named by its id', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).assetDependencies.getSupportToPrimaryLinksBySupportingAssetId(red));
+
+      expect(cleared).toHaveLength(1);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should leave the hidden asset out of the links of a visible one', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => {
+        const scoped = services.withOrigin(origin).assetDependencies;
+        return [...await scoped.getSupportToSupportLinks(open), ...await scoped.getSupportToSupportLinks(openToo)];
+      });
+
+      expect(cleared.map((link) => link.relatedAssetId)).toEqual([red, red]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should list no link of a hidden asset named by its id', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).assetDependencies.getSupportToSupportLinks(red));
+
+      expect(cleared.map((link) => link.relatedAssetId).toSorted()).toEqual([open, openToo].toSorted());
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should count in a rule only the links of assets the reader sees', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).assetDependencies.listDependencyRules())[0].linkCount);
+
+      expect([cleared, uncleared]).toEqual([2, 1]);
+    });
+
+    it('should hold no hidden asset among those a rule preview leaves out', async () => {
+      const otherPrimaryAssetId = uuidv7();
+      await services.withOrigin(admin).primaryAssets.createPrimaryAsset({
+        id: otherPrimaryAssetId, organizationId, name: 'Payroll', description: null, ownerId: null, businessValueCategoryIds: [],
+      });
+      await db.insert(supportToPrimaryLinks).values({ id: uuidv7(), tenantId, supportingAssetId: red, primaryAssetId: otherPrimaryAssetId });
+      await db.insert(dependencyRuleSuppressions).values({ tenantId, supportingAssetId: red, primaryAssetId: otherPrimaryAssetId });
+      const { cleared, uncleared } = await asBoth(async (origin) => {
+        const blocked = await assetDependenciesRepository.findRuleBlockedSupportingAssetIdsOf(repo(origin), otherPrimaryAssetId);
+        return [[...blocked.manual], [...blocked.suppressed]];
+      });
+
+      expect(cleared).toEqual([[red], [red]]);
+      expect(uncleared).toEqual([[], []]);
+    });
+
+    it('should offer no link of a hidden asset as a dependency candidate', async () => {
+      const candidates = (origin: EventOrigin, relation: 'dependsOn' | 'providesTo') => services.withOrigin(origin).supportingAssets.listDependencyCandidates({
+        page: 1, limit: 50, search: null, source: null, categoryId: null, dependency: { relation, assetId: red, linkedOnly: true },
+      });
+      const { cleared, uncleared } = await asBoth(async (origin) => [await candidates(origin, 'dependsOn'), await candidates(origin, 'providesTo')]
+        .map((page) => [page.total, ...page.items.map((item) => item.id)]));
+
+      expect(cleared).toEqual([[1, open], [1, openToo]]);
+      expect(uncleared).toEqual([[0], [0]]);
+    });
+  });
+
+  describe('the graph walks past their depth', () => {
+    it('should count no hidden provider of a frontier asset', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.countProvidersOf(repo(origin), [openToo], []));
+
+      expect(cleared).toEqual([{ dependentAssetId: openToo, providerCount: 1 }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should walk to no hidden provider', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findProviderIdsOf(repo(origin), [openToo]));
+
+      expect(cleared).toEqual([{ providerAssetId: red }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should walk to no hidden dependent', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findDependentIdsOf(repo(origin), [open]));
+
+      expect(cleared).toEqual([{ dependentAssetId: red }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should walk to no hidden related asset', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findRelatedIdsOf(repo(origin), [open]));
+
+      expect(cleared).toEqual([{ assetId: open, relatedId: red }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should walk to no hidden asset a visible one relates to', async () => {
+      const now = new Date();
+      await db.insert(supportingAssetRelations).values({
+        id: uuidv7(), tenantId, connectorId, fromAssetId: openToo, toAssetId: red, kind: 'primary_user_of', source: 'entra_registered_owner', firstSeenAt: now, lastReportedAt: now,
+      });
+      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findRelatedIdsOf(repo(origin), [openToo]));
+
+      expect(cleared).toEqual([{ assetId: openToo, relatedId: red }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should follow no attack path hop from a hidden asset', async () => {
+      const now = new Date();
+      await db.insert(supportingAssetRelations).values({
+        id: uuidv7(), tenantId, connectorId, fromAssetId: red, toAssetId: open, kind: 'reachable_from', source: 'openaev_attack_path_proven', firstSeenAt: now, lastReportedAt: now,
+      });
+      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findAttackPathHopsFrom(repo(origin), [open], new Date(0)));
+
+      expect(cleared.map((hop) => hop.fromAssetId)).toEqual([red]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should explain no criticality by a hidden identity', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await assetDependenciesRepository.findCriticalityLiftsOf(repo(origin), [open])).lifts);
+
+      expect(cleared).toEqual([{ supportingAssetId: open, criticality: 'high', fromAssetId: red }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should name no hidden identity as the one lifting an asset\'s criticality', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await supportingAssetsRepository.findCriticalityLiftByAssetId(repo(origin), open))?.fromAssetId);
+
+      expect([cleared, uncleared]).toEqual([red, null]);
+    });
+
+    it('should name no hidden asset as the way a scenario\'s finding is reached', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await riskScenariosRepository.findReachWaysIn(repo(origin), [primaryAssetId], [open])).waysIn.dependentWays);
+
+      expect(cleared).toEqual([{ providerAssetId: open, count: 1, firstDependentAssetId: red }]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should give the cross-product lookup no exposure of a hidden asset', async () => {
+      const attackOutcomeId = (await services.withOrigin(admin).attackOutcomes.getAttackOutcomes())[0].id;
+      await services.withOrigin(admin).riskScenarios.createRiskScenario({
+        id: uuidv7(), organizationId, name: 'Card theft', description: null, attackOutcomeId, primaryAssetIds: [primaryAssetId],
+      });
+      const { cleared, uncleared } = await asBoth((origin) => crqIndicatorsRepository.findXtmAssetExposure(repo(origin), [red]));
+
+      expect(cleared).toHaveLength(1);
+      expect(uncleared).toEqual([]);
+    });
+  });
+
+  describe('the figures of an asset or a finding', () => {
+    it('should give no score history of a hidden finding', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getFindingScoreHistory(redFinding));
+
+      expect(cleared).toHaveLength(1);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should give no posture history of a hidden asset', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetPostureHistory(red));
+
+      expect(cleared).toHaveLength(1);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should give no state change of a hidden finding behind a posture line', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => findingScoreRepository.findEvidenceStateChanges(repo(origin), [redFinding]));
+
+      expect(cleared).toHaveLength(1);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should give no technique score of a hidden asset', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetTechniqueScores(red)).techniques);
+
+      expect(cleared.map((technique) => technique.evidenceId)).toEqual([redFinding]);
+      expect(uncleared).toEqual([]);
+    });
+
+    it('should give no last scan of a hidden asset', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).openaevConnector.getLastScan(red));
+
+      expect(cleared?.scenarioName).toBe('Weekly scan');
+      expect(uncleared).toBeNull();
+    });
+  });
+
+  describe('the counts of assets', () => {
+    it('should count only the visible assets a scope maps', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => {
+        const scoped = services.withOrigin(origin).organizations;
+        return [(await scoped.getOrganization(organizationId))!.mappedAssetCount, (await scoped.getOrganizations()).find((scope) => scope.id === organizationId)!.mappedAssetCount];
+      });
+
+      expect(cleared).toEqual([2, 2]);
+      expect(uncleared).toEqual([1, 1]);
+    });
+
+    it('should leave a closed scope mapping only hidden assets with an estate to price, and one mapping nothing without', async () => {
+      const hiddenOnly = uuidv7();
+      const mappingNothing = uuidv7();
+      const scoped = services.withOrigin(admin).organizations;
+      await scoped.createOrganizations([{ id: hiddenOnly, name: 'Hidden estate' }, { id: mappingNothing, name: 'No estate' }]);
+      await scoped.updateOrganization(hiddenOnly, { estateMode: 'closed', mapping: { added: [red], removed: [] } });
+      await scoped.updateOrganization(mappingNothing, { estateMode: 'closed', mapping: { added: [], removed: [] } });
+      const { cleared, uncleared } = await asBoth(async (origin) => {
+        const read = services.withOrigin(origin).organizations;
+        const listed = await read.getOrganizations();
+        return Promise.all([hiddenOnly, mappingNothing].map(async (id) => [
+          (await read.getOrganization(id))!.noMappedAsset,
+          listed.find((scope) => scope.id === id)!.noMappedAsset,
+        ]));
+      });
+
+      expect(cleared).toEqual([[false, false], [true, true]]);
+      expect(uncleared).toEqual([[false, false], [true, true]]);
+    });
+
+    it('should count no hidden member of an asset group', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).supportingAssets.listAssetGroups())[0].assetCount);
+
+      expect([cleared, uncleared]).toEqual([1, 0]);
+    });
+
+    it('should count no hidden asset under a tag, nor under the tag it is merged into', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).supportingAssets.listManagedTags())
+        .map((tag) => [tag.name, tag.assetCount]).toSorted());
+
+      expect(cleared).toEqual([['cardholder', 1], ['pci', 1]]);
+      expect(uncleared).toEqual([['cardholder', 0], ['pci', 0]]);
+    });
+  });
+});

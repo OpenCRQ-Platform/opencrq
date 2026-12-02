@@ -73,19 +73,26 @@ const NoWorkerBanner: FunctionComponent<{ shown: boolean }> = ({ shown }) => (
 const useRibbonState = (): { values: RibbonValues, flowing: boolean, warnNoWorker: boolean } => {
   const trpc = useTRPC();
   const tenantContext = useOptionalTenant();
-  const { data, dataUpdatedAt } = useQuery(trpc.connectors.getPipelineSnapshot.queryOptions(undefined, {
+  const { data } = useQuery(trpc.connectors.getPipelineSnapshot.queryOptions(undefined, {
     refetchInterval: 5_000,
+    placeholderData: keepPreviousData,
+    enabled: !!tenantContext,
+  }));
+  // Polled less often than the snapshot: for a member the count reads the secured asset and finding
+  // views over the whole estate. A write to what it counts refreshes it sooner.
+  const { data: recordsIngested, dataUpdatedAt } = useQuery(trpc.connectors.getRecordsIngested.queryOptions(undefined, {
+    refetchInterval: 30_000,
     placeholderData: keepPreviousData,
     enabled: !!tenantContext,
   }));
   const [sampleWindow, setSampleWindow] = useState(EMPTY_SAMPLE_WINDOW);
   // Guarded adjust-during-render on purpose (react.dev: storing information from previous renders).
   // Do not move this into an effect: `react-hooks/set-state-in-effect` rejects that form.
-  if (data !== undefined && dataUpdatedAt > 0 && sampleWindow.current?.sampledAt !== dataUpdatedAt) {
-    setSampleWindow(advanceSampleWindow(sampleWindow, { recordsIngested: data.recordsIngested, sampledAt: dataUpdatedAt }));
+  if (recordsIngested !== undefined && dataUpdatedAt > 0 && sampleWindow.current?.sampledAt !== dataUpdatedAt) {
+    setSampleWindow(advanceSampleWindow(sampleWindow, { recordsIngested, sampledAt: dataUpdatedAt }));
   }
   return {
-    values: buildRibbonValues(data, deriveIngestionRate(sampleWindow)),
+    values: buildRibbonValues(data, recordsIngested, deriveIngestionRate(sampleWindow)),
     flowing: isRibbonFlowing(data),
     warnNoWorker: shouldWarnNoWorker(data),
   };

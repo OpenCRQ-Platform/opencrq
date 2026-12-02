@@ -2168,6 +2168,11 @@
       "input": null
     },
     {
+      "path": "connectors.getRecordsIngested",
+      "type": "query",
+      "input": null
+    },
+    {
       "path": "connectors.getSchedule",
       "type": "query",
       "input": {

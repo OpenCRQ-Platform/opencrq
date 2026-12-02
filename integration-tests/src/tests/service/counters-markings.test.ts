@@ -128,14 +128,23 @@ describe('Counters follow the markings of what they count', () => {
   });
 
   describe('the records ingested by the connectors', () => {
+    let connectorId: string;
+    let assetIds: Map<string, string>;
     const recordsOf = async (origin: EventOrigin) => services.withOrigin(origin).connectors.countIngestedRecords(tenantId);
+    const insertFinding = async (sourceAssetId: string, expectationType: 'prevention' | 'detection', markingRefs: Array<string> = []) => {
+      const evidenceId = uuidv7();
+      await db.insert(assetEvidence).values({
+        id: evidenceId, supportingAssetId: assetIds.get(sourceAssetId)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType, evaluatedAt: new Date(), markingRefs,
+      });
+      await db.insert(assetEvidenceSources).values({ id: uuidv7(), tenantId, assetEvidenceId: evidenceId, connectorId });
+    };
 
     beforeEach(async () => {
       const scoped = services.withOrigin(adminOrigin);
       const serviceAccountId = uuidv7();
       await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
       await scoped.integrationSettings.configureIntegration('openaev', serviceAccountId);
-      const connectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
+      connectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
       const input = (sourceAssetId: string, markingRefs?: Array<string>): ConnectorAssetInput => ({
         sourceAssetId,
         categoryId: 'host',
@@ -145,18 +154,14 @@ describe('Counters follow the markings of what they count', () => {
         ...(markingRefs ? { markingRefs } : {}),
         properties: { family: 'machine', hostname: `${sourceAssetId}.corp.example` },
       });
-      const assetIds = await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).supportingAssets.bulkUpsertAssets([
+      assetIds = await services.withOrigin({ type: 'connector', serviceAccountId, tenantId }).supportingAssets.bulkUpsertAssets([
         input('open'),
         input('green', [await stixIdOf('TLP:GREEN')]),
         input('red', [await stixIdOf('TLP:RED')]),
       ]);
       // One finding per asset, each reported by one source.
       for (const sourceAssetId of ['open', 'green', 'red']) {
-        const evidenceId = uuidv7();
-        await db.insert(assetEvidence).values({
-          id: evidenceId, supportingAssetId: assetIds.get(sourceAssetId)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(),
-        });
-        await db.insert(assetEvidenceSources).values({ id: uuidv7(), tenantId, assetEvidenceId: evidenceId, connectorId });
+        await insertFinding(sourceAssetId, 'prevention');
       }
       expect(await db.select().from(supportingAssetSources).where(eq(supportingAssetSources.tenantId, tenantId))).toHaveLength(3);
     });
@@ -171,6 +176,13 @@ describe('Counters follow the markings of what they count', () => {
 
     it('should count only the unmarked asset and its finding for a member with no clearance', async () => {
       expect(await recordsOf(uncleared)).toBe(2);
+    });
+
+    it('should leave out a finding marked on its own, on an asset the reader sees', async () => {
+      await insertFinding('open', 'detection', [await stixIdOf('TLP:RED')]);
+
+      expect(await recordsOf(uncleared)).toBe(2);
+      expect(await recordsOf(red)).toBe(7);
     });
   });
 });

@@ -1240,6 +1240,7 @@ export const crqIndicatorsRepository = defineRepository({
     return db
       .selectDistinct({ objectId: views.primaryAssetReach.supportingAssetId, riskScenarioId: views.riskScenarios.id, aleMean: run.aleMean })
       .from(views.primaryAssetReach)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.primaryAssetReach.supportingAssetId))
       .innerJoin(views.riskScenarioPrimaryAssets, eq(views.riskScenarioPrimaryAssets.primaryAssetId, views.primaryAssetReach.primaryAssetId))
       .innerJoin(views.riskScenarios, eq(views.riskScenarios.id, views.riskScenarioPrimaryAssets.riskScenarioId))
       .leftJoinLateral(run, LATERAL_ON)

@@ -290,10 +290,10 @@ export const organizationsService = defineService(
       if (!organization) {
         return undefined;
       }
-      const mappedAssetCount = await repo.countMappedAssets(id);
+      const { mappedAssetCount, mapsAnyAsset } = await repo.countMappedAssets(id);
       const declaresEstate = await repo.existsDeclaredEstate(id);
       // A closed scope prices what it maps and what it declares, so it has nothing to price only when it holds neither.
-      return { ...organization, mappedAssetCount, noMappedAsset: organization.estateMode === 'closed' && mappedAssetCount === 0 && !declaresEstate };
+      return { ...organization, mappedAssetCount, noMappedAsset: organization.estateMode === 'closed' && !mapsAnyAsset && !declaresEstate };
     },
     getOrganizationProfiles: async ({ repo }) => await repo.findOrganizationProfiles(),
     getOrganizations: async ({ repo }) => {
@@ -305,8 +305,12 @@ export const organizationsService = defineService(
       const countByOrganizationId = new Map(counts.map((row) => [row.organizationId, row.mappedAssetCount]));
       const declaring = new Set(declaringIds);
       return rows.map((organization) => {
-        const mappedAssetCount = countByOrganizationId.get(organization.id) ?? 0;
-        return { ...organization, mappedAssetCount, noMappedAsset: organization.estateMode === 'closed' && mappedAssetCount === 0 && !declaring.has(organization.id) };
+        const mappedAssetCount = countByOrganizationId.get(organization.id);
+        return {
+          ...organization,
+          mappedAssetCount: mappedAssetCount ?? 0,
+          noMappedAsset: organization.estateMode === 'closed' && mappedAssetCount === undefined && !declaring.has(organization.id),
+        };
       });
     },
     getOrganizationCore: async ({ repo }, ...args: Parameters<InferRepository<typeof organizationsRepository>['findOrganizationCoreById']>) => await repo.findOrganizationCoreById(...args),

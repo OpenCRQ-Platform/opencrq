@@ -147,6 +147,38 @@ const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   risk_scenario_primary_assets: 'Holds ids of the assets a scenario targets, which the asset views filter on their own.',
 };
 
+/**
+ * Tables hanging off a supporting asset or a finding that a reader out of its markings may still
+ * read, each with the reason no hidden row reaches that reader. A read reachable only from a job or
+ * a connector needs none, since those read every row whatever its markings.
+ * `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
+ */
+const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
+  asset_enumerations: 'Read only by findEvidenceSourceVerdicts (supporting-assets repository), beside its inner join on views.assetEvidence.',
+  asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
+  asset_evidence_sources: 'Every member read joins views.assetEvidence or takes its ids from a read that did: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',
+  asset_evidence_verdicts: 'Read only by latestVerdictsOf (latest-evidence-state.ts) and findValidationEvidenceTimeline (control-validation repository), each with an inner join on views.assetEvidence.',
+  asset_group_members: 'Every member read joins views.supportingAssets (buildAssetGroupFilter, countAssetsByGroup) or takes its asset ids from a read that did (findGroupsByAssetIds, from the asset page).',
+  asset_posture_history: 'findAssetPostureHistory joins views.supportingAssets; ale-change-explain\'s findEstatePostureLines joins it too.',
+  asset_postures: 'Member reads take their asset ids from views.supportingAssets: the asset list left-joins the postures on it, the dependency graphs read the postures of the assets they drew. The recompute alone reads the table whole.',
+  asset_technique_scores: 'findAssetTechniqueScores joins views.assetEvidence; findAssetTechniqueScoreKeyPage is the recompute\'s alone.',
+  dependency_rule_suppressions: 'findRuleBlockedSupportingAssetIdsOf joins views.supportingAssets; findRuleSuppressions serves the apply job alone, which refuses any other origin.',
+  entry_openings: 'findThreateningOpenings joins views.supportingAssets and views.assetEvidence; findEntryOpenings serves the attack run engine and findEntryOpeningKeyPage the recompute.',
+  finding_score_history: 'findFindingScoreHistory joins views.assetEvidence.',
+  finding_scores: 'Every member read starts from or inner-joins views.assetEvidence; the recompute alone reads it otherwise.',
+  openaev_scan_measurements: 'findLastScan joins views.supportingAssets. countScanCoverage counts every asset into the patch management assessment, the figure the capability derivation job stores for every reader.',
+  organization_asset_mapping_event_assets: 'Read only by findAssetMappingEventAssets, which joins views.supportingAssets.',
+  organization_assets: 'The counts count only the assets views.supportingAssets returns, and estateFilter only narrows a column of a secured view. Whether a closed scope maps anything at all (noMappedAssetOf, scopeMapsNoAsset, the noMappedAsset of getOrganization and getOrganizations) decides only whether its scenarios\' stored figures show, which those figures already tell.',
+  primary_asset_reach: 'Member reads join views.supportingAssets or views.assetEvidence (findXtmAssetExposure, scenarioFindings, the dashboard\'s inOrganizationReach) or take their ids from a read that did (findReachWaysIn, findPrimaryAssetsReaching). Its depths are the reach job\'s, walked through every asset.',
+  support_to_primary_links: 'Every member read joins views.supportingAssets or takes its asset ids from a read that did (the graph walks, the scenario\'s reach); findLinkPairsAmong only feeds the suppressions a removal writes.',
+  support_to_support_links: 'Every member read joins views.supportingAssets on the end it returns or counts, and on a typed scope asset (getSupportToSupportLinks, the dependency candidates); the reach recompute reads it whole.',
+  supporting_asset_criticality_lifts: 'The graph\'s findCriticalityLiftsOf joins views.supportingAssets on the identity, and findCriticalityLiftByAssetId takes the identity\'s id from that view; the lift job reads it whole.',
+  supporting_asset_manual_values: 'Member reads take their asset ids from views.supportingAssets (getSupportingAsset, the drawn assets of a relation graph); the reprojection runs under connector and job origins.',
+  supporting_asset_relations: 'Every member read joins views.supportingAssets on the end it returns (findRelationsByAssetId, findRelationsTouchingBatch, findRelatedIdsOf, findAttackPathHopsFrom); the lift and Graph sync jobs read it whole.',
+  supporting_asset_sources: 'Every member read joins views.supportingAssets or takes its ids from a read that did: a marking policy here made the asset reads 3.4 to 21 times slower on the large estate.',
+  supporting_asset_tags: 'Every member read joins views.supportingAssets (the tag counts, the rule conditions) or takes its asset ids from a read that did (the asset detail).',
+};
+
 type Table = PgTableWithColumns<TableConfig>;
 
 const tables = Object.values<unknown>(schema).filter((value): value is Table => is(value, PgTable));
@@ -173,6 +205,19 @@ const tenantDataTables = (): Set<string> => {
 };
 
 const sorted = (names: Iterable<string>) => [...names].sort();
+
+/** The tables with a foreign key to one of `parents` whose read, for a member, never names `marking_refs`. */
+const childrenWithoutMarkings = (parents: ReadonlyArray<string>): Array<string> => {
+  const reader: EventOrigin = { type: 'client', userId: 'user', tenantId: 'tenant' };
+  const dialect = new PgDialect();
+  return tables
+    .filter((table) => referencesOf(table).some((reference) => parents.includes(nameOf(reference.foreignTable)) && reference.foreignTable !== table))
+    .filter((table) => !policiesOf(table).some((policy) => {
+      const predicate = policy.read?.(reader, table);
+      return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
+    }))
+    .map(nameOf);
+};
 
 describe('tenancy conventions', () => {
   it('should guard every table with a policy, but the ones that hold no tenant data', () => {
@@ -215,18 +260,16 @@ describe('tenancy conventions', () => {
   });
 
   it('should narrow every table hanging off a risk scenario or a run to the scenario\'s markings, but the ones named', () => {
-    const marked = new Set(['risk_scenarios', 'crq_indicator_runs']);
-    const children = tables.filter((table) => !marked.has(nameOf(table)) && referencesOf(table).some((reference) => marked.has(nameOf(reference.foreignTable))));
-    const reader: EventOrigin = { type: 'client', userId: 'user', tenantId: 'tenant' };
-    const dialect = new PgDialect();
-    const withoutMarkings = children.filter((table) => !policiesOf(table).some((policy) => {
-      const predicate = policy.read?.(reader, table);
-      return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
-    }));
-
     expect(
-      sorted(withoutMarkings.map(nameOf)),
+      sorted(childrenWithoutMarkings(['risk_scenarios', 'crq_indicator_runs'])),
       'A table keyed on a scenario or a run gives its figures to a reader the scenario hides. Give it riskScenarioMarkingPolicy or crqIndicatorRunMarkingPolicy, or list it with the reason.',
     ).toEqual(sorted(Object.keys(SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY)));
+  });
+
+  it('should narrow every table hanging off a supporting asset or a finding to its markings, but the ones named', () => {
+    expect(
+      sorted(childrenWithoutMarkings(['supporting_assets', 'asset_evidence'])),
+      'A table keyed on an asset or a finding gives its rows to a reader the asset or the finding hides. Give it a marking policy that follows its asset or finding (supportingAssetMarkingPolicy follows an asset), or list it with the reason no hidden row reaches a member.',
+    ).toEqual(sorted(Object.keys(ASSET_CHILDREN_WITHOUT_MARKING_POLICY)));
   });
 });
