@@ -1,4 +1,5 @@
 import type { DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
 
 /**
  * A dependency drawn on a graph, from the dependent to what it depends on. A supporting asset and a
@@ -15,16 +16,16 @@ export type DrawnDependencyRefusal = 'same_node' | 'not_an_asset' | 'already_dec
 export type DrawnDependencyPlan = { dependency: DrawnDependency } | { refusal: DrawnDependencyRefusal };
 
 /** The nodes a dependency can start or end on: an asset, never the internet, a fold or a group. */
-export const canDrawDependencyAt = (node: Pick<DependencyGraphNode, 'kind'>): boolean => node.kind === 'primary' || node.kind === 'asset';
+export const canDrawDependencyAt = (node: Pick<DependencyGraphNode, 'type'>): boolean => node.type === PRIMARY_ASSET_TYPE || node.type === SUPPORTING_ASSET_TYPE;
 
 const dependencyBetween = (dependent: DependencyGraphNode, provider: DependencyGraphNode): DrawnDependency => {
-  if (dependent.kind === 'primary' && provider.kind === 'primary') {
+  if (dependent.type === PRIMARY_ASSET_TYPE && provider.type === PRIMARY_ASSET_TYPE) {
     return { kind: 'primary_to_primary', dependentAssetId: dependent.id, providerAssetId: provider.id };
   }
-  if (dependent.kind === 'primary') {
+  if (dependent.type === PRIMARY_ASSET_TYPE) {
     return { kind: 'support_to_primary', primaryAssetId: dependent.id, supportingAssetId: provider.id };
   }
-  if (provider.kind === 'primary') {
+  if (provider.type === PRIMARY_ASSET_TYPE) {
     return { kind: 'support_to_primary', primaryAssetId: provider.id, supportingAssetId: dependent.id };
   }
   return { kind: 'support_to_support', dependentAssetId: dependent.id, providerAssetId: provider.id };

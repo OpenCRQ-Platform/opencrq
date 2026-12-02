@@ -17,6 +17,7 @@ import { EMPTY_VALUE, formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetRelationKindLabel, assetRelationSourceLabel } from '../../supporting-assets/asset-relation-labels';
 import { liftReading } from '../../supporting-assets/asset-resolution-copy';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { CriticalityBandPill } from './criticality-band-pill';
 import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
@@ -38,8 +39,8 @@ interface DependencyGraphLinkCardProps {
 
 const LinkEnd: FunctionComponent<{ node: DependencyGraphNode }> = ({ node }) => {
   const { tenantId } = useTenant();
-  const primaryScope = usePrimaryAssetScope(node.kind === 'primary' ? node.id : undefined);
-  const typeLabel = node.kind === 'primary'
+  const primaryScope = usePrimaryAssetScope(node.type === PRIMARY_ASSET_TYPE ? node.id : undefined);
+  const typeLabel = node.type === PRIMARY_ASSET_TYPE
     ? t`Primary asset`
     : node.asset === null ? '' : getAssetCategoryLabel(node.asset.categoryId);
   const className = 'flex min-w-0 items-center gap-2.5 text-default-primary no-underline hover:underline';
@@ -54,10 +55,10 @@ const LinkEnd: FunctionComponent<{ node: DependencyGraphNode }> = ({ node }) => 
       </span>
     </>
   );
-  if (node.kind === 'primary' && primaryScope === undefined) {
+  if (node.type === PRIMARY_ASSET_TYPE && primaryScope === undefined) {
     return <span className={className}>{body}</span>;
   }
-  return node.kind === 'primary' ? (
+  return node.type === PRIMARY_ASSET_TYPE ? (
     <Link
       to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
       params={{ tenantId, organizationId: primaryScope, primaryAssetId: node.id }}

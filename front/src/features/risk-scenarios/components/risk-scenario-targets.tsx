@@ -37,6 +37,7 @@ import { riskScenarioTargetsListSearchSchema } from '../risk-scenario-targets-li
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { useScopeScenarios } from '../graph/use-scope-scenarios';
 import { scenarioGraphDepth, scenarioHopOptions, scenarioHopsFromDepth } from '../scenario-hop-options';
+import { usePrimaryAssetLevels } from '../../asset-dependencies/hooks/use-primary-asset-levels';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
 import { useOpenRiskScenarioEdit } from './risk-scenario-edit-context';
@@ -240,8 +241,6 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
 
 export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
-  const navigate = useNavigate();
-  const { tenantId } = useTenant();
   const { view, setView } = usePersistedView<'graph' | 'list'>('risk-scenario-targets', 'graph', ['graph', 'list']);
   const { filters, setFilters } = useUrlListFilters(riskScenarioTargetsListSearchSchema);
   const viewState = useGraphView({ layouts: ['columns'], pageFocus: [riskScenarioId] });
@@ -263,10 +262,11 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
 
   const unnamedAsset = t`Unnamed asset`;
   const internet = t`Internet`;
+  const levels = usePrimaryAssetLevels([...(graph?.primaryAssets ?? []), ...(graph?.primaryLinkGraph.primaryAssets ?? [])].map((asset) => asset.id));
   // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
   const model = useMemo(
-    () => (graph ? buildDependencyGraph(graph.primaryAssets, graph, { unnamedAsset, internet }, 'dependencies', graph.primaryLinkGraph) : null),
-    [graph, unnamedAsset, internet],
+    () => (graph ? buildDependencyGraph(graph.primaryAssets, graph, { unnamedAsset, internet }, 'dependencies', graph.primaryLinkGraph, levels) : null),
+    [graph, unnamedAsset, internet, levels],
   );
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
@@ -327,12 +327,6 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
             scenarios,
             organizationId,
             requirements: brokenRequirements ?? undefined,
-            onOpen: (scenarioId) => {
-              void navigate({ to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId', params: { tenantId, organizationId, riskScenarioId: scenarioId } });
-            },
-            onOpenRequirement: (requirementId) => {
-              void navigate({ to: '/$tenantId/{-$organizationId}/requirements/$requirementId', params: { tenantId, organizationId, requirementId } });
-            },
           }}
         emptyState={<NoDependencyDeclared primaryAssets={graph?.primaryAssets ?? []} />}
         impactExplanations={impactExplanations}

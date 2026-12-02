@@ -10,6 +10,8 @@ import { EMPTY_FOLD_STATE, FOLD_PAGE_SIZE, foldSupportingAssets, isFoldStateEmpt
 import { getAssetCategoryLabel } from '../../../utils';
 import { formatList } from '../../../utils/format-list';
 import { getLinkRoleLabel } from '../link-role-labels';
+import { AGGREGATE_NODE, GROUP_NODE } from '../../../components/shared/graph-technical-nodes';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from '../asset-entity-types';
 
 interface FoldExpansionOptions {
   model: DependencyGraphModel | null,
@@ -64,7 +66,7 @@ export const useFoldExpansion = ({ model, foldsByType, exemptIds, depth, onDepth
   );
 
   const neighbours = model === null || folded === null ? new Map<string, Array<string>>() : foldedNeighbours(model, folded);
-  const drawsItself = (node: DependencyGraphNode): boolean => node.kind === 'asset' || node.kind === 'primary';
+  const drawsItself = (node: DependencyGraphNode): boolean => node.type === SUPPORTING_ASSET_TYPE || node.type === PRIMARY_ASSET_TYPE;
   /** An asset's own fold counts in its `hiddenProviderCount`, the primary assets folded on either side of it do not. */
   const primaryFolds = new Map<string, number>();
   const byId = new Map((folded?.nodes ?? []).map((node) => [node.id, node]));
@@ -72,7 +74,7 @@ export const useFoldExpansion = ({ model, foldsByType, exemptIds, depth, onDepth
     const ends = [[link.source, link.target], [link.target, link.source]] as const;
     for (const [nodeId, otherId] of ends) {
       const other = byId.get(otherId);
-      if (other?.kind === 'aggregate' && other.primaryFoldSide !== undefined) {
+      if (other?.type === AGGREGATE_NODE && other.primaryFoldSide !== undefined) {
         primaryFolds.set(nodeId, (primaryFolds.get(nodeId) ?? 0) + other.hiddenProviderCount);
       }
     }
@@ -114,7 +116,7 @@ export const useFoldExpansion = ({ model, foldsByType, exemptIds, depth, onDepth
   /** The next page of a group, which the "+ n more" node it leaves behind draws in turn. */
   const expandPage = (groupId: string): void => {
     const group = byId.get(groupId);
-    if (group?.kind !== 'group' || group.groupMemberIds === undefined) {
+    if (group?.type !== GROUP_NODE || group.groupMemberIds === undefined) {
       return;
     }
     const born = group.groupMemberIds.slice(0, nextPageSize(group.groupMemberIds.length));
@@ -136,7 +138,7 @@ export const useFoldExpansion = ({ model, foldsByType, exemptIds, depth, onDepth
       return undefined;
     }
     return foldSupportingAssets(model, EMPTY_FOLD_STATE, exempted()).nodes
-      .find((node) => node.kind === 'group' && node.groupMemberIds?.includes(assetId) === true);
+      .find((node) => node.type === GROUP_NODE && node.groupMemberIds?.includes(assetId) === true);
   };
 
   const regroup = (groupId: string): void => {

@@ -40,13 +40,13 @@ afterEach(() => {
 });
 
 const primary: DependencyGraphNode = {
-  id: 'primary', label: 'Customer billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0,
+  id: 'primary', label: 'Customer billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0,
 };
 
 const assetNode = (id: string, level: number): DependencyGraphNode => ({
   id,
   label: id,
-  kind: 'asset',
+  type: 'supporting-asset',
   level,
   asset: {
     id,

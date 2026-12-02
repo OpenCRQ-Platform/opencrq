@@ -11,7 +11,7 @@ import {
 const asset = (id: string, categoryId: DependencyGraphPayloadAsset['categoryId']): DependencyGraphNode => ({
   id,
   label: id,
-  kind: 'asset',
+  type: 'supporting-asset',
   level: 1,
   hiddenProviderCount: 0,
   asset: {
@@ -35,7 +35,7 @@ const link = (source: string, target: string, roles: DependencyGraphEdge['roles'
   id: `${source}>${target}`, source, target, kind: 'depends_on', roles,
 });
 
-const primary: DependencyGraphNode = { id: 'primary', label: 'Billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0 };
+const primary: DependencyGraphNode = { id: 'primary', label: 'Billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0 };
 
 /** The primary asset processes on two hosts and stores on a SaaS, all three folded in one group; the first host runs on a hypervisor, drawn. */
 const model: DependencyGraphModel = {
@@ -52,7 +52,7 @@ const model: DependencyGraphModel = {
 const drawn: DependencyGraphModel = {
   nodes: [
     primary,
-    { id: 'group', label: '', kind: 'group', level: 1, asset: null, hiddenProviderCount: 3, groupMemberIds: ['host-1', 'host-2', 'saas'] },
+    { id: 'group', label: '', type: 'group', level: 1, asset: null, hiddenProviderCount: 3, groupMemberIds: ['host-1', 'host-2', 'saas'] },
     asset('hypervisor', 'host'),
   ],
   links: [link('primary', 'group'), link('group', 'hypervisor')],

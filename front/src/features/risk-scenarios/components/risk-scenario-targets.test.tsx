@@ -84,7 +84,7 @@ vi.mock('../../asset-dependencies', () => ({
     const { model, emptyState } = props;
     return model !== null && model.links.length === 0
       ? <div>{emptyState}</div>
-      : <div data-testid="graph">{model?.nodes.filter((node) => node.kind === 'primary').map((node) => node.label).join(',')}</div>;
+      : <div data-testid="graph">{model?.nodes.filter((node) => node.type === 'primary-asset').map((node) => node.label).join(',')}</div>;
   },
 }));
 

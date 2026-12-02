@@ -50,6 +50,8 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
 import { isMoreNode } from '../supporting-asset-folds-utils';
+import { AGGREGATE_NODE, GROUP_NODE } from '../../../components/shared/graph-technical-nodes';
+import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 import { CriticalityBandPill } from './criticality-band-pill';
@@ -85,7 +87,7 @@ const neighbourName = (node: DependencyGraphNode): string => {
   if (node.group !== undefined) {
     return groupNodeName(node.group, node.hiddenProviderCount, isMoreNode(node));
   }
-  if (node.kind !== 'aggregate') {
+  if (node.type !== AGGREGATE_NODE) {
     return node.label;
   }
   return node.primaryFoldSide === undefined
@@ -95,7 +97,7 @@ const neighbourName = (node: DependencyGraphNode): string => {
 
 /** How many assets a neighbour stands for: an aggregate node is all the assets it folds. */
 const assetWeight = (node: DependencyGraphNode): number =>
-  (node.kind === 'aggregate' || node.kind === 'group' ? node.hiddenProviderCount : 1);
+  (node.type === AGGREGATE_NODE || node.type === GROUP_NODE ? node.hiddenProviderCount : 1);
 
 /** The roles travel in the trigger's name too, since a tooltip opens on hover and focus alone. */
 const LinkRolesHint: FunctionComponent<{ name: string, roles: ReadonlyArray<SupportToPrimaryLinkRole> }> = ({ name, roles }) => {
@@ -381,13 +383,13 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
   preview,
 }) => {
   const { tenantId } = useTenant();
-  const primaryScope = usePrimaryAssetScope(node.kind === 'primary' && opensItsPage ? node.id : undefined);
+  const primaryScope = usePrimaryAssetScope(node.type === PRIMARY_ASSET_TYPE && opensItsPage ? node.id : undefined);
   const { effectiveTheme } = useTheme();
   const { asset } = node;
 
   const ring = `var(${criticalityRingProperty(asset?.criticality ?? 'unknown')})`;
   const tintPercent = TINT_ALPHA[effectiveTheme] * 100;
-  const typeLabel = node.kind === 'primary'
+  const typeLabel = node.type === PRIMARY_ASSET_TYPE
     ? t`Primary asset`
     : asset === null ? t`Not inventoried` : getAssetCategoryLabel(asset.categoryId);
 
@@ -420,7 +422,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
         />
       </div>
 
-      {node.kind === 'primary' && (
+      {node.type === PRIMARY_ASSET_TYPE && (
         <>
           {(dependsOn.length > 0 || dependedOnBy.length > 0) && (
             <div className="flex flex-col gap-2.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
@@ -469,7 +471,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
         </>
       )}
 
-      {node.kind !== 'primary' && asset === null && (
+      {node.type !== PRIMARY_ASSET_TYPE && asset === null && (
         <div className="flex flex-col gap-3 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
           <Text variant="content-compact" className="m-0 text-default-secondary">
             <Trans>

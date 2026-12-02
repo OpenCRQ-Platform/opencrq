@@ -63,7 +63,7 @@ const asset = (overrides: Partial<DependencyGraphPayloadAsset> = {}): Dependency
 const assetNode = (id: string, name: string, overrides: Partial<DependencyGraphPayloadAsset> = {}): DependencyGraphNode => ({
   id,
   label: name,
-  kind: 'asset',
+  type: 'supporting-asset',
   level: 2,
   asset: asset({ id, name, ...overrides }),
   hiddenProviderCount: 0,
@@ -72,7 +72,7 @@ const assetNode = (id: string, name: string, overrides: Partial<DependencyGraphP
 const internetNode = (): DependencyGraphNode => ({
   id: INTERNET_NODE_ID,
   label: 'Internet',
-  kind: 'internet',
+  type: 'internet',
   level: 3,
   asset: null,
   hiddenProviderCount: 0,
@@ -210,7 +210,7 @@ describe('DependencyGraphPanel', () => {
     const onEditLink = vi.fn();
     const selected = assetNode(SELECTED_ID, 'db-fact-prod');
     const primary: DependencyGraphNode = {
-      id: 'primary', label: 'Customer billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0,
+      id: 'primary', label: 'Customer billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0,
     };
     const link: DependencyGraphEdge = { id: 'l1', source: 'primary', target: SELECTED_ID, kind: 'depends_on', roles: ['stores', 'processes'] };
     renderPanel(selected, { nodes: [selected, primary], links: [link], hiddenAssetCount: 0 }, 0, { onEditLink });
@@ -225,7 +225,7 @@ describe('DependencyGraphPanel', () => {
   it('lists what supports a primary asset, each line with its roles and a pencil, and no asset field', () => {
     const onEditLink = vi.fn();
     const primary: DependencyGraphNode = {
-      id: 'primary', label: 'Customer billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0,
+      id: 'primary', label: 'Customer billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0,
     };
     const supporting = assetNode(SELECTED_ID, 'db-fact-prod');
     const link: DependencyGraphEdge = { id: 'l1', source: 'primary', target: SELECTED_ID, kind: 'depends_on', roles: ['stores'] };
@@ -242,7 +242,7 @@ describe('DependencyGraphPanel', () => {
 
   it('opens the page of a primary asset, unless the graph is drawn on that page', () => {
     const primary: DependencyGraphNode = {
-      id: 'primary', label: 'Customer billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0,
+      id: 'primary', label: 'Customer billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0,
     };
     renderPanel(primary, modelAround(primary));
     expect(screen.getByText('Open the asset')).toBeTruthy();
@@ -265,7 +265,7 @@ describe('DependencyGraphPanel', () => {
     const aggregate: DependencyGraphNode = {
       id: aggregateNodeId(SELECTED_ID),
       label: '',
-      kind: 'aggregate',
+      type: 'aggregate',
       level: 3,
       asset: null,
       hiddenProviderCount: 12,
@@ -288,7 +288,7 @@ describe('DependencyGraphPanel', () => {
     const aggregate: DependencyGraphNode = {
       id: aggregateNodeId(SELECTED_ID),
       label: '',
-      kind: 'aggregate',
+      type: 'aggregate',
       level: 3,
       asset: null,
       hiddenProviderCount: 12,

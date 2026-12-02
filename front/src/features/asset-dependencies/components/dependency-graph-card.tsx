@@ -2,16 +2,19 @@ import { Button, Paper, Spinner, Text, Icon, Skeleton, SkeletonGroup } from '@fi
 import { Skeleton, toast } from '@filigran/ui';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { ColumnGraphFilters } from '../../../components/shared/column-graph-filters-utils';
+import type { ColumnGraphFilters, ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
 import type { ColumnGraphFailure } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { ArrowUpRight, ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkDrawing, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { GraphReading } from '../../../components/shared/graph-reading';
+import type { DependencyGraphCaptionTag } from './dependency-graph';
+import type { LegendBadge } from './dependency-graph-legend';
 import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphGrammar } from '../dependency-graph-utils';
@@ -27,43 +30,52 @@ import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { useTRPC } from '../../../lib';
 import { formatNumber } from '../../../utils/format-number';
 import {
+  criticalityRingProperty,
   dependencyHighlights,
   drawnEdges,
   fadedIdsOf,
   focusOnNode,
   isDeletableLink,
   isMutualEdge,
-  presentDomains,
 } from '../dependency-graph-utils';
 import { addScenarioLayer, fadedScenarioIds } from '../dependency-graph-scenario-utils';
 import { RequirementPanel } from '../../risk-scenarios/graph/requirement-panel';
 import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import {
+  fadedFacetIds,
   fadedLinkKindIds,
   fadedTypeIds,
   groupTypes,
   hiddenTypeIds,
   isTypeGroupId,
-  keepSharedAssets,
   legendTypes,
   linkKindCounts,
+  linkKindKeyId,
   nodeTypeKey,
-  sharedAssetCount,
 } from '../dependency-graph-legend-utils';
-import { TINT_ALPHA } from '../../../components/shared/column-graph-paint';
+import { GraphEntitySwatch } from '../../../components/shared/graph-entity-swatch';
+import { badgeColor, badgesOfNode } from '../../../components/shared/graph-badges';
+import { graphEntityType } from '../../../components/shared/graph-entity-types';
+import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
+import { AGGREGATE_NODE, GROUP_NODE, INTERNET_EXPOSURE_LINK, isTechnicalNode } from '../../../components/shared/graph-technical-nodes';
+import { NEUTRAL_READING, useGraphReading } from '../../../components/shared/graph-reading';
+import { offeredColorScales, offeredRings, offeredSizeScales, readingLegendSections, readingToolbarAction } from '../../../components/shared/graph-reading-controls';
+import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
+import { getAssetCriticalityLabel } from '../../../utils';
+import { GLYPHS, LIFT_GLYPH } from '../dependency-graph-painter';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from '../asset-entity-types';
 import { useTheme } from '../../../providers/theme-provider';
 import { useAssetPages } from '../hooks/use-asset-pages';
-import { isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
+import { canDrawDependencyAt, isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
 import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
 import { GraphHistoryContext, useGraphHistory } from '../../../components/shared/graph-history';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { PrimaryAssetPanel } from './primary-asset-graph-panels';
-import { useOpenAssetActions } from './graph-open-actions';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { dependencyGraphImageCaption } from './dependency-graph-image-caption';
-import { dependencyGraphLegend } from './dependency-graph-legend';
+import { dependencyGraphLegend, legendLinkLabel } from './dependency-graph-legend';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
 import { DependencyGraphPanel } from './dependency-graph-panel';
 import { ManagePrimaryAssetDependenciesDrawer, ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
@@ -135,9 +147,7 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   scenarioLayer?: {
     scenarios: ReadonlyArray<GraphRiskScenario>,
     organizationId: string,
-    onOpen: (scenarioId: string) => void,
     requirements?: ReadonlyArray<GraphRequirement>,
-    onOpenRequirement?: (requirementId: string) => void,
   },
   /** Where the page keeps the selection, in its address: the card keeps its own when left out. */
   selected?: { value: DependencyGraphSelection | null, onChange: (selection: DependencyGraphSelection | null) => void },
@@ -150,6 +160,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
    * hidden nodes are its own: required where the page holds several graphs.
    */
   instanceKey?: string,
+  /** What the links' colour and the nodes' size carry until the reader chooses: neutral and uniform when left out. */
+  readingDefaults?: GraphReading,
 }
 
 export const DependencyGraphDepthSelect: FunctionComponent<DependencyGraphDepthSelectProps> = ({ depth, onDepthChange }) => (
@@ -223,6 +235,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   keepsViewInAddress: givenKeepsViewInAddress,
   extraHeight,
   instanceKey,
+  readingDefaults,
 }) => {
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const history = useGraphHistory();
@@ -241,7 +254,12 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [pendingDelete, setPendingDelete] = useState<DependencyGraphEdge | null>(null);
   const [managed, setManaged] = useState<{ kind: AssetPageKind, id: string, name: string } | null>(null);
   const pages = useAssetPages();
-  const openAssetActions = useOpenAssetActions();
+  const actionContext = useGraphActionContext({
+    surface: grammar === 'access_relations' ? 'access-relations' : 'dependencies',
+    organizationId: scenarioLayer?.organizationId,
+    currentId: currentAssetId,
+  });
+  const { reading, set: setReading } = useGraphReading(keepsStateAs ?? instanceKey, readingDefaults ?? NEUTRAL_READING);
   const [declared, setDeclared] = useState<DeclaredDependency | null>(null);
   const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
   /** A dependency just declared, until the graph draws it or is found not to. */
@@ -250,9 +268,10 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const [fadedLinkKinds, setFadedLinkKinds] = useState<ReadonlySet<string>>(new Set());
   const [groupedTypes, setGroupedTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<NodeTypeKey>>(new Set());
+  /** The facet values the reader unchecked, as `type|facet|value`. */
+  const [fadedFacets, setFadedFacets] = useState<ReadonlySet<string>>(new Set());
   /** The nodes the graph is centred on: the legend's gestures spare them. */
   const [centreIds, setCentreIds] = useState<ReadonlyArray<string>>([]);
-  const [sharedOnly, setSharedOnly] = useState(false);
 
   const deleteSupportToPrimaryLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -313,21 +332,21 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const isEmpty = model !== null && (drawsUnlinkedNodes === true ? model.nodes.length === 0 : model.links.length === 0);
   const edges = model === null ? [] : drawnEdges(model);
   const selectedEdge = selection?.kind === 'edge' ? edges.find((edge) => edge.id === selection.id) : undefined;
-  const exposedAssetCount = model?.links.filter((link) => link.kind === 'internet_exposure').length ?? 0;
+  const exposedAssetCount = model?.links.filter((link) => link.kind === INTERNET_EXPOSURE_LINK).length ?? 0;
 
   // eslint-disable-next-line no-restricted-syntax -- the graph hands the drawn model to a simulation that owns its node objects.
   const shaped = useMemo(
-    () => (model === null ? model : groupTypes(sharedOnly ? keepSharedAssets(model) : model, groupedTypes, new Set(centreIds))),
-    [model, sharedOnly, groupedTypes, centreIds],
+    () => (model === null ? model : groupTypes(model, groupedTypes, new Set(centreIds))),
+    [model, groupedTypes, centreIds],
   );
   const centres = new Set(centreIds);
   const exemptIds = [...centreIds, ...(currentAssetId === undefined ? [] : [currentAssetId])];
   const expansion = useFoldExpansion({ model: shaped, foldsByType: foldsByType !== false, exemptIds, depth, onDepthChange, history });
   const { drawn } = expansion;
   const shownSelected = isEmpty ? null : ((drawn ?? model)?.nodes.find((node) => node.id === selectedId) ?? null);
-  const selectedNode = shownSelected?.kind === 'group' && !isFoldGroupId(shownSelected.id) ? null : shownSelected;
+  const selectedNode = shownSelected?.type === GROUP_NODE && !isFoldGroupId(shownSelected.id) ? null : shownSelected;
   /** What falls if the selected supporting asset stops: the assets depending on it, which a group counts its own among. */
-  const fallenIds = selectedNode?.kind === 'asset' && shaped !== null
+  const fallenIds = selectedNode?.type === SUPPORTING_ASSET_TYPE && shaped !== null
     ? new Set([...focusOnNode(shaped, selectedNode.id).nodeDirections].filter(([, side]) => side === 'dependent').map(([id]) => id))
     : undefined;
   const toggleGrouped = (key: NodeTypeKey): void => {
@@ -368,17 +387,18 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       onChange: (id) => setSelection({ kind: 'node', id }),
     }
     : undefined;
-  const selectedScenarioNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'scenario');
-  const selectedRequirementNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.kind === 'requirement');
+  const selectedScenarioNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.scenario !== undefined);
+  const selectedRequirementNode = withScenarios?.nodes.find((node) => node.id === selectedId && node.requirement !== undefined);
   const filteredIds = drawn === null || kept === undefined || kept === null || kept === model ? undefined : fadedIdsOf(drawn, kept);
   const typeFadedIds = withScenarios === null ? new Set<string>() : fadedTypeIds(withScenarios, fadedTypes, centres);
   const legendHiddenIds = withScenarios === null ? new Set<string>() : hiddenTypeIds(withScenarios, hiddenTypes, centres);
   const fadedBeforeScenarios = typeFadedIds.size === 0 ? filteredIds : new Set([...(filteredIds ?? []), ...typeFadedIds]);
   const scenarioFadedIds = fadedScenarioIds(withScenarios, fadedBeforeScenarios);
   const linkFadedIds = withScenarios === null ? new Set<string>() : fadedLinkKindIds(withScenarios, fadedLinkKinds);
-  const fadedIds = scenarioFadedIds.size === 0 && linkFadedIds.size === 0
+  const facetFadedIds = withScenarios === null ? new Set<string>() : fadedFacetIds(withScenarios, fadedFacets, centres);
+  const fadedIds = scenarioFadedIds.size === 0 && linkFadedIds.size === 0 && facetFadedIds.size === 0
     ? fadedBeforeScenarios
-    : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds, ...linkFadedIds]);
+    : new Set([...(fadedBeforeScenarios ?? []), ...scenarioFadedIds, ...linkFadedIds, ...facetFadedIds]);
   const selectEdge = (id: string): void => setSelection({ kind: 'edge', id });
   const followFocus = (scope: FocusScope | null, dropped?: boolean): void => {
     setCentreIds(scope?.centreIds ?? []);
@@ -456,17 +476,18 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
     setSelection(null);
   };
-  const assetCount = (kept ?? model)?.nodes.filter((node) => node.kind === 'asset').length ?? 0;
+  const assetCount = (kept ?? model)?.nodes.filter((node) => node.type === SUPPORTING_ASSET_TYPE).length ?? 0;
   const hiddenCount = model?.hiddenAssetCount ?? 0;
   const totalAssetCount = assetCount + hiddenCount;
   const shownCount = formatNumber(assetCount);
   const reachedCount = formatNumber(totalAssetCount);
   const canExpand = depth < DEPENDENCY_GRAPH_MAX_DEPTH;
   // An asset holding more providers than the graph draws keeps them folded at any depth.
-  const foldsByWidth = model?.nodes.some((node) => node.kind === 'aggregate' && node.foldedBy === 'width') ?? false;
+  const foldsByWidth = model?.nodes.some((node) => node.type === AGGREGATE_NODE && node.foldedBy === 'width') ?? false;
 
+  /** The page's own actions on a node, after those its entity type registers. */
   const nodeActions = (node: DependencyGraphNode): Array<ColumnGraphNodeAction> => {
-    if (node.kind === 'group') {
+    if (node.type === GROUP_NODE) {
       if (isTypeGroupId(node.id)) {
         return [{ id: 'expand-group', label: t`Unfold this group`, icon: <ChevronsUpDown className="size-4" />, onSelect: () => expandGroupAt(node.id) }];
       }
@@ -476,7 +497,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         { id: 'search-group', label: t`Find an asset in this group…`, icon: <TextSearch className="size-4" />, onSelect: () => setSelection({ kind: 'node', id: node.id }) },
       ];
     }
-    if (node.kind === 'aggregate') {
+    if (node.type === AGGREGATE_NODE) {
       const deeper = {
         id: 'deeper',
         label: t`Show one level deeper`,
@@ -488,29 +509,11 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       }
       return [canExpand ? deeper : { ...deeper, disabledReason: t`The graph already shows every level` }];
     }
-    if (node.kind === 'internet') {
+    if (node.type !== PRIMARY_ASSET_TYPE && node.type !== SUPPORTING_ASSET_TYPE) {
       return [];
     }
-    if (node.kind === 'scenario') {
-      return scenarioLayer === undefined ? [] : [{
-        id: 'open',
-        label: t`Open the risk scenario`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => scenarioLayer.onOpen(node.id),
-      }];
-    }
-    if (node.kind === 'requirement') {
-      const openRequirement = scenarioLayer?.onOpenRequirement;
-      return openRequirement === undefined ? [] : [{
-        id: 'open',
-        label: t`Open the requirement`,
-        icon: <ArrowUpRight className="size-4" />,
-        onSelect: () => openRequirement(node.id),
-      }];
-    }
-    const kind: AssetPageKind = node.kind === 'primary' ? 'primary' : 'supporting';
+    const kind: AssetPageKind = node.type === PRIMARY_ASSET_TYPE ? 'primary' : 'supporting';
     const regroupId = expansion.groupOfAsset(node.id)?.id;
-    const isCurrent = node.id === currentAssetId;
     const hidden = expansion.hiddenCounts.get(node.id) ?? 0;
     return [
       {
@@ -526,7 +529,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
         icon: <Zap className="size-4" />,
         onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id], 'all')),
       },
-      ...openAssetActions(kind, node.id, isCurrent ? t`This page is the asset's own` : undefined),
       {
         id: 'manage',
         label: t`Manage its dependencies`,
@@ -542,7 +544,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     ];
   };
 
-  const failableIds = new Set((drawn ?? model)?.nodes.filter((node) => node.kind === 'primary' || node.kind === 'asset').map((node) => node.id));
+  const failableIds = new Set((drawn ?? model)?.nodes.filter(canDrawDependencyAt).map((node) => node.id));
   const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
     const picked = pickedPrimaryAssets(nodeIds, failableIds, Number.POSITIVE_INFINITY);
     const block = failSelectionBlock(picked.length);
@@ -561,42 +563,174 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     }
   };
 
-  const toggleFaded = (key: NodeTypeKey): void => {
-    const next = new Set(fadedTypes);
+  const linkDrawing: ColumnGraphLinkDrawing<DependencyGraphNode> | undefined = declaresDependencies !== true || grammar === 'access_relations'
+    ? undefined
+    : {
+      canStartAt: canDrawDependencyAt,
+      canEndAt: (_from, to) => canDrawDependencyAt(to),
+      onDraw: declareDrawn,
+      editLabel: t`Draw dependencies`,
+      editHint: t`Drag from an asset to what it depends on`,
+    };
+  /** The two assets picked, the first depending on the second, which the form can swap. */
+  const declareActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+    if (linkDrawing === undefined) {
+      return [];
+    }
+    const ends = nodeIds.map((id) => withScenarios?.nodes.find((node) => node.id === id));
+    const [from, to] = ends;
+    const declares = ends.length === 2 && from !== undefined && to !== undefined && canDrawDependencyAt(from) && canDrawDependencyAt(to);
+    return [{
+      id: 'declare-dependency',
+      label: t`Declare a dependency`,
+      icon: <Link2 className="size-4" />,
+      toolbarGroup: 'create',
+      onSelect: () => {
+        if (declares) {
+          declareDrawn(from.id, to.id);
+        }
+      },
+      ...(declares ? {} : { disabledReason: t`Select exactly two assets` }),
+    }];
+  };
+  const selectionActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => [
+    ...declareActions(nodeIds),
+    ...(blastRadius === undefined ? [] : failSelection(nodeIds)),
+  ];
+
+  const captionTag = grammar === 'access_relations'
+    ? (node: DependencyGraphNode): DependencyGraphCaptionTag | null => {
+      if (node.asset === null) {
+        return null;
+      }
+      const { criticality, criticalityLift } = node.asset;
+      return {
+        label: getAssetCriticalityLabel(criticality),
+        color: { property: criticalityRingProperty(criticality), fallback: '#7a7c85' },
+        ...(criticalityLift === undefined || criticalityLift === null ? {} : { glyph: GLYPHS[LIFT_GLYPH] }),
+      };
+    }
+    : undefined;
+
+  const toggleIn = (current: ReadonlySet<string>, key: string): Set<string> => {
+    const next = new Set(current);
     if (!next.delete(key)) {
       next.add(key);
     }
-    setFadedTypes(next);
+    return next;
   };
-  const toggleLinkKind = (id: string): void => {
-    const next = new Set(fadedLinkKinds);
-    if (!next.delete(id)) {
-      next.add(id);
+  const toggleFaded = (key: NodeTypeKey): void => setFadedTypes(toggleIn(fadedTypes, key));
+  const toggleLinkKind = (id: string): void => setFadedLinkKinds(toggleIn(fadedLinkKinds, id));
+
+  const shownGraph = withScenarios ?? model;
+  const entityNodes = shownGraph === null ? [] : shownGraph.nodes.filter((node) => !isTechnicalNode(node.type));
+  const entityTypes = new Set([
+    ...entityNodes.map((node) => node.type),
+    ...(shownGraph?.nodes ?? []).flatMap((node) => (node.memberType === undefined ? [] : [node.memberType])),
+  ]);
+  const linkTypes = new Set(shownGraph?.links.map((link) => link.kind) ?? []);
+  const sizeScales = offeredSizeScales(entityTypes);
+  const colorScales = offeredColorScales(linkTypes);
+  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading);
+  const types = shownGraph === null ? [] : legendTypes(shownGraph, centres);
+  const linkKinds = shownGraph === null ? [] : linkKindCounts(shownGraph);
+
+  const legendBadges = new Map<string, LegendBadge>();
+  for (const node of entityNodes) {
+    for (const badge of badgesOfNode({ id: node.id, type: node.type, data: node.data })) {
+      const provider = badge.key.split(':')[0] ?? badge.key;
+      if (!legendBadges.has(provider)) {
+        legendBadges.set(provider, {
+          key: provider,
+          label: badge.legendLabel ?? badge.label,
+          icon: badge.icon,
+          color: cssGraphColor(badgeColor(badge), effectiveTheme),
+          pill: badge.value !== undefined,
+        });
+      }
     }
-    setFadedLinkKinds(next);
-  };
+  }
+
   const legend = model === null || isEmpty
     ? undefined
     : dependencyGraphLegend({
-      types: legendTypes(withScenarios ?? model, centres),
+      types,
       fadedTypes,
       onToggleFaded: toggleFaded,
       groupedTypes,
       onToggleGrouped: toggleGrouped,
       hiddenTypes,
       onToggleHidden: toggleHidden,
-      linkKinds: linkKindCounts(withScenarios ?? model),
-      fadedLinkKinds,
-      onToggleLinkKind: toggleLinkKind,
-      sharedOnly: grammar === 'access_relations' ? undefined : { checked: sharedOnly, count: sharedAssetCount(model), onChange: setSharedOnly },
-      domains: presentDomains(model),
-      tintPercent: TINT_ALPHA[effectiveTheme] * 100,
-      hasCriticality: grammar === 'access_relations',
-      hasLift: model.nodes.some((node) => node.asset?.criticalityLift !== undefined && node.asset.criticalityLift !== null),
-      hasImpact: model.nodes.some((node) => node.impact !== undefined),
+      badges: [...legendBadges.values()],
+      readingSections: readingLegendSections(
+        offeredRings(entityTypes),
+        colorScales.find((scale) => scale.id === reading.linkColor),
+        sizeScales.find((scale) => scale.id === reading.nodeSize),
+        effectiveTheme,
+      ),
+      linkKinds,
       hasMutualLink: edges.some(isMutualEdge),
       hasMarkedAsset: marksCurrentAsset === true && currentAssetId !== undefined,
     });
+
+  /** The legend's type filter, a section per attribute the types drawn declare, and the kinds of link. */
+  const facetSections: Array<ColumnGraphFilterSection> = [...entityTypes].flatMap((typeKey) => {
+    const type = graphEntityType(typeKey);
+    const bearers = entityNodes.filter((node) => node.type === typeKey);
+    return (type?.facets ?? []).map((facet): ColumnGraphFilterSection => {
+      const typeLabel = type?.label() ?? '';
+      const facetLabel = facet.label();
+      const options = facet.options().map((option) => ({
+        id: option.value,
+        label: option.label,
+        count: bearers.filter((node) => facet.valueOf(node.data) === option.value).length,
+      })).filter((option) => option.count > 0);
+      return {
+        kind: 'multi',
+        id: `facet:${typeKey}:${facet.id}`,
+        title: t`${typeLabel}: ${facetLabel}`,
+        options,
+        checked: options.filter((option) => !fadedFacets.has(`${typeKey}|${facet.id}|${option.id}`)).map((option) => option.id),
+        onToggle: (value) => setFadedFacets(toggleIn(fadedFacets, `${typeKey}|${facet.id}|${value}`)),
+      };
+    }).filter((section) => section.options.length > 1);
+  });
+  const ownFilterSections: Array<ColumnGraphFilterSection> = model === null || isEmpty
+    ? []
+    : [
+      {
+        kind: 'multi',
+        id: 'types',
+        title: t`Types`,
+        options: types.map((type) => ({
+          id: type.key,
+          label: type.look === null ? t`Not inventoried` : type.label,
+          count: type.count,
+          ...(type.look === null ? {} : { swatch: <GraphEntitySwatch look={type.look} size="xs" /> }),
+        })),
+        checked: types.filter((type) => !fadedTypes.has(type.key)).map((type) => type.key),
+        onToggle: toggleFaded,
+      },
+      ...facetSections,
+      {
+        kind: 'multi',
+        id: 'link-kinds',
+        title: t`Links`,
+        options: linkKinds.map(({ key, count }) => ({ id: linkKindKeyId(key), label: legendLinkLabel(key), count })),
+        checked: linkKinds.map(({ key }) => linkKindKeyId(key)).filter((id) => !fadedLinkKinds.has(id)),
+        onToggle: toggleLinkKind,
+      },
+    ];
+  const allFilters: ColumnGraphFilters = {
+    sections: [...ownFilterSections, ...(filters?.sections ?? [])],
+    onClear: () => {
+      setFadedTypes(new Set());
+      setFadedFacets(new Set());
+      setFadedLinkKinds(new Set());
+      filters?.onClear();
+    },
+    alsoActive: filters?.alsoActive,
+  };
 
   const highlights = drawn === null || grammar === 'access_relations' ? null : dependencyHighlights(drawn);
   const readings = highlights === null
@@ -605,7 +739,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       { id: 'critical', label: t`Critical assets`, nodeIds: highlights.critical.map((asset) => asset.id) },
       { id: 'exposed', label: t`Exposed assets`, nodeIds: highlights.exposed.map((asset) => asset.id) },
       { id: 'unowned', label: t`Unowned assets`, nodeIds: highlights.unowned.map((asset) => asset.id) },
-    ].filter((reading) => reading.nodeIds.length > 0);
+    ].filter((entry) => entry.nodeIds.length > 0);
   const toolbarActions: Array<ToolbarAction> = foldsByType === false
     ? []
     : [{
@@ -645,8 +779,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           height={isFullScreen ? undefined : graphHeight + (extraHeight ?? 0)}
           markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
           grammar={grammar}
+          actionContext={actionContext}
           nodeActions={nodeActions}
-          extraSelectionActions={blastRadius === undefined ? undefined : failSelection}
+          extraSelectionActions={selectionActions}
           onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
           focusHops={{ ...focusHops, centres: keepsViewInAddress ? focusHops?.centres : undefined, onFocusChange: followFocus }}
           focusOn={focusOn}
@@ -656,13 +791,20 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           groupedNodes={model.nodes}
           fallenIds={fallenIds}
           fadedIds={fadedIds}
-          onDrawDependency={declaresDependencies === true ? declareDrawn : undefined}
+          linkDrawing={linkDrawing}
           holdPlacesSignal={holdPlacesSignal}
           readings={readings}
-          toolbar={{ ...toolbar, legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) }, filters, actions: [...(toolbar?.actions ?? []), ...toolbarActions] }}
+          reading={reading}
+          captionTag={captionTag}
+          toolbar={{
+            ...toolbar,
+            legend: legend === undefined ? undefined : { ...legend, hiddenIds: legendHiddenIds, onShowHidden: () => setHiddenTypes(new Set()) },
+            filters: allFilters.sections.length === 0 ? undefined : allFilters,
+            actions: [...(toolbar?.actions ?? []), ...toolbarActions, ...(readingAction === null ? [] : [readingAction])],
+          }}
           imageCaption={() => dependencyGraphImageCaption(withScenarios ?? model, grammar ?? 'dependencies', currentAssetId, fadedIds)}
         />
-        {selectedNode?.kind === 'group' && (
+        {selectedNode?.type === GROUP_NODE && (
           <DependencyGroupPanel
             node={selectedNode}
             allNodes={model.nodes}
@@ -672,7 +814,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             onClose={() => setSelection(null)}
           />
         )}
-        {selectedNode?.kind === 'primary' && (
+        {selectedNode?.type === PRIMARY_ASSET_TYPE && (
           <PrimaryAssetPanel
             assetId={selectedNode.id}
             drawnLinkIds={new Set((drawn ?? model).links.filter((link) => link.kind === 'primary_dependency').map((link) => link.id))}
@@ -688,7 +830,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             }}
           />
         )}
-        {selectedNode !== null && selectedNode.kind !== 'group' && selectedNode.kind !== 'primary' && (
+        {selectedNode !== null && selectedNode.type !== GROUP_NODE && selectedNode.type !== PRIMARY_ASSET_TYPE && (
           <DependencyGraphPanel
             node={selectedNode}
             opensItsPage={selectedNode.id !== currentAssetId}

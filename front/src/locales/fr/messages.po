@@ -219,8 +219,8 @@ msgstr "{0, plural, one {# actif primaire dépend de celui-ci, directement ou pa
 msgid "{0, plural, one {# primary asset falls} other {# primary assets fall}}"
 msgstr "{0, plural, one {# actif primaire tombe} other {# actifs primaires tombent}}"
 
+#. placeholder {0}: asset.supportedPrimaryAssetCount
 #. placeholder {0}: model.nodes.length
-#. placeholder {0}: node.asset.supportedPrimaryAssetCount
 #. placeholder {0}: node.hiddenProviderCount
 msgid "{0, plural, one {# primary asset} other {# primary assets}}"
 msgstr "{0, plural, one {# actif primaire} other {# actifs primaires}}"
@@ -557,6 +557,9 @@ msgstr "{count, plural, one {# actif mesuré pour la première fois} other {# ac
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# actif} other {# actifs}}"
 
+msgid "{count, plural, one {# business resource} other {# business resources}}"
+msgstr "{count, plural, one {# ressource métier} other {# ressources métier}}"
+
 msgid "{count, plural, one {# campaign} other {# campaigns}}"
 msgstr "{count, plural, one {# campagne} other {# campagnes}}"
 
@@ -630,6 +633,9 @@ msgstr "{count, plural, one {# hôte} other {# hôtes}}"
 msgid "{count, plural, one {# identity} other {# identities}}"
 msgstr "{count, plural, one {# identité} other {# identités}}"
 
+msgid "{count, plural, one {# interested party} other {# interested parties}}"
+msgstr "{count, plural, one {# partie intéressée} other {# parties intéressées}}"
+
 msgid "{count, plural, one {# intrusion set} other {# intrusion sets}}"
 msgstr "{count, plural, one {# mode opératoire} other {# modes opératoires}}"
 
@@ -682,8 +688,14 @@ msgstr "{count, plural, one {# actif primaire} other {# actifs primaires}}"
 msgid "{count, plural, one {# primary impact} other {# primary impacts}}"
 msgstr "{count, plural, one {# impact principal} other {# impacts principaux}}"
 
+msgid "{count, plural, one {# requirement} other {# requirements}}"
+msgstr "{count, plural, one {# exigence} other {# exigences}}"
+
 msgid "{count, plural, one {# risk scenario computed} other {# risk scenarios computed}}"
 msgstr "{count, plural, one {# scénario de risque calculé} other {# scénarios de risque calculés}}"
+
+msgid "{count, plural, one {# risk scenario} other {# risk scenarios}}"
+msgstr "{count, plural, one {# scénario de risque} other {# scénarios de risque}}"
 
 msgid "{count, plural, one {# SaaS application} other {# SaaS applications}}"
 msgstr "{count, plural, one {# application SaaS} other {# applications SaaS}}"
@@ -1122,6 +1134,9 @@ msgstr "{label} : {from} → <0>{to}</0>"
 #. js-lingui-explicit-id
 msgid "Measured assets of a category"
 msgstr "{label} : {measured} mesurés"
+
+msgid "{label}: {value}"
+msgstr "{label} : {value}"
 
 msgid "{label}: {valueLabel}"
 msgstr "{label} : {valueLabel}"
@@ -1835,6 +1850,12 @@ msgstr "{totalLabel} : {actorsLabel}, {intrusionSetsLabel}, {campaignsLabel}"
 
 msgid "{totalLength, plural, one {{dataLength} of # entity} other {{dataLength} of # entities}}"
 msgstr "{totalLength, plural, one {{dataLength} sur # entité} other {{dataLength} sur # entités}}"
+
+msgid "{typeLabel}: {facetLabel}"
+msgstr "{typeLabel} : {facetLabel}"
+
+msgid "{typeLabel}: {label}"
+msgstr "{typeLabel} : {label}"
 
 msgid "{types}. Roles: {roles}"
 msgstr "{types}. Rôles : {roles}"
@@ -3394,9 +3415,6 @@ msgstr "Actifs lus"
 msgid "Assets removed"
 msgstr "Actifs retirés"
 
-msgid "Assets shared by several primary assets"
-msgstr "Actifs communs à plusieurs actifs primaires"
-
 msgid "Assets skipped"
 msgstr "Actifs ignorés"
 
@@ -3754,6 +3772,9 @@ msgstr "Arrière-plan"
 
 msgid "backup"
 msgstr "sauvegarde"
+
+msgid "Badges"
+msgstr "Badges"
 
 msgid "Band"
 msgstr "Tranche"
@@ -5271,8 +5292,8 @@ msgstr "Tableau de bord indisponible"
 msgid "Dashboards"
 msgstr "Tableaux de bord"
 
-msgid "dashed: not declared, or strength unknown"
-msgstr "pointillé : non déclaré, ou robustesse inconnue"
+msgid "dashed: not declared, or closing a loop"
+msgstr "pointillés : non déclaré, ou fermant une boucle"
 
 msgid "Data"
 msgstr "Données"
@@ -6630,9 +6651,6 @@ msgstr "Actif en panne"
 msgid "Failing assets"
 msgstr "Actifs en panne"
 
-msgid "faint: a minor dependency"
-msgstr "pâle : une dépendance mineure"
-
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Retard de {perWeekLabel} / semaine"
 
@@ -7146,9 +7164,6 @@ msgstr "ce qui passe"
 msgid "Git repository on GitHub, GitLab, Bitbucket or Azure Repos; its SBOM is attached to it"
 msgstr "Dépôt Git sur GitHub, GitLab, Bitbucket ou Azure Repos ; son SBOM y est rattaché"
 
-msgid "given by the assigned user"
-msgstr "donnée par l'utilisateur attribué"
-
 msgid "Gives devices Wi-Fi access to a network"
 msgstr "Donne aux équipements un accès Wi-Fi à un réseau"
 
@@ -7606,6 +7621,9 @@ msgstr "impact si compromis"
 msgid "Impact if compromised"
 msgstr "Impact si compromis"
 
+msgid "Impact if compromised: {bandLabel}"
+msgstr "Impact si compromis : {bandLabel}"
+
 msgid "Impact if compromised: {pct}% of the scenario's loss, {bandWord}"
 msgstr "Impact si compromis : {pct} % de la perte du scénario, {bandWord}"
 
@@ -7805,9 +7823,6 @@ msgstr "Partie intéressée"
 
 msgid "Interested party {name}, owed {owed}."
 msgstr "Partie intéressée {name}, à qui sont dues {owed}."
-
-msgid "Interested party {party}"
-msgstr "Partie intéressée {party}"
 
 msgid "Interested party created successfully."
 msgstr "Partie intéressée créée avec succès."
@@ -8022,9 +8037,6 @@ msgstr "Justification"
 msgctxt "a supporting asset ... a primary asset"
 msgid "keeps available"
 msgstr "assure la disponibilité de"
-
-msgid "Keeps the supporting assets that serve two primary assets or more in the risk scope, the common points of failure."
-msgstr "Garde les actifs support qui servent deux actifs primaires ou plus du périmètre de risque, les points de défaillance communs."
 
 msgid "KEV"
 msgstr "KEV"
@@ -8301,6 +8313,15 @@ msgstr "Lier une exigence existante"
 
 msgid "Link assets"
 msgstr "Lier des actifs"
+
+msgid "Link colour"
+msgstr "Couleur des liens"
+
+msgid "Link colour and node size"
+msgstr "Couleur des liens et taille des nœuds"
+
+msgid "Link colour: {label}"
+msgstr "Couleur des liens : {label}"
 
 msgid "Link every asset on this page"
 msgstr "Lier tous les actifs de cette page"
@@ -9168,6 +9189,9 @@ msgstr "Caméra vidéo connectée au réseau"
 
 msgid "Networking"
 msgstr "Mise en réseau"
+
+msgid "Neutral"
+msgstr "Neutre"
 
 msgid "Never"
 msgstr "Jamais"
@@ -10106,6 +10130,12 @@ msgstr "Aucune année trouvée"
 
 msgid "Nobody has access to OpenCRQ yet"
 msgstr "Personne n'a encore accès à OpenCRQ"
+msgid "Node size"
+msgstr "Taille des nœuds"
+
+msgid "Node size: {label}"
+msgstr "Taille des nœuds : {label}"
+
 msgid "Nodes"
 msgstr "Nœuds"
 
@@ -10274,6 +10304,9 @@ msgstr "Non tenue"
 
 msgid "not inherited"
 msgstr "non héritée"
+
+msgid "Not internet-facing"
+msgstr "Non exposé à Internet"
 
 msgid "Not inventoried"
 msgstr "Hors inventaire"
@@ -10550,6 +10583,9 @@ msgstr "Un moins le taux de découverte après l'objectif, appliqué aux attaque
 
 msgid "one notch lower"
 msgstr "un cran plus bas"
+
+msgid "One or none"
+msgstr "Un ou aucun"
 
 msgid "One part is low: either the flaw hardly lands here, or what it touches costs little once the controls are counted."
 msgstr "Une des deux parties est basse : soit la faille aboutit difficilement ici, soit ce qu'elle touche coûte peu une fois les contrôles comptés."
@@ -11513,6 +11549,9 @@ msgstr "Actifs primaires touchés"
 msgid "Primary assets shown on the graph"
 msgstr "Actifs primaires affichés sur le graphe"
 
+msgid "Primary assets supported"
+msgstr "Actifs primaires soutenus"
+
 msgid "Primary assets targeted by no requirement are not drawn."
 msgstr "Les actifs primaires visés par aucune exigence ne sont pas dessinés."
 
@@ -11790,6 +11829,9 @@ msgstr "Atteinte via"
 
 msgid "Reaches"
 msgstr "Atteint"
+
+msgid "Reaches {reached}"
+msgstr "Atteint {reached}"
 
 #. js-lingui-explicit-id
 msgid "Read as {low} to {high}. Specify the number beyond that."
@@ -12183,9 +12225,6 @@ msgstr "Exigence"
 
 msgid "Requirement {code}"
 msgstr "Exigence {code}"
-
-msgid "Requirement {name}"
-msgstr "Exigence {name}"
 
 msgid "Requirement {name}, owed to {interestedParty}"
 msgstr "Exigence {name}, envers {interestedParty}"
@@ -13500,6 +13539,9 @@ msgstr "Définir le seuil du périmètre"
 
 msgid "Settings"
 msgstr "Paramètres"
+
+msgid "Several, a common point of failure"
+msgstr "Plusieurs, un point de défaillance commun"
 
 msgid "Severity"
 msgstr "Sévérité"
@@ -15452,9 +15494,6 @@ msgstr "C'est un super administrateur XTM One, qui accède déjà à chaque tena
 msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
 msgstr "Ils agissent quand le pointeur est sur le graphe ou que le focus y est. Les flèches parcourent ses éléments, et le canevas marque celui où est le clavier : Entrée le sélectionne, Maj + Entrée l'ajoute à la sélection."
 
-msgid "thick: between primary assets"
-msgstr "épais : entre actifs primaires"
-
 msgid "Thin client"
 msgstr "Client léger"
 
@@ -16292,6 +16331,9 @@ msgstr "Déplier ce groupe"
 
 msgid "Ungroup"
 msgstr "Dégrouper"
+
+msgid "Uniform"
+msgstr "Uniforme"
 
 msgid "Unique CVE finding"
 msgstr "Finding unique CVE"

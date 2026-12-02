@@ -6,12 +6,12 @@ import { addScenarioLayer, fadedScenarioIds } from './dependency-graph-scenario-
 import { drawnEdges, isSelectableEdge, nodeNeighbours } from './dependency-graph-utils';
 import { fadedTypeIds, legendTypes, linkKindCounts } from './dependency-graph-legend-utils';
 
-const node = (id: string, kind: DependencyGraphNode['kind'], level: number): DependencyGraphNode => ({
-  id, label: id, kind, level, asset: null, hiddenProviderCount: 0,
+const node = (id: string, type: string, level: number): DependencyGraphNode => ({
+  id, label: id, type, level, asset: null, hiddenProviderCount: 0,
 });
 
 const MODEL: DependencyGraphModel = {
-  nodes: [node('billing', 'primary', 0), node('payments', 'primary', 1), node('hosting', 'asset', 2)],
+  nodes: [node('billing', 'primary-asset', 0), node('payments', 'primary-asset', 1), node('hosting', 'supporting-asset', 2)],
   links: [{ id: 'l1', source: 'billing', target: 'hosting', kind: 'depends_on', roles: null }],
   hiddenAssetCount: 0,
 };
@@ -36,7 +36,7 @@ describe('addScenarioLayer', () => {
   it('should add one node per scenario past the last column, linked to the drawn primary assets it targets', () => {
     const layered = addScenarioLayer(MODEL, [scenario('outage', ['billing', 'unseen', 'payments'])]);
 
-    expect(layered?.nodes.find((candidate) => candidate.id === 'outage')).toMatchObject({ kind: 'scenario', level: 3, label: 'outage' });
+    expect(layered?.nodes.find((candidate) => candidate.id === 'outage')).toMatchObject({ type: 'risk-scenario', level: 3, label: 'outage' });
     expect(layered?.links.filter((link) => link.kind === 'scenario_target')).toEqual([
       { id: 'outage:hits:billing', source: 'billing', target: 'outage', kind: 'scenario_target', roles: null },
       { id: 'outage:hits:payments', source: 'payments', target: 'outage', kind: 'scenario_target', roles: null },
@@ -65,9 +65,9 @@ describe('addScenarioLayer', () => {
       throw new Error('expected a layered model');
     }
 
-    expect(legendTypes(layered).find((type) => type.key === 'scenario')?.count).toBe(2);
+    expect(legendTypes(layered).find((type) => type.key === 'risk-scenario')?.count).toBe(2);
     expect(linkKindCounts(layered).find((entry) => entry.key.by === 'scenario')?.count).toBe(3);
-    expect(fadedTypeIds(layered, new Set(['scenario']))).toEqual(new Set(['outage', 'leak', 'outage:hits:billing', 'outage:hits:payments', 'leak:hits:billing']));
+    expect(fadedTypeIds(layered, new Set(['risk-scenario']))).toEqual(new Set(['outage', 'leak', 'outage:hits:billing', 'outage:hits:payments', 'leak:hits:billing']));
   });
 });
 
@@ -95,8 +95,8 @@ describe('addScenarioLayer with requirements', () => {
   it('should draw each requirement a drawn scenario breaks once, linked from the requirement to the scenario', () => {
     const layered = addScenarioLayer(MODEL, [scenario('outage', ['billing']), scenario('leak', ['billing'])], [UPTIME, UNBROKEN]);
 
-    expect(layered?.nodes.filter((candidate) => candidate.kind === 'requirement')).toEqual([
-      { id: 'uptime', label: 'Uptime', kind: 'requirement', level: 4, asset: null, hiddenProviderCount: 0, requirement: UPTIME },
+    expect(layered?.nodes.filter((candidate) => candidate.type === 'requirement')).toEqual([
+      { id: 'uptime', label: 'Uptime', type: 'requirement', data: UPTIME, level: 4, asset: null, hiddenProviderCount: 0, requirement: UPTIME },
     ]);
     expect(layered?.links.filter((link) => link.kind === 'scenario_break')).toEqual([
       { id: 'outage:breaks:uptime', source: 'uptime', target: 'outage', kind: 'scenario_break', roles: null },
@@ -107,7 +107,7 @@ describe('addScenarioLayer with requirements', () => {
   it('should draw no requirement without a scenario, nor one no listed requirement matches', () => {
     expect(addScenarioLayer(MODEL, [scenario('elsewhere', ['unseen'])], [UPTIME])).toBe(MODEL);
     const layered = addScenarioLayer(MODEL, [scenario('outage', ['billing'])], [UNBROKEN]);
-    expect(layered?.nodes.some((candidate) => candidate.kind === 'requirement')).toBe(false);
+    expect(layered?.nodes.some((candidate) => candidate.type === 'requirement')).toBe(false);
   });
 
   it('should keep a requirement read only: not a neighbour, nor a selectable link, and counted in the legend', () => {

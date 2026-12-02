@@ -1,6 +1,9 @@
 import type { GraphRequirement, GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
 import { scenarioBreakLinkId, scenarioHitLinkId, scenariosToDraw } from '../risk-scenarios/graph/scenario-graph-utils';
+import { REQUIREMENT_TYPE } from '../requirements/requirement-entity-type';
+import { RISK_SCENARIO_TYPE } from '../risk-scenarios/graph/scenario-entity-type';
+import { PRIMARY_ASSET_TYPE } from './asset-entity-types';
 
 /**
  * The model with a node for each risk scenario targeting a primary asset it draws, in a column of
@@ -19,7 +22,7 @@ export const addScenarioLayer = (
   if (model === null || scenarios === undefined) {
     return model;
   }
-  const primaryIds = new Set(model.nodes.filter((node) => node.kind === 'primary').map((node) => node.id));
+  const primaryIds = new Set(model.nodes.filter((node) => node.type === PRIMARY_ASSET_TYPE).map((node) => node.id));
   const drawn = scenariosToDraw(scenarios, { assetIds: primaryIds, requirementIds: new Set(requirements.map((requirement) => requirement.id)) });
   if (drawn.length === 0) {
     return model;
@@ -28,7 +31,8 @@ export const addScenarioLayer = (
   const nodes = drawn.map(({ scenario }): DependencyGraphNode => ({
     id: scenario.id,
     label: scenario.name,
-    kind: 'scenario',
+    type: RISK_SCENARIO_TYPE,
+    data: scenario,
     level,
     asset: null,
     hiddenProviderCount: 0,
@@ -45,7 +49,8 @@ export const addScenarioLayer = (
   const requirementNodes = requirements.filter((requirement) => brokenIds.has(requirement.id)).map((requirement): DependencyGraphNode => ({
     id: requirement.id,
     label: requirement.name,
-    kind: 'requirement',
+    type: REQUIREMENT_TYPE,
+    data: requirement,
     level: level + 1,
     asset: null,
     hiddenProviderCount: 0,
@@ -73,14 +78,14 @@ export const fadedScenarioIds = (model: DependencyGraphModel | null, faded: Read
   }
   const targetLinks = model.links.filter((link) => link.kind === 'scenario_target');
   const breakLinks = model.links.filter((link) => link.kind === 'scenario_break');
-  for (const node of model.nodes.filter((candidate) => candidate.kind === 'scenario')) {
+  for (const node of model.nodes.filter((candidate) => candidate.type === RISK_SCENARIO_TYPE)) {
     const hits = targetLinks.filter((link) => link.target === node.id);
     if (hits.length > 0 && hits.every((link) => faded.has(link.source))) {
       fadedScenarios.add(node.id);
     }
   }
   const fadedRequirements = new Set<string>();
-  for (const node of model.nodes.filter((candidate) => candidate.kind === 'requirement')) {
+  for (const node of model.nodes.filter((candidate) => candidate.type === REQUIREMENT_TYPE)) {
     const breaks = breakLinks.filter((link) => link.source === node.id);
     if (breaks.length > 0 && breaks.every((link) => fadedScenarios.has(link.target) || faded.has(link.target))) {
       fadedRequirements.add(node.id);

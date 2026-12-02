@@ -49,6 +49,9 @@ import {
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
+import { resolveEntity } from '../../../components/shared/graph-entity-types';
+import { entityReach, paintEntityNode, resolveGraphColor } from '../../../components/shared/graph-entity-paint';
+import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { securityNeedLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { criticalityRingProperty, focusOnNode, ringAlpha, strengthCountsOf } from '../dependency-graph-utils';
 import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
@@ -345,13 +348,17 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   };
   const levelInk = (level: SecurityNeedLevel | null): string => (level === null || level === 'not_applicable' ? palette.level.none : palette.level[level]);
 
+  /** A primary asset is drawn from its registered type, as on every graph: its type's look, its level as a ring. */
+  const assetEntity = (node: PrimaryGraphNode) => resolveEntity({ type: PRIMARY_ASSET_TYPE, data: { id: node.id, name: node.asset.name, overallLevel: node.overallLevel } });
   const lookOf = (node: GraphNode): GraphNodeLook => {
     if (isScenarioNode(node)) {
       return { icon: TriangleAlert, color: palette.scenario };
     }
-    return isRequirementNode(node)
-      ? { icon: ScrollText, color: palette.requirement }
-      : { icon: Building2, color: levelInk(node.overallLevel) };
+    if (isRequirementNode(node)) {
+      return { icon: ScrollText, color: palette.requirement };
+    }
+    const look = assetEntity(node)?.look;
+    return look === undefined ? { icon: Building2, color: levelInk(node.overallLevel) } : { icon: look.icon, color: resolveGraphColor(look.color, effectiveTheme) };
   };
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
@@ -463,13 +470,26 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     const selected = selectedNodeId === node.id;
     const ink = levelInk(node.overallLevel);
     const half = halfSizeOf(node);
+    const entity = assetEntity(node);
     ctx.save();
     ctx.globalAlpha *= nodeAlpha(node, hoveredNodeId);
     if (selected || matchedIds?.has(node.id) === true) {
-      paintHalo(ctx, x, y, half, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+      paintHalo(ctx, x, y, nodeReach(node), CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
-    paintSquare(ctx, x, y, half, ink);
-    paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2 + (half - HALF_SIZE) / 2, ink);
+    if (entity === null) {
+      paintSquare(ctx, x, y, half, ink);
+      paintGlyph(ctx, PRIMARY_ASSET_GLYPH, x, y, GLYPH_SIZE + 2 + (half - HALF_SIZE) / 2, ink);
+    } else {
+      paintEntityNode(ctx, x, y, {
+        shape: entity.look.shape,
+        glyph: entity.look.glyph,
+        color: resolveGraphColor(entity.look.color, effectiveTheme),
+        surface: palette.surface,
+        tint: TINT_ALPHA[effectiveTheme],
+        scale: half / HALF_SIZE,
+        ring: entity.ring?.color === undefined ? null : resolveGraphColor(entity.ring.color, effectiveTheme),
+      });
+    }
     ctx.restore();
   };
 
@@ -502,7 +522,13 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
     return isRequirementNode(node) ? node.requirement.name : node.asset.name;
   };
 
-  const nodeReach = (node: GraphNode): number => (isRequirementNode(node) && node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : halfSizeOf(node));
+  const nodeReach = (node: GraphNode): number => {
+    if (isRequirementNode(node)) {
+      return node.broken ? HALF_SIZE + BROKEN_RING_GAP + BROKEN_RING_WIDTH : HALF_SIZE;
+    }
+    const entity = isAssetNode(node) ? assetEntity(node) : null;
+    return entity === null ? halfSizeOf(node) : entityReach(entity.look.shape, halfSizeOf(node) / HALF_SIZE, entity.ring !== null);
+  };
 
   /** Under a node's ink: its name and type line, and a requirement's criteria. */
   const captionDepth = (node: GraphNode): number => LABEL_OFFSET + CAPTION_HEIGHT + (isRequirementNode(node) ? 4 + CRITERION_BOX : 0);

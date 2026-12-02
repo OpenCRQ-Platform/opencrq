@@ -19,7 +19,7 @@ const ids = Array.from({ length: COUNT }, (_, index) => `asset-${index}`);
 const asset = (id: string, index: number): DependencyGraphNode => ({
   id,
   label: id,
-  kind: 'asset',
+  type: 'supporting-asset',
   level: 1,
   hiddenProviderCount: 0,
   asset: {
@@ -41,7 +41,7 @@ const asset = (id: string, index: number): DependencyGraphNode => ({
 
 /** A primary asset processing on 30 assets, the first a cloud resource that stays drawn, the other 29 hosts that fold. */
 const model: DependencyGraphModel = {
-  nodes: [{ id: 'primary', label: 'Billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0 }, ...ids.map(asset)],
+  nodes: [{ id: 'primary', label: 'Billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0 }, ...ids.map(asset)],
   links: ids.map((id): DependencyGraphEdge => ({ id: `l-${id}`, source: 'primary', target: id, kind: 'depends_on', roles: ['processes'] })),
   hiddenAssetCount: 0,
 };
@@ -65,7 +65,7 @@ describe('useFoldExpansion', () => {
   it('folds the hosts of the carrier into one group, counts them on it and offers them by type', () => {
     const { result } = setUp();
 
-    expect(result.current.drawn?.nodes.filter((node) => node.kind === 'group').map((node) => [node.id, node.hiddenProviderCount])).toEqual([[HOSTS, FOLDED]]);
+    expect(result.current.drawn?.nodes.filter((node) => node.type === 'group').map((node) => [node.id, node.hiddenProviderCount])).toEqual([[HOSTS, FOLDED]]);
     expect(result.current.hiddenCounts.get('primary')).toBe(FOLDED);
     act(() => result.current.openExpand('primary'));
     expect(result.current.target?.assets.map((folded) => folded.categoryId)).toEqual(Array(FOLDED).fill('host'));
@@ -78,8 +78,8 @@ describe('useFoldExpansion', () => {
     act(() => result.current.expandPage(HOSTS));
 
     const drawn = result.current.drawn?.nodes ?? [];
-    expect(drawn.filter((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
-    expect(drawn.find((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')?.bornNear).toBe('primary');
+    expect(drawn.filter((node) => node.type === 'supporting-asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
+    expect(drawn.find((node) => node.type === 'supporting-asset' && node.asset?.categoryId === 'host')?.bornNear).toBe('primary');
     expect(drawn.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED - 25);
     expect(result.current.history.undoLabel).toBe('expand 25 assets');
     expect(result.current.canRegroup).toBe(true);
@@ -98,7 +98,7 @@ describe('useFoldExpansion', () => {
     expect(result.current.drawn?.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED - 1);
 
     act(() => result.current.expand('primary', ids.slice(1)));
-    expect(result.current.drawn?.nodes.filter((node) => node.kind === 'asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
+    expect(result.current.drawn?.nodes.filter((node) => node.type === 'supporting-asset' && node.asset?.categoryId === 'host')).toHaveLength(25);
 
     act(() => result.current.regroup(HOSTS));
     expect(result.current.drawn?.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(FOLDED);
@@ -112,7 +112,7 @@ describe('useFoldExpansion', () => {
 
   it('counts on a node the primary assets folded past the depth beside it, and offers them as one more level', () => {
     const fold: DependencyGraphNode = {
-      id: 'aggregate:provider:primary', label: '', kind: 'aggregate', level: 1, asset: null, hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider',
+      id: 'aggregate:provider:primary', label: '', type: 'aggregate', level: 1, asset: null, hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider',
     };
     const withFold = { ...model, nodes: [...model.nodes, fold], links: [...model.links, { id: fold.id, source: 'primary', target: fold.id, kind: 'beyond_depth' as const, roles: null }] };
     const { result } = renderHook(() => useExpansionWithHistory({ model: withFold, foldsByType: true, exemptIds: [], depth: 2, onDepthChange: vi.fn() }));

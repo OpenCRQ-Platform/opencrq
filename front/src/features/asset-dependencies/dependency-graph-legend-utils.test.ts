@@ -1,19 +1,24 @@
+import { i18n } from '@lingui/core';
 import { describe, expect, it } from 'vitest';
 import type { AssetCategory } from '@app/module/client';
 import type { NodeTypeKey } from './dependency-graph-legend-utils';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphPayloadAsset } from './dependency-graph-utils';
+import { registerGraphEntities } from '../graph-entity-registrations';
 import {
   fadedLinkKindIds,
   fadedTypeIds,
   groupTypes,
   hiddenTypeIds,
   isTypeGroupId,
-  keepSharedAssets,
   legendTypes,
   linkKindCounts,
-  sharedAssetCount,
   typeGroupId,
 } from './dependency-graph-legend-utils';
+
+// Ahead of the fixtures, which group and key their nodes by the types registered.
+i18n.load('en', {});
+i18n.activate('en');
+registerGraphEntities();
 
 const asset = (id: string, categoryId: AssetCategory, supportedPrimaryAssetCount: number): DependencyGraphPayloadAsset => ({
   id,
@@ -31,10 +36,11 @@ const asset = (id: string, categoryId: AssetCategory, supportedPrimaryAssetCount
   supportedPrimaryAssetCount,
 });
 
-const primary = (id: string): DependencyGraphNode => ({ id, label: id, kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0 });
-const supporting = (id: string, categoryId: AssetCategory, level = 1, supportedPrimaryAssetCount = 1): DependencyGraphNode => ({
-  id, label: id, kind: 'asset', level, asset: asset(id, categoryId, supportedPrimaryAssetCount), hiddenProviderCount: 0,
-});
+const primary = (id: string): DependencyGraphNode => ({ id, label: id, type: 'primary-asset', data: { id, name: id, overallLevel: null }, level: 0, asset: null, hiddenProviderCount: 0 });
+const supporting = (id: string, categoryId: AssetCategory, level = 1, supportedPrimaryAssetCount = 1): DependencyGraphNode => {
+  const payload = asset(id, categoryId, supportedPrimaryAssetCount);
+  return { id, label: id, type: 'supporting-asset', data: payload, level, asset: payload, hiddenProviderCount: 0 };
+};
 const serves = (primaryId: string, assetId: string, roles: DependencyGraphEdge['roles'] = ['processes']): DependencyGraphEdge => ({
   id: `${primaryId}>${assetId}`, source: primaryId, target: assetId, kind: 'depends_on', roles,
 });
@@ -68,7 +74,7 @@ describe('legendTypes', () => {
   it('counts the drawn assets by type, the most numerous first', () => {
     expect(legendTypes(MODEL).map(({ key, count }) => [key, count])).toEqual([
       ['category:host', 3],
-      ['primary', 2],
+      ['primary-asset', 2],
       ['category:network_device', 1],
     ]);
   });
@@ -84,7 +90,7 @@ describe('legendTypes with centres', () => {
   it('leaves the centres out of the counts and keeps a type whose nodes are all centres', () => {
     expect(legendTypes(MODEL, new Set(['billing', 'router'])).map(({ key, count }) => [key, count])).toEqual([
       ['category:host', 3],
-      ['primary', 1],
+      ['primary-asset', 1],
       ['category:network_device', 0],
     ]);
   });
@@ -106,7 +112,7 @@ describe('the gestures of a type with centres', () => {
   const centres = new Set(['billing', 'shared-host']);
 
   it('fades every node of the type but the centres', () => {
-    const ids = fadedTypeIds(MODEL, new Set<NodeTypeKey>(['primary', 'category:host']), centres);
+    const ids = fadedTypeIds(MODEL, new Set<NodeTypeKey>(['primary-asset', 'category:host']), centres);
 
     expect(ids.has('billing')).toBe(false);
     expect(ids.has('shared-host')).toBe(false);
@@ -115,8 +121,8 @@ describe('the gestures of a type with centres', () => {
   });
 
   it('hides every node of the type but the centres', () => {
-    expect([...hiddenTypeIds(MODEL, new Set<NodeTypeKey>(['primary', 'category:host']), centres)].sort()).toEqual(['billing-host', 'payments', 'payments-host']);
-    expect([...hiddenTypeIds(MODEL, new Set<NodeTypeKey>(['primary']), new Set(['billing', 'payments']))]).toEqual([]);
+    expect([...hiddenTypeIds(MODEL, new Set<NodeTypeKey>(['primary-asset', 'category:host']), centres)].sort()).toEqual(['billing-host', 'payments', 'payments-host']);
+    expect([...hiddenTypeIds(MODEL, new Set<NodeTypeKey>(['primary-asset']), new Set(['billing', 'payments']))]).toEqual([]);
   });
 
   it('groups the nodes of the type but the centres, which stay drawn on their own', () => {
@@ -129,16 +135,16 @@ describe('the gestures of a type with centres', () => {
   });
 
   it('leaves a type as it is when a single node is left to group', () => {
-    expect(groupTypes(MODEL, new Set<NodeTypeKey>(['primary']), new Set(['billing']))).toBe(MODEL);
+    expect(groupTypes(MODEL, new Set<NodeTypeKey>(['primary-asset']), new Set(['billing']))).toBe(MODEL);
   });
 
   it('groups the primary assets into one node of their own', () => {
-    const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['primary']));
-    const group = grouped.nodes.find((node) => node.id === typeGroupId('primary'));
+    const grouped = groupTypes(MODEL, new Set<NodeTypeKey>(['primary-asset']));
+    const group = grouped.nodes.find((node) => node.id === typeGroupId('primary-asset'));
 
     expect(group?.group).toEqual({ by: 'primary' });
     expect(group?.groupMemberIds?.sort()).toEqual(['billing', 'payments']);
-    expect(legendTypes(grouped).find((type) => type.key === 'primary')?.count).toBe(2);
+    expect(legendTypes(grouped).find((type) => type.key === 'primary-asset')?.count).toBe(2);
   });
 });
 
@@ -190,15 +196,5 @@ describe('groupTypes', () => {
     const counts = new Map(linkKindCounts(grouped).map(({ key, count }) => [JSON.stringify(key), count]));
 
     expect(counts.get(JSON.stringify({ by: 'between_supporting' }))).toBe(2);
-  });
-});
-
-describe('keepSharedAssets', () => {
-  it('keeps the assets serving two primary assets or more across the scope, with the primary assets drawn', () => {
-    const shared = keepSharedAssets(MODEL);
-
-    expect(sharedAssetCount(MODEL)).toBe(1);
-    expect(shared.nodes.map((node) => node.id).sort()).toEqual(['billing', 'payments', 'shared-host']);
-    expect(shared.links.map((link) => link.id).sort()).toEqual(['billing>shared-host', 'p2p', 'payments>shared-host']);
   });
 });

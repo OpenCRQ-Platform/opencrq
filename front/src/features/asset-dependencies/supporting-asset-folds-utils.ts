@@ -1,7 +1,9 @@
 import type { AssetCategory, PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
 import { compareText, includesFolded } from '@app/utils/text-fold';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
+import { GROUP_NODE } from '../../components/shared/graph-technical-nodes';
 import { criticalityRank, INTERNET_NODE_ID } from './dependency-graph-utils';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
 
 /** The supporting assets of one type around one carrier fold into a group from this many. */
 export const MIN_FOLDED = 4;
@@ -79,7 +81,7 @@ const leafCandidates = (model: DependencyGraphModel, exempt: ReadonlySet<string>
   const byId = new Map(model.nodes.map((node) => [node.id, node]));
   const candidates: Array<Candidate> = [];
   for (const node of model.nodes) {
-    if (node.kind !== 'asset' || node.asset === null || exempt.has(node.id)) {
+    if (node.type !== SUPPORTING_ASSET_TYPE || node.asset === null || exempt.has(node.id)) {
       continue;
     }
     const around = neighbours.get(node.id);
@@ -88,7 +90,7 @@ const leafCandidates = (model: DependencyGraphModel, exempt: ReadonlySet<string>
     }
     const [[carrierId, side]] = [...around];
     const carrier = byId.get(carrierId);
-    if (carrier !== undefined && (carrier.kind === 'primary' || carrier.kind === 'asset')) {
+    if (carrier !== undefined && (carrier.type === PRIMARY_ASSET_TYPE || carrier.type === SUPPORTING_ASSET_TYPE)) {
       candidates.push({ carrierId, side, node: { ...node, asset: node.asset } });
     }
   }
@@ -146,7 +148,9 @@ export const foldSupportingAssets = (
     const group: DependencyGraphNode = {
       id,
       label: '',
-      kind: 'group',
+      type: GROUP_NODE,
+      memberType: SUPPORTING_ASSET_TYPE,
+      data: ordered[0].data,
       level: ordered[0].level,
       asset: null,
       hiddenProviderCount: remaining.length,
@@ -193,8 +197,8 @@ export const foldSupportingAssets = (
 };
 
 /** A group once a page of it is drawn: the node left stands for the rest, "+ n more". Assets picked one by one leave the group box itself. */
-export const isMoreNode = (node: Pick<DependencyGraphNode, 'kind' | 'groupPaged' | 'id'>): boolean =>
-  node.kind === 'group' && isFoldGroupId(node.id) && node.groupPaged === true;
+export const isMoreNode = (node: Pick<DependencyGraphNode, 'type' | 'groupPaged' | 'id'>): boolean =>
+  node.type === GROUP_NODE && isFoldGroupId(node.id) && node.groupPaged === true;
 
 /** How many assets the next page of a group draws. */
 export const nextPageSize = (remaining: number): number => Math.min(FOLD_PAGE_SIZE, remaining);

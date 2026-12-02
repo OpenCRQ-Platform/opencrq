@@ -24,7 +24,7 @@ import { useGraphView } from '../use-graph-view';
 import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { graphWrite } from '../graph-view-address-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
-import { GapIcon } from '../../../components/ui/gap-icon';
+import { usePrimaryAssetLevels } from '../hooks/use-primary-asset-levels';
 import { BlastRadiusCard } from './blast-radius-card';
 import { DependencyGraphCard } from './dependency-graph-card';
 import { ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
@@ -77,11 +77,12 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
 
   const unnamedAsset = t`Unnamed asset`;
   const internet = t`Internet`;
+  const levels = usePrimaryAssetLevels([...(data?.primaryAssets ?? []), ...(data?.primaryLinkGraph.primaryAssets ?? [])].map((asset) => asset.id));
   /** Kept stable because the graph hands it to a simulation that owns the node objects it holds. */
   // eslint-disable-next-line no-restricted-syntax -- see above: the model's identity is the simulation's state.
   const model = useMemo(
-    () => (data ? buildDependencyGraph(data.primaryAssets, data, { unnamedAsset, internet }, 'dependencies', data.primaryLinkGraph) : null),
-    [data, unnamedAsset, internet],
+    () => (data ? buildDependencyGraph(data.primaryAssets, data, { unnamedAsset, internet }, 'dependencies', data.primaryLinkGraph, levels) : null),
+    [data, unnamedAsset, internet, levels],
   );
 
   const toolbar: ColumnGraphToolbarSlots = { layered: { on: layout === 'layered', onChange: (on) => graphView.switchView(on ? 'layered' : 'columns') } };

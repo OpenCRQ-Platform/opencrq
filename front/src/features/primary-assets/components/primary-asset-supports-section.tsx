@@ -18,6 +18,7 @@ import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepRole } from '
 import { ANY_LINK_ROLE, linkRolesPresent } from '../../asset-dependencies/link-roles-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS, primaryAssetPageListSearchSchema } from '../primary-asset-page-list-search';
+import { usePrimaryAssetLevels } from '../../asset-dependencies/hooks/use-primary-asset-levels';
 import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
 interface PrimaryAssetSupportsSectionProps {
@@ -52,11 +53,12 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
 
   const unnamedAsset = t`Unnamed asset`;
   const internet = t`Internet`;
+  const levels = usePrimaryAssetLevels([primaryAssetId]);
   /** Kept stable because the graph hands it to a simulation that owns the node objects it holds. */
   // eslint-disable-next-line no-restricted-syntax -- see above: the model's identity is the simulation's state.
   const built = useMemo(
-    () => (data ? buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies') : null),
-    [data, primaryAssetId, primaryAssetName, unnamedAsset, internet],
+    () => (data ? buildDependencyGraph([{ id: primaryAssetId, name: primaryAssetName }], data, { unnamedAsset, internet }, 'dependencies', undefined, levels) : null),
+    [data, primaryAssetId, primaryAssetName, unnamedAsset, internet, levels],
   );
   const roleOptions = built === null ? undefined : linkRolesPresent(anchorLinkRoles(built, primaryAssetId));
   const role = resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);

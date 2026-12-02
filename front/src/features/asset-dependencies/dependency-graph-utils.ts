@@ -7,6 +7,7 @@ import type {
   DependencyLinkKind,
   PostureBand,
   PrimaryToPrimaryLinkStrength,
+  SecurityNeedLevel,
   SeverityBand,
   SupportToPrimaryLinkRole,
 } from '@app/module/client';
@@ -15,8 +16,12 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { compareText } from '@app/utils/text-fold';
 import { ASSET_CRITICALITY_VALUES, postureBandForScore, resolveSeverityBand, wholePercent } from '@app/module/client';
 import type { GraphRequirement, GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
+import type { GraphTechnicalLinkType } from '../../components/shared/graph-technical-nodes';
+import type { PrimaryAssetEntity, SupportingAssetEntity } from './asset-entity-types';
+import { AGGREGATE_NODE, INTERNET_NODE } from '../../components/shared/graph-technical-nodes';
 import { fadedAlpha } from '../../components/shared/column-graph-paint';
 import { assetNameText } from '../../utils/asset-name-utils';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 
@@ -125,7 +130,7 @@ const CATEGORY_DOMAIN: Record<AssetCategory, AssetDomain> = {
  * orange, which carry severity on this graph, and Identity, which OpenAEV presets no colour for, is
  * OpenCTI's.
  */
- 
+
 const DOMAIN_COLOR: Record<AssetDomain, string> = {
   endpoint: '#389cff',
   cloud: '#9999cc',
@@ -216,8 +221,6 @@ export type PrimaryFoldSide = 'provider' | 'dependent';
 
 export const primaryAggregateNodeId = (assetId: string, side: PrimaryFoldSide): string => `aggregate:${side}:${assetId}`;
 
-export type DependencyNodeKind = 'primary' | 'asset' | 'internet' | 'aggregate' | 'group' | 'scenario' | 'requirement';
-
 /** What the assets a group node stands for share: their type, or being primary assets. */
 export type NodeGroup = { by: 'type', categoryId: AssetCategory } | { by: 'primary' };
 
@@ -228,7 +231,7 @@ export type NodeGroup = { by: 'type', categoryId: AssetCategory } | { by: 'prima
  * being where it is edited. `scenario_target` runs from a primary asset to the risk scenario targeting
  * it and `scenario_break` from a requirement to the scenario breaking it, both read only. The other kinds are the stored links the reader can select and act on.
  */
-export type DependencyEdgeKind = DependencyLinkKind | AssetRelationKind | 'primary_dependency' | 'internet_exposure' | 'beyond_depth' | 'scenario_target' | 'scenario_break';
+export type DependencyEdgeKind = DependencyLinkKind | AssetRelationKind | 'primary_dependency' | GraphTechnicalLinkType | 'scenario_target' | 'scenario_break';
 
 export const isScenarioLinkKind = (kind: DependencyEdgeKind): boolean => kind === 'scenario_target' || kind === 'scenario_break';
 
@@ -238,7 +241,10 @@ export const isStoredLinkKind = (kind: DependencyEdgeKind): kind is DependencyLi
 export interface DependencyGraphNode {
   id: string,
   label: string,
-  kind: DependencyNodeKind,
+  /** The registered entity type the node stands for, or the technical node the engine draws in its place. */
+  type: string,
+  /** What the entity type's registrations read: absent on a technical node. */
+  data?: unknown,
   /** The column the node is drawn in, as `layoutColumns` lays it out. */
   level: number,
   /** Only a supporting asset carries one: a primary asset and the internet node are drawn alone. */
@@ -256,6 +262,8 @@ export interface DependencyGraphNode {
   primaryFoldSide?: PrimaryFoldSide,
   /** On a group node alone, whose `hiddenProviderCount` is the count of the assets it stands for. */
   group?: NodeGroup,
+  /** On a group node alone: the entity type its members share, which it is drawn as, its `data` one member's. */
+  memberType?: string,
   /** On a group node alone: the ids of the assets it stands for. */
   groupMemberIds?: Array<string>,
   /** On a group a fold drew alone: the node its assets hang from, and how many assets it stood for before any was drawn. */
@@ -290,6 +298,8 @@ export interface DependencyGraphEdge {
   grouped?: boolean,
   /** On a link a type group merged, how many links it stands for. */
   mergedCount?: number,
+  /** On an access relation that gives the asset it ends on its band: that band. */
+  lift?: AssetCriticality,
 }
 
 export interface DependencyGraphModel {
@@ -341,7 +351,7 @@ export const dependencyHighlights = (model: DependencyGraphModel): DependencyHig
   const unowned: Array<DependencyHighlight> = [];
   for (const node of model.nodes) {
     const { asset } = node;
-    if (node.kind !== 'asset' || asset === null) {
+    if (node.type !== SUPPORTING_ASSET_TYPE || asset === null) {
       continue;
     }
     const entry = { id: asset.id, label: node.label, criticality: asset.criticality };
@@ -573,7 +583,7 @@ export const keepDirection = (model: DependencyGraphModel, anchorId: string, dir
     if (distance === undefined || (node.primaryFoldSide !== undefined && node.primaryFoldSide !== side)) {
       return false;
     }
-    return distance <= depth || ((node.kind === 'aggregate' || node.kind === 'internet') && distance <= depth + 1);
+    return distance <= depth || ((node.type === AGGREGATE_NODE || node.type === INTERNET_NODE) && distance <= depth + 1);
   };
   const kept = new Set(model.nodes.filter(keeps).map((node) => node.id));
   return {
@@ -683,6 +693,8 @@ export const buildDependencyGraph = (
   labels: DependencyGraphLabels,
   grammar: GraphGrammar = 'dependencies',
   primaryLinkGraph?: PrimaryToPrimaryLinkGraphPayload,
+  /** The overall level of each primary asset, which no graph payload carries. */
+  levels?: ReadonlyMap<string, SecurityNeedLevel | null>,
 ): DependencyGraphModel => {
   const foldOf = new Map(graph.truncated.map((row) => [row.assetId, row]));
   const headerIds = new Set(primaryAssets.map((primaryAsset) => primaryAsset.id));
@@ -690,24 +702,6 @@ export const buildDependencyGraph = (
     ...primaryAssets,
     ...(primaryLinkGraph?.primaryAssets ?? []).filter((primaryAsset) => !headerIds.has(primaryAsset.id)),
   ];
-
-  const nodes: Array<Omit<DependencyGraphNode, 'level'>> = headers.map((primaryAsset) => ({
-    id: primaryAsset.id,
-    label: primaryAsset.name,
-    kind: 'primary',
-    asset: null,
-    hiddenProviderCount: foldOf.get(primaryAsset.id)?.hiddenProviderCount ?? 0,
-  }));
-  for (const asset of graph.assets) {
-    nodes.push({
-      id: asset.id,
-      label: assetNameText(asset, labels.unnamedAsset),
-      kind: 'asset',
-      asset,
-      impact: asset.impact ?? undefined,
-      hiddenProviderCount: foldOf.get(asset.id)?.hiddenProviderCount ?? 0,
-    });
-  }
 
   const links: Array<DependencyGraphEdge> = graph.links.map((link) => ('sources' in link
     ? {
@@ -729,18 +723,55 @@ export const buildDependencyGraph = (
   for (const link of primaryLinkGraph?.links ?? []) {
     links.push({ id: link.id, source: link.dependentId, target: link.providerId, kind: 'primary_dependency', roles: null, strength: link.strength });
   }
+  const assetById = new Map(graph.assets.map((asset) => [asset.id, asset]));
+  for (const link of links) {
+    const lift = assetById.get(link.target)?.criticalityLift;
+    if (link.relation !== undefined && lift !== undefined && lift !== null && lift.fromAssetId === link.source) {
+      link.lift = lift.criticality;
+    }
+  }
+
+  const nodes: Array<Omit<DependencyGraphNode, 'level'>> = headers.map((primaryAsset) => {
+    const data: PrimaryAssetEntity = {
+      id: primaryAsset.id,
+      name: primaryAsset.name,
+      overallLevel: levels?.get(primaryAsset.id) ?? null,
+      ...((primaryLinkGraph?.links.length ?? 0) === 0 ? {} : { strengthCounts: strengthCountsOf(links, primaryAsset.id) }),
+    };
+    return {
+      id: primaryAsset.id,
+      label: primaryAsset.name,
+      type: PRIMARY_ASSET_TYPE,
+      data,
+      asset: null,
+      hiddenProviderCount: foldOf.get(primaryAsset.id)?.hiddenProviderCount ?? 0,
+    };
+  });
+  for (const asset of graph.assets) {
+    const { impact, ...payload } = asset;
+    const data: SupportingAssetEntity = impact === undefined || impact === null ? payload : { ...payload, impact };
+    nodes.push({
+      id: asset.id,
+      label: assetNameText(asset, labels.unnamedAsset),
+      type: SUPPORTING_ASSET_TYPE,
+      data,
+      asset,
+      impact: asset.impact ?? undefined,
+      hiddenProviderCount: foldOf.get(asset.id)?.hiddenProviderCount ?? 0,
+    });
+  }
 
   for (const folding of [...nodes]) {
     const fold = foldOf.get(folding.id);
     if (fold !== undefined && fold.hiddenProviderCount > 0) {
       const id = aggregateNodeId(folding.id);
-      nodes.push({ id, label: '', kind: 'aggregate', asset: null, hiddenProviderCount: fold.hiddenProviderCount, foldedBy: fold.foldedBy });
+      nodes.push({ id, label: '', type: AGGREGATE_NODE, asset: null, hiddenProviderCount: fold.hiddenProviderCount, foldedBy: fold.foldedBy });
       links.push({ id, source: folding.id, target: id, kind: 'beyond_depth', roles: null });
     }
   }
   for (const fold of primaryLinkGraph?.truncated ?? []) {
     const id = primaryAggregateNodeId(fold.assetId, fold.side);
-    nodes.push({ id, label: '', kind: 'aggregate', asset: null, hiddenProviderCount: fold.hiddenCount, foldedBy: 'depth', primaryFoldSide: fold.side });
+    nodes.push({ id, label: '', type: AGGREGATE_NODE, asset: null, hiddenProviderCount: fold.hiddenCount, foldedBy: 'depth', primaryFoldSide: fold.side });
     links.push(fold.side === 'provider'
       ? { id, source: fold.assetId, target: id, kind: 'beyond_depth', roles: null }
       : { id, source: id, target: fold.assetId, kind: 'beyond_depth', roles: null });
@@ -749,7 +780,7 @@ export const buildDependencyGraph = (
   // Exposure is a dependency on the internet: the access relations keep it as the asset's antenna alone.
   const exposed = grammar === 'dependencies' ? graph.assets.filter((asset) => asset.exposure === 'internet_facing') : [];
   if (exposed.length > 0) {
-    nodes.push({ id: INTERNET_NODE_ID, label: labels.internet, kind: 'internet', asset: null, hiddenProviderCount: 0 });
+    nodes.push({ id: INTERNET_NODE_ID, label: labels.internet, type: INTERNET_NODE, asset: null, hiddenProviderCount: 0 });
     for (const asset of exposed) {
       links.push({
         id: `${INTERNET_NODE_ID}:${asset.id}`,

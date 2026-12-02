@@ -17,7 +17,7 @@ import {
 const asset = (id: string, categoryId: 'host' | 'web_application' = 'host', criticality: 'high' | 'low' | 'unknown' = 'unknown'): DependencyGraphNode => ({
   id,
   label: id,
-  kind: 'asset',
+  type: 'supporting-asset',
   level: 1,
   hiddenProviderCount: 0,
   asset: {
@@ -37,7 +37,7 @@ const asset = (id: string, categoryId: 'host' | 'web_application' = 'host', crit
   },
 });
 
-const primary: DependencyGraphNode = { id: 'primary', label: 'Billing', kind: 'primary', level: 0, asset: null, hiddenProviderCount: 0 };
+const primary: DependencyGraphNode = { id: 'primary', label: 'Billing', type: 'primary-asset', level: 0, asset: null, hiddenProviderCount: 0 };
 
 const supports = (id: string, roles: DependencyGraphEdge['roles'] = ['processes']): DependencyGraphEdge => ({
   id: `l-${id}`, source: 'primary', target: id, kind: 'depends_on', roles,
@@ -60,8 +60,8 @@ describe('foldSupportingAssets', () => {
 
     const four = hosts(MIN_FOLDED);
     const folded = foldSupportingAssets(modelOf(four.map((id) => asset(id)), four.map((id) => supports(id))), EMPTY_FOLD_STATE, none);
-    expect(folded.nodes.filter((node) => node.kind === 'group').map((node) => [node.id, node.hiddenProviderCount, node.groupTotal])).toEqual([[HOSTS, 4, 4]]);
-    expect(folded.nodes.filter((node) => node.kind === 'asset')).toHaveLength(0);
+    expect(folded.nodes.filter((node) => node.type === 'group').map((node) => [node.id, node.hiddenProviderCount, node.groupTotal])).toEqual([[HOSTS, 4, 4]]);
+    expect(folded.nodes.filter((node) => node.type === 'supporting-asset')).toHaveLength(0);
   });
 
   it('folds one group per type, and counts the types apart', () => {
@@ -72,7 +72,7 @@ describe('foldSupportingAssets', () => {
       EMPTY_FOLD_STATE,
       none,
     );
-    expect(folded.nodes.filter((node) => node.kind === 'group').map((node) => [node.group, node.hiddenProviderCount])).toEqual([
+    expect(folded.nodes.filter((node) => node.type === 'group').map((node) => [node.group, node.hiddenProviderCount])).toEqual([
       [{ by: 'type', categoryId: 'host' }, 5],
       [{ by: 'type', categoryId: 'web_application' }, 4],
     ]);
@@ -94,7 +94,7 @@ describe('foldSupportingAssets', () => {
     const ids = hosts(6);
     const shared = asset('shared');
     const other: DependencyGraphNode = { ...primary, id: 'other', label: 'Other' };
-    const aggregate: DependencyGraphNode = { id: 'aggregate:host-001', label: '', kind: 'aggregate', level: 2, asset: null, hiddenProviderCount: 3 };
+    const aggregate: DependencyGraphNode = { id: 'aggregate:host-001', label: '', type: 'aggregate', level: 2, asset: null, hiddenProviderCount: 3 };
     const model = {
       ...modelOf([...ids.map((id) => asset(id)), shared], [
         ...ids.map((id) => supports(id)),
@@ -108,12 +108,12 @@ describe('foldSupportingAssets', () => {
     const folded = foldSupportingAssets(model, EMPTY_FOLD_STATE, new Set(['host-000']));
 
     expect(folded.nodes.find((node) => node.id === HOSTS)?.groupMemberIds).toEqual(['host-002', 'host-003', 'host-004', 'host-005']);
-    expect(folded.nodes.filter((node) => node.kind === 'asset').map((node) => node.id).sort()).toEqual(['host-000', 'host-001', 'shared']);
+    expect(folded.nodes.filter((node) => node.type === 'supporting-asset').map((node) => node.id).sort()).toEqual(['host-000', 'host-001', 'shared']);
   });
 
   it('carries the link of an internet-facing member to the internet node, once', () => {
     const ids = hosts(4);
-    const internet: DependencyGraphNode = { id: INTERNET_NODE_ID, label: 'Internet', kind: 'internet', level: 2, asset: null, hiddenProviderCount: 0 };
+    const internet: DependencyGraphNode = { id: INTERNET_NODE_ID, label: 'Internet', type: 'internet', level: 2, asset: null, hiddenProviderCount: 0 };
     const model = modelOf([...ids.map((id) => asset(id)), internet], [
       ...ids.map((id) => supports(id)),
       ...ids.map((id): DependencyGraphEdge => ({ id: `net-${id}`, source: id, target: INTERNET_NODE_ID, kind: 'internet_exposure', roles: null })),
@@ -132,7 +132,7 @@ describe('foldSupportingAssets', () => {
     );
 
     const folded = foldSupportingAssets(model, nextPage(EMPTY_FOLD_STATE, HOSTS), none);
-    const drawn = folded.nodes.filter((node) => node.kind === 'asset').map((node) => node.id);
+    const drawn = folded.nodes.filter((node) => node.type === 'supporting-asset').map((node) => node.id);
     const rest = folded.nodes.find((node) => node.id === HOSTS);
 
     expect(drawn).toHaveLength(FOLD_PAGE_SIZE);
@@ -149,12 +149,12 @@ describe('foldSupportingAssets', () => {
     const twice = nextPage(nextPage(EMPTY_FOLD_STATE, HOSTS), HOSTS);
 
     const second = foldSupportingAssets(model, twice, none);
-    expect(second.nodes.filter((node) => node.kind === 'asset')).toHaveLength(50);
+    expect(second.nodes.filter((node) => node.type === 'supporting-asset')).toHaveLength(50);
     expect(second.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(2);
 
     const third = foldSupportingAssets(model, nextPage(twice, HOSTS), none);
-    expect(third.nodes.some((node) => node.kind === 'group')).toBe(false);
-    expect(third.nodes.filter((node) => node.kind === 'asset')).toHaveLength(52);
+    expect(third.nodes.some((node) => node.type === 'group')).toBe(false);
+    expect(third.nodes.filter((node) => node.type === 'supporting-asset')).toHaveLength(52);
   });
 
   it('draws one picked asset alone and counts the group one less', () => {
@@ -163,7 +163,7 @@ describe('foldSupportingAssets', () => {
 
     const folded = foldSupportingAssets(model, pickMembers(EMPTY_FOLD_STATE, ['host-007']), none);
 
-    expect(folded.nodes.filter((node) => node.kind === 'asset').map((node) => node.id)).toEqual(['host-007']);
+    expect(folded.nodes.filter((node) => node.type === 'supporting-asset').map((node) => node.id)).toEqual(['host-007']);
     expect(folded.nodes.find((node) => node.id === HOSTS)?.hiddenProviderCount).toBe(9);
     expect(folded.links.map((link) => [link.source, link.target])).toContainEqual(['primary', 'host-007']);
   });

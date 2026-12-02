@@ -17,6 +17,10 @@ import {
 } from '../dependency-graph-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { REQUIREMENT_INK_PROPERTY } from '../../requirements/components/requirements-graph';
+import { GROUP_NODE } from '../../../components/shared/graph-technical-nodes';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from '../asset-entity-types';
+import { REQUIREMENT_TYPE } from '../../requirements/requirement-entity-type';
+import { RISK_SCENARIO_TYPE } from '../../risk-scenarios/graph/scenario-entity-type';
 
 export const assetDomainLabel = (domain: AssetDomain): string => {
   switch (domain) {
@@ -33,7 +37,7 @@ export const assetDomainLabel = (domain: AssetDomain): string => {
 
 /** An asset a group node folds counts as drawn: the image says what the graph holds, not how it is folded. */
 const supportingAssetCount = (model: DependencyGraphModel): number =>
-  model.nodes.reduce((count, node) => count + (node.kind === 'asset' ? 1 : node.kind === 'group' ? node.hiddenProviderCount : 0), 0);
+  model.nodes.reduce((count, node) => count + (node.type === SUPPORTING_ASSET_TYPE ? 1 : node.type === GROUP_NODE ? node.hiddenProviderCount : 0), 0);
 
 const graphTitle = (model: DependencyGraphModel, grammar: GraphGrammar, currentAssetId: string | undefined): string => {
   const name = model.nodes.find((node) => node.id === currentAssetId)?.label;
@@ -60,7 +64,7 @@ export const dependencyGraphImageCaption = (
   fadedIds?: ReadonlySet<string>,
 ): GraphImageCaption => {
   const model = shownPart(drawn, fadedIds);
-  const primaryCount = model.nodes.filter((node) => node.kind === 'primary').length;
+  const primaryCount = model.nodes.filter((node) => node.type === PRIMARY_ASSET_TYPE).length;
   const assetCount = supportingAssetCount(model);
   const linkCount = drawnEdges(model).length;
   const totals = [
@@ -77,12 +81,12 @@ export const dependencyGraphImageCaption = (
   const domains: Array<GraphImageLegendEntry> = presentDomains(model).map((domain) => ({
     label: assetDomainLabel(domain),
     swatch: { kind: 'disc', color: assetDomainColor(domain) },
-    count: model.nodes.filter((node) => node.kind === 'asset' && node.asset !== null && assetDomain(node.asset.categoryId) === domain).length,
+    count: model.nodes.filter((node) => node.type === SUPPORTING_ASSET_TYPE && node.asset !== null && assetDomain(node.asset.categoryId) === domain).length,
   }));
   const scenarioInk = readCanvasColor(SCENARIO_INK_PROPERTY, '#e51e10');
-  const scenarioCount = model.nodes.filter((node) => node.kind === 'scenario').length;
+  const scenarioCount = model.nodes.filter((node) => node.type === RISK_SCENARIO_TYPE).length;
   const requirementInk = readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5');
-  const requirementCount = model.nodes.filter((node) => node.kind === 'requirement').length;
+  const requirementCount = model.nodes.filter((node) => node.type === REQUIREMENT_TYPE).length;
   const edgeInk = readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8');
   const undeclaredInk = readCanvasColor('--fds-text-default-secondary', '#52514e');
   const countOf = (kind: string): number => model.links.filter((link) => link.kind === kind).length;

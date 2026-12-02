@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyNodeKind } from './dependency-graph-utils';
+import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
 import { canDrawDependencyAt, drawnDependencyEnds, planDrawnDependency, reversedDependency } from './drawn-dependency-utils';
 
-const node = (id: string, kind: DependencyNodeKind): DependencyGraphNode => ({ id, label: id, kind, level: 0, asset: null, hiddenProviderCount: 0 });
+const node = (id: string, type: string): DependencyGraphNode => ({ id, label: id, type, level: 0, asset: null, hiddenProviderCount: 0 });
 
 const edge = (source: string, target: string, kind: DependencyGraphEdge['kind']): DependencyGraphEdge => ({
   id: `${source}-${target}`,
@@ -14,10 +14,10 @@ const edge = (source: string, target: string, kind: DependencyGraphEdge['kind'])
 
 const model = (links: Array<DependencyGraphEdge> = []): DependencyGraphModel => ({
   nodes: [
-    node('billing', 'primary'),
-    node('payroll', 'primary'),
-    node('server', 'asset'),
-    node('database', 'asset'),
+    node('billing', 'primary-asset'),
+    node('payroll', 'primary-asset'),
+    node('server', 'supporting-asset'),
+    node('database', 'supporting-asset'),
     node('internet', 'internet'),
     node('fold', 'aggregate'),
   ],

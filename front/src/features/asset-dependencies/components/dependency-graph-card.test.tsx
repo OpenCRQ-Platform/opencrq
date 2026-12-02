@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DependencyGraphPayload } from '../dependency-graph-utils';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { buildDependencyGraph } from '../dependency-graph-utils';
+import { registerGraphEntities } from '../../graph-entity-registrations';
 import { DependencyGraphCard } from './dependency-graph-card';
 
 vi.mock('./dependency-graph', async () => {
@@ -46,6 +47,7 @@ beforeAll(() => {
   });
   i18n.load('en', {});
   i18n.activate('en');
+  registerGraphEntities();
 });
 
 afterEach(() => {
@@ -98,17 +100,30 @@ describe('DependencyGraphCard', () => {
   it('keeps the actions of the page in the toolbar beside its own', () => {
     renderWithTrpc(<DependencyGraphCard model={MODEL} depth={3} onDepthChange={() => {}} emptyState={null} toolbar={{ actions: [pageAction] }} />);
 
-    expect(screen.getByTestId('toolbar-actions').textContent).toBe('page-action,regroup-all');
+    expect(screen.getByTestId('toolbar-actions').textContent).toBe('page-action,regroup-all,reading');
   });
 
-  it('hands its graph a legend of the domains present, the posture bands, internet exposure and the findings, and no criticality', () => {
+  it('hands its graph a legend of the types drawn and the ring each declares, the colour of a type never changing meaning', () => {
     renderCard();
 
-    for (const label of ['Domains', 'Endpoint', 'OpenCRQ Posture', 'Strong', 'Moderate', 'Weak', 'Internet-facing', 'Findings', 'High']) {
-      expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ['Types', 'Primary asset', 'Host', 'Primary asset: Overall level', 'Supporting asset: Criticality']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(screen.queryByText('Cloud')).toBeNull();
-    expect(screen.queryByText('Criticality')).toBeNull();
+    expect(screen.queryByText('Domains')).toBeNull();
+    expect(screen.queryByText('OpenCRQ Posture')).toBeNull();
+  });
+
+  it('lists in the legend only the badges a drawn node bears', () => {
+    const exposed = buildDependencyGraph([{ id: 'primary', name: 'Customer billing' }], {
+      ...PAYLOAD,
+      assets: [{ ...PAYLOAD.assets[0], exposure: 'internet_facing', highFindingCount: 3 }],
+    }, { unnamedAsset: 'Unnamed', internet: 'Internet' });
+    renderWithTrpc(<DependencyGraphCard model={exposed} depth={3} onDepthChange={() => {}} emptyState={null} />);
+
+    expect(screen.getByText('Badges')).toBeTruthy();
+    expect(screen.getAllByText('Internet-facing').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('High').length).toBeGreaterThan(0);
+    expect(screen.queryByText('OpenCRQ Posture')).toBeNull();
   });
 
   it('draws nothing above the canvas but the graph: its counters live in the toolbar', () => {

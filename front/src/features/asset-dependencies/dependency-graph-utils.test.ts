@@ -94,8 +94,8 @@ describe('buildDependencyGraph', () => {
     expect(levelOf(model.nodes, 'app')).toBe(1);
     expect(levelOf(model.nodes, 'hypervisor')).toBe(2);
     expect(levelOf(model.nodes, 'vcenter')).toBe(3);
-    expect(model.nodes.find((node) => node.id === 'primary')?.kind).toBe('primary');
-    expect(model.nodes.find((node) => node.id === 'app')?.kind).toBe('asset');
+    expect(model.nodes.find((node) => node.id === 'primary')?.type).toBe('primary-asset');
+    expect(model.nodes.find((node) => node.id === 'app')?.type).toBe('supporting-asset');
   });
 
   it('draws every link from the dependent towards the provider it depends on, with its roles', () => {
@@ -202,7 +202,7 @@ describe('buildDependencyGraph', () => {
       truncated: [{ assetId: 'db', hiddenProviderCount: 4, foldedBy: 'depth' }],
     }), LABELS);
 
-    const aggregates = model.nodes.filter((node) => node.kind === 'aggregate');
+    const aggregates = model.nodes.filter((node) => node.type === 'aggregate');
     expect(aggregates).toHaveLength(1);
     expect(aggregates[0].id).toBe(aggregateNodeId('db'));
     expect(aggregates[0].label).toBe('');
@@ -222,7 +222,7 @@ describe('buildDependencyGraph', () => {
     }), LABELS);
 
     expect(model.nodes.find((node) => node.id === 'primary')?.hiddenProviderCount).toBe(69970);
-    expect(model.nodes.find((node) => node.kind === 'aggregate')).toMatchObject({
+    expect(model.nodes.find((node) => node.type === 'aggregate')).toMatchObject({
       id: aggregateNodeId('primary'), hiddenProviderCount: 69970, foldedBy: 'width', level: 1,
     });
     expect(model.links).toContainEqual({
@@ -250,7 +250,7 @@ describe('buildDependencyGraph', () => {
       links: [{ id: 'l1', dependentId: 'primary', providerId: 'app', kind: 'depends_on' }],
     }), LABELS);
 
-    expect(model.nodes.some((node) => node.kind === 'aggregate')).toBe(false);
+    expect(model.nodes.some((node) => node.type === 'aggregate')).toBe(false);
   });
 
   it('labels an asset with no name from the caller-supplied fallback', () => {
@@ -294,8 +294,8 @@ describe('buildDependencyGraph', () => {
       ],
     }), LABELS);
 
-    expect(model.nodes.filter((node) => node.kind === 'internet')).toHaveLength(1);
-    expect(model.nodes.find((node) => node.kind === 'internet')?.label).toBe('Internet');
+    expect(model.nodes.filter((node) => node.type === 'internet')).toHaveLength(1);
+    expect(model.nodes.find((node) => node.type === 'internet')?.label).toBe('Internet');
     const exposure = model.links.filter((link) => link.kind === 'internet_exposure');
     expect(exposure.map((link) => link.source)).toEqual(['front', 'api']);
     expect(exposure.every((link) => link.target === INTERNET_NODE_ID)).toBe(true);
@@ -319,7 +319,7 @@ describe('buildDependencyGraph', () => {
       links: [{ id: 'l1', dependentId: 'primary', providerId: 'app', kind: 'depends_on' }],
     }), LABELS);
 
-    expect(model.nodes.some((node) => node.kind === 'internet')).toBe(false);
+    expect(model.nodes.some((node) => node.type === 'internet')).toBe(false);
     expect(model.links.some((link) => link.kind === 'internet_exposure')).toBe(false);
   });
 
@@ -332,7 +332,7 @@ describe('buildDependencyGraph', () => {
       ],
     }), LABELS);
 
-    expect(model.nodes.filter((node) => node.kind === 'primary').map((node) => [node.id, node.level]))
+    expect(model.nodes.filter((node) => node.type === 'primary-asset').map((node) => [node.id, node.level]))
       .toEqual([['primary', 0], ['second', 0]]);
     expect(levelOf(model.nodes, 'gateway')).toBe(1);
   });
@@ -415,7 +415,7 @@ describe('buildDependencyGraph with the links between primary assets', () => {
 
     expect(['downstream', 'dependent', 'primary', 'provider', 'upstream'].map((id) => levelOf(model.nodes, id))).toEqual([0, 1, 2, 3, 4]);
     expect(levelOf(model.nodes, 'app')).toBe(3);
-    expect(model.nodes.filter((node) => node.kind === 'primary').map((node) => node.label))
+    expect(model.nodes.filter((node) => node.type === 'primary-asset').map((node) => node.label))
       .toEqual(['Customer billing', 'Card payments', 'Merchant onboarding', 'Core ledger', 'Market data']);
   });
 
@@ -437,7 +437,7 @@ describe('buildDependencyGraph with the links between primary assets', () => {
 
     const providerFold = primaryAggregateNodeId('upstream', 'provider');
     const dependentFold = primaryAggregateNodeId('downstream', 'dependent');
-    expect(model.nodes.find((node) => node.id === providerFold)).toMatchObject({ kind: 'aggregate', hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider' });
+    expect(model.nodes.find((node) => node.id === providerFold)).toMatchObject({ type: 'aggregate', hiddenProviderCount: 2, foldedBy: 'depth', primaryFoldSide: 'provider' });
     expect(model.links).toContainEqual({ id: providerFold, source: 'upstream', target: providerFold, kind: 'beyond_depth', roles: null });
     expect(model.links).toContainEqual({ id: dependentFold, source: dependentFold, target: 'downstream', kind: 'beyond_depth', roles: null });
     expect(levelOf(model.nodes, dependentFold)).toBe(0);
@@ -1050,7 +1050,7 @@ describe('strengthCountsOf', () => {
 
 describe('mostCriticalMembers', () => {
   const member = (id: string, criticality: DependencyGraphPayloadAsset['criticality']): DependencyGraphNode => ({
-    id, label: id, kind: 'asset', level: 1, asset: asset(id, { criticality }), hiddenProviderCount: 0,
+    id, label: id, type: 'supporting-asset', level: 1, asset: asset(id, { criticality }), hiddenProviderCount: 0,
   });
 
   it('names the most critical members first, then by name, and counts the rest', () => {

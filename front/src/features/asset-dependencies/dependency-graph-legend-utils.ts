@@ -1,10 +1,14 @@
 import type { AssetCategory, AssetRelationKind, PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
+import type { GraphLook } from '../../components/shared/graph-entity-types';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
 import { legendTouchedIds, legendTypeCount } from '../../components/shared/column-graph-legend-gesture-utils';
+import { graphEntityType, resolveEntity } from '../../components/shared/graph-entity-types';
+import { GROUP_NODE, INTERNET_NODE, isTechnicalNode } from '../../components/shared/graph-technical-nodes';
 import { drawnEdges, isStoredLinkKind } from './dependency-graph-utils';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
 
-/** What the legend counts, fades, groups and hides a node by: its class, and a supporting asset's category. */
-export type NodeTypeKey = 'primary' | 'internet' | 'scenario' | 'requirement' | `category:${AssetCategory}`;
+/** What the legend counts, fades, groups and hides a node by: its entity type's finer type where it has one, else its type. */
+export type NodeTypeKey = string;
 
 const TYPE_GROUP_PREFIX = 'type-group:';
 
@@ -15,34 +19,24 @@ export const categoryTypeKey = (categoryId: AssetCategory): NodeTypeKey => `cate
 export const typeGroupId = (key: NodeTypeKey): string => `${TYPE_GROUP_PREFIX}${key}`;
 
 /** The internet node stands alone, so there is nothing to fold into one node. */
-export const isGroupableType = (key: NodeTypeKey): boolean => key !== 'internet';
+export const isGroupableType = (key: NodeTypeKey): boolean => key !== INTERNET_NODE;
 
 export const isTypeGroupId = (id: string): boolean => id.startsWith(TYPE_GROUP_PREFIX);
 
+const entityKey = (type: string, data: unknown): NodeTypeKey => {
+  const resolved = resolveEntity({ type, data });
+  return resolved?.subtype?.key ?? type;
+};
+
 /** `null` for a node standing for assets the walk did not draw, which no type describes. */
 export const nodeTypeKey = (node: DependencyGraphNode): NodeTypeKey | null => {
-  if (node.kind === 'primary') {
-    return 'primary';
+  if (node.type === INTERNET_NODE) {
+    return INTERNET_NODE;
   }
-  if (node.kind === 'internet') {
-    return 'internet';
+  if (node.type === GROUP_NODE) {
+    return node.memberType === undefined ? null : entityKey(node.memberType, node.data);
   }
-  if (node.kind === 'scenario') {
-    return 'scenario';
-  }
-  if (node.kind === 'requirement') {
-    return 'requirement';
-  }
-  if (node.kind === 'asset' && node.asset !== null) {
-    return categoryTypeKey(node.asset.categoryId);
-  }
-  if (node.kind === 'group' && node.group?.by === 'type') {
-    return categoryTypeKey(node.group.categoryId);
-  }
-  if (node.kind === 'group' && node.group?.by === 'primary') {
-    return 'primary';
-  }
-  return null;
+  return isTechnicalNode(node.type) ? null : entityKey(node.type, node.data);
 };
 
 const typeKeysOf = (node: DependencyGraphNode): Array<NodeTypeKey> => {
@@ -50,18 +44,25 @@ const typeKeysOf = (node: DependencyGraphNode): Array<NodeTypeKey> => {
   return key === null ? [] : [key];
 };
 
-const weightOf = (node: DependencyGraphNode): number => (node.kind === 'group' ? node.hiddenProviderCount : 1);
+const weightOf = (node: DependencyGraphNode): number => (node.type === GROUP_NODE ? node.hiddenProviderCount : 1);
 
 export interface LegendType {
   key: NodeTypeKey,
   /** The assets of the type, those a group node stands for included, the centres left out. */
   count: number,
-  /** A node of the type, which the legend draws its badge from. */
+  /** A node of the type, which the legend draws its swatch from. */
   sample: DependencyGraphNode,
-  /** The category of a supporting asset type, which names it. */
-  categoryId: AssetCategory | null,
+  /** The look and name its registration gives it, `null` for the internet node, which the engine draws. */
+  look: GraphLook | null,
+  label: string,
   groupable: boolean,
 }
+
+const describeType = (node: DependencyGraphNode): { look: GraphLook | null, label: string } => {
+  const type = node.type === GROUP_NODE ? node.memberType : node.type;
+  const resolved = type === undefined || isTechnicalNode(type) ? null : resolveEntity({ type, data: node.data });
+  return resolved === null ? { look: null, label: '' } : { look: resolved.look, label: resolved.subtype?.label ?? resolved.type.label() };
+};
 
 /** Most numerous first, ties in the order the model draws them. A type whose nodes are all centres stays, counted as none. */
 export const legendTypes = (model: DependencyGraphModel, centreIds: ReadonlySet<string> = NO_CENTRES): Array<LegendType> => {
@@ -72,13 +73,13 @@ export const legendTypes = (model: DependencyGraphModel, centreIds: ReadonlySet<
       continue;
     }
     const known = samples.get(key);
-    samples.set(key, known === undefined || known.kind === 'group' ? node : known);
+    samples.set(key, known === undefined || known.type === GROUP_NODE ? node : known);
   }
   return [...samples].map(([key, sample]) => ({
     key,
     count: legendTypeCount(model.nodes, typeKeysOf, key, centreIds, weightOf),
     sample,
-    categoryId: sample.asset?.categoryId ?? (sample.group?.by === 'type' ? sample.group.categoryId : null),
+    ...describeType(sample),
     groupable: isGroupableType(key),
   })).sort((first, second) => second.count - first.count);
 };
@@ -184,7 +185,7 @@ export const groupTypes = (model: DependencyGraphModel, types: ReadonlySet<NodeT
   if (types.size === 0) {
     return model;
   }
-  const touched = legendTouchedIds(model.nodes.filter((node) => node.kind === 'asset' || node.kind === 'primary'), typeKeysOf, types, centreIds);
+  const touched = legendTouchedIds(model.nodes.filter((node) => node.type === SUPPORTING_ASSET_TYPE || node.type === PRIMARY_ASSET_TYPE), typeKeysOf, types, centreIds);
   const members = new Map<NodeTypeKey, Array<DependencyGraphNode>>();
   for (const node of model.nodes) {
     const key = nodeTypeKey(node);
@@ -207,7 +208,9 @@ export const groupTypes = (model: DependencyGraphModel, types: ReadonlySet<NodeT
     const group: DependencyGraphNode = {
       id: typeGroupId(key),
       label: '',
-      kind: 'group',
+      type: GROUP_NODE,
+      memberType: nodes[0]?.type,
+      data: nodes[0]?.data,
       level,
       asset: null,
       hiddenProviderCount: nodes.length,
@@ -250,21 +253,17 @@ export const groupTypes = (model: DependencyGraphModel, types: ReadonlySet<NodeT
   return { ...model, nodes: [...model.nodes.filter((node) => !groupOf.has(node.id)), ...groups], links };
 };
 
-/** Counted over the whole scope, not the graph: a primary asset's own graph draws no other's supports. */
-const isShared = (node: DependencyGraphNode): boolean => node.kind === 'asset' && (node.asset?.supportedPrimaryAssetCount ?? 0) >= 2;
-
-export const sharedAssetCount = (model: DependencyGraphModel): number => model.nodes.filter(isShared).length;
-
 /**
- * Keeps the supporting assets that serve two primary assets or more, with the primary assets drawn
- * and the links between them: the assets a scope shares at a glance.
+ * The nodes bearing a value of a facet the reader unchecked, written `type|facet|value`, the centres
+ * kept apart, and the drawn edges touching them, in the ids the column graph's `fadedIds` takes.
  */
-export const keepSharedAssets = (model: DependencyGraphModel): DependencyGraphModel => {
-  const kept = new Set(model.nodes.filter((node) => isShared(node) || node.kind === 'primary').map((node) => node.id));
-  return {
-    ...model,
-    nodes: model.nodes.filter((node) => kept.has(node.id)),
-    links: model.links.filter((link) => kept.has(link.source) && kept.has(link.target)),
-    hiddenAssetCount: 0,
-  };
+export const fadedFacetIds = (model: DependencyGraphModel, fadedFacets: ReadonlySet<string>, centreIds: ReadonlySet<string> = NO_CENTRES): Set<string> => {
+  if (fadedFacets.size === 0) {
+    return new Set();
+  }
+  const isFaded = (node: DependencyGraphNode): boolean => !centreIds.has(node.id) && !isTechnicalNode(node.type)
+    && (graphEntityType(node.type)?.facets ?? []).some((facet) => fadedFacets.has(`${node.type}|${facet.id}|${facet.valueOf(node.data)}`));
+  const nodes = new Set(model.nodes.filter(isFaded).map((node) => node.id));
+  const edges = drawnEdges(model).filter((edge) => nodes.has(edge.source) || nodes.has(edge.target)).map((edge) => edge.id);
+  return new Set([...nodes, ...edges]);
 };
