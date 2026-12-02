@@ -1,0 +1,97 @@
+import { Trans } from '@lingui/react/macro';
+import { Bug, Eye, Shield } from 'lucide-react';
+import type { CSSProperties, FunctionComponent } from 'react';
+import type { TechniqueVerdict, TileVerdict } from './technique-verdict-utils';
+import { cn } from '../../../utils';
+import { feedbackFigureColor, feedbackFillColor } from '../../finding-score';
+import { notAssessedLegendLabel, tileSubtitle, verdictFamily, verdictLabel } from './technique-verdict-labels';
+import { TILE_VERDICTS, VERDICT_ORDER } from './technique-verdict-utils';
+
+const LEGEND_ICON_SIZE = 13;
+
+/* eslint-disable lingui/no-unlocalized-strings -- CSS values, not copy */
+const swatchStyle = (verdict: TechniqueVerdict): CSSProperties => {
+  const family = verdictFamily(verdict);
+  if (family === null) {
+    return {};
+  }
+  const color = feedbackFillColor(family);
+  return {
+    background: `color-mix(in srgb, ${color} 22%, transparent)`,
+    borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
+    boxShadow: `inset 3px 0 0 0 ${color}`,
+  };
+};
+/* eslint-enable lingui/no-unlocalized-strings */
+
+const Swatch: FunctionComponent<{ verdict: TechniqueVerdict, className?: string }> = ({ verdict, className }) => (
+  <span
+    aria-hidden="true"
+    className={cn('block size-3 shrink-0 rounded-[3px] border border-[var(--fds-border-elevation-subtle)]', verdict === 'out_of_category' && 'border-dashed', className)}
+    style={swatchStyle(verdict)}
+  />
+);
+
+interface TechniqueVerdictTilesProps {
+  counts: Record<TechniqueVerdict, number>,
+  active: TileVerdict | null,
+  onToggle: (verdict: TileVerdict) => void,
+}
+
+export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps> = ({ counts, active, onToggle }) => (
+  <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-3">
+    {TILE_VERDICTS.map((verdict) => {
+      const family = verdictFamily(verdict);
+      const isActive = active === verdict;
+      return (
+        <button
+          key={verdict}
+          type="button"
+          aria-pressed={isActive}
+          onClick={() => onToggle(verdict)}
+          className={cn(
+            'flex min-w-0 flex-col items-start gap-1.5 rounded-md border px-4 py-3 text-left',
+            isActive ? 'bg-[var(--fds-bg-elevation-default-layer-2)]' : 'border-[var(--fds-border-elevation-subtle)] hover:bg-[var(--fds-bg-elevation-default-layer-1)]',
+          )}
+          style={isActive && family !== null ? { borderColor: feedbackFillColor(family) } : undefined}
+        >
+          <span className="flex items-center gap-2 font-content-caption text-content-caption font-semibold text-default-secondary">
+            <Swatch verdict={verdict} />
+            {verdictLabel(verdict)}
+          </span>
+          <span
+            className="font-title-2xl text-title-2xl tabular-nums"
+            style={family === null ? undefined : { color: feedbackFigureColor(family) }}
+          >
+            {counts[verdict]}
+          </span>
+          <span className="font-content-caption text-content-caption text-default-secondary">{tileSubtitle(verdict)}</span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }> = ({ categoryLabel }) => (
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 txt-sub-content text-muted-foreground">
+    {VERDICT_ORDER.map((verdict) => (
+      <span key={verdict} className="flex items-center gap-1.5">
+        <Swatch verdict={verdict} />
+        {verdict === 'not_assessed' ? notAssessedLegendLabel(categoryLabel) : verdictLabel(verdict)}
+      </span>
+    ))}
+    <span aria-hidden="true" className="h-4 w-px bg-[var(--fds-border-elevation-subtle)]" />
+    <span className="flex items-center gap-1.5">
+      <Bug aria-hidden size={LEGEND_ICON_SIZE} />
+      <Trans>Vulnerability</Trans>
+    </span>
+    <span className="flex items-center gap-1.5">
+      <Shield aria-hidden size={LEGEND_ICON_SIZE} />
+      <Trans>Prevention</Trans>
+    </span>
+    <span className="flex items-center gap-1.5">
+      <Eye aria-hidden size={LEGEND_ICON_SIZE} />
+      <Trans>Detection</Trans>
+    </span>
+  </div>
+);

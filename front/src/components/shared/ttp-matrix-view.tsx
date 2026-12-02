@@ -98,6 +98,18 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
     return null;
   }
 
+  const columns = matrixData.map(({ tactic, techniques }) => ({
+    tactic,
+    techniques: filterHighlightedOnly
+      ? techniques.filter((tech) => highlightMap.has(tech.id) || tech.subTechniques.some((sub) => highlightMap.has(sub.id)))
+      : techniques,
+  }));
+  const shownColumns = filterHighlightedOnly ? columns.filter(({ techniques }) => techniques.length > 0) : columns;
+
+  if (shownColumns.length === 0) {
+    return <p className="p-2 text-center txt-sub-content text-muted-foreground">{t`No highlighted techniques`}</p>;
+  }
+
   return (
     <TooltipHintProvider>
       {/* A static scroller does not clip its absolutely positioned descendants (the cells' sr-only
@@ -110,48 +122,37 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div className="flex gap-1" style={{ minWidth: `${matrixData.length * 180}px` }}>
-          {matrixData.map(({ tactic, techniques }) => {
-            const filteredTechniques = filterHighlightedOnly
-              ? techniques.filter((tech) => highlightMap.has(tech.id) || tech.subTechniques.some((sub) => highlightMap.has(sub.id)))
-              : techniques;
-
-            return (
-              <div key={tactic.id} className="flex w-44 flex-shrink-0 flex-col">
-                <div className="px-2 py-2 text-center txt-sub-content font-semibold">
-                  <Link
-                    from="/$tenantId/{-$organizationId}"
-                    to="settings/taxonomies/mitre-attack/tactics/$tacticExternalId"
-                    params={{ tacticExternalId: tactic.externalId }}
-                    className="hover:text-primary hover:underline"
-                  >
-                    {tactic.name}
-                  </Link>
-                  <span className="ml-1 txt-mini text-muted-foreground">({filteredTechniques.length})</span>
-                </div>
-                <div className="flex-1">
-                  {filterHighlightedOnly && filteredTechniques.length === 0 && (
-                    <p className="p-2 text-center txt-sub-content text-muted-foreground">
-                      {filterHighlightedOnly ? t`No highlighted techniques` : t`No techniques`}
-                    </p>
-                  )}
-                  {filteredTechniques.map((tech) => (
-                    <TtpMatrixCell
-                      key={tech.id}
-                      id={tech.id}
-                      externalId={tech.externalId}
-                      name={tech.name}
-                      subTechniques={tech.subTechniques}
-                      highlightMap={highlightMap}
-                      defaultColor={defaultColor}
-                      expandHighlightedSubTechniques={expandHighlightedSubTechniques}
-                      highlightedSubTechniquesOnly={filterHighlightedOnly}
-                    />
-                  ))}
-                </div>
+        <div className="flex gap-1" style={{ minWidth: `${shownColumns.length * 180}px` }}>
+          {shownColumns.map(({ tactic, techniques }) => (
+            <div key={tactic.id} className="flex w-44 flex-shrink-0 flex-col">
+              <div className="px-2 py-2 text-center txt-sub-content font-semibold">
+                <Link
+                  from="/$tenantId/{-$organizationId}"
+                  to="settings/taxonomies/mitre-attack/tactics/$tacticExternalId"
+                  params={{ tacticExternalId: tactic.externalId }}
+                  className="hover:text-primary hover:underline"
+                >
+                  {tactic.name}
+                </Link>
+                <span className="ml-1 txt-mini text-muted-foreground">({techniques.length})</span>
               </div>
-            );
-          })}
+              <div className="flex-1">
+                {techniques.map((tech) => (
+                  <TtpMatrixCell
+                    key={tech.id}
+                    id={tech.id}
+                    externalId={tech.externalId}
+                    name={tech.name}
+                    subTechniques={tech.subTechniques}
+                    highlightMap={highlightMap}
+                    defaultColor={defaultColor}
+                    expandHighlightedSubTechniques={expandHighlightedSubTechniques}
+                    highlightedSubTechniquesOnly={filterHighlightedOnly}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </TooltipHintProvider>

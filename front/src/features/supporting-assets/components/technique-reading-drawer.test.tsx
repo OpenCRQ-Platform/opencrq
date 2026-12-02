@@ -4,9 +4,10 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type * as Router from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { DrawerTechnique } from './technique-reading-drawer';
 import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scores-utils';
 import { NEVER, renderWithTrpc } from '../../../providers/trpc-test-harness';
-import { TechniqueScoreDialog } from './technique-score-dialog';
+import { TechniqueReadingDrawer } from './technique-reading-drawer';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<typeof Router>(),
@@ -73,17 +74,44 @@ const TESTED = {
   detection: NEVER_TESTED,
 };
 
+const technique = (overrides: Partial<DrawerTechnique> = {}): DrawerTechnique => ({
+  id: 't1190',
+  externalId: 'T1190',
+  name: 'Exploit Public-Facing Application',
+  tactics: ['Initial Access'],
+  inCategory: true,
+  verdict: 'exposed',
+  scores: CELL,
+  tests: { prevention: { held: 23, total: 100 }, detection: null },
+  ...overrides,
+});
+
+const drawerOf = (subject: DrawerTechnique) => (
+  <TechniqueReadingDrawer
+    technique={subject}
+    open
+    assetName="Portal"
+    categoryLabel="Host"
+    supportingAssetId="00000000-0000-0000-0000-0000000000a1"
+    findingsById={new Map([READER, BYSTANDER].map((finding) => [finding.evidenceId, finding]))}
+    onClose={() => {}}
+  />
+);
+
 const DETAIL_PATH = 'findingScore.getAssetTechniqueTestDetail';
 
-/** Opens the dialog and returns it once the OpenAEV results read has settled. */
-const openDialog = async (
+/** Opens the drawer and returns it once the OpenAEV results read has settled. */
+const openDrawer = async (
   cell: TechniqueScoreCell | null = CELL,
   findings: Array<TechniqueScoreFinding> = [READER, BYSTANDER],
   detail: object = { prevention: NEVER_TESTED, detection: NEVER_TESTED },
 ): Promise<HTMLElement> => {
   const { queryClient } = renderWithTrpc(
-    <TechniqueScoreDialog
-      technique={{ id: 't1190', externalId: 'T1190', name: 'Exploit Public-Facing Application', scores: cell }}
+    <TechniqueReadingDrawer
+      technique={technique({ scores: cell })}
+      open
+      assetName="Portal"
+      categoryLabel="Host"
       supportingAssetId="00000000-0000-0000-0000-0000000000a1"
       findingsById={new Map(findings.map((finding) => [finding.evidenceId, finding]))}
       onClose={() => {}}
@@ -94,9 +122,9 @@ const openDialog = async (
   return screen.getByRole('dialog');
 };
 
-describe('the dialog of a scored cell', () => {
+describe('the drawer of a scored cell', () => {
   it('gives the technique its one gauge and the finding holding it, and no other', async () => {
-    const dialog = await openDialog();
+    const dialog = await openDrawer();
     expect(within(dialog).getByLabelText('Score: 59 out of 100, Medium band')).toBeTruthy();
     expect(dialog.textContent).toContain('CVE-2021-41773');
     expect(dialog.textContent).toContain('Read from the CVSS vector');
@@ -104,49 +132,44 @@ describe('the dialog of a scored cell', () => {
   });
 
   it('shows the three terms the score multiplies', async () => {
-    const dialog = await openDialog();
+    const dialog = await openDrawer();
     expect(within(dialog).getByLabelText('Vector access: 100 out of 100, Critical band')).toBeTruthy();
     expect(within(dialog).getByLabelText('Threat: 96 out of 100, Critical band')).toBeTruthy();
     expect(within(dialog).getByLabelText('Impact: 61 out of 100, Medium band')).toBeTruthy();
   });
 
   it('states what the opening rests on, the threat damped by complexity included', async () => {
-    expect((await openDialog()).textContent).toContain('AV:N · PR:N · UI:N · EPSS 0.940 · CISA KEV');
+    expect((await openDrawer()).textContent).toContain('AV:N · PR:N · UI:N · EPSS 0.940 · CISA KEV');
     cleanup();
     const damped: TechniqueScoreFinding = { ...READER, cvssVector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H', epss: 0.152, knownExploited: false };
-    expect((await openDialog(CELL, [damped])).textContent).toContain('EPSS 0.152 · high attack complexity');
+    expect((await openDrawer(CELL, [damped])).textContent).toContain('EPSS 0.152 · high attack complexity');
   });
 
   it('names 4.0 attack requirements present as such, never as a high complexity', async () => {
     const requirements: TechniqueScoreFinding = { ...READER, cvssVector: 'CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N' };
-    const text = (await openDialog(CELL, [requirements])).textContent;
+    const text = (await openDrawer(CELL, [requirements])).textContent;
     expect(text).toContain('attack requirements present');
     expect(text).not.toContain('high attack complexity');
   });
 
   it('still links the holding finding when the read could not describe it', async () => {
-    const dialog = await openDialog(CELL, []);
+    const dialog = await openDrawer(CELL, []);
     expect(within(dialog).getByText('reader')).toBeTruthy();
   });
 });
 
-describe('the dialog of a cell no finding opens', () => {
+describe('the drawer of a cell no finding opens', () => {
   it('draws an empty gauge and says there is no finding', async () => {
-    const dialog = await openDialog(null, [], TESTED);
+    const dialog = await openDrawer(null, [], TESTED);
     expect(within(dialog).getByLabelText('Score: no finding')).toBeTruthy();
-    expect(within(dialog).getByText('No finding')).toBeTruthy();
+    expect(within(dialog).getAllByText('No finding').length).toBeGreaterThan(0);
   });
 });
 
-describe('the dialog of a susceptibility cell', () => {
+describe('the drawer of a susceptibility cell', () => {
   const openSusceptibility = async (cell: TechniqueScoreCell = SUSCEPTIBILITY_CELL): Promise<HTMLElement> => {
     const { queryClient } = renderWithTrpc(
-      <TechniqueScoreDialog
-        technique={{ id: 't1566', externalId: 'T1566', name: 'Phishing', scores: cell }}
-        supportingAssetId="00000000-0000-0000-0000-0000000000a1"
-        findingsById={new Map([[READER.evidenceId, READER]])}
-        onClose={() => {}}
-      />,
+      drawerOf(technique({ id: 't1566', externalId: 'T1566', name: 'Phishing', verdict: 'open_untested', scores: cell, tests: { prevention: null, detection: null } })),
       { answers: { [DETAIL_PATH]: { prevention: NEVER_TESTED, detection: NEVER_TESTED } } },
     );
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
@@ -186,13 +209,13 @@ describe('the dialog of a susceptibility cell', () => {
 
 describe('the prevention and detection sections', () => {
   it('reads the ratio on this asset beside the fleet ratio', async () => {
-    const dialog = await openDialog(CELL, [READER], TESTED);
+    const dialog = await openDrawer(CELL, [READER], TESTED);
     expect(within(dialog).getByLabelText('Prevention: prevented 23/100 on this asset')).toBeTruthy();
     expect(dialog.textContent).toContain('Fleet: prevented 412/1380');
   });
 
   it('lists one row per platform family, whose ratios add up to the section', async () => {
-    const dialog = await openDialog(CELL, [READER], TESTED);
+    const dialog = await openDrawer(CELL, [READER], TESTED);
     const rows = within(dialog).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['NDR', 'EDR', 'XDR']);
     const ratios = rows.map((row) => within(row).getAllByRole('cell')[2].textContent.split('/').map(Number));
@@ -203,22 +226,55 @@ describe('the prevention and detection sections', () => {
 
   it('says the results are loading rather than never tested while the read is pending', () => {
     renderWithTrpc(
-      <TechniqueScoreDialog
-        technique={{ id: 't1190', externalId: 'T1190', name: 'Exploit Public-Facing Application', scores: null }}
-        supportingAssetId="00000000-0000-0000-0000-0000000000a1"
-        findingsById={new Map()}
-        onClose={() => {}}
-      />,
+      drawerOf(technique({ scores: null })),
       { answers: { [DETAIL_PATH]: NEVER } },
     );
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('Loading the OpenAEV results')).toBeTruthy();
-    expect(within(dialog).queryByText('Never tested here')).toBeNull();
+    expect(within(dialog).getAllByText('Never tested here')).toHaveLength(1);
   });
 
   it('says a type was never tested here rather than draw a zero', async () => {
-    const dialog = await openDialog(CELL, [READER], TESTED);
+    const dialog = await openDrawer(CELL, [READER], TESTED);
     expect(within(dialog).getByLabelText('Detection: never tested here')).toBeTruthy();
-    expect(within(dialog).getByText('Never tested here')).toBeTruthy();
+    expect(within(dialog).getAllByText('Never tested here').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the four readings', () => {
+  const openOn = async (subject: DrawerTechnique, detail: object = TESTED): Promise<HTMLElement> => {
+    const { queryClient } = renderWithTrpc(drawerOf(subject), { answers: { [DETAIL_PATH]: detail } });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    return screen.getByRole('dialog');
+  };
+
+  it('heads the drawer with the verdict, the tactic and the asset', async () => {
+    const drawer = await openOn(technique());
+    expect(drawer.textContent).toContain('Exposed');
+    expect(drawer.textContent).toContain('Initial Access');
+    expect(drawer.textContent).toContain('Portal');
+  });
+
+  it('lays a strip of pertinence, vulnerability, prevention and detection', async () => {
+    const text = (await openOn(technique())).textContent;
+    expect(text).toContain('Host category');
+    expect(text).toContain('CVE-2021-41773');
+    expect(text).toContain('Partially prevented 23/100');
+  });
+
+  it('names each platform status in the test card', async () => {
+    const drawer = await openOn(technique());
+    const rows = within(drawer).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual(['Partially prevented', 'Partially prevented', 'Not prevented']);
+  });
+
+  it('says an out-of-category technique does not count in the asset reading', async () => {
+    const drawer = await openOn(technique({ inCategory: false, verdict: 'out_of_category', scores: null }));
+    expect(drawer.textContent).toContain('The Host category does not carry this technique: its OpenAEV results do not count in this asset\'s reading.');
+    expect(within(drawer).queryByLabelText('Score: no finding')).toBeNull();
+  });
+
+  it('says nothing of the category on a technique it carries', async () => {
+    expect((await openOn(technique())).textContent).not.toContain('does not carry this technique');
   });
 });

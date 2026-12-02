@@ -409,6 +409,9 @@ msgstr "{categoryLabel} > {label} : {assetCount, plural, one {# actif} other {# 
 msgid "{categoryLabel} asset"
 msgstr "Actif {categoryLabel}"
 
+msgid "{categoryLabel} category"
+msgstr "Catégorie {categoryLabel}"
+
 msgid "{centreLines, plural, one {# line} other {# lines}}"
 msgstr "{centreLines, plural, one {# ligne} other {# lignes}}"
 
@@ -826,12 +829,6 @@ msgstr "{held, plural, one {# technique sur {tested} testées a tenu} other {# t
 
 msgid "{held} detection results out of {total} detected the attack"
 msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
-
-msgid "{held} of {total} detection results were detected here, each read at its latest OpenAEV verdict."
-msgstr "{held} résultats de détection sur {total} ont été détectés ici, chacun lu à son dernier verdict OpenAEV."
-
-msgid "{held} of {total} prevention results were prevented here, each read at its latest OpenAEV verdict."
-msgstr "{held} résultats de prévention sur {total} ont été bloqués ici, chacun lu à son dernier verdict OpenAEV."
 
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
@@ -1382,9 +1379,6 @@ msgstr "{technique} sur les actifs de type {family} n'est plus contestée par au
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} sur les actifs de type {family} est désormais contestée par un contrôle du parc"
 
-msgid "{tested, plural, one {# technique tested out of {shown}} other {# techniques tested out of {shown}}}"
-msgstr "{tested, plural, one {# technique testée sur {shown}} other {# techniques testées sur {shown}}}"
-
 msgid "{tests, plural, one {{heldTests}/# test detected} other {{heldTests}/# tests detected}}"
 msgstr "{tests, plural, one {{heldTests}/# test détecté} other {{heldTests}/# tests détectés}}"
 
@@ -1818,15 +1812,6 @@ msgstr "Une CVE ciblée par plusieurs menaces compte une seule fois, parmi les a
 msgid "A CVE several threats target counts once. A threat is active as on the Threats page, from how recently it was observed or reported."
 msgstr "Une CVE ciblée par plusieurs menaces compte une seule fois. Une menace est active comme sur la page Menaces, selon la date de sa dernière observation ou de son dernier signalement."
 
-msgid "A dash is no data, never a safe technique: no vulnerability finding opens it here. Controls are not counted."
-msgstr "Un tiret est une absence de donnée, jamais une technique sûre : aucun finding de vulnérabilité ne l'ouvre ici. Les contrôles ne sont pas comptés."
-
-msgid "A dash means no detection result on this asset, never a failed one."
-msgstr "Un tiret signifie aucun résultat de détection sur cet actif, jamais un résultat en échec."
-
-msgid "A dash means no prevention result on this asset, never a failed one."
-msgstr "Un tiret signifie aucun résultat de prévention sur cet actif, jamais un résultat en échec."
-
 msgid "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it and now maps none, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
 msgstr "Un tiret signifie que le scénario ne porte aucun chiffre courant, non que son exposition est nulle : soit il n'a jamais été simulé, soit son périmètre de risque est mesuré sur les actifs qui y sont mappés et n'en contient plus aucun, ce qui périme les chiffres au dossier. Dans les deux cas il est non mesuré, et il ne contribue à aucun total de cette page."
 
@@ -1982,6 +1967,9 @@ msgstr "Un tag « {targetName} » existe déjà. Fusionner « {name} » dans « 
 
 msgid "A tag shows up here as soon as an asset is tagged by hand or a connector reports one."
 msgstr "Un tag apparaît ici dès qu'un actif est tagué à la main ou qu'un connecteur en signale un."
+
+msgid "A technique out of category stays visible but never counts in the tiles. A faint icon is no data, never a safe technique."
+msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans les tuiles. Une icône pâle est une absence de donnée, jamais une technique sûre."
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "Une technique dit ce que la faille permet, jamais que quelqu'un l'a fait ici."
@@ -3483,6 +3471,9 @@ msgstr "Les données de porteur et de paiement qu'un attaquant peut utiliser pou
 msgid "Cards view"
 msgstr "Vue cartes"
 
+msgid "carried by the category, no finding and no test here"
+msgstr "portées par la catégorie, sans finding ni test ici"
+
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Insensible à la casse. Un motif avec jokers doit correspondre au nom entier."
 
@@ -4838,17 +4829,11 @@ msgstr "Type de détection"
 msgid "Detection, what is seen"
 msgstr "Détection, ce qui est vu"
 
-msgid "Detection: {score} out of 100, {word}"
-msgstr "Détection : {score} sur 100, {word}"
-
 msgid "Detection: detected {held}/{total} on this asset"
 msgstr "Détection : détecté {held}/{total} sur cet actif"
 
 msgid "Detection: never tested here"
 msgstr "Détection : jamais testé ici"
-
-msgid "Detection: no result on this asset"
-msgstr "Détection : aucun résultat sur cet actif"
 
 msgid "Detective"
 msgstr "Détectif"
@@ -5556,6 +5541,10 @@ msgstr "Exploitée par"
 msgid "Export failed"
 msgstr "Échec de l'export"
 
+msgctxt "technique verdict"
+msgid "Exposed"
+msgstr "Exposée"
+
 msgid "Exposed assets"
 msgstr "Actifs exposés"
 
@@ -5953,6 +5942,9 @@ msgstr "Trouvé"
 msgid "Four columns, each a split of the same total, so the ribbon widths add up at every stage. Select any node to open it. Beside each value sits one extra figure: an actor's V is the vulnerability conditional on that actor, an outcome shows how many scenarios feed it, and a technique shows the open technique findings recorded against it. The bar on a technique is its resistance: the share of attempts the current control set is expected to stop."
 msgstr "Quatre colonnes, chacune une répartition du même total : la largeur des rubans s'additionne donc à chaque étape. Sélectionnez un nœud pour l'ouvrir. À côté de chaque valeur figure un chiffre supplémentaire : le V d'un acteur est la vulnérabilité conditionnelle à cet acteur, une issue d'attaque indique combien de scénarios l'alimentent, et une technique affiche les findings de technique ouverts enregistrés contre elle. La barre d'une technique est sa résistance : la part des tentatives que l'ensemble de contrôles actuel devrait arrêter."
 
+msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Quatre lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
+
 msgid "Framework"
 msgstr "Référentiel"
 
@@ -6217,6 +6209,10 @@ msgstr "Opérationnel"
 msgid "Held"
 msgstr "Conservés"
 
+msgctxt "technique verdict"
+msgid "Held"
+msgstr "Tenue"
+
 msgid "Held on every asset"
 msgstr "A tenu sur tous les actifs"
 
@@ -6301,9 +6297,6 @@ msgstr "La distance de chaque scénario à la tolérance au risque qui s'y appli
 
 msgid "How is the control implemented?"
 msgstr "Comment le contrôle est-il mis en œuvre ?"
-
-msgid "How likely an attacker playing the technique on this asset is to compromise it, out of 100, controls aside."
-msgstr "La chance, sur 100, qu'un attaquant qui joue la technique sur cet actif le compromette, contrôles non comptés."
 
 msgid "How many assets of each kind does this risk scope hold?"
 msgstr "Combien d'actifs de chaque type ce périmètre de risque compte-t-il ?"
@@ -6587,9 +6580,6 @@ msgstr "Modèle ou stack d’infrastructure as code"
 
 msgid "Ingestion rate"
 msgstr "Débit d'ingestion"
-
-msgid "Inherent"
-msgstr "Inhérent"
 
 msgid "inherited"
 msgstr "héritée"
@@ -8588,9 +8578,6 @@ msgstr "les techniques d'un mode opératoire"
 msgid "No technique resolved for this CVE"
 msgstr "Aucune technique résolue pour cette CVE"
 
-msgid "No techniques"
-msgstr "Aucune technique"
-
 msgid "No techniques found"
 msgstr "Aucune technique trouvée"
 
@@ -8736,6 +8723,13 @@ msgstr "Non applicable"
 msgid "Not assessed"
 msgstr "Non évalué"
 
+msgctxt "technique verdict"
+msgid "Not assessed"
+msgstr "Non évaluée"
+
+msgid "Not assessed ({categoryLabel} category)"
+msgstr "Non évaluée (catégorie {categoryLabel})"
+
 msgid "Not computed"
 msgstr "Non calculé"
 
@@ -8789,6 +8783,9 @@ msgstr "Non déployé sur ce périmètre"
 msgid "Not detected"
 msgstr "Non détecté"
 
+msgid "Not detected {held}/{total}"
+msgstr "Non détecté {held}/{total}"
+
 msgid "Not detected, {rate} success rate"
 msgstr "Non détecté, {rate} de réussite"
 
@@ -8819,6 +8816,10 @@ msgstr "Introuvable"
 msgid "Not found across the XTM Platform"
 msgstr "Introuvable sur la plateforme XTM"
 
+msgctxt "technique verdict"
+msgid "Not held"
+msgstr "Non tenue"
+
 msgid "not inherited"
 msgstr "non héritée"
 
@@ -8846,6 +8847,9 @@ msgstr "non jouée"
 
 msgid "Not prevented"
 msgstr "Non bloqué"
+
+msgid "Not prevented {held}/{total}"
+msgstr "Non bloqué {held}/{total}"
 
 msgid "Not prevented, {rate} success rate"
 msgstr "Non bloqué, {rate} de réussite"
@@ -9200,6 +9204,10 @@ msgstr "Ouvrir cette relation dans OpenCTI"
 msgid "Open XTM One"
 msgstr "Ouvrir XTM One"
 
+msgctxt "technique verdict"
+msgid "Open, untested"
+msgstr "Ouverte, non testée"
+
 msgid "OpenAEV"
 msgstr "OpenAEV"
 
@@ -9319,6 +9327,12 @@ msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut 
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI ou XTM One n'a pas répondu : OpenCRQ n'affiche donc les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Elles reviennent dès que la réponse revient. Si cela dure, prévenez un administrateur."
 
+msgid "opened by a vulnerability, neither prevented nor detected"
+msgstr "ouvertes par une vulnérabilité, ni bloquées ni détectées"
+
+msgid "opened by a vulnerability, never tested here"
+msgstr "ouvertes par une vulnérabilité, jamais testées ici"
+
 msgid "Opens the evidence behind this threat's score"
 msgstr "Ouvre les preuves derrière le score de cette menace"
 
@@ -9429,6 +9443,10 @@ msgstr "sur 100 de défense restante"
 
 msgid "out of 100 of exposure"
 msgstr "sur 100 d'exposition"
+
+msgctxt "technique verdict"
+msgid "Out of category"
+msgstr "Hors catégorie"
 
 msgid "Out of scope"
 msgstr "Hors périmètre"
@@ -9569,6 +9587,18 @@ msgstr "partiel"
 msgid "Partial"
 msgstr "Partielle"
 
+msgid "Partially detected"
+msgstr "Détecté en partie"
+
+msgid "Partially detected {held}/{total}"
+msgstr "Détecté en partie {held}/{total}"
+
+msgid "Partially prevented"
+msgstr "Bloqué en partie"
+
+msgid "Partially prevented {held}/{total}"
+msgstr "Bloqué en partie {held}/{total}"
+
 #. js-lingui-explicit-id
 msgid "Partly declared {declared}"
 msgstr "partiellement déclaré : {declared}"
@@ -9679,6 +9709,9 @@ msgstr "Données personnelles détenues"
 
 msgid "PERT Expected"
 msgstr "PERT Attendu"
+
+msgid "Pertinence"
+msgstr "Pertinence"
 
 msgid "Phishing simulations"
 msgstr "Exercices de phishing"
@@ -9869,14 +9902,8 @@ msgstr "Résultats de prévention sur {technique}"
 msgid "Prevention since {date}: success rate from {first} to {last}, proof coverage from {firstCoverage} to {lastCoverage}"
 msgstr "Prévention depuis le {date} : taux de réussite de {first} à {last}, couverture de preuve de {firstCoverage} à {lastCoverage}"
 
-msgid "Prevention: {score} out of 100, {word}"
-msgstr "Prévention : {score} sur 100, {word}"
-
 msgid "Prevention: never tested here"
 msgstr "Prévention : jamais testé ici"
-
-msgid "Prevention: no result on this asset"
-msgstr "Prévention : aucun résultat sur cet actif"
 
 msgid "Prevention: prevented {held}/{total} on this asset"
 msgstr "Prévention : bloqué {held}/{total} sur cet actif"
@@ -12412,9 +12439,6 @@ msgstr "Technique retirée avec succès."
 msgid "Technique restored successfully."
 msgstr "Technique rétablie avec succès."
 
-msgid "Technique score"
-msgstr "Score de la technique"
-
 msgid "Technique unavailable"
 msgstr "Technique indisponible"
 
@@ -12423,6 +12447,9 @@ msgstr "Technique déliée avec succès."
 
 msgid "Technique values"
 msgstr "Valeur des techniques"
+
+msgid "Technique verdict"
+msgstr "Verdict de la technique"
 
 msgid "Techniques"
 msgstr "Techniques"
@@ -12544,6 +12571,12 @@ msgstr "Techniques testées ({testedCount})"
 msgid "Tested within 12 months"
 msgstr "Testé au cours des 12 derniers mois"
 
+msgid "tested, every prevention or every detection test held"
+msgstr "testées, tous les tests de prévention ou tous les tests de détection tenus"
+
+msgid "tested, neither prevented nor detected"
+msgstr "testées, ni bloquées ni détectées"
+
 msgctxt "technique filter"
 msgid "Tested, not covered"
 msgstr "Testé, non couvert"
@@ -12553,6 +12586,9 @@ msgstr "Testée, non déclarée"
 
 msgid "Text"
 msgstr "Texte"
+
+msgid "The {categoryLabel} category does not carry this technique: its OpenAEV results do not count in this asset's reading."
+msgstr "La catégorie {categoryLabel} ne porte pas cette technique : ses résultats OpenAEV ne comptent pas dans la lecture de cet actif."
 
 msgid "The {listed} most recent are listed."
 msgstr "Les {listed} plus récents sont listés."
@@ -12800,6 +12836,9 @@ msgstr "Le décompte de findings sur une technique est une corroboration, pas un
 
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas pour autant sans finding."
+
+msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
+msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, jamais testée ici. Non tenue : testée, tenue par aucun, sans vulnérabilité. Non évaluée : aucun de ces cas."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "La première prise par un worker, pas la mise en file."
@@ -13183,12 +13222,6 @@ msgstr "La part de la perte du scénario qui passerait par cet actif s'il était
 msgid "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
 msgstr "La part des années simulées comptant au moins un événement de perte, lue sur la dernière simulation de chaque jour. La bande va de 1 − e^−LEF au P10 de la fréquence des événements de perte à la même valeur à son P90."
 
-msgid "The share of this asset's OpenAEV detection results that were detected, out of 100."
-msgstr "La part, sur 100, des résultats de détection OpenAEV de cet actif qui ont été détectés."
-
-msgid "The share of this asset's OpenAEV prevention results that were prevented, out of 100."
-msgstr "La part, sur 100, des résultats de prévention OpenAEV de cet actif qui ont été bloqués."
-
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "La part de vos collaborateurs piégés lors de votre dernier exercice de phishing. Sans déclaration, le moteur retient {defaultPercent} % : la part des destinataires qui saisissent leurs identifiants ou activent une macro sur un e-mail de phishing, avant toute formation de sensibilisation."
 
@@ -13231,8 +13264,8 @@ msgstr "La somme des valeurs les plus probables des issues d'attaque ci-dessous.
 msgid "The sum, over the risk scopes, of the annual loss their latest review avoided, each priced as one basket. No p10 to p90 band is given: the bands of several scopes do not add up."
 msgstr "La somme, sur les périmètres de risque, de la perte annuelle évitée par leur dernier bilan, chacun chiffré comme un seul panier. Aucune bande p10 à p90 n'est donnée : les bandes de plusieurs périmètres ne s'additionnent pas."
 
-msgid "The technique scores could not be loaded."
-msgstr "Les scores des techniques n'ont pas pu être chargés."
+msgid "The technique readings could not be loaded."
+msgstr "Les lectures des techniques n'ont pas pu être chargées."
 
 msgid "The techniques read here are the repertoires of the threats that weigh on this scenario, and none weighs on {outcomeLink}."
 msgstr "Les techniques lues ici sont les répertoires des menaces qui pèsent sur ce scénario, et aucune ne pèse sur {outcomeLink}."
@@ -14377,6 +14410,9 @@ msgstr "Contacter l'éditeur"
 
 msgid "Vendor dependency"
 msgstr "Dépendance éditeur"
+
+msgid "Verdict"
+msgstr "Verdict"
 
 msgid "Version"
 msgstr "Version"

@@ -39,6 +39,16 @@ export interface CellBar {
   name?: string,
 }
 
+/** A reading drawn as its icon and figure on one line, for a dense grid with no room for a bar per reading. */
+export interface CellReading {
+  icon: ReactNode,
+  /** Shared by the icon and the figure, a token. */
+  color: string,
+  figure: string,
+  /** Read out in place of the icon and the figure, which assistive technology does not see. */
+  label: string,
+}
+
 export interface HighlightedTechnique {
   id: string,
   color: HighlightColor,
@@ -55,8 +65,10 @@ export interface HighlightedTechnique {
    * with nothing to proportion must pass none rather than a zero-width one.
    */
   fill?: CellFill,
-  /** A cell with bars and no accent keeps a neutral outline, unless `keepsHue`. */
+  /** A cell with bars or readings and no accent keeps a neutral outline, unless `keepsHue`. */
   bars?: Array<CellBar>,
+  /** One line of readings under the label, the compact counterpart of `bars`. */
+  readings?: Array<CellReading>,
   /** Keeps the hue's border and tint on a cell with bars, for a surface whose hue says what the bars do not. */
   keepsHue?: boolean,
   /** A CSS colour for an owned cell's figure, a token: the surface owns what the colour says. */
@@ -201,6 +213,17 @@ export const CellBars: FunctionComponent<{ bars: Array<CellBar>, named?: boolean
   </span>
 );
 
+export const CellReadings: FunctionComponent<{ readings: Array<CellReading>, className?: string }> = ({ readings, className }) => (
+  <span className={cn('flex flex-wrap items-center gap-x-2.5 gap-y-1', className)}>
+    {readings.map((reading, index) => (
+      <span key={index} role="img" aria-label={reading.label} className="inline-flex items-center gap-[3px]" style={{ color: reading.color }}>
+        <span aria-hidden="true" className="flex">{reading.icon}</span>
+        {reading.figure !== '' && <span aria-hidden="true" className="txt-mini font-semibold leading-none tabular-nums">{reading.figure}</span>}
+      </span>
+    ))}
+  </span>
+);
+
 /**
  * The tint is mixed rather than an opacity token so the accent can be any colour the surface
  * hands over, and it composites the same on both grounds.
@@ -210,11 +233,12 @@ const accentBorderStyle = (accent: string): CSSProperties => ({
   borderColor: `color-mix(in srgb, ${accent} 40%, transparent)`,
 });
 
-const accentStyle = (accent: string): CSSProperties => ({
-  ...accentBorderStyle(accent),
+const accentFillStyle = (accent: string): CSSProperties => ({
   background: `linear-gradient(90deg, color-mix(in srgb, ${accent} 22%, transparent), color-mix(in srgb, ${accent} 4%, transparent))`,
   boxShadow: `inset 3px 0 0 0 ${accent}`,
 });
+
+const accentStyle = (accent: string): CSSProperties => ({ ...accentBorderStyle(accent), ...accentFillStyle(accent) });
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const accentOf = (highlight: HighlightedTechnique | undefined): string | undefined =>
@@ -225,10 +249,10 @@ const accentOf = (highlight: HighlightedTechnique | undefined): string | undefin
  * the sub-technique count; a surface that only highlights keeps the plain stack.
  */
 const isOwnedCell = (highlight: HighlightedTechnique | undefined): boolean =>
-  highlight !== undefined && (highlight.accent !== undefined || highlight.outlined === true || highlight.bars !== undefined);
+  highlight !== undefined && (highlight.accent !== undefined || highlight.outlined === true || highlight.bars !== undefined || highlight.readings !== undefined);
 
 const isNeutralCell = (highlight: HighlightedTechnique | undefined): boolean =>
-  highlight?.bars !== undefined && highlight.keepsHue !== true && accentOf(highlight) === undefined;
+  (highlight?.bars !== undefined || highlight?.readings !== undefined) && highlight?.keepsHue !== true && accentOf(highlight) === undefined;
 
 const TechniqueLabel = ({ externalId, name, highlight }: {
   externalId: string,
@@ -294,6 +318,7 @@ const TechniqueLabel = ({ externalId, name, highlight }: {
       </span>
     )}
     {highlight?.bars !== undefined && <CellBars bars={highlight.bars} className="mt-1.5" />}
+    {highlight?.readings !== undefined && <CellReadings readings={highlight.readings} className="mt-1.5" />}
     {/* The fill and border are the only visual mark of a highlighted technique, and the tooltip
         that would explain them is never reached by keyboard. Each surface names its own highlight,
         so the marker follows the caller rather than assuming coverage. */}
@@ -342,7 +367,14 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
 
   const shownSubTechniques = highlightedSubTechniquesOnly === true ? highlightedSubs : subTechniques;
 
-  const [expanded, setExpanded] = useState(expandHighlightedSubTechniques === true && hasHighlightedSubs);
+  const autoExpanded = expandHighlightedSubTechniques === true && hasHighlightedSubs;
+  const [expanded, setExpanded] = useState(autoExpanded);
+  // A mounted cell follows a later change of the highlighted set, as a filter above the matrix makes.
+  const [followedAutoExpanded, setFollowedAutoExpanded] = useState(autoExpanded);
+  if (followedAutoExpanded !== autoExpanded) {
+    setFollowedAutoExpanded(autoExpanded);
+    setExpanded(autoExpanded);
+  }
 
   const totalHighlighted = highlightedSubCount + (isHighlighted ? 1 : 0);
 
@@ -360,6 +392,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
   // A folded cell carrying only accented sub-techniques frames itself in theirs, as their own
   // rows do once it opens.
   const subAccent = isHighlighted ? undefined : highlightedSubs.map((sub) => accentOf(highlightMap.get(sub.id))).find((accent) => accent !== undefined);
+  const frameAccent = ownAccent ?? subAccent;
 
   return (
     <div
@@ -368,7 +401,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
         hasBorder && !isAccented && subAccent === undefined && !isNeutralCell(highlight) ? styles.border : 'border-border',
         highlight?.outlined === true && 'border-dashed',
       )}
-      style={ownAccent !== undefined ? accentStyle(ownAccent) : subAccent !== undefined ? accentBorderStyle(subAccent) : undefined}
+      style={frameAccent === undefined ? undefined : accentBorderStyle(frameAccent)}
     >
       <CellTooltip highlight={highlight} externalId={externalId} name={name}>
         <div
@@ -377,6 +410,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
             isAccented && 'pl-2.5',
             isHighlighted && highlight.outlined !== true && !isAccented && !isNeutralCell(highlight) && styles.bg,
           )}
+          style={ownAccent === undefined ? undefined : accentFillStyle(ownAccent)}
         >
           {shownSubTechniques.length > 0 && (
             <button
