@@ -1,11 +1,13 @@
-import type { AssetCategory, PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
+import type { AssetCriticality, PrimaryToPrimaryLinkStrength, SupportToPrimaryLinkRole } from '@app/module/client';
 import { compareText, includesFolded } from '@app/utils/text-fold';
-import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
-import { GROUP_NODE } from '../../components/shared/graph-technical-nodes';
+import type { ResolvedEntity } from '../../components/shared/graph-entity-types';
+import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, NodeGroup } from './dependency-graph-utils';
+import { resolveEntity } from '../../components/shared/graph-entity-types';
+import { GROUP_NODE, isTechnicalNode } from '../../components/shared/graph-technical-nodes';
 import { criticalityRank, INTERNET_NODE_ID } from './dependency-graph-utils';
 import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
 
-/** The supporting assets of one type around one carrier fold into a group from this many. */
+/** The entities of one type around one carrier fold into a group from this many. */
 export const MIN_FOLDED = 4;
 
 /** What one expansion draws of a group, and the page the "+ n more" node draws next. */
@@ -26,8 +28,9 @@ export interface FoldState {
 
 export const EMPTY_FOLD_STATE: FoldState = { pages: new Map(), picked: new Set() };
 
-export const foldGroupId = (carrierId: string, side: FoldSide, categoryId: AssetCategory): string =>
-  `${FOLD_GROUP_PREFIX}${carrierId}:${side}:${categoryId}`;
+/** `typeKey` is a supporting asset's category, any other entity's type. */
+export const foldGroupId = (carrierId: string, side: FoldSide, typeKey: string): string =>
+  `${FOLD_GROUP_PREFIX}${carrierId}:${side}:${typeKey}`;
 
 export const isFoldGroupId = (id: string): boolean => id.startsWith(FOLD_GROUP_PREFIX);
 
@@ -45,23 +48,51 @@ export const isFoldStateEmpty = (state: FoldState): boolean => state.pages.size 
 
 const STRENGTH_RANK: Record<PrimaryToPrimaryLinkStrength, number> = { critical: 3, important: 2, minor: 1, unknown: 0 };
 
-type FoldableNode = DependencyGraphNode & { asset: NonNullable<DependencyGraphNode['asset']> };
+/**
+ * A node a group can stand for, with what orders it in the group and names its row: a supporting
+ * asset's criticality, any other entity's step on its type's ring, the most significant first.
+ */
+interface Foldable {
+  node: DependencyGraphNode,
+  key: string,
+  group: NodeGroup,
+  rank: number,
+  row: Pick<MemberRow, 'criticality' | 'ring'>,
+}
 
-/** The most critical first, then by name, then by id, so a page of a group never depends on the order the payload came in. */
-const compareMembers = (first: FoldableNode, second: FoldableNode): number =>
-  criticalityRank(first.asset.criticality) - criticalityRank(second.asset.criticality)
-  || compareText(first.label, second.label)
-  || compareText(first.id, second.id);
+const ringRank = (entity: ResolvedEntity): number => {
+  const steps = entity.type.ring?.steps() ?? [];
+  const index = entity.ring === null ? -1 : steps.findIndex((step) => step.value === entity.ring?.value);
+  return index === -1 ? steps.length : index;
+};
+
+/** A primary asset is never folded: it is what a graph of dependencies is read by. */
+const foldable = (node: DependencyGraphNode): Foldable | null => {
+  if (node.type === SUPPORTING_ASSET_TYPE && node.asset !== null) {
+    const { categoryId, criticality } = node.asset;
+    return { node, key: categoryId, group: { by: 'type', categoryId }, rank: criticalityRank(criticality), row: { criticality } };
+  }
+  const entity = node.type === PRIMARY_ASSET_TYPE || isTechnicalNode(node.type) ? null : resolveEntity(node);
+  return entity === null
+    ? null
+    : { node, key: node.type, group: { by: 'entity', type: node.type }, rank: ringRank(entity), row: { ring: entity.ring?.label ?? null } };
+};
+
+/** Then by name, then by id, so a page of a group never depends on the order the payload came in. */
+const compareMembers = (first: Foldable, second: Foldable): number =>
+  first.rank - second.rank
+  || compareText(first.node.label, second.node.label)
+  || compareText(first.node.id, second.node.id);
 
 interface Candidate {
   carrierId: string,
   side: FoldSide,
-  node: FoldableNode,
+  member: Foldable,
 }
 
 /**
- * The supporting assets that hang from one node and nothing else: drawn at the end of a chain, with
- * no neighbour but their carrier (the internet node aside). One that links two nodes holds structure
+ * The entities that hang from one node and nothing else: drawn at the end of a chain, with no
+ * neighbour but their carrier (the internet node aside). One that links two nodes holds structure
  * and stays drawn.
  */
 const leafCandidates = (model: DependencyGraphModel, exempt: ReadonlySet<string>): Array<Candidate> => {
@@ -81,7 +112,8 @@ const leafCandidates = (model: DependencyGraphModel, exempt: ReadonlySet<string>
   const byId = new Map(model.nodes.map((node) => [node.id, node]));
   const candidates: Array<Candidate> = [];
   for (const node of model.nodes) {
-    if (node.type !== SUPPORTING_ASSET_TYPE || node.asset === null || exempt.has(node.id)) {
+    const member = foldable(node);
+    if (member === null || exempt.has(node.id)) {
       continue;
     }
     const around = neighbours.get(node.id);
@@ -91,7 +123,7 @@ const leafCandidates = (model: DependencyGraphModel, exempt: ReadonlySet<string>
     const [[carrierId, side]] = [...around];
     const carrier = byId.get(carrierId);
     if (carrier !== undefined && (carrier.type === PRIMARY_ASSET_TYPE || carrier.type === SUPPORTING_ASSET_TYPE)) {
-      candidates.push({ carrierId, side, node: { ...node, asset: node.asset } });
+      candidates.push({ carrierId, side, member });
     }
   }
   return candidates;
@@ -114,7 +146,7 @@ const mergedRoles = (
   (first === null && second === null ? null : [...new Set([...(first ?? []), ...(second ?? [])])].sort());
 
 /**
- * Folds the supporting assets of one type around one carrier node into one group node, from
+ * Folds the entities of one type, a supporting asset's category, around one carrier node into one group node, from
  * `MIN_FOLDED` of them, in the order of `compareMembers`. `state` draws pages of a group and single
  * assets out of it: what is left stands in a "+ n more" node of the same id while two or more remain,
  * else is drawn. The group's link to the carrier is one, carrying the strongest strength and every
@@ -125,21 +157,21 @@ export const foldSupportingAssets = (
   state: FoldState,
   exempt: ReadonlySet<string>,
 ): DependencyGraphModel => {
-  const buckets = new Map<string, { carrierId: string, side: FoldSide, categoryId: AssetCategory, members: Array<FoldableNode> }>();
-  for (const { carrierId, side, node } of leafCandidates(model, exempt)) {
-    const id = foldGroupId(carrierId, side, node.asset.categoryId);
-    const bucket = buckets.get(id) ?? { carrierId, side, categoryId: node.asset.categoryId, members: [] };
-    bucket.members.push(node);
+  const buckets = new Map<string, { carrierId: string, group: NodeGroup, members: Array<Foldable> }>();
+  for (const { carrierId, side, member } of leafCandidates(model, exempt)) {
+    const id = foldGroupId(carrierId, side, member.key);
+    const bucket = buckets.get(id) ?? { carrierId, group: member.group, members: [] };
+    bucket.members.push(member);
     buckets.set(id, bucket);
   }
 
   const groupOf = new Map<string, DependencyGraphNode>();
   const groups: Array<DependencyGraphNode> = [];
-  for (const [id, { carrierId, categoryId, members }] of buckets) {
+  for (const [id, { carrierId, group: shared, members }] of buckets) {
     if (members.length < MIN_FOLDED) {
       continue;
     }
-    const ordered = [...members].sort(compareMembers);
+    const ordered = [...members].sort(compareMembers).map(({ node }) => node);
     const drawnByPage = new Set(ordered.slice(0, FOLD_PAGE_SIZE * (state.pages.get(id) ?? 0)).map((node) => node.id));
     const remaining = ordered.filter((node) => !drawnByPage.has(node.id) && !state.picked.has(node.id));
     if (remaining.length < 2) {
@@ -149,12 +181,12 @@ export const foldSupportingAssets = (
       id,
       label: '',
       type: GROUP_NODE,
-      memberType: SUPPORTING_ASSET_TYPE,
+      memberType: ordered[0].type,
       data: ordered[0].data,
       level: ordered[0].level,
       asset: null,
       hiddenProviderCount: remaining.length,
-      group: { by: 'type', categoryId },
+      group: shared,
       groupMemberIds: remaining.map((node) => node.id),
       groupCarrierId: carrierId,
       groupTotal: ordered.length,
@@ -206,7 +238,10 @@ export const nextPageSize = (remaining: number): number => Math.min(FOLD_PAGE_SI
 export interface MemberRow {
   id: string,
   label: string,
-  criticality: NonNullable<DependencyGraphNode['asset']>['criticality'],
+  /** On a supporting asset. */
+  criticality?: AssetCriticality,
+  /** On any other entity: the step of its type's ring it stands on, `null` without one. */
+  ring?: string | null,
 }
 
 /**
@@ -222,12 +257,13 @@ export const searchGroupMembers = (
   const wanted = new Set(memberIds);
   const trimmed = query.trim();
   const matches = nodes
-    .flatMap((node): Array<FoldableNode> => (wanted.has(node.id) && node.asset !== null && (trimmed === '' || includesFolded(node.label, trimmed))
-      ? [{ ...node, asset: node.asset }]
-      : []))
+    .flatMap((node): Array<Foldable> => {
+      const member = wanted.has(node.id) && (trimmed === '' || includesFolded(node.label, trimmed)) ? foldable(node) : null;
+      return member === null ? [] : [member];
+    })
     .sort(compareMembers);
   return {
-    rows: matches.slice(0, limit).map((node) => ({ id: node.id, label: node.label, criticality: node.asset.criticality })),
+    rows: matches.slice(0, limit).map(({ node, row }) => ({ id: node.id, label: node.label, ...row })),
     more: Math.max(0, matches.length - limit),
     total: matches.length,
   };

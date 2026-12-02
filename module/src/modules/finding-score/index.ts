@@ -12,6 +12,7 @@ export * from './technique-scores';
 export * from './trend-window';
 export * from './unique-attack';
 export * from './unique-finding-events';
+export * from './unique-finding-graph';
 export * from './unique-findings-panel';
 export * from './unique-score';
 export * from './unique-score-composition';

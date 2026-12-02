@@ -3,8 +3,9 @@ import type { GraphLook } from '../../components/shared/graph-entity-types';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
 import { legendTouchedIds, legendTypeCount } from '../../components/shared/column-graph-legend-gesture-utils';
 import { graphEntityType, resolveEntity } from '../../components/shared/graph-entity-types';
+import { graphLinkType } from '../../components/shared/graph-link-types';
 import { GROUP_NODE, INTERNET_NODE, isTechnicalNode } from '../../components/shared/graph-technical-nodes';
-import { drawnEdges, isStoredLinkKind } from './dependency-graph-utils';
+import { drawnEdges, isRelationLinkKind } from './dependency-graph-utils';
 import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
 
 /** What the legend counts, fades, groups and hides a node by: its entity type's finer type where it has one, else its type. */
@@ -105,7 +106,8 @@ export type LinkKindKey =
   | { by: 'relation', kind: AssetRelationKind }
   | { by: 'scenario' }
   | { by: 'break' }
-  | { by: 'undeclared' };
+  | { by: 'undeclared' }
+  | { by: 'type', type: string };
 
 export interface LinkKindCount {
   key: LinkKindKey,
@@ -117,6 +119,7 @@ export const linkKindKeyId = (key: LinkKindKey): string => {
     case 'role': return `role:${key.role}`;
     case 'strength': return `strength:${key.strength}`;
     case 'relation': return `relation:${key.kind}`;
+    case 'type': return `type:${key.type}`;
     case 'between_supporting':
     case 'scenario':
     case 'break':
@@ -140,7 +143,10 @@ const linkKindsOf = (link: DependencyGraphModel['links'][number]): Array<LinkKin
   if (link.kind === 'depends_on') {
     return link.roles === null ? [{ by: 'between_supporting' }] : link.roles.map((role) => ({ by: 'role', role }));
   }
-  return isStoredLinkKind(link.kind) ? [{ by: 'relation', kind: link.kind }] : [];
+  if (isRelationLinkKind(link.kind)) {
+    return [{ by: 'relation', kind: link.kind }];
+  }
+  return graphLinkType(link.kind) === undefined ? [] : [{ by: 'type', type: link.kind }];
 };
 
 /**

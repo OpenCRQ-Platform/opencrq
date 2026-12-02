@@ -17,12 +17,13 @@ import type {
   PrimaryNeighbour,
 } from '../dependency-graph-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
+import type { GraphActionContext } from '../../../components/shared/graph-node-actions';
 import {
   criticalityRingProperty,
   drawnEdgeBetween,
   findingPills,
   INTERNET_NODE_ID,
-  isStoredLinkKind,
+  isRelationLinkKind,
   nodeNeighbours,
   PRIMARY_LINK_COLOR_PROPERTY,
   primaryNeighbours,
@@ -50,7 +51,10 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
 import { isMoreNode } from '../supporting-asset-folds-utils';
-import { AGGREGATE_NODE, GROUP_NODE } from '../../../components/shared/graph-technical-nodes';
+import { graphNodeActionsFor } from '../../../components/shared/graph-node-actions';
+import { resolveEntity } from '../../../components/shared/graph-entity-types';
+import { badgesOfNode } from '../../../components/shared/graph-badges';
+import { AGGREGATE_NODE, GROUP_NODE, INTERNET_NODE, isTechnicalNode } from '../../../components/shared/graph-technical-nodes';
 import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
@@ -78,6 +82,8 @@ interface DependencyGraphPanelProps {
   grammar?: GraphGrammar,
   /** Over several selected nodes, which one this panel shows. */
   preview?: SelectionPreviewProps,
+  /** What the actions an entity type registers run with; without it the panel offers none. */
+  actionContext?: GraphActionContext,
 }
 
 const formatObservation = (value: string | null): string => (value === null ? EMPTY_VALUE : formatDate(value));
@@ -237,7 +243,7 @@ const relationGroups = (node: DependencyGraphNode, model: DependencyGraphModel):
   for (const link of model.links) {
     const direction = link.source === node.id ? 'outgoing' : link.target === node.id ? 'incoming' : null;
     const other = byId.get(direction === 'outgoing' ? link.target : link.source);
-    if (direction === null || other === undefined || link.kind === 'depends_on' || !isStoredLinkKind(link.kind)) {
+    if (direction === null || other === undefined || !isRelationLinkKind(link.kind)) {
       continue;
     }
     const key = `${link.kind}:${direction}`;
@@ -369,6 +375,53 @@ const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = (
   </Text>
 );
 
+/** The top an entity type owns, identical on every graph: its facts, the labels of its badges, and its actions. */
+const EntitySection: FunctionComponent<{
+  node: DependencyGraphNode,
+  facts: ReadonlyArray<{ label: string, value: ReactNode }>,
+  actionContext: GraphActionContext | undefined,
+}> = ({ node, facts, actionContext }) => {
+  const typed = { id: node.id, type: node.type, data: node.data };
+  const badges = badgesOfNode(typed);
+  const actions = actionContext === undefined ? [] : graphNodeActionsFor(typed, actionContext);
+  return (
+    <>
+      {(facts.length > 0 || badges.length > 0) && (
+        <dl className="m-0 flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+          {facts.map((fact) => <PropertyRow key={fact.label} label={fact.label}>{fact.value}</PropertyRow>)}
+          {badges.length > 0 && (
+            <PropertyRow label={t`State`}>
+              <span className="inline-flex flex-wrap justify-end gap-1.5">
+                {badges.map((badge) => <Chip key={badge.key} label={badge.label} />)}
+              </span>
+            </PropertyRow>
+          )}
+        </dl>
+      )}
+      {actionContext !== undefined && actions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3.5 pt-1">
+          {actions.map((action) => {
+            const Icon = action.icon;
+            const reason = action.disabledReason?.(typed, actionContext);
+            return (
+              <Button
+                key={action.id}
+                priority={action === actions[0] ? 'primary' : 'secondary'}
+                disabled={reason !== undefined}
+                title={reason}
+                onClick={() => action.onSelect(typed, actionContext)}
+              >
+                <Icon className="size-3.5" aria-hidden />
+                {action.label()}
+              </Button>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+};
+
 export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> = ({
   node,
   model,
@@ -381,6 +434,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
   impactExplanation,
   grammar,
   preview,
+  actionContext,
 }) => {
   const { tenantId } = useTenant();
   const primaryScope = usePrimaryAssetScope(node.type === PRIMARY_ASSET_TYPE && opensItsPage ? node.id : undefined);
@@ -389,9 +443,10 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
 
   const ring = `var(${criticalityRingProperty(asset?.criticality ?? 'unknown')})`;
   const tintPercent = TINT_ALPHA[effectiveTheme] * 100;
+  const entity = asset === null && node.type !== PRIMARY_ASSET_TYPE && !isTechnicalNode(node.type) ? resolveEntity(node) : null;
   const typeLabel = node.type === PRIMARY_ASSET_TYPE
     ? t`Primary asset`
-    : asset === null ? t`Not inventoried` : getAssetCategoryLabel(asset.categoryId);
+    : asset !== null ? getAssetCategoryLabel(asset.categoryId) : entity?.subtitle ?? t`Not inventoried`;
 
   const findings = asset === null ? [] : findingPills(asset);
   const { providers, dependents } = nodeNeighbours(model, node.id);
@@ -471,7 +526,9 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
         </>
       )}
 
-      {node.type !== PRIMARY_ASSET_TYPE && asset === null && (
+      {entity !== null && <EntitySection node={node} facts={entity.type.facts(node.data)} actionContext={actionContext} />}
+
+      {node.type === INTERNET_NODE && (
         <div className="flex flex-col gap-3 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
           <Text variant="content-compact" className="m-0 text-default-secondary">
             <Trans>

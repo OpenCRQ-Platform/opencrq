@@ -1,5 +1,6 @@
 import { registerAssetGraphTypes } from './asset-dependencies/asset-entity-registrations';
 import { registerBusinessResourceGraphType } from './business-value-categories/business-resource-entity-registrations';
+import { registerUniqueFindingGraphTypes } from './findings-home/unique-finding-entity-registrations';
 import { registerInterestedPartyGraphType } from './interested-parties/interested-party-entity-registrations';
 import { registerRequirementGraphTypes } from './requirements/requirement-entity-registrations';
 import { registerScenarioGraphTypes } from './risk-scenarios/graph/scenario-entity-registrations';
@@ -14,4 +15,5 @@ export const registerGraphEntities = (): void => {
   registerRequirementGraphTypes();
   registerInterestedPartyGraphType();
   registerBusinessResourceGraphType();
+  registerUniqueFindingGraphTypes();
 };

@@ -78,7 +78,7 @@ export const DependencyGroupPanel: FunctionComponent<DependencyGroupPanelProps> 
                   onClick={() => onPick(row.id)}
                 >
                   <span className="min-w-0 truncate txt-sub-content">{row.label}</span>
-                  <span className="shrink-0 txt-sub-content text-default-secondary">{getAssetCriticalityLabel(row.criticality)}</span>
+                  <span className="shrink-0 txt-sub-content text-default-secondary">{row.criticality === undefined ? row.ring : getAssetCriticalityLabel(row.criticality)}</span>
                 </button>
               </li>
             ))}

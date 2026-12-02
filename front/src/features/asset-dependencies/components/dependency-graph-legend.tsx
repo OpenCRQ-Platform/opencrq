@@ -8,6 +8,7 @@ import type { LegendType, LinkKindCount, LinkKindKey, NodeTypeKey } from '../dep
 import { linkKindKeyId } from '../dependency-graph-legend-utils';
 import { LINK_INK, MARKED_HALO_INK } from '../../../components/shared/column-graph-paint';
 import { GraphEntitySwatch } from '../../../components/shared/graph-entity-swatch';
+import { graphLinkType } from '../../../components/shared/graph-link-types';
 import { assetRelationLegendLabel } from '../../supporting-assets/asset-relation-labels';
 import { criticalityRingProperty } from '../dependency-graph-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -52,6 +53,7 @@ export const legendLinkLabel = (key: LinkKindKey): string => {
     case 'scenario': return t`risk scenario targets`;
     case 'break': return t`breaks`;
     case 'undeclared': return t`not declared`;
+    case 'type': return graphLinkType(key.type)?.label() ?? key.type;
   }
 };
 
@@ -171,7 +173,9 @@ export const dependencyGraphLegend = (input: DependencyGraphLegendInput): Column
     rows: input.linkKinds.map(({ key, count }) => ({
       id: linkKindKeyId(key),
       label: legendLinkLabel(key),
-      swatch: key.by === 'undeclared' ? <LineSample color={UNDECLARED_INK} dashed /> : <LineSample color={LINK_INK} />,
+      swatch: key.by === 'undeclared' || (key.by === 'type' && graphLinkType(key.type)?.derived === true)
+        ? <LineSample color={UNDECLARED_INK} dashed />
+        : <LineSample color={LINK_INK} />,
       count,
     })),
   });
