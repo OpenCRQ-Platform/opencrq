@@ -273,13 +273,17 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     ctx: CanvasRenderingContext2D,
     globalScale: number,
     view: ColumnGraphView<AttributionGraphNode, AttributionGraphLink>,
-  ): void => {
+  ): Array<ColumnGraphLinkTarget> => {
     const screenPx = 1 / globalScale;
     const current = view.nodes.find((node) => node.isCurrent);
     const bundles = new Map<string, Array<Curve>>();
+    const firstLinkOf = new Map<string, string>();
     for (const { link, curve } of view.links) {
       if (curve !== null) {
         bundles.set(link.bundle, [...(bundles.get(link.bundle) ?? []), curve]);
+        if (!firstLinkOf.has(link.bundle)) {
+          firstLinkOf.set(link.bundle, link.id);
+        }
       }
     }
     const text = t`Attributed to`;
@@ -311,6 +315,11 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       ctx.fillText(text, box.x, box.y);
       ctx.restore();
     }
+    const linkIds = [...firstLinkOf.values()];
+    return pills.flatMap(({ box }, index) => {
+      const linkId = linkIds[index];
+      return linkId === undefined ? [] : [{ linkId, box: { x: box.x, y: box.y, halfWidth, halfHeight } }];
+    });
   };
 
   /** Pinned to the top of the canvas, so a column stays named however far the reader pans down. */
@@ -355,9 +364,9 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     globalScale: number,
     view: ColumnGraphView<AttributionGraphNode, AttributionGraphLink>,
   ): Array<ColumnGraphLinkTarget> => {
-    paintPills(ctx, globalScale, view);
+    const targets = paintPills(ctx, globalScale, view);
     paintHeadings(ctx, 1 / globalScale, view);
-    return [];
+    return targets;
   };
 
   const nodeCard = (node: AttributionGraphNode): ReactNode => {
