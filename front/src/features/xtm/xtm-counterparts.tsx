@@ -1,7 +1,7 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Button, Chip, IconButton, Paper, Separator, Skeleton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import { Link } from '@tanstack/react-router';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
@@ -12,6 +12,7 @@ import { TooltipHint, TooltipHintProvider } from '../../components/shared/toolti
 import { useHasManageSecurity } from '../../hooks/utils/use-has-manage-security';
 import { useTRPC } from '../../lib';
 import { useReaderAccess } from './use-reader-access';
+import { chunkCounterpartKeys, combineCounterpartLookups } from './xtm-counterparts-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 
@@ -74,13 +75,21 @@ const lookupOptions = (keys: ReadonlyArray<string | null | undefined>) => {
   return { present, options: { enabled: present.length > 0, staleTime: 2 * 60 * 1000, retry: false } };
 };
 
-/** The counterparts of one or several keys, one batched call per kind; empty while not connected. */
-export const useCounterparts = (kind: CounterpartKind, keys: ReadonlyArray<string | null | undefined>) => {
+/** One key list read in as few calls as fit a URL, answered once every call has. */
+const useCounterpartLookup = (kind: CounterpartKind, keys: ReadonlyArray<string | null | undefined>) => {
   const trpc = useTRPC();
   const { present, options } = lookupOptions(keys);
-  const { data } = useQuery(trpc.xtm.counterparts.queryOptions({ kind, keys: present }, options));
-  return data?.counterparts ?? [];
+  const lookup = useQueries({
+    queries: chunkCounterpartKeys(present).map((chunk) => trpc.xtm.counterparts.queryOptions({ kind, keys: chunk }, options)),
+    combine: combineCounterpartLookups,
+  });
+  return { ...lookup, hasKey: present.length > 0 };
 };
+
+/** The counterparts of one or several keys; empty while not connected or until every lookup has answered. */
+export const useCounterparts = (kind: CounterpartKind, keys: ReadonlyArray<string | null | undefined>) => (
+  useCounterpartLookup(kind, keys).data?.counterparts ?? []
+);
 
 /**
  * Two colours, the same for every sibling product (Sam, 22 Nov 2026): found = the design system's
@@ -489,12 +498,10 @@ export const XtmSurface: FunctionComponent<{ kind: CounterpartKind, sections: Re
  * (a 404 included) is shown unavailable or left out, never an error.
  */
 export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind, objectKey, objectKeys, sourced }) => {
-  const trpc = useTRPC();
   const connections = useXtmConnections();
   const { counterparts: readerAccess } = useReaderAccess();
   const canManageSecurity = useHasManageSecurity();
-  const { present, options } = lookupOptions([objectKey, ...(objectKeys ?? [])]);
-  const lookup = useQuery(trpc.xtm.counterparts.queryOptions({ kind, keys: present }, options));
+  const lookup = useCounterpartLookup(kind, [objectKey, ...(objectKeys ?? [])]);
   const sections = emblemProducts(kind).map((product) => ({
     product,
     state: xtmEmblemState(product, {
@@ -503,7 +510,7 @@ export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind,
       sourced: product === 'xtmone' ? undefined : sourced?.[product],
       counterparts: lookup.data?.counterparts,
       lookupFailed: lookup.isError || (lookup.data?.unavailable.includes(product) ?? false),
-      hasKey: present.length > 0,
+      hasKey: lookup.hasKey,
       readerIssue: product === 'xtmone' ? null : readerAccess[product],
     }),
   }));
