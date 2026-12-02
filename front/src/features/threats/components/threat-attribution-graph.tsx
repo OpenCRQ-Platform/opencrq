@@ -12,7 +12,7 @@ import type { AttributionReference } from './threat-overview-utils';
 import { Icon } from '@filigran/design-system';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
-import { createEntityPainter, entityCard, entityTypesLegendSection, registeredNodeActions } from '../../../components/shared/graph-entity-render';
+import { createEntityPainter, entityCard, entityTypesLegendSection, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
 import { GraphEntityPanelHeader } from '../../../components/shared/graph-entity-panel-header';
 import { paintTechnicalNode } from '../../../components/shared/graph-entity-paint';
 import { LAYERS_GLYPH } from '../../../components/shared/graph-technical-nodes';
@@ -437,7 +437,10 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       height={isFullScreen ? undefined : graphHeight}
       markedNodeId={threat.id}
       centreOnMarkedLabel={t`Centre on this threat`}
-      toolbar={{ legend }}
+      toolbar={{ legend: withBadgesLegend(legend, threatNodes.flatMap((node) => {
+        const entity = entityOf(node);
+        return entity === null ? [] : [{ nodeId: node.id, entity }];
+      }), effectiveTheme) }}
       accessibleLabel={t`Attributions of ${threatName}`}
       accessibleItems={threatNodes.map((node) => (
         <li key={node.id}>

@@ -13,7 +13,7 @@ import type { RequirementEntity } from '../requirement-entity-type';
 import type { PrimaryAssetEntity } from '../../asset-dependencies/asset-entity-types';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
-import { createEntityPainter, entityCard, registeredNodeActions } from '../../../components/shared/graph-entity-render';
+import { createEntityPainter, entityCard, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
 import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   CAPTION_HEIGHT,
@@ -370,7 +370,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       height={height}
       fadedIds={fadedIds}
       imageCaption={imageCaption}
-      toolbar={toolbar}
+      toolbar={toolbar === undefined ? undefined : { ...toolbar, legend: withBadgesLegend(toolbar.legend, [...entities].map(([nodeId, entity]) => ({ nodeId, entity })), effectiveTheme) }}
       status={status}
       accessibleLabel={t`Graph of the requirements and the primary assets they target`}
       accessibleItems={model.nodes.map((node) => (

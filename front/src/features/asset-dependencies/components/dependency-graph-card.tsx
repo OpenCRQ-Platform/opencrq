@@ -14,7 +14,6 @@ import { useMutation } from '@tanstack/react-query';
 import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkDrawing, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { GraphReading } from '../../../components/shared/graph-reading';
 import type { DependencyGraphCaptionTag } from './dependency-graph';
-import type { LegendBadge } from './dependency-graph-legend';
 import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DependencyGraphSelection, DrawnEdge, GraphGrammar } from '../dependency-graph-utils';
@@ -54,9 +53,8 @@ import {
   nodeTypeKey,
 } from '../dependency-graph-legend-utils';
 import { GraphEntitySwatch } from '../../../components/shared/graph-entity-swatch';
-import { badgeColor, badgesOfNode } from '../../../components/shared/graph-badges';
+import { legendBadgesOf } from '../../../components/shared/graph-entity-render';
 import { graphEntityType } from '../../../components/shared/graph-entity-types';
-import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
 import { AGGREGATE_NODE, GROUP_NODE, INTERNET_EXPOSURE_LINK, isTechnicalNode } from '../../../components/shared/graph-technical-nodes';
 import { NEUTRAL_READING, useGraphReading } from '../../../components/shared/graph-reading';
 import { offeredColorScales, offeredRings, offeredSizeScales, readingLegendSections, readingToolbarAction } from '../../../components/shared/graph-reading-controls';
@@ -635,26 +633,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const types = shownGraph === null ? [] : legendTypes(shownGraph, centres);
   const linkKinds = shownGraph === null ? [] : linkKindCounts(shownGraph);
 
-  const legendBadges = new Map<string, LegendBadge>();
-  for (const node of entityNodes) {
-    for (const badge of badgesOfNode({ id: node.id, type: node.type, data: node.data })) {
-      const provider = badge.key.split(':')[0] ?? badge.key;
-      const known = legendBadges.get(provider);
-      if (known === undefined) {
-        legendBadges.set(provider, {
-          key: provider,
-          label: badge.legendLabel ?? badge.label,
-          icon: badge.icon,
-          color: cssGraphColor(badgeColor(badge), effectiveTheme),
-          pill: badge.value !== undefined,
-          nodeIds: [node.id],
-        });
-      } else if (known.nodeIds.at(-1) !== node.id) {
-        known.nodeIds.push(node.id);
-      }
-    }
-  }
-
   const legend = model === null || isEmpty
     ? undefined
     : dependencyGraphLegend({
@@ -665,7 +643,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       onToggleGrouped: toggleGrouped,
       hiddenTypes,
       onToggleHidden: toggleHidden,
-      badges: [...legendBadges.values()],
+      badges: legendBadgesOf(entityNodes.map((node) => ({ nodeId: node.id, entity: { id: node.id, type: node.type, data: node.data } })), effectiveTheme),
       readingSections: readingLegendSections(
         offeredRings(entityTypes),
         colorScales.find((scale) => scale.id === reading.linkColor),

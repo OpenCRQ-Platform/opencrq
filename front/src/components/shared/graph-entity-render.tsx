@@ -1,8 +1,9 @@
+import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Shapes } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColumnGraphNodeAction } from './column-graph';
-import type { ColumnGraphLegendSection } from './column-graph-legend';
+import type { ColumnGraphLegendContent, ColumnGraphLegendSection } from './column-graph-legend';
 import type { GraphBadge } from './graph-badges';
 import type { GraphColor, GraphEntityNode, GraphFact, ResolvedEntity } from './graph-entity-types';
 import type { GraphTheme } from './graph-entity-paint';
@@ -11,7 +12,7 @@ import type { GraphNodeLook } from './graph-node-card';
 import { TINT_ALPHA } from './column-graph-paint';
 import { badgeColor, badgesOfNode, drawnBadges } from './graph-badges';
 import { entityScaleStep, graphEntityType, resolveEntity } from './graph-entity-types';
-import { entityReach, paintBadgeRow, paintEntityNode, resolveGraphColor, RING_GAP, RING_WIDTH, SHAPE_HALF_SIZE, shapeCorner } from './graph-entity-paint';
+import { cssGraphColor, entityReach, paintBadgeRow, paintEntityNode, resolveGraphColor, RING_GAP, RING_WIDTH, SHAPE_HALF_SIZE, shapeCorner } from './graph-entity-paint';
 import { graphNodeActionsFor } from './graph-node-actions';
 import { GraphEntityTypeSwatch } from './graph-entity-swatch';
 import { GraphNodeCard } from './graph-node-card';
@@ -165,6 +166,89 @@ export const registeredNodeActions = (node: GraphEntityNode, context: GraphActio
     onSelect: () => action.onSelect(node, context),
     disabledReason: action.disabledReason?.(node, context),
   })));
+
+/** A badge drawn on the nodes, once per provider, with what it stands for. */
+export interface LegendBadge {
+  key: string,
+  label: string,
+  icon?: GraphBadge['icon'],
+  /** A CSS colour, a variable for a token. */
+  color: string,
+  /** Shows the pill a badge with a value is drawn as. */
+  pill: boolean,
+  /** The engine's ids of the nodes carrying it, which a click on its row selects. */
+  nodeIds: Array<string>,
+}
+
+/** A graph whose engine ids are not its entities' ids (a requirement's node id) names both. */
+export interface LegendEntity {
+  nodeId: string,
+  entity: GraphEntityNode,
+}
+
+/** One row per badge provider, whatever value each node shows: "C I A" and "C" are one criteria row. */
+export const legendBadgesOf = (entries: Iterable<LegendEntity>, theme: GraphTheme): Array<LegendBadge> => {
+  const byProvider = new Map<string, LegendBadge>();
+  for (const { nodeId, entity } of entries) {
+    for (const badge of badgesOfNode(entity)) {
+      const provider = badge.key.split(':')[0] ?? badge.key;
+      const known = byProvider.get(provider);
+      if (known === undefined) {
+        byProvider.set(provider, {
+          key: provider,
+          label: badge.legendLabel ?? badge.label,
+          icon: badge.icon,
+          color: cssGraphColor(badgeColor(badge), theme),
+          pill: badge.value !== undefined,
+          nodeIds: [nodeId],
+        });
+      } else if (known.nodeIds.at(-1) !== nodeId) {
+        known.nodeIds.push(nodeId);
+      }
+    }
+  }
+  return [...byProvider.values()];
+};
+
+export const badgeLegendSwatch = (badge: LegendBadge): ReactNode => {
+  if (badge.pill) {
+    return (
+      <Text
+        as="span"
+        variant="content-caption"
+        aria-hidden
+        className="inline-flex h-3.5 min-w-4 items-center justify-center rounded-full px-1 font-bold text-[color:var(--fds-text-negative-primary)]"
+        style={{ backgroundColor: badge.color }}
+      >
+        1
+      </Text>
+    );
+  }
+  if (badge.icon === undefined) {
+    return <span aria-hidden className="mx-1 size-2 rounded-full" style={{ backgroundColor: badge.color }} />;
+  }
+  return <badge.icon className="size-[13px]" strokeWidth={2.25} style={{ color: badge.color }} aria-hidden />;
+};
+
+/** The legend's Badges section, each row selecting the nodes that carry it; none when no node carries a badge. */
+export const badgesLegendSections = (badges: ReadonlyArray<LegendBadge>): Array<ColumnGraphLegendSection> => (badges.length === 0
+  ? []
+  : [{
+    id: 'badges',
+    title: t`Badges`,
+    rows: badges.map((badge) => ({ id: badge.key, label: badge.label, swatch: badgeLegendSwatch(badge), count: badge.nodeIds.length, selects: badge.nodeIds })),
+  }]);
+
+/** The legend a graph was handed, with its Badges section after the Types one, or last. */
+export const withBadgesLegend = (legend: ColumnGraphLegendContent | undefined, entries: Iterable<LegendEntity>, theme: GraphTheme): ColumnGraphLegendContent | undefined => {
+  const badges = badgesLegendSections(legendBadgesOf(entries, theme));
+  if (legend === undefined || badges.length === 0) {
+    return legend;
+  }
+  const at = legend.sections.findIndex((section) => section.id === 'types');
+  const sections = at === -1 ? [...legend.sections, ...badges] : [...legend.sections.slice(0, at + 1), ...badges, ...legend.sections.slice(at + 1)];
+  return { ...legend, sections };
+};
 
 /** The legend's Types section: one row per registered type drawn, in its look, counted. */
 export const entityTypesLegendSection = (nodes: Iterable<Pick<GraphEntityNode, 'type'>>): ColumnGraphLegendSection => {

@@ -1,10 +1,10 @@
-import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { ArrowRightLeft, ChevronsDownUp, ChevronsUpDown, Earth, Eye, EyeOff } from 'lucide-react';
-import type { FunctionComponent, ReactNode } from 'react';
+import type { FunctionComponent } from 'react';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow, ColumnGraphLegendSection } from '../../../components/shared/column-graph-legend';
-import type { GraphBadge } from '../../../components/shared/graph-badges';
+import type { LegendBadge } from '../../../components/shared/graph-entity-render';
 import type { LegendType, LinkKindCount, LinkKindKey, NodeTypeKey } from '../dependency-graph-legend-utils';
+import { badgesLegendSections } from '../../../components/shared/graph-entity-render';
 import { linkKindKeyId } from '../dependency-graph-legend-utils';
 import { LINK_INK, MARKED_HALO_INK } from '../../../components/shared/column-graph-paint';
 import { GraphEntitySwatch } from '../../../components/shared/graph-entity-swatch';
@@ -57,19 +57,6 @@ export const legendLinkLabel = (key: LinkKindKey): string => {
   }
 };
 
-/** A badge drawn on the nodes, once per kind, with what it stands for. */
-export interface LegendBadge {
-  key: string,
-  label: string,
-  icon?: GraphBadge['icon'],
-  /** A CSS colour, a variable for a token. */
-  color: string,
-  /** Shows the pill a badge with a value is drawn as. */
-  pill: boolean,
-  /** The nodes carrying it, which a click on its row selects. */
-  nodeIds: Array<string>,
-}
-
 interface DependencyGraphLegendInput {
   types: ReadonlyArray<LegendType>,
   fadedTypes: ReadonlySet<NodeTypeKey>,
@@ -119,26 +106,6 @@ const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGra
   };
 };
 
-const badgeSwatch = (badge: LegendBadge): ReactNode => {
-  if (badge.pill) {
-    return (
-      <Text
-        as="span"
-        variant="content-caption"
-        aria-hidden
-        className="inline-flex h-3.5 min-w-4 items-center justify-center rounded-full px-1 font-bold text-[color:var(--fds-text-negative-primary)]"
-        style={{ backgroundColor: badge.color }}
-      >
-        1
-      </Text>
-    );
-  }
-  if (badge.icon === undefined) {
-    return <span aria-hidden className="mx-1 size-2 rounded-full" style={{ backgroundColor: badge.color }} />;
-  }
-  return <badge.icon className="size-[13px]" strokeWidth={2.25} style={{ color: badge.color }} aria-hidden />;
-};
-
 /** What a dependency graph draws, by type and by kind of link, each counted, and how its nodes and lines are painted. */
 export const dependencyGraphLegend = (input: DependencyGraphLegendInput): ColumnGraphLegendContent => {
   const sections: Array<ColumnGraphLegendSection> = [{
@@ -162,13 +129,7 @@ export const dependencyGraphLegend = (input: DependencyGraphLegendInput): Column
     ],
   }];
   sections.push(...input.readingSections);
-  if (input.badges.length > 0) {
-    sections.push({
-      id: 'badges',
-      title: t`Badges`,
-      rows: input.badges.map((badge) => ({ id: badge.key, label: badge.label, swatch: badgeSwatch(badge), count: badge.nodeIds.length, selects: badge.nodeIds })),
-    });
-  }
+  sections.push(...badgesLegendSections(input.badges));
   sections.push({
     id: 'links',
     title: t`Links`,

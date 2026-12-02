@@ -27,7 +27,7 @@ import type { DependencyGraphSelection, UpDownStrengthCounts } from '../dependen
 import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
-import { createEntityPainter, entityCard, registeredNodeActions } from '../../../components/shared/graph-entity-render';
+import { createEntityPainter, entityCard, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
 import { linkScaleStep } from '../../../components/shared/graph-link-types';
 import { NEUTRAL_READING } from '../../../components/shared/graph-reading';
 import { boxesOverlap, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
@@ -617,7 +617,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       height={height}
       accessibleLabel={t`Graph of the dependencies between primary assets`}
       imageCaption={imageCaption}
-      toolbar={toolbar}
+      toolbar={toolbar === undefined ? undefined : { ...toolbar, legend: withBadgesLegend(toolbar.legend, [...entityNodes].map(([nodeId, entity]) => ({ nodeId, entity })), effectiveTheme) }}
       onFocusBlastRadius={onFocusBlastRadius}
       focusHops={focusHops}
       focusOn={focusOn}
