@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ActivityWatermark } from './activity-recompute';
+import type { RecomputeActivityContext } from './activity-service';
 import { threatActivityService } from '../index';
-
-type RecomputeContext = Parameters<typeof threatActivityService.methods.recomputeActivity>[0];
 
 const NOW = new Date('2026-12-02T00:00:00Z');
 
@@ -32,27 +31,29 @@ const fakeRun = (hooks: { onEdgesRead?: () => void, onTransactionOpened?: () => 
     }),
     findActivityClaimsForAnalyses: vi.fn(() => Promise.resolve({ locations: [], sectors: [], cves: [], techniques: [], actors: [] })),
   };
-  const atomic = vi.fn(async (callback: (ctx: { repo: typeof tx }) => Promise<unknown>) => await callback({ repo: tx }));
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- stand-ins for the repository methods and the one dependency the recompute calls
-  const context = {
+  const transactionOpened = vi.fn();
+  const atomic: RecomputeActivityContext['atomic'] = async (callback) => {
+    transactionOpened();
+    return await callback({ repo: tx });
+  };
+  const context: RecomputeActivityContext = {
     repo,
     atomic,
     deps: { threatRelevanceSettings: { getThreatRelevanceSettings: () => Promise.resolve({ confidenceGate: 60 }) } },
     eventOrigin: { type: 'job', tenantId: 'tenant', jobKind: 'threat-activity-recompute', interactive: false },
-  } as unknown as RecomputeContext;
-  return { context, repo, tx, atomic };
+  };
+  return { context, repo, tx, transactionOpened };
 };
 
 describe('recomputeActivity abort', () => {
   it('writes nothing when the signal is aborted between the reads', async () => {
     const controller = new AbortController();
-    const { context, repo, atomic } = fakeRun({ onEdgesRead: () => controller.abort() });
+    const { context, repo, transactionOpened } = fakeRun({ onEdgesRead: () => controller.abort() });
 
-    const result = await threatActivityService.methods.recomputeActivity(context, { now: NOW, isDailyBooking: false, signal: controller.signal });
-
-    expect(result).toBeUndefined();
+    await expect(threatActivityService.methods.recomputeActivity(context, { now: NOW, isDailyBooking: false, signal: controller.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
     expect(repo.findActivityClaimsForAnalyses).not.toHaveBeenCalled();
-    expect(atomic).not.toHaveBeenCalled();
+    expect(transactionOpened).not.toHaveBeenCalled();
   });
 
   it('completes the write transaction once it has opened', async () => {

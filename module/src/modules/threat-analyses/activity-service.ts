@@ -1,5 +1,7 @@
 import { newError } from '@app/utils';
 import type { ActivityRecomputeScope } from './activity-recompute';
+import type { InferRepository } from '../../registry';
+import type { EventOrigin } from '../../security';
 import { defineService } from '../../registry';
 import { threatRelevanceSettingsService } from '../threat-relevance-settings';
 import {
@@ -17,6 +19,18 @@ export interface ActivityRecomputeResult {
   scope: ActivityRecomputeScope,
   rebuilt: number,
   folded: number,
+}
+
+type Repo = InferRepository<typeof threatAnalysesRepository>;
+
+/** Only what the recompute touches, so that a test builds its context fully typed, without a cast. */
+export interface RecomputeActivityContext {
+  readonly repo: Pick<Repo, 'findActivityWatermarks' | 'findActivityAttributionEdges' | 'findActivityClaimsForAnalyses'>,
+  readonly deps: { threatRelevanceSettings: { getThreatRelevanceSettings: () => Promise<{ confidenceGate: number }> } },
+  readonly eventOrigin: EventOrigin,
+  readonly atomic: <T>(
+    callback: (ctx: { repo: Pick<Repo, 'deleteActivityAnchorsForAnalyses' | 'insertActivityAnchors' | 'findActivityAnchorRows' | 'updateActivityFold'> }) => Promise<T>,
+  ) => Promise<T>,
 }
 
 export const threatActivityService = defineService(
@@ -40,27 +54,23 @@ export const threatActivityService = defineService(
    * every threat whose date came from a threat no longer below it. What still waits for the daily
    * pass is the score contribution of a descendant that was not the source of the date.
    *
-   * An aborted `signal` stops the run before the write transaction opens, and the run returns
-   * `undefined` having written nothing: the whole output goes in that one transaction, so the next
-   * run recomputes from the same watermarks. Once the transaction is open, it completes.
+   * An aborted `signal` throws its reason before the write transaction opens, having written
+   * nothing: the whole output goes in that one transaction, so the next run recomputes from the same
+   * watermarks. Once the transaction is open, it completes.
    */
   recomputeActivity: async (
-    { repo, atomic, deps, eventOrigin },
+    { repo, atomic, deps, eventOrigin }: RecomputeActivityContext,
     params: { now: Date, isDailyBooking: boolean, signal?: AbortSignal },
-  ): Promise<ActivityRecomputeResult | undefined> => {
+  ): Promise<ActivityRecomputeResult> => {
     if (eventOrigin.type !== 'job') {
       throw newError('Threat activity is recomputed by its job alone', { origin: eventOrigin.type });
     }
     const { tenantId } = eventOrigin;
     const { signal } = params;
     const { confidenceGate: gate } = await deps.threatRelevanceSettings.getThreatRelevanceSettings();
-    if (signal?.aborted) {
-      return undefined;
-    }
+    signal?.throwIfAborted();
     const watermarks = await repo.findActivityWatermarks();
-    if (signal?.aborted) {
-      return undefined;
-    }
+    signal?.throwIfAborted();
     const stale = new Set(watermarks.filter(isStaleActivity).map((watermark) => watermark.id));
     const staleIds = [...stale];
     const scope = chooseActivityScope({
@@ -68,9 +78,7 @@ export const threatActivityService = defineService(
       isDailyBooking: params.isDailyBooking,
     });
     const edges = await repo.findActivityAttributionEdges(tenantId);
-    if (signal?.aborted) {
-      return undefined;
-    }
+    signal?.throwIfAborted();
     const lineage = buildActivityLineage(edges, gate);
     const { foldIds, anchorReadIds } = selectActivityFoldIds({
       scope,
@@ -86,9 +94,7 @@ export const threatActivityService = defineService(
       claims.actors,
     );
 
-    if (signal?.aborted) {
-      return undefined;
-    }
+    signal?.throwIfAborted();
     const folded = new Set(foldIds);
     await atomic(async ({ repo: tx }) => {
       await tx.deleteActivityAnchorsForAnalyses(staleIds);
