@@ -229,7 +229,7 @@ vi.mock('./opencti-sse-client', () => ({
 // either genuinely waiting out the reconnect backoff or (if mocked to resolve instantly) spinning
 // an unbounded tight loop between test setup and assertions.
 
-const { startAll, STREAM_TIMING } = await import('./opencti-connector-manager');
+const { startAll, STREAM_TIMING, whenAllConsumersStopped } = await import('./opencti-connector-manager');
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────
 
@@ -1000,6 +1000,33 @@ describe('opencti-connector-manager', () => {
       'tenant-a', '1000000000499', expect.any(Date), null, 500, expect.any(Number),
     ));
     expect(mockUpsertStreamObject).not.toHaveBeenCalled();
+  });
+
+  it('should wait for a stopped consumer to write its position before saying every consumer has stopped', async () => {
+    mockGetSettings.mockResolvedValue({ tenantId: 'tenant-a', ...baseSettings });
+    let resolveFinalWrite: () => void = () => {};
+    mockUpdateCursor.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveFinalWrite = () => resolve({ reachedLiveTailAt: null, objectsRead: 1 });
+    }));
+    mockConsumeOpenCtiStream.mockReturnValue(fakeStream([createEvent('1620249512318-0', 'create', stixThreat)], controller.signal));
+
+    startAll(controller.signal);
+    await vi.waitFor(() => expect(mockUpsertStreamObject).toHaveBeenCalledTimes(1));
+    controller.abort();
+    await vi.waitFor(() => expect(mockUpdateCursor).toHaveBeenCalledWith('tenant-a', '1620249512318-0', expect.any(Date), null, 1, expect.any(Number)));
+
+    let stopped = false;
+    const allStopped = whenAllConsumersStopped().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(stopped).toBe(false);
+
+    resolveFinalWrite();
+    await allStopped;
+    expect(mockLogFromError).not.toHaveBeenCalled();
   });
 
   it('serializes an in-flight idle flush against a subsequent forced flush instead of running them concurrently', async () => {

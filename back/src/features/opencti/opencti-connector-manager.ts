@@ -431,9 +431,8 @@ const startConsumerForTenant = (tenantId: string, engineSignal: AbortSignal): vo
 };
 
 /**
- * Resolves once every running consumer has ended, final flush included. The worker never waits on
- * it, its process being on its way down either way; a caller whose database outlives the consumer
- * has to.
+ * Resolves once every running consumer has ended, final flush included, which writes the stream's
+ * position: the database must outlive it.
  */
 export const whenAllConsumersStopped = async (): Promise<void> => {
   while (consumerSessions.size > 0) {
