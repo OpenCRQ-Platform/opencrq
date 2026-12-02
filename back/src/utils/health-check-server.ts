@@ -54,7 +54,8 @@ export const createHealthCheckServer = ({ children, heartbeatTimeoutMs, isWaitin
     res.setHeader('Content-Type', 'application/json');
     // Not `new URL()`: it throws on a target the HTTP parser accepts (`//[`), and a throw here is
     // an uncaught exception that stops the process manager.
-    if ((req.url ?? '/').split('?', 1)[0].replace(/\/+$/, '') === LIVENESS_PATH) {
+    const path = (req.url ?? '/').split('?', 1)[0];
+    if (path === LIVENESS_PATH || path === `${LIVENESS_PATH}/`) {
       const waitingToBeStopped = isWaitingToBeStopped();
       const live = healthy || waitingToBeStopped;
       res.statusCode = live ? 200 : 503;
