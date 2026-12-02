@@ -5,14 +5,15 @@ require('./tracing');
 
 import type { ChildProcess } from 'node:child_process';
 import { fork } from 'node:child_process';
-import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { uuidv7 } from 'uuidv7';
 import type { HealthStatus } from './utils/health-check';
+import type { ChildHealth } from './utils/health-check-server';
 import { getProcessName, pmConfig } from './config';
 import { collectMetricsSnapshot, stopTelemetry } from './tracing';
 import { onHealthReport } from './utils/health-check';
+import { createHealthCheckServer } from './utils/health-check-server';
 import { createChildExitHandling } from './utils/child-exit';
 import { runFinalCleanup } from './utils/final-cleanup';
 import { CHILD_STOP_DEADLINE_MS } from './utils/shutdown-budget';
@@ -38,11 +39,6 @@ logTrace('Process Manager is starting', {
   dev: pmConfig.inDev,
   nodejs: process.version,
 });
-
-interface ChildHealth {
-  status: HealthStatus,
-  lastHeartbeat: number,
-}
 
 type StopProcessManager = (onStop?: () => void, onAlreadyStopping?: () => void) => void;
 
@@ -158,37 +154,12 @@ const startChild = (processName: string, { script, memory }: { script: string, m
   }
 };
 
-const isHealthy = () => {
-  if (children.size === 0) {
-    return false;
-  }
-
-  const now = Date.now();
-  for (const [processName, health] of children) {
-    if (health.status !== 'RUNNING') {
-      logTrace('Unhealthy child status', { processName, status: health.status });
-      return false;
-    }
-    if (now - health.lastHeartbeat > pmConfig.process_manager.heartbeat_timeout) {
-      logTrace('Child heartbeat timeout', { processName, lastHeartbeat: health.lastHeartbeat });
-      return false;
-    }
-  }
-  return true;
-};
-
 const startHealthCheckServer = () => {
-  const server = createServer((_, res) => {
-    const healthy = isHealthy();
-    const childrenHealthStates = Array.from(children.entries()).map(([processName, health]) => ({
-      processName,
-      status: health.status,
-      lastHeartbeat: new Date(health.lastHeartbeat),
-    }));
-
-    res.statusCode = healthy ? 200 : 503;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ healthy, childrenHealthStates }));
+  const server = createHealthCheckServer({
+    children,
+    heartbeatTimeoutMs: pmConfig.process_manager.heartbeat_timeout,
+    isWaitingToBeStopped: childExit.isWaitingToBeStopped,
+    logger,
   });
 
   server.on('error', (err) => {
