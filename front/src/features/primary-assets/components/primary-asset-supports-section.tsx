@@ -99,7 +99,6 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
               currentAssetId={primaryAssetId}
               keepsViewInAddress={false}
               arrangement={arrangement}
-              marksCurrentAsset
               focusHops={{ value: hops, onChange: setHops }}
               focusOn={[primaryAssetId]}
               declaresDependencies

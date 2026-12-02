@@ -17,7 +17,7 @@ import { PrimaryAssetSection } from '../../primary-assets/components/primary-ass
 import { BreakingScenariosSection } from '../../requirements/components/breaking-scenarios-section';
 import { StakeTable } from '../../requirements/components/requirement-stake-section';
 import { breakingScenarioRows, brokenMap, buildStakeGraph, stakeRows, withParties } from '../../requirements/requirement-page-utils';
-import { buildRequirementsGraph } from '../../requirements/requirements-graph-utils';
+import { buildRequirementsGraph, partyNodeId } from '../../requirements/requirements-graph-utils';
 import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { interestedPartyPageListSearchSchema } from '../interested-party-page-list-search';
 import { PartyRequirementsSection } from './party-requirements-section';
@@ -69,6 +69,7 @@ export const InterestedPartyPage: FunctionComponent<InterestedPartyPageProps> = 
         {filters.stakeView === 'graph' && (
           <ChainGraphCard
             instanceKey="interested-party-page:stake"
+            markedNodeId={partyNodeId(party.id)}
             organizationId={organizationId}
             model={withParties(buildStakeGraph(owed, rows, loaded.model, loaded.links, graphAssets, broken), [party], owedIds)}
             arrowsLegend={t`The arrows follow an outage from a primary asset, through the assets depending on it, to the requirements owed to this interested party.`}
@@ -108,6 +109,7 @@ export const InterestedPartyPage: FunctionComponent<InterestedPartyPageProps> = 
 
       <BreakingScenariosSection
         title={t`Risk scenarios that break those requirements`}
+        markedNodeId={partyNodeId(party.id)}
         organizationId={organizationId}
         rows={scenarioRows}
         brokenText={(row) => namesOf(row.brokenIds)}

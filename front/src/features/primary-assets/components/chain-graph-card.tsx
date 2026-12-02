@@ -22,10 +22,12 @@ interface ChainGraphCardProps {
   emptyState: ReactNode,
   /** Names this card among the others of its page, so that its display choices, its view and its hidden nodes are its own. */
   instanceKey: string,
+  /** The node the page is about, by its graph id. */
+  markedNodeId?: string,
 }
 
 /** A section graph of the primary asset page: the asset, what an outage of it travels along, and where it lands. */
-export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organizationId, model, arrowsLegend, emptyState, instanceKey }) => {
+export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organizationId, model, arrowsLegend, emptyState, instanceKey, markedNodeId }) => {
   const actionContext = useGraphActionContext({ surface: 'primary-asset-chain', organizationId });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const growth = useSectionGraphGrowth();
@@ -66,6 +68,7 @@ export const ChainGraphCard: FunctionComponent<ChainGraphCardProps> = ({ organiz
       <div className="@container relative flex min-h-0 flex-1 flex-col">
         <RequirementsGraph
           instanceKey={instanceKey}
+          markedNodeId={markedNodeId}
           model={model}
           selectedId={selectedId}
           onSelect={setSelectedId}

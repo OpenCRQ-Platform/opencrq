@@ -30,7 +30,6 @@ import {
   LINK_INK_ALPHA,
   LINK_WIDTH,
   linkInk,
-  MARKED_HALO_ALPHA,
   NODE_RADIUS,
   paintArrowHead,
   paintHalo,
@@ -219,8 +218,6 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     } else {
       if (isSelected) {
         paintHalo(ctx, x, y, painter.reach(entity), painter.corner(entity), { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
-      } else if (node.isCurrent) {
-        paintHalo(ctx, x, y, painter.reach(entity), painter.corner(entity), { color: palette.label, alpha: MARKED_HALO_ALPHA });
       }
       painter.paint(ctx, x, y, entity, { globalScale });
     }

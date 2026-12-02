@@ -84,6 +84,8 @@ interface PrimaryAssetGraphCardProps {
   onHiddenCriteriaChange: (hiddenCriteria: Array<RequirementCriterion>) => void,
   /** Draws this requirement alone, its layer always on, for a page about it. */
   focusRequirementId?: string,
+  /** The primary asset a page about it shows the graph on; a page about a requirement marks `focusRequirementId`. */
+  pageAssetId?: string,
   /** One section of a page among others: the card lays its graph out by the forces only and leaves the blast radius to `onShowBlastRadius`, or to the asset's page. */
   inSection?: boolean,
   /** Where a page offering views of its own shows the blast radius in its own frame; left out, an action leads to the asset's page. */
@@ -155,6 +157,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   hiddenCriteria,
   onHiddenCriteriaChange,
   focusRequirementId,
+  pageAssetId,
   inSection: givenInSection,
   onShowBlastRadius,
   focusHops,
@@ -584,6 +587,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       <div ref={graphAreaRef} className="@container relative flex min-h-0 flex-1 flex-col">
         <PrimaryAssetGraph
           model={drawnModel}
+          markedNodeId={focusRequirementId ?? pageAssetId}
           fadedIds={fadedIds}
           selection={selection}
           onPick={setPickedIds}

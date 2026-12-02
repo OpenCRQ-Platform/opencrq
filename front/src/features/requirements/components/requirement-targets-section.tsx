@@ -20,7 +20,7 @@ import { ChainGraphCard } from '../../primary-assets/components/chain-graph-card
 import { PrimaryAssetSection } from '../../primary-assets/components/primary-asset-section';
 import { requirementTargets } from '../requirement-reach-utils';
 import { brokenMap, targetCount } from '../requirement-page-utils';
-import { buildRequirementsGraph } from '../requirements-graph-utils';
+import { buildRequirementsGraph, requirementNodeId } from '../requirements-graph-utils';
 import { ManageRequirementTargetsDrawer } from './manage-requirement-targets-drawer';
 import { UnlinkCell } from './unlink-cell';
 
@@ -116,6 +116,7 @@ export const RequirementTargetsSection: FunctionComponent<RequirementTargetsSect
       {view === 'graph' && (
         <ChainGraphCard
           instanceKey="requirement-page:targets"
+          markedNodeId={requirementNodeId(requirement.id)}
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow an outage from the primary assets it covers, through the business resources they carry, to the requirement.`}

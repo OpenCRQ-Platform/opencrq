@@ -38,14 +38,11 @@ import {
   fadedAlpha,
   GLYPH_SIZE,
   HALO_ALPHA,
-  HALO_GAP,
-  HALO_WIDTH,
   LABEL_OFFSET,
   LINK_COLOR_PROPERTY,
   LINK_INK_ALPHA,
   LINK_WIDTH,
   linkInk,
-  MARKED_HALO_ALPHA,
   NODE_RADIUS,
   nodeCaptionBox,
   paintArrowHead,
@@ -98,7 +95,6 @@ const BUBBLE_TEXT_PX = 10;
 const BUBBLE_INSET_X = 12;
 const BUBBLE_TOP = 24;
 /** The marked node's halo is always drawn, so its links and labels stop short of it. */
-const MARKED_EXTRA_REACH = HALO_GAP + HALO_WIDTH / 2;
 /** Screen pixels from its centre a node that expands on a click is hit at, whatever the zoom: a 24 px target. */
 const EXPANDING_NODE_HIT_PX = 12;
 const FOCUSED_LINK_WIDTH = 2.2;
@@ -491,7 +487,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   };
 
   /** How far a node's ink reaches from its centre, which is where a line touching it must stop. */
-  const nodeReach = (node: DependencyGraphNode): number => inkReach(node) + (node.id === markedNodeId ? MARKED_EXTRA_REACH : 0);
+  const nodeReach = (node: DependencyGraphNode): number => inkReach(node);
 
   const cornerOf = (node: DependencyGraphNode): number | null => {
     const resolved = entity(node);
@@ -666,8 +662,6 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     ctx.globalAlpha *= inkAlpha(node, hoveredNodeId);
     if (selectedId === node.id && node.type !== AGGREGATE_NODE) {
       paintSelectionHalo(ctx, node, x, y);
-    } else if (node.id === markedNodeId) {
-      paintHalo(ctx, x, y, inkReach(node), cornerOf(node), { color: palette.label, alpha: MARKED_HALO_ALPHA });
     }
 
     const resolved = entity(node);

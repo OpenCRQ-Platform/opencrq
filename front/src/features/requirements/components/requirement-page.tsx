@@ -16,7 +16,7 @@ import { securityCriterionLabel } from '../../primary-assets/primary-asset-field
 import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { requirementPageListSearchSchema } from '../requirement-page-list-search';
 import { breakingScenarioRows, brokenMap, stakeRows } from '../requirement-page-utils';
-import { buildRequirementsGraph } from '../requirements-graph-utils';
+import { buildRequirementsGraph, requirementNodeId } from '../requirements-graph-utils';
 import { protectedCriteria } from '../requirements-utils';
 import { BreakingScenariosSection } from './breaking-scenarios-section';
 import { RequirementPartiesSection } from './requirement-parties-section';
@@ -104,6 +104,7 @@ export const RequirementPage: FunctionComponent<RequirementPageProps> = ({ requi
 
       <BreakingScenariosSection
         title={t`Risk scenarios that break it`}
+        markedNodeId={requirementNodeId(requirement.id)}
         organizationId={organizationId}
         rows={scenarioRows}
         nameOf={nameOf}

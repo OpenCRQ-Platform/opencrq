@@ -22,7 +22,7 @@ import { PrimaryAssetSection } from '../../primary-assets/components/primary-ass
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { UnlinkCell } from '../../requirements/components/unlink-cell';
 import { brokenMap, withParties } from '../../requirements/requirement-page-utils';
-import { buildRequirementsGraph } from '../../requirements/requirements-graph-utils';
+import { buildRequirementsGraph, partyNodeId } from '../../requirements/requirements-graph-utils';
 import { protectedCriteria } from '../../requirements/requirements-utils';
 import { LinkPartyRequirementsDrawer } from './link-party-requirements-drawer';
 
@@ -149,6 +149,7 @@ export const PartyRequirementsSection: FunctionComponent<PartyRequirementsSectio
       {view === 'graph' && (
         <ChainGraphCard
           instanceKey="interested-party-page:requirements"
+          markedNodeId={partyNodeId(party.id)}
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow an outage from the primary assets the requirements cover to the interested party they are owed to.`}

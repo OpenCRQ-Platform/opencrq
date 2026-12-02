@@ -211,6 +211,7 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
         <SectionGraphGrowth>
           {(growth) => (
             <PrimaryAssetGraphCard
+              pageAssetId={primaryAssetId}
               instanceKey="primary-asset-page:requirements"
               extraHeight={growth}
               organizationId={organizationId}

@@ -4214,6 +4214,9 @@ msgstr "Centre on this asset"
 msgid "Centre on this threat"
 msgstr "Centre on this threat"
 
+msgid "Centre on what this page is about"
+msgstr "Centre on what this page is about"
+
 msgid "Centred on {centreText}"
 msgstr "Centred on {centreText}"
 

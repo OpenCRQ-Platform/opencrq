@@ -13,7 +13,7 @@ import { CutText } from '../../../components/ui/cut-text';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
-import { buildInterestedPartiesGraph } from '../../requirements/requirements-graph-utils';
+import { assetNodeId, buildInterestedPartiesGraph } from '../../requirements/requirements-graph-utils';
 import { formatList } from '../../../utils/format-list';
 import { interestedPartyRows } from '../primary-asset-page-utils';
 import { ChainGraphCard } from './chain-graph-card';
@@ -116,6 +116,7 @@ export const PrimaryAssetPartiesSection: FunctionComponent<PrimaryAssetPartiesSe
       {view === 'graph' && (
         <ChainGraphCard
           instanceKey="primary-asset-page:parties"
+          markedNodeId={assetNodeId(primaryAssetId)}
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow an outage of this asset, through the assets depending on it, to the requirements and the parties they are owed to.`}

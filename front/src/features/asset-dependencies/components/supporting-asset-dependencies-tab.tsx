@@ -160,7 +160,6 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
           onDepthChange={setDepth}
           currentAssetId={supportingAssetId}
           arrangement={arrangement}
-          marksCurrentAsset
           focusHops={{ value: hops, onChange: setHops, centres: graphView.centres, onFocusChange: graphView.onFocusChange }}
           focusOn={[supportingAssetId]}
           declaresDependencies

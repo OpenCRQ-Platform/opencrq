@@ -13,7 +13,7 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTenant } from '../../../providers/tenant-provider';
 import { formatDollar } from '../../../utils/format-currency';
-import { buildRiskScenariosGraph } from '../../requirements/requirements-graph-utils';
+import { assetNodeId, buildRiskScenariosGraph } from '../../requirements/requirements-graph-utils';
 import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { scenarioRows, upstreamProviders } from '../primary-asset-page-utils';
 import { ChainGraphCard } from './chain-graph-card';
@@ -146,6 +146,7 @@ export const PrimaryAssetScenariosSection: FunctionComponent<PrimaryAssetScenari
       {view === 'graph' && (
         <ChainGraphCard
           instanceKey="primary-asset-page:scenarios"
+          markedNodeId={assetNodeId(primaryAssetId)}
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow a risk scenario from the asset it targets, through the assets this one depends on, to this asset.`}

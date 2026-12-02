@@ -88,7 +88,6 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
           depth={depth}
           onDepthChange={setDepth}
           currentAssetId={supportingAssetId}
-          marksCurrentAsset
           grammar="access_relations"
           filters={{
             sections: [depthFilter(depth, DEFAULT_DEPTH, DEPENDENCY_GRAPH_MAX_DEPTH, setDepth)],

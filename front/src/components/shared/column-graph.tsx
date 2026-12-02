@@ -43,7 +43,7 @@ import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, s
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, nameHalfWidth, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MARKED_HALO_ALPHA, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, nameHalfWidth, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { activeFilterCount } from './column-graph-filters-utils';
 import { ColumnGraphNotice } from './column-graph-notice';
@@ -740,7 +740,10 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   onToggleFullScreen: () => void,
   /** Left out when the container sizes the graph itself, which is what full screen does. */
   height?: number,
-  /** The node the page is about, reachable from the toolbar, since the layout can put it anywhere. */
+  /**
+   * The node the page is about: the engine rings it, the same grey on every graph, and reaches it
+   * from the toolbar, since the layout can put it anywhere.
+   */
   markedNodeId?: string,
   toolbar?: ColumnGraphToolbarSlots,
   /**
@@ -2634,6 +2637,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const paintPlacedNode = (node: PlacedNode<N>, ctx: CanvasRenderingContext2D, globalScale: number): void =>
     paintFadedIf(isFaded(node.id) || isLeftOut(node.id), ctx, () => {
+      if (node.id === markedNodeId) {
+        paintHalo(ctx, node.x ?? 0, node.y ?? 0, nodeReach(node), nodeHalo?.(node)?.corner ?? null, { color: readCanvasColor('--fds-text-default-primary', '#0b0b0b'), alpha: MARKED_HALO_ALPHA });
+      }
       const halo = node.id === pointedNodeId ? nodeHalo?.(node) : null;
       if (halo !== null && halo !== undefined) {
         paintHalo(ctx, node.x ?? 0, node.y ?? 0, nodeReach(node), halo.corner, { color: halo.color, alpha: HOVER_HALO_ALPHA }, HOVER_HALO_WIDTH);
@@ -4481,8 +4487,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         disabledReason: hasPicked ? undefined : nothingSelected,
         onSelect: frameSelection,
       }]),
-    ...(markedNode !== undefined && centreOnMarkedLabel !== undefined
-      ? [{ id: 'locate-marked', group: 'view' as const, priority: 85, label: centreOnMarkedLabel, icon: <LocateFixed className="size-4" aria-hidden />, onSelect: centreOnMarked }]
+    ...(markedNode !== undefined
+      ? [{ id: 'locate-marked', group: 'view' as const, priority: 85, label: centreOnMarkedLabel ?? t`Centre on what this page is about`, icon: <LocateFixed className="size-4" aria-hidden />, onSelect: centreOnMarked }]
       : []),
     {
       id: 'full-screen',

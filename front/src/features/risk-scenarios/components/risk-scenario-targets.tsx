@@ -320,6 +320,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
           onFocusChange: viewState.onFocusChange,
         }}
         focusOn={[riskScenarioId]}
+        markedNodeId={riskScenarioId}
         selected={{ value: viewState.selection, onChange: viewState.setSelection }}
         scenarioLayer={organizationId === undefined || scenarios === undefined
           ? undefined

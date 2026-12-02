@@ -18,6 +18,7 @@ import { useTenant } from '../../../providers/tenant-provider';
 import { ChainGraphCard } from '../../primary-assets/components/chain-graph-card';
 import { PrimaryAssetSection } from '../../primary-assets/components/primary-asset-section';
 import { brokenMap, requirementNode, withParties } from '../requirement-page-utils';
+import { requirementNodeId } from '../requirements-graph-utils';
 import { ManageRequirementPartiesDrawer } from './manage-requirement-parties-drawer';
 import { UnlinkCell } from './unlink-cell';
 
@@ -130,6 +131,7 @@ export const RequirementPartiesSection: FunctionComponent<RequirementPartiesSect
       {view === 'graph' && (
         <ChainGraphCard
           instanceKey="requirement-page:parties"
+          markedNodeId={requirementNodeId(requirement.id)}
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={t`The arrows follow the requirement to the interested parties it is owed to.`}

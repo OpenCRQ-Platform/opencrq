@@ -50,6 +50,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
         <SectionGraphGrowth>
           {(growth) => (
             <PrimaryAssetGraphCard
+              pageAssetId={primaryAssetId}
               instanceKey="primary-asset-page:primaries"
               extraHeight={growth}
               organizationId={organizationId}

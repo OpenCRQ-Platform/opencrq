@@ -115,8 +115,8 @@ interface DependencyGraphCardProps extends DependencyGraphDepthSelectProps {
   drawsUnlinkedNodes?: boolean,
   /** The asset whose page holds the graph. */
   currentAssetId?: string,
-  /** Haloes that asset and names the halo in the legend, for a graph it does not root. */
-  marksCurrentAsset?: boolean,
+  /** The node the page is about, ringed and named in the legend: `currentAssetId` unless the page is about another entity, such as a risk scenario. */
+  markedNodeId?: string,
   /** The "i" of an asset's impact and of a link's share of the attack, on the Targets graph alone. */
   impactExplanations?: {
     asset: (assetId: string) => ReactNode,
@@ -215,7 +215,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   emptyState,
   drawsUnlinkedNodes,
   currentAssetId,
-  marksCurrentAsset,
+  markedNodeId: givenMarkedNodeId,
   impactExplanations,
   grammar,
   foldsByType,
@@ -235,6 +235,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   instanceKey,
   readingDefaults,
 }) => {
+  const markedNodeId = givenMarkedNodeId ?? currentAssetId;
   const keepsViewInAddress = givenKeepsViewInAddress ?? true;
   const history = useGraphHistory();
   const model = loadedModel ?? (failure === undefined ? null : EMPTY_MODEL);
@@ -652,7 +653,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       ),
       linkKinds,
       hasMutualLink: edges.some(isMutualEdge),
-      hasMarkedAsset: marksCurrentAsset === true && currentAssetId !== undefined,
+      hasMarkedAsset: markedNodeId !== undefined && markedNodeId === currentAssetId,
     });
 
   /** The legend's type filter, a section per attribute the types drawn declare, and the kinds of link. */
@@ -759,7 +760,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
             setFitSignal((signal) => signal + 1);
           }}
           height={isFullScreen ? undefined : graphHeight + (extraHeight ?? 0)}
-          markedNodeId={marksCurrentAsset === true ? currentAssetId : undefined}
+          markedNodeId={markedNodeId}
           grammar={grammar}
           actionContext={actionContext}
           nodeActions={nodeActions}

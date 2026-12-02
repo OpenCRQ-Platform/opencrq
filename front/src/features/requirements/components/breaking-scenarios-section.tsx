@@ -29,6 +29,8 @@ interface BreakingScenariosSectionProps {
   arrowsLegend: string,
   emptyText: string,
   storageKey: string,
+  /** The node the page is about, by its graph id. */
+  markedNodeId?: string,
   view: SectionView,
   onViewChange: (view: SectionView) => void,
 }
@@ -44,6 +46,7 @@ export const BreakingScenariosSection: FunctionComponent<BreakingScenariosSectio
   arrowsLegend,
   emptyText,
   storageKey,
+  markedNodeId,
   view,
   onViewChange,
 }) => {
@@ -134,6 +137,7 @@ export const BreakingScenariosSection: FunctionComponent<BreakingScenariosSectio
       {view === 'graph' && (
         <ChainGraphCard
           instanceKey={storageKey}
+          markedNodeId={markedNodeId}
           organizationId={organizationId}
           model={graphModel}
           arrowsLegend={arrowsLegend}

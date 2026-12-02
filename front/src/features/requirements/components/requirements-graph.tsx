@@ -157,6 +157,8 @@ const nodeSentence = (model: RequirementsGraphModel, node: RequirementsGraphNode
 
 interface RequirementsGraphProps {
   model: RequirementsGraphModel,
+  /** The node the page is about, by its graph id (`requirementNodeId`, `assetNodeId`, `partyNodeId`). */
+  markedNodeId?: string,
   selectedId: string | null,
   onSelect: (nodeId: string | null) => void,
   /** Called with the nodes picked, in the order picked, whenever they change. */
@@ -202,6 +204,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   toolbar,
   status,
   actionContext,
+  markedNodeId,
 }) => {
   const { effectiveTheme } = useTheme();
   const palette = {
@@ -335,6 +338,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     <ColumnGraph
       nodes={model.nodes}
       links={model.edges}
+      markedNodeId={markedNodeId !== undefined && model.nodes.some((node) => node.id === markedNodeId) ? markedNodeId : undefined}
       signature={graphSignature(model)}
       columnGap={COLUMN_GAP}
       layout="free"

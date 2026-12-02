@@ -138,6 +138,8 @@ interface PrimaryAssetGraphProps {
   selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
   /** Every link between the primary assets of the scope, whatever the filters keep, which a hover card counts on. */
   allLinks: ReadonlyArray<PrimaryGraphLink>,
+  /** The node the page is about, a primary asset or a requirement. */
+  markedNodeId?: string,
   /** How many primary assets fall if each drawn one fails, following the links of `threshold`. */
   fallCounts: ReadonlyMap<string, number>,
   threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
@@ -281,6 +283,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   toolbar,
   reading: givenReading,
   actionContext,
+  markedNodeId,
 }) => {
   const reading = givenReading ?? NEUTRAL_READING;
   const { effectiveTheme } = useTheme();
@@ -568,6 +571,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       columnGap={columnGap}
       layout={layout ?? 'free'}
       nodeReach={nodeReach}
+      markedNodeId={markedNodeId !== undefined && nodeIds.has(markedNodeId) ? markedNodeId : undefined}
       captionDepth={captionDepth}
       denseForces={{
         group: (node) => (isAssetNode(node) ? node.asset.businessFunction ?? undefined : undefined),
