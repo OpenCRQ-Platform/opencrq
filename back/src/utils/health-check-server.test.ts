@@ -10,19 +10,22 @@ const HEARTBEAT_TIMEOUT_MS = 30_000;
 
 describe('the process manager health check server', () => {
   const children = new Map<string, ChildHealth>();
-  const exitCode = process.exitCode;
   let childExit: ReturnType<typeof createChildExitHandling>;
   let server: ReturnType<typeof createHealthCheckServer>;
   let baseUrl: string;
 
   const answers = async () => {
-    const [readiness, liveness] = await Promise.all([fetch(`${baseUrl}/health`), fetch(`${baseUrl}${LIVENESS_PATH}`)]);
+    const [readiness, liveness] = await Promise.all([fetch(`${baseUrl}/health/ready`), fetch(`${baseUrl}${LIVENESS_PATH}`)]);
     return { readiness: readiness.status, liveness: liveness.status };
   };
 
   const setChildren = (status: ChildHealth['status'], lastHeartbeat = Date.now()) => {
     children.set('http', { status, lastHeartbeat });
     children.set('worker', { status, lastHeartbeat });
+  };
+
+  const fenceWorker = () => {
+    childExit.onChildExit((onStop) => onStop?.(), { processName: 'worker', script: 'index-worker.mjs', code: RELEASE_FENCED_EXIT_CODE, signal: null });
   };
 
   beforeEach(async () => {
@@ -41,7 +44,6 @@ describe('the process manager health check server', () => {
 
   afterEach(async () => {
     childExit.onStopRequested();
-    process.exitCode = exitCode;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
@@ -60,17 +62,17 @@ describe('the process manager health check server', () => {
 
   it('should keep liveness up, and readiness down, while it waits to be stopped after a release takeover', async () => {
     setChildren('RUNNING');
-    childExit.onChildExit((onStop) => onStop?.(), { processName: 'worker', script: 'index-worker.mjs', code: RELEASE_FENCED_EXIT_CODE, signal: null });
+    fenceWorker();
     setChildren('EXITED');
 
     const liveness = await fetch(`${baseUrl}${LIVENESS_PATH}`);
     expect(liveness.status).toBe(200);
     expect(await liveness.json()).toMatchObject({ live: true, waitingToBeStopped: true });
-    expect((await fetch(`${baseUrl}/health`)).status).toBe(503);
+    expect((await fetch(`${baseUrl}/health/ready`)).status).toBe(503);
   });
 
   it('should take liveness down with readiness once a stop ends the wait', async () => {
-    childExit.onChildExit((onStop) => onStop?.(), { processName: 'worker', script: 'index-worker.mjs', code: RELEASE_FENCED_EXIT_CODE, signal: null });
+    fenceWorker();
     setChildren('EXITED');
     childExit.onStopRequested();
 
@@ -83,14 +85,26 @@ describe('the process manager health check server', () => {
     expect(await answers()).toEqual({ readiness: 503, liveness: 503 });
   });
 
-  it('should answer readiness on any path other than the liveness one', async () => {
+  it('should answer readiness on any path other than the liveness one, the /health deployments already probe included', async () => {
+    fenceWorker();
     setChildren('EXITED');
-    childExit.onChildExit((onStop) => onStop?.(), { processName: 'worker', script: 'index-worker.mjs', code: RELEASE_FENCED_EXIT_CODE, signal: null });
 
-    const root = await fetch(`${baseUrl}/`);
-    expect(root.status).toBe(503);
-    expect(await root.json()).toMatchObject({ healthy: false });
-    expect((await fetch(`${baseUrl}${LIVENESS_PATH}?probe=1`)).status).toBe(200);
+    for (const path of ['/health', '/']) {
+      const answer = await fetch(`${baseUrl}${path}`);
+      expect(answer.status).toBe(503);
+      expect(await answer.json()).toMatchObject({ healthy: false });
+    }
+  });
+
+  it('should answer liveness with a trailing slash or a query string', async () => {
+    fenceWorker();
+    setChildren('EXITED');
+
+    for (const path of [`${LIVENESS_PATH}/`, `${LIVENESS_PATH}?probe=1`, `${LIVENESS_PATH}/?probe=1`]) {
+      const answer = await fetch(`${baseUrl}${path}`);
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toMatchObject({ live: true });
+    }
   });
 
   it('should answer readiness on a target no URL parser accepts', async () => {

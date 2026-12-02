@@ -895,6 +895,7 @@
 - doc: docs/content/deploy/operate/health-probes.md
   watches:
     - back/src/utils/health-check.ts
+    - back/src/utils/health-check-server.ts
     - back/src/index-pm.ts
     - back/src/config-schema.ts
     - back/config/default.json
