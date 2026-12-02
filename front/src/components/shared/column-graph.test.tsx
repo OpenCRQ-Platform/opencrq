@@ -728,6 +728,17 @@ describe('ColumnGraph selection', () => {
     expect(graph.drawn.nodes.map((node) => node.id)).toEqual(['left', 'middle', 'right']);
   });
 
+  it('hides everything a graph walked from its start brought when the start itself is hidden', () => {
+    const walked = { hideRoots: ['left'], links: [...LINKS, { id: 'l2', source: 'middle', target: 'right' }] };
+    const { rerender } = render(graphWith(() => undefined, null, undefined, undefined, walked));
+    fireEvent.click(canvasOf(), { ...drawnAt('left'), shiftKey: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the selection' }));
+    rerender(graphWith(() => undefined, null, undefined, undefined, walked));
+    expect(graph.drawn.nodes).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Show hidden (3)' })).toBeTruthy();
+  });
+
   it('hides with a node of the query the counterparts no other node of the query reaches, and never another node of the query', async () => {
     const queried = { fromQuery: (node: { id: string }) => node.id !== 'middle', links: LINKS };
     const { rerender } = render(graphWith(() => undefined, null, undefined, undefined, queried));

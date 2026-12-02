@@ -368,6 +368,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       markedNodeId={markedNodeId !== undefined && model.nodes.some((node) => node.id === markedNodeId) ? markedNodeId : undefined}
       hideRoots={markedNodeId === undefined ? undefined : [markedNodeId]}
       fromQuery={(node) => node.kind === 'requirement'}
+      hideWalk="along-links"
       signature={graphSignature(model)}
       columnGap={COLUMN_GAP}
       layout="free"

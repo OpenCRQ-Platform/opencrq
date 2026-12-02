@@ -15,7 +15,6 @@ import {
   rectangleOf,
   selectionHighlight,
   selectionOf,
-  strandedBy,
   toggleInSelection,
   withNeighbours,
   withNodes,
@@ -209,51 +208,59 @@ describe('selectionHighlight', () => {
   });
 });
 
-describe('strandedBy', () => {
-  const nodes = ['root', 'a', 'b', 'c', 'd'];
-  const links = [
-    { source: 'a', target: 'root' },
-    { source: 'b', target: 'a' },
-    { source: 'c', target: 'b' },
-    { source: 'd', target: 'root' },
-    { source: 'c', target: 'd' },
-  ];
-
-  it('keeps what another path still reaches, and strands what hung only on the hidden nodes', () => {
-    expect(strandedBy(new Set(['a']), ['root'], nodes, links)).toEqual(new Set());
-    expect(strandedBy(new Set(['a', 'd']), ['root'], nodes, links)).toEqual(new Set(['b', 'c']));
-  });
-
-  it('leaves a node that no root reached before the hide', () => {
-    expect(strandedBy(new Set(['a', 'd']), ['root'], [...nodes, 'island'], links)).toEqual(new Set(['b', 'c']));
-  });
-
-  it('strands nothing once the roots themselves are hidden', () => {
-    expect(strandedBy(new Set(['root']), ['root'], nodes, links)).toEqual(new Set());
-  });
-});
-
 describe('orphanedBy', () => {
-  const queried = ['r1', 'r2'];
-  const nodes = ['r1', 'r2', 'party', 'shared', 'resource', 'island'];
-  const links = [
-    { source: 'r1', target: 'party' },
-    { source: 'r1', target: 'shared' },
-    { source: 'r2', target: 'shared' },
-    { source: 'resource', target: 'party' },
-  ];
+  describe('walking links either way', () => {
+    const nodes = ['root', 'a', 'b', 'c', 'd'];
+    const links = [
+      { source: 'a', target: 'root' },
+      { source: 'b', target: 'a' },
+      { source: 'c', target: 'b' },
+      { source: 'd', target: 'root' },
+      { source: 'c', target: 'd' },
+    ];
 
-  it('takes along what only the hidden node of the query reached, and keeps what another one still reaches', () => {
-    expect(orphanedBy(new Set(['r1']), queried, nodes, links)).toEqual(new Set(['party', 'resource']));
+    it('keeps what another path still reaches, and takes what hung only on the hidden nodes', () => {
+      expect(orphanedBy(new Set(['a']), ['root'], nodes, links)).toEqual(new Set());
+      expect(orphanedBy(new Set(['a', 'd']), ['root'], nodes, links)).toEqual(new Set(['b', 'c']));
+    });
+
+    it('leaves a node that no start brought', () => {
+      expect(orphanedBy(new Set(['a', 'd']), ['root'], [...nodes, 'island'], links)).toEqual(new Set(['b', 'c']));
+    });
+
+    it('takes everything the starts brought once they are all hidden', () => {
+      expect(orphanedBy(new Set(['root']), ['root'], nodes, links)).toEqual(new Set(['a', 'b', 'c', 'd']));
+    });
   });
 
-  it('takes a counterpart alone, unless nodes hung only on it', () => {
-    expect(orphanedBy(new Set(['shared']), queried, nodes, links)).toEqual(new Set());
-    expect(orphanedBy(new Set(['party']), queried, nodes, links)).toEqual(new Set(['resource']));
-  });
+  describe('walking along links', () => {
+    // r1 covers the resource c1, carried by a and b; r2 covers a alone.
+    const starts = ['r1', 'r2'];
+    const nodes = ['r1', 'r2', 'c1', 'a', 'b', 'party'];
+    const links = [
+      { source: 'r1', target: 'c1' },
+      { source: 'c1', target: 'a' },
+      { source: 'c1', target: 'b' },
+      { source: 'r2', target: 'a' },
+      { source: 'party', target: 'r1' },
+    ];
 
-  it('never takes a node of the query along, and takes every counterpart once the whole query is hidden', () => {
-    expect(orphanedBy(new Set(['shared', 'party']), queried, nodes, links)).toEqual(new Set(['resource']));
-    expect(orphanedBy(new Set(queried), queried, nodes, links)).toEqual(new Set(['party', 'shared', 'resource']));
+    it('takes what only the hidden start brought, even when a link still ties it to a node another start brought', () => {
+      expect(orphanedBy(new Set(['r1']), starts, nodes, links, 'along-links')).toEqual(new Set(['c1', 'b', 'party']));
+    });
+
+    it('keeps a node two starts brought while either is drawn', () => {
+      expect(orphanedBy(new Set(['r1']), starts, nodes, links, 'along-links').has('a')).toBe(false);
+      expect(orphanedBy(new Set(['r1', 'r2']), starts, nodes, links, 'along-links')).toEqual(new Set(['c1', 'a', 'b', 'party']));
+    });
+
+    it('takes a node alone unless nodes were brought only through it, and never a start', () => {
+      expect(orphanedBy(new Set(['a']), starts, nodes, links, 'along-links')).toEqual(new Set());
+      expect(orphanedBy(new Set(['c1']), starts, nodes, links, 'along-links')).toEqual(new Set(['b']));
+    });
+
+    it('takes the same nodes walking either way only when no other link ties them', () => {
+      expect(orphanedBy(new Set(['r1']), starts, nodes, links)).toEqual(new Set(['party']));
+    });
   });
 });

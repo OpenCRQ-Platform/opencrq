@@ -101,18 +101,26 @@ export const linksOfNodes = (
   .filter(({ source, target }) => (which !== 'incoming' && nodeIds.has(source)) || (which !== 'outgoing' && nodeIds.has(target)))
   .map(({ id }) => id));
 
-const reachedFrom = (roots: ReadonlyArray<string>, links: ReadonlyArray<{ source: string, target: string }>, excluded: ReadonlySet<string>): Set<string> => {
-  const neighbours = new Map<string, Array<string>>();
-  for (const { source, target } of links) {
-    if (!excluded.has(source) && !excluded.has(target)) {
-      neighbours.set(source, [...(neighbours.get(source) ?? []), target]);
-      neighbours.set(target, [...(neighbours.get(target) ?? []), source]);
+/**
+ * How what a start brought onto a graph is found again: along links walked either way, or along
+ * links followed in their direction or against it but never both on one path, for a graph built by
+ * walking its links one way from each start.
+ */
+export type GraphWalk = 'either-way' | 'along-links';
+
+type Ends = { source: string, target: string };
+
+const walked = (roots: ReadonlyArray<string>, links: ReadonlyArray<Ends>, excluded: ReadonlySet<string>, step: (link: Ends) => Array<[string, string]>): Set<string> => {
+  const next = new Map<string, Array<string>>();
+  for (const link of links.filter(({ source, target }) => !excluded.has(source) && !excluded.has(target))) {
+    for (const [from, to] of step(link)) {
+      next.set(from, [...(next.get(from) ?? []), to]);
     }
   }
   const reached = new Set(roots.filter((id) => !excluded.has(id)));
   const queue = [...reached];
-  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    for (const other of neighbours.get(next) ?? []) {
+  for (let node = queue.pop(); node !== undefined; node = queue.pop()) {
+    for (const other of next.get(node) ?? []) {
       if (!reached.has(other)) {
         reached.add(other);
         queue.push(other);
@@ -122,38 +130,30 @@ const reachedFrom = (roots: ReadonlyArray<string>, links: ReadonlyArray<{ source
   return reached;
 };
 
+const broughtBy = (roots: ReadonlyArray<string>, links: ReadonlyArray<Ends>, excluded: ReadonlySet<string>, walk: GraphWalk): Set<string> => (walk === 'either-way'
+  ? walked(roots, links, excluded, ({ source, target }) => [[source, target], [target, source]])
+  : new Set([
+    ...walked(roots, links, excluded, ({ source, target }) => [[source, target]]),
+    ...walked(roots, links, excluded, ({ source, target }) => [[target, source]]),
+  ]));
+
 /**
- * The nodes a root reached along links walked either way until `hiddenIds` cut them off. A node no
- * root reached before stays, and a root only leaves when hidden itself: on a graph drawn from a
- * query, whose nodes are the roots, hiding the last of them takes every counterpart along.
+ * The nodes the starts brought onto the graph that `hiddenIds` cut off from every start still drawn:
+ * a node two starts brought stays while either is. A start only leaves when hidden itself, and
+ * hiding every start takes all they brought; a node no start brought stays.
  */
 export const orphanedBy = (
   hiddenIds: ReadonlySet<string>,
-  rootIds: ReadonlyArray<string>,
+  startIds: ReadonlyArray<string>,
   nodeIds: ReadonlyArray<string>,
-  links: ReadonlyArray<{ source: string, target: string }>,
+  links: ReadonlyArray<Ends>,
+  walk: GraphWalk = 'either-way',
 ): Set<string> => {
   const drawn = new Set(nodeIds);
-  const roots = rootIds.filter((id) => drawn.has(id));
-  const before = reachedFrom(roots, links, new Set());
-  const after = reachedFrom(roots, links, hiddenIds);
+  const starts = startIds.filter((id) => drawn.has(id));
+  const before = broughtBy(starts, links, new Set(), walk);
+  const after = broughtBy(starts, links, hiddenIds, walk);
   return new Set(nodeIds.filter((id) => before.has(id) && !after.has(id) && !hiddenIds.has(id)));
-};
-
-/**
- * `orphanedBy` on a graph built by walking links from its roots, except that everything stays once
- * no root is left drawn: hiding where the walk started never empties the graph.
- */
-export const strandedBy = (
-  hiddenIds: ReadonlySet<string>,
-  rootIds: ReadonlyArray<string>,
-  nodeIds: ReadonlyArray<string>,
-  links: ReadonlyArray<{ source: string, target: string }>,
-): Set<string> => {
-  const drawn = new Set(nodeIds);
-  return rootIds.filter((id) => drawn.has(id)).every((id) => hiddenIds.has(id))
-    ? new Set()
-    : orphanedBy(hiddenIds, rootIds, nodeIds, links);
 };
 
 /** Links are left out: the inverse of a set of links is rarely what a reader means. */

@@ -21,7 +21,7 @@ import type { LinkLabelRequest } from './column-graph-link-labels-utils';
 import type { LabelDetail } from './column-graph-paint';
 import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphImageCaption } from './graph-image-export';
-import type { GraphSelection, LinksOfNodes, SelectedElement } from './column-graph-selection-utils';
+import type { GraphSelection, GraphWalk, LinksOfNodes, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
 import type { FocusForm } from './column-graph-toolbar-utils';
@@ -76,7 +76,6 @@ import {
   selectionHighlight,
   selectionOf,
   selectionSize,
-  strandedBy,
   toggleInSelection,
   withNeighbours,
   withNodes,
@@ -803,18 +802,18 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    */
   nodeWeight?: (node: N) => number,
   /**
-   * The nodes a graph built by walking links starts from: hiding a node also hides what no longer
-   * hangs on them, one undo step for all. A focus walks from its centres, so they stand for these
-   * meanwhile.
+   * The nodes a graph built by walking links starts from: hiding a node also hides what only it
+   * brought onto the graph, one undo step for all, and hiding them all takes everything they brought.
+   * A focus walks from its centres, so they stand for these meanwhile.
    */
   hideRoots?: ReadonlyArray<string>,
   /**
-   * Which nodes a graph without `hideRoots` drew from its query, the others standing there as their
-   * counterparts: hiding a node also hides the counterparts no drawn node of the query still reaches,
-   * one undo step for all. A node of the query only leaves when hidden itself. Left out, hiding takes
-   * the node alone.
+   * Which nodes a graph without `hideRoots` drew from its query, each the start of what it brought
+   * onto the graph, as `hideRoots` are. Left out, hiding takes the node alone.
    */
   fromQuery?: (node: N) => boolean,
+  /** How a start brought its nodes onto the graph, walking its links either way by default. A focus walks either way. */
+  hideWalk?: GraphWalk,
   /**
    * Names this graph for a return to it: the nodes it was centred on and the ones picked when it
    * unmounts are put back when a graph with the same key mounts again.
@@ -1105,6 +1104,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   focusOn,
   hideRoots,
   fromQuery,
+  hideWalk,
   nodeWeight,
   keepsStateAs: givenKeepsStateAs,
   selection,
@@ -3538,11 +3538,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const before = ownHiddenIds;
     const drawnIds = drawnData.nodes.map((node) => node.id);
     const drawnEnds = drawnData.links.map((link) => ({ source: linkEndId(link.source), target: linkEndId(link.target) }));
-    const roots = focused === null ? hideRoots : focused.centreIds;
-    const queried = roots === undefined && fromQuery !== undefined ? drawnData.nodes.filter(fromQuery).map((node) => node.id) : undefined;
-    const stranded = roots !== undefined
-      ? strandedBy(ids, roots, drawnIds, drawnEnds)
-      : (queried === undefined ? new Set<string>() : orphanedBy(ids, queried, drawnIds, drawnEnds));
+    const starts = focused?.centreIds
+      ?? hideRoots
+      ?? (fromQuery === undefined ? undefined : drawnData.nodes.filter(fromQuery).map((node) => node.id));
+    const stranded = starts === undefined
+      ? new Set<string>()
+      : orphanedBy(ids, starts, drawnIds, drawnEnds, focused === null ? hideWalk : 'either-way');
     const after = new Set([...ownHiddenIds, ...ids, ...stranded]);
     writeHidden(after);
     const names = namesOf(ids);
