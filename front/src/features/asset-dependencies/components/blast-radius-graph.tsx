@@ -2,9 +2,11 @@ import type { ColumnGraphStatus } from '../../../components/shared/column-graph-
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
-import { Building2, ScrollText } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
-import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
+import type { RequirementCriterion } from '../../requirements/requirements-utils';
+import type { GraphActionContext } from '../../../components/shared/graph-node-actions';
+import type { GraphEntityNode } from '../../../components/shared/graph-entity-types';
+import type { GraphReading } from '../../../components/shared/graph-reading';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
@@ -13,7 +15,9 @@ import type { GraphImageCaption } from '../../../components/shared/graph-image-e
 import type { RadialLayout, SourceBox } from '../../../components/shared/radial-layout-utils';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
-import { GraphNodeCard } from '../../../components/shared/graph-node-card';
+import { createEntityPainter, entityCard, registeredNodeActions } from '../../../components/shared/graph-entity-render';
+import { SHAPE_HALF_SIZE } from '../../../components/shared/graph-entity-paint';
+import { linkScaleStep } from '../../../components/shared/graph-link-types';
 import { boundsOf, freestAngle } from '../../../components/shared/radial-layout-utils';
 import { boxesOverlap, roomAround, roomBeside } from '../../../components/shared/column-graph-geometry';
 import {
@@ -23,27 +27,28 @@ import {
   captionUnit,
   fadedAlpha,
   fitLabel,
-  GLYPH_SIZE,
   HALO_ALPHA,
   LABEL_TEXT,
+  LINK_COLOR_PROPERTY,
+  LINK_INK_ALPHA,
+  LINK_WIDTH,
   linkInk,
   MIN_TEXT_SCALE,
   paintArrowHead,
   paintHalo,
   readCanvasColor,
-  TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
 import { useTheme } from '../../../providers/theme-provider';
-import { paintGlyph, PRIMARY_ASSET_GLYPH, REQUIREMENT_GLYPH } from '../dependency-graph-painter';
-import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
+import { NEUTRAL_READING } from '../../../components/shared/graph-reading';
+import { REQUIREMENT_TYPE } from '../../requirements/requirement-entity-type';
+import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels } from '../graph-selection-labels';
 import { levelRank, loopNeeded, loopReturn, outageChain } from '../blast-radius-utils';
-import { overallLevelColorProperty, overallLevelLabel, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
+import { overallLevelLabel } from './primary-asset-graph';
 
 const HALF_SIZE = 17;
 const CENTRE_HALF_SIZE = 26;
-const CORNER = 7;
 const LABEL_GAP = 7;
 /** Screen pixels: a name longer is cut, its whole shown on hover and in the list, except a lone failing asset's. */
 const LABEL_MAX_PX = 200;
@@ -92,14 +97,7 @@ export const sourceRoom = (name: string, several: boolean): SourceBox => {
   return { ...box, halfWidth: box.halfWidth * NAME_ROOM_FACTOR };
 };
 
-/** Ink and width by the strength of the link a hit is reached by; a direct support link has none. */
-export const LINK_STYLE: Record<PrimaryToPrimaryLinkStrength | 'direct', { width: number, alpha: number }> = {
-  critical: { width: 3.2, alpha: 1 },
-  important: { width: 2, alpha: 0.75 },
-  minor: { width: 1.2, alpha: 0.4 },
-  unknown: { width: 1.4, alpha: 0.7 },
-  direct: { width: 2, alpha: 0.85 },
-};
+const DASHED = [6, 4];
 
 /** A node reached through a weaker chain is drawn paler, so the eye lands on what certainly falls. */
 const WEAKEST_ALPHA: Record<PrimaryToPrimaryLinkStrength | 'direct', number> = {
@@ -123,6 +121,7 @@ export interface BlastRadiusNode {
   hit: BlastRadiusHit | null,
   /** A requirement the outage puts at stake, drawn past the asset it covers. */
   requirement?: { broken: boolean },
+  entity: GraphEntityNode,
 }
 
 interface BlastRadiusLink {
@@ -141,13 +140,17 @@ export interface DrawnSource {
   color: string,
   /** A requirement read in reverse: what can break it sits around it. */
   isRequirement?: boolean,
+  entity: GraphEntityNode,
 }
 
 /** A requirement at stake, hung past the asset whose outage reaches it. */
 export interface RequirementEnd {
+  /** The slot it is drawn in, one per asset reaching it. */
   id: string,
+  requirementId: string,
   name: string,
   broken: boolean,
+  criteria: ReadonlyArray<RequirementCriterion>,
   parentId: string,
 }
 
@@ -186,6 +189,8 @@ interface BlastRadiusGraphProps {
   toolbar?: ColumnGraphToolbarSlots,
   onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   status?: ColumnGraphStatus,
+  reading?: GraphReading,
+  actionContext?: GraphActionContext,
 }
 
 const strengthKey = (strength: PrimaryToPrimaryLinkStrength | null): PrimaryToPrimaryLinkStrength | 'direct' => strength ?? 'direct';
@@ -236,7 +241,10 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   toolbar,
   onFocusBlastRadius,
   status,
+  reading: givenReading,
+  actionContext,
 }) => {
+  const reading = givenReading ?? NEUTRAL_READING;
   const requirementEnds = givenRequirementEnds ?? [];
   const selectedLinkId = givenSelectedLinkId ?? null;
   const inward = givenInward === true;
@@ -247,13 +255,14 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     muted: readCanvasColor('--fds-text-default-secondary', '#52514e'),
     ring: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
     accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
-    link: readCanvasColor(PRIMARY_LINK_COLOR_PROPERTY, '#1fa9a9'),
-    unknown: readCanvasColor(UNKNOWN_STRENGTH_COLOR_PROPERTY, '#7a7c85'),
+    link: readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8'),
     failing: readCanvasColor('--fds-color-feedback-error-primary', '#e51e10'),
     loop: readCanvasColor('--fds-color-feedback-warning-primary', '#e6700f'),
-    requirement: readCanvasColor(REQUIREMENT_INK_PROPERTY[effectiveTheme], '#a47af0'),
+    icon: readCanvasColor('--fds-icon-default', '#0b0b0b'),
+    pillInk: readCanvasColor('--fds-text-negative-primary', '#18191b'),
   };
-  const levelInk = (level: SecurityNeedLevel | null): string => readCanvasColor(overallLevelColorProperty(level), '#7a7c85');
+  const painter = createEntityPainter(effectiveTheme, { surface: palette.surface, pillText: palette.pillInk, neutral: palette.icon });
+  const primaryEntity = (id: string, name: string): GraphEntityNode => ({ id, type: PRIMARY_ASSET_TYPE, data: { id, name, overallLevel: levels.get(id) ?? null } });
 
   const sourceById = new Map(sources.map((source) => [source.id, source]));
   const sourceNames = sources.map((source) => source.name).join(', ');
@@ -272,6 +281,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         name: source.name,
         overallLevel: levels.get(source.id) ?? null,
         hit: null,
+        entity: source.entity,
       };
     }),
     ...hits.map((hit): BlastRadiusNode => {
@@ -286,6 +296,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         name: names.get(hit.assetId) ?? '',
         overallLevel: levels.get(hit.assetId) ?? null,
         hit,
+        entity: primaryEntity(hit.assetId, names.get(hit.assetId) ?? ''),
       };
     }),
   ];
@@ -294,6 +305,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     nodes.push({
       id: end.id, level: 0, pinnedX: placement?.x ?? 0, pinnedY: placement?.y ?? 0, ringRadius: layout.radii[placement?.ring ?? 0] ?? 0, isFixed: true, name: end.name, overallLevel: null,
       hit: null, requirement: { broken: end.broken },
+      entity: { id: end.requirementId, type: REQUIREMENT_TYPE, data: { id: end.requirementId, name: end.name, broken: end.broken, criteria: end.criteria } },
     });
   }
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
@@ -303,6 +315,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   ];
 
   const signature = [
+    `${reading.linkColor ?? ''}:${reading.nodeSize ?? ''}`,
     rootId,
     ...nodes.map((node) => `${node.id}:${Math.round(node.pinnedX)}:${Math.round(node.pinnedY)}:${node.name}:${node.overallLevel ?? ''}:${node.hit?.isContext === true}:${node.hit?.loopPath != null}:${node.hit?.reachedBy.join('+') ?? ''}`),
   ].join('|');
@@ -312,9 +325,26 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
 
   /** The zoom the last frame was painted at, which the hit test reads for nodes drawn larger than their graph size. */
   const scaleRef = useRef(1);
-  const reachOf = (node: Pick<BlastRadiusNode, 'id'>): number => (sourceById.has(node.id)
+  /** Its half size, drawn larger as the zoom falls so a large blast radius fitted whole keeps its nodes visible. */
+  const halfOf = (node: Pick<BlastRadiusNode, 'id'>): number => (sourceById.has(node.id)
     ? Math.max(CENTRE_HALF_SIZE, MIN_CENTRE_HALF_PX / scaleRef.current)
     : Math.max(HALF_SIZE, MIN_HALF_PX / scaleRef.current));
+  const entityOf = (node: Pick<BlastRadiusNode, 'id'>): GraphEntityNode | undefined => nodesById.get(node.id)?.entity;
+  /** Times the type's own shape, from the half size the zoom keeps legible and the size the reader has the node carry. */
+  const scaleOf = (node: Pick<BlastRadiusNode, 'id'>): number => {
+    const entity = entityOf(node);
+    const shape = entity === undefined ? null : painter.entity(entity)?.look.shape ?? null;
+    const own = shape === null ? SHAPE_HALF_SIZE.disc : SHAPE_HALF_SIZE[shape];
+    return (halfOf(node) / own) * (entity === undefined ? 1 : painter.sizeOf(entity, reading.nodeSize));
+  };
+  const reachOf = (node: Pick<BlastRadiusNode, 'id'>): number => {
+    const entity = entityOf(node);
+    return entity === undefined ? halfOf(node) : painter.reach(entity, scaleOf(node));
+  };
+  const cornerOf = (node: Pick<BlastRadiusNode, 'id'>): number | null => {
+    const entity = entityOf(node);
+    return entity === undefined ? null : painter.corner(entity, scaleOf(node));
+  };
 
   const paintUnderlay = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     scaleRef.current = globalScale;
@@ -366,6 +396,15 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     return hoveredNodeId === null ? null : (id) => isLitBeside(neighbours, hoveredNodeId, id);
   };
 
+  /** Neutral, unless the reader has the links' colour carry a scale a dependency between primary assets declares. */
+  const linkStep = (link: BlastRadiusLink): { color: string, dashed: boolean } | null => {
+    if (reading.linkColor === null || link.strength === null) {
+      return null;
+    }
+    const step = linkScaleStep({ type: 'primary_dependency', data: { strength: link.strength } }, reading.linkColor);
+    return step?.color === undefined ? null : { color: painter.ink(step.color), dashed: step.dashed === true };
+  };
+
   const paintLink = (
     link: BlastRadiusLink,
     curve: Curve,
@@ -385,25 +424,24 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     }
     const ux = dx / length;
     const uy = dy / length;
-    const style = LINK_STYLE[strengthKey(link.strength)];
+    const step = linkStep(link);
     const lit = litOf(hoveredNodeId);
     const target = nodesById.get(link.target)?.hit;
     const dimmed = lit !== null && !(lit(link.source) && lit(link.target));
     const widthScale = Math.max(1, 0.7 / globalScale);
     const ink = linkInk(
-      { width: link.toRequirement === true ? 1.4 : style.width, alpha: style.alpha * (dimmed ? fadedAlpha() : 1) * (target?.isContext === true ? CONTEXT_ALPHA : 1) },
+      { width: LINK_WIDTH, alpha: (step === null ? LINK_INK_ALPHA : 1) * (dimmed ? fadedAlpha() : 1) * (target?.isContext === true ? CONTEXT_ALPHA : 1) },
       globalScale * widthScale,
       { emphasised: (lit !== null && !dimmed) || link.id === selectedLinkId, pointed },
     );
     const headLength = (ink.arrow?.length ?? 0) * widthScale;
     ctx.save();
     ctx.globalAlpha = ink.alpha;
-    ctx.strokeStyle = link.toRequirement === true ? palette.requirement
-      : link.strength === 'unknown' ? palette.unknown : link.strength === null ? palette.accent : palette.link;
+    ctx.strokeStyle = step?.color ?? palette.link;
     ctx.fillStyle = ctx.strokeStyle;
     ctx.lineWidth = ink.width * widthScale;
-    if (link.strength === 'unknown' || link.toRequirement === true) {
-      ctx.setLineDash([6 * widthScale, 4 * widthScale]);
+    if (step?.dashed === true) {
+      ctx.setLineDash(DASHED.map((dash) => dash * widthScale));
     }
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
@@ -439,101 +477,43 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     ctx.restore();
   };
 
-  const paintRequirement = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, hoveredNodeId: string | null): void => {
-    const x = node.x ?? 0;
-    const y = node.y ?? 0;
-    const half = reachOf(node);
-    const sizeScale = half / HALF_SIZE;
-    const lit = litOf(hoveredNodeId);
-    const diamond = (reach: number): void => {
-      ctx.beginPath();
-      ctx.moveTo(x, y - reach);
-      ctx.lineTo(x + reach, y);
-      ctx.lineTo(x, y + reach);
-      ctx.lineTo(x - reach, y);
-      ctx.closePath();
-    };
-    ctx.save();
-    ctx.globalAlpha = lit !== null && !lit(node.id) ? fadedAlpha() : 1;
-    diamond(half * 1.25);
-    ctx.fillStyle = palette.surface;
-    ctx.fill();
-    ctx.lineWidth = 2 * sizeScale;
-    ctx.strokeStyle = palette.requirement;
-    ctx.stroke();
-    if (node.requirement?.broken === true) {
-      diamond(half * 1.25 + 5 * sizeScale);
-      ctx.strokeStyle = palette.failing;
-      ctx.stroke();
-    }
-    paintGlyph(ctx, REQUIREMENT_GLYPH, x, y, (GLYPH_SIZE - 4) * sizeScale, palette.requirement);
-    ctx.restore();
-  };
-
-  const inkOf = (node: PlacedNode<BlastRadiusNode>): string => {
+  /** A failing asset's own colour, which the dots of the assets it reaches repeat. */
+  const sourceInk = (node: Pick<BlastRadiusNode, 'id'>): string => {
     const centreSource = sourceById.get(node.id);
-    if (centreSource === undefined) {
-      return levelInk(node.overallLevel);
-    }
-    if (centreSource.isRequirement) {
-      return palette.requirement;
-    }
-    return isMulti ? centreSource.color ?? palette.failing : palette.failing;
+    return centreSource === undefined || !isMulti ? palette.failing : centreSource.color;
   };
 
-  const lookOf = (node: PlacedNode<BlastRadiusNode>): GraphNodeLook => {
-    if (node.requirement !== undefined || sourceById.get(node.id)?.isRequirement === true) {
-      return { icon: ScrollText, color: palette.requirement };
-    }
-    return { icon: Building2, color: inkOf(node) };
-  };
-
-  const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, _globalScale: number, hoveredNodeId: string | null): void => {
-    if (node.requirement !== undefined) {
-      paintRequirement(node, ctx, hoveredNodeId);
-      return;
-    }
+  const paintNode = (node: PlacedNode<BlastRadiusNode>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const isCentre = sourceById.has(node.id);
-    const half = reachOf(node);
+    const half = halfOf(node);
     const sizeScale = half / (isCentre ? CENTRE_HALF_SIZE : HALF_SIZE);
     const lit = litOf(hoveredNodeId);
-    const centreSource = sourceById.get(node.id);
-    const ink = inkOf(node);
     const hit = node.hit;
+    const reach = reachOf(node);
     ctx.save();
     ctx.globalAlpha = (lit !== null && !lit(node.id) ? fadedAlpha() : 1)
       * (hit === null ? 1 : WEAKEST_ALPHA[strengthKey(hit.weakest)] * (hit.isContext ? CONTEXT_ALPHA : 1));
     if (isCentre) {
-      paintHalo(ctx, x, y, half, CORNER + 3, { color: ink, alpha: HALO_ALPHA[effectiveTheme] });
+      paintHalo(ctx, x, y, reach, cornerOf(node), { color: sourceInk(node), alpha: HALO_ALPHA[effectiveTheme] });
     } else if (node.id === selectedId) {
-      paintHalo(ctx, x, y, half, CORNER, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+      paintHalo(ctx, x, y, reach, cornerOf(node), { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
     }
-    ctx.beginPath();
-    ctx.roundRect(x - half, y - half, half * 2, half * 2, isCentre ? CORNER + 3 : CORNER);
-    ctx.fillStyle = palette.surface;
-    ctx.fill();
-    const opacity = ctx.globalAlpha;
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = opacity * TINT_ALPHA[effectiveTheme];
-    ctx.fill();
-    ctx.globalAlpha = opacity;
-    ctx.lineWidth = (isCentre ? 3 : 2) * sizeScale;
-    ctx.strokeStyle = ink;
-    if (hit?.isContext === true) {
-      ctx.setLineDash([4 * sizeScale, 3 * sizeScale]);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-    paintGlyph(ctx, centreSource?.isRequirement === true ? REQUIREMENT_GLYPH : PRIMARY_ASSET_GLYPH, x, y, (isCentre ? GLYPH_SIZE + 6 : GLYPH_SIZE - 2) * sizeScale, ink);
+    painter.paint(ctx, x, y, node.entity, { scale: scaleOf(node), globalScale, dashed: hit?.isContext === true });
     if (hit !== null && hit.loopPath !== null) {
-      paintLoopMark(ctx, x, y, half, sizeScale);
+      paintLoopMark(ctx, x, y, reach, sizeScale);
     }
     if (isMulti && hit !== null && hit.reachedBy.length > 0) {
       if (hit.reachedBy.length === sources.length) {
+        const ring = reach + 4 * sizeScale;
+        const corner = cornerOf(node);
         ctx.beginPath();
-        ctx.roundRect(x - half - 4 * sizeScale, y - half - 4 * sizeScale, (half + 4 * sizeScale) * 2, (half + 4 * sizeScale) * 2, CORNER + 4 * sizeScale);
+        if (corner === null) {
+          ctx.arc(x, y, ring, 0, Math.PI * 2);
+        } else {
+          ctx.roundRect(x - ring, y - ring, ring * 2, ring * 2, corner + 4 * sizeScale);
+        }
         ctx.lineWidth = 2 * sizeScale;
         ctx.strokeStyle = palette.label;
         ctx.stroke();
@@ -542,7 +522,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       const step = dot * 2.6;
       hit.reachedBy.forEach((sourceId, index) => {
         ctx.beginPath();
-        ctx.arc(x - ((hit.reachedBy.length - 1) * step) / 2 + index * step, y + half + dot * 2, dot, 0, Math.PI * 2);
+        ctx.arc(x - ((hit.reachedBy.length - 1) * step) / 2 + index * step, y + reach + dot * 2, dot, 0, Math.PI * 2);
         ctx.fillStyle = sourceById.get(sourceId)?.color ?? palette.failing;
         ctx.fill();
       });
@@ -674,7 +654,7 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
         ctx.fillStyle = palette.surface;
         ctx.fill();
       }
-      ctx.fillStyle = isCentre ? (sourceById.get(node.id)?.color ?? palette.failing) : palette.label;
+      ctx.fillStyle = isCentre ? sourceInk(node) : palette.label;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(name, box.x, box.y);
@@ -782,52 +762,45 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
     );
   };
 
+  /** The type's card, and what the outage adds: how far and how surely it reaches the node. */
   const nodeCard = (node: PlacedNode<BlastRadiusNode>): ReactNode => {
-    const { hit, name } = node;
+    const { hit } = node;
     if (node.requirement !== undefined) {
-      const state = node.requirement.broken ? t`At stake, and broken by a scenario of the scope` : t`At stake`;
-      return (
-        <GraphNodeCard title={name} subtitle={t`Requirement`} look={lookOf(node)} facts={[{ label: t`State`, value: state }]}>
+      return entityCard(painter, node.entity, {
+        children: (
           <span className="text-default-secondary">
             {node.requirement.broken
               ? t`Broken: a risk scenario of the scope breaks it today, outage or not. At stake: this outage would also put it at risk.`
               : t`At stake: this outage would put it at risk. It is not broken: no risk scenario of the scope breaks it today.`}
           </span>
-        </GraphNodeCard>
-      );
+        ),
+      });
     }
-    const level = overallLevelLabel(node.overallLevel);
     if (hit === null) {
-      const isRequirement = sourceById.get(node.id)?.isRequirement === true;
-      return (
-        <GraphNodeCard
-          title={name}
-          subtitle={isRequirement ? t`Requirement` : t`Failing asset`}
-          look={lookOf(node)}
-          facts={isRequirement ? [] : [{ label: t`Overall level`, value: level }]}
-        />
-      );
+      return entityCard(painter, node.entity, { facts: sourceById.get(node.id)?.isRequirement === true ? [] : [{ label: t`State`, value: t`Failing asset` }] });
     }
     const facts = [
       { label: t`Distance`, value: plural(hit.distance, { one: '# link away', other: '# links away' }) },
       { label: t`Weakest link`, value: hit.weakest === null ? directLabel : getLinkStrengthLabel(hit.weakest) },
-      { label: t`Overall level`, value: level },
     ];
     if (isMulti && hit.reachedBy.length > 0) {
       facts.push({ label: t`Reached by`, value: hit.reachedBy.map((id) => sourceById.get(id)?.name ?? '').join(', ') });
     }
-    return (
-      <GraphNodeCard title={name} subtitle={t`Primary asset`} look={lookOf(node)} facts={facts}>
-        {hit.loopPath !== null && (
-          <>
-            <span>{loopSentence(hit.loopPath)}</span>
-            <span className="text-default-secondary">{loopExplanation}</span>
-          </>
-        )}
-        {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
-        {outagePath(hit)}
-      </GraphNodeCard>
-    );
+    return entityCard(painter, node.entity, {
+      facts,
+      children: (
+        <>
+          {hit.loopPath !== null && (
+            <>
+              <span>{loopSentence(hit.loopPath)}</span>
+              <span className="text-default-secondary">{loopExplanation}</span>
+            </>
+          )}
+          {hit.isContext && <span className="text-default-secondary">{t`Under the threshold, drawn for what hangs from it`}</span>}
+          {outagePath(hit)}
+        </>
+      ),
+    });
   };
 
   return (
@@ -851,9 +824,11 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       isSelectableLink={onSelectLink === undefined ? undefined : () => true}
       onLinkClick={onSelectLink === undefined ? undefined : (link) => onSelectLink(link.id === selectedLinkId ? null : link.id)}
       nodeCard={nodeCard}
-      nodeHalo={(node) => ({ color: lookOf(node).color, corner: node.requirement === undefined ? CORNER : null })}
+      nodeHalo={(node) => ({ color: painter.look(node.entity).color, corner: cornerOf(node) })}
       nodeName={(node) => node.name}
-      nodeMenu={nodeActions === undefined ? undefined : (node) => ({ name: node.name, actions: nodeActions(node) })}
+      nodeMenu={nodeActions === undefined && actionContext === undefined
+        ? undefined
+        : (node) => ({ name: node.name, actions: [...(nodeActions?.(node) ?? []), ...registeredNodeActions(node.entity, actionContext)] })}
       followedNodeId={selectedId}
       selection={{
         current: selectedLinkId !== null ? { kind: 'link', id: selectedLinkId } : (selectedId === null ? null : { kind: 'node', id: selectedId }),

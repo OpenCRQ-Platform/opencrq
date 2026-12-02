@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useTRPC } from '../../../lib';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from '../../asset-dependencies';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
+import { usePrimaryAssetLevels } from '../../asset-dependencies/hooks/use-primary-asset-levels';
 import { mergeDependencyGraphs, resolveSelectedAsset, toggleHiddenId, visiblePrimaryAssets } from '../protect-utils';
 import { GapIcon } from '../../../components/ui/gap-icon';
 
@@ -45,6 +46,7 @@ export const ProtectAssetsGraph: FunctionComponent<ProtectAssetsGraphProps> = ({
     }),
   });
 
+  const levels = usePrimaryAssetLevels(assets.map((asset) => asset.id));
   const unnamedAsset = t`Unnamed asset`;
   const internet = t`Internet`;
   /** Kept stable because the graph hands it to a simulation that owns the node objects it holds. */
@@ -61,8 +63,8 @@ export const ProtectAssetsGraph: FunctionComponent<ProtectAssetsGraphProps> = ({
       }
     }
     const shownAssets = visiblePrimaryAssets(assets, hiddenIds).map((asset) => ({ id: asset.id, name: asset.name }));
-    return buildDependencyGraph(shownAssets, mergeDependencyGraphs(shownGraphs), { unnamedAsset, internet });
-  }, [assets, graphs, hiddenIds, unnamedAsset, internet]);
+    return buildDependencyGraph(shownAssets, mergeDependencyGraphs(shownGraphs), { unnamedAsset, internet }, 'dependencies', undefined, levels);
+  }, [assets, graphs, hiddenIds, unnamedAsset, internet, levels]);
 
   if (assets.length === 0) {
     return null;

@@ -1,20 +1,22 @@
 import type { ThreatEntityType } from '@app/module/client';
-import type { IconSize } from '@filigran/design-system';
+import { ChessKnight, Diamond, Users } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
-import type { AnyIconName } from '../../../components/ui/gap-icon';
-import { AnyIcon } from '../../../components/ui/gap-icon';
 
 /** OpenCTI's glyph for each threat type. */
-const THREAT_TYPE_ICONS: Record<ThreatEntityType, AnyIconName> = {
-  'intrusion-set': 'diamond',
-  'threat-actor': 'users',
-  'campaign': 'chess-knight',
+export const THREAT_TYPE_ICONS: Record<ThreatEntityType, LucideIcon> = {
+  'intrusion-set': Diamond,
+  'threat-actor': Users,
+  'campaign': ChessKnight,
 };
 
 interface ThreatTypeIconProps {
   entityType: ThreatEntityType,
-  size?: IconSize,
+  size?: number,
 }
 
 /** Decorative: the type is always worded next to it. */
-export const ThreatTypeIcon: FunctionComponent<ThreatTypeIconProps> = ({ entityType, size }): ReactElement => <AnyIcon name={THREAT_TYPE_ICONS[entityType]} size={size ?? 16} className="text-entities-all-threats" />;
+export const ThreatTypeIcon: FunctionComponent<ThreatTypeIconProps> = ({ entityType, size }): ReactElement => {
+  const Icon = THREAT_TYPE_ICONS[entityType];
+  return <Icon aria-hidden size={size ?? 16} className="shrink-0 text-entities-all-threats" />;
+};

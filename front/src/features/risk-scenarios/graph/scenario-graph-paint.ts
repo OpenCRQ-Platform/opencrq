@@ -1,5 +1,4 @@
 import type { GlyphPrimitive } from '../../../components/shared/column-graph-paint';
-import { GLYPH_SIZE, paintGlyphPrimitives } from '../../../components/shared/column-graph-paint';
 
 /* eslint-disable lingui/no-unlocalized-strings -- SVG path data and a CSS property name, not copy */
 /** Lucide's `triangle-alert`, on its own 24x24 box (`lucide-react`, ISC). */
@@ -12,35 +11,4 @@ export const SCENARIO_GLYPH: Array<GlyphPrimitive> = [
 export const SCENARIO_INK_PROPERTY = '--fds-color-feedback-error-primary';
 /* eslint-enable lingui/no-unlocalized-strings */
 
-/** Half the diagonal of the diamond a scenario is drawn as, in graph units: the reach a halo and a caption keep clear of. */
-export const SCENARIO_REACH = 25;
-const SCENARIO_HALF_SIDE = SCENARIO_REACH / Math.SQRT2;
-const SCENARIO_CORNER = 6;
 export const SCENARIO_LINK_WIDTH = 1.4;
-
-interface ScenarioNodeInk {
-  ink: string,
-  surface: string,
-  tint: number,
-}
-
-/** A tinted diamond with the alert glyph, where a primary asset is a square and a business resource a disc. */
-export const paintScenarioNode = (ctx: CanvasRenderingContext2D, x: number, y: number, { ink, surface, tint }: ScenarioNodeInk): void => {
-  const opacity = ctx.globalAlpha;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(Math.PI / 4);
-  ctx.beginPath();
-  ctx.roundRect(-SCENARIO_HALF_SIDE, -SCENARIO_HALF_SIDE, SCENARIO_HALF_SIDE * 2, SCENARIO_HALF_SIDE * 2, SCENARIO_CORNER);
-  ctx.fillStyle = surface;
-  ctx.fill();
-  ctx.fillStyle = ink;
-  ctx.globalAlpha = opacity * tint;
-  ctx.fill();
-  ctx.globalAlpha = opacity;
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = ink;
-  ctx.stroke();
-  ctx.restore();
-  paintGlyphPrimitives(ctx, SCENARIO_GLYPH, x, y, GLYPH_SIZE - 2, ink);
-};

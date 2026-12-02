@@ -20,11 +20,6 @@ export const THREAT_GLYPHS = {
     { shape: 'path', d: 'm17 8 1.53-1.53' },
     { shape: 'path', d: 'M9.713 12.185 7 18' },
   ],
-  'layers': [
-    { shape: 'path', d: 'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z' },
-    { shape: 'path', d: 'M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12' },
-    { shape: 'path', d: 'M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17' },
-  ],
 } satisfies Record<string, Array<GlyphPrimitive>>;
 /* eslint-enable lingui/no-unlocalized-strings */
 
@@ -33,6 +28,3 @@ export const THREAT_TYPE_GLYPH: Record<ThreatEntityType, keyof typeof THREAT_GLY
   'threat-actor': 'users',
   'campaign': 'chess-knight',
 };
-
-/** What a fold stands for, several threats at once. */
-export const FOLD_GLYPH = 'layers';

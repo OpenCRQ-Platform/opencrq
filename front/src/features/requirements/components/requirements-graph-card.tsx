@@ -4,10 +4,9 @@ import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { ColumnGraphNodeAction } from '../../../components/shared/column-graph';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { ColumnGraphLegendContent } from '../../../components/shared/column-graph-legend';
-import type { GraphRequirement, RequirementsGraphNode, RequirementsLinkKind } from '../requirements-graph-utils';
+import type { GraphRequirement, RequirementsLinkKind } from '../requirements-graph-utils';
 import type { RequirementCriterion } from '../requirements-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useTRPC } from '../../../lib';
@@ -18,17 +17,22 @@ import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
-import { SCENARIO_GLYPH, SCENARIO_INK_PROPERTY } from '../../risk-scenarios/graph/scenario-graph-paint';
+import { RISK_SCENARIO_TYPE } from '../../risk-scenarios/graph/scenario-entity-type';
+import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
+import { BADGE_TONE_COLOR } from '../../../components/shared/graph-badges';
+import { entityTypesLegendSection } from '../../../components/shared/graph-entity-render';
+import { useEntityTypeInk } from '../../../components/shared/graph-entity-swatch';
+import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
+import { useTheme } from '../../../providers/theme-provider';
 import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
-import { useOpenAssetActions, useOpenRequirementActions, useOpenScenarioActions } from '../../asset-dependencies/components/graph-open-actions';
 import { PrimaryAssetPanel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { RequirementPanel } from './requirement-panel';
 import { requirementsGraphImageCaption } from './requirements-graph-image-caption';
 import { requirementsLinkRows } from './requirements-link-legend';
-import { BROKEN_INK_PROPERTY, nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph } from './requirements-graph';
+import { nodeName, REQUIREMENT_INK_PROPERTY, RequirementsGraph, requirementsGraphEntity } from './requirements-graph';
 
 /** The least the graph is given: the card grows to end with the first screen. */
 const GRAPH_HEIGHT = 460;
@@ -70,22 +74,9 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const [scenariosLayer, setScenariosLayer] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [isFullScreen, setIsFullScreen] = useState(false);
-  const openAssetActions = useOpenAssetActions();
-  const openRequirementActions = useOpenRequirementActions();
-  const openScenarioActions = useOpenScenarioActions();
-
-  const nodeActions = (node: RequirementsGraphNode): Array<ColumnGraphNodeAction> => {
-    if (node.kind === 'requirement') {
-      return openRequirementActions(organizationId, node.requirement.id);
-    }
-    if (node.kind === 'scenario') {
-      return openScenarioActions(organizationId, node.scenario.id);
-    }
-    if (node.kind === 'asset') {
-      return openAssetActions('primary', node.asset.id);
-    }
-    return [];
-  };
+  const { effectiveTheme } = useTheme();
+  const actionContext = useGraphActionContext({ surface: 'requirements', organizationId });
+  const scenarioInk = useEntityTypeInk(RISK_SCENARIO_TYPE);
 
   const { data: assets, isError: isAssetsError, refetch: refetchAssets } = useQuery(trpc.primaryAssets.getPrimaryAssets.queryOptions({ organizationId }));
   const { data: broken, isError: isBrokenError, refetch: refetchBroken } = useQuery(trpc.requirements.getBrokenRequirementsInScope.queryOptions({ organizationId }));
@@ -145,8 +136,6 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
     ? { options: pickedIds.map((id) => ({ id, label: nameOfPicked(id) })), value: selected.id, onChange: setSelectedId }
     : undefined;
   const brokenCount = model.nodes.filter(isBroken).length;
-  const scenarioCount = model.nodes.filter((node) => node.kind === 'scenario').length;
-  const scenarioInk = `var(${SCENARIO_INK_PROPERTY})`;
   const linkFadedIds = requirementsLinkKindFadedIds(model, fadedLinkKinds);
   const fadedIds = !brokenFaded && linkFadedIds.size === 0 ? undefined : new Set([...(brokenFaded ? brokenFadedIds(model) : []), ...linkFadedIds]);
   const toggleLinkKind = (kind: RequirementsLinkKind): void => {
@@ -181,33 +170,21 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           {
             id: 'broken',
             label: t`Broken by at least one scenario of the risk scope`,
-            swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ border: `2px solid var(${BROKEN_INK_PROPERTY})` }} />,
+            swatch: <span aria-hidden className="mx-1.5 size-2 shrink-0 rounded-full" style={{ backgroundColor: cssGraphColor(BADGE_TONE_COLOR.error, effectiveTheme) }} />,
             count: brokenCount,
             faded: brokenFaded,
             onToggleFaded: () => setBrokenFaded(!brokenFaded),
           },
           { id: 'untargeted', label: t`Primary assets targeted by no requirement are not drawn.` },
-          ...(scenarioCount === 0
-            ? []
-            : [{
-              id: 'scenario',
-              label: t`Risk scenario`,
-              count: scenarioCount,
-              swatch: (
-                <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: scenarioInk }}>
-                  {SCENARIO_GLYPH.map((primitive) => (primitive.shape === 'path' ? <path key={primitive.d} d={primitive.d} /> : null))}
-                </svg>
-              ),
-            }]),
         ],
       },
+      entityTypesLegendSection(model.nodes.map((node) => requirementsGraphEntity(model, node))),
       {
         id: 'links',
         title: t`Links`,
         rows: [
           ...requirementsLinkRows(model, fadedLinkKinds, toggleLinkKind),
           { id: 'arrow', label: t`The arrow points at the requirement, the way an outage travels.` },
-          ...(scenarioCount === 0 ? [] : [{ id: 'scenario-links', label: t`A red line joins a risk scenario to what it targets and to the requirements it breaks.` }]),
         ],
       },
     ],
@@ -236,7 +213,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
             setFitSignal((signal) => signal + 1);
           }}
           height={isFullScreen ? undefined : graphHeight}
-          nodeActions={nodeActions}
+          actionContext={actionContext}
           fadedIds={fadedIds}
           hops={hops}
           onHopsChange={onHopsChange}

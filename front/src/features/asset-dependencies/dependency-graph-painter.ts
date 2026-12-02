@@ -1,6 +1,5 @@
 import type { GlyphPrimitive } from '../../components/shared/column-graph-paint';
 import type { CategoryGlyph } from './dependency-graph-utils';
-import { paintGlyphPrimitives } from '../../components/shared/column-graph-paint';
 
 /** The primary asset carries no category, so it is drawn from a glyph no category maps to. */
 export const PRIMARY_ASSET_GLYPH = 'building-2';
@@ -154,13 +153,3 @@ export const GLYPHS: Record<
   ],
 };
 /* eslint-enable lingui/no-unlocalized-strings */
-
-export const paintGlyph = (
-  ctx: CanvasRenderingContext2D,
-  glyph: CanvasGlyph,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-  lineWidth?: number,
-): void => paintGlyphPrimitives(ctx, GLYPHS[glyph], x, y, size, color, lineWidth);

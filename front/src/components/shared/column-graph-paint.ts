@@ -281,30 +281,6 @@ export const paintHalo = (
   ctx.globalAlpha = opacity;
 };
 
-/** Laid over the surface rather than mixed into it, so the tint follows whatever theme is on. */
-export const paintTintedDisc = (
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  color: string,
-  surface: string,
-  tintAlpha: number,
-): void => {
-  const opacity = ctx.globalAlpha;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = surface;
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.globalAlpha = opacity * tintAlpha;
-  ctx.fill();
-  ctx.globalAlpha = opacity;
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = color;
-  ctx.stroke();
-};
-
 export interface NodeCaption {
   name: string,
   /** A CSS font weight. */

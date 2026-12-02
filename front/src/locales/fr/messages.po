@@ -1070,6 +1070,9 @@ msgstr "{hiddenCount, plural, one {Afficher l'actif masqué (#)} other {Afficher
 msgid "{hiddenCount, plural, one {Show the hidden element (#)} other {Show the hidden elements (#)}}"
 msgstr "{hiddenCount, plural, one {Afficher l'élément masqué (#)} other {Afficher les éléments masqués (#)}}"
 
+msgid "{hiddenCount, plural, one {Show the hidden threat (#)} other {Show the hidden threats (#)}}"
+msgstr "{hiddenCount, plural, one {Afficher la menace masquée (#)} other {Afficher les menaces masquées (#)}}"
+
 msgid "{holder}, assigned to {other}, which gives it {band}."
 msgstr "{holder}, attribué à {other}, qui lui donne {band}."
 
@@ -1393,6 +1396,9 @@ msgstr "{nodeCount, plural, one {# actif} other {# actifs}}"
 
 msgid "{nodeCount, plural, one {# element} other {# elements}}"
 msgstr "{nodeCount, plural, one {# élément} other {# éléments}}"
+
+msgid "{nodeCount, plural, one {# threat} other {# threats}}"
+msgstr "{nodeCount, plural, one {# menace} other {# menaces}}"
 
 msgid "{nodesText} and {linksText} selected"
 msgstr "{nodesText} et {linksText} sélectionnés"
@@ -1803,6 +1809,9 @@ msgstr "{total, plural, one {{selectedCount} sur # actif sélectionné} other {{
 msgid "{total, plural, one {{selectedCount} of # element selected} other {{selectedCount} of # elements selected}}"
 msgstr "{total, plural, one {{selectedCount} sur # élément sélectionné} other {{selectedCount} sur # éléments sélectionnés}}"
 
+msgid "{total, plural, one {{selectedCount} of # threat selected} other {{selectedCount} of # threats selected}}"
+msgstr "{total, plural, one {{selectedCount} sur # menace sélectionnée} other {{selectedCount} sur # menaces sélectionnées}}"
+
 msgid "{total, plural, one {# applicable} other {# applicable}}"
 msgstr "{total, plural, one {# applicable} other {# applicables}}"
 
@@ -2204,10 +2213,6 @@ msgstr "7 jours"
 msgid "90 days"
 msgstr "90 jours"
 
-msgctxt "initial of availability"
-msgid "A"
-msgstr "D"
-
 msgctxt "initial of Availability"
 msgid "A"
 msgstr "D"
@@ -2352,9 +2357,6 @@ msgstr "Un administrateur de la plateforme active OpenCTI pour ce tenant : défi
 
 msgid "A primary asset it supports depends on it"
 msgstr "Un actif primaire qu'il soutient dépend de lui"
-
-msgid "A red line joins a risk scenario to what it targets and to the requirements it breaks."
-msgstr "Une ligne rouge relie un scénario de risque à ce qu'il cible et aux exigences qu'il enfreint."
 
 msgid "A requirement is at stake when it covers the stopped asset or a primary asset depending on it, at any distance, directly or through a business resource. Each names the nearest very high asset whose outage reaches it."
 msgstr "Une exigence est en jeu quand elle couvre l'actif arrêté ou un actif primaire qui en dépend, à toute distance, directement ou par une ressource métier. Chacune nomme l'actif très élevé le plus proche dont la panne l'atteint."
@@ -3847,9 +3849,6 @@ msgstr "Entre actifs support"
 msgid "Beyond the depth"
 msgstr "Au-delà de la profondeur"
 
-msgid "Bigger: more primary assets fall if it fails, through {links} links"
-msgstr "Plus grand : fait tomber plus d'actifs primaires s'il tombe, par les dépendances {links}"
-
 msgid "Bind a service account with Configure."
 msgstr "Associez un compte de service via Configurer."
 
@@ -3931,6 +3930,9 @@ msgstr "Enfreinte par {links}"
 
 msgid "Broken by {scenarios}"
 msgstr "Enfreinte par {scenarios}"
+
+msgid "Broken by a scenario"
+msgstr "Enfreinte par un scénario"
 
 msgid "Broken by a scenario of the scope"
 msgstr "Enfreinte par un scénario du périmètre"
@@ -4066,10 +4068,6 @@ msgstr "Par sévérité"
 
 msgid "Bypass all capabilities"
 msgstr "Contourner toutes les capacités"
-
-msgctxt "initial of confidentiality"
-msgid "C"
-msgstr "C"
 
 msgctxt "initial of Confidentiality"
 msgid "C"
@@ -5067,6 +5065,9 @@ msgstr "Critères"
 
 msgid "Criteria crossed"
 msgstr "Critères croisés"
+
+msgid "Criteria protected"
+msgstr "Critères protégés"
 
 msgid "Criteria reached"
 msgstr "Critères atteints"
@@ -7553,10 +7554,6 @@ msgstr "hyperviseur"
 msgid "Hypervisor"
 msgstr "Hyperviseur"
 
-msgctxt "initial of integrity"
-msgid "I"
-msgstr "I"
-
 msgctxt "initial of Integrity"
 msgid "I"
 msgstr "I"
@@ -8279,9 +8276,6 @@ msgstr "Probable (événements/an)"
 
 msgid "Line styles"
 msgstr "Styles de ligne"
-
-msgid "Line: strength of the link the outage travels"
-msgstr "Trait : force du lien que suit la panne"
 
 msgid "Lines view"
 msgstr "Vue lignes"
@@ -10693,9 +10687,6 @@ msgstr "Ouvrir dans OpenCTI"
 msgid "Open in the primary assets graph"
 msgstr "Ouvrir dans le graphe des actifs primaires"
 
-msgid "Open its page"
-msgstr "Ouvrir la fiche"
-
 msgid "Open Parameters"
 msgstr "Ouvrir Paramètres"
 
@@ -10737,6 +10728,9 @@ msgstr "Ouvrir le scénario de risque"
 
 msgid "Open the risk scope"
 msgstr "Ouvrir le périmètre de risque"
+
+msgid "Open the threat"
+msgstr "Ouvrir la menace"
 
 msgid "Open the threat page"
 msgstr "Ouvrir la page de la menace"
@@ -11527,6 +11521,9 @@ msgstr "Actif primaire délié avec succès."
 msgid "Primary asset updated successfully."
 msgstr "Actif primaire mis à jour avec succès."
 
+msgid "Primary asset: Overall level"
+msgstr "Actif primaire : niveau global"
+
 msgid "Primary assets"
 msgstr "Actifs primaires"
 
@@ -11673,6 +11670,9 @@ msgstr "Protège"
 
 msgid "Protects {criteria}"
 msgstr "Protège {criteria}"
+
+msgid "Protects {protectedText}"
+msgstr "Protège {protectedText}"
 
 msgid "Provider"
 msgstr "Fournisseur"
@@ -13387,6 +13387,9 @@ msgstr "Lien d'exigence sélectionné"
 msgid "Selected risk scenario"
 msgstr "Scénario de risque sélectionné"
 
+msgid "Selected threat"
+msgstr "Menace sélectionnée"
+
 msgid "Selection"
 msgstr "Sélection"
 
@@ -13862,9 +13865,6 @@ msgstr "L'étendue n'est pas la sévérité. Une CVE de faible sévérité large
 msgid "Spreads traffic across several servers"
 msgstr "Répartit le trafic entre plusieurs serveurs"
 
-msgid "Square border: overall level"
-msgstr "Bord du carré : niveau global"
-
 msgid "Stage anchor for {strengthRung}"
 msgstr "Ancrage à l'étape, niveau {strengthRung}"
 
@@ -13957,6 +13957,9 @@ msgstr "Indiquée par le connecteur qui a remonté ce finding."
 
 msgid "Stated by the vendor, naming no component this CVE lists"
 msgstr "Indiqué par l'éditeur, sans nommer de composant listé par cette CVE"
+
+msgid "States"
+msgstr "États"
 
 msgid "Status"
 msgstr "Statut"
@@ -15695,6 +15698,12 @@ msgstr "Cette issue d'attaque et les ressources métier de ce scénario n'ont au
 
 msgid "This page is the asset's own"
 msgstr "Cette page est celle de l'actif"
+
+msgid "This page is the requirement's own"
+msgstr "Cette page est celle de l'exigence"
+
+msgid "This page is the threat's own"
+msgstr "Cette page est celle de la menace"
 
 msgid "This part states no amount: the amounts live on the risk scenarios and come out of another engine."
 msgstr "Cette partie n'énonce aucun montant : les montants vivent sur les scénarios de risque et sortent d'un autre moteur."

@@ -29,12 +29,20 @@ import { cn, resolveOptionFilter } from '../../../utils';
 import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-utils';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
-import { SCENARIO_GLYPH, SCENARIO_INK_PROPERTY, SCENARIO_LINK_WIDTH } from '../../risk-scenarios/graph/scenario-graph-paint';
-import { LINK_COLOR_PROPERTY } from '../../../components/shared/column-graph-paint';
+import { LINK_INK } from '../../../components/shared/column-graph-paint';
+import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
+import { GraphEntityTypeSwatch, useEntityTypeInk } from '../../../components/shared/graph-entity-swatch';
+import { NEUTRAL_READING, useGraphReading } from '../../../components/shared/graph-reading';
+import { offeredColorScales, offeredRings, offeredSizeScales, readingLegendSections, readingToolbarAction } from '../../../components/shared/graph-reading-controls';
+import { BADGE_TONE_COLOR } from '../../../components/shared/graph-badges';
+import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
+import { REQUIREMENT_TYPE } from '../../requirements/requirement-entity-type';
+import { RISK_SCENARIO_TYPE } from '../../risk-scenarios/graph/scenario-entity-type';
+import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { ScenarioPanel } from '../../risk-scenarios/graph/scenario-panel';
 import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenarios';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
-import { getLinkStrengthLabel, thresholdLabel } from '../link-strength-labels';
+import { getLinkStrengthLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, categoryHiddenIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linkKindFadedIds, linksOfKeptAssets, primaryLinkKindCounts, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
@@ -42,8 +50,7 @@ import { failSelectionBlock, fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAss
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
-import { useOpenAssetActions, useOpenRequirementActions, useOpenScenarioActions } from './graph-open-actions';
-import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph, REQUIREMENT_INK_PROPERTY } from './primary-asset-graph';
+import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph } from './primary-asset-graph';
 import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
@@ -57,9 +64,8 @@ const PAGE_BOTTOM_GAP = 24;
 /** Rounded, so a resize of a few pixels does not lay the graph out again. */
 const roundedAspect = (width: number, height: number): number => Math.round((width / Math.max(1, height)) * 10) / 10;
 
-const BROKEN_INK = 'var(--fds-color-feedback-error-primary)';
 const LEGEND_LEVELS: Array<SecurityNeedLevel | null> = [...[...SECURITY_NEED_LEVELS].reverse(), null];
-const SIZE_SAMPLES = [8, 11, 14];
+const PRIMARY_LINK_TYPES = ['primary_dependency'];
 
 interface PrimaryAssetGraphCardProps {
   organizationId: string,
@@ -124,11 +130,6 @@ export const StrengthChip: FunctionComponent<StrengthChipProps> = ({ strength, c
   </button>
 );
 
-const sizeLegend = (threshold: ReadonlyArray<PrimaryToPrimaryLinkStrength>): string => {
-  const links = thresholdLabel(threshold);
-  return t`Bigger: more primary assets fall if it fails, through ${links} links`;
-};
-
 const primaryLinkKindLabel = (kind: PrimaryLinkKind): string => {
   switch (kind) {
     case 'depends_on': return t`depends on`;
@@ -138,12 +139,7 @@ const primaryLinkKindLabel = (kind: PrimaryLinkKind): string => {
   }
 };
 
-const primaryLinkKindSample = (kind: PrimaryLinkKind, requirementInk: string, scenarioInk: string): ReactNode => {
-  if (kind === 'depends_on') {
-    return <LineSample color={`var(${LINK_COLOR_PROPERTY})`} width={2.4} />;
-  }
-  return kind === 'requirement' ? <LineSample color={requirementInk} /> : <LineSample color={scenarioInk} width={SCENARIO_LINK_WIDTH} />;
-};
+const primaryLinkKindSample = (): ReactNode => <LineSample color={LINK_INK} />;
 
 export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps> = ({
   organizationId,
@@ -381,15 +377,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     : undefined;
 
   const pages = useAssetPages();
-  const openAssetActions = useOpenAssetActions();
-  const openRequirementActions = useOpenRequirementActions();
-  const openScenarioActions = useOpenScenarioActions();
+  const actionContext = useGraphActionContext({ surface: 'primary-assets', organizationId, currentId: focusRequirementId });
+  const { reading, set: setReading } = useGraphReading(`primary-assets:${graphKey}`, NEUTRAL_READING);
   const nodeActions = (node: PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode): Array<ColumnGraphNodeAction> => {
-    if ('scenario' in node) {
-      return openScenarioActions(organizationId, node.id);
-    }
-    if ('requirement' in node) {
-      return openRequirementActions(organizationId, node.id);
+    if ('scenario' in node || 'requirement' in node) {
+      return [];
     }
     return [
       {
@@ -406,7 +398,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           }
         },
       },
-      ...openAssetActions('primary', node.id),
     ];
   };
 
@@ -467,8 +458,23 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const noType = t`No type`;
   const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
-  const requirementInk = `var(${REQUIREMENT_INK_PROPERTY[effectiveTheme]})`;
-  const scenarioInk = `var(${SCENARIO_INK_PROPERTY})`;
+  const requirementInk = useEntityTypeInk(REQUIREMENT_TYPE);
+  const scenarioInk = useEntityTypeInk(RISK_SCENARIO_TYPE);
+  const drawnTypes = [
+    PRIMARY_ASSET_TYPE,
+    ...(drawnModel.requirements.length === 0 ? [] : [REQUIREMENT_TYPE]),
+    ...(drawnModel.scenarios.length === 0 ? [] : [RISK_SCENARIO_TYPE]),
+  ];
+  const colorScales = offeredColorScales(PRIMARY_LINK_TYPES);
+  const sizeScales = offeredSizeScales(drawnTypes);
+  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading);
+  const ringSections = readingLegendSections(
+    offeredRings(drawnTypes).filter((ring) => !ring.id.startsWith(`${PRIMARY_ASSET_TYPE}:`)),
+    colorScales.find((scale) => scale.id === reading.linkColor),
+    sizeScales.find((scale) => scale.id === reading.nodeSize),
+    effectiveTheme,
+  );
+  const brokenInk = cssGraphColor(BADGE_TONE_COLOR.error, effectiveTheme);
 
   const filters = {
     sections: [
@@ -506,28 +512,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     sections: [
       {
         id: 'levels',
-        title: t`Overall level`,
-        rows: [
-          ...LEGEND_LEVELS.map((level) => ({
-            id: level ?? 'none',
-            label: overallLevelLabel(level),
-            swatch: <span aria-hidden className="size-2.5 rounded-[3px]" style={{ backgroundColor: `var(${overallLevelColorProperty(level)})` }} />,
-            ...categoryRow(levelCategory(level)),
-          })),
-          ...(threshold.length === 0
-            ? []
-            : [{
-              id: 'size',
-              label: sizeLegend(threshold),
-              swatch: (
-                <span aria-hidden className="flex items-end gap-0.5">
-                  {SIZE_SAMPLES.map((size) => (
-                    <span key={size} className="rounded-[2px] border border-[color:var(--fds-text-default-secondary)]" style={{ width: size, height: size }} />
-                  ))}
-                </span>
-              ),
-            }]),
-        ],
+        title: t`Primary asset: Overall level`,
+        rows: LEGEND_LEVELS.map((level) => ({
+          id: level ?? 'none',
+          label: overallLevelLabel(level),
+          swatch: <span aria-hidden className="mx-1 size-3 shrink-0 rounded-[3px] border-[3px]" style={{ borderColor: `var(${overallLevelColorProperty(level)})` }} />,
+          ...categoryRow(levelCategory(level)),
+        })),
       },
       ...(model.requirements.length === 0
         ? []
@@ -538,13 +529,13 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
             {
               id: 'requirement',
               label: t`Requirement`,
-              swatch: <span aria-hidden className="size-2.5 rounded-[3px] border" style={{ borderColor: requirementInk }} />,
+              swatch: <GraphEntityTypeSwatch type={REQUIREMENT_TYPE} />,
               ...categoryRow('requirement'),
             },
             {
               id: 'broken',
               label: t`Broken by a scenario of the scope`,
-              swatch: <span aria-hidden className="size-2.5 rounded-[3px] border outline outline-1 outline-offset-1" style={{ borderColor: BROKEN_INK, outlineColor: BROKEN_INK }} />,
+              swatch: <span aria-hidden className="mx-1.5 size-2 shrink-0 rounded-full" style={{ backgroundColor: brokenInk }} />,
               ...categoryRow('broken'),
             },
           ],
@@ -557,11 +548,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           rows: [{
             id: 'scenario',
             label: t`Risk scenario`,
-            swatch: (
-              <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: scenarioInk }}>
-                {SCENARIO_GLYPH.map((primitive) => (primitive.shape === 'path' ? <path key={primitive.d} d={primitive.d} /> : null))}
-              </svg>
-            ),
+            swatch: <GraphEntityTypeSwatch type={RISK_SCENARIO_TYPE} />,
             ...categoryRow('scenario'),
           }],
         }]),
@@ -572,16 +559,16 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           ...primaryLinkKindCounts(drawnModel).map(({ kind, count }) => ({
             id: kind,
             label: primaryLinkKindLabel(kind),
-            swatch: primaryLinkKindSample(kind, requirementInk, scenarioInk),
+            swatch: primaryLinkKindSample(),
             count,
             faded: fadedLinkKinds.has(kind),
             onToggleFaded: () => toggleLinkKind(kind),
           })),
           { id: 'arrow', label: t`The arrow points at the dependent, the way an outage travels.` },
-          ...(model.scenarios.length > 0 ? [{ id: 'scenario-links', label: t`A red line joins a risk scenario to what it targets and to the requirements it breaks.` }] : []),
           ...(neighbourCount > 0 ? [{ id: 'faded', label: t`Faded: directly linked, outside the filters.` }] : []),
         ],
       },
+      ...ringSections,
     ],
   };
 
@@ -618,7 +605,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           fallCounts={fallCounts}
           threshold={threshold}
           layout={layout === 'layered' ? 'layered' : 'free'}
-          toolbar={{ ...toolbar, counters, legend, filters, actions: [...addFailingAction, ...(toolbar.actions ?? [])] }}
+          toolbar={{ ...toolbar, counters, legend, filters, actions: [...addFailingAction, ...(toolbar.actions ?? []), ...(readingAction === null ? [] : [readingAction])] }}
+          reading={reading}
+          actionContext={actionContext}
           onFocusBlastRadius={canFail || (focusRequirementId !== undefined && onShowRequirementBlastRadius !== undefined) ? failFocus : undefined}
           focusHops={{
             ...focusHops,

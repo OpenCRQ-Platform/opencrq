@@ -109,6 +109,7 @@ const registerPrimaryAsset = (): void => {
     text: (asset) => ({ name: asset.name }),
     ring: { id: 'need-level', label: () => t`Overall level`, valueOf: (asset) => needLevelOf(asset.overallLevel), steps: needLevelSteps },
     facts: (asset) => [
+      ...(asset.businessFunction === undefined ? [] : [{ label: t`Business function`, value: asset.businessFunction ?? t`None` }]),
       { label: t`Overall level`, value: overallLevelText(asset.overallLevel) },
       ...(asset.strengthCounts === undefined
         ? []

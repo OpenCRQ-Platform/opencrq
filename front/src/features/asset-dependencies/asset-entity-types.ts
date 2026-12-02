@@ -12,6 +12,8 @@ export interface PrimaryAssetEntity {
   overallLevel: SecurityNeedLevel | null,
   /** Its Critical and Important links to other primary assets, where the graph reads them. */
   strengthCounts?: UpDownStrengthCounts,
+  /** Where the graph reads it: `null` for none set. */
+  businessFunction?: string | null,
 }
 
 /** `impact` is the asset's share of a scenario's loss, on the Targets graph alone. */

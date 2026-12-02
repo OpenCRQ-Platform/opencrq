@@ -1,17 +1,22 @@
 import { plural, t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
 import type { ThreatEntityType } from '@app/module/client';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import type { Curve, Point } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphLinkTarget, ColumnGraphSelectionLabels, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { GraphEntityNode } from '../../../components/shared/graph-entity-types';
+import type { ThreatEntity } from '../threat-entity-registrations';
 import type { AttributionGraphColumn, AttributionGraphLink, AttributionGraphNode } from './threat-attribution-graph-utils';
 import type { AttributionReference } from './threat-overview-utils';
 import { Icon } from '@filigran/design-system';
 import { useTheme } from '../../../providers/theme-provider';
-import { ColumnGraph, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
-import { GraphNodeCard } from '../../../components/shared/graph-node-card';
+import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
+import { createEntityPainter, entityCard, entityTypesLegendSection, registeredNodeActions } from '../../../components/shared/graph-entity-render';
+import { GraphEntityPanelHeader } from '../../../components/shared/graph-entity-panel-header';
+import { paintTechnicalNode } from '../../../components/shared/graph-entity-paint';
+import { LAYERS_GLYPH } from '../../../components/shared/graph-technical-nodes';
+import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
 import { boxesClearOfEachOther, curveMidpoint, endTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import {
   ARROW_LENGTH,
@@ -26,21 +31,18 @@ import {
   LINK_WIDTH,
   linkInk,
   MARKED_HALO_ALPHA,
-  MARKED_HALO_INK,
   NODE_RADIUS,
   paintArrowHead,
-  paintGlyphPrimitives,
   paintHalo,
   paintNodeCaption,
-  paintTintedDisc,
   readCanvasColor,
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
+import { LineSample } from '../../asset-dependencies/components/dependency-graph-legend';
+import { Panel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { GapIcon } from '../../../components/ui/gap-icon';
-import { FOLD_GLYPH, THREAT_GLYPHS, THREAT_TYPE_GLYPH } from './threat-attribution-graph-glyphs';
 import { ATTRIBUTION_ROW_GAP, buildAttributionGraph, MARKED_REACH } from './threat-attribution-graph-utils';
 import { threatEntityTypeLabel } from './threat-type-badge';
-import { ThreatTypeIcon } from './threat-type-icon';
 
 /** The card grows with its longest column, so a long one is not shrunk to fit, up to the most a half-width card should take. */
 const MIN_GRAPH_HEIGHT = 360;
@@ -60,11 +62,24 @@ const HEADING_TOP_PX = 22;
 const HEADING_COUNT_GAP_PX = 6;
 /** Two ends closer than this across are one column, which an arc joins rather than a curve between columns. */
 const SAME_COLUMN_SPAN = NODE_RADIUS * 2;
-const THREAT_COLOR_PROPERTY = '--fds-color-entities-all-threats';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
-/* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const HALO_SWATCH_SHADOW = `0 0 0 2px var(--fds-bg-elevation-default-layer-1), 0 0 0 4px ${MARKED_HALO_INK}`;
+
+const threatSelectionLabels = (): ColumnGraphSelectionLabels => ({
+  nodes: (nodeCount) => plural(nodeCount, { one: '# threat', other: '# threats' }),
+  links: (linkCount) => plural(linkCount, { one: '# link', other: '# links' }),
+  selected: (selectedCount, total) => plural(total, { one: `${selectedCount} of # threat selected`, other: `${selectedCount} of # threats selected` }),
+  showHidden: (hiddenCount) => plural(hiddenCount, { one: 'Show the hidden threat (#)', other: 'Show the hidden threats (#)' }),
+});
+
+/** `null` for a fold, which stands for no threat. */
+const entityOf = (node: AttributionGraphNode): GraphEntityNode | null => {
+  if (node.kind === 'fold') {
+    return null;
+  }
+  const data: ThreatEntity = { id: node.id, name: node.name, entityType: node.entityType };
+  return { id: node.id, type: node.entityType, data };
+};
 
 interface ThreatAttributionGraphProps {
   threat: AttributionReference,
@@ -129,7 +144,7 @@ const bundleAnchor = (curves: ReadonlyArray<Curve>, hub: Point, halfWidth: numbe
 /**
  * The current threat's attributions as a star around it: one column per type, an arrow from each
  * threat attributed to the one it is attributed to, one "Attributed to" pill per bundle of arrows. A
- * click opens a threat's page, or unfolds the column a fold node stands for.
+ * click selects a threat and opens its panel, or unfolds the column a fold node stands for.
  */
 export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphProps> = ({
   threat,
@@ -138,10 +153,12 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
   expanded,
   onExpand,
 }) => {
-  const navigate = useNavigate();
   const { effectiveTheme } = useTheme();
+  const { organizationId } = useParams({ strict: false });
+  const actionContext = useGraphActionContext({ surface: 'threat-attributions', organizationId, currentId: threat.id });
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -159,7 +176,6 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
   }, [isFullScreen]);
 
   const { nodes, links, columns } = buildAttributionGraph(threat, attributedTo, attributedFrom, expanded);
-  const presentTypes = columns.map((column) => column.entityType);
   const longestColumn = Math.max(...columns.map((column) => nodes.filter((node) => node.level === column.level).length));
   const graphHeight = Math.min(MAX_GRAPH_HEIGHT, Math.max(MIN_GRAPH_HEIGHT, longestColumn * ATTRIBUTION_ROW_GAP + GRAPH_FRAME_HEIGHT));
 
@@ -172,58 +188,47 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
     edge: readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8'),
     pill: readCanvasColor('--fds-color-feedback-neutral-secondary', '#62636a'),
-    threat: readCanvasColor(THREAT_COLOR_PROPERTY, '#ff9800'),
+    icon: readCanvasColor('--fds-icon-default', '#0b0b0b'),
+    pillInk: readCanvasColor('--fds-text-negative-primary', '#18191b'),
   };
-
-  const openThreat = (threatId: string): void => {
-    void navigate({
-      from: '/$tenantId/{-$organizationId}',
-      to: 'threat-center/threats/$threatId',
-      params: { threatId },
-    });
-  };
+  const painter = createEntityPainter(effectiveTheme, { surface: palette.surface, pillText: palette.pillInk, neutral: palette.icon });
+  const selected = nodes.find((node) => node.id === selectedId && node.kind === 'threat');
+  const selectedEntity = selected === undefined ? null : entityOf(selected);
 
   const activate = (node: AttributionGraphNode | undefined): void => {
-    if (node === undefined || node.isCurrent) {
+    if (node === undefined) {
+      setSelectedId(null);
       return;
     }
     if (node.kind === 'fold') {
       onExpand(node.entityType);
       return;
     }
-    openThreat(node.id);
+    setSelectedId(node.id === selectedId ? null : node.id);
   };
 
   const paintNode = (node: PlacedNode<AttributionGraphNode>, ctx: CanvasRenderingContext2D, globalScale: number, hoveredNodeId: string | null): void => {
     const x = node.x ?? 0;
     const y = node.y ?? 0;
     const hovered = hoveredNodeId === node.id;
+    const isSelected = node.id === selectedId;
+    const entity = entityOf(node);
     ctx.save();
-    if (node.kind === 'fold') {
-      ctx.beginPath();
-      ctx.arc(x, y, NODE_RADIUS, 0, Math.PI * 2);
-      ctx.fillStyle = palette.surface;
-      ctx.fill();
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = hovered ? palette.accent : palette.fold;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      paintGlyphPrimitives(ctx, THREAT_GLYPHS[FOLD_GLYPH], x, y, GLYPH_SIZE, palette.glyph);
+    if (entity === null) {
+      paintTechnicalNode(ctx, x, y, NODE_RADIUS, LAYERS_GLYPH, { outline: hovered ? palette.accent : palette.fold, glyph: palette.glyph, surface: palette.surface, glyphSize: GLYPH_SIZE });
     } else {
-      if (hovered) {
-        paintHalo(ctx, x, y, NODE_RADIUS, null, { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
+      if (isSelected) {
+        paintHalo(ctx, x, y, painter.reach(entity), painter.corner(entity), { color: palette.accent, alpha: HALO_ALPHA[effectiveTheme] });
       } else if (node.isCurrent) {
-        paintHalo(ctx, x, y, NODE_RADIUS, null, { color: palette.label, alpha: MARKED_HALO_ALPHA });
+        paintHalo(ctx, x, y, painter.reach(entity), painter.corner(entity), { color: palette.label, alpha: MARKED_HALO_ALPHA });
       }
-      paintTintedDisc(ctx, x, y, NODE_RADIUS, palette.threat, palette.surface, TINT_ALPHA[effectiveTheme]);
-      paintGlyphPrimitives(ctx, THREAT_GLYPHS[THREAT_TYPE_GLYPH[node.entityType]], x, y, GLYPH_SIZE, palette.threat);
+      painter.paint(ctx, x, y, entity, { globalScale });
     }
-    paintNodeCaption(ctx, x, y + nodeReach(node) + LABEL_OFFSET, textUnit(globalScale, hovered), {
+    paintNodeCaption(ctx, x, y + nodeReach(node) + LABEL_OFFSET, textUnit(globalScale, hovered || isSelected), {
       name: node.kind === 'fold' ? foldName(node) : node.name,
-      weight: hovered || node.isCurrent ? '600' : '500',
-      nameInk: hovered && node.kind === 'threat' ? palette.surface : palette.label,
-      highlight: hovered && node.kind === 'threat' ? palette.accent : null,
+      weight: hovered || isSelected || node.isCurrent ? '600' : '500',
+      nameInk: isSelected ? palette.surface : palette.label,
+      highlight: isSelected ? palette.accent : null,
       type: node.kind === 'fold' ? t`Click to expand` : threatEntityTypeLabel(node.entityType),
       typeInk: node.kind === 'fold' ? palette.accent : palette.glyph,
     });
@@ -348,16 +353,10 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     return [];
   };
 
-  const nodeCard = (node: AttributionGraphNode): ReactNode => (node.kind === 'threat'
-    ? (
-      <GraphNodeCard title={node.name} subtitle={threatEntityTypeLabel(node.entityType)} facts={[]}>
-        <span className="flex items-center gap-1.5 text-default-secondary">
-          <Trans>Open its page</Trans>
-          <Icon name="arrow-up-right" size={12} />
-        </span>
-      </GraphNodeCard>
-    )
-    : null);
+  const nodeCard = (node: AttributionGraphNode): ReactNode => {
+    const entity = entityOf(node);
+    return entity === null ? null : entityCard(painter, entity);
+  };
 
   const byId = new Map([...attributedTo, ...attributedFrom].map((other) => [other.id, other]));
   const neighbours = [...byId.values()].filter((other) => other.id !== threat.id);
@@ -365,27 +364,35 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
   const isSource = new Set(attributedFrom.map((other) => other.id));
   const threatName = threat.name;
   const named = (ids: Set<string>): string => neighbours.filter((other) => ids.has(other.id)).map((other) => other.name).join(', ');
-  const currentSentence = (): string => {
-    const said = [`${threatName}, ${threatEntityTypeLabel(threat.entityType)}, ${t`this threat`}`];
-    const targets = named(isTarget);
-    const sources = named(isSource);
-    if (targets !== '') {
-      said.push(t`Attributed to ${targets}`);
+  /** How the threat is linked to the page's own, which the canvas tells by its arrows. */
+  const relationsOf = (id: string): Array<string> => {
+    if (id === threat.id) {
+      const targets = named(isTarget);
+      const sources = named(isSource);
+      return [...(targets === '' ? [] : [t`Attributed to ${targets}`]), ...(sources === '' ? [] : [t`Attributed to it: ${sources}`])];
     }
-    if (sources !== '') {
-      said.push(t`Attributed to it: ${sources}`);
-    }
-    return `${said.join('. ')}.`;
+    return [...(isSource.has(id) ? [t`attributed to ${threatName}`] : []), ...(isTarget.has(id) ? [t`${threatName} is attributed to it`] : [])];
   };
-  const neighbourSentence = (other: AttributionReference): string => {
-    const said = [`${other.name}, ${threatEntityTypeLabel(other.entityType)}`];
-    if (isSource.has(other.id)) {
-      said.push(t`attributed to ${threatName}`);
-    }
-    if (isTarget.has(other.id)) {
-      said.push(t`${threatName} is attributed to it`);
-    }
-    return said.join(', ');
+  const accessibleSentence = (node: AttributionGraphNode): string => {
+    const title = `${node.name}, ${threatEntityTypeLabel(node.entityType)}`;
+    return node.id === threat.id
+      ? `${[`${title}, ${t`this threat`}`, ...relationsOf(node.id)].join('. ')}.`
+      : [title, ...relationsOf(node.id)].join(', ');
+  };
+  const threatNodes = nodes.filter((node) => node.kind === 'threat');
+
+  const legend = {
+    sections: [
+      entityTypesLegendSection(threatNodes.flatMap((node) => {
+        const entity = entityOf(node);
+        return entity === null ? [] : [entity];
+      })),
+      {
+        id: 'links',
+        title: t`Links`,
+        rows: [{ id: 'attributed-to', label: t`Attributed to`, swatch: <LineSample color={LINK_INK} />, count: links.length }],
+      },
+    ],
   };
 
   const graph = (
@@ -398,10 +405,29 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       paintNode={paintNode}
       paintLink={paintLink}
       paintOverlay={paintOverlay}
-      isInteractiveNode={(node) => !node.isCurrent}
       onNodeClick={activate}
+      onNodeDoubleClick={(node) => {
+        if (node.kind === 'fold') {
+          onExpand(node.entityType);
+        }
+      }}
       nodeCard={nodeCard}
-      nodeName={(node) => node.name}
+      nodeHalo={(node) => {
+        const entity = entityOf(node);
+        return entity === null ? { color: palette.accent, corner: null } : { color: painter.look(entity).color, corner: painter.corner(entity) };
+      }}
+      nodeName={(node) => (node.kind === 'fold' ? foldName(node) : node.name)}
+      nodeMenu={(node) => {
+        const entity = entityOf(node);
+        return { name: node.name, actions: entity === null ? [] : registeredNodeActions(entity, actionContext) };
+      }}
+      followedNodeId={selectedId}
+      selection={{
+        current: selectedId === null ? null : { kind: 'node', id: selectedId },
+        labels: threatSelectionLabels(),
+        isSelectable: (node) => node.kind === 'threat',
+        nodeType: (node) => (node.kind === 'fold' ? null : { id: node.entityType, label: threatEntityTypeLabel(node.entityType) }),
+      }}
       fitSignal={fitSignal}
       isFullScreen={isFullScreen}
       onToggleFullScreen={() => {
@@ -411,65 +437,36 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       height={isFullScreen ? undefined : graphHeight}
       markedNodeId={threat.id}
       centreOnMarkedLabel={t`Centre on this threat`}
+      toolbar={{ legend }}
       accessibleLabel={t`Attributions of ${threatName}`}
-      accessibleItems={(
-        <>
-          <li>{currentSentence()}</li>
-          {neighbours.map((other) => (
-            <li key={other.id}>
-              <Link
-                from="/$tenantId/{-$organizationId}"
-                to="threat-center/threats/$threatId"
-                params={{ threatId: other.id }}
-              >
-                {neighbourSentence(other)}
-              </Link>
-            </li>
-          ))}
-        </>
-      )}
+      accessibleItems={threatNodes.map((node) => (
+        <li key={node.id}>
+          <button type="button" aria-pressed={selectedId === node.id} onClick={() => activate(node)} {...columnGraphNodeItem(node.id)}>
+            {accessibleSentence(node)}
+          </button>
+        </li>
+      ))}
     />
   );
 
   return (
     <div
-      className={`flex flex-col ${isFullScreen ? 'fixed inset-0 z-50 bg-[var(--fds-bg-elevation-default-layer-1)]' : ''}`}
+      className={`@container relative flex flex-col ${isFullScreen ? 'fixed inset-0 z-50 bg-[var(--fds-bg-elevation-default-layer-1)]' : ''}`}
       style={{ borderTop: SUBTLE_BORDER }}
     >
       {graph}
-      <AttributionGraphLegend types={presentTypes} />
+      {selectedEntity !== null && (
+        <Panel label={t`Selected threat`}>
+          <GraphEntityPanelHeader
+            node={selectedEntity}
+            place={{ surface: 'threat-attributions', organizationId, currentId: threat.id }}
+            onClose={() => setSelectedId(null)}
+          />
+          {selected !== undefined && relationsOf(selected.id).length > 0 && (
+            <p className="m-0 px-3.5 pb-3 txt-sub-content text-default-secondary">{relationsOf(selected.id).join(', ')}</p>
+          )}
+        </Panel>
+      )}
     </div>
   );
 };
-
-const AttributionGraphLegend: FunctionComponent<{ types: ReadonlyArray<ThreatEntityType> }> = ({ types }) => (
-  <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 text-content-caption text-default-secondary" style={{ borderTop: SUBTLE_BORDER }}>
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="text-default-primary"><Trans>Types</Trans></span>
-      {types.map((type) => (
-        <span key={type} className="flex items-center gap-1.5">
-          <ThreatTypeIcon entityType={type} size={16} />
-          {threatEntityTypeLabel(type)}
-        </span>
-      ))}
-    </span>
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="text-default-primary"><Trans>Links</Trans></span>
-      <span className="flex items-center gap-1.5">
-        <span className="inline-flex" style={{ color: LINK_INK }}><GapIcon name="move-right" size={16} /></span>
-        <Trans>Attributed to</Trans>
-      </span>
-    </span>
-    <span className="flex items-center gap-2">
-      <span
-        aria-hidden
-        className="mx-1 size-2.5 rounded-full border-2"
-        style={{ borderColor: `var(${THREAT_COLOR_PROPERTY})`, boxShadow: HALO_SWATCH_SHADOW }}
-      />
-      <Trans>this threat</Trans>
-    </span>
-    <span className="ml-auto">
-      <Trans>Ctrl or Cmd and the wheel zoom the graph</Trans>
-    </span>
-  </div>
-);

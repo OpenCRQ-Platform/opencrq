@@ -1,20 +1,23 @@
-import { Button, Chip, IconButton } from '@filigran/design-system';
+import { Button, Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, ExternalLink, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useState } from 'react';
 import type { BreakingScenario, GraphRequirement } from '../requirements-graph-utils';
+import type { RequirementEntity } from '../requirement-entity-type';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTenant } from '../../../providers/tenant-provider';
-import { CloseButton, Panel, PropertyRow, SECTION_RULE } from '../../asset-dependencies/components/primary-asset-graph-panels';
+import { GraphEntityPanelHeader } from '../../../components/shared/graph-entity-panel-header';
+import { Panel, SECTION_RULE } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { businessResourceName } from '../../business-value-categories';
-import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { protectedCriteria } from '../requirements-utils';
+import { REQUIREMENT_TYPE } from '../requirement-entity-type';
 import { RequirementDrawer } from './requirement-drawer';
-import { BROKEN_INK_PROPERTY } from './requirements-graph';
+
+const BROKEN_INK_PROPERTY = '--fds-color-feedback-error-primary';
 
 const Section: FunctionComponent<{ title: string, children: ReactNode }> = ({ title, children }) => (
   <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
@@ -57,15 +60,18 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
     return names.length === 0 ? t`Carried by no primary asset` : names.join(', ');
   };
 
+  const entity: RequirementEntity = {
+    id: requirement.id,
+    name: requirement.name,
+    interestedParties: requirement.interestedParties,
+    criteria: protectedCriteria(requirement),
+    broken: breakingScenarios.length > 0,
+    targetCount: requirement.primaryAssets.length + requirement.businessValueCategories.length,
+  };
+
   return (
     <Panel label={t`Selected requirement`} preview={preview}>
-      <div className="flex items-start gap-2 p-3.5">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="txt-sub-content text-default-secondary"><Trans>Requirement</Trans></span>
-          <span className="break-words txt-subtitle text-default-primary">{requirement.name}</span>
-        </span>
-        <CloseButton onClose={onClose} />
-      </div>
+      <GraphEntityPanelHeader node={{ id: requirement.id, type: REQUIREMENT_TYPE, data: entity }} place={{ surface: 'requirement-panel', organizationId }} onClose={onClose} />
       {breakingScenarios.length > 0 && (
         <div
           className="mx-3.5 mb-3 flex flex-col gap-1.5 rounded-[var(--fds-radius-sm)] px-3 py-2.5"
@@ -87,18 +93,6 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
           </ul>
         </div>
       )}
-      <dl className="m-0 flex flex-col px-3.5 pb-3">
-        <PropertyRow label={t`Interested parties`}>
-          <span className="inline-flex flex-wrap justify-end gap-1">
-            {requirement.interestedParties.map((party) => <Chip key={party.id} label={party.name} />)}
-          </span>
-        </PropertyRow>
-        <PropertyRow label={t`Protects`}>
-          <span className="inline-flex flex-wrap justify-end gap-1">
-            {protectedCriteria(requirement).map((criterion) => <Chip key={criterion} label={securityCriterionLabel(criterion)} />)}
-          </span>
-        </PropertyRow>
-      </dl>
       {requirement.description !== null && (
         <p className="m-0 whitespace-pre-line px-3.5 pb-3 txt-sub-content text-default-secondary">{requirement.description}</p>
       )}
@@ -147,25 +141,6 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
           )}
       </Section>
       <div className="flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-        <div className="flex items-center gap-2">
-          <Button asChild priority="primary" className="min-w-0 flex-1">
-            <Link
-              to="/$tenantId/{-$organizationId}/requirements/$requirementId"
-              params={{ tenantId, organizationId, requirementId: requirement.id }}
-            >
-              <Trans>Open the requirement</Trans>
-              <ChevronRight className="size-3.5" aria-hidden />
-            </Link>
-          </Button>
-          <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
-            <Link
-              to="/$tenantId/{-$organizationId}/requirements/$requirementId"
-              params={{ tenantId, organizationId, requirementId: requirement.id }}
-              target="_blank"
-              rel="noopener noreferrer"
-            />
-          </IconButton>
-        </div>
         <Button priority="secondary" className="w-full" onClick={() => setIsEditing(true)}>
           <Pencil className="size-3.5" aria-hidden />
           <Trans>Edit</Trans>

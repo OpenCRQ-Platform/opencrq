@@ -1,7 +1,10 @@
 import { plural, t } from '@lingui/core/macro';
-import { Users } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, Users } from 'lucide-react';
 import type { GlyphPrimitive } from '../../components/shared/column-graph-paint';
+import type { GraphActionContext } from '../../components/shared/graph-node-actions';
+import type { GraphEntityNode } from '../../components/shared/graph-entity-types';
 import { registerGraphEntityType } from '../../components/shared/graph-entity-types';
+import { registerGraphNodeAction } from '../../components/shared/graph-node-actions';
 
 export const INTERESTED_PARTY_TYPE = 'interested-party';
 
@@ -29,5 +32,26 @@ export const registerInterestedPartyGraphType = (): void => {
     look: { shape: 'disc', icon: Users, glyph: PARTY_GLYPH, color: PARTY_INK },
     text: (party) => ({ name: party.name }),
     facts: () => [],
+  });
+  const openParty = (node: GraphEntityNode, { tenantId, organizationId, openRoute }: GraphActionContext, inNewTab: boolean): void =>
+    openRoute({ to: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId', params: { tenantId, organizationId, interestedPartyId: node.id } }, inNewTab);
+  const isAvailable = (_node: GraphEntityNode, context: GraphActionContext): boolean => context.organizationId !== undefined;
+  registerGraphNodeAction({
+    id: 'open-interested-party',
+    order: 10,
+    icon: ArrowUpRight,
+    label: () => t`Open the interested party`,
+    appliesTo: [INTERESTED_PARTY_TYPE],
+    isAvailable,
+    onSelect: (node, context) => openParty(node, context, false),
+  });
+  registerGraphNodeAction({
+    id: 'open-interested-party-in-new-tab',
+    order: 11,
+    icon: ExternalLink,
+    label: () => t`Open in a new tab`,
+    appliesTo: [INTERESTED_PARTY_TYPE],
+    isAvailable,
+    onSelect: (node, context) => openParty(node, context, true),
   });
 };

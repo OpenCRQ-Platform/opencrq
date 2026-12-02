@@ -9,6 +9,8 @@ const navigate = vi.fn();
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useNavigate: () => navigate,
+  useParams: () => ({}),
+  useRouter: () => ({ buildLocation: () => ({ href: '' }) }),
   Link: ({ children, params, onClick }: { children: ReactNode, params: { threatId: string }, onClick?: MouseEventHandler<HTMLAnchorElement> }) => (
     <a href={`/threats/${params.threatId}`} onClick={onClick}>{children}</a>
   ),
@@ -164,8 +166,8 @@ describe('ThreatAttributionsTable', () => {
     expect(screen.queryByRole('table')).toBeNull();
     const graph = within(screen.getByRole('list', { name: 'Attributions of Fancy Bear' }));
     expect(graph.getByText('Fancy Bear, Intrusion set, this threat. Attributed to GRU Unit 26165. Attributed to it: Pawn Storm.')).toBeTruthy();
-    expect(graph.getByRole('link', { name: 'Pawn Storm, Campaign, attributed to Fancy Bear' }).getAttribute('href')).toBe('/threats/t2');
-    expect(graph.getByRole('link', { name: 'GRU Unit 26165, Threat actor, Fancy Bear is attributed to it' })).toBeTruthy();
+    expect(graph.getByRole('button', { name: 'Pawn Storm, Campaign, attributed to Fancy Bear' })).toBeTruthy();
+    expect(graph.getByRole('button', { name: 'GRU Unit 26165, Threat actor, Fancy Bear is attributed to it' })).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('List view'));
 

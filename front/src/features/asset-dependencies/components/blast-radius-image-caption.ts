@@ -5,9 +5,9 @@ import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { DrawnSource } from './blast-radius-graph';
 import type { GraphImageCaption, GraphImageLegendEntry, GraphImageLegendSection } from '../../../components/shared/graph-image-export';
 import { readCanvasColor } from '../../../components/shared/column-graph-paint';
-import { PRIMARY_LINK_COLOR_PROPERTY, UNKNOWN_STRENGTH_COLOR_PROPERTY } from '../dependency-graph-utils';
+import { resolveGraphColor } from '../../../components/shared/graph-entity-paint';
+import { linkStrengthSteps } from '../asset-entity-registrations';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { LINK_STYLE as BLAST_LINK_STYLE } from './blast-radius-graph';
 import { overallLevelColorProperty, overallLevelLabel } from './primary-asset-graph';
 
 export interface BlastRadiusImageInput {
@@ -58,13 +58,13 @@ export const blastRadiusImageCaption = (input: BlastRadiusImageInput): GraphImag
     if (count === 0) {
       return [];
     }
-    const color = strength === 'direct'
+    const step = strength === 'direct' ? undefined : linkStrengthSteps().find((candidate) => candidate.value === strength);
+    const color = step?.color === undefined
       ? readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8')
-      : readCanvasColor(strength === 'unknown' ? UNKNOWN_STRENGTH_COLOR_PROPERTY : PRIMARY_LINK_COLOR_PROPERTY, '#1fa9a9');
-    const { width, alpha } = BLAST_LINK_STYLE[strength];
+      : resolveGraphColor(step.color, 'light');
     return [{
       label: strength === 'direct' ? t`Direct support` : getLinkStrengthLabel(strength),
-      swatch: { kind: 'line', color, width, alpha, dashed: strength === 'unknown' },
+      swatch: { kind: 'line', color, width: 2, alpha: 1, dashed: step?.dashed === true },
       count,
     }];
   });

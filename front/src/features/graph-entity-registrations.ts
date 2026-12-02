@@ -3,6 +3,7 @@ import { registerBusinessResourceGraphType } from './business-value-categories/b
 import { registerInterestedPartyGraphType } from './interested-parties/interested-party-entity-registrations';
 import { registerRequirementGraphTypes } from './requirements/requirement-entity-registrations';
 import { registerScenarioGraphTypes } from './risk-scenarios/graph/scenario-entity-registrations';
+import { registerThreatGraphTypes } from './threats/threat-entity-registrations';
 
 /**
  * Every type a graph can draw, with its links, badges and actions, each declared by its own feature.
@@ -14,4 +15,5 @@ export const registerGraphEntities = (): void => {
   registerRequirementGraphTypes();
   registerInterestedPartyGraphType();
   registerBusinessResourceGraphType();
+  registerThreatGraphTypes();
 };

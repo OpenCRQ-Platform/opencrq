@@ -2,7 +2,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import type { GraphActionContext } from './graph-node-actions';
 import { useOptionalTenant } from '../../providers/tenant-provider';
 
-interface GraphActionPlace {
+export interface GraphActionPlace {
   surface: string,
   organizationId?: string,
   currentId?: string,

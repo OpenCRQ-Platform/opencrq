@@ -4,6 +4,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { cn } from '../../utils';
 import { TINT_ALPHA } from './column-graph-paint';
 import { cssGraphColor } from './graph-entity-paint';
+import { graphEntityType } from './graph-entity-types';
 
 export type GraphSwatchSize = 'md' | 'sm' | 'xs';
 
@@ -43,4 +44,17 @@ export const GraphEntitySwatch: FunctionComponent<GraphEntitySwatchProps> = ({ l
       <look.icon className={ICON[size]} style={{ color: ink }} />
     </span>
   );
+};
+
+/** The look of a registered type in the DOM, for a legend row or a filter option; nothing for a type no feature registered. */
+export const GraphEntityTypeSwatch: FunctionComponent<{ type: string, size?: GraphSwatchSize }> = ({ type, size }) => {
+  const look = graphEntityType(type)?.look;
+  return look === undefined ? null : <GraphEntitySwatch look={look} size={size ?? 'xs'} />;
+};
+
+/** The colour of a registered type, as a style attribute takes it. */
+export const useEntityTypeInk = (type: string): string => {
+  const { effectiveTheme } = useTheme();
+  const look = graphEntityType(type)?.look;
+  return look === undefined ? 'var(--fds-text-default-secondary)' : cssGraphColor(look.color, effectiveTheme);
 };

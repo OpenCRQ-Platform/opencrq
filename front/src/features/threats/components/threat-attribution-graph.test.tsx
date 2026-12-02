@@ -49,6 +49,8 @@ const navigate = vi.fn();
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useNavigate: () => navigate,
+  useParams: () => ({}),
+  useRouter: () => ({ buildLocation: () => ({ href: '' }) }),
   Link: ({ children, params }: { children: ReactNode, params: { threatId: string } }) => (
     <a href={`/threats/${params.threatId}`}>{children}</a>
   ),
@@ -59,6 +61,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 
 const { ThreatAttributionGraph } = await import('./threat-attribution-graph');
+const { registerThreatGraphTypes } = await import('../threat-entity-registrations');
 const { MAX_COLUMN_THREATS, foldNodeId } = await import('./threat-attribution-graph-utils');
 
 beforeAll(() => {
@@ -72,6 +75,7 @@ beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 460 });
   i18n.load('en', {});
   i18n.activate('en');
+  registerThreatGraphTypes();
 });
 
 beforeEach(() => {
@@ -117,13 +121,24 @@ const at = (id: string): { clientX: number, clientY: number } => {
 };
 
 describe('ThreatAttributionGraph', () => {
-  it('opens the page of the threat clicked', () => {
+  it('selects the threat clicked and opens its panel, without leaving the page', () => {
     const container = renderGraph();
 
     fireEvent.click(container, at(GRU.id));
 
+    expect(navigate).not.toHaveBeenCalled();
+    const panel = screen.getByRole('complementary', { name: 'Selected threat' });
+    expect(panel.textContent).toContain(GRU.name);
+  });
+
+  it('opens the page of the threat from its panel', () => {
+    const container = renderGraph();
+    fireEvent.click(container, at(GRU.id));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open the threat' }));
+
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: 'threat-center/threats/$threatId', params: { threatId: GRU.id } }));
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$tenantId/{-$organizationId}/threat-center/threats/$threatId', params: expect.objectContaining({ threatId: GRU.id }) }));
   });
 
   it('asks to unfold the column of the fold clicked', () => {
@@ -142,15 +157,13 @@ describe('ThreatAttributionGraph', () => {
     expect(drawnIds()).not.toContain(foldNodeId('campaign'));
   });
 
-  it('does nothing on the current threat, which the pointer does not offer to click', () => {
+  it('opens the panel of the current threat, whose own page it does not offer to open', () => {
     const container = renderGraph();
-    const canvas = container.appendChild(document.createElement('canvas'));
     const before = drawnIds();
 
-    fireEvent.pointerMove(container, at(CURRENT.id));
     fireEvent.click(container, at(CURRENT.id));
 
-    expect(canvas.style.cursor).toBe('default');
+    expect(screen.getByRole('button', { name: 'Open the threat' })).toHaveProperty('disabled', true);
     expect(navigate).not.toHaveBeenCalled();
     expect(onExpand).not.toHaveBeenCalled();
     expect(drawnIds()).toEqual(before);

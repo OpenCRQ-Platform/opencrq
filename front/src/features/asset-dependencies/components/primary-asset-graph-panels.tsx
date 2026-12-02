@@ -1,9 +1,8 @@
 import { SECURITY_NEED_CRITERIA } from '@app/module/client';
-import { Button, IconButton } from '@filigran/design-system';
+import { IconButton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
-import { ChevronRight, ExternalLink, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useContext } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
@@ -22,13 +21,14 @@ import { requirementsAtStake as requirementsAtStakeOf } from '../primary-asset-g
 import { usePrimaryAssetChain } from '../use-primary-asset-chain';
 import { usePrimaryAssetScope } from '../hooks/use-primary-asset-scope';
 import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-utils';
-import { useTenant } from '../../../providers/tenant-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { SecurityNeedChip } from '../../primary-assets/components/security-need-chip';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { chainText, criteriaText, reachText, targetingWay } from '../requirement-layer-labels';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
+import { GraphEntityPanelHeader } from '../../../components/shared/graph-entity-panel-header';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
+import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
 import { GraphPanelPlacementContext, OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { BrokenBy } from './broken-by';
 import { RequirementLink, RequirementOpenLink } from './requirement-link';
@@ -258,7 +258,6 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
   onSelectNode,
   onClose,
 }) => {
-  const { tenantId } = useTenant();
   const chain = usePrimaryAssetChain(organizationId);
   const allLinks = scope?.links ?? chain?.links ?? [];
   const assetNames = scope?.assetNames ?? new Map((chain?.assets ?? []).map((candidate) => [candidate.id, candidate.name]));
@@ -272,19 +271,11 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
 
   return (
     <Panel label={t`Selected primary asset`} preview={preview}>
-      <div className="flex items-start gap-2 p-3.5">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="txt-sub-content text-default-secondary"><Trans>Primary asset</Trans></span>
-          <span className="break-words txt-subtitle text-default-primary">{asset.name}</span>
-        </span>
-        <CloseButton onClose={onClose} />
-      </div>
-      <dl className="m-0 flex flex-col px-3.5 pb-3">
-        <PropertyRow label={t`Business function`}>{asset.businessFunction ?? <EmptyValue />}</PropertyRow>
-        <PropertyRow label={t`Overall level`}>
-          {node.overallLevel === null ? <EmptyValue /> : <SecurityNeedChip level={node.overallLevel} />}
-        </PropertyRow>
-      </dl>
+      <GraphEntityPanelHeader
+        node={{ id: node.id, type: PRIMARY_ASSET_TYPE, data: { id: node.id, name: asset.name, overallLevel: node.overallLevel, businessFunction: asset.businessFunction } }}
+        place={{ surface: 'primary-asset-panel', organizationId }}
+        onClose={onClose}
+      />
       <div className="flex flex-col px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
         <span className="txt-category text-default-primary"><Trans>Security needs</Trans></span>
         <dl className="m-0 flex flex-col">
@@ -312,25 +303,6 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
           hits={downstreamImpact(allLinks, node.id)}
         />
       )}
-      <div className="flex items-center gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-        <Button asChild priority="primary" className="min-w-0 flex-1">
-          <Link
-            to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
-            params={{ tenantId, organizationId, primaryAssetId: asset.id }}
-          >
-            <Trans>Open the asset</Trans>
-            <ChevronRight className="size-3.5" aria-hidden />
-          </Link>
-        </Button>
-        <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
-          <Link
-            to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
-            params={{ tenantId, organizationId, primaryAssetId: asset.id }}
-            target="_blank"
-            rel="noopener noreferrer"
-          />
-        </IconButton>
-      </div>
     </Panel>
   );
 };

@@ -2,6 +2,9 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
+import type { GraphEntityNode } from '../../../components/shared/graph-entity-types';
+import type { GraphReading } from '../../../components/shared/graph-reading';
+import type { SupportingAssetEntity } from '../asset-entity-types';
 import type { ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
@@ -33,7 +36,12 @@ import { requirementsAtStake } from '../primary-asset-graph-utils';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { usePrimaryAssetChainState } from '../use-primary-asset-chain';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
-import { useOpenAssetActions, useOpenRequirementActions } from './graph-open-actions';
+import { useGraphReading } from '../../../components/shared/graph-reading';
+import { offeredColorScales, offeredRings, offeredSizeScales, readingLegendSections, readingToolbarAction } from '../../../components/shared/graph-reading-controls';
+import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
+import { useTheme } from '../../../providers/theme-provider';
+import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from '../asset-entity-types';
+import { REQUIREMENT_TYPE } from '../../requirements/requirement-entity-type';
 import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-image-caption';
 import { BlastRadiusGraph, sourceRoom } from './blast-radius-graph';
 import { BlastScenarioLine } from './blast-scenario-line';
@@ -44,6 +52,10 @@ import { BrokenTag, PrimaryAssetPanel } from './primary-asset-graph-panels';
 import { SupportingAssetOpenPanel } from './supporting-asset-open-panel';
 import { BlastLinkPanel } from './blast-radius-link-panel';
 import { GraphPanelPlacementContext } from './graph-panel-placement';
+
+/** What falls is read along the strength of the links an outage travels. */
+const BLAST_READING: GraphReading = { linkColor: 'strength', nodeSize: null };
+const BLAST_LINK_TYPES = ['primary_dependency'];
 
 const GRAPH_HEIGHT = 460;
 const PAGE_BOTTOM_GAP = 24;
@@ -114,8 +126,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const trpc = useTRPC();
   const { chain, failed: chainFailed, retry: retryChain } = usePrimaryAssetChainState(organizationId);
   const arrangement = useGraphArrangement('blast-radius', failingIds[0] ?? organizationId);
-  const openAssetActions = useOpenAssetActions();
-  const openRequirementActions = useOpenRequirementActions();
+  const { effectiveTheme } = useTheme();
+  const actionContext = useGraphActionContext({ surface: 'blast-radius', organizationId });
+  const { reading, set: setReading } = useGraphReading(instanceKey === undefined ? 'blast-radius' : `${instanceKey}:blast-radius`, BLAST_READING);
   const { shown, setShown, resetShown } = useBlastThreshold({ inAddress: keepsViewInAddress });
   const { selection, setSelection } = useGraphSelection({ inAddress: keepsViewInAddress });
   const selectedId = selection?.kind === 'node' ? selection.id : null;
@@ -146,6 +159,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   }));
   const primaryNames = new Map((chain?.assets ?? []).map((asset) => [asset.id, asset.name]));
   const supportingNames = new Map((supportingAssets?.items ?? []).map((asset) => [asset.id, asset.name ?? asset.derivedName ?? '']));
+  const supportingRows = new Map((supportingAssets?.items ?? []).map((asset) => [asset.id, asset]));
   if (supportingPageAsset !== undefined && !supportingNames.has(supportingPageAsset.id)) {
     supportingNames.set(supportingPageAsset.id, supportingPageAsset.name);
   }
@@ -255,10 +269,33 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   });
   const failing: Array<FailingAsset> = chosen.map((source) => ({ id: source.id, directIds: directOf.get(source.id) }));
   const isMulti = chosen.length > 1;
+  /** A failing supporting asset read from the scope's list, the one record of it this card holds. */
+  const supportingEntity = (id: string, name: string): GraphEntityNode => {
+    const row = supportingRows.get(id);
+    const data: SupportingAssetEntity = {
+      id,
+      name: row?.name ?? name,
+      derivedName: row?.derivedName ?? null,
+      categoryId: row?.categoryId ?? 'generic_asset',
+      criticality: row?.criticality ?? 'unknown',
+      exposure: row?.exposure ?? 'unknown',
+      ownerName: row?.owner?.name ?? null,
+      firstSeenAt: row?.firstSeenAt ?? null,
+      lastSeenAt: row?.lastSeenAt ?? null,
+      postureScore: row?.posture ?? null,
+      criticalFindingCount: 0,
+      highFindingCount: 0,
+      supportedPrimaryAssetCount: new Set(directOf.get(id) ?? []).size,
+    };
+    return { id, type: SUPPORTING_ASSET_TYPE, data };
+  };
   const drawnSources: Array<DrawnSource> = chosen.map((source, index) => ({
     id: source.id,
     name: source.name,
     color: readCanvasColor(SOURCE_COLOR_PROPERTIES[index % SOURCE_COLOR_PROPERTIES.length], '#e51e10'),
+    entity: source.kind === 'supporting'
+      ? supportingEntity(source.id, source.name)
+      : { id: source.id, type: PRIMARY_ASSET_TYPE, data: { id: source.id, name: source.name, overallLevel: levels.get(source.id) ?? null } },
   }));
   const sourceColorOf = (id: string): string => {
     const index = chosen.findIndex((source) => source.id === id);
@@ -306,8 +343,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   );
   const requirementEnds: Array<RequirementEnd> = atStake.map((entry) => ({
     id: requirementSlotId(entry.node.id),
+    requirementId: entry.node.id,
     name: entry.node.requirement.name,
     broken: entry.node.broken,
+    criteria: entry.node.criteria,
     parentId: entry.parentId,
   }));
   const directLabel = (assetId: string): string => {
@@ -427,7 +466,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         linkId={selectedLinkId}
         hits={radius.hits}
         model={chain.model}
-        requirementEnds={requirementEnds.map((end) => ({ ...end, requirementId: requirementOfSlot.get(end.id) ?? '' }))}
+        requirementEnds={requirementEnds}
         rolesOf={(assetId) => roles.get(assetId) ?? []}
         nameOf={nameOf}
         onSelectNode={setSelectedId}
@@ -435,9 +474,8 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       />
     );
   const nodeActions = (node: BlastRadiusNode): Array<ColumnGraphNodeAction> => {
-    const requirementId = requirementOfSlot.get(node.id);
-    if (requirementId !== undefined) {
-      return openRequirementActions(organizationId, requirementId);
+    if (requirementOfSlot.has(node.id)) {
+      return [];
     }
     const source = chosen.find((candidate) => candidate.id === node.id);
     const showFallout: ColumnGraphNodeAction = {
@@ -457,7 +495,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           onSelect: () => addFailing(node.id),
           disabledReason: canAddSource ? undefined : t`No more failing assets can be added`,
         },
-        ...openAssetActions('primary', node.id),
       ];
     }
     return [
@@ -468,7 +505,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         icon: <X className="size-4" />,
         onSelect: () => setFailing(failingWithout(chosenIds, node.id)),
       },
-      ...openAssetActions(source.kind, node.id),
     ];
   };
 
@@ -498,6 +534,10 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
   const requirementCount = atStake.length;
   const hiddenCount = radius.hiddenCount;
   const chosenNames = formatList(chosen.map((source) => source.name));
+  const drawnTypes = [PRIMARY_ASSET_TYPE, ...(chosen.some((source) => source.kind === 'supporting') ? [SUPPORTING_ASSET_TYPE] : []), ...(requirementEnds.length === 0 ? [] : [REQUIREMENT_TYPE])];
+  const colorScales = offeredColorScales(BLAST_LINK_TYPES);
+  const sizeScales = offeredSizeScales(drawnTypes);
+  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading);
   const legend: ColumnGraphLegendContent = {
     sections: [
       {
@@ -505,11 +545,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         title: t`Nodes`,
         rows: [
           { id: 'rings', label: t`Rings: links away from the failing asset`, swatch: <Circle className="size-3 text-default-secondary" aria-hidden /> },
-          {
-            id: 'border',
-            label: t`Square border: overall level`,
-            swatch: <span aria-hidden className="size-2.5 rounded-[3px] border-2 border-[color:var(--fds-text-default-secondary)]" />,
-          },
           ...(isMulti
             ? [{
               id: 'dots',
@@ -523,11 +558,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         id: 'links',
         title: t`Links`,
         rows: [
-          {
-            id: 'line',
-            label: t`Line: strength of the link the outage travels`,
-            swatch: <span aria-hidden className="h-0 w-5 border-t-2 border-[color:var(--fds-text-default-secondary)]" />,
-          },
           ...(hasLoop
             ? [{
               id: 'loop',
@@ -537,6 +567,12 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             : []),
         ],
       },
+      ...readingLegendSections(
+        offeredRings(drawnTypes),
+        colorScales.find((scale) => scale.id === reading.linkColor),
+        sizeScales.find((scale) => scale.id === reading.nodeSize),
+        effectiveTheme,
+      ),
     ],
   };
 
@@ -617,7 +653,9 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               requirementEnds={requirementEnds}
               nodeActions={nodeActions}
               selectionActions={failSelection}
-              toolbar={{ legend, filters, actions: [addAction] }}
+              toolbar={{ legend, filters, actions: [addAction, ...(readingAction === null ? [] : [readingAction])] }}
+              reading={reading}
+              actionContext={actionContext}
               onFocusBlastRadius={failFocus}
               imageCaption={() => blastRadiusImageCaption({
                 sources: drawnSources,

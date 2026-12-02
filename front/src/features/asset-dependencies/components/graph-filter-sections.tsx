@@ -4,7 +4,8 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { ColumnGraphMultiFilter, ColumnGraphSingleFilter } from '../../../components/shared/column-graph-filters-utils';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
-import { LINK_INK } from '../../../components/shared/column-graph-paint';
+import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
+import { useTheme } from '../../../providers/theme-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -12,24 +13,26 @@ import { ANY_LINK_ROLE } from '../link-roles-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { ANY_RESOURCE_TYPE } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
-import { STRENGTH_INK_ALPHA } from './primary-asset-graph';
+import { linkStrengthSteps } from '../asset-entity-registrations';
 
-const UNKNOWN_INK = 'var(--fds-color-feedback-neutral-primary)';
-
-export const StrengthSample: FunctionComponent<{ strength: PrimaryToPrimaryLinkStrength }> = ({ strength }) => (
-  <svg aria-hidden width="20" height="8" className="shrink-0">
-    <line
-      x1="0"
-      y1="4"
-      x2="20"
-      y2="4"
-      strokeWidth="1.6"
-      strokeDasharray={strength === 'unknown' ? '5 4' : undefined}
-      opacity={STRENGTH_INK_ALPHA[strength]}
-      style={{ stroke: strength === 'unknown' ? UNKNOWN_INK : LINK_INK }}
-    />
-  </svg>
-);
+/** The strength's step of the link colour scale, as the graph draws it when the reader has the links carry strength. */
+export const StrengthSample: FunctionComponent<{ strength: PrimaryToPrimaryLinkStrength }> = ({ strength }) => {
+  const { effectiveTheme } = useTheme();
+  const step = linkStrengthSteps().find((candidate) => candidate.value === strength);
+  return (
+    <svg aria-hidden width="20" height="8" className="shrink-0">
+      <line
+        x1="0"
+        y1="4"
+        x2="20"
+        y2="4"
+        strokeWidth="1.6"
+        strokeDasharray={step?.dashed === true ? '5 4' : undefined}
+        style={{ stroke: step?.color === undefined ? undefined : cssGraphColor(step.color, effectiveTheme) }}
+      />
+    </svg>
+  );
+};
 
 interface StrengthFilterArgs {
   id: string,

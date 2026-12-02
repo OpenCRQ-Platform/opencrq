@@ -60,18 +60,6 @@ export const chainText = (entry: Pick<ChainedRequirement, 'distance' | 'weakest'
   return t`${distance}, weakest ${weakest}`;
 };
 
-export const requirementCardFacts = (
-  interestedParty: string,
-  criteria: ReadonlyArray<RequirementCriterion>,
-  broken: boolean,
-  targetCount: number,
-): Array<{ label: string, value: string }> => [
-  { label: t`Interested party`, value: interestedParty },
-  { label: t`Criteria`, value: criteriaText(criteria) },
-  { label: t`Targets`, value: formatNumber(targetCount) },
-  { label: t`State`, value: broken ? t`Broken by at least one scenario` : t`Broken by no scenario` },
-];
-
 export const distanceText = (distance: number): string => (distance === 0 ? '' : plural(distance, { one: '# link', other: '# links' }));
 
 /** The weakest link of a chain by name: empty on the stopped asset itself, "not qualified" when no link of the chain carries a strength. */
