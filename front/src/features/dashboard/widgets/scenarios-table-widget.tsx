@@ -131,8 +131,9 @@ export const ScenariosTableWidget: FunctionComponent<ScenariosTableWidgetProps> 
             <Trans>
               A dash means the scenario carries no current figure, not that its exposure is zero:
               either it has never been simulated, or its risk scope is measured over the assets
-              mapped into it and now maps none, which retires the figures on file. Either way it is
-              unmeasured, and it contributes nothing to any total on this page.
+              mapped into it, now maps none and declares no estate, which retires the figures on
+              file. Either way it is unmeasured, and it contributes nothing to any total on this
+              page.
             </Trans>
           }
         />

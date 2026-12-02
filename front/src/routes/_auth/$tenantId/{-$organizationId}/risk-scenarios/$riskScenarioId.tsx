@@ -66,7 +66,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/risk-s
     const canRun = canRunScenario({ hasScope: scope != null, noMappedAsset, isLoadingMixture: isLoadingControlRows, isMixturePending });
     const { isRunning, isDisabled, onRun } = useCrqSimulationOrchestrator(scenario.id, { autoEnqueue: canRun });
 
-    const staleItems = useMissingDataItems({ riskScenarioId: scenario.id, whatIfStale: isWhatIfStale, noMappedAsset });
+    const staleItems = useMissingDataItems({ riskScenarioId: scenario.id, whatIfStale: isWhatIfStale, noMappedAssetScopeId: noMappedAsset ? scenario.organizationId : undefined });
 
     // Keyed on the tab an item belongs to, not on whether it carries a link: an input edited after
     // the last run has no link to offer and still leaves that tab's figures out of date.

@@ -41,7 +41,10 @@ export interface ExposureFlowData {
    * that looks broken and one that tells you what to fill in.
    */
   unpricedScenarios: Array<ScenarioRef>,
-  /** Scenarios whose closed scope maps no asset: mapping assets is the remedy, not a run. */
+  /**
+   * Scenarios whose closed scope maps no asset and declares no estate: mapping assets or declaring
+   * the estate is the remedy, not a run.
+   */
   unmappedScenarios: Array<ScenarioRef>,
   /**
    * True when the aggregate itself failed. One query now stands behind the whole diagram, so a

@@ -6,13 +6,21 @@ import { useTRPC } from '../../../lib';
 export type MissingDataKey = 'no-mapped-asset' | 'loss-drivers' | 'tef' | 'what-if-stale' | 'financial-stale' | 'tef-stale';
 export type MissingDataLabelKey = 'controls' | 'estate' | 'loss-drivers' | 'tef';
 
-export interface MissingDataActionLink {
+interface MissingDataScenarioTabLink {
+  kind: 'scenario-tab',
   from: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId',
   to:
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/financial-impact'
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/threat',
   text: string,
 }
+
+interface MissingDataScopeEstateLinks {
+  kind: 'scope-estate',
+  organizationId: string,
+}
+
+export type MissingDataActionLink = MissingDataScenarioTabLink | MissingDataScopeEstateLinks;
 
 export interface MissingDataItem {
   key: MissingDataKey,
@@ -25,8 +33,8 @@ export interface MissingDataItem {
 interface UseMissingDataItemsOptions {
   riskScenarioId: string,
   whatIfStale?: boolean,
-  /** True when the scenario's risk scope is measured over its mapped assets and holds none. */
-  noMappedAsset?: boolean,
+  /** The id of the scenario's risk scope when it maps no asset and declares no estate, absent otherwise. */
+  noMappedAssetScopeId?: string,
   /**
    * The label of the page currently being viewed.
    * - Omit (overview mode) → all items returned with a navigation action.
@@ -35,7 +43,7 @@ interface UseMissingDataItemsOptions {
   currentLabel?: MissingDataLabelKey,
 }
 
-export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset, currentLabel }: UseMissingDataItemsOptions): Array<MissingDataItem> => {
+export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAssetScopeId, currentLabel }: UseMissingDataItemsOptions): Array<MissingDataItem> => {
   const trpc = useTRPC();
   const { data: tefMode, isPending: isTefModePending } = useQuery(trpc.crqIndicators.getTefMode.queryOptions(
     { riskScenarioId },
@@ -93,12 +101,13 @@ export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset
 
   const items: Array<MissingDataItem> = [];
 
-  if (noMappedAsset === true) {
+  if (noMappedAssetScopeId !== undefined) {
     items.push({
       key: 'no-mapped-asset',
       labelKey: 'estate',
       label: t`Estate`,
-      description: t`This risk scope is measured over the assets mapped into it and holds none. Map assets into it before pricing this scenario.`,
+      description: t`The scope maps no asset and declares no estate.`,
+      action: { kind: 'scope-estate', organizationId: noMappedAssetScopeId },
     });
   }
 
@@ -109,6 +118,7 @@ export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset
       label: t`Financial Impact`,
       description: t`Fill in at least one loss driver estimate to compute the financial impact.`,
       action: {
+        kind: 'scenario-tab',
         from: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId',
         to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/financial-impact',
         text: t`Go to Financial Impact`,
@@ -122,6 +132,7 @@ export const useMissingDataItems = ({ riskScenarioId, whatIfStale, noMappedAsset
       label: t`Threat Event Frequency`,
       description: t`Fill in a Threat Event Frequency to compute loss event frequency.`,
       action: {
+        kind: 'scenario-tab',
         from: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId',
         to: '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/threat',
         text: t`Go to Threat`,

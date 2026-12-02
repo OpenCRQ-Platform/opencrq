@@ -208,7 +208,7 @@ const NotSimulated: FunctionComponent<{ card: RiskTreatmentCardData }> = ({ card
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Text as="p" variant="content-base" className="text-default-secondary">
         {card.noMappedAsset
-          ? <Trans>The scope maps no asset, so this scenario's simulations are set aside.</Trans>
+          ? <Trans>The scope maps no asset and declares no estate, so this scenario's simulations are set aside.</Trans>
           : <Trans>This scenario has not been simulated yet.</Trans>}
       </Text>
       <Link
