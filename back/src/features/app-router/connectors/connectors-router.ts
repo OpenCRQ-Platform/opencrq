@@ -30,7 +30,8 @@ import { z } from 'zod';
 import type { ActivityHooks } from '../../../services/usage-telemetry';
 import type { TenantProcedure } from '../app-router-router';
 import { config } from '../../../config';
-import { STREAM_LOG_RETENTION_LINES, WORKER_HEARTBEAT_STALE_AFTER_MS } from '../../../config-schema';
+import { workerStaleAfterSeconds } from '../../../worker-heartbeat';
+import { STREAM_LOG_RETENTION_LINES } from '../../../config-schema';
 import { router } from '../../../trpc';
 import {
   emptyRunHistory,
@@ -119,9 +120,6 @@ const EMPTY_PIPELINE_SNAPSHOT = {
 };
 
 const SourceInput = z.object({ source: z.enum(CONNECTOR_SOURCES) });
-
-const workerStaleAfterSeconds = (): number =>
-  (config().jobs?.heartbeat_stale_after_ms ?? WORKER_HEARTBEAT_STALE_AFTER_MS) / 1000;
 
 const streamLogRetentionLines = (): number => config().jobs?.log_retention_lines ?? STREAM_LOG_RETENTION_LINES;
 

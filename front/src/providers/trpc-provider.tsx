@@ -25,6 +25,7 @@ export const TENANT_INDEPENDENT_PATHS = [
   keys.tenants.getTenants.pathKey()[0],
   keys.tenants.getTenant.pathKey()[0],
   keys.xtmOne.getSettings.pathKey()[0],
+  keys.usageTelemetry.getStatus.pathKey()[0],
 ];
 
 interface TrpcProviderProps {

@@ -1,4 +1,7 @@
 import type { DrizzleDB } from '@app/module';
+import { readQuantifiedScenariosByDay } from './usage-read-backs';
+
+export { EXPORTED_DAYS, RETAINED_DAYS } from './usage-days';
 
 export interface DayValue {
   /** A UTC day, `YYYY-MM-DD`. */
@@ -11,6 +14,8 @@ export interface DayValue {
 interface DailySeriesBase {
   name: string,
   description: string,
+  /** The attribute a labelled series carries its label under. */
+  labelName?: string,
 }
 
 /**
@@ -50,10 +55,30 @@ export const DAILY_SERIES = [
     kind: 'counter',
     description: 'Connector syncs launched per UTC day, a Sync now folded into a running one included',
   },
+  {
+    name: 'xtm_one_calls_by_day',
+    kind: 'counter',
+    description: 'HTTP requests authenticated by an XTM One token per UTC day, a batch of procedures counting once',
+  },
+  {
+    name: 'risk_scenarios_updated_by_day',
+    kind: 'counter',
+    description: 'Risk scenario edit requests per UTC day, one per request whatever the number of fields it changes',
+  },
+  {
+    name: 'pages_opened_by_day',
+    kind: 'counter',
+    labelName: 'page',
+    description: 'Pages opened per UTC day, by page: the route in the front\'s router, with its parameters named and never valued',
+  },
+  {
+    name: 'risk_scenarios_quantified_by_day',
+    kind: 'read-back',
+    description: 'Risk scenarios whose first CRQ run was stored per UTC day',
+    read: readQuantifiedScenariosByDay,
+  },
 ] as const satisfies ReadonlyArray<DailySeries>;
 
 export type CounterSeriesName = Extract<(typeof DAILY_SERIES)[number], { kind: 'counter' }>['name'];
 
-/** The days an export carries, and the days a counter row is kept: the export catches a missed one up. */
-export const EXPORTED_DAYS = 30;
-export const RETAINED_DAYS = 40;
+export type LabelledCounterSeriesName = Extract<(typeof DAILY_SERIES)[number], { kind: 'counter', labelName: string }>['name'];

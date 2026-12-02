@@ -9,6 +9,9 @@ export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<TRPCRo
 
 const credentialedFetch: typeof fetch = (url, options) => fetch(url, { ...options, credentials: 'include' });
 
+/** The browser lets a request marked `keepalive` finish after the page it left, which a reload or a closing tab cancels otherwise. */
+const keepaliveFetch: typeof fetch = (url, options) => fetch(url, { ...options, credentials: 'include', keepalive: true });
+
 const httpOptions = (tenantId: string | null) => ({
   url: '/trpc',
   headers: tenantId ? { 'x-tenant-id': tenantId } : {},
@@ -50,11 +53,16 @@ export const trpcClient = createTRPCClient<TRPCRouter>({
         condition: (op) => op.context.skipBatch === true,
         true: tenantBatchLink((tenantId) => httpLink(httpOptions(tenantId))),
         false: splitLink({
-          condition: (op) => op.type === 'query',
-          // Mutations stay unstreamed: a streamed response sends its headers before the procedure
-          // runs, and the auth mutations set or clear the session cookie from inside theirs.
-          true: tenantBatchLink((tenantId) => httpBatchStreamLink(httpOptions(tenantId))),
-          false: tenantBatchLink((tenantId) => httpBatchLink(httpOptions(tenantId))),
+          // Small calls sent as a page goes away: one that must outlive it asks for a request of its own, never batched with the others.
+          condition: (op) => op.context.keepalive === true,
+          true: tenantBatchLink((tenantId) => httpLink({ ...httpOptions(tenantId), fetch: keepaliveFetch })),
+          false: splitLink({
+            condition: (op) => op.type === 'query',
+            // Mutations stay unstreamed: a streamed response sends its headers before the procedure
+            // runs, and the auth mutations set or clear the session cookie from inside theirs.
+            true: tenantBatchLink((tenantId) => httpBatchStreamLink(httpOptions(tenantId))),
+            false: tenantBatchLink((tenantId) => httpBatchLink(httpOptions(tenantId))),
+          }),
         }),
       }),
     }),

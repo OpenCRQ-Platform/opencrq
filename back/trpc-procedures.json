@@ -12770,6 +12770,44 @@
       }
     },
     {
+      "path": "usageTelemetry.getStatus",
+      "type": "query",
+      "input": null
+    },
+    {
+      "path": "usageTelemetry.recordPageOpens",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "page",
+                "count"
+              ]
+            }
+          }
+        },
+        "required": [
+          "pages"
+        ]
+      }
+    },
+    {
       "path": "users.getPlatformUser",
       "type": "query",
       "input": {

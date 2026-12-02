@@ -27,7 +27,7 @@ describe('the usage telemetry opt-out', () => {
     count('user_sign_ins_by_day');
 
     expect(isUsageTelemetryEnabled()).toBe(true);
-    expect(mocks.increment).toHaveBeenCalledExactlyOnceWith('user_sign_ins_by_day');
+    expect(mocks.increment).toHaveBeenCalledExactlyOnceWith('user_sign_ins_by_day', undefined);
   });
 
   it('counts nothing when the operator turned the usage telemetry off', () => {

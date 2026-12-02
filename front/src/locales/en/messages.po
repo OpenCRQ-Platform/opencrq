@@ -3736,6 +3736,9 @@ msgstr "Collapse all"
 msgid "Collapse section"
 msgstr "Collapse section"
 
+msgid "Collector unreachable"
+msgstr "Collector unreachable"
+
 msgid "Columns"
 msgstr "Columns"
 
@@ -5535,6 +5538,9 @@ msgstr "Exploitation, primary impact and secondary impact follow each other in t
 msgid "Exploited By"
 msgstr "Exploited By"
 
+msgid "Export failed"
+msgstr "Export failed"
+
 msgid "Exposed assets"
 msgstr "Exposed assets"
 
@@ -6933,6 +6939,9 @@ msgstr "Last seen: {lastSeen}"
 msgid "Last simulation"
 msgstr "Last simulation"
 
+msgid "Last successful export"
+msgstr "Last successful export"
+
 msgid "Last synced"
 msgstr "Last synced"
 
@@ -6950,6 +6959,9 @@ msgstr "Last Updated"
 
 msgid "Last used"
 msgstr "Last used"
+
+msgid "Late"
+msgstr "Late"
 
 msgid "Later run"
 msgstr "Later run"
@@ -8162,6 +8174,12 @@ msgstr "No expiry"
 msgid "No exploitation technique stands in reach, so nothing is counted as held back, and the side still counts."
 msgstr "No exploitation technique stands in reach, so nothing is counted as held back, and the side still counts."
 
+msgid "No export has been attempted yet."
+msgstr "No export has been attempted yet."
+
+msgid "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
+msgstr "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
+
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 
@@ -8849,6 +8867,9 @@ msgstr "Not scored"
 
 msgid "Not scored yet"
 msgstr "Not scored yet"
+
+msgid "Not sent yet"
+msgstr "Not sent yet"
 
 msgid "not set"
 msgstr "not set"
@@ -12617,6 +12638,9 @@ msgstr "The chance this control stops the technique when an attacker uses it. Th
 msgid "The claims behind this threat's relevance could not be read. Close the panel and open it again."
 msgstr "The claims behind this threat's relevance could not be read. Close the panel and open it again."
 
+msgid "The configuration turns the usage telemetry off: nothing is counted or sent."
+msgstr "The configuration turns the usage telemetry off: nothing is counted or sent."
+
 msgid "The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there."
 msgstr "The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there."
 
@@ -12781,6 +12805,15 @@ msgstr "The integration runs as an account the tenant already has."
 
 msgid "The kind of asset this is."
 msgstr "The kind of asset this is."
+
+msgid "The last export attempt could not reach the collector. The next one is made an export interval later."
+msgstr "The last export attempt could not reach the collector. The next one is made an export interval later."
+
+msgid "The last export attempt reached the collector."
+msgstr "The last export attempt reached the collector."
+
+msgid "The last export failed inside OpenCRQ, not because of the collector. The next attempt is made an export interval later. The worker logs hold the error."
+msgstr "The last export failed inside OpenCRQ, not because of the collector. The next attempt is made an export interval later. The worker logs hold the error."
 
 msgid "The last run landed in the dead-letter queue."
 msgstr "The last run landed in the dead-letter queue."
@@ -14199,6 +14232,9 @@ msgstr "URL"
 
 msgid "Usage"
 msgstr "Usage"
+
+msgid "Usage telemetry"
+msgstr "Usage telemetry"
 
 msgid "USD"
 msgstr "USD"

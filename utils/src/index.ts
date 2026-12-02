@@ -9,3 +9,4 @@ export * from './decimals';
 export * from './text-fold';
 export * from './service-account-token';
 export * from './reader-scope';
+export * from './telemetry-pages';

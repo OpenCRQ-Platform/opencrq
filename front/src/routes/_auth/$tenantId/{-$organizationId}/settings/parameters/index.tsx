@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { PlatformParameters, TenantDefaultLocaleField, TenantHomeDashboardField } from '../../../../../../features';
 import { FiligranLicenseCard, XtmOneCard } from '../../../../../../features/edition';
+import { UsageTelemetryCard } from '../../../../../../features/usage-telemetry';
 import { CopyableValue, SettingsCard, SettingsField } from '../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../components/ui/empty-value';
 import { useTRPC } from '../../../../../../lib';
@@ -26,6 +27,7 @@ const RouteComponent = () => {
         </div>
       </SettingsCard>
       <PlatformParameters />
+      <UsageTelemetryCard />
       <FiligranLicenseCard />
       <XtmOneCard />
     </div>

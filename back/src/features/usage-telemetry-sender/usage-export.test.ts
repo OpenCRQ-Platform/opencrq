@@ -45,6 +45,44 @@ describe('buildResourceMetrics', () => {
   );
 });
 
+describe('buildResourceMetrics with labelled figures', () => {
+  const metrics = buildResourceMetrics({
+    resource,
+    isEnterpriseEdition: false,
+    inventory: [
+      { name: 'get_started_wizards_by_step_count', description: 'Wizards by step', value: 2, attributes: { step: 'profile', status: 'done' } },
+      { name: 'get_started_wizards_by_step_count', description: 'Wizards by step', value: 1, attributes: { step: 'profile', status: 'todo' } },
+      { name: 'total_users_count', description: 'Total number of users', value: 3 },
+    ],
+    series: [{
+      name: 'pages_opened_by_day',
+      description: 'Pages opened',
+      labelName: 'page',
+      days: [{ day: '2026-12-01', value: 5, label: '/platform/security' }, { day: '2026-12-01', value: 2, label: '/platform/jobs' }],
+    }],
+  }).scopeMetrics[0]?.metrics ?? [];
+  const byName = Object.fromEntries(metrics.map((metric) => [metric.descriptor.name, metric.dataPoints]));
+
+  it('sends a labelled series as one point per day and label, under the series own label name', () => {
+    expect(byName.pages_opened_by_day?.map(({ value, attributes }) => [value, attributes])).toEqual([
+      [5, { date: '2026-12-01', page: '/platform/security' }],
+      [2, { date: '2026-12-01', page: '/platform/jobs' }],
+    ]);
+  });
+
+  it('groups the combinations of a labelled count into one gauge, each with its attributes', () => {
+    expect(metrics.filter(({ descriptor }) => descriptor.name === 'get_started_wizards_by_step_count')).toHaveLength(1);
+    expect(byName.get_started_wizards_by_step_count?.map(({ value, attributes }) => [value, attributes])).toEqual([
+      [2, { step: 'profile', status: 'done' }],
+      [1, { step: 'profile', status: 'todo' }],
+    ]);
+  });
+
+  it('leaves a plain count without attributes', () => {
+    expect(byName.total_users_count?.map(({ attributes }) => attributes)).toEqual([{}]);
+  });
+});
+
 describe('sendMetrics', () => {
   const exporterAnswering = (code: ExportResultCode): PushMetricExporter => ({
     export: (_metrics, callback) => callback({ code }),

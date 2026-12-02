@@ -1762,12 +1762,16 @@ export const crqIndicatorsService = defineService(
 
   /**
    * Returning to auto recomputes: the firmography recompute job skips a scenario while it is
-   * manual, so the row it left behind can be arbitrarily old.
+   * manual, so the row it left behind can be arbitrarily old. Returns whether the scenario exists
+   * for the caller, a switch to the mode it already has included.
    */
-  setTefMode: async ({ repo, deps }, riskScenarioId: string, tefMode: TefMode, tenantId: string): Promise<void> => {
+  setTefMode: async ({ repo, deps }, riskScenarioId: string, tefMode: TefMode, tenantId: string): Promise<boolean> => {
     const current = await deps.riskScenarios.getTefMode(riskScenarioId);
-    if (current === undefined || current === tefMode) {
-      return;
+    if (current === undefined) {
+      return false;
+    }
+    if (current === tefMode) {
+      return true;
     }
     await deps.riskScenarios.setTefMode(riskScenarioId, tefMode);
     if (tefMode === 'auto') {
@@ -1777,7 +1781,7 @@ export const crqIndicatorsService = defineService(
         const latestRun = await repo.findLatestRunByScenarioId(riskScenarioId);
         return latestRun === undefined || sampledEstimate(latestRun, stored);
       });
-      return;
+      return true;
     }
     // Leaving auto hands the analyst the frequency it reached, ready to edit. It is stamped with
     // when the estimate came into force and not with the switch, or a run that already sampled
@@ -1790,6 +1794,7 @@ export const crqIndicatorsService = defineService(
       max: roundToDisplayedPrecision(reached.max),
       updatedAt: reached.createdAt,
     });
+    return true;
   },
 
   /** The newest `RUN_HISTORY_LIMIT` runs, newest first: the whole history is `listRunHistory`'s, a page at a time. */

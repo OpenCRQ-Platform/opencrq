@@ -5,6 +5,7 @@ import { RoutePendingComponent } from '../../components/layout/route-pending';
 import { HealthCheck } from '../../components/shared/health-check';
 import { renewsSessionNow, xtmSignInHref } from '../../features/auth/xtm-sign-in-utils';
 import { isRenewalDeferred } from '../../features/auth/session-renewal';
+import { UsagePageTracker } from '../../features/usage-telemetry';
 import { EventStreamProvider } from '../../providers/event-stream-provider';
 import { LoggedUserProvider } from '../../providers/logged-user-provider';
 
@@ -13,6 +14,7 @@ const AuthRouteComponent: FunctionComponent = () => {
   return (
     <LoggedUserProvider userId={ctx.auth.user.id}>
       <HealthCheck />
+      <UsagePageTracker />
       <EventStreamProvider>
         <Outlet />
       </EventStreamProvider>

@@ -4,7 +4,8 @@ import { TRPCError } from '@trpc/server';
 import type { PublicProcedure } from '../../trpc';
 import type { ActivityHooks } from '../../services/usage-telemetry';
 import type { ServedProcedureManifest } from './procedure-manifest';
-import { authenticatedProcedure, router, tenantScopedProcedure } from '../../trpc';
+import type { UsageTelemetryStatus } from '../../services/usage-telemetry/usage-status';
+import { authenticatedProcedure, protectedProcedure, router, tenantScopedProcedure } from '../../trpc';
 import { platformVersion } from '../../utils/platform-version';
 import { config } from '../../config';
 import { aleChangeExplainRouter } from './ale-change-explain';
@@ -57,6 +58,7 @@ import { treatmentPlansRouter } from './treatment-plans';
 import { budgetReviewsRouter } from './budget-reviews';
 import { complianceAssessmentsRouter } from './compliance-assessments';
 import { usersRouter } from './users';
+import { usageTelemetryRouter } from './usage-telemetry/usage-telemetry-router';
 
 import { isTenantReachableOnce } from './tenant-edition-utils';
 import { readerMarkings, withReaderScope } from './xtm/reader-markings';
@@ -164,6 +166,7 @@ export const appRouter = (
   checkDbConnection: () => boolean = () => true,
   telemetry: ActivityHooks = {},
   procedureManifest: () => ServedProcedureManifest | null = () => null,
+  readUsageTelemetryStatus?: () => Promise<UsageTelemetryStatus>,
 ) => {
   const services = instantiateServices(db);
   const authProcedure = createTenantProcedure(services, db);
@@ -208,7 +211,7 @@ export const appRouter = (
     threats: threatsRouter(authProcedure),
     riskScenarios: riskScenariosRouter(authProcedure, telemetry),
     lossDrivers: lossDriversRouter(authProcedure),
-    scenarioLossEstimates: scenarioLossEstimatesRouter(authProcedure),
+    scenarioLossEstimates: scenarioLossEstimatesRouter(authProcedure, telemetry),
     mitreAttack: mitreAttackRouter(authProcedure),
     controlCapabilities: controlCapabilitiesRouter(authProcedure),
     controlValidation: controlValidationRouter(authProcedure),
@@ -237,6 +240,7 @@ export const appRouter = (
     treatmentPlans: treatmentPlansRouter(authProcedure),
     budgetReviews: budgetReviewsRouter(authProcedure),
     complianceAssessments: complianceAssessmentsRouter(authProcedure),
+    usageTelemetry: usageTelemetryRouter(protectedProcedure, telemetry, readUsageTelemetryStatus),
   });
 };
 

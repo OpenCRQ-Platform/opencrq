@@ -24,6 +24,20 @@ afterEach(() => {
 });
 
 describe('trpcClient', () => {
+  it('should send a call asking for keepalive in a request of its own that outlives the page, and no other', async () => {
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(new Response(JSON.stringify({ result: { data: null } }), { headers: { 'content-type': 'application/json' } })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await trpcClient.usageTelemetry.recordPageOpens.mutate({ pages: [] }, { context: { keepalive: true } });
+    await trpcClient.assetDependencies.createSupportToPrimaryLinks.mutate([]);
+
+    const [[keptUrl, keptInit], [otherUrl, otherInit]] = fetchMock.mock.calls;
+    expect(pathAndQuery(keptUrl)).toBe('/trpc/usageTelemetry.recordPageOpens');
+    expect(keptInit.keepalive).toBe(true);
+    expect(pathAndQuery(otherUrl)).toContain('batch=1');
+    expect(otherInit.keepalive).toBeUndefined();
+  });
+
   it('should send a call asking to skip batching in a request of its own, and batch the others', async () => {
     const requests = stubFetch();
 

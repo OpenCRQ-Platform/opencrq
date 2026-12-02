@@ -24,6 +24,7 @@ vi.mock('../../services/usage-telemetry', () => ({
 }));
 vi.mock('./usage-sender', () => ({ runExportTick: mocks.runExportTick, seriesReader: () => () => [] }));
 vi.mock('./usage-inventory', () => ({ readInventory: () => Promise.resolve([]) }));
+vi.mock('./usage-labelled-gauges', () => ({ readLabelledInventory: () => Promise.resolve([]) }));
 
 const TICK_MS = 5 * 60 * 1000;
 

@@ -1,5 +1,6 @@
 import type { EventOrigin } from '@app/module';
 import { controlCapabilityAssessments, crqIndicatorRuns, DECLARED_ESTATE_KIND_VALUES, ONBOARDING_RISK_SCOPE_NAME, onboardingWizards, organizations, threatAnalyses } from '@app/module';
+import { readWizardFacts, readWizardStepStatuses } from '@app/back/src/services/usage-telemetry/usage-wizard-facts';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { uuidv7 } from 'uuidv7';
@@ -686,6 +687,108 @@ describe('Onboarding Wizards Service', () => {
       const first = await services.withOrigin(adminOrigin).onboardingWizards.getOnboardingWizard();
       expect(other?.steps.threats).toBe('done');
       expect(first?.steps.threats).toBe('todo');
+    });
+  });
+
+  describe('usage telemetry', () => {
+    const pageSteps = async () => (await services.withOrigin(adminOrigin).onboardingWizards.getOnboardingWizard())?.steps;
+
+    it('should read every step as the Get started page does, at every stage of the wizard', async () => {
+      const organizationId = await getScopeId();
+      const expectParity = async () => expect(await readWizardStepStatuses(db)).toEqual([await pageSteps()]);
+
+      await expectParity();
+      await setSectorAndCountry(organizationId, { sector: true, country: true });
+      await expectParity();
+      await declareEstate(organizationId);
+      await expectParity();
+      await createAsset(adminOrigin);
+      await declareEveryKind(organizationId);
+      await expectParity();
+      await createThreat(adminOrigin, tenantId);
+      await expectParity();
+      await assessCapability();
+      await expectParity();
+      await assessCapabilities((await catalogueIds()).slice(1));
+      await expectParity();
+      await setAnnualRevenue(organizationId);
+      await expectParity();
+      await saveAnswers(organizationId, COMPLETE_ANSWERS);
+      await expectParity();
+      await setTolerance(organizationId);
+      await createPrimaryAsset(organizationId);
+      await expectParity();
+      const riskScenarioId = await createRiskScenario(organizationId);
+      await insertRun(riskScenarioId, { priced: false });
+      await expectParity();
+      await insertRun(riskScenarioId);
+      await expectParity();
+      expect(await pageSteps()).toMatchObject({ scenarios: 'done', protect: 'done', tolerance: 'done' });
+    });
+
+    it('should read the scope posture a capability is assessed by, as the page does', async () => {
+      const organizationId = await getScopeId();
+      await declareScopePosture(organizationId);
+
+      expect(await readWizardStepStatuses(db)).toEqual([await pageSteps()]);
+      expect((await pageSteps())?.defenses).toBe('started');
+    });
+
+    it('should read one row per wizard, across tenants, each from its own tenant and scope', async () => {
+      const otherTenantId = await createTenant(services, adminId, PROVISION);
+      const otherOrigin = clientOrigin(adminId, otherTenantId);
+      await createThreat(otherOrigin, otherTenantId);
+
+      const steps = await readWizardStepStatuses(db);
+
+      expect(steps).toHaveLength(2);
+      expect(steps.filter((wizard) => wizard.threats === 'done')).toHaveLength(1);
+    });
+
+    it('should read the assets and the threats of a tenant for its own wizard only', async () => {
+      const otherTenantId = await createTenant(services, adminId, PROVISION);
+      const otherOrigin = clientOrigin(adminId, otherTenantId);
+      await createAsset(otherOrigin);
+      await createThreat(otherOrigin, otherTenantId);
+
+      const facts = await readWizardFacts(db);
+
+      expect(facts).toHaveLength(2);
+      expect(facts.filter((wizard) => wizard.hasSupportingAsset)).toHaveLength(1);
+      expect(facts.filter((wizard) => wizard.hasThreat)).toHaveLength(1);
+    });
+
+    it('should read the assets and the threats of a tenant for every one of its wizards, and none for a tenant that has none', async () => {
+      await createAsset(adminOrigin);
+      await createThreat(adminOrigin, tenantId);
+      await db.insert(onboardingWizards).values({ id: uuidv7(), tenantId, organizationId: await createOtherScope() });
+      await createTenant(services, adminId, PROVISION);
+
+      const facts = await readWizardFacts(db);
+
+      expect(facts).toHaveLength(3);
+      expect(facts.filter((wizard) => wizard.hasSupportingAsset && wizard.hasThreat)).toHaveLength(2);
+      expect(facts.filter((wizard) => !wizard.hasSupportingAsset && !wizard.hasThreat)).toHaveLength(1);
+    });
+
+    it('should read each scope of a tenant from its own answers', async () => {
+      const answeredScopeId = await createOtherScope();
+      await db.insert(onboardingWizards).values({ id: uuidv7(), tenantId, organizationId: answeredScopeId });
+      await createPrimaryAsset(answeredScopeId);
+      await setTolerance(answeredScopeId);
+      await declareEstate(answeredScopeId);
+
+      const steps = await readWizardStepStatuses(db);
+
+      expect(steps).toHaveLength(2);
+      expect(steps.filter((wizard) => wizard.protect === 'done')).toEqual([expect.objectContaining({ tolerance: 'done', assets: 'started' })]);
+      expect(steps.filter((wizard) => wizard.protect === 'todo')).toEqual([expect.objectContaining({ tolerance: 'todo', assets: 'todo' })]);
+    });
+
+    it('should read nothing for a tenant without a wizard', async () => {
+      await createTenant(services, adminId);
+
+      expect(await readWizardStepStatuses(db)).toHaveLength(1);
     });
   });
 });

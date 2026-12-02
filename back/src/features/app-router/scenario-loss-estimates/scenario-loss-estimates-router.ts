@@ -2,8 +2,10 @@ import { lossDrivers, PROVENANCE_VALUES, scenarioLossEstimates, StaleWriteError,
 import { TRPCError } from '@trpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import type { ActivityHooks } from '../../../services/usage-telemetry';
 import type { TenantProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
+import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 
 const mapEstimateWriteErrors = async <T>(fn: () => Promise<T>): Promise<T> => {
   try {
@@ -124,7 +126,7 @@ const EstimateEntrySchema = z.discriminatedUnion('action', [SetEstimateEntrySche
   { error: 'Values must satisfy: min ≤ likely ≤ max' },
 );
 
-export const scenarioLossEstimatesRouter = (procedure: TenantProcedure) => router({
+export const scenarioLossEstimatesRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   // bounded-by: one estimate per loss driver of one scenario, unique on (scenario, driver)
   getScenarioLossEstimates: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
@@ -148,11 +150,15 @@ export const scenarioLossEstimatesRouter = (procedure: TenantProcedure) => route
     // figures by hand and decides when they are worth pricing. What carries the invitation is the
     // scenario's readiness item for loss drivers, which a hand edit does raise — not the recompute
     // notice, which tracks the questionnaire and stays put under a write from this page.
-    .mutation(({ input, ctx: { services, origin } }) => mapEstimateWriteErrors(() => services.withOrigin(origin)
-      .scenarioLossEstimates.upsertScenarioLossEstimates(input.riskScenarioId, input.estimates, {
-        maxUpdatedAt: input.updatedAt,
-        rowCount: input.rowCount,
-      }, input.revertLossDriverIds))),
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      const result = await mapEstimateWriteErrors(() => services.withOrigin(origin)
+        .scenarioLossEstimates.upsertScenarioLossEstimates(input.riskScenarioId, input.estimates, {
+          maxUpdatedAt: input.updatedAt,
+          rowCount: input.rowCount,
+        }, input.revertLossDriverIds));
+      countRiskScenarioEdit(telemetry);
+      return result;
+    }),
 
   getFinancialSummary: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))

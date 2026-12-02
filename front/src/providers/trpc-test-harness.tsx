@@ -51,6 +51,8 @@ export interface TrpcCall {
   type: string,
   /** The tenant the operation was stamped with, `null` outside any tenant. */
   tenantId: string | null,
+  /** Whether the call asked to outlive the page (`trpc: { context: { keepalive: true } }`). */
+  keepalive: boolean,
 }
 
 /** A `QueryClient` that never retries, so a failed answer settles at once. */
@@ -67,7 +69,7 @@ export const createTrpcTestClient = (answers: TrpcAnswers = {}) => {
       tenantStampLink(getRequestTenantId),
       () => ({ op }) => observable((observer) => {
         const { tenantId } = op.context;
-        calls.push({ path: op.path, input: op.input, type: op.type, tenantId: typeof tenantId === 'string' ? tenantId : null });
+        calls.push({ path: op.path, input: op.input, type: op.type, tenantId: typeof tenantId === 'string' ? tenantId : null, keepalive: op.context.keepalive === true });
         const deliver = (data: unknown) => {
           observer.next({ result: { type: 'data', data } });
           observer.complete();

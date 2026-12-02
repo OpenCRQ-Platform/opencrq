@@ -8,6 +8,11 @@ export interface IncrementOptions {
   by?: number,
 }
 
+export interface IncrementOptions {
+  label?: string,
+  by?: number,
+}
+
 export interface ExportStatus {
   outcome: ExportOutcome,
   /** ISO date of the last attempt, successful or not. */
