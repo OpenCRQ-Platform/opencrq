@@ -3,10 +3,12 @@ import { computeRetryDelayMs, InputsNotReadyError, isErrorRetryable, JOB_LEASE_M
 import type { HandlerRegistry } from './handler-registry';
 import { runInExecutionScope } from '../../utils/execution-scope';
 import { endLogScope } from '../../utils/log-capture';
+import { settlesWithin } from '../../utils/utils';
+import { JOB_RELEASE_HOLD_MS, JOB_RELEASE_SETTLE_MS } from '../../utils/shutdown-budget';
 import { createJobContext } from './job-context-factory';
 
 export const LEASE_MS = JOB_LEASE_MS;
-const DEFAULT_LEASE_RENEW_INTERVAL_MS = 10_000;
+export const DEFAULT_LEASE_RENEW_INTERVAL_MS = 10_000;
 const DEFAULT_ABORT_POLL_INTERVAL_MS = 2_000;
 
 const ABORT_CANCEL = 'cancellation-requested';
@@ -31,7 +33,7 @@ export interface ExecutionJobsService {
     deferAnswer?: boolean,
   ) => Promise<FailureOutcome>,
   recordCancelled: (jobId: string, workerId: string, deferAnswer?: boolean) => Promise<{ recorded: boolean }>,
-  releaseClaim: (jobId: string, workerId: string) => Promise<ReleaseOutcome>,
+  releaseClaim: (jobId: string, workerId: string, options?: { holdMs?: number }) => Promise<ReleaseOutcome>,
   deferRun: (jobId: string, workerId: string, policy: DeferralPolicy) => Promise<DeferOutcome>,
   isAbortRequested: (jobId: string) => Promise<boolean>,
   updateProgress: (jobId: string, workerId: string, progress: ProgressUpdate) => Promise<void>,
@@ -49,7 +51,11 @@ export interface ExecuteJobOptions {
   observation?: StatementRecorder,
   leaseRenewIntervalMs?: number,
   abortPollIntervalMs?: number,
+  releaseSettleGraceMs?: number,
+  releaseHoldMs?: number,
   onLostRace?: (jobId: string, reason: string) => void,
+  /** The stop preempted the run and its handler outlived the grace: the job is released for after this process is gone. */
+  onReleaseHeld?: (jobId: string, kind: string, holdMs: number) => void,
   onRenewError?: (err: unknown, jobId: string) => void,
   onStarted?: (job: ClaimedJob) => void,
   /** `continued` is true when the run booked its own continuation: the segment ended partial. */
@@ -223,7 +229,7 @@ const runJob = async (opts: ExecuteJobOptions, settlement: HandlerSettlement): P
     });
 
     const outcome = await Promise.race([handlerOutcome, abortOutcome]);
-    terminal = await recordOutcome(opts, outcome);
+    terminal = await recordOutcome(opts, outcome, handlerOutcome);
   } finally {
     clearTimeout(timeoutHandle);
     clearInterval(renewerHandle);
@@ -237,7 +243,7 @@ const runJob = async (opts: ExecuteJobOptions, settlement: HandlerSettlement): P
   }
 };
 
-const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome): Promise<boolean> => {
+const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome, handlerOutcome: Promise<RaceOutcome>): Promise<boolean> => {
   const { job, workerId, jobsService } = opts;
 
   if (outcome.kind === 'handler-success') {
@@ -272,9 +278,17 @@ const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome): Pro
   }
 
   if (outcome.kind === 'aborted' && outcome.reason === ABORT_ENGINE) {
+    // A released job is claimable at once, so releasing it under a handler still writing lets another
+    // worker run the same job alongside it. Past the grace the process is about to exit, so the job
+    // is held until it is gone rather than left to the lease's expiry, which would cost an attempt.
+    const settled = await settlesWithin(handlerOutcome, opts.releaseSettleGraceMs ?? JOB_RELEASE_SETTLE_MS);
+    const holdMs = settled ? undefined : opts.releaseHoldMs ?? JOB_RELEASE_HOLD_MS;
     // Preempted by shutdown: released without burning an attempt, so a rolling deploy cannot push
     // a healthy job to the dead-letter queue.
-    const { outcome: release } = await jobsService.releaseClaim(job.id, workerId);
+    const { outcome: release } = await (holdMs === undefined ? jobsService.releaseClaim(job.id, workerId) : jobsService.releaseClaim(job.id, workerId, { holdMs }));
+    if (holdMs !== undefined && release === 'released') {
+      opts.onReleaseHeld?.(job.id, job.kind, holdMs);
+    }
     if (release !== 'cancelled') {
       return false;
     }

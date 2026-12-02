@@ -2,6 +2,7 @@ import type { ClaimedJob } from '@app/module';
 import { deferralPolicyFor } from '@app/module';
 import { describe, expect, it, vi } from 'vitest';
 import type { ExecutionJobsService } from './execution-loop';
+import { JOB_RELEASE_HOLD_MS, JOB_RELEASE_SETTLE_MS } from '../../utils/shutdown-budget';
 import { executeJob } from './execution-loop';
 import { HandlerRegistry } from './handler-registry';
 
@@ -130,6 +131,102 @@ describe('executeJob engine-shutdown — preempted handlers do not burn attempts
     expect(jobsService.releaseClaim).toHaveBeenCalledTimes(1);
     expect(jobsService.releaseClaim).toHaveBeenCalledWith('job-1', 'test-worker');
     expect(jobsService.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it('releases the job only once a handler that outlives the abort has settled', async () => {
+    let settleHandler = (): void => {};
+    const registry = new HandlerRegistry();
+    registry.register('engine-shutdown-handler', () => new Promise<void>((resolve) => {
+      settleHandler = resolve;
+    }));
+
+    const jobsService = stubJobsService();
+    const engineController = new AbortController();
+    let returned = false;
+
+    const run = executeJob({
+      job: baseJob(),
+      workerId: 'test-worker',
+      jobsService,
+      handlerRegistry: registry,
+      engineSignal: engineController.signal,
+      deferralPolicy: TEST_DEFERRAL_POLICY,
+      releaseSettleGraceMs: 5_000,
+      leaseRenewIntervalMs: 10,
+    }).then(() => {
+      returned = true;
+    });
+
+    await new Promise((r) => setTimeout(r, 30));
+    engineController.abort();
+    vi.mocked(jobsService.renewLease).mockClear();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(jobsService.releaseClaim).not.toHaveBeenCalled();
+    expect(jobsService.renewLease).toHaveBeenCalled();
+    expect(returned).toBe(false);
+
+    settleHandler();
+    await run;
+    expect(jobsService.releaseClaim).toHaveBeenCalledWith('job-1', 'test-worker');
+  });
+
+  it('holds the released job for after the process is gone when the handler outlives the grace', async () => {
+    const registry = new HandlerRegistry();
+    registry.register('engine-shutdown-handler', () => new Promise<void>(() => {}));
+
+    const jobsService = stubJobsService();
+    const engineController = new AbortController();
+    const onReleaseHeld = vi.fn();
+
+    const run = executeJob({
+      job: baseJob(),
+      workerId: 'test-worker',
+      jobsService,
+      handlerRegistry: registry,
+      engineSignal: engineController.signal,
+      deferralPolicy: TEST_DEFERRAL_POLICY,
+      releaseSettleGraceMs: 20,
+      releaseHoldMs: 1_000,
+      onReleaseHeld,
+    });
+
+    await new Promise((r) => setTimeout(r, 30));
+    engineController.abort();
+    await run;
+
+    expect(jobsService.releaseClaim).toHaveBeenCalledWith('job-1', 'test-worker', { holdMs: 1_000 });
+    expect(onReleaseHeld).toHaveBeenCalledWith('job-1', 'engine-shutdown-handler', 1_000);
+    expect(jobsService.recordFailure).not.toHaveBeenCalled();
+  });
+
+  it('waits the production grace, then holds the job until the process manager has killed the process', async () => {
+    vi.useFakeTimers();
+    try {
+      const registry = new HandlerRegistry();
+      registry.register('engine-shutdown-handler', () => new Promise<void>(() => {}));
+      const jobsService = stubJobsService();
+      const engineController = new AbortController();
+
+      const run = executeJob({
+        job: baseJob({ maxRuntimeMs: 3_600_000 }),
+        workerId: 'test-worker',
+        jobsService,
+        handlerRegistry: registry,
+        engineSignal: engineController.signal,
+        deferralPolicy: TEST_DEFERRAL_POLICY,
+      });
+
+      await vi.advanceTimersByTimeAsync(10);
+      engineController.abort();
+      await vi.advanceTimersByTimeAsync(JOB_RELEASE_SETTLE_MS - 1);
+      expect(jobsService.releaseClaim).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      await run;
+      expect(jobsService.releaseClaim).toHaveBeenCalledWith('job-1', 'test-worker', { holdMs: JOB_RELEASE_HOLD_MS });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does NOT call releaseClaim when the handler completes before any abort', async () => {

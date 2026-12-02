@@ -8,6 +8,7 @@ import { createLogger } from '../../utils/logger';
 import { dbEngine } from '../db';
 import { registerEngine } from '../engines-manager';
 import { recordUnattributedRun } from '../../utils/recompute-metrics';
+import { settlesWithin } from '../../utils/utils';
 import { executeJob, LEASE_MS } from './execution-loop';
 import { HandlerRegistry } from './handler-registry';
 import { startListenNotifyListener } from './listen-notify-listener';
@@ -141,6 +142,9 @@ const startJobRuntimeEngine = (signal: AbortSignal) => {
       onLostRace: (jobId, reason) => {
         logTrace('Lost lease race during execute', { jobId, reason, kind: claimed.kind });
       },
+      onReleaseHeld: (jobId, kind, holdMs) => {
+        logWarn('Handler still running at shutdown, job released for after this process has stopped', { jobId, kind, holdMs });
+      },
       onRenewError: (err, jobId) => {
         logFromError(err, 'renewLease transient error', { jobId, kind: claimed.kind });
       },
@@ -216,9 +220,7 @@ const startJobRuntimeEngine = (signal: AbortSignal) => {
         // the duration fed to the debounce would undercount what the run actually cost. The wait is
         // bounded because a handler that never honours its abort would otherwise leave the
         // dispatcher holding that (kind, tenant) as running for the life of the process.
-        await Promise.race([handlerSettled, new Promise<void>((resolve) => {
-          setTimeout(resolve, HANDLER_SETTLE_GRACE_MS).unref();
-        })]);
+        await settlesWithin(handlerSettled, HANDLER_SETTLE_GRACE_MS);
         releaseSerializedSlot();
         if (answerOwedFor !== undefined) {
           // Past the wait above the interrupted handler has stopped, or spent its grace, so the key

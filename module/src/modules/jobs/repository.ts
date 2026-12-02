@@ -849,10 +849,12 @@ export const jobsRepository = defineRepository({
 
   // Graceful-shutdown release: requeue without consuming an attempt, so a job
   // preempted by SIGTERM survives rolling deploys instead of drifting to DLQ.
-  releaseClaim: async ({ db }, jobId: string, workerId: string): Promise<ReadonlyArray<{ id: string, kind: string, tenantId: string }>> => {
+  // `holdMs` keeps the job unclaimable that long, on the database's clock.
+  releaseClaim: async ({ db }, jobId: string, workerId: string, holdMs?: number): Promise<ReadonlyArray<{ id: string, kind: string, tenantId: string }>> => {
     const rows = await db.update(jobs)
       .set({
         status: 'queued',
+        ...(holdMs === undefined ? {} : { runAfter: sqlAsDate(sql`now() + make_interval(secs => ${holdMs} / 1000.0)`) }),
         claimedAt: null,
         claimedBy: null,
         leasedUntil: null,

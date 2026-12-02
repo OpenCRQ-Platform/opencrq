@@ -13,6 +13,20 @@ export const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
     }, { once: true });
   });
 
+/** Whether `settled` resolves within `graceMs`, its timer cleared either way. */
+export const settlesWithin = async (settled: Promise<unknown>, graceMs: number): Promise<boolean> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), graceMs);
+    timer.unref();
+  });
+  try {
+    return await Promise.race([settled.then(() => true as const), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /**
  * Runs `worker` over `items` with at most `concurrency` in flight at once, rather than one at a
  * time. Stops pulling new items once `signal` aborts or any worker throws; an item already in
