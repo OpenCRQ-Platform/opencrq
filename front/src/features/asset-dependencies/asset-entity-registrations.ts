@@ -24,7 +24,7 @@ import {
 import type { AssetCriticality, AssetRelationKind, PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SeverityBand } from '@app/module/client';
 import { postureBandForScore, postureSeverityBand, resolveSeverityBand, wholePercent } from '@app/module/client';
 import type { GraphActionContext } from '../../components/shared/graph-node-actions';
-import type { GraphColor, GraphEntityNode, GraphScaleStep } from '../../components/shared/graph-entity-types';
+import type { GraphColor, GraphEntityNode, GraphScale, GraphScaleStep } from '../../components/shared/graph-entity-types';
 import type { GraphBadgeTone } from '../../components/shared/graph-badges';
 import type { CategoryGlyph, DependencyGraphEdge } from './dependency-graph-utils';
 import type { PrimaryAssetEntity, SupportingAssetEntity } from './asset-entity-types';
@@ -95,6 +95,30 @@ const criticalitySteps = (): Array<GraphScaleStep> => CRITICALITIES.map((critica
   size: STEP_SIZES[index],
 }));
 
+/** Bands of a count rather than the count, so a size reads as a rank the same on every graph. */
+const DEPENDENT_BANDS = [
+  { value: 'ten-or-more', from: 10 },
+  { value: 'five-to-nine', from: 5 },
+  { value: 'two-to-four', from: 2 },
+  { value: 'one', from: 1 },
+] as const;
+
+const dependentBandLabel = (band: (typeof DEPENDENT_BANDS)[number]['value']): string => {
+  switch (band) {
+    case 'ten-or-more': return t`10 or more`;
+    case 'five-to-nine': return t`5 to 9`;
+    case 'two-to-four': return t`2 to 4`;
+    case 'one': return t`1`;
+  }
+};
+
+const dependentsScale = <TData extends { dependentCount?: number }>(): GraphScale<TData> => ({
+  id: 'dependents',
+  label: () => t`Assets that fall with it`,
+  valueOf: ({ dependentCount }) => (dependentCount === undefined ? null : DEPENDENT_BANDS.find(({ from }) => dependentCount >= from)?.value ?? null),
+  steps: () => DEPENDENT_BANDS.map(({ value }, index) => ({ value, label: dependentBandLabel(value), size: STEP_SIZES[index] })),
+});
+
 const criticalityOf = (criticality: AssetCriticality): string | null => (criticality === 'unknown' ? null : criticality);
 
 const impactBand = (asset: SupportingAssetEntity): SeverityBand | null =>
@@ -124,7 +148,10 @@ const registerPrimaryAsset = (): void => {
       valueOf: (asset) => needLevelOf(asset.overallLevel) ?? 'none',
       options: () => [...NEED_LEVELS.map((level) => ({ value: level, label: securityNeedLabel(level) })), { value: 'none', label: t`Not set` }],
     }],
-    sizeBy: [{ id: 'need-level', label: () => t`Overall level`, valueOf: (asset) => needLevelOf(asset.overallLevel), steps: needLevelSteps }],
+    sizeBy: [
+      { id: 'need-level', label: () => t`Overall level`, valueOf: (asset) => needLevelOf(asset.overallLevel), steps: needLevelSteps },
+      dependentsScale<PrimaryAssetEntity>(),
+    ],
   });
 };
 
@@ -178,6 +205,7 @@ const registerSupportingAsset = (): void => {
         valueOf: impactBand,
         steps: () => (['critical', 'high', 'medium', 'low'] as const).map((band, index) => ({ value: band, label: severityBandLabel(band), color: severityColor(band), size: STEP_SIZES[index] })),
       },
+      dependentsScale<SupportingAssetEntity>(),
     ],
   });
 };

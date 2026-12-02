@@ -13,6 +13,7 @@ import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphLinkTarge
 import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RadialLayout, SourceBox } from '../../../components/shared/radial-layout-utils';
+import { dependentCounts, withDependentCount } from '../../../components/shared/graph-dependents-utils';
 import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { createEntityPainter, entityCard, registeredNodeActions } from '../../../components/shared/graph-entity-render';
@@ -329,7 +330,12 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   const halfOf = (node: Pick<BlastRadiusNode, 'id'>): number => (sourceById.has(node.id)
     ? Math.max(CENTRE_HALF_SIZE, MIN_CENTRE_HALF_PX / scaleRef.current)
     : Math.max(HALF_SIZE, MIN_HALF_PX / scaleRef.current));
-  const entityOf = (node: Pick<BlastRadiusNode, 'id'>): GraphEntityNode | undefined => nodesById.get(node.id)?.entity;
+  const fallCounts = dependentCounts(
+    nodes.map((node) => node.id),
+    links.filter((link) => link.toRequirement !== true).map((link) => ({ source: link.target, target: link.source })),
+  );
+  const entities = new Map(nodes.map((node): [string, GraphEntityNode] => [node.id, { ...node.entity, data: withDependentCount(node.entity.data, fallCounts.get(node.id)) }]));
+  const entityOf = (node: Pick<BlastRadiusNode, 'id'>): GraphEntityNode | undefined => entities.get(node.id);
   /** Times the type's own shape, from the half size the zoom keeps legible and the size the reader has the node carry. */
   const scaleOf = (node: Pick<BlastRadiusNode, 'id'>): number => {
     const entity = entityOf(node);

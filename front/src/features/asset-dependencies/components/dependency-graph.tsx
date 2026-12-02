@@ -58,6 +58,7 @@ import {
 } from '../../../components/shared/column-graph-paint';
 import { badgeColor, badgesOfNode, drawnBadges } from '../../../components/shared/graph-badges';
 import { entityScaleStep, resolveEntity } from '../../../components/shared/graph-entity-types';
+import { dependentCounts, withDependentCount } from '../../../components/shared/graph-dependents-utils';
 import { graphLinkType, linkScaleStep } from '../../../components/shared/graph-link-types';
 import { graphNodeActionsFor } from '../../../components/shared/graph-node-actions';
 import { entityReach, paintBadgeRow, paintEntityNode, paintTechnicalNode, resolveGraphColor, RING_GAP, RING_WIDTH, SHAPE_HALF_SIZE, shapeCorner } from '../../../components/shared/graph-entity-paint';
@@ -462,12 +463,16 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   const neighbours = neighbourIndex(edges);
   const touches = (edge: DrawnEdge, nodeId: string | null): boolean => nodeId === null || edge.source === nodeId || edge.target === nodeId;
 
+  const fallCounts = dependentCounts(
+    model.nodes.map((node) => node.id),
+    model.links.filter((link) => link.kind === 'depends_on' || link.kind === 'primary_dependency'),
+  );
   /** Times its shape's size, where the reader has the node's size carry a scale its type declares. */
   const scaleOf = (node: DependencyGraphNode): number => {
     if (reading.nodeSize === null || isTechnicalNode(node.type)) {
       return 1;
     }
-    return entityScaleStep(node, reading.nodeSize)?.size ?? 1;
+    return entityScaleStep({ type: node.type, data: withDependentCount(node.data, fallCounts.get(node.id)) }, reading.nodeSize)?.size ?? 1;
   };
 
   /** How far the node's ink reaches from its centre, its ring included, the marked node's halo left out. */

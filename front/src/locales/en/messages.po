@@ -2123,6 +2123,9 @@ msgstr "$500k – $1M"
 msgid "$500k – $2M"
 msgstr "$500k – $2M"
 
+msgid "1"
+msgstr "1"
+
 msgid "1 – 2 weeks"
 msgstr "1 – 2 weeks"
 
@@ -2143,6 +2146,9 @@ msgstr "1 year"
 
 msgid "1. Choose what you protect"
 msgstr "1. Choose what you protect"
+
+msgid "10 or more"
+msgstr "10 or more"
 
 msgid "100 – 200% of contracted revenue"
 msgstr "100 – 200% of contracted revenue"
@@ -2174,6 +2180,9 @@ msgstr "2 – 8% of revenue"
 msgid "2 links"
 msgstr "2 links"
 
+msgid "2 to 4"
+msgstr "2 to 4"
+
 msgid "2. Link the assets that support it"
 msgstr "2. Link the assets that support it"
 
@@ -2197,6 +2206,9 @@ msgstr "30 days"
 
 msgid "365 (continuous)"
 msgstr "365 (continuous)"
+
+msgid "5 to 9"
+msgstr "5 to 9"
 
 msgid "500k – 1M"
 msgstr "500k – 1M"
@@ -3437,6 +3449,9 @@ msgstr "Assets skipped"
 
 msgid "Assets that can fail"
 msgstr "Assets that can fail"
+
+msgid "Assets that fall with it"
+msgstr "Assets that fall with it"
 
 msgid "Assets to sync"
 msgstr "Assets to sync"

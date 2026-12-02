@@ -14,7 +14,9 @@ export interface PrimaryAssetEntity {
   strengthCounts?: UpDownStrengthCounts,
   /** Where the graph reads it: `null` for none set. */
   businessFunction?: string | null,
+  /** How many assets fall when it fails, on the graph that counts them. */
+  dependentCount?: number,
 }
 
-/** `impact` is the asset's share of a scenario's loss, on the Targets graph alone. */
-export type SupportingAssetEntity = DependencyGraphPayloadAsset & { impact?: number };
+/** `impact` is the asset's share of a scenario's loss, on the Targets graph alone; `dependentCount` as on a primary asset. */
+export type SupportingAssetEntity = DependencyGraphPayloadAsset & { impact?: number, dependentCount?: number };

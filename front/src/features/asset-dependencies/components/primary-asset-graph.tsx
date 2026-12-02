@@ -334,6 +334,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       overallLevel: node.overallLevel,
       businessFunction: node.asset.businessFunction,
       strengthCounts: strengthCounts.get(node.id) ?? { upstream: { critical: 0, important: 0 }, downstream: { critical: 0, important: 0 } },
+      dependentCount: countOf(node),
     };
     return [node.id, { id: node.id, type: PRIMARY_ASSET_TYPE, data }];
   }));
