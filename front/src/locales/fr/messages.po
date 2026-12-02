@@ -6326,6 +6326,9 @@ msgstr "EPSS {epss}"
 msgid "EPSS {epssPercent}%"
 msgstr "EPSS {epssPercent} %"
 
+msgid "Equal"
+msgstr "Égal"
+
 msgid "Equipment, plants, buildings, OT and ICS, vehicles: anything an attack can physically destroy or render untrustworthy."
 msgstr "Équipements, usines, bâtiments, OT et ICS, véhicules : tout ce qu'une attaque peut détruire physiquement ou rendre non fiable."
 
@@ -10693,6 +10696,9 @@ msgstr "Retour sur un an"
 msgid "Only"
 msgstr "Uniquement"
 
+msgid "Only the forces place the nodes by weight"
+msgstr "Seules les forces placent les nœuds selon leur poids"
+
 msgid "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et le pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
 
@@ -12806,6 +12812,9 @@ msgstr "Tenant SaaS"
 
 msgid "Safety"
 msgstr "Sûreté"
+
+msgid "Same as node size"
+msgstr "Comme la taille des nœuds"
 
 msgid "SAN/NAS"
 msgstr "SAN/NAS"
@@ -16894,6 +16903,9 @@ msgstr "Pèse sur"
 
 msgid "weight"
 msgstr "poids"
+
+msgid "Weight in the forces"
+msgstr "Poids dans les forces"
 
 msgid "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."
 msgstr "Ce que coûte une tentative qui aboutit. L'impact potentiel est ce que vaut l'actif, réduit à la part que cette faille en atteint, avant tout contrôle. Ce que les contrôles laissent passer sur les techniques qui suivent la compromission le réduit ensuite. Ces techniques s'exécutent partout où l'attaquant va ensuite, donc leurs contrôles sont mesurés sur tout le parc, jamais sur la seule famille de cet actif."

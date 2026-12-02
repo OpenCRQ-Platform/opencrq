@@ -39,7 +39,7 @@ import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHops
 import { DEFAULT_FOCUS_HOPS, focusReach, hiddenNeighbours, sameCentreIds } from './column-graph-focus-hops-utils';
 import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
-import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds } from './column-graph-forces';
+import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds, weightedPullForce } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
@@ -112,9 +112,13 @@ const FREE_ALPHA_MIN = 0.002;
 const ALPHA_DECAY = 0.0228;
 const VELOCITY_DECAY = 0.35;
 /** Every force the engine ticks, force-graph's and ours, which `settle` has to tick too. */
-const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide', 'cluster'];
+const FORCE_NAMES = ['link', 'charge', 'center', 'ring', 'anchor', 'column', 'gravityX', 'gravityY', 'collide', 'cluster', 'weight'];
 /** Every node of a free layout pushes alike and every link pulls with d3's own strength: the shape comes from who is linked to whom alone. */
 const FREE_CHARGE_STRENGTH = -600;
+/** What the heaviest node adds, times the even charge, to its push, its footprint and its pull to the centre. */
+const WEIGHT_CHARGE_GAIN = 2.5;
+const WEIGHT_FOOTPRINT_GAIN = 1.2;
+const WEIGHT_CENTRE_PULL = 0.12;
 const FREE_LINK_DISTANCE = 100;
 /** Pulls a node towards its column while the graph is arranged in columns, loose enough for a node to leave it when dragged. */
 const COLUMN_PULL = 1;
@@ -792,6 +796,12 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    */
   focusOn?: ReadonlyArray<string>,
   /**
+   * How much each node weighs in a free layout, from 0 to 1: a heavier node pushes harder, keeps more
+   * room and is drawn to the centre, so the lighter ones settle around it. Left out, every node weighs
+   * the same, as without it.
+   */
+  nodeWeight?: (node: N) => number,
+  /**
    * The nodes a graph built by walking links starts from: hiding a node also hides what no longer
    * hangs on them, one undo step for all. Left out for a graph whose nodes come from a query, where
    * hiding takes the node alone. A focus walks from its centres, so they stand for these meanwhile.
@@ -1086,6 +1096,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   focusHops,
   focusOn,
   hideRoots,
+  nodeWeight,
   keepsStateAs: givenKeepsStateAs,
   selection,
   linkDrawing,
@@ -1549,10 +1560,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     const names = namesOf(next.nodeIds);
     return next.linkIds.size === 0 ? t`select ${names}` : plural(count, { one: 'select # element', other: 'select # elements' });
   };
-  const forceSettingsRef = useRef({ isFree, inColumns, lastColumn: 0, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf });
+  /** Changes with the weights the reader chose, which the forces then settle again from where the nodes stand. */
+  const weightKey = nodeWeight === undefined ? '' : nodes.map((node) => Math.round(nodeWeight(node) * 100)).join(',');
+  const forceSettingsRef = useRef({ isFree, inColumns, lastColumn: 0, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf, weight: nodeWeight });
   const lastColumn = Math.max(0, ...nodes.map((node) => node.level));
   useEffect(() => {
-    forceSettingsRef.current = { isFree, inColumns, lastColumn, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf };
+    forceSettingsRef.current = { isFree, inColumns, lastColumn, columnGap, footprint, nodeBox, dense: denseForces, captionDepth, nameOf, weight: nodeWeight };
   });
 
   /** Raised by a zoom of the reader's, which the framing loop would otherwise undo every frame. */
@@ -1698,14 +1711,27 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         degree.set(id, (degree.get(id) ?? 0) + 1);
       }
     }
-    graph.d3Force('charge')?.strength(isFree ? (hasRings ? RING_CHARGE_STRENGTH : FREE_CHARGE_STRENGTH) : CHARGE_STRENGTH);
+    const evenCharge = isFree ? (hasRings ? RING_CHARGE_STRENGTH : FREE_CHARGE_STRENGTH) : CHARGE_STRENGTH;
+    const weightOf = isFree && !inColumns ? nodeWeight : undefined;
+    graph.d3Force('charge')?.strength(weightOf === undefined ? evenCharge : (node: PlacedNode<N>) => evenCharge * (1 + WEIGHT_CHARGE_GAIN * weightOf(node)));
     const freeDistance = isDense && inColumns ? DENSE_COLUMN_LINK_DISTANCE : FREE_LINK_DISTANCE;
     graph.d3Force('link')?.distance(isFree ? freeDistance : LINK_DISTANCE);
     // d3's own default, which a constant set for another reading would otherwise keep.
     const linkStrength = (link: PlacedLink<N, L>): number => 1 / Math.max(1, Math.min(degree.get(endId(link.source)) ?? 1, degree.get(endId(link.target)) ?? 1));
     const columnStrength = isDense ? DENSE_COLUMN_LINK_STRENGTH : COLUMN_LINK_STRENGTH;
     graph.d3Force('link')?.strength(isFree && hasRings ? RING_LINK_STRENGTH : (isFree && inColumns ? columnStrength : linkStrength));
-  }, [graphData, size, isFree, hasRings, inColumns, awaitingArrangement, isDense]);
+  }, [graphData, size, isFree, hasRings, inColumns, awaitingArrangement, isDense, weightKey]);
+
+  const weighedRef = useRef(weightKey);
+  useEffect(() => {
+    if (weighedRef.current === weightKey) {
+      return;
+    }
+    weighedRef.current = weightKey;
+    if (isFree && !inColumns) {
+      graphRef.current?.d3ReheatSimulation();
+    }
+  }, [weightKey, isFree, inColumns]);
 
   /**
    * Each node's column is pinned and its height left to the forces, whose defaults spread a column by
@@ -2945,17 +2971,22 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       CLUSTER_PULL,
       () => settings().inColumns,
     ));
+    instance.d3Force('weight', weightedPullForce<PlacedNode<N>>((node) => {
+      const { isFree: free, inColumns: columns, weight } = settings();
+      return free && !columns && node.ringRadius === undefined && weight !== undefined ? weight(node) : 0;
+    }, WEIGHT_CENTRE_PULL));
     instance.d3Force('collide', collideForce<PlacedNode<N>>((node): Footprint => {
-      const { isFree: free, columnGap: gap, footprint: reach, nodeBox: boxOf, dense, captionDepth: depthOf, nameOf: nameFor } = settings();
+      const { isFree: free, inColumns: columns, columnGap: gap, footprint: reach, nodeBox: boxOf, dense, captionDepth: depthOf, nameOf: nameFor, weight } = settings();
       if (!free) {
         return { radius: 0 };
       }
+      const room = 1 + (columns || weight === undefined ? 0 : WEIGHT_FOOTPRINT_GAIN * weight(node));
       const box = boxOf?.(node);
       if (box === undefined && dense !== undefined && node.ringRadius === undefined) {
-        return nameFootprint(reach(node), depthOf?.(node) ?? CAPTION_REACH, nameHalfWidth(nameFor(node)), BOX_MARGIN);
+        return nameFootprint(reach(node) * room, depthOf?.(node) ?? CAPTION_REACH, nameHalfWidth(nameFor(node)), BOX_MARGIN);
       }
       return box === undefined
-        ? { radius: Math.max(reach(node) + COLLIDE_ALLOWANCE, gap / 2) }
+        ? { radius: Math.max((reach(node) + COLLIDE_ALLOWANCE) * room, gap / 2) }
         : { halfWidth: box.halfWidth + BOX_MARGIN, halfHeight: Math.max(box.halfHeight + BOX_MARGIN, gap / 2) };
     }, COLLIDE_STRENGTH));
   };

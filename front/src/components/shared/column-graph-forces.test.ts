@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MovingNode } from './column-graph-forces';
-import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds } from './column-graph-forces';
+import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds, weightedPullForce } from './column-graph-forces';
 
 type TestNode = MovingNode & { id: string };
 
@@ -272,5 +272,24 @@ describe('a re-layout of the free nodes', () => {
     expect(Math.abs(nodes[0].x ?? 0)).toBeLessThan(1);
     expect([nodes[1].x, nodes[1].y, nodes[1].fx, nodes[1].fy]).toEqual([50, 50, 50, 50]);
     expect([nodes[2].x, nodes[2].y, nodes[2].fx, nodes[2].fy]).toEqual([-80, 20, -80, 20]);
+  });
+});
+
+describe('weightedPullForce', () => {
+  it('draws a heavy node to the centre, a lighter one less, and leaves a weightless or dropped one alone', () => {
+    const heavy: MovingNode = { x: 100, y: 0, vx: 0, vy: 0 };
+    const light: MovingNode = { x: 100, y: 0, vx: 0, vy: 0 };
+    const weightless: MovingNode = { x: 100, y: 0, vx: 0, vy: 0 };
+    const dropped: MovingNode = { x: 100, y: 0, vx: 0, vy: 0, fx: 100, fy: 0 };
+    const weights = new Map([[heavy, 1], [light, 0.25], [weightless, 0], [dropped, 1]]);
+    const force = weightedPullForce<MovingNode>((node) => weights.get(node) ?? 0, 0.1);
+    force.initialize([heavy, light, weightless, dropped]);
+
+    force(1);
+
+    expect(heavy.vx).toBeCloseTo(-10);
+    expect(light.vx).toBeCloseTo(-2.5);
+    expect(weightless.vx).toBe(0);
+    expect(dropped.vx).toBe(0);
   });
 });

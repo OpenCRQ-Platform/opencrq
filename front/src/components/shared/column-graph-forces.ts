@@ -78,6 +78,29 @@ export const homeForce = <N extends MovingNode>(homeOf: (node: N) => Home | null
   return force;
 };
 
+/**
+ * Draws each node towards the centre of the drawing by `strength` times its weight, from 0 to 1, of
+ * the gap per tick, scaled by the cooling factor: a weight of 0 leaves it alone, as does a drop.
+ */
+export const weightedPullForce = <N extends MovingNode>(weightOf: (node: N) => number, strength: number): GraphForce<N> => {
+  let nodes: Array<N> = [];
+  const force = (alpha: number): void => {
+    for (const node of nodes) {
+      const weight = isHeld(node) ? 0 : weightOf(node);
+      if (weight <= 0) {
+        continue;
+      }
+      const pull = strength * weight * alpha;
+      node.vx = (node.vx ?? 0) - (node.x ?? 0) * pull;
+      node.vy = (node.vy ?? 0) - (node.y ?? 0) * pull;
+    }
+  };
+  force.initialize = (next: Array<N>): void => {
+    nodes = next;
+  };
+  return force;
+};
+
 /** The room a node keeps clear around its centre: a disc, or a box `halfWidth` to either side and `halfHeight` up and down. */
 export type Footprint = { radius: number } | { halfWidth: number, halfHeight: number };
 

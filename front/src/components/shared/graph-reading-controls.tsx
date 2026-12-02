@@ -6,6 +6,7 @@ import type { ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
 import type { GraphScaleStep } from './graph-entity-types';
 import type { GraphTheme } from './graph-entity-paint';
 import type { GraphReading } from './graph-reading';
+import { SAME_AS_NODE_SIZE } from './graph-reading';
 import { graphEntityType } from './graph-entity-types';
 import { graphLinkType } from './graph-link-types';
 import { cssGraphColor } from './graph-entity-paint';
@@ -43,6 +44,8 @@ export const readingToolbarAction = (
   sizeScales: ReadonlyArray<OfferedScale>,
   reading: GraphReading,
   onChange: (change: Partial<GraphReading>) => void,
+  /** Offers the weight in the forces, greyed out with `disabledReason` while the forces do not place the nodes. */
+  weight?: { disabledReason?: string },
 ): ToolbarAction | null => {
   if (linkScales.length === 0 && sizeScales.length === 0) {
     return null;
@@ -63,6 +66,16 @@ export const readingToolbarAction = (
         id: 'node-size',
         label: t`Node size`,
         entries: choices(sizeScales, reading.nodeSize, t`Uniform`, (nodeSize) => onChange({ nodeSize })),
+      }]),
+      ...(sizeScales.length === 0 || weight === undefined ? [] : [{
+        id: 'node-weight',
+        label: t`Weight in the forces`,
+        disabledReason: weight.disabledReason,
+        entries: [
+          { id: 'equal', label: t`Equal`, checked: reading.nodeWeight === null, onSelect: () => onChange({ nodeWeight: null }) },
+          { id: SAME_AS_NODE_SIZE, label: t`Same as node size`, checked: reading.nodeWeight === SAME_AS_NODE_SIZE, onSelect: () => onChange({ nodeWeight: SAME_AS_NODE_SIZE }) },
+          ...sizeScales.map((scale) => ({ id: scale.id, label: scale.label, checked: reading.nodeWeight === scale.id, onSelect: () => onChange({ nodeWeight: scale.id }) })),
+        ],
       }]),
     ],
   };

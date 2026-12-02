@@ -68,6 +68,7 @@ import { canDrawDependencyAt, isDependencyDrawn, planDrawnDependency } from '../
 import { failSelectionBlock, pickedPrimaryAssets } from '../blast-radius-utils';
 import { GraphHistoryContext, useGraphHistory } from '../../../components/shared/graph-history';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
+import { useGraphInColumns } from '../../../components/shared/graph-in-columns';
 import { PrimaryAssetPanel } from './primary-asset-graph-panels';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { GapIcon } from '../../../components/ui/gap-icon';
@@ -259,6 +260,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     currentId: currentAssetId,
   });
   const { reading, set: setReading } = useGraphReading(keepsStateAs ?? instanceKey, readingDefaults ?? NEUTRAL_READING);
+  const arrangedInColumns = useGraphInColumns(instanceKey);
   const [declared, setDeclared] = useState<DeclaredDependency | null>(null);
   const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
   /** A dependency just declared, until the graph draws it or is found not to. */
@@ -623,7 +625,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const linkTypes = new Set(shownGraph?.links.map((link) => link.kind) ?? []);
   const sizeScales = offeredSizeScales(entityTypes);
   const colorScales = offeredColorScales(linkTypes);
-  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading);
+  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading, {
+    disabledReason: layout === 'layered' || arrangedInColumns ? t`Only the forces place the nodes by weight` : undefined,
+  });
   const types = shownGraph === null ? [] : legendTypes(shownGraph, centres);
   const linkKinds = shownGraph === null ? [] : linkKindCounts(shownGraph);
 

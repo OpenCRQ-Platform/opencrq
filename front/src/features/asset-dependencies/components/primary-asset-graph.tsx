@@ -28,7 +28,7 @@ import { ColumnGraph, columnGraphLinkItem, columnGraphNodeItem, LEVEL_DISTANCE }
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { createEntityPainter, entityCard, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
 import { linkScaleStep } from '../../../components/shared/graph-link-types';
-import { NEUTRAL_READING } from '../../../components/shared/graph-reading';
+import { NEUTRAL_READING, weightScaleOf } from '../../../components/shared/graph-reading';
 import { boxesOverlap, endTangent, startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
 import { detailsPanelInset } from '../../../components/shared/column-graph-framing';
 import {
@@ -58,6 +58,7 @@ import { getLinkStrengthLabel, takesDownLabel } from '../link-strength-labels';
 import { assetGraphSelectionLabels, elementGraphSelectionLabels } from '../graph-selection-labels';
 import { captionRank as rankCaption, concentrationStep, COUNTED_STEP, coveringRequirements, graphFocusLinks, isPinnedCaption, packColumns, withoutFaded } from '../primary-asset-graph-utils';
 import { coveringRequirementsText, criteriaText, targetingText } from '../requirement-layer-labels';
+import { entityWeight } from '../../../components/shared/graph-entity-types';
 
 /** Sized for a node, its badges and its two caption lines. */
 const COLUMN_GAP = 110;
@@ -340,6 +341,8 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   }));
   const entityOf = (node: GraphNode): GraphEntityNode => entityNodes.get(node.id) ?? { id: node.id, type: '', data: undefined };
   const scaleOf = (node: GraphNode): number => painter.sizeOf(entityOf(node), reading.nodeSize);
+  const weightScale = weightScaleOf(reading);
+  const nodeWeight = weightScale === null ? undefined : (node: GraphNode): number => entityWeight(entityOf(node), weightScale);
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : null;
   const selectedEdge = selection?.kind === 'edge' ? [...live.edges, ...live.requirementLinks, ...live.scenarioLinks].find((edge) => edge.id === selection.id) : undefined;
@@ -570,6 +573,7 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       nodeReach={nodeReach}
       markedNodeId={markedNodeId !== undefined && nodeIds.has(markedNodeId) ? markedNodeId : undefined}
       hideRoots={markedNodeId === undefined ? undefined : [markedNodeId]}
+      nodeWeight={nodeWeight}
       captionDepth={captionDepth}
       denseForces={{
         group: (node) => (isAssetNode(node) ? node.asset.businessFunction ?? undefined : undefined),

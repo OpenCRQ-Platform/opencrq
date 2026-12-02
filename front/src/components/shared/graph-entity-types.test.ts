@@ -1,7 +1,7 @@
 import { Box, Server } from 'lucide-react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GraphEntityType } from './graph-entity-types';
-import { entityScaleStep, graphEntityType, registerGraphEntityType, resolveEntity } from './graph-entity-types';
+import { entityScaleStep, entityWeight, graphEntityType, registerGraphEntityType, resolveEntity, stepWeight } from './graph-entity-types';
 
 interface Machine {
   name: string,
@@ -93,5 +93,27 @@ describe('entityScaleStep', () => {
     expect(entityScaleStep(machine(), 'size')?.value).toBe('low');
     expect(entityScaleStep(machine(), 'weight')).toBeNull();
     expect(entityScaleStep({ type: 'unknown-type', data: {} }, 'size')).toBeNull();
+  });
+});
+
+describe('stepWeight', () => {
+  it('weighs the first step 1 and the last 0, evenly between', () => {
+    expect([0, 1, 2, 3].map((index) => stepWeight(index, 4))).toEqual([1, 2 / 3, 1 / 3, 0]);
+  });
+
+  it('weighs a step off the scale like the last, and a scale of one step in full', () => {
+    expect(stepWeight(-1, 4)).toBe(0);
+    expect(stepWeight(0, 1)).toBe(1);
+  });
+});
+
+describe('entityWeight', () => {
+  it('reads the step the node stands on, and weighs no step or no such scale like the lightest', () => {
+    register(machineType());
+
+    expect(entityWeight(machine({ size: 'high' }), 'size')).toBe(1);
+    expect(entityWeight(machine({ size: 'low' }), 'size')).toBe(0);
+    expect(entityWeight(machine({ size: null }), 'size')).toBe(0);
+    expect(entityWeight(machine({ size: 'high' }), 'no-such-scale')).toBe(0);
   });
 });

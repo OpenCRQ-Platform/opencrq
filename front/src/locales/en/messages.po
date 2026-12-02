@@ -6326,6 +6326,9 @@ msgstr "EPSS {epss}"
 msgid "EPSS {epssPercent}%"
 msgstr "EPSS {epssPercent}%"
 
+msgid "Equal"
+msgstr "Equal"
+
 msgid "Equipment, plants, buildings, OT and ICS, vehicles: anything an attack can physically destroy or render untrustworthy."
 msgstr "Equipment, plants, buildings, OT and ICS, vehicles: anything an attack can physically destroy or render untrustworthy."
 
@@ -10693,6 +10696,9 @@ msgstr "One-year return"
 msgid "Only"
 msgstr "Only"
 
+msgid "Only the forces place the nodes by weight"
+msgstr "Only the forces place the nodes by weight"
+
 msgid "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Only the name is required. The employee count, the sector and the country place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 
@@ -12806,6 +12812,9 @@ msgstr "SaaS tenant"
 
 msgid "Safety"
 msgstr "Safety"
+
+msgid "Same as node size"
+msgstr "Same as node size"
 
 msgid "SAN/NAS"
 msgstr "SAN/NAS"
@@ -16894,6 +16903,9 @@ msgstr "Weighs on"
 
 msgid "weight"
 msgstr "weight"
+
+msgid "Weight in the forces"
+msgstr "Weight in the forces"
 
 msgid "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."
 msgstr "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."

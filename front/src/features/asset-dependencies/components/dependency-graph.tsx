@@ -53,13 +53,13 @@ import {
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
 import { badgeColor, badgesOfNode, drawnBadges } from '../../../components/shared/graph-badges';
-import { entityScaleStep, resolveEntity } from '../../../components/shared/graph-entity-types';
+import { entityScaleStep, entityWeight, resolveEntity } from '../../../components/shared/graph-entity-types';
+import { NEUTRAL_READING, weightScaleOf } from '../../../components/shared/graph-reading';
 import { dependentCounts, withDependentCount } from '../../../components/shared/graph-dependents-utils';
 import { graphLinkType, linkScaleStep } from '../../../components/shared/graph-link-types';
 import { graphNodeActionsFor } from '../../../components/shared/graph-node-actions';
 import { entityReach, paintBadgeRow, paintEntityNode, paintTechnicalNode, resolveGraphColor, RING_GAP, RING_WIDTH, SHAPE_HALF_SIZE, shapeCorner } from '../../../components/shared/graph-entity-paint';
 import { AGGREGATE_NODE, EARTH_GLYPH, GROUP_NODE, INTERNET_EXPOSURE_LINK, INTERNET_NODE, isTechnicalNode, LAYERS_GLYPH } from '../../../components/shared/graph-technical-nodes';
-import { NEUTRAL_READING } from '../../../components/shared/graph-reading';
 import {
   drawnEdges,
   edgeLift,
@@ -467,6 +467,10 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
     }
     return entityScaleStep({ type: node.type, data: withDependentCount(node.data, fallCounts.get(node.id)) }, reading.nodeSize)?.size ?? 1;
   };
+  const weightScale = weightScaleOf(reading);
+  const nodeWeight = weightScale === null
+    ? undefined
+    : (node: DependencyGraphNode): number => (isTechnicalNode(node.type) ? 0 : entityWeight({ type: node.type, data: withDependentCount(node.data, fallCounts.get(node.id)) }, weightScale));
 
   /** How far the node's ink reaches from its centre, its ring included, the marked node's halo left out. */
   const inkReach = (node: DependencyGraphNode): number => {
@@ -1005,6 +1009,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       height={height}
       markedNodeId={markedNodeId}
       hideRoots={markedNodeId === undefined ? undefined : [markedNodeId]}
+      nodeWeight={nodeWeight}
       centreOnMarkedLabel={t`Centre on this asset`}
       linkDrawing={linkDrawing}
       holdPlacesSignal={holdPlacesSignal}

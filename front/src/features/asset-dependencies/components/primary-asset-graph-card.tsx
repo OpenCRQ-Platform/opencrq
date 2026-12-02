@@ -50,6 +50,7 @@ import { failSelectionBlock, fallingCounts, pickedPrimaryAssets } from '../blast
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
+import { useGraphInColumns } from '../../../components/shared/graph-in-columns';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph } from './primary-asset-graph';
 import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
 import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel, ScenarioLinkPanel } from './primary-asset-graph-panels';
@@ -208,6 +209,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const failingIds = inSection ? [] : graphView.failing;
   const reach = graphView.reach;
   const layout = inSection ? 'columns' : graphView.layout;
+  const arrangedInColumns = useGraphInColumns(instanceKey);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [scenariosLayer, setScenariosLayer] = useState(false);
   const scenariosShown = scenariosLayer || focusRequirementId !== undefined;
@@ -464,7 +466,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   ];
   const colorScales = offeredColorScales(PRIMARY_LINK_TYPES);
   const sizeScales = offeredSizeScales(drawnTypes);
-  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading);
+  const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading, {
+    disabledReason: layout === 'layered' || arrangedInColumns ? t`Only the forces place the nodes by weight` : undefined,
+  });
   const ringSections = readingLegendSections(
     offeredRings(drawnTypes).filter((ring) => !ring.id.startsWith(`${PRIMARY_ASSET_TYPE}:`)),
     colorScales.find((scale) => scale.id === reading.linkColor),

@@ -140,6 +140,28 @@ export const resolveEntity = (node: TypedNode): ResolvedEntity | null => {
   };
 };
 
+/**
+ * Where a step sits among `count` steps listed most significant first, from 0 for the last to 1 for
+ * the first, evenly between; a step off the scale (`index` below 0) weighs like the last.
+ */
+export const stepWeight = (index: number, count: number): number => {
+  if (index < 0 || count === 0) {
+    return 0;
+  }
+  return count === 1 ? 1 : (count - 1 - index) / (count - 1);
+};
+
+/** How much the node weighs on the size scale `scaleId` of its type, from 0 to 1: 0 for no step or no such scale. */
+export const entityWeight = (node: TypedNode, scaleId: string): number => {
+  const scale = graphEntityType(node.type)?.sizeBy?.find((candidate) => candidate.id === scaleId);
+  if (scale === undefined) {
+    return 0;
+  }
+  const value = node.data === undefined ? null : scale.valueOf(node.data);
+  const steps = scale.steps();
+  return value === null ? 0 : stepWeight(steps.findIndex((step) => step.value === value), steps.length);
+};
+
 /** The step of `scale` the node stands on, where its type declares that scale. */
 export const entityScaleStep = (node: TypedNode, scaleId: string): GraphScaleStep | null => {
   const scale = graphEntityType(node.type)?.sizeBy?.find((candidate) => candidate.id === scaleId);

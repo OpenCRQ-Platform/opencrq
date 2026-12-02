@@ -1307,6 +1307,62 @@ describe('ColumnGraph loops', () => {
   });
 });
 
+describe('ColumnGraph weight in the forces', () => {
+  const chargesWith = (nodeWeight?: (node: { id: string }) => number): Array<unknown> => {
+    const strengths: Array<unknown> = [];
+    const original = graph.handle.d3Force;
+    Reflect.set(graph.handle, 'd3Force', (name: string, force?: unknown) => {
+      if (force !== undefined) {
+        return graph.handle;
+      }
+      return name === 'charge' ? { strength: (value: unknown) => strengths.push(value) } : undefined;
+    });
+    try {
+      render(
+        <ColumnGraph
+          nodes={NODES}
+          links={LINKS}
+          signature="s"
+          columnGap={120}
+          layout="free"
+          nodeReach={() => 22}
+          paintNode={() => undefined}
+          paintLink={() => undefined}
+          onNodeClick={() => undefined}
+          fitSignal={0}
+          isFullScreen={false}
+          onToggleFullScreen={() => undefined}
+          height={460}
+          accessibleLabel="Graph"
+          accessibleItems={<li>Said in words</li>}
+          nodeWeight={nodeWeight}
+        />,
+      );
+    } finally {
+      Reflect.set(graph.handle, 'd3Force', original);
+    }
+    return strengths;
+  };
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('pushes every node alike when they weigh the same, as without a weight', () => {
+    const strengths = chargesWith();
+
+    expect(strengths.length).toBeGreaterThan(0);
+    expect(strengths.every((strength) => typeof strength === 'number')).toBe(true);
+  });
+
+  it('pushes each node by its weight once the reader chose one', () => {
+    const strengths = chargesWith((node) => (node.id === 'left' ? 1 : 0));
+
+    const last = strengths.at(-1);
+    expect(typeof last).toBe('function');
+  });
+});
+
 describe('ColumnGraph toolbar', () => {
   interface ToolbarProps {
     layered?: { on: boolean, onChange: (on: boolean) => void },

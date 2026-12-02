@@ -54,7 +54,7 @@ import { BlastLinkPanel } from './blast-radius-link-panel';
 import { GraphPanelPlacementContext } from './graph-panel-placement';
 
 /** What falls is read along the strength of the links an outage travels. */
-const BLAST_READING: GraphReading = { linkColor: 'strength', nodeSize: null };
+const BLAST_READING: GraphReading = { linkColor: 'strength', nodeSize: null, nodeWeight: null };
 const BLAST_LINK_TYPES = ['primary_dependency'];
 
 const GRAPH_HEIGHT = 460;

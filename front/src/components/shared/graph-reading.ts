@@ -2,13 +2,20 @@ import { useSyncExternalStore } from 'react';
 import { createGraphOptionStore } from './graph-option-store';
 
 /**
- * What the reader has a link's colour and a node's size carry, each the id of a scale a link type or
- * an entity type declares: `null` for neutral links and uniform nodes.
+ * What the reader has a link's colour, a node's size and a node's weight in the forces carry, each the
+ * id of a scale a link type or an entity type declares: `null` for neutral links, uniform nodes and
+ * even weights. A weight of `SAME_AS_NODE_SIZE` follows whatever the size carries.
  */
 export interface GraphReading {
   linkColor: string | null,
   nodeSize: string | null,
+  nodeWeight: string | null,
 }
+
+export const SAME_AS_NODE_SIZE = 'same-as-node-size';
+
+/** The scale the forces weigh the nodes by, `null` for even weights. */
+export const weightScaleOf = (reading: GraphReading): string | null => (reading.nodeWeight === SAME_AS_NODE_SIZE ? reading.nodeSize : reading.nodeWeight);
 
 type StoredReading = Partial<GraphReading> | undefined;
 
@@ -27,9 +34,11 @@ const readingStore = createGraphOptionStore<StoredReading>(
       }
       const linkColor: unknown = Reflect.get(parsed, 'linkColor');
       const nodeSize: unknown = Reflect.get(parsed, 'nodeSize');
+      const nodeWeight: unknown = Reflect.get(parsed, 'nodeWeight');
       return {
         ...(isScaleId(linkColor) ? { linkColor } : {}),
         ...(isScaleId(nodeSize) ? { nodeSize } : {}),
+        ...(isScaleId(nodeWeight) ? { nodeWeight } : {}),
       };
     } catch {
       return undefined;
@@ -42,9 +51,10 @@ const readingStore = createGraphOptionStore<StoredReading>(
 export const readingOf = (stored: StoredReading, defaults: GraphReading): GraphReading => ({
   linkColor: stored?.linkColor === undefined ? defaults.linkColor : stored.linkColor,
   nodeSize: stored?.nodeSize === undefined ? defaults.nodeSize : stored.nodeSize,
+  nodeWeight: stored?.nodeWeight === undefined ? defaults.nodeWeight : stored.nodeWeight,
 });
 
-export const NEUTRAL_READING: GraphReading = { linkColor: null, nodeSize: null };
+export const NEUTRAL_READING: GraphReading = { linkColor: null, nodeSize: null, nodeWeight: null };
 
 /** Kept per `view`, the name a graph keeps its state as; every unnamed graph shares one. */
 export const useGraphReading = (view: string | undefined, defaults: GraphReading = NEUTRAL_READING): {
