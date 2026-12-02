@@ -1671,9 +1671,12 @@ describe('ColumnGraph focus', () => {
       viewKey="focus-test"
       accessibleLabel="Graph"
       accessibleItems={<li>Said in words</li>}
-      selection={{ current: null, labels: LABELS }}
+      selection={{
+        current: null,
+        labels: LABELS,
+        actions: (nodeIds, { hops }) => [{ id: 'falls', label: 'What falls if they fail', icon: null, onSelect: () => onFocusBlastRadius(nodeIds, hops ?? 'all') }],
+      }}
       arrangement={withArrangement ? { key: 'focus', positions: [], onSave, onReset: () => undefined } : undefined}
-      onFocusBlastRadius={onFocusBlastRadius}
     />
   );
 
@@ -1865,7 +1868,7 @@ describe('ColumnGraph focus', () => {
       expect(onChange).toHaveBeenCalledWith(3);
     });
 
-    it('hands the depth of the focus to what falls if the centres fail', () => {
+    it('hands the depth of the focus to the selection actions of the place', () => {
       render(chainGraph());
       pick('a');
       press('c');
@@ -1985,16 +1988,6 @@ describe('ColumnGraph focus', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('offers what falls if the centre fails on the chip once a surface can draw it', () => {
-    render(focusGraph());
-    pick('left', 'right');
-    press('c');
-
-    fireEvent.click(screen.getByRole('button', { name: 'What falls if they fail' }));
-
-    expect(onFocusBlastRadius).toHaveBeenCalledWith(['right'], 2);
   });
 
   it('centres on the same nodes again when a graph with the same key is mounted after one that was left centred', async () => {

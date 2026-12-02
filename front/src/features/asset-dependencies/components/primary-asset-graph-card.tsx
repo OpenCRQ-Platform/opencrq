@@ -4,12 +4,12 @@ import { Paper, Spinner } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, EyeOff, Plus, Unplug, Zap } from 'lucide-react';
+import { Eye, EyeOff, Plus, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
 import type { DependencyGraphSelection } from '../dependency-graph-utils';
-import type { ColumnGraphFocusHopsProps, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphFocusHopsProps, ColumnGraphNodeAction, ColumnGraphSelectionContext } from '../../../components/shared/column-graph';
 import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { PrimaryGraphAsset, PrimaryGraphLink, PrimaryGraphNode, PrimaryLinkKind, PrimaryNodeCategory, RequirementGraphNode, ScenarioGraphNode } from '../primary-asset-graph-utils';
@@ -46,7 +46,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, categoryHiddenIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linkKindFadedIds, linksOfKeptAssets, primaryLinkKindCounts, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
 import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
-import { failSelectionBlock, fallingCounts, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
+import { failSelectionBlock, fallingCounts, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { useGraphArrangement } from '../use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
@@ -413,26 +413,19 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       onShowBlastRadius?.(ids, nextReach);
     }
   };
-  const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+  const failSelection = (nodeIds: ReadonlyArray<string>, { hops }: ColumnGraphSelectionContext): Array<ColumnGraphNodeAction> => {
     const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), Number.POSITIVE_INFINITY);
     const block = failSelectionBlock(failing.length);
+    const requirementFalls = focusRequirementId !== undefined && nodeIds.includes(focusRequirementId) && onShowRequirementBlastRadius !== undefined;
     return [{
       id: 'fail-selection',
-      label: t`Make them fail`,
-      icon: <Unplug className="size-4" />,
-      onSelect: () => showFailing(failing, focusScope?.hops),
-      disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
+      label: t`What falls if they fail`,
+      icon: <Zap className="size-4" />,
+      onSelect: () => (requirementFalls ? onShowRequirementBlastRadius(hops ?? 'all') : showFailing(failing, hops ?? undefined)),
+      disabledReason: requirementFalls || block === null
+        ? undefined
+        : (block === 'none' ? t`Select a primary asset first` : t`Select at most five assets`),
     }];
-  };
-  const failFocus = (nodeIds: ReadonlyArray<string>, hops: FocusHops): void => {
-    if (focusRequirementId !== undefined && nodeIds.includes(focusRequirementId) && onShowRequirementBlastRadius !== undefined) {
-      onShowRequirementBlastRadius(hops);
-      return;
-    }
-    const failing = pickedPrimaryAssets(nodeIds, new Set(model.nodes.map((node) => node.id)), MAX_FAILING_ASSETS);
-    if (failing.length > 0) {
-      showFailing(failing, hops);
-    }
   };
 
   const toggleStrength = (strength: PrimaryToPrimaryLinkStrength): void => {
@@ -613,7 +606,6 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
           toolbar={{ ...toolbar, counters, legend, filters, actions: [...addFailingAction, ...(toolbar.actions ?? []), ...(readingAction === null ? [] : [readingAction])] }}
           reading={reading}
           actionContext={actionContext}
-          onFocusBlastRadius={canFail || (focusRequirementId !== undefined && onShowRequirementBlastRadius !== undefined) ? failFocus : undefined}
           focusHops={{
             ...focusHops,
             centres: graphView.centres,

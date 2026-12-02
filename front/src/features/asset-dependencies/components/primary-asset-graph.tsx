@@ -9,8 +9,7 @@ import type { GraphReading } from '../../../components/shared/graph-reading';
 import type { RequirementEntity } from '../../requirements/requirement-entity-type';
 import type { PrimaryAssetEntity } from '../asset-entity-types';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
-import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, ColumnGraphSelectionContext, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type {
@@ -135,7 +134,7 @@ interface PrimaryAssetGraphProps {
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: PrimaryGraphNode | RequirementGraphNode | ScenarioGraphNode) => Array<ColumnGraphNodeAction>,
   /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
-  selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  selectionActions?: (nodeIds: ReadonlyArray<string>, context: ColumnGraphSelectionContext) => ReadonlyArray<ColumnGraphNodeAction>,
   /** Every link between the primary assets of the scope, whatever the filters keep, which a hover card counts on. */
   allLinks: ReadonlyArray<PrimaryGraphLink>,
   /** The node the page is about, a primary asset or a requirement. */
@@ -147,7 +146,6 @@ interface PrimaryAssetGraphProps {
   layout?: 'free' | 'layered',
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots,
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
   focusHops?: ColumnGraphFocusHopsProps,
   focusOn?: ReadonlyArray<string>,
   keepsStateAs?: string,
@@ -270,7 +268,6 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
   aspect,
   nodeActions,
   selectionActions,
-  onFocusBlastRadius,
   focusHops,
   focusOn,
   keepsStateAs,
@@ -623,7 +620,6 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       accessibleLabel={t`Graph of the dependencies between primary assets`}
       imageCaption={imageCaption}
       toolbar={toolbar === undefined ? undefined : { ...toolbar, legend: withBadgesLegend(toolbar.legend, [...entityNodes].map(([nodeId, entity]) => ({ nodeId, entity })), effectiveTheme) }}
-      onFocusBlastRadius={onFocusBlastRadius}
       focusHops={focusHops}
       focusOn={focusOn}
       keepsStateAs={keepsStateAs}

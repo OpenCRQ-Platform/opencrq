@@ -513,19 +513,12 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     const block = failSelectionBlock(picked.length);
     return [{
       id: 'fail-selection',
-      label: t`Make them fail`,
-      icon: <Unplug className="size-4" />,
+      label: t`What falls if they fail`,
+      icon: <Zap className="size-4" />,
       onSelect: () => setFailing(picked),
       disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
-  const failFocus = (nodeIds: ReadonlyArray<string>): void => {
-    const picked = pickedPrimaryAssets(nodeIds, allowedIds, MAX_FAILING_ASSETS);
-    if (picked.length > 0) {
-      setFailing(picked);
-    }
-  };
-
   const filters = {
     sections: [strengthFilter({ id: 'weakest-link', title: t`Weakest link`, countOf: (strength) => tally[strength], shown, defaults: DEFAULT_BLAST_THRESHOLD, onToggle: toggle })],
     onClear: resetShown,
@@ -656,7 +649,6 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
               toolbar={{ legend, filters, actions: [addAction, ...(readingAction === null ? [] : [readingAction])] }}
               reading={reading}
               actionContext={actionContext}
-              onFocusBlastRadius={failFocus}
               imageCaption={() => blastRadiusImageCaption({
                 sources: drawnSources,
                 hits: radius.hits,

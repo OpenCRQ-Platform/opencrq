@@ -1,7 +1,7 @@
 import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { ArrowDownToDot, ArrowDownUp, ArrowUpFromDot, Cable, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, Pin, PinOff, Radar, Repeat, Route, Scan, Spline, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, Unlink, WandSparkles, Waypoints, Workflow, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownUp, ArrowUpFromDot, Cable, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, Pin, PinOff, Radar, Repeat, Route, Scan, Spline, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, Unlink, WandSparkles, Waypoints, Workflow, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -430,6 +430,11 @@ export interface ColumnGraphSelectionLabels {
  * nodes. The caller keeps showing the details of one element, `current`, which a plain click selects
  * through `onNodeClick` and `onLinkClick`: a wider selection asks it to let go of that one.
  */
+/** What the selection actions of a place read of the view: the links from the centre while a focus is on, `null` otherwise. */
+export interface ColumnGraphSelectionContext {
+  hops: FocusHops | null,
+}
+
 export interface ColumnGraphSelection<N extends ColumnGraphNode> {
   current: SelectedElement | null,
   labels: ColumnGraphSelectionLabels,
@@ -447,7 +452,7 @@ export interface ColumnGraphSelection<N extends ColumnGraphNode> {
    * offered in the toolbar and in the menus, greyed out under its `disabledReason`. The
    * graph lets go of its selection once one has run.
    */
-  actions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  actions?: (nodeIds: ReadonlyArray<string>, context: ColumnGraphSelectionContext) => ReadonlyArray<ColumnGraphNodeAction>,
   /**
    * Called with the nodes picked, in the order they were picked, whenever they change. With it a wider
    * selection no longer asks the caller to let go of `current`: the caller shows the details of one of
@@ -780,7 +785,6 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
    * Offered on the chip of a focus, with the ids of the nodes it centres on, for a surface that can
    * draw what falls if they fail. Left out, the chip offers nothing but leaving.
    */
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
   focusHops?: ColumnGraphFocusHopsProps,
   /**
    * Nodes the graph is centred on once the drawing stands and again after each new drawing, until the
@@ -1079,7 +1083,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   accessibleLabel,
   accessibleItems,
   imageCaption,
-  onFocusBlastRadius,
   focusHops,
   focusOn,
   hideRoots,
@@ -4154,7 +4157,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   /** A node inside a wider selection acts for the whole of it. */
   const menuNodeInPicked = menuNode !== undefined && drawnPicked.nodeIds.has(menuNode.id) && drawnPicked.nodeIds.size > 1;
   const pickedCount = drawnPicked.nodeIds.size;
-  const selectionActions = selection?.actions?.([...drawnPicked.nodeIds]) ?? [];
+  const selectionActions = selection?.actions?.([...drawnPicked.nodeIds], { hops: focused?.hops ?? null }) ?? [];
   const selectionActionEntries = selectionActions.map(({ id, label, icon, disabledReason }): MenuEntry => ({ id, label, icon, disabledReason, run: `selection:${id}` }));
   const actsOnSelection = menuNode !== undefined && drawnPicked.nodeIds.has(menuNode.id);
   const nodeSelectionEntries: Array<MenuEntry> = selection === undefined || menuNode === undefined || !isPickable(menuNode) ? [] : [
@@ -4565,16 +4568,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }]),
       ]
       : []),
-    ...(focused === null || onFocusBlastRadius === undefined
-      ? []
-      : [{
-        id: 'focus-blast-radius',
-        group: 'selection' as const,
-        priority: 106,
-        label: t`What falls if they fail`,
-        icon: <Zap className="size-4" aria-hidden />,
-        onSelect: () => onFocusBlastRadius(focused.centreIds, focused.hops),
-      }]),
     {
       id: 'focus',
       group: 'arrange',

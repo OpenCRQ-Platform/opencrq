@@ -7,11 +7,11 @@ import type { ColumnGraphFailure } from '../../../components/shared/column-graph
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Unplug, Zap } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkDrawing, ColumnGraphNodeAction } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkDrawing, ColumnGraphNodeAction, ColumnGraphSelectionContext } from '../../../components/shared/column-graph';
 import type { GraphReading } from '../../../components/shared/graph-reading';
 import type { DependencyGraphCaptionTag } from './dependency-graph';
 import type { FocusHops, FocusScope } from '../../../components/shared/column-graph-focus-hops-utils';
@@ -65,7 +65,7 @@ import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from '../asset-entity-types
 import { useTheme } from '../../../providers/theme-provider';
 import { useAssetPages } from '../hooks/use-asset-pages';
 import { canDrawDependencyAt, isDependencyDrawn, planDrawnDependency } from '../drawn-dependency-utils';
-import { failSelectionBlock, MAX_FAILING_ASSETS, pickedPrimaryAssets } from '../blast-radius-utils';
+import { failSelectionBlock, pickedPrimaryAssets } from '../blast-radius-utils';
 import { GraphHistoryContext, useGraphHistory } from '../../../components/shared/graph-history';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { PrimaryAssetPanel } from './primary-asset-graph-panels';
@@ -544,24 +544,17 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   };
 
   const failableIds = new Set((drawn ?? model)?.nodes.filter(canDrawDependencyAt).map((node) => node.id));
-  const failSelection = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => {
+  const failSelection = (nodeIds: ReadonlyArray<string>, { hops }: ColumnGraphSelectionContext): Array<ColumnGraphNodeAction> => {
     const picked = pickedPrimaryAssets(nodeIds, failableIds, Number.POSITIVE_INFINITY);
     const block = failSelectionBlock(picked.length);
     return [{
       id: 'fail-selection',
-      label: t`Make them fail`,
-      icon: <Unplug className="size-4" />,
-      onSelect: () => blastRadius?.show(picked, 'all'),
+      label: t`What falls if they fail`,
+      icon: <Zap className="size-4" />,
+      onSelect: () => blastRadius?.show(picked, hops ?? 'all'),
       disabledReason: block === 'none' ? t`Select an asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
   };
-  const failFocus = (nodeIds: ReadonlyArray<string>, hops: FocusHops): void => {
-    const picked = pickedPrimaryAssets(nodeIds, failableIds, MAX_FAILING_ASSETS);
-    if (picked.length > 0) {
-      blastRadius?.show(picked, hops);
-    }
-  };
-
   const linkDrawing: ColumnGraphLinkDrawing<DependencyGraphNode> | undefined = declaresDependencies !== true || grammar === 'access_relations'
     ? undefined
     : {
@@ -592,9 +585,9 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       ...(declares ? {} : { disabledReason: t`Select exactly two assets` }),
     }];
   };
-  const selectionActions = (nodeIds: ReadonlyArray<string>): Array<ColumnGraphNodeAction> => [
+  const selectionActions = (nodeIds: ReadonlyArray<string>, context: ColumnGraphSelectionContext): Array<ColumnGraphNodeAction> => [
     ...declareActions(nodeIds),
-    ...(blastRadius === undefined ? [] : failSelection(nodeIds)),
+    ...(blastRadius === undefined ? [] : failSelection(nodeIds, context)),
   ];
 
   const captionTag = grammar === 'access_relations'
@@ -765,7 +758,6 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
           actionContext={actionContext}
           nodeActions={nodeActions}
           extraSelectionActions={selectionActions}
-          onFocusBlastRadius={blastRadius === undefined ? undefined : failFocus}
           focusHops={{ ...focusHops, centres: keepsViewInAddress ? focusHops?.centres : undefined, onFocusChange: followFocus }}
           focusOn={focusOn}
           keepsStateAs={keepsStateAs}

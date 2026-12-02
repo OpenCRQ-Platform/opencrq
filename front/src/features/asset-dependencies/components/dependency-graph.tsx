@@ -6,8 +6,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetRelationKind, SupportToPrimaryLinkRole } from '@app/module/client';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
 import type { GlyphPrimitive, LabelDetail } from '../../../components/shared/column-graph-paint';
-import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphReading, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
-import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
+import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLayout, ColumnGraphLinkDrawing, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphReading, ColumnGraphSelectionContext, ColumnGraphView, LinkDirection, PlacedNode } from '../../../components/shared/column-graph';
 import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { GraphNodeLook } from '../../../components/shared/graph-node-card';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
@@ -176,8 +175,7 @@ interface DependencyGraphProps {
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots,
   /** What the selected nodes can be given to, after what the graph offers itself. */
-  extraSelectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>, hops: FocusHops) => void,
+  extraSelectionActions?: (nodeIds: ReadonlyArray<string>, context: ColumnGraphSelectionContext) => ReadonlyArray<ColumnGraphNodeAction>,
   focusHops?: ColumnGraphFocusHopsProps,
   focusOn?: ReadonlyArray<string>,
   keepsStateAs?: string,
@@ -396,7 +394,6 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   actionContext,
   nodeActions,
   extraSelectionActions,
-  onFocusBlastRadius,
   focusHops,
   focusOn,
   keepsStateAs,
@@ -1014,7 +1011,6 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       accessibleLabel={grammar === 'access_relations' ? t`Access relation graph` : t`Dependency graph`}
       imageCaption={imageCaption}
       toolbar={toolbar}
-      onFocusBlastRadius={onFocusBlastRadius}
       focusHops={focusHops}
       focusOn={focusOn}
       keepsStateAs={keepsStateAs}

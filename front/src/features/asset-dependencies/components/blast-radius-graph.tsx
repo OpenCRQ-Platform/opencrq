@@ -9,7 +9,7 @@ import type { GraphEntityNode } from '../../../components/shared/graph-entity-ty
 import type { GraphReading } from '../../../components/shared/graph-reading';
 import { useRef } from 'react';
 import type { Box, Curve } from '../../../components/shared/column-graph-geometry';
-import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
+import type { ColumnGraphArrangement, ColumnGraphLinkLabel, ColumnGraphLinkTarget, ColumnGraphNodeAction, ColumnGraphSelectionContext, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { GraphImageCaption } from '../../../components/shared/graph-image-export';
 import type { RadialLayout, SourceBox } from '../../../components/shared/radial-layout-utils';
@@ -185,10 +185,9 @@ interface BlastRadiusGraphProps {
   /** What a node's context menu offers past copying its name and pinning it. */
   nodeActions?: (node: BlastRadiusNode) => Array<ColumnGraphNodeAction>,
   /** What the selected nodes, in the order they were picked, can be given to: offered in the selection bar and the menus. */
-  selectionActions?: (nodeIds: ReadonlyArray<string>) => ReadonlyArray<ColumnGraphNodeAction>,
+  selectionActions?: (nodeIds: ReadonlyArray<string>, context: ColumnGraphSelectionContext) => ReadonlyArray<ColumnGraphNodeAction>,
   imageCaption?: () => GraphImageCaption,
   toolbar?: ColumnGraphToolbarSlots,
-  onFocusBlastRadius?: (nodeIds: ReadonlyArray<string>) => void,
   status?: ColumnGraphStatus,
   reading?: GraphReading,
   actionContext?: GraphActionContext,
@@ -240,7 +239,6 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
   selectionActions,
   imageCaption,
   toolbar,
-  onFocusBlastRadius,
   status,
   reading: givenReading,
   actionContext,
@@ -863,7 +861,6 @@ export const BlastRadiusGraph: FunctionComponent<BlastRadiusGraphProps> = ({
       imageCaption={imageCaption}
       toolbar={toolbar}
       status={status}
-      onFocusBlastRadius={onFocusBlastRadius}
       accessibleItems={(
         <>
           {hits.map((hit) => (
