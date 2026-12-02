@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": [".github/docs-drift/scripts/dry-run.js", ".agents/hooks/*.mjs", "scripts/devenv-fake-docker.mjs", "scripts/ci/sbom-modules.mjs"],
+      "entry": [".github/docs-drift/scripts/dry-run.js", ".agents/hooks/*.mjs", "scripts/devenv-fake-docker.mjs", "scripts/ci/sbom-modules.mjs", "scripts/ci/report-peak-memory.mjs"],
       "ignoreDependencies": ["esbuild", "vite"]
     },
     "eslint-rules": {
