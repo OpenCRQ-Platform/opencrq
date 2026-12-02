@@ -1,4 +1,4 @@
-import { Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input } from '@filigran/design-system';
+import { Avatar, Button, Chip, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Input } from '@filigran/design-system';
 import { ExternalLink, Pencil, RotateCcw } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
@@ -8,7 +8,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { SupportedLocale } from '../../../../lib';
-import { Avatar } from '../../../../components/legacy-ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { CardField, DetailPageLayout, InfoField, LocaleSettingSelect, SectionCard } from '../../../../components/shared';
 import { EmptyValue } from '../../../../components/ui/empty-value';
@@ -172,9 +171,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
       >
         {/* Avatar + subtitle */}
         <div className="flex items-center gap-4 -mt-2">
-          <div className="size-16 shrink-0">
-            <Avatar src={undefined} />
-          </div>
+          <Avatar name={displayName} size="lg" aria-hidden />
           <div className="flex flex-col">
             {effectiveTitle && <span className="txt-sub-content text-muted-foreground">{effectiveTitle}</span>}
             <span className="txt-sub-content text-muted-foreground">{data.email}</span>

@@ -1,4 +1,4 @@
-import { Chip, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -6,7 +6,6 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { Activity, FileCheck, ScrollText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';
 import { CardField, DescriptionField, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn } from '../../../utils';
@@ -79,14 +78,14 @@ const DrawerBody: FunctionComponent<{ requirement: RequirementDrawerTarget }> = 
   const { active: activeCount, readyActive: readyCount } = readiness;
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         {requirement.isInScope
           ? <Chip label={t`In scope`} />
           : <Chip label={t`Out of scope`} />}
         <ControlStateBadge isReady={requirement.isReady} />
       </div>
-      {isDetailPending && <CardField title={t`Description`}><Skeleton className="h-5 w-2/3" /></CardField>}
+      {isDetailPending && <CardField title={t`Description`}><SkeletonGroup label={t`Loading`} loading><Skeleton className="h-5 w-2/3" /></SkeletonGroup></CardField>}
       {isDetailError && (
         <CardField title={t`Description`}>
           <p className="txt-sub-content text-muted-foreground"><Trans>Could not load the description.</Trans></p>
@@ -95,7 +94,7 @@ const DrawerBody: FunctionComponent<{ requirement: RequirementDrawerTarget }> = 
       {!isDetailPending && !isDetailError && <DescriptionField title={t`Description`} value={detail?.description ?? null} />}
       <div className="flex flex-col gap-2">
         <span className="txt-sub-content font-medium text-muted-foreground"><Trans>Drata controls</Trans></span>
-        {isControlsPending && <Skeleton className="h-5 w-2/3" />}
+        {isControlsPending && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-5 w-2/3" /></SkeletonGroup>}
         {isControlsError && (
           <p className="txt-sub-content text-muted-foreground"><Trans>Could not load the controls.</Trans></p>
         )}
@@ -140,7 +139,7 @@ export const DrataRequirementDrawer: FunctionComponent<{
     <DisplayDrawer
       open
       onClose={onClose}
-      category={requirement.category ?? undefined}
+      overline={requirement.category ?? undefined}
       title={requirement.code === null ? requirement.name : `${requirement.code} - ${requirement.name}`}
     >
       <DrawerBody requirement={requirement} />

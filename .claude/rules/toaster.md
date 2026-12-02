@@ -52,7 +52,19 @@ toast({ description: t`Group updated successfully.` });
 
 ## Duration
 
-Toast duration is set globally to **2 000 ms** in `trpc-provider.tsx` via `duration: 2000` on each `toast()` call. Do not override unless a specific toast needs to stay longer (e.g. the health-check disconnected toast uses `Infinity`).
+Toast duration is set to **2 000 ms** in `trpc-provider.tsx` via `duration: 2000` on each `toast()` call; a toast that sets none stays five seconds. Do not override unless a specific toast needs to stay longer (e.g. the health-check disconnected toast uses `Infinity`).
+
+## Where the store and the renderer live
+
+`toast(options)` and `useToast()` come from `src/lib/toast.ts` (import them from `lib`): a store that
+keeps one toast at a time, with `update` and `dismiss` on what `toast()` returns. `options` are
+`title`, `description`, `variant` (`default`, `destructive`, `error`, `info`), `duration`
+(`Infinity` keeps a toast until it is dismissed), `action` and `actionAltText` (required with an
+`action`). `Toaster` (`src/components/shared/toaster.tsx`) draws each entry as a design-system
+`Snackbar` at the top right: `destructive` and `error` are the error severity, `info` the info one,
+and no variant a success. A toast with no `title` puts its `description` in the Snackbar's title, the
+message being its primary line. The viewport sits one level above the drawer overlay so a toast
+raised while a drawer is open stays visible and clickable.
 
 ## Implementation details
 

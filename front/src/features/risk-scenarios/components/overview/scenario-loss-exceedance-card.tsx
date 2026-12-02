@@ -1,6 +1,7 @@
+import { t } from '@lingui/core/macro';
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../../components/legacy-ui';
 import { useTRPC } from '../../../../lib';
 import { useRiskTreatmentSeries } from '../../../dashboard/use-risk-treatment-series';
 import { LossExceedanceCard } from '../../../dashboard/widgets/loss-exceedance-card';
@@ -13,7 +14,7 @@ export const ScenarioLossExceedanceCard: FunctionComponent<{ riskScenarioId: str
   const today = new Date().toISOString().slice(0, 10);
 
   if (data === undefined) {
-    return <Skeleton className="h-80 w-full" />;
+    return <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-80 w-full" /></SkeletonGroup>;
   }
   if (card === undefined || !card.simulated) {
     return null;

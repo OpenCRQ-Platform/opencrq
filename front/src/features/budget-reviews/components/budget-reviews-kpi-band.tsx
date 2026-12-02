@@ -1,9 +1,8 @@
-import { TooltipProvider } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, TooltipProvider } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ReviewKpiRow, ToleranceScopeCount } from '../budget-review-kpi-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDollar } from '../../../utils/format-currency';
@@ -25,7 +24,7 @@ const BandGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-4">{children}</div>
 );
 
-const CardSkeleton: FunctionComponent = () => <Skeleton className="h-[138px] w-full rounded-sm" />;
+const CardSkeleton: FunctionComponent = () => <Skeleton className="h-[138px] w-full" />;
 
 const toleranceTooltip = (): ReactNode => (
   <Trans>
@@ -42,7 +41,7 @@ interface OutsideToleranceCardProps {
 
 const OutsideToleranceCard: FunctionComponent<OutsideToleranceCardProps> = ({ toleranceCounts, tenantWide }) => {
   if (toleranceCounts === undefined) {
-    return <CardSkeleton />;
+    return <SkeletonGroup loading label={t`Loading`}><CardSkeleton /></SkeletonGroup>;
   }
   const count = toleranceCounts === null ? null : toleranceCount(toleranceCounts);
   const assessed = count?.assessed ?? 0;
@@ -201,9 +200,11 @@ interface BudgetReviewsKpiBandProps {
 export const BudgetReviewsKpiBand: FunctionComponent<BudgetReviewsKpiBandProps> = ({ reviews, toleranceCounts, tenantWide }) => {
   if (reviews === undefined) {
     return (
-      <BandGrid>
-        {Array.from({ length: KPI_COUNT }).map((_, index) => <CardSkeleton key={index} />)}
-      </BandGrid>
+      <SkeletonGroup loading label={t`Loading`}>
+        <BandGrid>
+          {Array.from({ length: KPI_COUNT }).map((_, index) => <CardSkeleton key={index} />)}
+        </BandGrid>
+      </SkeletonGroup>
     );
   }
 

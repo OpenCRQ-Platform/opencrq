@@ -1,8 +1,7 @@
 import { msg } from '@lingui/core/macro';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { useToast } from '../legacy-ui';
-import { i18n, trpcClient } from '../../lib';
+import { i18n, trpcClient, useToast } from '../../lib';
 
 const observer = new QueryObserver(new QueryClient(), {
   queryKey: [['health']],

@@ -225,7 +225,7 @@ export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerP
     <DisplayDrawer
       open
       onClose={onClose}
-      category={<ControlIdPill externalId={control.externalId} />}
+      badge={<ControlIdPill externalId={control.externalId} />}
       // The first focusable element is the info icon of the OpenAEV results, whose tooltip would open on every opening.
       onOpenAutoFocus={(event) => {
         event.preventDefault();
@@ -233,17 +233,16 @@ export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerP
           event.currentTarget.focus();
         }
       }}
-      title={(
+      title={control.name}
+    >
+      <div className="flex flex-col gap-6">
         <Link
           to="/$tenantId/{-$organizationId}/controls/$controlId/overview"
           params={{ tenantId, controlId: control.capabilityId }}
-          className="text-primary underline-offset-4 hover:underline"
+          className="w-fit text-primary underline-offset-4 hover:underline"
         >
-          {control.name}
+          <Trans>Open the control</Trans>
         </Link>
-      )}
-    >
-      <div className="flex flex-col gap-6 overflow-y-auto">
         <PostureTiles control={control} scopeSelected={scopeSelected} />
         {control.testable ? (
           <OpenAevResults>

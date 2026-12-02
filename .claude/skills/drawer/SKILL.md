@@ -5,27 +5,31 @@ description: Build or change a drawer, the right-side sliding panel used to crea
 
 # Drawer Components
 
-The right-side sliding panel used for creating, editing, and viewing data is called a **Drawer**. It wraps the legacy `Sheet` primitives (`src/components/legacy-ui/`, vendored from `@filigran/ui`) behind generic, opinionated components defined in `src/components/shared/`.
+The right-side sliding panel used for creating, editing, and viewing data is called a **Drawer**. It is the `Drawer` of `@filigran/design-system` (FDS), used through generic, opinionated wrappers defined in `src/components/shared/`. Read the FDS contract (`node_modules/@filigran/design-system/skills/consumer/usage-contracts/Drawer.md`) before changing one.
 
 ## Component Hierarchy
 
 | Component | Purpose | When to use |
 |---|---|---|
 | `FormDrawer` | Drawer with dirty-change protection (unsaved changes dialog) | Create / edit forms |
-| `DisplayDrawer` | Read-only drawer without dirty tracking | Viewing data (e.g. event details) |
+| `DisplayDrawer` | Read-only drawer without dirty tracking, its children in a `DrawerBody` | Viewing data (e.g. event details) |
 | `EditEntityDrawer` | Shortcut: `FormDrawer` + `Suspense` wrapper, always open, takes `entityName` | Route-based edit drawers |
+
+All three take `title: string` (required, one line: it truncates and shows its full text in a tooltip), `overline?: string` (the kind of object, never a prefix of the title), `badge?: ReactNode` (an ID pill, a `Chip`) and `size?: 'sm' | 'md' | 'lg' | 'xl'`. A link or any other element does not belong in the title: put it in the body.
+
+## Sizes
+
+`size` is the only way to set a width (420 / 640 / 960 / 1360 px, capped to the viewport): never a width `className`, a drawer takes none. The default is `md`. Use `lg` for a form with side-by-side fields or a table, `xl` for several tabs or a wide table; do not pick a width to avoid scrolling, the body scrolls.
 
 ## Sub-components (used inside drawers)
 
 | Component | Purpose |
 |---|---|
-| `DrawerForm` | A `DrawerFormColumn`: `children` scroll in a `DrawerFormBody`, the `footer` prop sits below it. Auto-registers dirty tracking via `useFormDrawerDirtyCheck` |
-| `DrawerFormColumn` | The `<form>` of a drawer: a column that fills the sheet, with `noValidate`. `DrawerForm` renders it; a custom form uses it directly |
-| `DrawerFormBody` | The scrolling part of a form, between the header and the footer. `DrawerForm` renders it; a custom form composes it itself |
-| `DrawerFormActions` | Footer with Cancel / Submit buttons (and optional destructive action) |
-| `DrawerFormFooter` | Footer container: on the drawer header's background, edge to edge, below the scrolling body |
-| `DrawerFormHeader` | Header with optional category + title |
-| `DrawerContent` | Styled `SheetContent` wrapper (width, flex layout) |
+| `DrawerForm` | A `DrawerFormBody` for a react-hook-form: `children` then the `footer` prop. Auto-registers dirty tracking via `useFormDrawerDirtyCheck` |
+| `DrawerFormBody` | The `<form>` that IS the scrolling body (`DrawerBody asChild`, with `noValidate`): fields first, the footer as its last child. A custom form uses it directly |
+| `DrawerFormActions` | The `DrawerFooter` with Cancel / Submit buttons (and optional destructive action, optional `summary`) |
+| `DrawerLoading` | A spinner centred in the body and no footer: what a drawer shows while its own data loads |
+| `DrawerContent` | The FDS `DrawerContent` wrapper (medium by default, no description to announce) |
 
 ## Hooks
 
@@ -37,15 +41,19 @@ The right-side sliding panel used for creating, editing, and viewing data is cal
 
 ## Rules
 
-1. **Always use generic wrappers** — never import `Sheet`, `SheetContent`, `SheetTrigger`, `SheetHeader`, or `SheetTitle` from `components/legacy-ui` in feature code. An ESLint `no-restricted-imports` rule enforces this.
+1. **Always use generic wrappers** — never import the FDS `Drawer`, `DrawerContent`, `DrawerHeader` or `DrawerTrigger` in feature code. An ESLint `no-restricted-imports` rule enforces this.
 
-2. **Only `src/components/shared/` may use raw Sheet primitives** — the ESLint rule whitelists only the wrapper files.
+2. **Only `src/components/shared/` may use the raw Drawer** — the ESLint rule whitelists only the wrapper files and `features/members/components/add-members-drawer.tsx`, a drawer with a second level of its own.
 
-3. **When creating a new drawer variant**, add it in `src/components/shared/` and re-export from `index.ts`. Never inline raw Sheet usage in feature components.
+3. **When creating a new drawer variant**, add it in `src/components/shared/` and re-export from `index.ts`. Never inline the raw Drawer in feature components.
 
 4. **Challenge the need** — before creating a custom drawer, verify that `FormDrawer`, `DisplayDrawer`, or `EditEntityDrawer` can't serve the need. Most CRUD panels fit one of these three.
 
-5. **A form drawer is a column, not a page that scrolls.** The form is a `DrawerFormColumn`, its body scrolls (`DrawerFormBody`) and its footer is a sibling below it, so the buttons stay in view and the scrollbar stops above them. The footer takes the header's background and reaches both edges of the drawer, so `DrawerFormFooter` bleeds over the sheet's side padding. `DrawerForm` does this; a custom form uses `DrawerFormColumn` and composes the body and the footer itself. A form with tabs makes `Tabs` the `min-h-0 flex-1` column and puts only the `TabsContent`s in the body, so the tab list stays in view; the panels share that one scroller, so a tab change scrolls it back to the top (a ref on the body, `scrollTo` when the tab differs). `h-full` resolves only through plain blocks up to the sheet: a wrapper element between `FormDrawer` and the form must itself be `flex h-full flex-col` and give the form `h-auto flex-1`, or the form falls back to growing with its content inside the sheet's own scroller.
+5. **The footer belongs to the body.** A form drawer is `DrawerFormBody`: the form is the body, so the footer is its last child, scrolls with the fields and sits at the bottom of a short form. `DrawerForm` does this; a custom form uses `DrawerFormBody` and puts `DrawerFormActions` last. A form with tabs is a `DrawerTabs`: the `TabsList` goes in a `DrawerSubHeader`, the `TabsContent`s and the footer in the `DrawerFormBody`; the panels share that one scroller, so a tab change scrolls it back to the top (a ref on the form, `scrollTo` when the tab differs).
+
+6. **Loading is a spinner, not a second drawer.** While the drawer's own data loads, render `DrawerLoading` and no footer.
+
+7. **A second level is a second drawer inside the first one**, at least as wide, with a back control the FDS draws by itself; anything deeper is a `Dialog`.
 
 ## Form fields
 
@@ -54,7 +62,7 @@ Form fields inside drawers use `@filigran/design-system` components (`Input`, `T
 asterisk, `helperText` and `error`. They bind to react-hook-form through its own
 `Controller`, whose `fieldState` supplies the error message:
 
-- No legacy `@filigran/ui` form wrappers around a design-system field (the vendored library does not carry them): `FormItem`, `FormLabel`,
+- No form wrappers around a design-system field: `FormItem`, `FormLabel`,
   `FormControl` and `FormMessage` are replaced by the field's own props, and `FormControl`
   is a Slot that would re-inject props the field already manages.
 - The legacy `FormField` is replaced by `Controller` from `react-hook-form` with
@@ -115,11 +123,10 @@ asterisk, `helperText` and `error`. They bind to react-hook-form through its own
 - `NullableInput`, `NullableTextarea`, `NullableNumberInput` and `NumberFormInput`
   (`src/components/shared/`) bridge a `null`/`undefined` form value to the DOM and forward
   the field props through, so a nullable field keeps them instead of inlining the bridge.
-- A `<form>` that is not a `DrawerFormColumn` carries its own `noValidate`: `required` sets the native
+- A `<form>` that is not a `DrawerFormBody` carries its own `noValidate`: `required` sets the native
   attribute, and the browser's bubble would otherwise pre-empt zod.
-- `DrawerContent` carries the FDS `layer-2` elevation context class. Design-system fields
-  read their resting fill from the elevation tokens, and without it an `Input` at rest is
-  invisible: layer-0 highlight is the exact colour of the legacy sheet background.
+- The FDS `DrawerContent` carries the `layer-2` elevation context, which is what the fields of a
+  drawer read their resting fill from.
 
 ## Typical usage pattern
 

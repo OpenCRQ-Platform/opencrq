@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { Activity, DollarSign } from 'lucide-react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -5,7 +6,6 @@ import type { FunctionComponent } from 'react';
 import { lazy, Suspense, useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import type { BandMetric, BandWindowId, PlottedBandPoint } from '../exposure-band-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { buildChartTooltip, chartSeriesColors, chartTooltipRow, chartVerdictColor, escapeHtml } from '../../../components/shared/chart-utils';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
@@ -140,7 +140,7 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
       }
     >
       {data.isLoading ? (
-        <Skeleton className="h-[340px] w-full" />
+        <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[340px] w-full" /></SkeletonGroup>
       ) : latest === undefined ? (
         // An empty series has two causes that look identical on screen, and only one of them is
         // good news. Say which it is.
@@ -180,7 +180,7 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
             </div>
           </div>
 
-          <Suspense fallback={<Skeleton className="h-[340px] w-full" />}>
+          <Suspense fallback={<SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[340px] w-full" /></SkeletonGroup>}>
             <LazyExposureBandChart
               series={series}
               yFormatter={formatValue}

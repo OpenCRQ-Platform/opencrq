@@ -108,3 +108,17 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   tones on: a white label's fill `rgba(255, 255, 255, 0.21)` on a white card gives the chip no visible
   edge or shape (advisory A1 of #87). Ask: give the pastel chip a visible edge when its fill cannot
   separate it from the surface it sits on.
+
+## Snackbar (`@filigran/design-system@1.14.0`)
+
+- **A message raised while a modal drawer is open is hidden from assistive technology.** The
+  `SnackbarViewport` is portalled to `document.body` before the drawer is, so the drawer's Radix
+  `hideOthers` marks the viewport's wrapper `aria-hidden="true"` for as long as the drawer is open,
+  and an error toast raised by a failed save is neither announced nor reachable by role. The toast
+  is painted and clickable: OpenCRQ puts the viewport one level above the drawer overlay
+  (`front/src/components/shared/toaster.tsx`), which is not a fix for assistive technology. Ask: keep
+  the viewport out of the set a modal layer hides (a live region that survives `hideOthers`), reported
+  upstream as a bug.
+- **Stacking is the host's to repair.** The viewport and the `Drawer` panel share the
+  `--fds-z-overlay` level and the later portal wins, so a toast raised under an open drawer paints
+  below it. Ask: a level for transient messages above the overlay, reported upstream as a bug.

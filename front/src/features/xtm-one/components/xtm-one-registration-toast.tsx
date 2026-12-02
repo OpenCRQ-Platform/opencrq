@@ -1,3 +1,4 @@
+import { Button } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
@@ -6,9 +7,10 @@ import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef } from 'react';
 import type { XtmOneRegistration, XtmOneRegistrationFailure } from '../hooks/use-xtm-one-settings';
+import type { ToastOptions } from '../../../lib';
+import { useToast } from '../../../lib';
 // Direct module imports: the edition barrel reaches the edition cards, which read the XTM One
 // settings, and the cycle would break at boot.
-import { ToastAction, useToast } from '../../../components/legacy-ui';
 import { useEditionStatus } from '../../edition/hooks/use-edition-status';
 import { useEnterpriseEdition } from '../../edition/hooks/use-enterprise-edition';
 import { xtmOneOutageConsequence, xtmOneOutageEdition } from '../../edition/xtm-one-outage-consequence';
@@ -20,21 +22,27 @@ const CAUSE_MESSAGE: Record<XtmOneRegistrationFailure, MessageDescriptor> = {
   unreadable: msg`This platform's registration with XTM One got an answer that cannot be read.`,
 };
 
-const detailsLink = (navigate: ReturnType<typeof useNavigate>, tenantId: string, organizationId: string | undefined) => (
-  <ToastAction
-    altText={t`Open Parameters`}
-    // A link, not a button: the bordered default reads as a second call to action.
-    className="h-auto gap-1 self-start border-0 px-0 items-center hover:underline"
-    onClick={() => {
-      void navigate({
-        to: '/$tenantId/{-$organizationId}/settings/parameters',
-        params: { tenantId, organizationId },
-      });
-    }}
-  >
-    {t`Go to details`}
-    <ArrowRight className="size-4" aria-hidden />
-  </ToastAction>
+const detailsAction = (navigate: ReturnType<typeof useNavigate>, tenantId: string | undefined, organizationId: string | undefined): Pick<ToastOptions, 'action' | 'actionAltText'> => (
+  tenantId === undefined
+    ? { action: undefined, actionAltText: undefined }
+    : {
+      actionAltText: t`Open Parameters`,
+      action: (
+        <Button
+          priority="secondary"
+          size="sm"
+          endIcon={<ArrowRight className="size-4" aria-hidden />}
+          onClick={() => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/settings/parameters',
+              params: { tenantId, organizationId },
+            });
+          }}
+        >
+          {t`Go to details`}
+        </Button>
+      ),
+    }
 );
 
 /**
@@ -94,14 +102,14 @@ export const XtmOneRegistrationToast: FunctionComponent = () => {
       variant: 'destructive',
       description,
       duration: Infinity,
-      action: linkTenantId !== undefined ? detailsLink(navigate, linkTenantId, organizationId) : undefined,
+      ...detailsAction(navigate, linkTenantId, organizationId),
     });
   }, [description, dataUpdatedAt, linkTenantId, organizationId, toast, navigate]);
 
   // The toast outlives navigation: the link follows the reader onto, and off, the details page.
   useEffect(() => {
     const active = activeToast.current;
-    active?.update({ id: active.id, action: linkTenantId !== undefined ? detailsLink(navigate, linkTenantId, organizationId) : undefined });
+    active?.update(detailsAction(navigate, linkTenantId, organizationId));
   }, [linkTenantId, organizationId, navigate]);
 
   // Drop a lingering toast if the layout itself unmounts.

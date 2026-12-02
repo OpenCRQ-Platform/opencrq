@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
-import { Chip } from '@filigran/design-system';
+import { Avatar, Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useParams } from '@tanstack/react-router';
 import { Trans } from '@lingui/react/macro';
@@ -12,7 +12,6 @@ import { useQuery } from '@tanstack/react-query';
 import { AuditLogTable, DisplayDrawer } from '../../../../components/shared';
 import { useTRPC } from '../../../../lib';
 import { formatDateTime } from '../../../../utils';
-import { UserAvatar } from '../../../../components/ui/user-avatar';
 import { capabilityEventHeadline, capabilityEventSentence } from '../utils/capability-event-sentence';
 import { eventAxisMoves } from '../utils/capability-event-utils';
 import { AxisMovePill } from '../ui/axis-move-pill';
@@ -144,7 +143,7 @@ const EventLevelTag = ({ event }: { event: CapabilityEvent }) => (
 
 const EventAuthor = ({ event }: { event: CapabilityEvent }) => (
   <>
-    {event.userId !== null && <UserAvatar name={event.userName} />}
+    {event.userId !== null && event.userName && <Avatar name={event.userName} showName />}
     {event.connector !== null && <Chip label={event.connector === DERIVATION_WRITER ? t`Derivation` : formatConnectorName(event.connector)} />}
     {/* `user_id` is set null when the user is deleted, and a null connector means a user wrote the line. */}
     {event.userId === null && event.connector === null && <span className="txt-sub-content text-muted-foreground">{t`Deleted user`}</span>}
@@ -224,10 +223,10 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
         <DisplayDrawer
           open
           onClose={() => setSelectedEvent(null)}
-          category={<Trans>Event</Trans>}
+          overline={t`Event`}
           title={capabilityEventSentence(selectedEvent)}
         >
-          <div className="mt-4 space-y-4 px-1">
+          <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2">
                 <EventAuthor event={selectedEvent} />

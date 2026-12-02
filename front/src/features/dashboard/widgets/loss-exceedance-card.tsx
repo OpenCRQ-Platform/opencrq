@@ -1,4 +1,4 @@
-import { Button, Card, CardHeader, CardTitle, Text } from '@filigran/design-system';
+import { Button, Card, CardHeader, CardTitle, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -8,7 +8,6 @@ import type { LossExceedanceThreshold } from '../components/loss-exceedance-char
 import type { ExceedanceHistory, ToleranceSince } from '../exceedance-history-utils';
 import type { RiskTreatmentCardData, RiskTreatmentSeriesData } from './risk-treatment-scenario-card';
 import { buildExceedanceCurve, isOutsideTolerance, readExceedance, resolveAppliedTolerance } from '@app/module/client';
-import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { cn, formatDateWith, formatDollar } from '../../../utils';
 import { CARD_CONTENT_FILLS } from '../../../components/ui/card-content-fills';
@@ -161,7 +160,7 @@ export const LossExceedanceCard: FunctionComponent<LossExceedanceCardProps> = ({
 
   let body: ReactNode;
   if (seriesPending) {
-    body = <Skeleton className="h-64 w-full" />;
+    body = <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>;
   } else if (series === undefined) {
     body = (
       <Text as="p" variant="content-compact" className="text-default-secondary">

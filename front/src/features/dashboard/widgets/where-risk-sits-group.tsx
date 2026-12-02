@@ -1,4 +1,4 @@
-import { Card, CardHeader, CardTitle, Chip, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -10,7 +10,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { TopRisksNode, TopRisksScenarioInput } from '../top-risks-flow-utils';
-import { DataTable, Skeleton } from '../../../components/legacy-ui';
+import { DataTable } from '../../../components/legacy-ui';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
 import { useTRPC } from '../../../lib';
@@ -141,7 +141,7 @@ const TopRisksCard: FunctionComponent<{ organizationId?: string }> = ({ organiza
           {t`Top risks`}
         </CardTitle>
       </CardHeader>
-      {data === undefined && <Skeleton className="h-[468px] w-full" />}
+      {data === undefined && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[468px] w-full" /></SkeletonGroup>}
       {data !== undefined && flow.total <= 0 && (
         <Text as="p" variant="content-base" className="text-default-secondary">
           <Trans>No simulated scenario carries an annual loss exposure yet.</Trans>

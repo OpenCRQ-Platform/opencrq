@@ -1,11 +1,10 @@
 import { ACTIVITY_ACTIVE_WINDOW_DAYS, STRONG_OUTCOME_MATCH_SCORE } from '@app/module/client';
-import { TooltipProvider } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, TooltipProvider } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';
 import { KpiCard } from '../../../components/shared/kpi-card';
 import { useTRPC } from '../../../lib';
 import { formatPanelCount } from '../../findings-home/findings-panel-utils';
@@ -26,9 +25,11 @@ export const ThreatCatalogKpiBand: FunctionComponent = () => {
 
   if (data === undefined) {
     return (
-      <BandGrid>
-        {Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-[138px] w-full rounded-sm" />)}
-      </BandGrid>
+      <SkeletonGroup label={t`Loading`} loading>
+        <BandGrid>
+          {Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-[138px] w-full" />)}
+        </BandGrid>
+      </SkeletonGroup>
     );
   }
 

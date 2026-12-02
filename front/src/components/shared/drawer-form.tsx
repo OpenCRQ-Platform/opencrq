@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerFormBody } from './drawer-form-body';
-import { DrawerFormColumn } from './drawer-form-column';
 import { useFormDrawerDirtyCheck } from './form-drawer';
 
 interface DrawerFormProps<T extends FieldValues> {
@@ -9,7 +8,7 @@ interface DrawerFormProps<T extends FieldValues> {
   onSubmit: (values: T) => void,
   className?: string,
   children: ReactNode,
-  /** Rendered below the scrolling body, so it stays in view whatever the body holds. */
+  /** Rendered after the fields, inside the scrolling body: at the bottom of a short form, below the fields of a long one. */
   footer?: ReactNode,
 }
 
@@ -23,9 +22,9 @@ export const DrawerForm = <T extends FieldValues>({
   useFormDrawerDirtyCheck(form);
 
   return (
-    <DrawerFormColumn onSubmit={form.handleSubmit(onSubmit)} className={className}>
-      <DrawerFormBody>{children}</DrawerFormBody>
+    <DrawerFormBody onSubmit={form.handleSubmit(onSubmit)} className={className}>
+      {children}
       {footer}
-    </DrawerFormColumn>
+    </DrawerFormBody>
   );
 };

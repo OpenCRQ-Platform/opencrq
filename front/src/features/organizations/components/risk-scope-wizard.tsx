@@ -24,10 +24,9 @@ import type { DeclaredEstateDraft } from '../../declared-estate/declared-estate-
 import type { OptionalToleranceValues } from '../../risk-tolerance';
 import type { ScopeCreationShortfall, ScopeLaterItem } from '../risk-scope-wizard-utils';
 import type { ScopeFormValues } from './scope-form-fields';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import { InfoField, InfoTooltip, MISSING_DATA_ACTION_CLASS, MissingDataAccordion, SectionCard, UnsavedChangesDialog } from '../../../components/shared';
 import { WizardStepIndicator } from '../../../components/shared/wizard-step-indicator';
-import { useTRPC } from '../../../lib';
 import { useHoldDoorbells } from '../../../providers/event-stream-provider';
 import { formatNumber } from '../../../utils';
 import { DeclaredEstateQuestionnaire } from '../../declared-estate';

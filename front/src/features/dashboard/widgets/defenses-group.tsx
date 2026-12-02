@@ -1,4 +1,4 @@
-import { Chip, Paper, ProgressBar, Text } from '@filigran/design-system';
+import { Chip, Paper, ProgressBar, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { StrengthRung } from '@app/module/client';
 import { STRENGTH_RUNGS, TECHNIQUE_POSTURE_CHANGE_DAYS } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -11,7 +11,6 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { TestTally } from '../defenses-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn } from '../../../utils';
@@ -119,7 +118,7 @@ const ComplianceCard: FunctionComponent = () => {
         </Link>
       )}
     >
-      {(data === undefined || frameworks === undefined) && <Skeleton className="h-36 w-full" />}
+      {(data === undefined || frameworks === undefined) && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-36 w-full" /></SkeletonGroup>}
       {data !== undefined && frameworks !== undefined && rows.length === 0 && (
         <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>No assessment yet.</Trans></Text>
       )}
@@ -206,7 +205,7 @@ const OpenAevPostureCard: FunctionComponent<{ organizationId?: string }> = ({ or
         />
       )}
     >
-      {data === undefined && <Skeleton className="h-36 w-full" />}
+      {data === undefined && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-36 w-full" /></SkeletonGroup>}
       {data !== undefined && data.testedAssetCount === 0 && (
         <Text as="p" variant="content-compact" className="text-default-secondary">
           <Trans>Not tested: OpenAEV has no result on the assets of this scope.</Trans>
@@ -269,7 +268,7 @@ const ControlsCard: FunctionComponent<{ organizationId?: string }> = ({ organiza
       )}
     >
       {counts === null
-        ? <Skeleton className="h-32 w-full" />
+        ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-32 w-full" /></SkeletonGroup>
         : (
           <div className="flex flex-wrap items-stretch gap-3">
             <CountTile label={t`Controls`} count={counts.capabilityCount} />

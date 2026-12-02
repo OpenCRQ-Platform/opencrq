@@ -1,5 +1,5 @@
 import type { AssetMappingChange, EstateMode } from '@app/module/client';
-import { Chip } from '@filigran/design-system';
+import { Avatar, Chip } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Minus, Pencil, Plus } from 'lucide-react';
@@ -11,7 +11,6 @@ import type { DeclaredEstateMove, DeclaredEstateState } from '../declared-estate
 import type { ScopeEventSource, ScopeEventType } from './scope-events-utils';
 import { AuditLogTable, DisplayDrawer } from '../../components/shared';
 import { AssetName } from '../../components/shared/asset-name';
-import { UserAvatar } from '../../components/ui/user-avatar';
 import { useTRPC } from '../../lib';
 import { formatDateTime } from '../../utils/date-utils';
 import { declaredEstateAnswerLabel, declaredEstateExposureLabel, declaredEstateKindLabel } from '../declared-estate/declared-estate-labels';
@@ -130,7 +129,7 @@ const EventIcon: FunctionComponent<{ type: ScopeEventType }> = ({ type }) => {
 
 const EventAuthor: FunctionComponent<{ userName: string | null }> = ({ userName }) => (userName === null
   ? <span className="txt-sub-content text-muted-foreground">{t`Unknown user`}</span>
-  : <UserAvatar name={userName} />);
+  : <Avatar name={userName} showName />);
 
 const SourceChip: FunctionComponent<{ source: ScopeEventSource }> = ({ source }) => <Chip severity="info" label={scopeEventSourceLabel(source)} />;
 
@@ -189,7 +188,7 @@ const MappingDetail: FunctionComponent<{ eventId: string, mapping: { addedCount:
 };
 
 const EventDetail: FunctionComponent<{ event: ScopeEventRow }> = ({ event }) => (
-  <div className="mt-4 space-y-4 px-1">
+  <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
       <span className="flex items-center gap-2">
         <EventAuthor userName={event.userName} />
@@ -263,7 +262,7 @@ export const ScopeEvents: FunctionComponent<{ organizationId: string }> = ({ org
         <DisplayDrawer
           open
           onClose={() => setSelected(null)}
-          category={<Trans>Event</Trans>}
+          overline={t`Event`}
           title={selected.title}
         >
           <EventDetail event={selected} />

@@ -8,7 +8,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import type { AxisLevels, AxisPick } from '../defenses-utils';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../../components/legacy-ui';
-import { ControlIdPill, DisplayDrawer, InfoTooltip } from '../../../components/shared';
+import { ControlIdPill, DisplayDrawer, DrawerBodyLoading, InfoTooltip } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { controlDomainLabel } from '../../controls/capability/ui/control-domain-label';
 import { coverageLabel } from '../../controls/capability/ui/coverage-label';
@@ -131,13 +131,13 @@ const CapabilityRow: FunctionComponent<{ capability: Capabilities[number] }> = (
 const SelfAssessmentBody: FunctionComponent = () => {
   const capabilities = useControlCapabilities();
   if (capabilities === undefined) {
-    return null;
+    return <DrawerBodyLoading />;
   }
   const groups = groupCapabilitiesByDomain(capabilities);
   const [firstGroup] = groups;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div>
       <Accordion type="multiple" defaultValue={firstGroup === undefined ? [] : [firstGroup.domain]}>
         {groups.map(({ domain, capabilities: inDomain }) => (
           <AccordionItem key={domain} value={domain}>
@@ -171,8 +171,7 @@ export const SelfAssessmentDrawer: FunctionComponent<SelfAssessmentDrawerProps> 
   <DisplayDrawer
     open={open}
     onClose={onClose}
-    // The design system's lg drawer width, capped to the viewport as its Drawer is; through the minimum width, since fds.css ships the legacy drawer's w-[30vw] unlayered.
-    className="min-w-[min(var(--fds-width-overlay-lg),calc(100vw-var(--fds-spacing)*8))]"
+    size="lg"
     title={t`Assess yourself`}
   >
     <SelfAssessmentBody />

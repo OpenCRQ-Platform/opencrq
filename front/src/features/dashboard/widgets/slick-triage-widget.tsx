@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { SeverityBucketKey } from '../findings-dashboard-utils';
 import type { RankedRow } from '../components/slick-primitives';
-import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
@@ -117,7 +116,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
       }
     >
       {data === undefined ? (
-        <Skeleton className="h-16 w-full" />
+        <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-16 w-full" /></SkeletonGroup>
       ) : (
         <div className="flex flex-col gap-2">
           <div className="flex items-end justify-between gap-4">

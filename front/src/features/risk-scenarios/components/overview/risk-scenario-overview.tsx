@@ -77,6 +77,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
         <MostActiveThreatsCard riskScenarioId={riskScenario.id} />
         <TechniqueCoverageCard
+          pending={currentRun === undefined}
           techniqueCount={techniqueCount}
           coveredTechniqueCount={coveredTechniqueCount}
           runDate={currentRun ? formatDateTime(currentRun.createdAt) : null}

@@ -1,4 +1,4 @@
-import { Card, CardHeader, CardTitle, Chip, Paper, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Chip, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -10,7 +10,7 @@ import { ShieldAlert } from 'lucide-react';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useId } from 'react';
 import type { ScenarioTrendReading } from '../risk-treatment-utils';
-import { DataTable, Skeleton } from '../../../components/legacy-ui';
+import { DataTable } from '../../../components/legacy-ui';
 import { ControlIdPill, Lifeline, MetricInfo } from '../../../components/shared';
 import { tileTonePaint } from '../../../components/shared/tile-tone';
 import { useSeenOnce } from '../../../hooks';
@@ -59,7 +59,7 @@ const TrendCard: FunctionComponent<TrendCardProps> = ({ label, info, reading, lo
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         {loading
-          ? <Skeleton className="h-8 w-28" />
+          ? <SkeletonGroup label={t`Loading`} loading className="w-28"><Skeleton className="h-8 w-28" /></SkeletonGroup>
           : (
             <>
               <Text as="span" variant="title-xl" className="tabular-nums">
@@ -70,7 +70,7 @@ const TrendCard: FunctionComponent<TrendCardProps> = ({ label, info, reading, lo
           )}
       </div>
       {loading
-        ? <Skeleton className="h-20 w-full" />
+        ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-20 w-full" /></SkeletonGroup>
         : reading.values.length === 0
           ? <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>No reading over the last 12 months.</Trans></Text>
           : (

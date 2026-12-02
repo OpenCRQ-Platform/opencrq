@@ -1,8 +1,8 @@
-import { Paper, Text } from '@filigran/design-system';
+import { t } from '@lingui/core/macro';
+import { Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../components/legacy-ui';
 import { useTRPC } from '../../lib';
 import { RiskTreatmentScenarioCard } from './widgets/risk-treatment-scenario-card';
 
@@ -17,10 +17,10 @@ export const RiskTreatmentDashboard: FunctionComponent<RiskTreatmentDashboardPro
 
   if (data === undefined) {
     return (
-      <div className="flex flex-col gap-6">
+      <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-6">
         <Skeleton className="h-96 w-full" />
         <Skeleton className="h-96 w-full" />
-      </div>
+      </SkeletonGroup>
     );
   }
 

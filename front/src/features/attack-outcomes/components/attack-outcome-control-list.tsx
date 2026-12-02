@@ -1,8 +1,9 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';import { ControlIdPill, MetricInfo, SectionCard } from '../../../components/shared';
+import { ControlIdPill, MetricInfo, SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 
 interface AttackOutcomeControlListProps {
@@ -21,11 +22,11 @@ export const AttackOutcomeControlList: FunctionComponent<AttackOutcomeControlLis
   if (isLoading) {
     return (
       <SectionCard title={t`Controls that reduce this outcome`}>
-        <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-6 w-24 rounded-full" />
-          <Skeleton className="h-6 w-32 rounded-full" />
-          <Skeleton className="h-6 w-20 rounded-full" />
-        </div>
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-wrap gap-2">
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-6 w-20" />
+        </SkeletonGroup>
       </SectionCard>
     );
   }

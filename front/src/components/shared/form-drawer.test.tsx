@@ -13,7 +13,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useForm } from 'react-hook-form';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DrawerForm } from './drawer-form';
-import { FormDrawer, useFormDrawerNavigationGuard } from './form-drawer';
+import { FormDrawer, useFormDrawerDirtyState, useFormDrawerNavigationGuard } from './form-drawer';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -89,5 +89,51 @@ describe('useFormDrawerNavigationGuard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
 
     await waitFor(() => expect(screen.getByTestId('other')).toBeTruthy());
+  });
+});
+
+describe('FormDrawer', () => {
+  const renderPlain = (props: Partial<Parameters<typeof FormDrawer>[0]> = {}) => {
+    const Form = () => {
+      useFormDrawerDirtyState(true);
+      return <p>Fields</p>;
+    };
+    return render(
+      <I18nProvider i18n={i18n}>
+        <FormDrawer open title="Create a plan" onClose={() => {}} {...props}>
+          <Form />
+        </FormDrawer>
+      </I18nProvider>,
+    );
+  };
+
+  it('should name the dialog by its title and show the overline above it', () => {
+    renderPlain({ overline: 'Treatment plan' });
+
+    expect(screen.getByRole('dialog', { name: 'Create a plan' })).toBeTruthy();
+    expect(screen.getByText('Treatment plan')).toBeTruthy();
+  });
+
+  it('should default to the medium width and pass the size it is given to the panel', () => {
+    const { unmount } = renderPlain();
+    expect(screen.getByRole('dialog').className).toContain('w-overlay-md');
+    unmount();
+
+    renderPlain({ size: 'xl' });
+    expect(screen.getByRole('dialog').className).toContain('w-overlay-xl');
+  });
+
+  it('should show the badge beside the title', () => {
+    renderPlain({ badge: <span>ID-7</span> });
+
+    expect(screen.getByText('ID-7')).toBeTruthy();
+  });
+
+  it('should ask before discarding when Escape is pressed on a dirty form', async () => {
+    renderPlain();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(await screen.findByText('Unsaved changes')).toBeTruthy();
   });
 });

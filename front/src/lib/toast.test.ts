@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toast, useToast } from './use-toast';
+import { toast, useToast } from './toast';
 
 const TOAST_REMOVE_DELAY = 1000000;
 
@@ -96,24 +96,11 @@ describe('toast store', () => {
       handle = toast({ description: 'Saving.' });
     });
     act(() => {
-      handle?.update({ id: 'ignored', description: 'Saved.' });
+      handle?.update({ description: 'Saved.' });
     });
 
     expect(result.current.toasts).toHaveLength(1);
     expect(result.current.toasts[0]).toMatchObject({ id: handle?.id, description: 'Saved.', open: true });
-  });
-
-  it('should dismiss through the onOpenChange callback the toast carries', () => {
-    const { result } = renderHook(() => useToast());
-
-    act(() => {
-      toast({ description: 'Saved.' });
-    });
-    act(() => {
-      result.current.toasts[0]?.onOpenChange?.(false);
-    });
-
-    expect(result.current.toasts[0]?.open).toBe(false);
   });
 
   it('should remove a dismissed toast once the removal delay has passed', () => {

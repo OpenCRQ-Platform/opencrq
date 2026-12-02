@@ -1,19 +1,20 @@
+import { DrawerBody } from '@filigran/design-system';
 import type { ComponentPropsWithRef, FunctionComponent } from 'react';
 import { cn } from '../../utils';
 
-type DrawerFormBodyProps = ComponentPropsWithRef<'div'>;
+type DrawerFormBodyProps = ComponentPropsWithRef<'form'>;
 
 /**
- * The part of a drawer form that scrolls, between the header and the footer. Bleeds over the sheet's
- * side padding so its scrollbar sits at the drawer's edge, and over its own vertical padding so a
- * focus ring on the first or last field is not clipped.
+ * The form of a drawer, which is also its scrolling body: the footer is its last child, so it
+ * scrolls with the fields and the submit button stays inside the form. `noValidate` because the
+ * design-system `required` prop sets the native attribute, whose bubble would fire before zod.
  */
 export const DrawerFormBody: FunctionComponent<DrawerFormBodyProps> = ({
   className,
+  ref,
   ...props
 }) => (
-  <div
-    className={cn('-mx-xl -my-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-xl py-1', className)}
-    {...props}
-  />
+  <DrawerBody asChild>
+    <form ref={ref} noValidate className={cn('gap-4', className)} {...props} />
+  </DrawerBody>
 );

@@ -1,4 +1,4 @@
-import { Button, Card, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
+import { Button, Card, CardHeader, CardTitle, Skeleton, SkeletonGroup, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -11,7 +11,7 @@ import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GainReading, TacticGains, TechniqueGain } from '../technique-gains-utils';
-import { DataTable, Skeleton } from '../../../components/legacy-ui';
+import { DataTable } from '../../../components/legacy-ui';
 import { DashboardGroup, KpiCard, MetricInfo } from '../../../components/shared';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
@@ -65,9 +65,9 @@ const ThreatCatalogCard: FunctionComponent = () => {
     >
       {data === undefined
         ? (
-          <div className={VOLUME_GRID}>
-            {Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-[118px] w-full rounded-sm" />)}
-          </div>
+          <SkeletonGroup label={t`Loading`} loading className={VOLUME_GRID}>
+            {Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-[118px] w-full" />)}
+          </SkeletonGroup>
         )
         : (
           <div className={VOLUME_GRID}>
@@ -301,7 +301,7 @@ const TechniqueGainsMatrix: FunctionComponent<{ organizationId?: string }> = ({ 
 
   let body: ReactNode;
   if (data === undefined) {
-    body = <Skeleton className="h-64 w-full" />;
+    body = <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>;
   } else if (!priced) {
     body = (
       <p className="py-10 text-center font-content-compact text-content-compact text-default-secondary">

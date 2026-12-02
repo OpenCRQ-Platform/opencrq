@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -6,7 +7,6 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { RouteTab } from '../../../components/shared';
 import type { TefCatalog } from '../threat-event-frequency-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DetailPageLayout, InfoTooltip, RouteTabs } from '../../../components/shared';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -90,8 +90,8 @@ export const ThreatEventFrequencyPage: FunctionComponent<ThreatEventFrequencyPag
   if (catalog === undefined || (inScope ? scope === undefined || scenarios === undefined || reading === undefined : scopes === undefined)) {
     return (
       <DetailPageLayout title={title}>
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-96 w-full" />
+        <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" />
+          <Skeleton className="h-96 w-full" /></SkeletonGroup>
       </DetailPageLayout>
     );
   }

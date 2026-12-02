@@ -45,6 +45,10 @@ const restrictedSyntaxRules = [
     selector: 'JSXText[value="-"], JSXText[value="—"]',
     message: 'Use `<EmptyValue />` from components/ui/empty-value instead of a raw dash placeholder.',
   },
+  {
+    selector: 'JSXOpeningElement[name.name="SkeletonGroup"]:not(:has(JSXAttribute[name.name="label"]))',
+    message: 'Pass ``label={t`Loading`}`` (or a more precise translated label): the FDS default is an untranslated "Loading…".',
+  },
   ...queryInvalidationSelectors,
   ...localeFormattingSelectors,
 ];
@@ -175,16 +179,15 @@ export default defineConfig([
       'src/components/shared/form-drawer.tsx',
       'src/components/shared/display-drawer.tsx',
       'src/components/shared/drawer-content.tsx',
-      'src/components/shared/drawer-form-header.tsx',
-      'src/components/shared/drawer-form-footer.tsx',
+      'src/features/members/components/add-members-drawer.tsx',
     ],
     rules: {
-      /** Enforce usage of generic drawer wrappers instead of raw Sheet primitives */
+      /** Enforce usage of generic drawer wrappers instead of the raw design-system Drawer */
       'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/legacy-ui'],
-          importNames: ['Sheet', 'SheetContent', 'SheetTrigger', 'SheetHeader', 'SheetTitle'],
-          message: 'Use FormDrawer, DisplayDrawer, or EditEntityDrawer from components/shared instead of raw Sheet primitives. If you need a new drawer variant, create it in components/shared/.',
+        paths: [{
+          name: '@filigran/design-system',
+          importNames: ['Drawer', 'DrawerContent', 'DrawerHeader', 'DrawerTrigger'],
+          message: 'Use FormDrawer, DisplayDrawer, or EditEntityDrawer from components/shared instead of the raw Drawer. If you need a new drawer variant, create it in components/shared/.',
         }],
       }],
     },

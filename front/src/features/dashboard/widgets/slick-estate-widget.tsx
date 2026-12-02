@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { Globe, Layers } from 'lucide-react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -6,7 +7,6 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
-import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo } from '../../../components/shared';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -129,9 +129,9 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
       action={<IconButtonGroup items={axisItems} value={axis} onChange={setAxis} />}
     >
       {data === undefined ? (
-        <div className="flex flex-col gap-3">
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-3">
           {Array.from({ length: SKELETON_ROWS }).map((_, index) => <Skeleton key={index} className="h-9 w-full" />)}
-        </div>
+        </SkeletonGroup>
       ) : rows.length === 0 ? (
         <p className="txt-sub-content text-muted-foreground py-10 text-center">
           <Trans>No supporting asset in scope.</Trans>

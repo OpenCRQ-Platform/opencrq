@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -6,7 +7,6 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared/period-window';
 import type { BandMove, ScoreHistoryLine, ScoreLifelineLine, ScoreMark } from '../score-history-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { changePointsLabel } from '../../../components/shared/change-points-label';
 import { LifelinePlot } from '../../../components/shared/lifeline-plot';
 import { directionBetween, LIFELINE_TONE_CLASS } from '../../../components/shared/lifeline-utils';
@@ -59,13 +59,13 @@ export const scoreMarkMoveAnnouncement = (score: number, previous: number): stri
   `${changePointsLabel(score - previous)} ${previousScoreLabel(previous)}`;
 
 const Loading: FunctionComponent = () => (
-  <div className="flex flex-col gap-4">
+  <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-4">
     <div className="flex items-start justify-between gap-4">
       <Skeleton className="h-9 w-56" />
       <Skeleton className="h-9 w-32" />
     </div>
     <Skeleton className="h-24 w-full" />
-  </div>
+  </SkeletonGroup>
 );
 
 export const ScoreLifelinePanel = <Line extends ScoreLifelineLine>({

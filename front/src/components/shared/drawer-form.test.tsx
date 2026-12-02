@@ -51,4 +51,30 @@ describe('DrawerForm', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0]?.[0]).toEqual({ name: 'Quarterly plan' });
   });
+
+  it('should make the form the scrolling body, with the footer as its last child', () => {
+    render(
+      <I18nProvider i18n={i18n}>
+        <FormDrawer open title="Test drawer" onClose={() => {}}>
+          <Form onSubmit={() => {}} />
+        </FormDrawer>
+      </I18nProvider>,
+    );
+
+    const form = screen.getByRole('button', { name: 'Create' }).closest('form');
+    expect(form?.className).toContain('overflow-y-auto');
+    expect(form?.lastElementChild?.contains(screen.getByRole('button', { name: 'Create' }))).toBe(true);
+  });
+
+  it('should leave validation to the form schema, not to the browser', () => {
+    render(
+      <I18nProvider i18n={i18n}>
+        <FormDrawer open title="Test drawer" onClose={() => {}}>
+          <Form onSubmit={() => {}} />
+        </FormDrawer>
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Create' }).closest('form')?.noValidate).toBe(true);
+  });
 });

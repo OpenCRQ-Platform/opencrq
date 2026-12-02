@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '@lingui/core/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useToast } from '../../components/legacy-ui';
+import { useToast, useTRPC } from '../../lib';
 import { useJobStatus } from '../../hooks';
-import { useTRPC } from '../../lib';
 
 interface CrqSimulationOrchestratorResult {
   isRunning: boolean,

@@ -1,4 +1,4 @@
-import { Button, Chip, Icon, IconButton, Paper, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, IconButton, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -9,7 +9,6 @@ import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GapScale } from '../tolerance-gap-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { DashboardGroup, MetricInfo } from '../../../components/shared';
 import { tileTonePaint } from '../../../components/shared/tile-tone';
 import { useTRPC } from '../../../lib';
@@ -228,7 +227,7 @@ export const ToleranceGapGroup: FunctionComponent<ToleranceGapGroupProps> = ({ o
 
   let content: ReactNode;
   if (data === undefined) {
-    content = <Skeleton className="h-72 w-full" />;
+    content = <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-72 w-full" /></SkeletonGroup>;
   } else {
     content = (
       <>

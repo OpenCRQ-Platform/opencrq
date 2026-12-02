@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { createElement, Fragment } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { XtmOneRegistration } from '../hooks/use-xtm-one-settings';
-import { toast, Toaster } from '../../../components/legacy-ui';
+import { Toaster } from '../../../components/shared/toaster';
+import { toast } from '../../../lib/toast';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { XtmOneRegistrationToast } from './xtm-one-registration-toast';
 

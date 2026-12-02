@@ -103,7 +103,7 @@ export const ScopeRiskToleranceDrawer: FunctionComponent<ScopeRiskToleranceDrawe
   const { data: organization } = useQuery(trpc.organizations.getOrganization.queryOptions({ id: organizationId }, { enabled: open }));
 
   return (
-    <FormDrawer open={open} onClose={onClose} title={t`Edit the risk tolerance`} category={organization?.name}>
+    <FormDrawer open={open} onClose={onClose} title={t`Edit the risk tolerance`} overline={organization?.name}>
       {open && scope !== undefined && <ScopeRiskToleranceForm organizationId={organizationId} scope={scope} />}
     </FormDrawer>
   );

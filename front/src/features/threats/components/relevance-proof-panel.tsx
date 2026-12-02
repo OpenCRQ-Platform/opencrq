@@ -4,7 +4,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { ComponentPropsWithRef, FunctionComponent, ReactElement, ReactNode } from 'react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DisplayDrawer, tileTonePaint, tileToneWash } from '../../../components/shared';
 import { useOpenCtiBaseUrl, usePersistedPageSize } from '../../../hooks';
@@ -206,8 +206,7 @@ const OutcomeAssessmentBlock: FunctionComponent<OutcomeAssessmentBlockProps> = (
 
 const RelevanceProofBody: FunctionComponent<{
   target: RelevanceProofTarget,
-  headingId: string,
-}> = ({ target, headingId }) => {
+}> = ({ target }) => {
   const trpc = useTRPC();
   const openctiUrl = useOpenCtiBaseUrl();
   const [openSections, setOpenSections] = useState<Record<Dimension, boolean>>({
@@ -281,7 +280,7 @@ const RelevanceProofBody: FunctionComponent<{
   const bandPaint = tileTonePaint(band);
 
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto p-6">
+    <div className="flex flex-col gap-6">
       {/* The single announcement point for every claim list below, so several open sections
           never each fire their own page-change announcement. */}
       <p aria-live="polite" role="status" className="sr-only">{claimsAnnouncement}</p>
@@ -300,7 +299,7 @@ const RelevanceProofBody: FunctionComponent<{
           <Icon name="custom/intrusion-set" size={20} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id={headingId} className="font-title-md text-title-md leading-title-md truncate font-medium text-foreground">{threatName}</h2>
+          <h2 className="font-title-md text-title-md leading-title-md truncate font-medium text-foreground">{threatName}</h2>
           <p className="mt-1 flex flex-wrap items-center gap-4">
             <ThreatTypeBadge entityType={proof.origin.entityType} />
             <Link
@@ -480,7 +479,6 @@ export const RelevanceProofPanel: FunctionComponent<RelevanceProofPanelProps> = 
   onClose,
   onCloseAutoFocus,
 }): ReactElement => {
-  const fallbackHeadingId = useId();
   // The drawer stays mounted through its exit animation, so the last target is kept: reading
   // `target` directly would blank the panel on the way out. Adjusting state during render (rather
   // than in a useEffect) avoids a flash of the stale value: https://react.dev/reference/react/useState#storing-information-from-previous-renders
@@ -488,7 +486,6 @@ export const RelevanceProofPanel: FunctionComponent<RelevanceProofPanelProps> = 
   if (target !== null && target !== renderedTarget) {
     setRenderedTarget(target);
   }
-  const headingId = renderedTarget ? `relevance-proof-${renderedTarget.analysisId}` : fallbackHeadingId;
   // The chrome names the scenario the panel was opened from; the body's h2 names the threat, so the
   // two never repeat each other.
   const openedFrom = renderedTarget?.scenarioName ?? null;
@@ -498,15 +495,13 @@ export const RelevanceProofPanel: FunctionComponent<RelevanceProofPanelProps> = 
       open={target !== null}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
-      className="w-[55vw] max-w-[960px] min-w-[720px]"
-      ariaLabelledBy={headingId}
-      title={openedFrom === null ? undefined : <Trans>Score overview for {openedFrom}</Trans>}
+      size="lg"
+      title={openedFrom === null ? t`Score overview` : t`Score overview for ${openedFrom}`}
     >
       {renderedTarget && (
         <RelevanceProofBody
           key={renderedTarget.analysisId}
           target={renderedTarget}
-          headingId={headingId}
         />
       )}
     </DisplayDrawer>

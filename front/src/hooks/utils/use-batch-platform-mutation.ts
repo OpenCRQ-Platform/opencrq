@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
 import type { MessageDescriptor } from '@lingui/core';
-import { useToast } from '../../components/legacy-ui';
+import { useToast } from '../../lib';
 
 /**
  * Runs a drawer's independent sub-mutations and toasts once; the SSE doorbell covers cache

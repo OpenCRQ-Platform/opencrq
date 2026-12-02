@@ -25,6 +25,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
+  Icon,
 } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useLocation } from '@tanstack/react-router';
@@ -32,7 +33,6 @@ import { ExternalLink } from 'lucide-react';
 import type { CSSProperties, FunctionComponent, Ref } from 'react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LogoXtmOneIcon } from '../../../components/legacy-ui';
 import { FDS_HEADER_HEIGHT } from '../../../components/ui/fds-header-height';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTheme } from '../../../providers';
@@ -144,7 +144,7 @@ const AskArianePanel: FunctionComponent<AskArianePanelProps> = ({
         }}
         user={{ firstName }}
         t={(key: string) => key}
-        logoIcon={<LogoXtmOneIcon className="size-[1em]" />}
+        logoIcon={<Icon name="custom/xtmone" size={16} aria-hidden className="size-[1em]" />}
         // http(s)-only guard: a misconfigured XTM One URL (e.g. a
         // `javascript:` scheme) must never reach ChatPanel's link handling.
         agentDashboardUrl={toHttpUrl(xtmOneUrl) ?? undefined}
@@ -186,7 +186,7 @@ const AskArianeButton: FunctionComponent<AskArianeButtonProps> = ({ isEnterprise
           priority="tertiary"
           // As OpenCTI's AskArianeButton: the filigran-icon XTM One logo at 20px, painted plain AI purple. The `ia`
           // variant gradients the label only and the icon keeps `currentColor`, which is white in the dark header.
-          startIcon={<LogoXtmOneIcon width={20} height={20} aria-hidden className="text-filigran-ia-primary" />}
+          startIcon={<Icon name="custom/xtmone" size={20} aria-hidden className="text-filigran-ia-primary" />}
           endIcon={isEnterpriseEdition ? undefined : <span aria-hidden><Chip label={t`EE`} severity="ee" size="sm" /></span>}
           aria-label={label}
           onClick={onClick}

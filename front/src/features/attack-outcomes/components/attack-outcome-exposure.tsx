@@ -1,10 +1,10 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton } from '../../../components/legacy-ui';
 import { MetricInfo, SectionCard } from '../../../components/shared';
 import { categoricalChartColor } from '../../../components/shared/chart-utils';
 import { ChartSwatch } from '../../../components/ui/chart-segment';
@@ -34,11 +34,11 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
   if (isSummaryLoading || isSplitLoading) {
     return (
       <SectionCard title={t`Exposure`}>
-        <div className="flex flex-col gap-2">
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-2">
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-4 w-64" />
           <Skeleton className="h-24 w-full" />
-        </div>
+        </SkeletonGroup>
       </SectionCard>
     );
   }

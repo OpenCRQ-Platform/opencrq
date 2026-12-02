@@ -1,7 +1,6 @@
-import { Chip, Hero, HeroBody, HeroHeader, Paper, Text, Thumbnail } from '@filigran/design-system';
+import { Chip, Hero, HeroBody, HeroHeader, HeroStat, Text, Thumbnail } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
-import { Activity, MapPin, Target } from 'lucide-react';
-import type { FunctionComponent, ReactNode } from 'react';
+import type { FunctionComponent } from 'react';
 import { useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ThreatAnalysisDetailData } from './threat-detail-tabs';
@@ -9,37 +8,16 @@ import { useOpenCtiBaseUrl } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatFractionAsPercent } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
+import { KpiTile } from '../../../components/shared/kpi-tile';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { buildOpenCtiObjectLink } from '../../supporting-assets/connectors-utils';
 import { XtmPivotEmblems } from '../../xtm/xtm-counterparts';
 import { ResourceLevelGauge, resourceLevelLabel } from './resource-level-gauge';
 import { ThreatActionsMenu } from './threat-actions-menu';
-import { countConcerningTargets, pickBestOutcomeMatch, threatActivityStatus, threatActivityStatusLabel } from './threat-hero-utils';
+import { activityStatSeverity, countConcerningTargets, pickBestOutcomeMatch, threatActivityStatus, threatActivityStatusLabel } from './threat-hero-utils';
 import { ThreatQuantifyAction } from './threat-quantify-action';
 import { ThreatTypeChip } from './threat-type-chip';
 import { ThreatTypeIcon } from './threat-type-icon';
-
-interface HeroFigureProps {
-  icon: ReactNode,
-  /** Alert tone for a figure that bears on the tenant, highlight otherwise. */
-  alert: boolean,
-  value: string,
-  label: string,
-  /** For a label of unbounded length: the figure narrows down to 15rem, its label ellipsized, before the row breaks. */
-  shrinkable?: boolean,
-}
-
-const HeroFigure: FunctionComponent<HeroFigureProps> = ({ icon, alert, value, label, shrinkable }) => (
-  <Paper padding={8} className={shrinkable ? 'flex min-w-0 max-w-fit grow basis-60 items-center gap-2 bg-transparent' : 'flex items-center gap-2 bg-transparent'}>
-    <span aria-hidden className={alert ? 'inline-flex shrink-0 text-icon-alert' : 'inline-flex shrink-0 text-icon-highlight'}>{icon}</span>
-    <span className="flex min-w-0 items-center gap-1">
-      <Text as="span" variant="content-base-bold" className="shrink-0 whitespace-nowrap">{value}</Text>
-      {shrinkable
-        ? <Text as="span" variant="content-compact" className="truncate text-default-secondary" title={label}>{label}</Text>
-        : <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>}
-    </span>
-  </Paper>
-);
 
 interface ThreatHeroProps {
   detail: ThreatAnalysisDetailData,
@@ -105,33 +83,28 @@ export const ThreatHero: FunctionComponent<ThreatHeroProps> = ({ detail }) => {
           </div>
         </div>
       </HeroHeader>
-      <HeroBody className="flex-wrap">
-        <HeroFigure
-          icon={<Activity size={24} />}
-          alert={activityStatus === 'active'}
+      <HeroBody className="flex-wrap items-center">
+        <HeroStat
+          icon="activity"
+          severity={activityStatSeverity(activityStatus)}
           value={threatActivityStatusLabel(activityStatus)}
           label={date === null ? t`Observed activity` : t`Last activity observed: ${date}`}
         />
-        <HeroFigure
-          icon={<Target size={24} />}
-          alert={bestMatch !== null}
-          shrinkable
-          value={bestMatch === null ? EMPTY_VALUE : formatFractionAsPercent(bestMatch.score, 0)}
-          label={outcome !== undefined
-            ? t`Best match: ${outcome}`
-            : outcomes === undefined ? t`Attack outcomes` : t`No matching attack outcome`}
-        />
-        <HeroFigure
-          icon={<MapPin size={24} />}
-          alert={concerning > 0}
-          value={String(concerning)}
+        {bestMatch !== null && outcome !== undefined && (
+          <HeroStat icon="custom/target" value={formatFractionAsPercent(bestMatch.score, 0)} label={t`Best match: ${outcome}`} />
+        )}
+        {/* Scores in hand and none matching is an answer; only a pending or failed read leaves the figure out. */}
+        {outcomes !== undefined && bestMatch === null && <HeroStat icon="custom/target" value={t({ message: 'None', context: 'attack outcome' })} label={t`Best match`} />}
+        <HeroStat
+          icon="map-pin"
+          value={concerning}
           label={plural(concerning, { one: 'country or sector concerns you', other: 'countries and sectors concern you' })}
         />
-        <HeroFigure
-          icon={<ResourceLevelGauge value={analysis.resourceLevel} decorative />}
-          alert={false}
+        <KpiTile
+          isLast
+          mark={<ResourceLevelGauge value={analysis.resourceLevel} decorative />}
           value={analysis.resourceLevel === null ? EMPTY_VALUE : resourceLevelLabel(analysis.resourceLevel)}
-          label={t`Resource level`}
+          caption={t`Resource level`}
         />
       </HeroBody>
     </Hero>

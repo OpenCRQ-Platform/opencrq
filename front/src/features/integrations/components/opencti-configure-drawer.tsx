@@ -2,8 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Suspense } from 'react';
-import { Loader } from '../../../components/ui';
-import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
+import { DrawerForm, DrawerFormActions, DrawerLoading, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { OpenctiConfigureFields, OpenctiEnabledSwitch, useOpenctiConfigure } from './opencti-configure-form';
 
 const ConfigureForm: FunctionComponent = () => {
@@ -42,7 +41,7 @@ const ConfigureForm: FunctionComponent = () => {
 
 export const OpenctiConfigureDrawer: FunctionComponent<{ trigger: ReactNode }> = ({ trigger }) => (
   <FormDrawer title={t`Configure integration`} trigger={trigger}>
-    <Suspense fallback={<Loader />}>
+    <Suspense fallback={<DrawerLoading />}>
       <ConfigureForm />
     </Suspense>
   </FormDrawer>

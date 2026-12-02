@@ -1,9 +1,9 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../../components/legacy-ui';
 import { SectionCard } from '../../../../components/shared';
 import { ActivityGradeBadge, HiddenThreatsAlert, ThreatTypeBadge } from '../../../threats';
 import { useTRPC } from '../../../../lib';
@@ -26,12 +26,14 @@ export const MostActiveThreatsCard: FunctionComponent<MostActiveThreatsCardProps
     <SectionCard title={t`Most Active Threats`} className="h-full" cardClassName="flex-1 p-4">
       <HiddenThreatsAlert />
       {isLoading ? (
-        Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-          <div key={i} className="flex items-center justify-between">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-8" />
-          </div>
-        ))
+        <SkeletonGroup loading label={t`Loading`} className="contents">
+          {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-4 w-8" />
+            </div>
+          ))}
+        </SkeletonGroup>
       ) : items.length === 0 ? (
         <p className="txt-sub-content text-muted-foreground">
           <Trans>No relevant threats identified yet.</Trans>

@@ -1,12 +1,11 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Paper, Text } from '@filigran/design-system';
+import { Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { BriefClauses } from '../budget-review-brief-utils';
 import type { BudgetLineNature } from '../budget-review-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { cn, formatDate } from '../../../utils';
@@ -89,7 +88,7 @@ const OutsideToleranceFigure: FunctionComponent<OutsideToleranceFigureProps> = (
   const chip = tolerance === null || tolerance === undefined || closed ? null : <FigureStateChip state={tolerance.state} />;
   const label = <>{tolerance === null || tolerance === undefined ? t`Outside tolerance` : outsideAtReferenceLabel(tolerance.reference)}{chip}</>;
   if (tolerance === undefined) {
-    return <BriefFigure label={label} value={<Skeleton className="h-8 w-24 rounded-sm" />} />;
+    return <BriefFigure label={label} value={<SkeletonGroup label={t`Loading`} loading><Skeleton className="h-8 w-24" /></SkeletonGroup>} />;
   }
   const figure = tolerance === null ? 'not-assessed' : toleranceFigure(tolerance.scenarios);
   if (tolerance === null || figure === 'not-assessed') {
@@ -176,7 +175,7 @@ export const BudgetReviewBriefCard: FunctionComponent<BudgetReviewBriefCardProps
         <BriefFigure
           label={<>{t`Loss avoided per year`}<OverallInfo />{ensemble !== undefined && !closed && <FigureStateChip state={ensemble.state} />}</>}
           value={figures === undefined
-            ? <Skeleton className="h-8 w-24 rounded-sm" />
+            ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-8 w-24" /></SkeletonGroup>
             : <AleReduction value={ensemble?.aleReductionMean ?? null} expired={ensemble?.state === 'expired'} iconSize={FIGURE_ARROW_SIZE} />}
           sub={counts.build > 0 && build !== undefined && build.aleReductionMean !== null
             ? <Trans>of which <AleReduction value={build.aleReductionMean} expired={build.state === 'expired'} iconSize={SUB_ARROW_SIZE} /> by the build work</Trans>

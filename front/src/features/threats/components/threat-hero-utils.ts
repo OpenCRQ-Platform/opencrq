@@ -58,3 +58,6 @@ export const threatActivityStatusLabel = (status: ThreatActivityStatus): string 
       return t`Not dated`;
   }
 };
+
+/** The tint a stat takes from the activity it names: only an active one, since the stat spells the status out. */
+export const activityStatSeverity = (status: ThreatActivityStatus): 'high' | 'neutral' => (status === 'active' ? 'high' : 'neutral');

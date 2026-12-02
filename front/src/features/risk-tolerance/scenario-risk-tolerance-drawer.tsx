@@ -181,7 +181,7 @@ interface ScenarioRiskToleranceDrawerProps extends ScenarioRiskToleranceFormProp
 }
 
 export const ScenarioRiskToleranceDrawer: FunctionComponent<ScenarioRiskToleranceDrawerProps> = ({ open, onClose, scenarioName, ...formProps }) => (
-  <FormDrawer open={open} onClose={onClose} title={t`Risk tolerance`} category={scenarioName}>
+  <FormDrawer open={open} onClose={onClose} title={t`Risk tolerance`} overline={scenarioName}>
     {open && <ScenarioRiskToleranceForm {...formProps} />}
   </FormDrawer>
 );

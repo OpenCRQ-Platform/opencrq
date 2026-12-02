@@ -4,9 +4,8 @@ import { createFileRoute, notFound, Outlet, redirect, useNavigate } from '@tanst
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 import { z } from 'zod';
-import { toast } from '../../../components/legacy-ui';
+import { toast, trpcClient, useTRPC } from '../../../lib';
 import { useRefetchTenantsOnEditionChange } from '../../../features/edition';
-import { trpcClient, useTRPC } from '../../../lib';
 import { TenantProvider } from '../../../providers';
 
 const RouteComponent: FunctionComponent = () => {

@@ -134,9 +134,9 @@ FDS and the vendored legacy components both depend on Radix, and Radix pins its 
 install gives each library its own physical copy of packages the two are meant to share. That is
 fine for rendering and fatal for `@radix-ui/react-dismissable-layer`, whose layer stack and saved
 `document.body` pointer-events are module-level state: two copies keep two independent stacks, each
-believing it owns the body. An FDS menu that opens a legacy Sheet then restores the body on its own
-close, and the Sheet, which captured `none`, writes `none` back when it closes, leaving the whole
-page unclickable.
+believing it owns the body. An FDS drawer that opens a legacy popover or dropdown then restores
+the body on its own close, and the legacy layer, which captured `none`, writes `none` back when it
+closes, leaving the whole page unclickable.
 
 The root `resolutions` entries for `@radix-ui/react-dismissable-layer` and
 `@radix-ui/react-focus-scope` force one copy whatever the two sides pin, since nothing else fails
@@ -153,10 +153,13 @@ dependencies. The part the front used lives in `front/src/components/legacy-ui/`
 published sources. It is the existing legacy library moved in-tree, not a local version of an FDS
 component, and it only shrinks.
 
-- **What it holds**: the components and icons the app imported, behind the folder's `index.ts`
-  (deliberately not re-exported from `components/index.ts`), and the legacy theme `theme.css`
-  (tokens and `txt-*` utilities), imported first by `src/styles.css`. Each file opens with a header
-  naming its upstream path.
+- **What it holds**: the four components FDS does not ship yet, behind the folder's `index.ts`
+  (deliberately not re-exported from `components/index.ts`): `Accordion`, `DataTable`, `Popover` and
+  the plain `Table`, with the pieces they are made of (`button`, `checkbox`, `dropdown-menu`,
+  `skeleton` and the glyphs in `icons.tsx`, which no app code imports). The legacy theme `theme.css`
+  (tokens and `txt-*` utilities) is imported first by `src/styles.css`. Each file opens with a header
+  naming its upstream path. The drawer, the toasts, `Skeleton`, `Separator` and `Avatar` are the FDS
+  ones: the toast store is `src/lib/toast.ts`, its renderer `src/components/shared/toaster.tsx`.
 - **No new consumer**: `legacy-ui-ratchet.test.ts` lists the files importing the folder, and that
   list only shrinks. A component FDS ships is used instead. One FDS lacks is reported upstream through
   its *Component gap* form and listed in `fds-migration/LIBRARY-FEEDBACK.md`.

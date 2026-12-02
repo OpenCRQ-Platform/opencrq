@@ -1,11 +1,10 @@
-import { Checkbox, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Checkbox, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { MessageDescriptor } from '@lingui/core';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
-import { Separator } from '../legacy-ui';
 import { TooltipHintProvider } from './tooltip-hint';
 
 export type CapabilitiesMap = Record<string, {

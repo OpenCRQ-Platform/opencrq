@@ -1,44 +1,47 @@
+import { Drawer, DrawerBody, DrawerHeader, DrawerTrigger } from '@filigran/design-system';
+import type { DrawerSize } from '@filigran/design-system';
+import { t } from '@lingui/core/macro';
 import type { ComponentPropsWithRef, FunctionComponent, ReactNode } from 'react';
-import { Sheet, SheetTrigger } from '../legacy-ui';
-import { DrawerFormHeader } from './drawer-form-header';
 import { DrawerContent } from './drawer-content';
 import { useDrawerOpenState } from './use-drawer-open-state';
 
 interface DisplayDrawerProps {
-  title?: ReactNode,
-  category?: ReactNode,
+  title: string,
+  /** One line above the title: the kind of object the drawer shows. */
+  overline?: string,
+  /** A short status after the title, a `Badge` or a `Chip`. */
+  badge?: ReactNode,
+  size?: DrawerSize,
   children: ReactNode,
   open?: boolean,
   onClose?: () => void,
   trigger?: ReactNode,
-  className?: string,
   onOpenAutoFocus?: ComponentPropsWithRef<typeof DrawerContent>['onOpenAutoFocus'],
   onCloseAutoFocus?: ComponentPropsWithRef<typeof DrawerContent>['onCloseAutoFocus'],
-  /** Points the dialog's accessible name at a heading rendered in `children`, when `title` alone does not carry it. */
-  ariaLabelledBy?: string,
 }
 
+/** Shows an object read-only. A drawer whose content is a form with a footer is a `FormDrawer`. */
 export const DisplayDrawer: FunctionComponent<DisplayDrawerProps> = ({
   open,
   trigger,
   title,
-  category,
+  overline,
+  badge,
+  size,
   children,
   onClose,
-  className,
   onOpenAutoFocus,
   onCloseAutoFocus,
-  ariaLabelledBy,
 }) => {
   const { currentOpen, handleOpenChange } = useDrawerOpenState({ open, onClose });
 
   return (
-    <Sheet open={currentOpen} onOpenChange={handleOpenChange}>
-      {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-      <DrawerContent className={className} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} aria-labelledby={ariaLabelledBy}>
-        {(category || title) && <DrawerFormHeader category={category} title={title} />}
-        {children}
+    <Drawer open={currentOpen} onOpenChange={handleOpenChange}>
+      {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
+      <DrawerContent size={size} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
+        <DrawerHeader overline={overline} title={title} badge={badge} closeLabel={t`Close`} backLabel={t`Back`} />
+        <DrawerBody>{children}</DrawerBody>
       </DrawerContent>
-    </Sheet>
+    </Drawer>
   );
 };

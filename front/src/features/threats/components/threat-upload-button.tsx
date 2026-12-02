@@ -7,9 +7,8 @@ import type { ChangeEvent, FunctionComponent } from 'react';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
-import { useToast } from '../../../components/legacy-ui';
+import { useToast, useTRPC } from '../../../lib';
 import { useJobStatus } from '../../../hooks';
-import { useTRPC } from '../../../lib';
 
 const TERMINAL_STATUSES = ['succeeded', 'partial', 'dlq', 'cancelled'];
 

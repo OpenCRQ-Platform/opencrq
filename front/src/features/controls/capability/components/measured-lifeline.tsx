@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import type { CapabilityFunction } from '@app/module/client';
 import { roundPercentPoints } from '@app/utils/decimals';
 import { plural, t } from '@lingui/core/macro';
@@ -9,7 +10,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { PeriodWindowId } from '../../../../components/shared';
 import type { LifelineGuide } from '../hooks/use-lifeline-guide';
 import type { ProvenPostureMark } from '../utils/proven-posture-lifeline-utils';
-import { Skeleton } from '../../../../components/legacy-ui';
 import {
   DEFAULT_PERIOD_WINDOW,
   directionBetween,
@@ -132,7 +132,7 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
           <Trans>The success rate history could not be loaded.</Trans>
         </p>
       )
-      : <Skeleton className={cn('w-full', PLOT_HEIGHT)} />;
+      : <SkeletonGroup label={t`Loading`} loading><Skeleton className={cn('w-full', PLOT_HEIGHT)} /></SkeletonGroup>;
   } else if (lifeline === null || oldestDate === null || latestDate === null) {
     body = (
       <p className={cn('flex items-center justify-center txt-sub-content text-muted-foreground', PLOT_HEIGHT)}>

@@ -1,4 +1,4 @@
-import { Button, Paper, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
+import { Button, Paper, Skeleton, SkeletonGroup, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
 import type { ChangeCategoryKey, ChangeTab } from '@app/module/client';
 import { CHANGE_TABS } from '@app/module/client';
 import { i18n } from '@lingui/core';
@@ -10,7 +10,6 @@ import { ArrowRight, ChevronLeft, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { ChangePeriod, ChangesRun, CurveRange } from './run-changes-utils';
-import { Skeleton } from '../../../../components/legacy-ui';
 import { DetailPageLayout, directionBetween, TooltipHintProvider } from '../../../../components/shared';
 import { useDelayedFlag, useReaderTimeZone } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
@@ -93,11 +92,11 @@ interface RunChangesPageProps {
 }
 
 const LoadingPage: FunctionComponent = () => (
-  <div className="flex flex-col gap-5">
+  <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-5">
     <Skeleton className="h-80 w-full" />
     <Skeleton className="h-24 w-full" />
     <Skeleton className="h-64 w-full" />
-  </div>
+  </SkeletonGroup>
 );
 
 export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskScenario, firstRunId, secondRunId, tab, onCompare, onTabChange }) => {
@@ -245,7 +244,7 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
           />
           <div aria-busy={isPlaceholderData} inert={showPending} className={cn('mt-5 flex flex-col gap-5 transition-opacity', showPending && 'opacity-40')}>
             {chronology === null || chronologyPair === null
-              ? <Skeleton className="h-64 w-full" />
+              ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>
               : (
                 <>
                   <RunChangesTiles tiles={tiles} selected={activeFilter} onSelect={setFilter} />

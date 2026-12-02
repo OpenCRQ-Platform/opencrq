@@ -1,7 +1,7 @@
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Card, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Skeleton, SkeletonGroup, Tabs, TabsList, TabsTrigger, Text } from '@filigran/design-system';
 import type { SeverityBand } from '@app/module/client';
 import { SEVERITY_BANDS } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -10,7 +10,6 @@ import { lazy, Suspense, useState } from 'react';
 import type { DashboardProps } from './dashboard-registry';
 import type { LifelineRise } from '../../components/shared/lifeline-utils';
 import type { PaceBandFilter, RemediationPacePayload } from './remediation-pace-utils';
-import { Skeleton } from '../../components/legacy-ui';
 import { DashboardGroup, Lifeline } from '../../components/shared';
 import { useTRPC } from '../../lib';
 import { cn, formatFractionAsPercent, formatNumber } from '../../utils';
@@ -85,11 +84,11 @@ export const RemediationPaceDashboard: FunctionComponent<DashboardProps> = ({ or
 
   if (data === undefined) {
     return (
-      <div className="flex flex-col gap-6">
+      <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-6">
         <Skeleton className="h-80 w-full" />
         <Skeleton className="h-96 w-full" />
         <Skeleton className="h-96 w-full" />
-      </div>
+      </SkeletonGroup>
     );
   }
 
@@ -290,7 +289,7 @@ const MonthlyFlowGroup: FunctionComponent<{ pace: RemediationPacePayload }> = ({
       )}
     >
       <Card elevation={2}>
-        <Suspense fallback={<Skeleton className="h-[260px] w-full" />}>
+        <Suspense fallback={<SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[260px] w-full" /></SkeletonGroup>}>
           <LazyMonthlyFlowChart months={figures.months} capacity={figures.capacityPerMonth} />
         </Suspense>
       </Card>

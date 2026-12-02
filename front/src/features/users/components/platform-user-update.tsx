@@ -6,8 +6,7 @@ import { Suspense } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { MultiSelectField } from '../../../components/shared';
-import { Loader } from '../../../components/ui';
+import { DrawerLoading, MultiSelectField } from '../../../components/shared';
 import { FormDrawer, useFormDrawerContext } from '../../../components/shared/form-drawer';
 import { DrawerForm } from '../../../components/shared/drawer-form';
 import { DrawerFormActions } from '../../../components/shared/drawer-form-actions';
@@ -111,7 +110,7 @@ export const EditUser: FunctionComponent<EditUserProps> = ({
       title={t`Update user - ${userEmail}`}
       trigger={trigger}
     >
-      <Suspense fallback={<Loader />}>
+      <Suspense fallback={<DrawerLoading />}>
         <EditUserForm
           userId={userId}
           canManageUsers={canManageUsers ?? false}

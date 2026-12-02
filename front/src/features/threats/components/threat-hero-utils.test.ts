@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { countConcerningTargets, matchedTechniques, pickBestOutcomeMatch, threatActivityStatus, threatActivityStatusLabel } from './threat-hero-utils';
+import { activityStatSeverity, countConcerningTargets, matchedTechniques, pickBestOutcomeMatch, threatActivityStatus, threatActivityStatusLabel } from './threat-hero-utils';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -72,5 +72,16 @@ describe('threatActivityStatus', () => {
 
   it('words each status', () => {
     expect((['active', 'dormant', 'not-dated'] as const).map(threatActivityStatusLabel)).toEqual(['Active', 'Dormant', 'Not dated']);
+  });
+});
+
+describe('activityStatSeverity', () => {
+  it('should tint the figure only for an activity the figure states in words as active', () => {
+    expect(activityStatSeverity('active')).toBe('high');
+  });
+
+  it('should leave a dormant or undated activity untinted', () => {
+    expect(activityStatSeverity('dormant')).toBe('neutral');
+    expect(activityStatSeverity('not-dated')).toBe('neutral');
   });
 });

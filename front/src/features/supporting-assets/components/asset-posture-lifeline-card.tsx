@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,7 +8,6 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared';
 import type { PostureHistoryLine, PostureMark } from '../posture-lifeline-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import {
   changePointsLabel,
   DEFAULT_PERIOD_WINDOW,
@@ -39,14 +39,16 @@ const previousScoreLabel = (previous: number): string => t`from ${previous}`;
 
 const LoadingCard: FunctionComponent = () => (
   <SectionCard title={t`OpenCRQ Posture`} contentClassName="gap-4">
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-28" />
-        <Skeleton className="h-4 w-56" />
+    <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-9 w-28" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <Skeleton className="h-9 w-32" />
       </div>
-      <Skeleton className="h-9 w-32" />
-    </div>
-    <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </SkeletonGroup>
   </SectionCard>
 );
 

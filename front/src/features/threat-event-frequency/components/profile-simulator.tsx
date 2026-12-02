@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -7,7 +7,6 @@ import { compareText } from '@app/utils/text-fold';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ScopeIdentity, SizeChoice, TefCatalog } from '../threat-event-frequency-utils';
-import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard, SingleSelectField } from '../../../components/shared';
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useUrlListFilters } from '../../../hooks';
@@ -131,7 +130,7 @@ export const ProfileSimulator: FunctionComponent<ProfileSimulatorProps> = ({ cat
       </SectionCard>
       {isError && <p className="txt-sub-content text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></p>}
       {!isError && (reading === undefined
-        ? <Skeleton className="h-64 w-full" />
+        ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>
         : <ProfileFrequency reading={reading} labels={profileLabels(catalog, profile, filters.size !== undefined)} hasEmployeeCount={size !== 'unknown'} />)}
     </>
   );

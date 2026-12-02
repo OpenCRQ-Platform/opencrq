@@ -1,8 +1,8 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { Skeleton } from '../../../components/legacy-ui';
 import { SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { HiddenThreatsAlert } from '../../threats';
@@ -27,12 +27,12 @@ export const AttackOutcomeThreatInTheWild: FunctionComponent<AttackOutcomeThreat
   if (isLoading) {
     return (
       <SectionCard title={t`Threat in the wild`}>
-        <div className="flex flex-col gap-2">
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-2">
           <Skeleton className="h-4 w-64" />
           <Skeleton className="h-3 w-full" />
           <Skeleton className="h-4 w-64" />
           <Skeleton className="h-3 w-full" />
-        </div>
+        </SkeletonGroup>
       </SectionCard>
     );
   }

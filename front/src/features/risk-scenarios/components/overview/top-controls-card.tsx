@@ -1,7 +1,7 @@
+import { Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { TopControlToImprove } from '../../use-scenario-control-rows';
-import { Skeleton } from '../../../../components/legacy-ui';
 import { ControlIdPill, SectionCard } from '../../../../components/shared';
 import { formatDollar } from '../../../../utils';
 import { ControlEvolutionBadges } from '../control-evolution-badges';
@@ -47,12 +47,16 @@ const ControlRow: FunctionComponent<{ control: TopControlToImprove }> = ({ contr
 
 const TopControlsBody: FunctionComponent<Omit<TopControlsCardProps, 'isMixturePending'>> = ({ topControlsToImprove, isLoading, hasWhatIfData }) => {
   if (isLoading) {
-    return Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-      <div key={i} className="flex items-center justify-between">
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-4 w-12" />
-      </div>
-    ));
+    return (
+      <SkeletonGroup loading label={t`Loading`} className="contents">
+        {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
+          <div key={i} className="flex items-center justify-between">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-12" />
+          </div>
+        ))}
+      </SkeletonGroup>
+    );
   }
   return (hasWhatIfData ? topControlsToImprove : PLACEHOLDER_ROWS).map((control) => (
     <ControlRow key={`${control.controlId}-${control.dimension}`} control={control} />

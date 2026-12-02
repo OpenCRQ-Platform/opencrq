@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Avatar, Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -19,7 +19,6 @@ import { getFindingFirstSeen, getFindingStateSince } from '../../supporting-asse
 import { AssetName } from '../../../components/shared/asset-name';
 import { DisplayDrawer } from '../../../components/shared/display-drawer';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { UserAvatar } from '../../../components/ui/user-avatar';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, getExpectationTypeLabel } from '../../../utils';
 import { FindingStateActions } from './finding-state-actions';
@@ -282,12 +281,12 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
         <DisplayDrawer
           open
           onClose={() => setSelectedHistoryEntry(null)}
-          category={<Trans>Event</Trans>}
-          title={selectedDescription?.title}
+          overline={t`Event`}
+          title={selectedDescription?.title ?? t`Event`}
         >
-          <div className="mt-4 space-y-4 px-1">
+          <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <UserAvatar name={selectedDescription?.actor} />
+              {selectedDescription?.actor ? <Avatar name={selectedDescription.actor} showName /> : null}
               <div className="flex flex-col">
                 <p className="txt-sub-content text-muted-foreground">
                   {formatDateTime(selectedHistoryEntry.stateChangedAt)}
