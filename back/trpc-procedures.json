@@ -7772,6 +7772,11 @@
       }
     },
     {
+      "path": "platformCapabilities.nobodyHasAccessYet",
+      "type": "query",
+      "input": null
+    },
+    {
       "path": "platformGroups.addRoleToPlatformGroup",
       "type": "mutation",
       "input": {

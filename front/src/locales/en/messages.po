@@ -79,6 +79,9 @@ msgstr "\"uses\" from an individual threat actor to an attack pattern"
 msgid "\"uses\" from an intrusion set to an attack pattern"
 msgstr "\"uses\" from an intrusion set to an attack pattern"
 
+msgid "(opens in a new tab)"
+msgstr "(opens in a new tab)"
+
 msgid "(this concerns you)"
 msgstr "(this concerns you)"
 
@@ -698,6 +701,9 @@ msgstr "{elapsed}s"
 #. js-lingui-explicit-id
 msgid "{email} was not added"
 msgstr "{email} was not added"
+
+msgid "{email}, through XTM One"
+msgstr "{email}, through XTM One"
 
 msgid "{employeeCount, plural, one {# employee} other {# employees}}"
 msgstr "{employeeCount, plural, one {# employee} other {# employees}}"
@@ -1884,6 +1890,9 @@ msgstr "A modelling gap, not yours: it says nothing about your posture. These at
 msgid "A name is required"
 msgstr "A name is required"
 
+msgid "A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else."
+msgstr "A new OpenCRQ opens to one account: XTM One's platform administrator, the account XTM One was installed with. That account adds everyone else."
+
 msgid "A new service account is created with the integration, in the Connectors group."
 msgstr "A new service account is created with the integration, in the Connectors group."
 
@@ -2224,6 +2233,9 @@ msgstr "Add your comments here..."
 
 msgid "Add your own"
 msgstr "Add your own"
+
+msgid "Add yourself and your team to the <0>Admin</0> group, or to a group with fewer rights."
+msgstr "Add yourself and your team to the <0>Admin</0> group, or to a group with fewer rights."
 
 msgid "Added"
 msgstr "Added"
@@ -8657,6 +8669,9 @@ msgstr "No XTM One account yet: XTM One will invite them"
 msgid "No year found"
 msgstr "No year found"
 
+msgid "Nobody has access to OpenCRQ yet"
+msgstr "Nobody has access to OpenCRQ yet"
+
 msgid "Non-human identity"
 msgstr "Non-human identity"
 
@@ -9105,6 +9120,9 @@ msgstr "Open {label} findings at the end of each month"
 
 msgid "Open {primaryAssetName}"
 msgstr "Open {primaryAssetName}"
+
+msgid "Open <0>Settings > Security > Users</0> and click <1>Add members</1>."
+msgstr "Open <0>Settings > Security > Users</0> and click <1>Add members</1>."
 
 msgid "Open assets"
 msgstr "Open assets"
@@ -10227,6 +10245,9 @@ msgstr "Read the entry in the CISA KEV catalog"
 
 msgid "Read the errors, then retry."
 msgstr "Read the errors, then retry."
+
+msgid "Read the setup guide"
+msgstr "Read the setup guide"
 
 msgid "Read the techniques by"
 msgstr "Read the techniques by"
@@ -11724,6 +11745,9 @@ msgstr "Shown to every user who has not chosen their own language. Automatic fol
 msgid "SIEM"
 msgstr "SIEM"
 
+msgid "Sign in with <0>XTM One's platform administrator</0> account."
+msgstr "Sign in with <0>XTM One's platform administrator</0> account."
+
 msgid "Sign in with XTM One"
 msgstr "Sign in with XTM One"
 
@@ -11735,6 +11759,9 @@ msgstr "Signals"
 
 msgid "Signature"
 msgstr "Signature"
+
+msgid "Signed in as {shownName}"
+msgstr "Signed in as {shownName}"
 
 msgid "Simulate"
 msgstr "Simulate"
@@ -13854,6 +13881,9 @@ msgstr "Threshold amount"
 
 msgid "Threshold applied"
 msgstr "Threshold applied"
+
+msgid "Through XTM One"
+msgstr "Through XTM One"
 
 msgid "Tier {tierNumber}"
 msgstr "Tier {tierNumber}"

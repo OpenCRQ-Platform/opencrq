@@ -178,8 +178,14 @@ account token the platform seed fixes.
 ## Where people land
 
 `_auth/index.tsx`: the first tenant, else Platform › Tenants with platform access (the super
-administrator included, on a platform whose tenants were all deleted since its last boot), else the
-page "You don't have access to OpenCRQ yet", which keeps the session.
+administrator included, on a platform whose tenants were all deleted since its last boot), else a
+page that keeps the session. While nobody has access yet (`platformCapabilities.nobodyHasAccessYet`:
+no `tenant_users` and no `platform_group_users` row, so a super administrator does not count), that
+page is "Nobody has access to OpenCRQ yet" (`NobodyHasAccessYet`): sign in with XTM One's
+platform administrator account, then add members, with a link to the setup guide. Otherwise, and
+when that read fails, it is "You don't have access to OpenCRQ yet". Both show the account the
+person signed in with (`SignedInAs`), signing in with the wrong one being the usual cause. The read goes through `rawDb()`, since the caller's `tenant_users` policy hides the
+tenants they are not in, and answers a boolean only.
 
 ## Key files
 

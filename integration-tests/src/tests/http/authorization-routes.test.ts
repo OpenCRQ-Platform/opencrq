@@ -449,6 +449,16 @@ describe('Authorization (HTTP/tRPC)', () => {
       expect(res.json.result.data).toBe(false);
     });
 
+    it('should answer nobodyHasAccessYet with a bare boolean for a caller with no access at all', async () => {
+      const outsider = await createUser(db, 'outsider@test.com');
+      client.clearCookies();
+      await signInAs(client, outsider.userId);
+
+      const res = await client.query('platformCapabilities.nobodyHasAccessYet');
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toBe(false);
+    });
+
     it('should return CONFLICT, not an opaque 500, when a capable caller would revoke the last MANAGE_USERS holder, and leave the platform reachable', async () => {
       const groupsRes = await client.query('platformGroups.getUserPlatformGroups', { userId: adminId });
       const adminGroupId = groupsRes.json.result.data[0].group.id;
