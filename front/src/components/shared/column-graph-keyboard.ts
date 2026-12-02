@@ -12,6 +12,7 @@ export type GraphShortcut =
   | 'focus'
   | 'search'
   | 'selectNeighbours'
+  | 'shortestPath'
   | 'hide'
   | 'showHidden'
   | 'selectAll'
@@ -64,6 +65,8 @@ export const shortcutOf = (event: KeyEvent): GraphShortcut | null => {
       return 'search';
     case 'n':
       return event.shiftKey ? null : 'selectNeighbours';
+    case 'p':
+      return event.shiftKey ? null : 'shortestPath';
     case 'h':
       return event.shiftKey ? 'showHidden' : 'hide';
     case 'm':
@@ -90,6 +93,7 @@ export const shortcutKeys = (shortcut: GraphShortcut, isMac = IS_MAC): Array<str
     focus: ['C'],
     search: ['/'],
     selectNeighbours: ['N'],
+    shortestPath: ['P'],
     hide: ['H'],
     showHidden: [shiftKey, 'H'],
     selectAll: [isMac ? '⌘' : t`Ctrl`, 'A'],

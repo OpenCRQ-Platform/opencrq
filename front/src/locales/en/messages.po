@@ -2917,6 +2917,9 @@ msgstr "All techniques"
 msgid "All tenants"
 msgstr "All tenants"
 
+msgid "All their links"
+msgstr "All their links"
+
 msgid "All types"
 msgstr "All types"
 
@@ -5671,6 +5674,9 @@ msgstr "Desc"
 msgid "Description"
 msgstr "Description"
 
+msgid "Deselect their links"
+msgstr "Deselect their links"
+
 msgid "Desktop computer used by one person"
 msgstr "Desktop computer used by one person"
 
@@ -7388,6 +7394,12 @@ msgstr "High findings"
 
 msgid "High: {high}"
 msgstr "High: {high}"
+
+msgid "Highlight the shortest path between the two selected nodes"
+msgstr "Highlight the shortest path between the two selected nodes"
+
+msgid "Highlight the shortest path between the two selected nodes, or stop highlighting it"
+msgstr "Highlight the shortest path between the two selected nodes, or stop highlighting it"
 
 msgid "History"
 msgstr "History"
@@ -10160,6 +10172,9 @@ msgstr "None of the locations this threat targets is a known country."
 
 msgid "None of the techniques used by this threat matched the MITRE ATT&CK catalog."
 msgstr "None of the techniques used by this threat matched the MITRE ATT&CK catalog."
+
+msgid "None of their links is selected"
+msgstr "None of their links is selected"
 
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
@@ -13306,6 +13321,9 @@ msgstr "Select criticality"
 msgid "Select exactly two assets"
 msgstr "Select exactly two assets"
 
+msgid "Select exactly two nodes first"
+msgstr "Select exactly two nodes first"
+
 msgid "Select exposure"
 msgstr "Select exposure"
 
@@ -13342,11 +13360,20 @@ msgstr "Select service accounts"
 msgid "Select Target Assets"
 msgstr "Select Target Assets"
 
+msgid "Select the {carriers} nodes carrying: {label}"
+msgstr "Select the {carriers} nodes carrying: {label}"
+
+msgid "Select the links of the selected nodes"
+msgstr "Select the links of the selected nodes"
+
 msgid "Select the neighbours"
 msgstr "Select the neighbours"
 
 msgid "Select the neighbours, one link further at each press"
 msgstr "Select the neighbours, one link further at each press"
+
+msgid "Select the nodes that carry it"
+msgstr "Select the nodes that carry it"
 
 msgid "Select the primary assets impacted by this risk scenario."
 msgstr "Select the primary assets impacted by this risk scenario."
@@ -13984,6 +14011,9 @@ msgstr "stop arranging in columns"
 
 msgid "stop arranging in layers"
 msgstr "stop arranging in layers"
+
+msgid "Stop highlighting the shortest path"
+msgstr "Stop highlighting the shortest path"
 
 msgid "Stop its failure"
 msgstr "Stop its failure"
@@ -15455,8 +15485,14 @@ msgstr "The worst finding's score, raised when the vulnerability reaches other a
 msgid "The yearly cost this outcome is expected to carry, summed across every risk scenario naming it."
 msgstr "The yearly cost this outcome is expected to carry, summed across every risk scenario naming it."
 
+msgid "Their incoming links"
+msgstr "Their incoming links"
+
 msgid "Their outcome probability, CVEs and techniques fill in once processing ends."
 msgstr "Their outcome probability, CVEs and techniques fill in once processing ends."
+
+msgid "Their outgoing links"
+msgstr "Their outgoing links"
 
 msgid "Theme"
 msgstr "Theme"
@@ -15491,8 +15527,14 @@ msgstr "These runs could not be read."
 msgid "These tests add up those run on {techniqueExternalId} and on each of its sub-techniques."
 msgstr "These tests add up those run on {techniqueExternalId} and on each of its sub-techniques."
 
+msgid "These two nodes are not connected in this graph."
+msgstr "These two nodes are not connected in this graph."
+
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
+
+msgid "They have no such link"
+msgstr "They have no such link"
 
 msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
 msgstr "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."

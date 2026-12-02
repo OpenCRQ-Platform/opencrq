@@ -90,6 +90,17 @@ export const withNeighbours = (nodeIds: ReadonlySet<string>, links: ReadonlyArra
   return grown;
 };
 
+export type LinksOfNodes = 'all' | 'incoming' | 'outgoing';
+
+/** The links of `links` arriving at (`incoming`), leaving (`outgoing`) or touching (`all`) one of `nodeIds`. */
+export const linksOfNodes = (
+  nodeIds: ReadonlySet<string>,
+  links: ReadonlyArray<{ id: string, source: string, target: string }>,
+  which: LinksOfNodes,
+): Set<string> => new Set(links
+  .filter(({ source, target }) => (which !== 'incoming' && nodeIds.has(source)) || (which !== 'outgoing' && nodeIds.has(target)))
+  .map(({ id }) => id));
+
 /** Links are left out: the inverse of a set of links is rarely what a reader means. */
 export const invertedNodes = (allIds: ReadonlyArray<string>, selected: ReadonlySet<string>): Set<string> =>
   new Set(allIds.filter((id) => !selected.has(id)));

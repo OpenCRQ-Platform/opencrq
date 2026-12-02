@@ -2917,6 +2917,9 @@ msgstr "Toutes les techniques"
 msgid "All tenants"
 msgstr "Tous les tenants"
 
+msgid "All their links"
+msgstr "Tous leurs liens"
+
 msgid "All types"
 msgstr "Tous les types"
 
@@ -5671,6 +5674,9 @@ msgstr "Décroissant"
 msgid "Description"
 msgstr "Description"
 
+msgid "Deselect their links"
+msgstr "Désélectionner leurs liens"
+
 msgid "Desktop computer used by one person"
 msgstr "Ordinateur de bureau utilisé par une personne"
 
@@ -7388,6 +7394,12 @@ msgstr "Findings élevés"
 
 msgid "High: {high}"
 msgstr "Élevé : {high}"
+
+msgid "Highlight the shortest path between the two selected nodes"
+msgstr "Surligner le plus court chemin entre les deux nœuds sélectionnés"
+
+msgid "Highlight the shortest path between the two selected nodes, or stop highlighting it"
+msgstr "Surligner le plus court chemin entre les deux nœuds sélectionnés, ou cesser de le surligner"
 
 msgid "History"
 msgstr "Historique"
@@ -10160,6 +10172,9 @@ msgstr "Aucune des localisations ciblées par cette menace n'est un pays connu."
 
 msgid "None of the techniques used by this threat matched the MITRE ATT&CK catalog."
 msgstr "Aucune des techniques utilisées par cette menace ne correspond au catalogue MITRE ATT&CK."
+
+msgid "None of their links is selected"
+msgstr "Aucun de leurs liens n'est sélectionné"
 
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "Aucun de ces contrôles Drata n'atteste le niveau de base de ce contrôle, L1 : Drata ne lui donne donc aucun niveau."
@@ -13306,6 +13321,9 @@ msgstr "Sélectionner la criticité"
 msgid "Select exactly two assets"
 msgstr "Sélectionner exactement deux actifs"
 
+msgid "Select exactly two nodes first"
+msgstr "Sélectionnez d'abord exactement deux nœuds"
+
 msgid "Select exposure"
 msgstr "Sélectionner l'exposition"
 
@@ -13342,11 +13360,20 @@ msgstr "Sélectionner des comptes de service"
 msgid "Select Target Assets"
 msgstr "Sélectionner les actifs cibles"
 
+msgid "Select the {carriers} nodes carrying: {label}"
+msgstr "Sélectionner les {carriers} nœuds portant : {label}"
+
+msgid "Select the links of the selected nodes"
+msgstr "Sélectionner les liens des nœuds sélectionnés"
+
 msgid "Select the neighbours"
 msgstr "Sélectionner les voisins"
 
 msgid "Select the neighbours, one link further at each press"
 msgstr "Sélectionner les voisins, un lien plus loin à chaque appui"
+
+msgid "Select the nodes that carry it"
+msgstr "Sélectionner les nœuds qui le portent"
 
 msgid "Select the primary assets impacted by this risk scenario."
 msgstr "Sélectionnez les actifs primaires impactés par ce scénario de risque."
@@ -13984,6 +14011,9 @@ msgstr "ne plus ranger en colonnes"
 
 msgid "stop arranging in layers"
 msgstr "ne plus ranger en couches"
+
+msgid "Stop highlighting the shortest path"
+msgstr "Cesser de surligner le plus court chemin"
 
 msgid "Stop its failure"
 msgstr "Ne plus le faire tomber"
@@ -15455,8 +15485,14 @@ msgstr "Le score du pire finding, relevé quand la vulnérabilité touche d'autr
 msgid "The yearly cost this outcome is expected to carry, summed across every risk scenario naming it."
 msgstr "Le coût annuel que cette issue d'attaque devrait porter, additionné sur chaque scénario de risque qui la désigne."
 
+msgid "Their incoming links"
+msgstr "Leurs liens entrants"
+
 msgid "Their outcome probability, CVEs and techniques fill in once processing ends."
 msgstr "Leur probabilité sur l'issue d'attaque, les CVE et les techniques se remplissent à la fin du traitement."
+
+msgid "Their outgoing links"
+msgstr "Leurs liens sortants"
 
 msgid "Theme"
 msgstr "Thème"
@@ -15491,8 +15527,14 @@ msgstr "Ces exécutions n'ont pas pu être lues."
 msgid "These tests add up those run on {techniqueExternalId} and on each of its sub-techniques."
 msgstr "Ces tests additionnent ceux menés sur {techniqueExternalId} et sur chacune de ses sous-techniques."
 
+msgid "These two nodes are not connected in this graph."
+msgstr "Ces deux nœuds ne sont pas reliés dans ce graphe."
+
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "C'est un super administrateur XTM One, qui accède déjà à chaque tenant et à l'administration de la plateforme."
+
+msgid "They have no such link"
+msgstr "Ils n'ont aucun lien de ce genre"
 
 msgid "They work while the pointer is over the graph or the focus is in it. The arrows move through its elements, and the canvas marks the one the keyboard is on: Enter selects it, Shift + Enter adds it to the selection."
 msgstr "Ils agissent quand le pointeur est sur le graphe ou que le focus y est. Les flèches parcourent ses éléments, et le canevas marque celui où est le clavier : Entrée le sélectionne, Maj + Entrée l'ajoute à la sélection."

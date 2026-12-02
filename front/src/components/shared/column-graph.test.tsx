@@ -928,6 +928,133 @@ describe('ColumnGraph selection', () => {
   });
 });
 
+describe('ColumnGraph shortest path and links of the selection', () => {
+  const LABELS = {
+    nodes: (nodeCount: number) => `${nodeCount} nodes`,
+    links: (linkCount: number) => `${linkCount} links`,
+    selected: (selectedCount: number, total: number) => `${selectedCount} of ${total} selected`,
+    showHidden: (hiddenCount: number) => `Show hidden (${hiddenCount})`,
+  };
+  const CHAIN = [{ id: 'l1', source: 'left', target: 'middle' }, { id: 'l2', source: 'middle', target: 'right' }];
+  const LEGEND = {
+    sections: [{ id: 'badges', title: 'Badges', rows: [{ id: 'exposed', label: 'Exposed', count: 2, selects: ['left', 'right'] }] }],
+  };
+
+  const renderChain = (links = CHAIN): void => {
+    render(
+      <ColumnGraph
+        nodes={NODES}
+        links={links}
+        signature="s"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={() => undefined}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+        selection={{ current: null, labels: LABELS }}
+        toolbar={{ legend: LEGEND }}
+      />,
+    );
+  };
+
+  const canvasOf = (): Element => {
+    const container = screen.getByRole('list', { name: 'Graph' }).nextElementSibling;
+    if (container === null) {
+      throw new Error('the canvas container is missing');
+    }
+    return container;
+  };
+
+  const shiftClick = (id: string): void => {
+    fireEvent.click(canvasOf(), { ...pointAt(graph.drawn.nodes.find((node) => node.id === id) ?? { id }), shiftKey: true });
+  };
+
+  const pathButton = (): HTMLElement => screen.getByRole('button', { name: 'Highlight the shortest path between the two selected nodes' });
+
+  const openLinksMenu = (): void => {
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Select the links of the selected nodes' }), { button: 0, ctrlKey: false });
+  };
+
+  beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 800 });
+  });
+
+  it('greys the shortest path out until exactly two nodes are selected, lights it, turns it off by P, and drops it with one of its ends', () => {
+    renderChain();
+    fireEvent.pointerEnter(canvasOf());
+    expect(pathButton().getAttribute('aria-disabled')).toBe('true');
+
+    shiftClick('left');
+    expect(pathButton().getAttribute('aria-disabled')).toBe('true');
+    shiftClick('right');
+    expect(pathButton().getAttribute('aria-disabled')).toBe('false');
+
+    fireEvent.click(pathButton());
+    expect(pathButton().getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.keyDown(document.body, { key: 'p' });
+    expect(pathButton().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(document.body, { key: 'p' });
+    expect(pathButton().getAttribute('aria-pressed')).toBe('true');
+
+    shiftClick('middle');
+    expect(pathButton().getAttribute('aria-pressed')).toBe('true');
+    shiftClick('left');
+    expect(pathButton().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('lights nothing for two nodes no drawn link connects', () => {
+    renderChain([CHAIN[0]]);
+    shiftClick('left');
+    shiftClick('right');
+
+    fireEvent.click(pathButton());
+
+    expect(pathButton().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('selects the incoming, outgoing or all links of the selected nodes, then deselects them', () => {
+    renderChain();
+    openLinksMenu();
+    expect(screen.getByRole('menuitem', { name: /All their links/ }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    shiftClick('middle');
+    openLinksMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Their incoming links/ }));
+    expect(screen.getByRole('button', { name: '1 nodes and 1 links selected' })).toBeTruthy();
+
+    openLinksMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /All their links/ }));
+    expect(screen.getByRole('button', { name: '1 nodes and 2 links selected' })).toBeTruthy();
+
+    openLinksMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Deselect their links/ }));
+    expect(screen.getByRole('button', { name: '1 of 3 selected' })).toBeTruthy();
+  });
+
+  it('selects the nodes carrying a badge from its legend row', () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1200 });
+    renderChain();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select the 2 nodes carrying: Exposed' }));
+
+    expect(screen.getByRole('button', { name: '2 of 3 selected' })).toBeTruthy();
+  });
+});
+
 describe('ColumnGraph arrangement', () => {
   const arrangementWith = (positions: Arrangement['positions']) => ({
     key: 'dependencies:subject',

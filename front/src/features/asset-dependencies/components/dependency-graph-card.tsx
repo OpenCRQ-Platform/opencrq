@@ -639,14 +639,18 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   for (const node of entityNodes) {
     for (const badge of badgesOfNode({ id: node.id, type: node.type, data: node.data })) {
       const provider = badge.key.split(':')[0] ?? badge.key;
-      if (!legendBadges.has(provider)) {
+      const known = legendBadges.get(provider);
+      if (known === undefined) {
         legendBadges.set(provider, {
           key: provider,
           label: badge.legendLabel ?? badge.label,
           icon: badge.icon,
           color: cssGraphColor(badgeColor(badge), effectiveTheme),
           pill: badge.value !== undefined,
+          nodeIds: [node.id],
         });
+      } else if (known.nodeIds.at(-1) !== node.id) {
+        known.nodeIds.push(node.id);
       }
     }
   }

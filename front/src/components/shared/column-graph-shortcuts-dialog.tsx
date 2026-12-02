@@ -18,6 +18,7 @@ export const shortcutLabels = (): Array<{ shortcut: GraphShortcut, label: string
   { shortcut: 'relayout', label: t`Release the nodes and re-apply the forces` },
   { shortcut: 'search', label: t`Search the graph` },
   { shortcut: 'selectNeighbours', label: t`Select the neighbours, one link further at each press` },
+  { shortcut: 'shortestPath', label: t`Highlight the shortest path between the two selected nodes, or stop highlighting it` },
   { shortcut: 'selectAll', label: t`Select all` },
   { shortcut: 'hide', label: t`Hide the selection` },
   { shortcut: 'showHidden', label: t`Show the hidden nodes` },

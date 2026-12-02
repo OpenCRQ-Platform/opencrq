@@ -5,6 +5,7 @@ import {
   isAdditiveGesture,
   isOnly,
   keptIn,
+  linksOfNodes,
   moveAlong,
   pinWhereTheyStand,
   pointInPolygon,
@@ -122,6 +123,21 @@ describe('withNeighbours', () => {
   it('grows one more link at each call', () => {
     const once = withNeighbours(new Set(['a']), links);
     expect([...withNeighbours(once, links)].sort()).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('linksOfNodes', () => {
+  const links = [{ id: 'ab', source: 'a', target: 'b' }, { id: 'ca', source: 'c', target: 'a' }, { id: 'bc', source: 'b', target: 'c' }];
+
+  it('takes the links leaving, arriving at or touching the nodes', () => {
+    expect([...linksOfNodes(new Set(['a']), links, 'outgoing')]).toEqual(['ab']);
+    expect([...linksOfNodes(new Set(['a']), links, 'incoming')]).toEqual(['ca']);
+    expect([...linksOfNodes(new Set(['a']), links, 'all')]).toEqual(['ab', 'ca']);
+  });
+
+  it('takes a link between two of the nodes once, whichever way it is asked for', () => {
+    expect([...linksOfNodes(new Set(['a', 'b']), links, 'incoming')]).toEqual(['ab', 'ca']);
+    expect([...linksOfNodes(new Set(['a', 'b']), links, 'outgoing')]).toEqual(['ab', 'bc']);
   });
 });
 
