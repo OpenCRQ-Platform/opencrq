@@ -1,7 +1,7 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Button, Chip, IconButton, Paper, Separator, Skeleton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import { Link } from '@tanstack/react-router';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
@@ -12,6 +12,7 @@ import { TooltipHint, TooltipHintProvider } from '../../components/shared/toolti
 import { useHasManageSecurity } from '../../hooks/utils/use-has-manage-security';
 import { useTRPC } from '../../lib';
 import { useReaderAccess } from './use-reader-access';
+import { chunkCounterpartKeys } from './xtm-counterparts-utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 
@@ -74,12 +75,14 @@ const lookupOptions = (keys: ReadonlyArray<string | null | undefined>) => {
   return { present, options: { enabled: present.length > 0, staleTime: 2 * 60 * 1000, retry: false } };
 };
 
-/** The counterparts of one or several keys, one batched call per kind; empty while not connected. */
+/** The counterparts of one or several keys, read in as few calls as fit a URL; empty while not connected. */
 export const useCounterparts = (kind: CounterpartKind, keys: ReadonlyArray<string | null | undefined>) => {
   const trpc = useTRPC();
   const { present, options } = lookupOptions(keys);
-  const { data } = useQuery(trpc.xtm.counterparts.queryOptions({ kind, keys: present }, options));
-  return data?.counterparts ?? [];
+  return useQueries({
+    queries: chunkCounterpartKeys(present).map((chunk) => trpc.xtm.counterparts.queryOptions({ kind, keys: chunk }, options)),
+    combine: (results) => results.flatMap((result) => result.data?.counterparts ?? []),
+  });
 };
 
 /**

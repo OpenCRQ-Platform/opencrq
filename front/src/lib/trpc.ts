@@ -18,6 +18,12 @@ const httpOptions = (tenantId: string | null) => ({
   fetch: credentialedFetch,
 });
 
+/**
+ * A batch of queries is one GET carrying every input in its URL: past the reverse proxy's limit (8 KB
+ * for nginx) the proxy answers an HTML 414, so a batch splits before it.
+ */
+const batchOptions = (tenantId: string | null) => ({ ...httpOptions(tenantId), maxURLLength: 4000 });
+
 export const trpcClient = createTRPCClient<TRPCRouter>({
   links: [
     tenantStampLink(getRequestTenantId),
@@ -60,8 +66,8 @@ export const trpcClient = createTRPCClient<TRPCRouter>({
             condition: (op) => op.type === 'query',
             // Mutations stay unstreamed: a streamed response sends its headers before the procedure
             // runs, and the auth mutations set or clear the session cookie from inside theirs.
-            true: tenantBatchLink((tenantId) => httpBatchStreamLink(httpOptions(tenantId))),
-            false: tenantBatchLink((tenantId) => httpBatchLink(httpOptions(tenantId))),
+            true: tenantBatchLink((tenantId) => httpBatchStreamLink(batchOptions(tenantId))),
+            false: tenantBatchLink((tenantId) => httpBatchLink(batchOptions(tenantId))),
           }),
         }),
       }),
