@@ -16,6 +16,8 @@ export interface ColumnGraphLegendRow {
   faded?: boolean,
   /** Makes the row a button that fades what it stands for, or brings it back. */
   onToggleFaded?: () => void,
+  /** The nodes a click on the row selects in place of the selection, for a row that fades nothing: the carriers of a badge. */
+  selects?: ReadonlyArray<string>,
   /** Struck through like a faded row: what the row stands for is not drawn. */
   hidden?: boolean,
   /** Icon buttons beside the row, OpenCTI's "Group by type". */
@@ -47,8 +49,10 @@ const Count: FunctionComponent<{ count?: number }> = ({ count }) => (
   count === undefined ? null : <span className="tabular-nums text-default-secondary">{count}</span>
 );
 
-const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
-  const { label, swatch, count, faded, hidden, onToggleFaded, actions, toggle } = row;
+type SelectNodes = (nodeIds: ReadonlyArray<string>) => void;
+
+const Row: FunctionComponent<{ row: ColumnGraphLegendRow, onSelectNodes?: SelectNodes }> = ({ row, onSelectNodes }) => {
+  const { label, swatch, count, faded, hidden, onToggleFaded, selects, actions, toggle } = row;
   const struck = faded === true || hidden === true;
   if (toggle !== undefined) {
     const switchControl = (
@@ -75,21 +79,42 @@ const Row: FunctionComponent<{ row: ColumnGraphLegendRow }> = ({ row }) => {
       <Count count={count} />
     </>
   );
+  const main = ((): ReactNode => {
+    if (onToggleFaded !== undefined) {
+      return (
+        <button
+          type="button"
+          aria-pressed={faded !== true}
+          aria-label={count === undefined ? label : `${label}: ${count}`}
+          onClick={onToggleFaded}
+          className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-0.5 text-left text-content-caption hover:bg-hover ${struck ? 'text-default-secondary' : 'text-default-primary'}`}
+        >
+          {content}
+        </button>
+      );
+    }
+    if (selects !== undefined && selects.length > 0 && onSelectNodes !== undefined) {
+      const carriers = selects.length;
+      return (
+        <TooltipHintProvider>
+          <TooltipHint hint={t`Select the nodes that carry it`} side="right">
+            <button
+              type="button"
+              aria-label={t`Select the ${carriers} nodes carrying: ${label}`}
+              onClick={() => onSelectNodes(selects)}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-0.5 text-left text-content-caption hover:bg-hover text-default-primary"
+            >
+              {content}
+            </button>
+          </TooltipHint>
+        </TooltipHintProvider>
+      );
+    }
+    return <div className="flex min-w-0 flex-1 items-center gap-2 px-1 py-0.5 text-content-caption text-default-primary">{content}</div>;
+  })();
   return (
     <div className="flex items-center gap-1">
-      {onToggleFaded === undefined
-        ? <div className="flex min-w-0 flex-1 items-center gap-2 px-1 py-0.5 text-content-caption text-default-primary">{content}</div>
-        : (
-          <button
-            type="button"
-            aria-pressed={faded !== true}
-            aria-label={count === undefined ? label : `${label}: ${count}`}
-            onClick={onToggleFaded}
-            className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm border-0 bg-transparent px-1 py-0.5 text-left text-content-caption hover:bg-hover ${struck ? 'text-default-secondary' : 'text-default-primary'}`}
-          >
-            {content}
-          </button>
-        )}
+      {main}
       {actions !== undefined && actions.length > 0 && (
         <TooltipHintProvider>
           {actions.map((action) => (
@@ -116,6 +141,7 @@ interface ColumnGraphLegendProps {
   /** The ids of the sections folded to their title. */
   folded: ReadonlyArray<string>,
   onToggleSection: (id: string) => void,
+  onSelectNodes?: SelectNodes,
 }
 
 /**
@@ -123,7 +149,7 @@ interface ColumnGraphLegendProps {
  * which the toolbar below leaves free. A titled section folds to its title, so a long legend keeps
  * every title in reach. Its place is marked as a panel, so the framing keeps the drawing clear of it.
  */
-export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ content, folded, onToggleSection }) => (
+export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ content, folded, onToggleSection, onSelectNodes }) => (
   <div
     data-column-graph-panel=""
     data-column-graph-legend=""
@@ -154,7 +180,7 @@ export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ c
               </button>
             </h3>
           )}
-          {!isFolded && section.rows.map((row) => <Row key={row.id} row={row} />)}
+          {!isFolded && section.rows.map((row) => <Row key={row.id} row={row} onSelectNodes={onSelectNodes} />)}
         </section>
       );
     })}

@@ -1,7 +1,7 @@
 import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
-import { ArrowDownUp, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Radar, Repeat, Scan, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, WandSparkles, Waypoints, Workflow, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownUp, ArrowUpFromDot, Cable, Columns3, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Pin, PinOff, Radar, Repeat, Route, Scan, Spline, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, Unlink, WandSparkles, Waypoints, Workflow, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
@@ -21,7 +21,7 @@ import type { LinkLabelRequest } from './column-graph-link-labels-utils';
 import type { LabelDetail } from './column-graph-paint';
 import type { CaptionBox, LoopTag } from './column-graph-utils';
 import type { GraphImageCaption } from './graph-image-export';
-import type { GraphSelection, SelectedElement } from './column-graph-selection-utils';
+import type { GraphSelection, LinksOfNodes, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
 import type { FocusForm } from './column-graph-toolbar-utils';
@@ -52,6 +52,7 @@ import { ColumnGraphLegend } from './column-graph-legend';
 import { isLegendFoldedByPanel, isLegendVisible } from './column-graph-legend-utils';
 import { isOverlayOpen, isTypingTarget, listIndexAfter, shortcutOf } from './column-graph-keyboard';
 import { ColumnGraphSearch } from './column-graph-search';
+import { shortestPath } from './column-graph-path-utils';
 import { SelectionGesture } from './column-graph-selection';
 import { ShortcutsDialog, ToolHint } from './column-graph-shortcuts-dialog';
 import { ColumnGraphToolbar, MenuEntries } from './column-graph-toolbar';
@@ -63,6 +64,7 @@ import {
   isElement,
   isOnly,
   keptIn,
+  linksOfNodes,
   moveAlong,
   pinWhereTheyStand,
   pointInPolygon,
@@ -264,7 +266,7 @@ const DIALOG_SETTLE_MS = 400;
 const releaseAllLabel = (): string => t`Release the nodes and re-apply the forces`;
 
 type GenericAction = 'pin' | 'copy-name' | 'expand-neighbours' | 'show-link' | 'release-all' | 'recentre' | 'focus' | 'focus-selection' | 'focus-leave'
-  | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden'
+  | 'toggle-picked' | 'select-neighbours' | 'hide' | 'select-all' | 'invert' | 'clear-selection' | 'show-hidden' | 'shortest-path'
   | `selection:${string}`;
 
 /**
@@ -1260,6 +1262,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       : selectionOf(callerSelection)
   ));
   const [tool, setTool] = useState<SelectionTool | null>(null);
+  /** The two selected nodes whose shortest path is lit, for as long as both stay selected and connected. */
+  const [pathEnds, setPathEnds] = useState<readonly [string, string] | null>(null);
   /** The selection a reading made: the rest of the drawing stays faded for as long as it is the one in force. */
   const [fadingSelection, setFadingSelection] = useState<GraphSelection | null>(null);
   /**
@@ -2536,10 +2540,19 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const hoveredNodeId = card?.id ?? cursorNodeId;
   const isFaded = (id: string): boolean => fadedIds?.has(id) === true;
   const fadesRest = fadingSelection !== null && fadingSelection === picked;
-  // A hovered node previews its own neighbourhood, which the painters light; the selection's comes back once the pointer leaves.
+  /** What a filter fades is out of the pointer's reach, so out of any path the reader can follow. */
+  const followableLinks = drawnData.links
+    .map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) }))
+    .filter(({ id, source, target }) => !isFaded(id) && !isFaded(source) && !isFaded(target));
+  const pathOf = (ends: readonly [string, string]): ReturnType<typeof shortestPath> => shortestPath(followableLinks, ends[0], ends[1]);
+  const highlightedPath = pathEnds === null || !pathEnds.every((id) => drawnPicked.nodeIds.has(id)) ? null : pathOf(pathEnds);
+  if (pathEnds !== null && highlightedPath === null) {
+    setPathEnds(null);
+  }
+  // A hovered node previews its own neighbourhood, which the painters light; the path or the selection's comes back once the pointer leaves.
   const lit = fadesRest || hoveredNodeId !== null
     ? null
-    : selectionHighlight(drawnPicked, drawnData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) })));
+    : highlightedPath ?? selectionHighlight(drawnPicked, drawnData.links.map((placed) => ({ id: placed.id, source: linkEndId(placed.source), target: linkEndId(placed.target) })));
   const isLeftOut = (id: string): boolean => (fadesRest && !picked.nodeIds.has(id)) || (lit !== null && !lit.nodeIds.has(id)) || focused?.fadedIds.has(id) === true;
   const isLinkLeftOut = (placed: PlacedLink<N, L>): boolean => {
     const sourceId = typeof placed.source === 'string' ? placed.source : placed.source.id;
@@ -3402,6 +3415,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
 
   const selectAll = (): void => pick(withNodes(EMPTY_SELECTION, pickableIds(), false));
 
+  /** Carriers folded into a group or faded by a filter are not drawn to be picked, so they are left out. */
+  const selectCarriers = (nodeIds: ReadonlyArray<string>): void => {
+    const pickable = new Set(pickableIds());
+    pick(withNodes(EMPTY_SELECTION, nodeIds.filter((id) => pickable.has(id)), false));
+  };
+
   const selectAllLinks = (): void => pick({
     nodeIds: new Set(),
     linkIds: new Set(selectableLinkIds()),
@@ -3410,6 +3429,35 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const invertSelection = (): void => pick(withNodes(EMPTY_SELECTION, invertedNodes(pickableIds(), drawnPicked.nodeIds), false));
 
   const clearSelection = (): void => pick(EMPTY_SELECTION);
+
+  const pathCandidates = ((): readonly [string, string] | null => {
+    const [first, second, ...rest] = drawnPicked.nodeIds;
+    return first === undefined || second === undefined || rest.length > 0 ? null : [first, second];
+  })();
+  const shortestPathReason = highlightedPath !== null || pathCandidates !== null ? undefined : t`Select exactly two nodes first`;
+  /** Whether the key or the button did something: two nodes that are not connected say so instead. */
+  const toggleShortestPath = (): boolean => {
+    if (highlightedPath !== null) {
+      setPathEnds(null);
+      return true;
+    }
+    if (pathCandidates === null) {
+      return false;
+    }
+    if (pathOf(pathCandidates) === null) {
+      toast({ description: t`These two nodes are not connected in this graph.`, duration: 2000 });
+    } else {
+      setPathEnds(pathCandidates);
+    }
+    return true;
+  };
+
+  const linksOfPicked = (which: LinksOfNodes): Set<string> => linksOfNodes(drawnPicked.nodeIds, followableLinks, which);
+  const applyLinkChoice = (which: LinksOfNodes | 'deselect'): void => {
+    const touching = linksOfNodes(drawnPicked.nodeIds, followableLinks, which === 'deselect' ? 'all' : which);
+    const linkIds = which === 'deselect' ? [...drawnPicked.linkIds].filter((id) => !touching.has(id)) : [...drawnPicked.linkIds, ...touching];
+    pick({ nodeIds: drawnPicked.nodeIds, linkIds: new Set(linkIds) });
+  };
 
   const writeHidden = (ids: ReadonlySet<string>): void => {
     setHidden({ key: hiddenKey, ids: new Set(ids) });
@@ -3793,6 +3841,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       case 'showHidden':
         showHidden();
         return selection !== undefined && hiddenCount > 0;
+      case 'shortestPath':
+        return selection !== undefined && toggleShortestPath();
       case 'selectAll':
         if (selection !== undefined) {
           selectAll();
@@ -3905,7 +3955,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(hasLegend ? ['legend' as const] : []),
     ...(nodeMenu === undefined ? [] : ['menu' as const]),
     ...(draggable ? ['relayout' as const] : []),
-    ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'selectAll', 'hide', 'showHidden'] as const),
+    ...(selection === undefined ? [] : ['fitSelection', 'locate', 'selectNeighbours', 'shortestPath', 'selectAll', 'hide', 'showHidden'] as const),
   ]);
 
   /**
@@ -4105,6 +4155,56 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     icon: <Group className="size-4" />,
     entries: types.map((type) => ({ id: type.id, label: type.label, count: type.count, onSelect: () => selectType(type.id) })),
   };
+  const needsNode = drawnPicked.nodeIds.size > 0 ? undefined : t`Select a node first`;
+  const selectedLinksOfPicked = [...linksOfPicked('all')].filter((id) => drawnPicked.linkIds.has(id)).length;
+  const linkCounts = { all: linksOfPicked('all').size, incoming: linksOfPicked('incoming').size, outgoing: linksOfPicked('outgoing').size };
+  const noSuchLink = t`They have no such link`;
+  const selectLinksMenu: Array<ToolbarMenuEntry> = [
+    {
+      id: 'links-all',
+      label: t`All their links`,
+      icon: <Cable className="size-4" />,
+      count: linkCounts.all,
+      disabledReason: needsNode ?? (linkCounts.all === 0 ? noSuchLink : undefined),
+      onSelect: () => applyLinkChoice('all'),
+    },
+    {
+      id: 'links-incoming',
+      label: t`Their incoming links`,
+      icon: <ArrowDownToDot className="size-4" />,
+      count: linkCounts.incoming,
+      disabledReason: needsNode ?? (linkCounts.incoming === 0 ? noSuchLink : undefined),
+      onSelect: () => applyLinkChoice('incoming'),
+    },
+    {
+      id: 'links-outgoing',
+      label: t`Their outgoing links`,
+      icon: <ArrowUpFromDot className="size-4" />,
+      count: linkCounts.outgoing,
+      disabledReason: needsNode ?? (linkCounts.outgoing === 0 ? noSuchLink : undefined),
+      onSelect: () => applyLinkChoice('outgoing'),
+    },
+    {
+      id: 'links-deselect',
+      label: t`Deselect their links`,
+      icon: <Unlink className="size-4" />,
+      count: selectedLinksOfPicked,
+      separatorBefore: true,
+      disabledReason: needsNode ?? (selectedLinksOfPicked === 0 ? t`None of their links is selected` : undefined),
+      onSelect: () => applyLinkChoice('deselect'),
+    },
+  ];
+  const shortestPathLabel = t`Highlight the shortest path between the two selected nodes`;
+  const pathEntries: Array<MenuEntry> = [
+    {
+      id: 'shortest-path',
+      run: 'shortest-path',
+      label: highlightedPath === null ? shortestPathLabel : t`Stop highlighting the shortest path`,
+      icon: <Route className="size-4" />,
+      shortcut: 'shortestPath',
+      disabledReason: shortestPathReason,
+    },
+  ];
   const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
     ...(drawnPicked.nodeIds.size !== 1
       ? []
@@ -4113,6 +4213,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <SquareDashed className="size-4" />, shortcut: 'selectAll' },
     { id: 'invert', run: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" /> },
     selectByTypeEntry,
+    ...pathEntries,
     {
       id: 'clear-selection',
       run: 'clear-selection',
@@ -4160,7 +4261,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         key: 'selection',
         entries: [
           ...nodeSelectionEntries,
-          ...(actsOnSelection ? [selectByTypeEntry] : []),
+          ...(actsOnSelection ? [selectByTypeEntry, ...pathEntries] : []),
         ],
       };
       if (ofSelection.entries.length === 0) {
@@ -4245,6 +4346,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       invertSelection();
     } else if (action === 'clear-selection') {
       clearSelection();
+    } else if (action === 'shortest-path') {
+      toggleShortestPath();
     } else if (action === 'show-hidden') {
       showHidden();
     } else if (action === 'focus' && menuNode !== undefined) {
@@ -4484,6 +4587,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           onSelect: () => setTool(tool === 'lasso' ? null : 'lasso'),
         },
         { id: 'select', group: 'selection' as const, priority: 72, label: t`Select`, icon: <SquareDashed className="size-4" aria-hidden />, menu: selectMenu },
+        {
+          id: 'shortest-path',
+          group: 'selection' as const,
+          priority: 71,
+          label: shortestPathLabel,
+          shortcut: 'shortestPath' as const,
+          icon: <Route className="size-4" aria-hidden />,
+          pressed: highlightedPath !== null,
+          disabledReason: shortestPathReason,
+          onSelect: toggleShortestPath,
+        },
+        {
+          id: 'select-links',
+          group: 'selection' as const,
+          priority: 69,
+          label: t`Select the links of the selected nodes`,
+          icon: <Spline className="size-4" aria-hidden />,
+          disabledReason: needsNode,
+          menu: selectLinksMenu,
+        },
         {
           id: 'hide',
           group: 'selection' as const,
@@ -4814,6 +4937,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             content={legendContent}
             folded={foldedLegendSections}
             onToggleSection={toggleLegendSection}
+            onSelectNodes={selection === undefined ? undefined : selectCarriers}
           />
         )}
         {noticeKind !== null && (

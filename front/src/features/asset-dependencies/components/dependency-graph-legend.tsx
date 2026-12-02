@@ -64,6 +64,8 @@ export interface LegendBadge {
   color: string,
   /** Shows the pill a badge with a value is drawn as. */
   pill: boolean,
+  /** The nodes carrying it, which a click on its row selects. */
+  nodeIds: Array<string>,
 }
 
 interface DependencyGraphLegendInput {
@@ -162,7 +164,7 @@ export const dependencyGraphLegend = (input: DependencyGraphLegendInput): Column
     sections.push({
       id: 'badges',
       title: t`Badges`,
-      rows: input.badges.map((badge) => ({ id: badge.key, label: badge.label, swatch: badgeSwatch(badge) })),
+      rows: input.badges.map((badge) => ({ id: badge.key, label: badge.label, swatch: badgeSwatch(badge), count: badge.nodeIds.length, selects: badge.nodeIds })),
     });
   }
   sections.push({
