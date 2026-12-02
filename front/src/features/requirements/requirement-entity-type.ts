@@ -2,6 +2,10 @@ import type { RequirementCriterion } from './requirements-utils';
 
 export const REQUIREMENT_TYPE = 'requirement';
 
+export const REQUIREMENT_TARGETS_LINK = 'requirement_targets';
+export const CARRIED_BY_LINK = 'carried_by';
+export const OWED_TO_LINK = 'owed_to';
+
 /** A requirement as every graph hands it to the registries: what a graph does not read stays out. */
 export interface RequirementEntity {
   id: string,

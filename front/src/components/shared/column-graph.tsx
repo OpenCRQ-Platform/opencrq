@@ -677,7 +677,7 @@ interface ColumnGraphProps<N extends ColumnGraphNode, L extends ColumnGraphLink>
   paintUnderlay?: (ctx: CanvasRenderingContext2D, globalScale: number) => void,
   /** Painted after the nodes; returns the boxes a click on selects their link. */
   paintOverlay?: (ctx: CanvasRenderingContext2D, globalScale: number, view: ColumnGraphView<N, L>) => Array<ColumnGraphLinkTarget>,
-  /** Whether a click near the link's curve selects it. */
+  /** Whether a click near the link's curve selects it: every link when left out and `onLinkClick` is given. */
   isSelectableLink?: (link: L) => boolean,
   /**
    * Nodes and links a filter leaves out that stay in the drawing, so nothing moves when the filter
@@ -1045,7 +1045,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   mirroredLink,
   paintOverlay,
   paintUnderlay,
-  isSelectableLink,
+  isSelectableLink: givenIsSelectableLink,
   fadedIds,
   isInteractiveNode,
   onNodeClick,
@@ -1083,6 +1083,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   showsLoops: givenShowsLoops,
 }: ColumnGraphProps<N, L>): ReactElement => {
   const { emptyState, failure, refreshing } = status ?? {};
+  const isSelectableLink = givenIsSelectableLink ?? (onLinkClick === undefined ? undefined : () => true);
   const keepsStateAs = instanceKey === undefined || givenKeepsStateAs === undefined ? givenKeepsStateAs : `${instanceKey}:${givenKeepsStateAs}`;
   const showsLoops = givenShowsLoops !== false;
   const history = useGraphHistory();

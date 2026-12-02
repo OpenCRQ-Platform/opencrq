@@ -960,6 +960,8 @@ msgid "{figure} moved with no input, model or estate change recorded between the
 msgstr "{figure} moved with no input, model or estate change recorded between these runs"
 msgid "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
 msgstr "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
+msgid "{finding} affects {asset}"
+msgstr "{finding} affects {asset}"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -1601,6 +1603,12 @@ msgstr "{removedCount, plural, one {# asset removed} other {# assets removed}}"
 msgid "{requirement} covers {asset}: {targeting}."
 msgstr "{requirement} covers {asset}: {targeting}."
 
+msgid "{requirement} covers {target}"
+msgstr "{requirement} covers {target}"
+
+msgid "{requirement} is owed to {party}"
+msgstr "{requirement} is owed to {party}"
+
 msgid "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
 msgstr "{requirementCount, plural, one {# requirement at stake} other {# requirements at stake}}"
 
@@ -1609,6 +1617,9 @@ msgstr "{requirementCount, plural, one {# requirement} other {# requirements}}"
 
 msgid "{resolvedName} resolved. Worst finding: {name}, exploitability {exploitability}."
 msgstr "{resolvedName} resolved. Worst finding: {name}, exploitability {exploitability}."
+
+msgid "{resource} is carried by {asset}"
+msgstr "{resource} is carried by {asset}"
 
 msgid "{rest, plural, one {and # more} other {and # more}}"
 msgstr "{rest, plural, one {and # more} other {and # more}}"
@@ -1633,6 +1644,12 @@ msgstr "{runCount, plural, one {# run} other {# runs}}"
 
 msgid "{saved, plural, one {# dependency change saved.} other {# dependency changes saved.}}"
 msgstr "{saved, plural, one {# dependency change saved.} other {# dependency changes saved.}}"
+
+msgid "{scenario} breaks {requirement}"
+msgstr "{scenario} breaks {requirement}"
+
+msgid "{scenario} targets {asset}"
+msgstr "{scenario} targets {asset}"
 
 #. js-lingui-explicit-id
 msgid "{scenarioCount, plural, one {# risk scenario} other {# risk scenarios}}"
@@ -1699,6 +1716,12 @@ msgstr "{simulatedCount, plural, one {Its # simulated scenario} other {Its # sim
 
 msgid "{skipped, plural, one {# change was not applied, as its link changed in the meantime. Check it against the refreshed list.} other {# changes were not applied, as their links changed in the meantime. Check them against the refreshed list.}}"
 msgstr "{skipped, plural, one {# change was not applied, as its link changed in the meantime. Check it against the refreshed list.} other {# changes were not applied, as their links changed in the meantime. Check them against the refreshed list.}}"
+
+msgid "{source} depends on {target}"
+msgstr "{source} depends on {target}"
+
+msgid "{source} is attributed to {target}"
+msgstr "{source} is attributed to {target}"
 
 msgid "{source}, last seen {lastSeen}"
 msgstr "{source}, last seen {lastSeen}"
@@ -4556,6 +4579,9 @@ msgstr "Compute"
 msgid "Compute, storage, database, network or serverless cloud resource"
 msgstr "Compute, storage, database, network or serverless cloud resource"
 
+msgid "Computed from other data"
+msgstr "Computed from other data"
+
 msgid "Computed from the declared controls that detect this technique. Derived below."
 msgstr "Computed from the declared controls that detect this technique. Derived below."
 
@@ -4980,9 +5006,6 @@ msgstr "Covered by controls"
 
 msgid "Covered by the requirement"
 msgstr "Covered by the requirement"
-
-msgid "covers"
-msgstr "covers"
 
 msgid "Covers {covers}"
 msgstr "Covers {covers}"
@@ -5601,9 +5624,6 @@ msgstr "Dependencies with other primary assets"
 
 msgid "Dependencies with supporting assets"
 msgstr "Dependencies with supporting assets"
-
-msgid "Dependency between primary assets"
-msgstr "Dependency between primary assets"
 
 msgid "Dependency declared successfully."
 msgstr "Dependency declared successfully."
@@ -7096,6 +7116,10 @@ msgstr "Fri"
 msgid "From"
 msgstr "From"
 
+msgctxt "the start of a link"
+msgid "From"
+msgstr "From"
+
 msgid "From {from} to {to}: the figures will have to be re-simulated."
 msgstr "From {from} to {to}: the figures will have to be re-simulated."
 
@@ -8337,6 +8361,10 @@ msgid "Link"
 msgstr "Link"
 
 msgctxt "how a risk scenario reaches the asset"
+msgid "Link"
+msgstr "Link"
+
+msgctxt "the kind of element a details panel shows"
 msgid "Link"
 msgstr "Link"
 
@@ -12025,6 +12053,9 @@ msgstr "Reconnect"
 msgid "Reconnect the stream"
 msgstr "Reconnect the stream"
 
+msgid "Recorded"
+msgstr "Recorded"
+
 msgid "Recorded by {producer} on {entered}"
 msgstr "Recorded by {producer} on {entered}"
 
@@ -12294,9 +12325,6 @@ msgstr "Requirement deleted successfully."
 
 msgid "Requirement details"
 msgstr "Requirement details"
-
-msgid "Requirement on a primary asset"
-msgstr "Requirement on a primary asset"
 
 msgid "requirement targets"
 msgstr "requirement targets"
@@ -14243,9 +14271,6 @@ msgstr "Supervision raises both fine exposure and the legal effort of an inciden
 msgid "support each other"
 msgstr "support each other"
 
-msgid "Support of a primary asset"
-msgstr "Support of a primary asset"
-
 msgid "Support-to-Primary Dependencies"
 msgstr "Support-to-Primary Dependencies"
 
@@ -16180,6 +16205,10 @@ msgstr "Title"
 msgid "to"
 msgstr "to"
 
+msgid "To"
+msgstr "To"
+
+msgctxt "the end of a link"
 msgid "To"
 msgstr "To"
 

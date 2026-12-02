@@ -111,7 +111,7 @@ export const registerUniqueFindingGraphTypes = (): void => {
         : [{ key: 'technique', tone: 'neutral', value: t`TTP`, label: techniqueLabel(finding), legendLabel: t`CVE or technique` }];
     },
   });
-  registerGraphLinkType({ key: AFFECTS_LINK_TYPE, label: () => t`affects`, text: () => t`affects`, derived: true, dependentEnd: 'target' });
+  registerGraphLinkType({ key: AFFECTS_LINK_TYPE, label: () => t`affects`, text: () => t`affects`, derived: true, dependentEnd: 'target', reads: (asset, finding) => t`${finding} affects ${asset}` });
   registerGraphNodeAction({
     id: 'open-unique-finding',
     order: 10,

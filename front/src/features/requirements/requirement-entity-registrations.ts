@@ -5,12 +5,13 @@ import type { GraphEntityNode, GraphFact } from '../../components/shared/graph-e
 import type { RequirementEntity } from './requirement-entity-type';
 import { registerGraphEntityType } from '../../components/shared/graph-entity-types';
 import { registerGraphBadgeProvider } from '../../components/shared/graph-badges';
+import { registerGraphLinkType } from '../../components/shared/graph-link-types';
 import { registerGraphNodeAction } from '../../components/shared/graph-node-actions';
 import { formatNumber } from '../../utils/format-number';
 import { interestedPartiesText } from '../interested-parties/interested-parties-utils';
 import { GLYPHS, REQUIREMENT_GLYPH } from '../asset-dependencies/dependency-graph-painter';
 import { criteriaText, criterionInitial } from '../asset-dependencies/requirement-layer-labels';
-import { REQUIREMENT_TYPE } from './requirement-entity-type';
+import { CARRIED_BY_LINK, OWED_TO_LINK, REQUIREMENT_TARGETS_LINK, REQUIREMENT_TYPE } from './requirement-entity-type';
 
 const REQUIREMENT_INK = { property: '--fds-color-entities-victimology', fallback: '#6600f5' };
 
@@ -86,4 +87,7 @@ export const registerRequirementGraphTypes = (): void => {
     disabledReason: ownPageReason,
     onSelect: (node, context) => openRequirement(node, context, true),
   });
+  registerGraphLinkType({ key: REQUIREMENT_TARGETS_LINK, label: () => t`requirement targets`, reads: (requirement, target) => t`${requirement} covers ${target}` });
+  registerGraphLinkType({ key: CARRIED_BY_LINK, label: () => t`carried by`, reads: (resource, asset) => t`${resource} is carried by ${asset}` });
+  registerGraphLinkType({ key: OWED_TO_LINK, label: () => t`owed to`, reads: (party, requirement) => t`${requirement} is owed to ${party}` });
 };

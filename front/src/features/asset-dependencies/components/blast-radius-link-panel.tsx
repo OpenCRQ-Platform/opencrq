@@ -1,14 +1,14 @@
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { PrimaryGraphModel } from '../primary-asset-graph-utils';
 import type { RequirementEnd } from './blast-radius-graph';
 import { getLinkRoleLabel } from '../link-role-labels';
+import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles } from './link-role-display';
-import { CloseButton, Panel, PrimaryAssetGraphEdgePanel, PropertyRow, RequirementLinkPanel } from './primary-asset-graph-panels';
+import { Panel, PrimaryAssetGraphEdgePanel, PropertyRow, RequirementLinkPanel, SECTION_RULE } from './primary-asset-graph-panels';
 
 interface BlastDirectLinkPanelProps {
   supportingName: string,
@@ -21,17 +21,9 @@ interface BlastDirectLinkPanelProps {
 /** The card of the link a failing supporting asset has with a primary asset: its roles, which the card of a link between primary assets has no use for. */
 export const BlastDirectLinkPanel: FunctionComponent<BlastDirectLinkPanelProps> = ({ supportingName, primaryName, roles, onClose }) => (
   <Panel label={t`Selected link`}>
-    <div className="flex items-start gap-2 px-3.5 pt-3.5">
-      <span className="min-w-0 flex-1 txt-sub-content text-default-secondary">
-        <Trans>Support of a primary asset</Trans>
-      </span>
-      <CloseButton onClose={onClose} />
-    </div>
-    <div className="flex flex-col gap-1 px-3.5 py-3">
-      <span className="break-words txt-category text-default-primary">{supportingName}</span>
-      <span className="txt-sub-content text-default-secondary"><Trans>supports</Trans></span>
-      <span className="break-words txt-category text-default-primary">{primaryName}</span>
-      <dl className="m-0 mt-2 flex flex-col gap-2">
+    <GraphLinkPanelHeader type="depends_on" source={{ node: null, name: primaryName }} target={{ node: null, name: supportingName }} onClose={onClose} />
+    <div className="flex flex-col gap-1 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+      <dl className="m-0 flex flex-col gap-2">
         <PropertyRow label={t`Roles`}>{roles.length === 0 ? t`Direct` : roles.map(getLinkRoleLabel).join(', ')}</PropertyRow>
         {roles.length > 0 && (
           <div className="flex items-center justify-between gap-3">

@@ -45,8 +45,8 @@ export const registerScenarioGraphTypes = (): void => {
       }];
     },
   });
-  registerGraphLinkType({ key: SCENARIO_TARGET_LINK, label: () => t`risk scenario targets`, text: () => t`targets` });
-  registerGraphLinkType({ key: SCENARIO_BREAK_LINK, label: () => t`breaks`, text: () => t`breaks` });
+  registerGraphLinkType({ key: SCENARIO_TARGET_LINK, label: () => t`risk scenario targets`, text: () => t`targets`, reads: (asset, scenario) => t`${scenario} targets ${asset}` });
+  registerGraphLinkType({ key: SCENARIO_BREAK_LINK, label: () => t`breaks`, text: () => t`breaks`, reads: (requirement, scenario) => t`${scenario} breaks ${requirement}` });
   registerGraphNodeAction({
     id: 'open-risk-scenario',
     order: 10,

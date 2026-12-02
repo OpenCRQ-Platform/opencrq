@@ -6,7 +6,10 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode, DrawnEdge } from '../dependency-graph-utils';
-import { edgeLift, formatWholePercent, isMutualEdge, isRelationLinkKind } from '../dependency-graph-utils';
+import type { GraphLinkEnd } from '../../../components/shared/graph-link-panel-header';
+import { edgeLift, formatWholePercent, isMutualEdge, isRelationLinkKind, isStoredLinkKind } from '../dependency-graph-utils';
+import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
+import { isTechnicalNode } from '../../../components/shared/graph-technical-nodes';
 import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { usePrimaryAssetScope } from '../hooks/use-primary-asset-scope';
 import { getLinkRoleLabel } from '../link-role-labels';
@@ -98,11 +101,12 @@ const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = (
 interface RelationSectionProps {
   link: DependencyGraphEdge,
   byId: Map<string, DependencyGraphNode>,
-  closeButton: ReactNode,
+  /** The second link of a mutual pair names its ends, which the header says for the first one only. */
+  showsEnds: boolean,
 }
 
 /** A relation is its connector's to reconcile, so the card offers no action on it. */
-const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, closeButton }) => {
+const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, showsEnds }) => {
   const holder = byId.get(link.target);
   const other = byId.get(link.source);
   if (holder === undefined || other === undefined || link.relation === undefined || !isRelationLinkKind(link.kind)) {
@@ -112,15 +116,14 @@ const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, 
   const sources = link.relation.sources.map(assetRelationSourceLabel).join(', ');
   return (
     <>
-      <div className="flex items-center justify-between gap-2 px-3.5 pt-3.5">
-        <Text as="span" variant="title-xs" className="text-default-primary">{assetRelationKindLabel(link.kind)}</Text>
-        {closeButton}
-      </div>
-      <div className="flex flex-col gap-1 px-3.5 pb-3.5 pt-2">
-        <LinkEnd node={holder} />
-        <Connector />
-        <LinkEnd node={other} />
-      </div>
+      {showsEnds && (
+        <div className="flex flex-col gap-1 px-3.5 py-3.5">
+          <Text as="span" variant="title-xs" className="text-default-primary">{assetRelationKindLabel(link.kind)}</Text>
+          <LinkEnd node={holder} />
+          <Connector />
+          <LinkEnd node={other} />
+        </div>
+      )}
 
       {lift !== null && other.asset !== null && (
         <div
@@ -152,7 +155,7 @@ interface PrimaryLinkSectionProps extends RelationSectionProps {
   onDelete?: (link: DependencyGraphEdge) => void,
 }
 
-const PrimaryLinkSection: FunctionComponent<PrimaryLinkSectionProps> = ({ link, byId, closeButton, namesItsDelete, onDelete }) => {
+const PrimaryLinkSection: FunctionComponent<PrimaryLinkSectionProps> = ({ link, byId, showsEnds, namesItsDelete, onDelete }) => {
   const dependent = byId.get(link.source);
   const provider = byId.get(link.target);
   if (dependent === undefined || provider === undefined || link.strength === undefined) {
@@ -162,14 +165,13 @@ const PrimaryLinkSection: FunctionComponent<PrimaryLinkSectionProps> = ({ link, 
   const to = dependent.label;
   return (
     <>
-      <div className="flex items-start gap-2.5 p-3.5">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
+      {showsEnds && (
+        <div className="flex flex-col gap-1 p-3.5">
           <LinkEnd node={provider} />
           <Connector><Trans>supports</Trans></Connector>
           <LinkEnd node={dependent} />
-        </span>
-        {closeButton}
-      </div>
+        </div>
+      )}
       <dl className="m-0 flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
         <PropertyRow label={t({ message: 'Strength', context: 'of a dependency' })}>{getLinkStrengthLabel(link.strength)}</PropertyRow>
       </dl>
@@ -196,12 +198,12 @@ interface LinkSectionProps {
   namesItsDelete: boolean,
   onEdit: (link: DependencyGraphEdge) => void,
   onDelete: (link: DependencyGraphEdge) => void,
-  closeButton: ReactNode,
+  showsEnds: boolean,
   shareExplanation?: (link: DependencyGraphEdge) => ReactNode,
 }
 
 /** Read top to bottom as a sentence: the supporting end, the verb, then the supported end. */
-const LinkSection: FunctionComponent<LinkSectionProps> = ({ link, byId, namesItsDelete, onEdit, onDelete, closeButton, shareExplanation }) => {
+const LinkSection: FunctionComponent<LinkSectionProps> = ({ link, byId, namesItsDelete, onEdit, onDelete, showsEnds, shareExplanation }) => {
   const supported = byId.get(link.source);
   const supporting = byId.get(link.target);
   if (supported === undefined || supporting === undefined) {
@@ -223,14 +225,13 @@ const LinkSection: FunctionComponent<LinkSectionProps> = ({ link, byId, namesIts
 
   return (
     <>
-      <div className="flex items-start gap-2.5 p-3.5">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
+      {showsEnds && (
+        <div className="flex flex-col gap-1 p-3.5">
           <LinkEnd node={supporting} />
           <Connector><Trans>supports</Trans></Connector>
           <LinkEnd node={supported} />
-        </span>
-        {closeButton}
-      </div>
+        </div>
+      )}
 
       {roles !== null && (
         <dl className="m-0 flex flex-col gap-2.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
@@ -280,14 +281,13 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
 }) => {
   const byId = new Map(model.nodes.map((node) => [node.id, node]));
   const mutual = isMutualEdge(edge);
-  const closeButton = (
-    <IconButton
-      priority="tertiary"
-      aria-label={t`Close the panel`}
-      icon={<Icon name="x" size={16} />}
-      onClick={onClose}
-    />
-  );
+  const [first] = edge.links;
+  const end = (id: string): GraphLinkEnd => {
+    const node = byId.get(id);
+    return node === undefined
+      ? { node: null, name: '' }
+      : { node: isTechnicalNode(node.type) ? null : { id: node.id, type: node.type, data: node.data }, name: node.label };
+  };
 
   return (
     <aside
@@ -295,29 +295,30 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
       aria-label={mutual ? t`Selected links` : t`Selected link`}
       className={`${OVER_CANVAS_PANEL_CLASS} overflow-y-auto overflow-x-hidden`}
     >
+      {first !== undefined && <GraphLinkPanelHeader type={first.kind} source={end(first.source)} target={end(first.target)} onClose={onClose} />}
       {edge.links.map((link, index) => (
-        <div key={link.id} className="flex flex-col" style={index > 0 ? { borderTop: SECTION_RULE } : undefined}>
+        <div key={link.id} className="flex flex-col" style={{ borderTop: SECTION_RULE }}>
           {link.kind === 'primary_dependency' ? (
             <PrimaryLinkSection
               link={link}
               byId={byId}
               namesItsDelete={mutual}
               onDelete={deletesPrimaryLinks === true ? onDelete : undefined}
-              closeButton={index === 0 ? closeButton : null}
+              showsEnds={index > 0}
             />
-          ) : link.relation === undefined ? (
+          ) : link.relation !== undefined ? (
+            <RelationSection link={link} byId={byId} showsEnds={index > 0} />
+          ) : isStoredLinkKind(link.kind) ? (
             <LinkSection
               link={link}
               byId={byId}
               namesItsDelete={mutual}
               onEdit={onEdit}
               onDelete={onDelete}
-              closeButton={index === 0 ? closeButton : null}
+              showsEnds={index > 0}
               shareExplanation={shareExplanation}
             />
-          ) : (
-            <RelationSection link={link} byId={byId} closeButton={index === 0 ? closeButton : null} />
-          )}
+          ) : null}
         </div>
       ))}
     </aside>

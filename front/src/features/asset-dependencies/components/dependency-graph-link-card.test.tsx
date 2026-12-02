@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DependencyGraphEdge, DependencyGraphModel, DependencyGraphNode } from '../dependency-graph-utils';
 import { drawnEdges } from '../dependency-graph-utils';
+import { registerGraphEntities } from '../../graph-entity-registrations';
 import { DependencyGraphLinkCard } from './dependency-graph-link-card';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -33,6 +34,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 beforeAll(() => {
   i18n.load('en', {});
   i18n.activate('en');
+  registerGraphEntities();
 });
 
 afterEach(() => {
@@ -100,12 +102,12 @@ const positions = (...texts: Array<string>): Array<number> => {
 };
 
 describe('DependencyGraphLinkCard', () => {
-  it('reads a link to the primary asset as the supporting asset supports the primary asset', () => {
+  it('opens on the header of its type: the link said as a sentence, then its two ends', () => {
     renderCard('l1');
 
-    const [supporting, verb, supported] = positions('db-fact-prod', 'supports', 'Customer billing');
-    expect(supporting).toBeLessThan(verb);
-    expect(verb).toBeLessThan(supported);
+    expect(screen.getByText('Customer billing depends on db-fact-prod')).toBeTruthy();
+    const read = screen.getByRole('complementary', { name: 'Selected link' }).textContent ?? '';
+    expect(read).toContain('FromCustomer billingTodb-fact-prodOriginRecorded');
   });
 
   it('lists the roles of a link to the primary asset and the criteria they carry', () => {
@@ -128,9 +130,7 @@ describe('DependencyGraphLinkCard', () => {
   it('reads a link between two supporting assets with its verb, and offers only Delete', () => {
     const { onDelete } = renderCard('l2');
 
-    const [supporting, verb, supported] = positions('esx-cluster-02', 'supports', 'db-fact-prod');
-    expect(supporting).toBeLessThan(verb);
-    expect(verb).toBeLessThan(supported);
+    expect(screen.getByText('db-fact-prod depends on esx-cluster-02')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByText('Inherited criteria')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -141,8 +141,9 @@ describe('DependencyGraphLinkCard', () => {
   it('reads each link of a mutual dependency as a link of its own, each with its own Delete', () => {
     const { onDelete } = renderCard('l3');
 
+    expect(screen.getByText('esx-cluster-02 depends on esx-cluster-03')).toBeTruthy();
     const card = screen.getByRole('complementary', { name: 'Selected links' });
-    expect(card.textContent).toBe('esx-cluster-03Hostsupportsesx-cluster-02HostDeleteesx-cluster-02Hostsupportsesx-cluster-03HostDelete');
+    expect(card.textContent).toContain('esx-cluster-02Hostsupportsesx-cluster-03HostDelete');
     fireEvent.click(screen.getByRole('button', { name: 'Delete the link: esx-cluster-03 supports esx-cluster-02' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete the link: esx-cluster-02 supports esx-cluster-03' }));
 
@@ -181,9 +182,9 @@ describe('DependencyGraphLinkCard on an access relation', () => {
   it('reads from the device to its user, then the band the user gives it, then where and when it was read', () => {
     renderRelation();
 
-    const [laptop, user, given, sentence, source] = positions('PC-FIN-017', 'Claire Martin', 'Criticality given', 'Claire Martin (Very High), which gives High', 'Intune');
-    expect(laptop).toBeLessThan(user);
-    expect(user).toBeLessThan(given);
+    const [user, laptop, given, sentence, source] = positions('Claire Martin', 'PC-FIN-017', 'Criticality given', 'Claire Martin (Very High), which gives High', 'Intune');
+    expect(user).toBeLessThan(laptop);
+    expect(laptop).toBeLessThan(given);
     expect(given).toBeLessThan(sentence);
     expect(sentence).toBeLessThan(source);
     expect(screen.getByText('First observation')).toBeTruthy();

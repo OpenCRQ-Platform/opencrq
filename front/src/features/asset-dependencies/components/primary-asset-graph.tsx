@@ -585,7 +585,6 @@ export const PrimaryAssetGraph: FunctionComponent<PrimaryAssetGraphProps> = ({
       }}
       linkLabel={linkLabel}
       mirroredLink={isMutual}
-      isSelectableLink={(link) => !isScenarioLink(link)}
       fadedIds={fadedIds}
       onNodeClick={activate}
       onLinkClick={activateEdge}

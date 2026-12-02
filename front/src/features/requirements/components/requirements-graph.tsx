@@ -3,6 +3,7 @@ import type { FocusHops } from '../../../components/shared/column-graph-focus-ho
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import { useState } from 'react';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { GraphActionContext } from '../../../components/shared/graph-node-actions';
@@ -36,8 +37,10 @@ import { ringAlpha } from '../../asset-dependencies/dependency-graph-utils';
 import { criteriaText } from '../../asset-dependencies/requirement-layer-labels';
 import { BUSINESS_RESOURCE_TYPE } from '../../business-value-categories/business-resource-entity-registrations';
 import { INTERESTED_PARTY_TYPE } from '../../interested-parties/interested-party-entity-registrations';
-import { RISK_SCENARIO_TYPE } from '../../risk-scenarios/graph/scenario-entity-type';
-import { REQUIREMENT_TYPE } from '../requirement-entity-type';
+import { RISK_SCENARIO_TYPE, SCENARIO_BREAK_LINK, SCENARIO_TARGET_LINK } from '../../risk-scenarios/graph/scenario-entity-type';
+import { CARRIED_BY_LINK, OWED_TO_LINK, REQUIREMENT_TARGETS_LINK, REQUIREMENT_TYPE } from '../requirement-entity-type';
+import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
+import { Panel } from '../../asset-dependencies/components/primary-asset-graph-panels';
 import { elementGraphSelectionLabels } from '../../asset-dependencies/graph-selection-labels';
 import { businessResourceName } from '../../business-value-categories';
 import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
@@ -83,6 +86,17 @@ export const requirementsGraphEntity = (model: RequirementsGraphModel, node: Req
     case 'party':
       return { id: node.party.id, type: INTERESTED_PARTY_TYPE, data: node.party };
   }
+};
+
+/** The registered type a link of the requirements graph stands for. */
+export const requirementsLinkType = (model: RequirementsGraphModel, edge: RequirementsGraphEdge): string => {
+  if (edge.scenarioKind !== undefined) {
+    return edge.scenarioKind === 'breaks' ? SCENARIO_BREAK_LINK : SCENARIO_TARGET_LINK;
+  }
+  if (edge.chain !== undefined) {
+    return edge.chain === 'owed-to' ? OWED_TO_LINK : 'primary_dependency';
+  }
+  return model.nodes.find((node) => node.id === edge.source)?.kind === 'resource' ? CARRIED_BY_LINK : REQUIREMENT_TARGETS_LINK;
 };
 
 export const nodeName = (node: RequirementsGraphNode): string => {
@@ -207,6 +221,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   markedNodeId,
 }) => {
   const { effectiveTheme } = useTheme();
+  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
   const palette = {
     surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
     label: readCanvasColor('--fds-text-default-primary', '#0b0b0b'),
@@ -323,7 +338,19 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   const captionDepth = (): number => LABEL_OFFSET + CAPTION_HEIGHT;
 
   const activate = (node: RequirementsGraphNode | undefined): void => {
+    setSelectedLinkId(null);
     onSelect(node === undefined || selectedId === node.id ? null : node.id);
+  };
+  const activateLink = (edge: RequirementsGraphEdge): void => {
+    onSelect(null);
+    setSelectedLinkId(edge.id === selectedLinkId ? null : edge.id);
+  };
+  const selectedLink = selectedLinkId === null ? undefined : model.edges.find((edge) => edge.id === selectedLinkId);
+  const linkEnd = (id: string) => {
+    const node = model.nodes.find((candidate) => candidate.id === id);
+    return node === undefined
+      ? { node: null, name: '' }
+      : { node: requirementsGraphEntity(model, node), name: nodeName(node), onSelect: () => activate(node) };
   };
 
   const focusHops: ColumnGraphFocusHopsProps = {
@@ -334,7 +361,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     ...addressedFocus,
   };
 
-  return (
+  const graph = (
     <ColumnGraph
       nodes={model.nodes}
       links={model.edges}
@@ -357,8 +384,9 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
         ? undefined
         : (node) => ({ name: nodeName(node), actions: [...registeredNodeActions(entityOf(node), actionContext), ...(nodeActions?.(node) ?? [])] })}
       followedNodeId={selectedId}
+      onLinkClick={activateLink}
       selection={{
-        current: selectedId === null ? null : { kind: 'node', id: selectedId },
+        current: selectedLinkId !== null ? { kind: 'link', id: selectedLinkId } : (selectedId === null ? null : { kind: 'node', id: selectedId }),
         labels: elementGraphSelectionLabels(),
         onPick,
         nodeType: (node) => {
@@ -385,5 +413,20 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
         </li>
       ))}
     />
+  );
+  return (
+    <>
+      {graph}
+      {selectedLink !== undefined && (
+        <Panel label={t`Selected link`}>
+          <GraphLinkPanelHeader
+            type={requirementsLinkType(model, selectedLink)}
+            source={linkEnd(selectedLink.source)}
+            target={linkEnd(selectedLink.target)}
+            onClose={() => setSelectedLinkId(null)}
+          />
+        </Panel>
+      )}
+    </>
   );
 };

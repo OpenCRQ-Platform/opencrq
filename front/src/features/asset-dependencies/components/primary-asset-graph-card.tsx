@@ -52,7 +52,7 @@ import { useGraphArrangement } from '../use-graph-arrangement';
 import { measureFitHeight } from '../../../components/shared/graph-fit-height';
 import { overallLevelColorProperty, overallLevelLabel, PrimaryAssetGraph } from './primary-asset-graph';
 import { primaryAssetGraphFilterLines, primaryAssetGraphImageCaption } from './primary-asset-graph-image-caption';
-import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel } from './primary-asset-graph-panels';
+import { PrimaryAssetGraphEdgePanel, PrimaryAssetGraphNodePanel, RequirementLinkPanel, ScenarioLinkPanel } from './primary-asset-graph-panels';
 import { BlastRadiusCard } from './blast-radius-card';
 import { LineSample } from './dependency-graph-legend';
 import { FailingAssetPicker } from './failing-asset-picker';
@@ -371,6 +371,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     ? model.scenarios.find((node) => node.id === selection.id)?.scenario
     : undefined;
   const selectedRequirementLink = selection?.kind === 'edge' ? model.requirementLinks.find((link) => link.id === selection.id) : undefined;
+  const selectedScenarioLink = selection?.kind === 'edge' ? model.scenarioLinks.find((link) => link.id === selection.id) : undefined;
   const selectNode = (id: string): void => setSelection({ kind: 'node', id });
   const nameOfPicked = (id: string): string => model.nodes.find((node) => node.id === id)?.asset.name
     ?? model.requirements.find((node) => node.id === id)?.requirement.name
@@ -698,6 +699,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         {selectedRequirementLink !== undefined && (
           <RequirementLinkPanel
             link={selectedRequirementLink}
+            model={model}
+            onSelectNode={selectNode}
+            onClose={() => setSelection(null)}
+          />
+        )}
+        {selectedScenarioLink !== undefined && (
+          <ScenarioLinkPanel
+            link={selectedScenarioLink}
             model={model}
             onSelectNode={selectNode}
             onClose={() => setSelection(null)}

@@ -18,6 +18,8 @@ export interface GraphLinkType<TData = unknown> {
   text?: (data: TData) => string | null,
   /** Computed rather than recorded, so drawn dashed. */
   derived?: boolean,
+  /** The link said as a sentence from its two ends' names, which the link panel opens on. */
+  reads?: (source: string, target: string) => string,
   /**
    * The end that suffers when the other one fails, which a graph of dependencies lays out on the
    * dependent side and points the arrow at: `source` when left out.

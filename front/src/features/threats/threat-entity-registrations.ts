@@ -18,7 +18,7 @@ export interface ThreatEntity {
 }
 
 const THREAT_TYPES: ReadonlyArray<ThreatEntityType> = ['intrusion-set', 'threat-actor', 'campaign'];
-const ATTRIBUTED_TO_LINK = 'attributed_to';
+export const ATTRIBUTED_TO_LINK = 'attributed_to';
 
 const THREAT_INK = { property: '--fds-color-entities-all-threats', fallback: '#ff9800' };
 
@@ -50,7 +50,7 @@ export const registerThreatGraphTypes = (): void => {
       facts: () => [],
     });
   }
-  registerGraphLinkType({ key: ATTRIBUTED_TO_LINK, label: () => t`Attributed to`, text: () => t`Attributed to` });
+  registerGraphLinkType({ key: ATTRIBUTED_TO_LINK, label: () => t`Attributed to`, text: () => t`Attributed to`, reads: (source, target) => t`${source} is attributed to ${target}` });
   registerGraphNodeAction({
     id: 'open-threat',
     order: 10,

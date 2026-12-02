@@ -290,11 +290,12 @@ export const linkStrengthSteps = (): Array<GraphScaleStep> => STRENGTHS.map((str
 }));
 
 const registerAssetLinks = (): void => {
-  registerGraphLinkType<DependencyGraphEdge>({ key: 'depends_on', label: () => t`supports`, text: roleText });
+  registerGraphLinkType<DependencyGraphEdge>({ key: 'depends_on', label: () => t`supports`, text: roleText, reads: (source, target) => t`${source} depends on ${target}` });
   registerGraphLinkType<DependencyGraphEdge>({
     key: 'primary_dependency',
     label: () => t`Between primary assets`,
     text: () => t`depends on`,
+    reads: (source, target) => t`${source} depends on ${target}`,
     colorBy: [{ id: 'strength', label: () => t`Link strength`, valueOf: (link) => link.strength ?? null, steps: linkStrengthSteps }],
   });
   for (const kind of ['primary_user_of', 'reachable_from'] as const satisfies ReadonlyArray<AssetRelationKind>) {

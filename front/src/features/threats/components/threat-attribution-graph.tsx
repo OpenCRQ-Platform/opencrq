@@ -39,7 +39,8 @@ import {
 } from '../../../components/shared/column-graph-paint';
 import { LineSample } from '../../asset-dependencies/components/dependency-graph-legend';
 import { Panel } from '../../asset-dependencies/components/primary-asset-graph-panels';
-import { GapIcon } from '../../../components/ui/gap-icon';
+import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
+import { ATTRIBUTED_TO_LINK } from '../threat-entity-registrations';
 import { ATTRIBUTION_ROW_GAP, buildAttributionGraph, MARKED_REACH } from './threat-attribution-graph-utils';
 import { threatEntityTypeLabel } from './threat-type-badge';
 
@@ -158,6 +159,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [fitSignal, setFitSignal] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
 
   // The overlay covers the page, so the key that leaves every other overlay has to leave this one.
   useEffect(() => {
@@ -194,7 +196,15 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
   const selected = nodes.find((node) => node.id === selectedId && node.kind === 'threat');
   const selectedEntity = selected === undefined ? null : entityOf(selected);
 
+  const selectedLink = selectedLinkId === null ? undefined : links.find((link) => link.id === selectedLinkId);
+  const linkEnd = (id: string) => {
+    const node = nodes.find((candidate) => candidate.id === id);
+    const entity = node === undefined ? null : entityOf(node);
+    return { node: entity, name: node?.name ?? '', onSelect: node === undefined || entity === null ? undefined : () => activate(node) };
+  };
+
   const activate = (node: AttributionGraphNode | undefined): void => {
+    setSelectedLinkId(null);
     if (node === undefined) {
       setSelectedId(null);
       return;
@@ -403,6 +413,10 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       paintLink={paintLink}
       paintOverlay={paintOverlay}
       onNodeClick={activate}
+      onLinkClick={(link) => {
+        setSelectedId(null);
+        setSelectedLinkId(link.id === selectedLinkId ? null : link.id);
+      }}
       onNodeDoubleClick={(node) => {
         if (node.kind === 'fold') {
           onExpand(node.entityType);
@@ -420,7 +434,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
       }}
       followedNodeId={selectedId}
       selection={{
-        current: selectedId === null ? null : { kind: 'node', id: selectedId },
+        current: selectedLinkId !== null ? { kind: 'link', id: selectedLinkId } : (selectedId === null ? null : { kind: 'node', id: selectedId }),
         labels: threatSelectionLabels(),
         isSelectable: (node) => node.kind === 'threat',
         nodeType: (node) => (node.kind === 'fold' ? null : { id: node.entityType, label: threatEntityTypeLabel(node.entityType) }),
@@ -465,6 +479,16 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
           {selected !== undefined && relationsOf(selected.id).length > 0 && (
             <p className="m-0 px-3.5 pb-3 txt-sub-content text-default-secondary">{relationsOf(selected.id).join(', ')}</p>
           )}
+        </Panel>
+      )}
+      {selectedLink !== undefined && (
+        <Panel label={t`Selected link`}>
+          <GraphLinkPanelHeader
+            type={ATTRIBUTED_TO_LINK}
+            source={linkEnd(selectedLink.source)}
+            target={linkEnd(selectedLink.target)}
+            onClose={() => setSelectedLinkId(null)}
+          />
         </Panel>
       )}
     </div>

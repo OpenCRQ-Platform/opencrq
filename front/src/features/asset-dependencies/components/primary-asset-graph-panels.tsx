@@ -13,8 +13,12 @@ import type {
   PrimaryGraphNode,
   RequirementAtStake,
   RequirementGraphLink,
+  ScenarioGraphLink,
 } from '../primary-asset-graph-utils';
 import type { DownstreamHit } from '../downstream-impact-utils';
+import type { PrimaryAssetEntity } from '../asset-entity-types';
+import type { GraphLinkEnd } from '../../../components/shared/graph-link-panel-header';
+import type { RequirementEntity } from '../../requirements/requirement-entity-type';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { chainRequirements, downstreamImpact, flagLoops } from '../downstream-impact-utils';
 import { requirementsAtStake as requirementsAtStakeOf } from '../primary-asset-graph-utils';
@@ -29,6 +33,9 @@ import { columnGraphPanel } from '../../../components/shared/column-graph';
 import { GraphEntityPanelHeader } from '../../../components/shared/graph-entity-panel-header';
 import { SelectionPreview } from '../../../components/shared/selection-preview';
 import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
+import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
+import { REQUIREMENT_TARGETS_LINK, REQUIREMENT_TYPE } from '../../requirements/requirement-entity-type';
+import { RISK_SCENARIO_TYPE, SCENARIO_BREAK_LINK, SCENARIO_TARGET_LINK } from '../../risk-scenarios/graph/scenario-entity-type';
 import { GraphPanelPlacementContext, OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { BrokenBy } from './broken-by';
 import { RequirementLink, RequirementOpenLink } from './requirement-link';
@@ -336,36 +343,40 @@ interface PrimaryAssetGraphEdgePanelProps {
   onClose: () => void,
 }
 
+const primaryLinkEnd = (model: PrimaryGraphModel, id: string, onSelectNode: (id: string) => void): GraphLinkEnd => {
+  const node = model.nodes.find((candidate) => candidate.id === id);
+  if (node === undefined) {
+    return { node: null, name: '' };
+  }
+  const data: PrimaryAssetEntity = { id, name: node.asset.name, overallLevel: node.overallLevel };
+  return { node: { id, type: PRIMARY_ASSET_TYPE, data }, name: node.asset.name, onSelect: () => onSelectNode(id) };
+};
+
 export const PrimaryAssetGraphEdgePanel: FunctionComponent<PrimaryAssetGraphEdgePanelProps> = ({ edge, model, onSelectNode, onClose }) => {
+  const [first] = edge.links;
+  if (first === undefined) {
+    return null;
+  }
   const nameOf = (id: string): string => model.nodes.find((node) => node.id === id)?.asset.name ?? '';
-  const end = (id: string) => (
-    <button
-      type="button"
-      className="w-fit border-0 bg-transparent p-0 text-left txt-category text-default-primary hover:underline"
-      onClick={() => onSelectNode(id)}
-    >
-      {nameOf(id)}
-    </button>
-  );
   return (
     <Panel label={t`Selected dependency`}>
-      <div className="flex items-start gap-2 px-3.5 pt-3.5">
-        <span className="min-w-0 flex-1 txt-sub-content text-default-secondary">
-          <Trans>Dependency between primary assets</Trans>
-        </span>
-        <CloseButton onClose={onClose} />
-      </div>
-      {edge.links.map((link) => (
-        <div key={link.id} className="flex flex-col gap-1 px-3.5 py-3">
-          {end(link.dependentAssetId)}
-          <span className="txt-sub-content text-default-secondary"><Trans>depends on</Trans></span>
-          {end(link.providerAssetId)}
-          <dl className="m-0 mt-2 flex flex-col">
+      <GraphLinkPanelHeader
+        type="primary_dependency"
+        source={primaryLinkEnd(model, first.dependentAssetId, onSelectNode)}
+        target={primaryLinkEnd(model, first.providerAssetId, onSelectNode)}
+        onClose={onClose}
+      />
+      {edge.links.map((link) => {
+        const dependent = nameOf(link.dependentAssetId);
+        const provider = nameOf(link.providerAssetId);
+        return (
+          <dl key={link.id} className="m-0 flex flex-col px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+            {edge.links.length > 1 && <span className="txt-sub-content text-default-secondary">{t`${dependent} depends on ${provider}`}</span>}
             <PropertyRow label={t({ message: 'Strength', context: 'of a dependency' })}>{getLinkStrengthLabel(link.strength)}</PropertyRow>
             <PropertyRow label={t`Runs through`}>{link.dependencyResourceTypeName ?? <EmptyValue />}</PropertyRow>
           </dl>
-        </div>
-      ))}
+        );
+      })}
     </Panel>
   );
 };
@@ -379,32 +390,52 @@ interface RequirementLinkPanelProps {
 
 export const RequirementLinkPanel: FunctionComponent<RequirementLinkPanelProps> = ({ link, model, onSelectNode, onClose }) => {
   const requirement = model.requirements.find((node) => node.id === link.source)?.requirement.name ?? '';
-  const asset = model.nodes.find((node) => node.id === link.target)?.asset.name ?? '';
-  const end = (id: string, name: string) => (
-    <button
-      type="button"
-      className="w-fit border-0 bg-transparent p-0 text-left txt-category text-default-primary hover:underline"
-      onClick={() => onSelectNode(id)}
-    >
-      {name}
-    </button>
-  );
+  const data: RequirementEntity = { id: link.source, name: requirement };
   return (
     <Panel label={t`Selected requirement link`}>
-      <div className="flex items-start gap-2 px-3.5 pt-3.5">
-        <span className="min-w-0 flex-1 txt-sub-content text-default-secondary">
-          <Trans>Requirement on a primary asset</Trans>
-        </span>
-        <CloseButton onClose={onClose} />
-      </div>
-      <div className="flex flex-col gap-1 px-3.5 py-3">
-        {end(link.source, requirement)}
-        <span className="txt-sub-content text-default-secondary"><Trans>covers</Trans></span>
-        {end(link.target, asset)}
-        <dl className="m-0 mt-2 flex flex-col">
-          <PropertyRow label={t`Targeted`}>{targetingWay(link)}</PropertyRow>
-        </dl>
-      </div>
+      <GraphLinkPanelHeader
+        type={REQUIREMENT_TARGETS_LINK}
+        source={{ node: { id: link.source, type: REQUIREMENT_TYPE, data }, name: requirement, onSelect: () => onSelectNode(link.source) }}
+        target={primaryLinkEnd(model, link.target, onSelectNode)}
+        onClose={onClose}
+      />
+      <dl className="m-0 flex flex-col px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
+        <PropertyRow label={t`Targeted`}>{targetingWay(link)}</PropertyRow>
+      </dl>
+    </Panel>
+  );
+};
+
+interface ScenarioLinkPanelProps {
+  link: ScenarioGraphLink,
+  model: PrimaryGraphModel,
+  onSelectNode: (id: string) => void,
+  onClose: () => void,
+}
+
+/** A risk scenario targeting a primary asset or breaking a requirement: read only, the scenario being edited on its own page. */
+export const ScenarioLinkPanel: FunctionComponent<ScenarioLinkPanelProps> = ({ link, model, onSelectNode, onClose }) => {
+  const scenario = model.scenarios.find((node) => node.id === link.target)?.scenario;
+  const requirement = model.requirements.find((node) => node.id === link.source)?.requirement;
+  const source: GraphLinkEnd = link.kind === 'hits'
+    ? primaryLinkEnd(model, link.source, onSelectNode)
+    : {
+      node: requirement === undefined ? null : { id: link.source, type: REQUIREMENT_TYPE, data: { id: link.source, name: requirement.name } satisfies RequirementEntity },
+      name: requirement?.name ?? '',
+      onSelect: () => onSelectNode(link.source),
+    };
+  return (
+    <Panel label={t`Selected link`}>
+      <GraphLinkPanelHeader
+        type={link.kind === 'hits' ? SCENARIO_TARGET_LINK : SCENARIO_BREAK_LINK}
+        source={source}
+        target={{
+          node: scenario === undefined ? null : { id: link.target, type: RISK_SCENARIO_TYPE, data: scenario },
+          name: scenario?.name ?? '',
+          onSelect: () => onSelectNode(link.target),
+        }}
+        onClose={onClose}
+      />
     </Panel>
   );
 };

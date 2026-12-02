@@ -19,6 +19,7 @@ import type { GraphRequirement, GraphRiskScenario } from '../risk-scenarios/grap
 import type { GraphTechnicalLinkType } from '../../components/shared/graph-technical-nodes';
 import type { PrimaryAssetEntity, SupportingAssetEntity } from './asset-entity-types';
 import { AGGREGATE_NODE, INTERNET_NODE } from '../../components/shared/graph-technical-nodes';
+import { graphLinkType } from '../../components/shared/graph-link-types';
 import { fadedAlpha } from '../../components/shared/column-graph-paint';
 import { assetNameText } from '../../utils/asset-name-utils';
 import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from './asset-entity-types';
@@ -831,8 +832,9 @@ export interface DrawnEdge {
 
 export const isMutualEdge = (edge: DrawnEdge): boolean => edge.links.length > 1;
 
+/** A link of a registered type, a computed one included: the technical links of the engine stay out of reach. */
 export const isSelectableEdge = (edge: DrawnEdge): boolean =>
-  (isStoredLinkKind(edge.kind) || edge.kind === 'primary_dependency') && !edge.links.some((link) => link.grouped === true);
+  (isStoredLinkKind(edge.kind) || edge.kind === 'primary_dependency' || graphLinkType(edge.kind) !== undefined) && !edge.links.some((link) => link.grouped === true);
 
 /** Not an access relation: its connector reconciles it. */
 export const isDeletableLink = (link: DependencyGraphEdge): boolean =>

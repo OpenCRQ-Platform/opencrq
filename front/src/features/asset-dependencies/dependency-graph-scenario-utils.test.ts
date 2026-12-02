@@ -3,7 +3,7 @@ import type { GraphRequirement, GraphRiskScenario } from '../risk-scenarios/grap
 import type { DependencyGraphModel, DependencyGraphNode } from './dependency-graph-utils';
 import { focusReach } from '../../components/shared/column-graph-focus-hops-utils';
 import { addScenarioLayer, fadedScenarioIds } from './dependency-graph-scenario-utils';
-import { drawnEdges, isSelectableEdge, nodeNeighbours } from './dependency-graph-utils';
+import { drawnEdges, isDeletableLink, nodeNeighbours } from './dependency-graph-utils';
 import { fadedTypeIds, legendTypes, linkKindCounts } from './dependency-graph-legend-utils';
 
 const node = (id: string, type: string, level: number): DependencyGraphNode => ({
@@ -49,14 +49,14 @@ describe('addScenarioLayer', () => {
     expect(layered).toBe(MODEL);
   });
 
-  it('should keep the layer out of what a node reads of its neighbours and out of the selectable links', () => {
+  it('should keep the layer out of what a node reads of its neighbours and out of the links a reader can delete', () => {
     const layered = addScenarioLayer(MODEL, [scenario('outage', ['billing'])]);
     if (layered === null) {
       throw new Error('expected a layered model');
     }
 
     expect(nodeNeighbours(layered, 'billing').providers.map((provider) => provider.id)).toEqual(['hosting']);
-    expect(drawnEdges(layered).filter(isSelectableEdge).map((edge) => edge.id)).toEqual(['l1']);
+    expect(drawnEdges(layered).flatMap((edge) => edge.links).filter(isDeletableLink).map((link) => link.id)).toEqual(['l1']);
   });
 
   it('should count the scenario as a type and its links as a kind in the legend', () => {
@@ -110,14 +110,14 @@ describe('addScenarioLayer with requirements', () => {
     expect(layered?.nodes.some((candidate) => candidate.type === 'requirement')).toBe(false);
   });
 
-  it('should keep a requirement read only: not a neighbour, nor a selectable link, and counted in the legend', () => {
+  it('should keep a requirement read only: not a neighbour, nor a link a reader can delete, and counted in the legend', () => {
     const layered = addScenarioLayer(MODEL, [scenario('outage', ['billing'])], [UPTIME]);
     if (layered === null) {
       throw new Error('expected a layered model');
     }
 
     expect(nodeNeighbours(layered, 'uptime')).toEqual({ providers: [], dependents: [] });
-    expect(drawnEdges(layered).filter(isSelectableEdge).map((edge) => edge.id)).toEqual(['l1']);
+    expect(drawnEdges(layered).flatMap((edge) => edge.links).filter(isDeletableLink).map((link) => link.id)).toEqual(['l1']);
     expect(legendTypes(layered).find((type) => type.key === 'requirement')?.count).toBe(1);
     expect(linkKindCounts(layered).find((entry) => entry.key.by === 'break')?.count).toBe(1);
   });
