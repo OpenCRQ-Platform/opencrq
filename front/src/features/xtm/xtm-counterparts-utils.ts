@@ -25,3 +25,23 @@ export const chunkCounterpartKeys = (keys: ReadonlyArray<string>): Array<Array<s
   }
   return chunks;
 };
+
+interface CounterpartLookupResult<TCounterpart, TProduct> {
+  data?: { counterparts: Array<TCounterpart>, unavailable: Array<TProduct> },
+  isError: boolean,
+}
+
+/**
+ * The lookups of one key list read as one: `data` only once every lookup has answered, since a
+ * reader picking the best counterpart would otherwise act on the first lookup back.
+ */
+export const combineCounterpartLookups = <TCounterpart, TProduct>(results: ReadonlyArray<CounterpartLookupResult<TCounterpart, TProduct>>) => {
+  const answers = results.flatMap((result) => (result.data ? [result.data] : []));
+  const isComplete = results.length > 0 && answers.length === results.length;
+  return {
+    data: isComplete
+      ? { counterparts: answers.flatMap((answer) => answer.counterparts), unavailable: [...new Set(answers.flatMap((answer) => answer.unavailable))] }
+      : undefined,
+    isError: results.some((result) => result.isError),
+  };
+};

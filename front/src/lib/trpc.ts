@@ -19,10 +19,11 @@ const httpOptions = (tenantId: string | null) => ({
 });
 
 /**
- * A batch of queries is one GET carrying every input in its URL: past the reverse proxy's limit (8 KB
- * for nginx) the proxy answers an HTML 414, so a batch splits before it.
+ * A batch of queries is one GET carrying every input in its URL, which the reverse proxy refuses with
+ * an HTML 414 past its limit (8 KB for nginx). A batch splits below it, and a single query past it
+ * fails in the client, so the limit stays close to the proxy's.
  */
-const batchOptions = (tenantId: string | null) => ({ ...httpOptions(tenantId), maxURLLength: 4000 });
+const batchOptions = (tenantId: string | null) => ({ ...httpOptions(tenantId), maxURLLength: 7000 });
 
 export const trpcClient = createTRPCClient<TRPCRouter>({
   links: [
