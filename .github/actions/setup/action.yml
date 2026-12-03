@@ -38,15 +38,19 @@ runs:
 
     # Yarn turns hardened mode on by itself on a public repository's pull requests. One job checking
     # the lockfile is enough, and a dozen re-resolving it at once had the registry drop connections.
-    # The retry covers the drops left on the one job still doing it.
+    # The retry covers the drops left. It is for a network error only: any other failure, a stale
+    # lockfile first, would fail the same way again. Yarn retries ECONNRESET and ETIMEDOUT itself,
+    # but not the ECANCELED of a TLS socket torn down mid-request.
     - name: Install dependencies
       shell: bash
       env:
         YARN_ENABLE_HARDENED_MODE: ${{ inputs.hardened == 'true' && '1' || '0' }}
       run: |
+        log="$RUNNER_TEMP/yarn-install.log"
         for attempt in 1 2 3; do
-          yarn install --immutable && exit 0
-          echo "::warning::yarn install failed (attempt $attempt of 3)"
+          yarn install --immutable 2>&1 | tee "$log" && exit 0
+          [ "$attempt" -lt 3 ] || exit 1
+          grep -qE 'YN0035|ECANCELED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up' "$log" || exit 1
+          echo "::warning::yarn install failed on a network error (attempt $attempt of 3), retrying"
           sleep 10
         done
-        exit 1
