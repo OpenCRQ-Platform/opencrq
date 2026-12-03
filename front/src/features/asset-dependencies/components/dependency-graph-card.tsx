@@ -1,5 +1,5 @@
-import { Button, Paper, Spinner, Text, Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
-import { Skeleton, toast } from '@filigran/ui';
+import { Button, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
+import { toast } from '../../../lib/toast';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ColumnGraphFilters, ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
@@ -71,7 +71,6 @@ import { GraphHistoryContext, useGraphHistory } from '../../../components/shared
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
 import { PrimaryAssetPanel } from './primary-asset-graph-panels';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
-import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraph } from './dependency-graph';
 import { dependencyGraphImageCaption } from './dependency-graph-image-caption';
 import { dependencyGraphLegend, legendLinkLabel } from './dependency-graph-legend';

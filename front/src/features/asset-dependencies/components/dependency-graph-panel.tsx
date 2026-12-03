@@ -401,7 +401,7 @@ const EntitySection: FunctionComponent<{
       {actionContext !== undefined && actions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3.5 pt-1">
           {actions.map((action) => {
-            const Icon = action.icon;
+            const ActionIcon = action.icon;
             const reason = action.disabledReason?.(typed, actionContext);
             return (
               <Button
@@ -411,7 +411,7 @@ const EntitySection: FunctionComponent<{
                 title={reason}
                 onClick={() => action.onSelect(typed, actionContext)}
               >
-                <Icon className="size-3.5" aria-hidden />
+                <ActionIcon className="size-3.5" aria-hidden />
                 {action.label()}
               </Button>
             );

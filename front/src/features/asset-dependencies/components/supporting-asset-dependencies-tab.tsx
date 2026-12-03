@@ -3,7 +3,6 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory } from '@app/module/client';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';

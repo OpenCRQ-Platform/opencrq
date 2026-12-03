@@ -1,10 +1,4 @@
-import { createFileRoute, Outlet, redirect, linkOptions } from '@tanstack/react-router';
-import { Button, Text } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { PrimaryAssetUpdateSheet } from '../../../../../features';
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { riskScopeHref } from '../../../../../features/organizations/scope-path-utils';
 import { trpcClient } from '../../../../../lib';
 

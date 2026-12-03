@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton, Text } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';

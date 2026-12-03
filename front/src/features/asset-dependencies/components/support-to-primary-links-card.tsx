@@ -1,15 +1,14 @@
 import type { AssetCategory, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { includesFolded } from '@app/utils/text-fold';
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate, Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
-import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
 import { DebouncedSearchField } from '../../../components/shared';

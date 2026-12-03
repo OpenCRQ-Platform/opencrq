@@ -1,5 +1,4 @@
-import { Text, TooltipProvider } from '@filigran/design-system';
-import { Skeleton } from '@filigran/ui';
+import { Skeleton, Text, TooltipProvider } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';

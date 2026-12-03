@@ -9,7 +9,6 @@ import type { GraphEntityNode } from '../../../components/shared/graph-entity-ty
 import type { ThreatEntity } from '../threat-entity-registrations';
 import type { AttributionGraphColumn, AttributionGraphLink, AttributionGraphNode } from './threat-attribution-graph-utils';
 import type { AttributionReference } from './threat-overview-utils';
-import { Icon } from '@filigran/design-system';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { createEntityPainter, entityCard, entityTypesLegendSection, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';

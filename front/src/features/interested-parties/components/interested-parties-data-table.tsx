@@ -1,6 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { includesFolded } from '@app/utils/text-fold';
-import { useToast } from '@filigran/ui';
+import { useToast } from '../../../lib/toast';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';

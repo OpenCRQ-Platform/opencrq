@@ -6132,7 +6132,8 @@
               "dependencies",
               "blast-radius",
               "requirement-blast-radius",
-              "requirements"
+              "requirements",
+              "interested-parties"
             ]
           },
           "subjectId": {
@@ -6161,7 +6162,8 @@
               "dependencies",
               "blast-radius",
               "requirement-blast-radius",
-              "requirements"
+              "requirements",
+              "interested-parties"
             ]
           },
           "subjectId": {
@@ -6190,7 +6192,8 @@
               "dependencies",
               "blast-radius",
               "requirement-blast-radius",
-              "requirements"
+              "requirements",
+              "interested-parties"
             ]
           },
           "subjectId": {

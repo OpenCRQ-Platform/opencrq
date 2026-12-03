@@ -9,7 +9,7 @@ import { useCrqSimulationOrchestrator } from './use-crq-simulation-orchestrator'
 
 const toast = vi.fn();
 
-vi.mock('@filigran/ui', async (importOriginal) => ({
+vi.mock('../../lib/toast', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useToast: () => ({ toast }),
 }));

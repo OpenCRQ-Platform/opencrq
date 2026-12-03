@@ -958,8 +958,7 @@ msgstr "{figure} · {verdict}"
 
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} moved with no input, model or estate change recorded between these runs"
-msgid "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
-msgstr "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
+
 msgid "{finding} affects {asset}"
 msgstr "{finding} affects {asset}"
 
@@ -4075,8 +4074,6 @@ msgstr "Business exception"
 msgid "Business function"
 msgstr "Business function"
 
-msgid "Business resource unavailable"
-msgstr "Business resource unavailable"
 msgid "Business resource"
 msgstr "Business resource"
 
@@ -4085,6 +4082,9 @@ msgstr "Business resource {name}, carried by {carriers}."
 
 msgid "Business resource {name}, carried by no primary asset."
 msgstr "Business resource {name}, carried by no primary asset."
+
+msgid "Business resource unavailable"
+msgstr "Business resource unavailable"
 
 msgid "Business resources"
 msgstr "Business resources"
@@ -4181,13 +4181,14 @@ msgstr "Cardholder and payment data an attacker can use to carry out fraud: PANs
 msgid "Cards view"
 msgstr "Cards view"
 
-msgid "carried by the category, no finding and no test here"
-msgstr "carried by the category, no finding and no test here"
 msgid "carried by"
 msgstr "carried by"
 
 msgid "Carried by no primary asset"
 msgstr "Carried by no primary asset"
+
+msgid "carried by the category, no finding and no test here"
+msgstr "carried by the category, no finding and no test here"
 
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Case-insensitive. A wildcard pattern matches the whole name."
@@ -4513,8 +4514,6 @@ msgstr "Collapse section"
 
 msgid "Collector unreachable"
 msgstr "Collector unreachable"
-msgid "Collapse the legend"
-msgstr "Collapse the legend"
 
 msgid "Columns"
 msgstr "Columns"
@@ -6603,17 +6602,18 @@ msgstr "Exploitation, primary impact and secondary impact follow each other in t
 msgid "Exploited By"
 msgstr "Exploited By"
 
+msgid "Export"
+msgstr "Export"
+
+msgid "Export as image"
+msgstr "Export as image"
+
 msgid "Export failed"
 msgstr "Export failed"
 
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposed"
-msgid "Export"
-msgstr "Export"
-
-msgid "Export as image"
-msgstr "Export as image"
 
 msgid "Exposed assets"
 msgstr "Exposed assets"
@@ -7077,8 +7077,6 @@ msgstr "Four columns, each a split of the same total, so the ribbon widths add u
 
 msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 msgstr "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-msgid "Frame the selection"
-msgstr "Frame the selection"
 
 msgid "Framework"
 msgstr "Framework"
@@ -10197,6 +10195,7 @@ msgstr "No year found"
 
 msgid "Nobody has access to OpenCRQ yet"
 msgstr "Nobody has access to OpenCRQ yet"
+
 msgid "Node size"
 msgstr "Node size"
 
@@ -10279,6 +10278,7 @@ msgstr "Not assessed"
 
 msgid "Not assessed ({categoryLabel} category)"
 msgstr "Not assessed ({categoryLabel} category)"
+
 msgid "Not broken"
 msgstr "Not broken"
 
@@ -13158,10 +13158,11 @@ msgstr "Security platform"
 msgid "Security platform families"
 msgstr "Security platform families"
 
-msgid "See all assessments"
-msgstr "See all assessments"
 msgid "See all"
 msgstr "See all"
+
+msgid "See all assessments"
+msgstr "See all assessments"
 
 msgid "See all assets"
 msgstr "See all assets"
@@ -14538,6 +14539,7 @@ msgstr "Technique values"
 
 msgid "Technique verdict"
 msgstr "Technique verdict"
+
 msgid "Technique, {expectation}"
 msgstr "Technique, {expectation}"
 
@@ -14972,10 +14974,11 @@ msgstr "The finding count on a technique is corroboration, not an input: the eng
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "The findings for this scenario are unavailable, so this is not a clean scenario."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
-msgstr "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
 msgid "The first figure counts the primary assets the outage stops through Critical or Important links, and a supporting asset's counts those it supports directly too. The second is how many of them have a very high overall level, which ranks the list."
 msgstr "The first figure counts the primary assets the outage stops through Critical or Important links, and a supporting asset's counts those it supports directly too. The second is how many of them have a very high overall level, which ranks the list."
+
+msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
+msgstr "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."
@@ -15634,6 +15637,7 @@ msgstr "this asset"
 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
+
 msgid "This asset is the requirement's only target: edit the requirement to give it another one first"
 msgstr "This asset is the requirement's only target: edit the requirement to give it another one first"
 
@@ -15699,6 +15703,7 @@ msgstr "This CVE is already attached to this asset"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "This dashboard has been deleted or is no longer accessible."
+
 msgid "This dependency was already declared."
 msgstr "This dependency was already declared."
 
@@ -16161,8 +16166,6 @@ msgstr "Threshold amount"
 msgid "Threshold applied"
 msgstr "Threshold applied"
 
-msgid "Through XTM One"
-msgstr "Through XTM One"
 msgid "Through"
 msgstr "Through"
 
@@ -16189,6 +16192,9 @@ msgstr "Through links"
 
 msgid "Through the requirements"
 msgstr "Through the requirements"
+
+msgid "Through XTM One"
+msgstr "Through XTM One"
 
 msgid "Tick at least one criterion"
 msgstr "Tick at least one criterion"

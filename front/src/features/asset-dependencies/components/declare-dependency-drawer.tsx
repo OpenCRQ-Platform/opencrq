@@ -1,6 +1,6 @@
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 import { IconButton, Text } from '@filigran/design-system';
-import { useToast } from '@filigran/ui';
+import { useToast } from '../../../lib/toast';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -29,8 +29,8 @@ type FormValues = z.infer<typeof formSchema>;
 
 /** What each kind of link asks for: roles on a link to a primary asset, a strength between two of them. */
 const buildFormSchema = (kind: DrawnDependency['kind']) => formSchema
-  .refine((values) => kind !== 'support_to_primary' || values.roles.length > 0, { path: ['roles'], message: t`Choose at least one role` })
-  .refine((values) => kind !== 'primary_to_primary' || values.strength !== null, { path: ['strength'], message: t`Choose a strength` });
+  .refine((values) => kind !== 'support_to_primary' || values.roles.length > 0, { path: ['roles'], error: t`Choose at least one role` })
+  .refine((values) => kind !== 'primary_to_primary' || values.strength !== null, { path: ['strength'], error: t`Choose a strength` });
 
 /** The drawer tells the outcome itself, a skip or a deleted asset included. */
 const WRITE_OPTIONS = { meta: { skipSuccessToast: true } };

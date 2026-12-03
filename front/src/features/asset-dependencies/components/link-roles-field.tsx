@@ -1,5 +1,4 @@
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
-import { Text } from '@filigran/design-system';
 import { inheritedCriteriaOfRoles, SUPPORT_TO_PRIMARY_LINK_ROLES, UNKNOWN_LINK_ROLE } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';

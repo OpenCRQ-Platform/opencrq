@@ -9,7 +9,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ChainStrength, FlaggedHit } from '../downstream-impact-utils';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { MultiSelectField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components';
+import { MultiSelectField, SectionCard, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { CutText } from '../../../components/ui/cut-text';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';

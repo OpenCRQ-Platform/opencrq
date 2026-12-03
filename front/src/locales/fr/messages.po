@@ -958,8 +958,7 @@ msgstr "{figure} · {verdict}"
 
 msgid "{figure} moved with no input, model or estate change recorded between these runs"
 msgstr "{figure} a bougé sans changement d'entrée, de modèle ou de parc enregistré entre ces exécutions"
-msgid "{filterCount, plural, one {Legend, # filter} other {Legend, # filters}}"
-msgstr "{filterCount, plural, one {Légende, # filtre} other {Légende, # filtres}}"
+
 msgid "{finding} affects {asset}"
 msgstr "{finding} affecte {asset}"
 
@@ -4075,8 +4074,6 @@ msgstr "Dérogation métier"
 msgid "Business function"
 msgstr "Fonction métier"
 
-msgid "Business resource unavailable"
-msgstr "Ressource métier indisponible"
 msgid "Business resource"
 msgstr "Ressource métier"
 
@@ -4085,6 +4082,9 @@ msgstr "Ressource métier {name}, portée par {carriers}."
 
 msgid "Business resource {name}, carried by no primary asset."
 msgstr "Ressource métier {name}, portée par aucun actif primaire."
+
+msgid "Business resource unavailable"
+msgstr "Ressource métier indisponible"
 
 msgid "Business resources"
 msgstr "Ressources métier"
@@ -4181,13 +4181,14 @@ msgstr "Les données de porteur et de paiement qu'un attaquant peut utiliser pou
 msgid "Cards view"
 msgstr "Vue cartes"
 
-msgid "carried by the category, no finding and no test here"
-msgstr "portées par la catégorie, sans finding ni test ici"
 msgid "carried by"
 msgstr "porté par"
 
 msgid "Carried by no primary asset"
 msgstr "Portée par aucun actif primaire"
+
+msgid "carried by the category, no finding and no test here"
+msgstr "portées par la catégorie, sans finding ni test ici"
 
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Insensible à la casse. Un motif avec jokers doit correspondre au nom entier."
@@ -4513,8 +4514,6 @@ msgstr "Replier la section"
 
 msgid "Collector unreachable"
 msgstr "Collecteur injoignable"
-msgid "Collapse the legend"
-msgstr "Replier la légende"
 
 msgid "Columns"
 msgstr "Colonnes"
@@ -6603,17 +6602,18 @@ msgstr "Exploitation, impact principal et impact secondaire se suivent dans l'at
 msgid "Exploited By"
 msgstr "Exploitée par"
 
+msgid "Export"
+msgstr "Export"
+
+msgid "Export as image"
+msgstr "Exporter en image"
+
 msgid "Export failed"
 msgstr "Échec de l'export"
 
 msgctxt "technique verdict"
 msgid "Exposed"
 msgstr "Exposée"
-msgid "Export"
-msgstr "Export"
-
-msgid "Export as image"
-msgstr "Exporter en image"
 
 msgid "Exposed assets"
 msgstr "Actifs exposés"
@@ -7077,8 +7077,6 @@ msgstr "Quatre colonnes, chacune une répartition du même total : la largeur de
 
 msgid "Four readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 msgstr "Quatre lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
-msgid "Frame the selection"
-msgstr "Cadrer la sélection"
 
 msgid "Framework"
 msgstr "Référentiel"
@@ -10197,6 +10195,7 @@ msgstr "Aucune année trouvée"
 
 msgid "Nobody has access to OpenCRQ yet"
 msgstr "Personne n'a encore accès à OpenCRQ"
+
 msgid "Node size"
 msgstr "Taille des nœuds"
 
@@ -10279,6 +10278,7 @@ msgstr "Non évaluée"
 
 msgid "Not assessed ({categoryLabel} category)"
 msgstr "Non évaluée (catégorie {categoryLabel})"
+
 msgid "Not broken"
 msgstr "Non enfreinte"
 
@@ -13158,10 +13158,11 @@ msgstr "Plateforme de sécurité"
 msgid "Security platform families"
 msgstr "Familles de plateformes de sécurité"
 
-msgid "See all assessments"
-msgstr "Voir toutes les évaluations"
 msgid "See all"
 msgstr "Tout voir"
+
+msgid "See all assessments"
+msgstr "Voir toutes les évaluations"
 
 msgid "See all assets"
 msgstr "Voir tous les actifs"
@@ -14538,6 +14539,7 @@ msgstr "Valeur des techniques"
 
 msgid "Technique verdict"
 msgstr "Verdict de la technique"
+
 msgid "Technique, {expectation}"
 msgstr "Technique, {expectation}"
 
@@ -14972,10 +14974,11 @@ msgstr "Le décompte de findings sur une technique est une corroboration, pas un
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas pour autant sans finding."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
-msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, jamais testée ici. Non tenue : testée, tenue par aucun, sans vulnérabilité. Non évaluée : aucun de ces cas."
 msgid "The first figure counts the primary assets the outage stops through Critical or Important links, and a supporting asset's counts those it supports directly too. The second is how many of them have a very high overall level, which ranks the list."
 msgstr "Le premier chiffre compte les actifs primaires que la panne arrête par des liens critiques ou importants, et celui d'un actif support compte aussi ceux qu'il soutient directement. Le second dit combien d'entre eux ont un niveau global très élevé, ce qui classe la liste."
+
+msgid "The first matching rule wins. Out of category: the category does not carry the technique. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, tested, held by neither. Open, untested: opened by a vulnerability, never tested here. Not held: tested, held by neither, no vulnerability. Not assessed: none of these."
+msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, jamais testée ici. Non tenue : testée, tenue par aucun, sans vulnérabilité. Non évaluée : aucun de ces cas."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "La première prise par un worker, pas la mise en file."
@@ -15634,6 +15637,7 @@ msgstr "cet actif"
 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "Cet actif a été supprimé ou n'est plus accessible."
+
 msgid "This asset is the requirement's only target: edit the requirement to give it another one first"
 msgstr "Cet actif est la seule cible de l'exigence : modifiez d'abord l'exigence pour lui en donner une autre"
 
@@ -15699,6 +15703,7 @@ msgstr "Cette CVE est déjà associée à cet actif"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "Ce tableau de bord a été supprimé ou n'est plus accessible."
+
 msgid "This dependency was already declared."
 msgstr "Cette dépendance était déjà déclarée."
 
@@ -16161,8 +16166,6 @@ msgstr "Montant du seuil"
 msgid "Threshold applied"
 msgstr "Seuil appliqué"
 
-msgid "Through XTM One"
-msgstr "Via XTM One"
 msgid "Through"
 msgstr "Par"
 
@@ -16189,6 +16192,9 @@ msgstr "Via des liens"
 
 msgid "Through the requirements"
 msgstr "Via les exigences"
+
+msgid "Through XTM One"
+msgstr "Via XTM One"
 
 msgid "Tick at least one criterion"
 msgstr "Cochez au moins un critère"
