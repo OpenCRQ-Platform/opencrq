@@ -98,4 +98,4 @@ Then report in one block: the PR URL, its title, the state of the checks, and an
 should know that the body does not carry. Say plainly if the change is security-sensitive (auth,
 permissions, secrets, crypto): those need two approvals, and the user decides who.
 
-Closing the issue and its `solved` label happen after the merge, not here.
+The merge closes the issue, and Project Sync then labels it `solved`: neither happens here.

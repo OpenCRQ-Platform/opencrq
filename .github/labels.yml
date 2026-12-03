@@ -37,7 +37,7 @@
   description: "More information is required to triage or resolve."
 - name: solved
   color: "0e8a16"
-  description: "Resolved (should be linked to the solving PR)."
+  description: "Resolved: closed as completed."
 - name: duplicate
   color: "cfd3d7"
   description: "This issue or pull request already exists."

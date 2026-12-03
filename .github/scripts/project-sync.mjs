@@ -1,7 +1,7 @@
 /**
- * Keeps an organization project board in step with the issues and pull requests it tracks. Every
- * rule reads GitHub's current state and is idempotent, so one pass serves the reaction to an event
- * and the periodic reconciliation alike.
+ * Keeps an organization project board in step with the issues and pull requests it tracks, and a
+ * closed issue labelled from its close reason. Every rule reads GitHub's current state and is
+ * idempotent, so one pass serves the reaction to an event and the periodic reconciliation alike.
  *
  *   node .github/scripts/project-sync.mjs --project <org>/<number> [--dry-run]
  *     --issue <owner>/<repo>#<n>   an issue, repeatable
@@ -33,6 +33,24 @@ export const STATUS = {
 };
 
 export const TRIAGE_LABEL = 'needs triage';
+
+/** The label a closed issue carries, by the close reason GitHub records. */
+export const CLOSING_LABELS = { COMPLETED: 'solved', NOT_PLANNED: 'wontfix', DUPLICATE: 'duplicate' };
+
+/**
+ * The closing labels to add to and remove from an issue: a reopened one carries none, a closed one
+ * the label of its close reason, unless it already carries one of them, which a person may have
+ * chosen over the reason GitHub recorded. An issue never closed keeps the one a triager put on it
+ * before closing it.
+ */
+export const closingLabels = (issue) => {
+  const carried = Object.values(CLOSING_LABELS).filter((label) => issue.labels.includes(label));
+  if (issue.state === 'OPEN') {
+    return { addLabels: [], removeLabels: issue.stateReason === 'REOPENED' ? carried : [] };
+  }
+  const label = CLOSING_LABELS[issue.stateReason];
+  return { addLabels: label && carried.length === 0 ? [label] : [], removeLabels: [] };
+};
 
 export const DOCS_FACTORY = 'filigran-docs-factory';
 
@@ -90,15 +108,14 @@ export const linkedNumbers = async (gh, repo, body) => {
  * `partOf` set on a chunk, and `issue.closedByMergedPr` the author of the merged pull request that
  * closed it, if one did. `item` is the issue's card on the board, absent when it has none.
  * `unlinked` says that the pull request of this run used to link the issue and no longer does. A
- * `status` of null leaves the card where it is.
+ * `status` of null leaves the card where it is. A closed issue without a card, or with an archived
+ * one, keeps it that way and only gets its closing label.
  */
 export const decide = (issue, item, { unlinked = false } = {}) => {
   const open = issue.state === 'OPEN';
-  if (!item && !open) {
-    return { skip: 'closed and not on the board' };
-  }
-  if (item?.archived && !open) {
-    return { skip: 'closed and archived' };
+  const labels = closingLabels(issue);
+  if (!open && (!item || item.archived)) {
+    return { add: false, unarchive: false, status: null, removeLabel: false, assign: null, ...labels };
   }
 
   const current = item?.status ?? null;
@@ -149,6 +166,7 @@ export const decide = (issue, item, { unlinked = false } = {}) => {
     status: target === current ? null : target,
     removeLabel: issue.labels.includes(TRIAGE_LABEL) && target !== STATUS.inbox,
     assign,
+    ...labels,
   };
 };
 
@@ -175,6 +193,7 @@ const ISSUE_QUERY = `query($owner: String!, $name: String!, $number: Int!, $clos
     issue(number: $number) {
       id
       state
+      stateReason
       assignees(first: 10) { nodes { login } }
       labels(first: 50) { nodes { id name } }
       ${CLOSING_PRS}
@@ -407,6 +426,7 @@ export const readIssue = async (gh, project, repo, number) => {
     issue: {
       id: node.id,
       state: node.state,
+      stateReason: node.stateReason,
       assignees: node.assignees.nodes.map((assignee) => assignee.login),
       labels: node.labels.nodes.map((label) => label.name),
       labelIds: Object.fromEntries(node.labels.nodes.map((label) => [label.name, label.id])),
@@ -436,6 +456,12 @@ const describe = (decision, item) => {
   }
   if (decision.assign) {
     parts.push(`assign @${decision.assign}`);
+  }
+  for (const label of decision.addLabels) {
+    parts.push(`add "${label}"`);
+  }
+  for (const label of decision.removeLabels) {
+    parts.push(`remove "${label}"`);
   }
   return parts.length > 0 ? parts.join(', ') : 'nothing to change';
 };
@@ -477,13 +503,17 @@ const apply = async (gh, project, repo, number, { issue, item }, decision) => {
   if (decision.status) {
     await setStatus(gh, project, itemId, decision.status);
   }
-  if (decision.removeLabel) {
+  const removed = [...(decision.removeLabel ? [TRIAGE_LABEL] : []), ...decision.removeLabels];
+  if (removed.length > 0) {
     await gh.graphql(
-      `mutation($issue: ID!, $label: ID!) {
-        removeLabelsFromLabelable(input: { labelableId: $issue, labelIds: [$label] }) { clientMutationId }
+      `mutation($issue: ID!, $labels: [ID!]!) {
+        removeLabelsFromLabelable(input: { labelableId: $issue, labelIds: $labels }) { clientMutationId }
       }`,
-      { issue: issue.id, label: issue.labelIds[TRIAGE_LABEL] },
+      { issue: issue.id, labels: removed.map((label) => issue.labelIds[label]) },
     );
+  }
+  if (decision.addLabels.length > 0) {
+    await gh.rest('POST', `repos/${repo}/issues/${number}/labels`, { labels: decision.addLabels });
   }
   if (decision.assign) {
     await gh.rest('POST', `repos/${repo}/issues/${number}/assignees`, { assignees: [decision.assign] });
@@ -497,10 +527,6 @@ export const syncIssue = async (gh, project, { repo, number, unlinked }, dryRun)
     return;
   }
   const decision = decide(state.issue, state.item, { unlinked });
-  if (decision.skip) {
-    console.log(`${repo}#${number}: ${decision.skip}, skipped`);
-    return;
-  }
   // The assignees endpoint silently ignores a login that cannot be assigned, such as a fork's
   // author, so without this check the same assignment would be retried on every pass.
   if (decision.assign && !(await gh.canAssign(repo, decision.assign))) {
