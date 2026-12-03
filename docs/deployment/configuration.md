@@ -343,7 +343,7 @@ The sync's last progress message says how each of the two optional sources answe
 
 #### Devices imported from Microsoft Defender
 
-Besides its name and address, each device brings its **operating system** (the release, such as `Windows 11 25H2` or `macOS Tahoe`, and its full version, such as `10.0.26200.9711`), its **vendor**, its **model** and its **subtype** (switch, router, smartphone, media device, and so on), the last of which refines the asset's subcategory. A device with no name is kept and shown under a name derived from its vendor, model and address (see [asset consolidation](asset-consolidation.md#an-asset-nobody-named)).
+Besides its name and address, each device brings its **operating system** (the release, such as `Windows 11 25H2` or `macOS Tahoe`, and its full version, such as `10.0.26200.9711`), its **vendor**, its **model** and its **subtype** (switch, router, smartphone, media device, and so on), the last of which refines the asset's subcategory. A device with no name is kept and shown under a name derived from its vendor, model and address (see [asset consolidation](https://filigran.io/docs/opencrq/concepts/asset-consolidation/#the-name-of-an-asset-nobody-named)).
 
 #### Identities imported from Microsoft Defender
 

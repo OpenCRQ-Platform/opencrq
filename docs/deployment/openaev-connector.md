@@ -18,7 +18,7 @@ variables.
   exposure, external reference — and its tags, read through OpenAEV's own tag vocabulary. A tag's
   identity in OpenCRQ is its name within the tenant, so a tag renamed on OpenAEV's side follows
   rather than duplicating — and can split a tag two sources share. See
-  [Asset consolidation](asset-consolidation.md#tags).
+  [Tags and groups](https://filigran.io/docs/opencrq/concepts/asset-consolidation/#tags-and-groups).
 - **Network properties**, for endpoint-typed assets only — hostname, IP and MAC addresses, seen
   IP, platform, architecture, end-of-life flag, plus the agent-reported identifiers that link an
   asset back to a specific EDR agent.

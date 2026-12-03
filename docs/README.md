@@ -1,7 +1,7 @@
 ## Index
 
 - [**Deployment**](deployment/README.md)  
-  Comprehensive guides on system architecture, configuration, and production deployment.
+  The deployment pages that describe what OpenCRQ does after the latest release the documentation site documents.
 
 - [**Development**](development/README.md)  
   Resources for contributors, including local environment setup.
