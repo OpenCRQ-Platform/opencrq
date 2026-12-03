@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { RenderResult } from '@testing-library/react';
 import { render } from '@testing-library/react';
 import type { TRPCClient } from '@trpc/client';
-import { createTRPCClient, TRPCClientError } from '@trpc/client';
+import { createTRPCClient, routerType, TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
@@ -64,7 +64,8 @@ export const createTestQueryClient = () => new QueryClient({ defaultOptions: { q
  */
 export const createTrpcTestClient = (answers: TrpcAnswers = {}) => {
   const calls: Array<TrpcCall> = [];
-  const trpcClient = createTRPCClient<TRPCRouter>({
+  const trpcClient = createTRPCClient({
+    router: routerType<TRPCRouter>(),
     links: [
       tenantStampLink(getRequestTenantId),
       () => ({ op }) => observable((observer) => {
