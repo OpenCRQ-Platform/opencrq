@@ -1,3 +1,5 @@
+import { clientReportQueue } from '../stores/client-report-queue';
+
 const RELOADED_AT_KEY = 'app:chunk-reload-at';
 // Covers the reload and the route it lands on: a chunk failing again this soon is unreachable, not
 // one a redeploy removed, and a reload would loop.
@@ -31,6 +33,7 @@ export const claimChunkReload = (storage: () => Pick<Storage, 'getItem' | 'setIt
 export const reloadOnMissingChunk = (): void => {
   window.addEventListener('vite:preloadError', () => {
     if (claimChunkReload(() => window.sessionStorage, Date.now())) {
+      clientReportQueue.ignoreChunkErrorsUntilReload();
       window.location.reload();
     }
   });

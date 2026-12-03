@@ -166,6 +166,16 @@ describe('clientReportQueue', () => {
     expect(body.reports[0].kind).toBe('chunk');
   });
 
+  it('drops the chunk failures of a page reloading onto the new version, and reports its other errors', async () => {
+    clientReportQueue.ignoreChunkErrorsUntilReload();
+    clientReportQueue.reportClientError(new Error('Failed to fetch dynamically imported module'), 'route');
+    clientReportQueue.reportClientError(new Error('boom'), 'render');
+    await vi.runAllTimersAsync();
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(parseBody(requests[0].init).reports.map((report) => report.kind)).toEqual(['render']);
+  });
+
   it('keeps a report queued with no retry timer when the backend is unreachable, until flush() is called again', async () => {
     responseQueue.push(new Error('network down'));
     clientReportQueue.reportClientError(new Error('Failed to fetch'), 'transport');
