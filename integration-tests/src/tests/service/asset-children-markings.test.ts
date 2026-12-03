@@ -53,6 +53,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
   let openToo: string;
   let red: string;
   let redFinding: string;
+  let redMarking: string;
   let primaryAssetId: string;
   let organizationId: string;
   let connectorId: string;
@@ -65,7 +66,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     tenantId = setup.tenantId;
     member = (await createTenantUser(services, db, admin)).origin;
     const scoped = services.withOrigin(admin);
-    const redMarking = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
+    redMarking = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
 
     const serviceAccountId = uuidv7();
     await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
@@ -257,13 +258,28 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect(uncleared).toEqual([]);
     });
 
-    it('should name no hidden finding as the worst behind a posture line', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetPostureHistory(red))
+    it('should give no score history of a hidden finding and no posture history of a hidden asset', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => [
+        (await services.withOrigin(origin).findingScore.getFindingScoreHistory(redFinding)).length,
+        (await services.withOrigin(origin).findingScore.getAssetPostureHistory(red)).length,
+      ]);
+
+      expect(cleared).toEqual([1, 1]);
+      expect(uncleared).toEqual([0, 0]);
+    });
+
+    it('should name no hidden finding as the worst behind a visible asset\'s posture line', async () => {
+      const [cveRow] = await db.select({ id: cve.id }).from(cve);
+      const markedFinding = uuidv7();
+      await db.insert(assetEvidence).values({ id: markedFinding, supportingAssetId: open, tenantId, cveId: cveRow.id, userId: adminId, markingRefs: [redMarking] });
+      await db.insert(assetPostureHistory).values({ id: uuidv7(), supportingAssetId: open, tenantId, score: 80, changedAt: new Date(), worstAssetEvidenceId: markedFinding, worstExploitability: 80, criticalCount: 0, highCount: 1, mediumCount: 0, lowCount: 0 });
+
+      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetPostureHistory(open))
         .map((line) => [line.score, line.cause?.worstExploitability, line.cause?.worstFinding]));
 
-      expect(cleared).toEqual([[80, 80, { evidenceId: redFinding, name: 'CVE-2026-0001' }]]);
+      expect(cleared).toEqual([[80, 80, { evidenceId: markedFinding, name: 'CVE-2026-0001' }]]);
       expect(uncleared).toEqual([[80, 80, null]]);
-      expect((await findingScoreRepository.findAssetPostureHistory(repo(member), red, new Date(0))).map((line) => line.worstEvidenceId)).toEqual([null]);
+      expect((await findingScoreRepository.findAssetPostureHistory(repo(member), open, new Date(0))).map((line) => line.worstEvidenceId)).toEqual([null]);
     });
 
     it('should give no technique score of a hidden asset', async () => {
@@ -328,13 +344,6 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
       expect(counts.cleared).toEqual([2, 2, 1, 1, 1]);
       same(counts);
-    });
-
-    it('should give the score history of a hidden finding and the posture history of a hidden asset', async () => {
-      same(await asBoth(async (origin) => [
-        (await services.withOrigin(origin).findingScore.getFindingScoreHistory(redFinding)).length,
-        (await services.withOrigin(origin).findingScore.getAssetPostureHistory(red)).length,
-      ]));
     });
 
     it('should leave a closed scope mapping only hidden assets with an estate to price, and one mapping nothing without', async () => {

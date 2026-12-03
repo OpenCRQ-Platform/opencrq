@@ -178,7 +178,7 @@ Read the tenant the same way, with `originTenantId(origin)` or `requireTenantId(
 
 ### What a marking hides
 
-A marking hides a record: an asset, a finding, a risk scenario, a threat, a stored STIX file. A
+A marking hides a record: an asset, a finding, a threat, a stored STIX file. A
 person whose clearance leaves it out reads none of its rows, its id, its name, nor what a person set
 on it (`native-marking-policies.ts`). It is no reason to narrow a count or a figure computed from
 records: a narrow count may tell that a hidden record exists, never what it holds, and filtering a
@@ -195,23 +195,25 @@ read that table: the hand-made assets per source, the dashboard and treatment pl
 start from the scenario view, a scenario's finding counts. Two figures on one screen can therefore
 disagree for a member.
 
-So a scenario's own inputs (`crq_indicator_tef_inputs`, `risk_scenario_risk_tolerances`,
-`scenario_loss_estimates`) follow it through `riskScenarioMarkingPolicy`, and a finding follows its
-asset (`supportingAssetMarkingPolicy`), while a run and everything hanging off it carry the tenant
-policy only. The other tables keyed on an asset or a finding (sources, links, reach, tags, groups,
-scores, histories, postures, lifts, scans) carry the tenant policy only too: on
+So a finding follows its asset (`supportingAssetMarkingPolicy`), and the other tables keyed on an
+asset or a finding (sources, links, reach, tags, groups, scores, histories, postures, lifts, scans)
+carry the tenant policy only: on
 `supporting_asset_sources` and `asset_evidence_sources`, a marking policy repeated, for every source
 row, the check the asset or finding view already makes, and measured on the large estate it made a
 member's finding and asset reads 1.4 to 21 times slower.
 
-A read of one of them that returns rows, ids or names therefore joins `views.supportingAssets` or
+A read of one of them that returns rows, ids or names, or the figures of one record named by its id
+(a finding's score history, an asset's posture history), therefore joins `views.supportingAssets` or
 `views.assetEvidence` in its own statement, on the end it returns, or takes its ids from a read that
-did; an id the caller typed is no such read. A read that only counts, or reads figures computed from
-hidden records, needs no join, and says so where a reader would expect one. A read reachable only
+did; an id the caller typed is no such read. A read that only counts, or reads figures computed over
+several records, needs no join, and says so where a reader would expect one. A read reachable only
 from a job or a connector origin needs neither, since those read every row whatever its markings.
 `tenancy-conventions.test.ts` names every table keyed on a scenario, an asset or a finding, directly
 or through another table, that carries no marking policy, with the reason it may, and
 `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
+
+Risk scenario markings are outside this rule: the scenario tables keep the policies they carry, and
+a run and everything hanging off it carry the tenant policy only.
 
 ### Two locks for a table a capability lookup itself reads through
 
