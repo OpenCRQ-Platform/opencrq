@@ -2,19 +2,28 @@ import type { EventOrigin } from '@app/module';
 import {
   budgetReviewClosedTolerances,
   budgetReviewsRepository,
+  controlCapabilities,
   crqBudgetReviewAnnualLosses,
   crqBudgetReviewResults,
+  crqControlWhatIfResults,
+  crqCveWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
+  crqIndicatorRunReachGaps,
   crqIndicatorRuns,
+  crqIndicatorRunUnplayableObstacles,
   crqIndicatorsRepository,
   crqIndicatorTefInputs,
   crqPlanWhatIfResults,
+  crqTechniqueWhatIfResults,
+  cve,
   deriveSeedId,
   LossDriver_ForensicsIncidentManagement,
+  mitreTechniques,
   riskScenarioRiskTolerances,
   riskScenarios,
   scenarioLossEstimates,
+  tefEstimates,
 } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -82,6 +91,18 @@ describe('A scenario\'s inputs follow its markings, what its runs computed does 
     await db.insert(crqIndicatorRunAnnualLosses).values({
       id: uuidv7(), runId, years: 1, mean: 500_000, lossYearShare: 1, lossEventYearShare: 1, probabilities: [0.5], losses: [500_000],
     });
+    const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, 'T1190'));
+    const [control] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).limit(1);
+    const cveId = uuidv7();
+    await db.insert(cve).values({ id: cveId, tenantId, cveId: `CVE of ${name}` });
+    await db.insert(crqIndicatorRunReachGaps).values({ id: uuidv7(), runId, mitreTechniqueId: technique.id, family: 'host', gap: 'estate' });
+    await db.insert(crqIndicatorRunUnplayableObstacles).values({ id: uuidv7(), runId, obstacleKey: 'foothold' });
+    await db.insert(crqControlWhatIfResults).values({
+      id: uuidv7(), runId, controlId: control.id, controlKind: 'capability', dimension: 'strength', currentStrength: 'L1', upgradedStrength: 'L2', currentCoverage: 'L2', upgradedCoverage: 'L2', aleReductionMean: 1,
+    });
+    await db.insert(crqTechniqueWhatIfResults).values({ id: uuidv7(), runId, mitreTechniqueId: technique.id, preventValueMean: 1, detectValueMean: 1 });
+    await db.insert(crqCveWhatIfResults).values({ id: uuidv7(), runId, cveId, aleReductionMean: 1 });
+    await db.insert(tefEstimates).values({ id: uuidv7(), riskScenarioId: scenarioId, catalogVintage: 1, min: 1, likely: 2, max: 3, positioned: false });
     await db.insert(crqIndicatorTefInputs).values({ riskScenarioId: scenarioId, min: 1, likely: 2, max: 3 });
     await db.insert(scenarioLossEstimates).values({
       id: uuidv7(), riskScenarioId: scenarioId, lossDriverId: deriveSeedId(tenantId, LossDriver_ForensicsIncidentManagement), minValue: 1, likelyValue: 2, maxValue: 3,
@@ -112,12 +133,21 @@ describe('A scenario\'s inputs follow its markings, what its runs computed does 
       reviewResults: (await context.db.select().from(context.views.crqBudgetReviewResults).where(eq(context.views.crqBudgetReviewResults.runId, runId))).length,
       reviewAnnualLosses: (await context.db.select().from(context.views.crqBudgetReviewAnnualLosses).where(eq(context.views.crqBudgetReviewAnnualLosses.runId, runId))).length,
       planResults: (await context.db.select().from(context.views.crqPlanWhatIfResults).where(eq(context.views.crqPlanWhatIfResults.runId, runId))).length,
+      reachGaps: (await context.db.select().from(context.views.crqIndicatorRunReachGaps).where(eq(context.views.crqIndicatorRunReachGaps.runId, runId))).length,
+      unplayableObstacles: (await context.db.select().from(context.views.crqIndicatorRunUnplayableObstacles).where(eq(context.views.crqIndicatorRunUnplayableObstacles.runId, runId))).length,
+      controlWhatIfs: (await context.db.select().from(context.views.crqControlWhatIfResults).where(eq(context.views.crqControlWhatIfResults.runId, runId))).length,
+      techniqueWhatIfs: (await context.db.select().from(context.views.crqTechniqueWhatIfResults).where(eq(context.views.crqTechniqueWhatIfResults.runId, runId))).length,
+      cveWhatIfs: (await context.db.select().from(context.views.crqCveWhatIfResults).where(eq(context.views.crqCveWhatIfResults.runId, runId))).length,
+      tefEstimates: (await context.db.select().from(context.views.tefEstimates).where(eq(context.views.tefEstimates.riskScenarioId, scenarioId))).length,
     };
   };
 
   const allInputs = { tefInput: true, lossEstimates: 1, tolerances: 1 };
   const noInput = { tefInput: false, lossEstimates: 0, tolerances: 0 };
-  const allComputed = { history: 1, timeline: 1, latest: true, run: true, groupScores: 1, annualLoss: true, reviewResults: 1, reviewAnnualLosses: 1, planResults: 1 };
+  const allComputed = {
+    history: 1, timeline: 1, latest: true, run: true, groupScores: 1, annualLoss: true, reviewResults: 1, reviewAnnualLosses: 1, planResults: 1,
+    reachGaps: 1, unplayableObstacles: 1, controlWhatIfs: 1, techniqueWhatIfs: 1, cveWhatIfs: 1, tefEstimates: 1,
+  };
 
   beforeEach(async () => {
     await truncateAllTables(db);

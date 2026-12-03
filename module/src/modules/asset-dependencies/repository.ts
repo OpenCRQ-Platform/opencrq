@@ -438,14 +438,13 @@ export const assetDependenciesRepository = defineRepository({
       ))
       .groupBy(views.supportToSupportLinks.dependentAssetId);
   },
-  /** Ids only: the part of the chain past the depth is counted, never drawn. */
+  /** Ids only, hidden assets included: the part of the chain past the depth is counted, never drawn. */
   findProviderIdsOf: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return [];
     }
     return db.select({ providerAssetId: views.supportToSupportLinks.providerAssetId })
       .from(views.supportToSupportLinks)
-      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
       .where(inUuids(views.supportToSupportLinks.dependentAssetId, assetIds));
   },
   findDependentIdsOf: async ({ db, views }, assetIds: Array<string>) => {
@@ -454,7 +453,6 @@ export const assetDependenciesRepository = defineRepository({
     }
     return db.select({ dependentAssetId: views.supportToSupportLinks.dependentAssetId })
       .from(views.supportToSupportLinks)
-      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.dependentAssetId, views.supportingAssets.id))
       .where(inUuids(views.supportToSupportLinks.providerAssetId, assetIds));
   },
   findRelationsTouchingBatch: async ({ db, views }, assetIds: Array<string>) => {
@@ -491,7 +489,7 @@ export const assetDependenciesRepository = defineRepository({
     const [outgoing, incoming] = await Promise.all([read('from'), read('to')]);
     return [...outgoing, ...incoming];
   },
-  /** Ids only, from both ends: the relations past the depth are counted, never drawn. */
+  /** Ids only, from both ends, hidden assets included: the relations past the depth are counted, never drawn. */
   findRelatedIdsOf: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return [];
@@ -499,11 +497,9 @@ export const assetDependenciesRepository = defineRepository({
     const [outgoing, incoming] = await Promise.all([
       db.select({ assetId: views.supportingAssetRelations.fromAssetId, relatedId: views.supportingAssetRelations.toAssetId })
         .from(views.supportingAssetRelations)
-        .innerJoin(views.supportingAssets, eq(views.supportingAssetRelations.toAssetId, views.supportingAssets.id))
         .where(inUuids(views.supportingAssetRelations.fromAssetId, assetIds)),
       db.select({ assetId: views.supportingAssetRelations.toAssetId, relatedId: views.supportingAssetRelations.fromAssetId })
         .from(views.supportingAssetRelations)
-        .innerJoin(views.supportingAssets, eq(views.supportingAssetRelations.fromAssetId, views.supportingAssets.id))
         .where(inUuids(views.supportingAssetRelations.toAssetId, assetIds)),
     ]);
     return [...outgoing, ...incoming];
@@ -517,7 +513,7 @@ export const assetDependenciesRepository = defineRepository({
       db.select({
         supportingAssetId: views.supportingAssetCriticalityLifts.supportingAssetId,
         criticality: views.supportingAssetCriticalityLifts.criticality,
-        fromAssetId: views.supportingAssetCriticalityLifts.fromAssetId,
+        fromAssetId: views.supportingAssets.id,
       }).from(views.supportingAssetCriticalityLifts)
         .innerJoin(views.supportingAssets, eq(views.supportingAssetCriticalityLifts.fromAssetId, views.supportingAssets.id))
         .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds)),

@@ -562,7 +562,7 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
   const liftOf = new Map<string, AccessRelationGraphAsset['criticalityLift']>();
   for (const row of liftReads.lifts) {
     const lifted = assets.get(row.supportingAssetId);
-    if (row.fromAssetId !== null && lifted !== undefined && liftGivesBand({
+    if (lifted !== undefined && liftGivesBand({
       lift: row.criticality,
       bandInEffect: lifted.criticality,
       connectorReadings: readingsOf.get(row.supportingAssetId) ?? [],

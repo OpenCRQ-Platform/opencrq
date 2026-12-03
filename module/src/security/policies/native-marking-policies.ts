@@ -14,7 +14,7 @@ import { userIsSuperAdmin } from './super-admin-policies';
  * The person whose OpenCRQ clearance narrows a read (CTEM marking parity, G2): a person reading for
  * themselves in a tenant. A job, a job run borrowing a person's origin, a connector and an internal
  * read are not narrowed, so a score still blends every object (OpenAEV ADR-009: background jobs see
- * all; derived and aggregate figures are a stated limit).
+ * all).
  */
 export const nativeClearanceReader = (origin: EventOrigin): { userId: string, tenantId: string } | undefined =>
   (origin.type === 'client' && origin.job === undefined ? { userId: origin.userId, tenantId: origin.tenantId } : undefined);

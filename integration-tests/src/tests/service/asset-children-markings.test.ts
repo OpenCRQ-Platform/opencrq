@@ -129,7 +129,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     await db.insert(assetEvidence).values({ id: redFinding, supportingAssetId: red, tenantId, cveId: cveRowId, userId: adminId });
     await db.insert(assetEvidenceHistory).values({ id: uuidv7(), tenantId, assetEvidenceId: redFinding, state: 'dismissed', stateChangedAt: now, origin: 'user' });
     await db.insert(findingScoreHistory).values({ id: uuidv7(), assetEvidenceId: redFinding, tenantId, score: 80, band: 'high', changedAt: now });
-    await db.insert(assetPostureHistory).values({ id: uuidv7(), supportingAssetId: red, tenantId, score: 80, changedAt: now, worstAssetEvidenceId: redFinding, highCount: 1 });
+    await db.insert(assetPostureHistory).values({ id: uuidv7(), supportingAssetId: red, tenantId, score: 80, changedAt: now, worstAssetEvidenceId: redFinding, worstExploitability: 80, criticalCount: 0, highCount: 1, mediumCount: 0, lowCount: 0 });
     const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, 'T1190'));
     await db.insert(assetTechniqueScores).values({ tenantId, supportingAssetId: red, mitreTechniqueId: technique.id, score: 80, assetEvidenceId: redFinding });
   });
@@ -198,39 +198,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
   });
 
-  describe('the graph walks past their depth', () => {
-    it('should walk to no hidden provider', async () => {
-      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findProviderIdsOf(repo(origin), [openToo]));
-
-      expect(cleared).toEqual([{ providerAssetId: red }]);
-      expect(uncleared).toEqual([]);
-    });
-
-    it('should walk to no hidden dependent', async () => {
-      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findDependentIdsOf(repo(origin), [open]));
-
-      expect(cleared).toEqual([{ dependentAssetId: red }]);
-      expect(uncleared).toEqual([]);
-    });
-
-    it('should walk to no hidden related asset', async () => {
-      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findRelatedIdsOf(repo(origin), [open]));
-
-      expect(cleared).toEqual([{ assetId: open, relatedId: red }]);
-      expect(uncleared).toEqual([]);
-    });
-
-    it('should walk to no hidden asset a visible one relates to', async () => {
-      const now = new Date();
-      await db.insert(supportingAssetRelations).values({
-        id: uuidv7(), tenantId, connectorId, fromAssetId: openToo, toAssetId: red, kind: 'primary_user_of', source: 'entra_registered_owner', firstSeenAt: now, lastReportedAt: now,
-      });
-      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findRelatedIdsOf(repo(origin), [openToo]));
-
-      expect(cleared).toEqual([{ assetId: openToo, relatedId: red }]);
-      expect(uncleared).toEqual([]);
-    });
-
+  describe('the graphs and the reach of a scenario', () => {
     it('should follow no attack path hop from a hidden asset', async () => {
       const now = new Date();
       await db.insert(supportingAssetRelations).values({
@@ -255,11 +223,18 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect([cleared, uncleared]).toEqual([red, null]);
     });
 
-    it('should name no hidden asset as the way a scenario\'s finding is reached', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => (await riskScenariosRepository.findReachWaysIn(repo(origin), [primaryAssetId], [open])).waysIn.dependentWays);
+    it('should name no hidden asset as the way a scenario\'s finding is reached, and count it among the ways', async () => {
+      const read = async (origin: EventOrigin) => (await riskScenariosRepository.findReachWaysIn(repo(origin), [primaryAssetId], [open])).waysIn.dependentWays;
+      const hiddenOnly = await asBoth(read);
+      await services.withOrigin(admin).assetDependencies.createSupportToSupportLinks([{ id: uuidv7(), providerAssetId: open, dependentAssetId: openToo }]);
+      const { cleared, uncleared } = await asBoth(read);
 
-      expect(cleared).toEqual([{ providerAssetId: open, count: 1, firstDependentAssetId: red }]);
-      expect(uncleared).toEqual([]);
+      expect(hiddenOnly).toEqual({
+        cleared: [{ providerAssetId: open, count: 1, firstDependentAssetId: red }],
+        uncleared: [{ providerAssetId: open, count: 1, firstDependentAssetId: null }],
+      });
+      expect(cleared).toEqual([{ providerAssetId: open, count: 2, firstDependentAssetId: [red, openToo].toSorted()[0] }]);
+      expect(uncleared).toEqual([{ providerAssetId: open, count: 2, firstDependentAssetId: openToo }]);
     });
 
     it('should give the cross-product lookup no exposure of a hidden asset', async () => {
@@ -282,6 +257,15 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect(uncleared).toEqual([]);
     });
 
+    it('should name no hidden finding as the worst behind a posture line', async () => {
+      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetPostureHistory(red))
+        .map((line) => [line.score, line.cause?.worstExploitability, line.cause?.worstFinding]));
+
+      expect(cleared).toEqual([[80, 80, { evidenceId: redFinding, name: 'CVE-2026-0001' }]]);
+      expect(uncleared).toEqual([[80, 80, null]]);
+      expect((await findingScoreRepository.findAssetPostureHistory(repo(member), red, new Date(0))).map((line) => line.worstEvidenceId)).toEqual([null]);
+    });
+
     it('should give no technique score of a hidden asset', async () => {
       const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetTechniqueScores(red)).techniques);
 
@@ -301,8 +285,34 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     const same = <T>(both: { cleared: T, uncleared: T }) => expect(both.uncleared).toEqual(both.cleared);
 
     it('should count a hidden asset among the links of a rule and the providers of a frontier asset', async () => {
-      same(await asBoth(async (origin) => (await services.withOrigin(origin).assetDependencies.listDependencyRules())[0].linkCount));
-      same(await asBoth((origin) => assetDependenciesRepository.countProvidersOf(repo(origin), [openToo], [])));
+      const counts = await asBoth(async (origin) => [
+        (await services.withOrigin(origin).assetDependencies.listDependencyRules())[0].linkCount,
+        await assetDependenciesRepository.countProvidersOf(repo(origin), [openToo], []),
+      ]);
+
+      expect(counts.cleared).toEqual([2, [{ dependentAssetId: openToo, providerCount: 1 }]]);
+      same(counts);
+    });
+
+    it('should walk past the depth through a hidden asset, which the graph counts', async () => {
+      const now = new Date();
+      await db.insert(supportingAssetRelations).values({
+        id: uuidv7(), tenantId, connectorId, fromAssetId: openToo, toAssetId: red, kind: 'primary_user_of', source: 'entra_registered_owner', firstSeenAt: now, lastReportedAt: now,
+      });
+      const walks = await asBoth(async (origin) => [
+        await assetDependenciesRepository.findProviderIdsOf(repo(origin), [openToo]),
+        await assetDependenciesRepository.findDependentIdsOf(repo(origin), [open]),
+        await assetDependenciesRepository.findRelatedIdsOf(repo(origin), [open]),
+        await assetDependenciesRepository.findRelatedIdsOf(repo(origin), [openToo]),
+      ]);
+
+      expect(walks.cleared).toEqual([
+        [{ providerAssetId: red }],
+        [{ dependentAssetId: red }],
+        [{ assetId: open, relatedId: red }],
+        [{ assetId: openToo, relatedId: red }],
+      ]);
+      same(walks);
     });
 
     it('should count a hidden asset among those a scope maps, a group holds and a tag carries', async () => {

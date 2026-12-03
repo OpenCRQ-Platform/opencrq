@@ -1082,7 +1082,7 @@ export const findingScoreRepository = defineRepository({
       .select({
         at: history.changedAt,
         score: history.score,
-        worstEvidenceId: history.worstAssetEvidenceId,
+        worstEvidenceId: views.assetEvidence.id,
         worstName: views.cve.cveId,
         worstExploitability: history.worstExploitability,
         critical: history.criticalCount,

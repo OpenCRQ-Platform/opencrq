@@ -683,6 +683,7 @@ export const supportingAssetsRepository = defineRepository({
       .where(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId))
       .groupBy(views.integrationSettings.source);
 
+    // The asset view is the only read of a hand-made asset, so its markings narrow this bucket.
     const userRows = await db
       .select({ value: count() })
       .from(views.supportingAssets)

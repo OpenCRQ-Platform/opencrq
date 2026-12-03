@@ -180,11 +180,20 @@ Read the tenant the same way, with `originTenantId(origin)` or `requireTenantId(
 
 A marking hides a record: an asset, a finding, a risk scenario, a threat, a stored STIX file. A
 person whose clearance leaves it out reads none of its rows, its id, its name, nor what a person set
-on it (`native-marking-policies.ts`). It hides neither a count of records nor a figure computed from
-them: the records ingested, the assets per tag, group, source or scope, a run's annual loss, a
-dashboard total, an asset's posture count every record, the hidden ones included, for every reader.
-A narrow count may tell that a hidden record exists, never what it holds, and filtering every count
-on the reader's markings costs each member's read the markings check of every row counted.
+on it (`native-marking-policies.ts`). It is no reason to narrow a count or a figure computed from
+records: a narrow count may tell that a hidden record exists, never what it holds, and filtering a
+count on the reader's markings costs each member's read the markings check of every row counted. So
+no read joins a secured view only to narrow what it counts or computes.
+
+What a count holds then follows the table it reads. One read from a table carrying the tenant policy
+alone counts every record, the hidden ones included: the records ingested of assets and findings,
+the assets per tag, group, connector or scope, the providers and the ways in of the graphs and of a
+scenario's findings, a run's annual loss, an asset's stored posture. One read from a table carrying
+a marking policy of its own (the asset, finding, scenario and threat tables, the OpenCTI mirror, a
+threat's CVE claims) counts only what the reader sees, since its secured view is the only way to
+read that table: the hand-made assets per source, the dashboard and treatment plan totals, which
+start from the scenario view, a scenario's finding counts. Two figures on one screen can therefore
+disagree for a member.
 
 So a scenario's own inputs (`crq_indicator_tef_inputs`, `risk_scenario_risk_tolerances`,
 `scenario_loss_estimates`) follow it through `riskScenarioMarkingPolicy`, and a finding follows its

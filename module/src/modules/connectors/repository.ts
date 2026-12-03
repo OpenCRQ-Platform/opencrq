@@ -16,7 +16,8 @@ export const connectorsRepository = defineRepository({
    * but no user write path either, so all rows are connector-written. The OpenCTI mirror keeps a
    * deleted object as a tombstone until the rebuild has folded it, and a tombstone is no longer a
    * record the platform holds. Assets and findings hidden from the reader by their markings are
-   * counted too: a marking hides a record, not a count (domain-modules deep-dive).
+   * counted too: a marking hides a record, not a count (domain-modules deep-dive). The mirror carries
+   * a marking policy of its own, so its count is what the reader sees.
    */
   countIngestedRecords: async ({ db, views }, tenantId: string): Promise<number> => {
     const countByScopeKind: Record<ConnectorScopeKind, () => Promise<number>> = {
