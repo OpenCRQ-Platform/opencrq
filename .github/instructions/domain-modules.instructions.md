@@ -187,7 +187,9 @@ So a read of any of them joins `views.supportingAssets` or `views.assetEvidence`
 statement, on the end it returns or counts, or takes its ids from a read that did; an id the caller
 typed is no such read. A count or a list keyed on the child alone returns the rows of an asset or a
 finding the reader cannot see, and no test fails. A read reachable only from a job or a connector
-origin needs neither, since those read every row whatever its markings.
+origin needs neither, since those read every row whatever its markings. For the same reason, a
+figure such a job stores from several rows carries the hidden ones into every reader's view of it:
+an asset's stored posture counts every finding of the asset, one marked on its own included.
 `tenancy-conventions.test.ts` names every table keyed on a scenario, a run, an asset or a finding
 that carries no marking policy, with the reason it may, and `asset-children-markings.test.ts` reads
 each guarded statement as a member cleared for nothing.
