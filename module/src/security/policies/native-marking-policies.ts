@@ -143,13 +143,19 @@ export const frozenScenarioMarkingPolicy: SecurityPolicyRule<TableWithFrozenScen
   },
 };
 
-/** A row hanging off a simulation run follows the markings of the run's scenario, as `riskScenarioMarkingPolicy`. */
+/**
+ * A row hanging off a simulation run follows the markings of the run's scenario, as
+ * `riskScenarioMarkingPolicy`. The super administrator is tested inside the array of readable
+ * scenarios, built once per statement, rather than ORed beside the `exists`: under an `or` the
+ * `exists` cannot become a semi-join and stays a subplan priced at every row read, a price that
+ * steers the planner to far worse plans than the work it costs.
+ */
 export const crqIndicatorRunMarkingPolicy: SecurityPolicyRule<TableWithRunId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from crq_indicator_runs as marked_run inner join risk_scenarios as marked_scenario on marked_scenario.id = marked_run.risk_scenario_id where marked_run.id = ${table.runId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`exists(select 1 from crq_indicator_runs as marked_run where marked_run.id = ${table.runId} and marked_run.risk_scenario_id = any(array(select marked_scenario.id from risk_scenarios as marked_scenario where marked_scenario.tenant_id = ${reader.tenantId} and (${userIsSuperAdmin(reader.userId)} or marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))))`;
   },
 };
 
