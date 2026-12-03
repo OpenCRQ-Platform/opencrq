@@ -58,8 +58,8 @@ describe('getAssetFieldCopy — criticality', () => {
     expect(copy.how).toContain('Assigned to Unnamed asset (Very High), which gives High.');
   });
 
-  it('still says a lift is there once its identity is gone', () => {
+  it('still says a lift is there once its identity is gone or hidden from the reader', () => {
     expect(getAssetFieldCopy('criticality', [source()], [], { criticality: 'medium', fromAsset: null }).how)
-      .toContain('Assigned to an identity no longer in the inventory, which gave Medium.');
+      .toContain('Assigned to an identity you cannot see or that is no longer in the inventory, which gave Medium.');
   });
 });

@@ -78,8 +78,7 @@ const useRibbonState = (): { values: RibbonValues, flowing: boolean, warnNoWorke
     placeholderData: keepPreviousData,
     enabled: !!tenantContext,
   }));
-  // Polled less often than the snapshot: for a member the count reads the secured asset and finding
-  // views over the whole estate. A write to what it counts refreshes it sooner.
+  // A write to what it counts refreshes it sooner than the poll.
   const { data: recordsIngested, dataUpdatedAt } = useQuery(trpc.connectors.getRecordsIngested.queryOptions(undefined, {
     refetchInterval: 30_000,
     placeholderData: keepPreviousData,

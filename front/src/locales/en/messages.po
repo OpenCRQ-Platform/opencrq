@@ -2479,8 +2479,8 @@ msgstr "An error occurred while reading the access relations. Please try again."
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
-msgid "an identity no longer in the inventory, which gave {band}"
-msgstr "an identity no longer in the inventory, which gave {band}"
+msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
+msgstr "an identity you cannot see or that is no longer in the inventory, which gave {band}"
 
 msgid "an unnamed producer"
 msgstr "an unnamed producer"

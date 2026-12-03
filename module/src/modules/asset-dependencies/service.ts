@@ -955,9 +955,8 @@ export const assetDependenciesService = defineService(
         assets.set(asset.id, asset);
         visible.add(asset.id);
       }
-      const kept = hops.filter((hop) => visible.has(hop.fromAssetId));
-      rows.push(...kept);
-      return kept;
+      rows.push(...hops);
+      return hops;
     });
     const hops = attackPathHops(depthOf, rows, visible);
     const reached = [...depthOf].filter(([, depth]) => depth > 0).map(([assetId, depth]) => {

@@ -2479,8 +2479,8 @@ msgstr "Une erreur est survenue lors de la lecture des relations d'accès. Veuil
 msgid "An error occurred while reading this threat's CVEs. Please try again."
 msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veuillez réessayer."
 
-msgid "an identity no longer in the inventory, which gave {band}"
-msgstr "une identité qui n'est plus dans l'inventaire, qui a donné {band}"
+msgid "an identity you cannot see or that is no longer in the inventory, which gave {band}"
+msgstr "une identité que vous ne voyez pas ou qui n'est plus dans l'inventaire, qui a donné {band}"
 
 msgid "an unnamed producer"
 msgstr "un producteur sans nom"

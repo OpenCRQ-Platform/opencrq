@@ -156,6 +156,7 @@ const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
 const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   asset_enumerations: 'Read only by findEvidenceSourceVerdicts (supporting-assets repository), beside its inner join on views.assetEvidence.',
   asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
+  asset_evidence_source_software: 'Its one member read, findEvidenceSoftwareByEvidenceIds, takes its finding id from findEvidenceById in getEvidenceDetail, which joins views.assetEvidence; the held rows writeEvidenceSourceSoftware reads are a connector\'s alone.',
   asset_evidence_sources: 'Every member read joins views.assetEvidence or takes its ids from a read that did: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',
   asset_evidence_verdicts: 'Read only by latestVerdictsOf (latest-evidence-state.ts) and findValidationEvidenceTimeline (control-validation repository), each with an inner join on views.assetEvidence.',
   asset_group_members: 'Every member read joins views.supportingAssets (buildAssetGroupFilter, countAssetsByGroup) or takes its asset ids from a read that did (findGroupsByAssetIds, from the asset page).',
@@ -172,7 +173,10 @@ const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   primary_asset_reach: 'Member reads join views.supportingAssets or views.assetEvidence (findXtmAssetExposure, scenarioFindings, the dashboard\'s inOrganizationReach) or take their ids from a read that did (findReachWaysIn, findPrimaryAssetsReaching). Its depths are the reach job\'s, walked through every asset.',
   support_to_primary_links: 'Every member read joins views.supportingAssets or takes its asset ids from a read that did (the graph walks, the scenario\'s reach); findLinkPairsAmong only feeds the suppressions a removal writes.',
   support_to_support_links: 'Every member read joins views.supportingAssets on the end it returns or counts, and on a typed scope asset (getSupportToSupportLinks, the dependency candidates); the reach recompute reads it whole.',
+  supporting_asset_ai_target_properties: 'Every member read joins views.supportingAssets (selectAssetObservations) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); the candidate lookup of findCandidateAssetObservationsForIdentities is a connector\'s alone.',
   supporting_asset_criticality_lifts: 'The graph\'s findCriticalityLiftsOf joins views.supportingAssets on the identity, and findCriticalityLiftByAssetId takes the identity\'s id from that view; the lift job reads it whole.',
+  supporting_asset_identity_properties: 'Every member read joins views.supportingAssets (selectAssetObservations, and enabledIdentitiesOf, left-joined on that view by each caller) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); the candidate lookup of findCandidateAssetObservationsForIdentities is a connector\'s alone.',
+  supporting_asset_machine_properties: 'Every member read joins views.supportingAssets (selectAssetObservations, findByHostnames, the platforms of the findings page and of findUniqueTechniqueFinding, findEvidenceHealthInputs, the hostname conditions of the dependency rules) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); findConnectorDeviceIdentifiers and the candidate lookup of findCandidateAssetObservationsForIdentities are a connector\'s alone.',
   supporting_asset_manual_values: 'Member reads take their asset ids from views.supportingAssets (getSupportingAsset, the drawn assets of a relation graph); the reprojection runs under connector and job origins.',
   supporting_asset_relations: 'Every member read joins views.supportingAssets on the end it returns (findRelationsByAssetId, findRelationsTouchingBatch, findRelatedIdsOf, findAttackPathHopsFrom); the lift and Graph sync jobs read it whole.',
   supporting_asset_sources: 'Every member read joins views.supportingAssets or takes its ids from a read that did: a marking policy here made the asset reads 3.4 to 21 times slower on the large estate.',
@@ -206,17 +210,25 @@ const tenantDataTables = (): Set<string> => {
 
 const sorted = (names: Iterable<string>) => [...names].sort();
 
-/** The tables with a foreign key to one of `parents` whose read, for a member, never names `marking_refs`. */
+/** The tables reaching one of `parents` through a chain of foreign keys whose read, for a member, never names `marking_refs`. */
 const childrenWithoutMarkings = (parents: ReadonlyArray<string>): Array<string> => {
   const reader: EventOrigin = { type: 'client', userId: 'user', tenantId: 'tenant' };
   const dialect = new PgDialect();
-  return tables
-    .filter((table) => referencesOf(table).some((reference) => parents.includes(nameOf(reference.foreignTable)) && reference.foreignTable !== table))
-    .filter((table) => !policiesOf(table).some((policy) => {
-      const predicate = policy.read?.(reader, table);
-      return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
-    }))
-    .map(nameOf);
+  const marked = (table: Table) => policiesOf(table).some((policy) => {
+    const predicate = policy.read?.(reader, table);
+    return predicate !== undefined && dialect.sqlToQuery(predicate).sql.includes('marking_refs');
+  });
+  const walked = new Set(parents);
+  let reached = new Set(parents);
+  const unmarked: Array<string> = [];
+  while (reached.size > 0) {
+    const next = tables.filter((table) => !walked.has(nameOf(table))
+      && referencesOf(table).some((reference) => reached.has(nameOf(reference.foreignTable))));
+    next.forEach((table) => walked.add(nameOf(table)));
+    unmarked.push(...next.filter((table) => !marked(table)).map(nameOf));
+    reached = new Set(next.map(nameOf));
+  }
+  return unmarked;
 };
 
 describe('tenancy conventions', () => {

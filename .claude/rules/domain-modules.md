@@ -194,8 +194,8 @@ finding the reader cannot see, and no test fails. A read reachable only from a j
 origin needs neither, since those read every row whatever its markings. For the same reason, a
 figure such a job stores from several rows carries the hidden ones into every reader's view of it:
 an asset's stored posture counts every finding of the asset, one marked on its own included.
-`tenancy-conventions.test.ts` names every table keyed on a scenario, a run, an asset or a finding
-that carries no marking policy, with the reason it may, and `asset-children-markings.test.ts` reads
+`tenancy-conventions.test.ts` names every table keyed on a scenario, a run, an asset or a finding,
+directly or through another table, that carries no marking policy, with the reason it may, and `asset-children-markings.test.ts` reads
 each guarded statement as a member cleared for nothing.
 
 ### Two locks for a table a capability lookup itself reads through
