@@ -204,11 +204,8 @@ defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy);
  * One row per attacker the run simulated, with its share, its own vulnerability and the facts
  * about its race that the surface owes a reader per attacker rather than per run. An attacker is an
  * actor class standing for its admitted actors, so `groupName` and `groupEntityType` are null on it.
- *
- * `groupKey` pairs the row with its unplayable obstacles. A row naming a single actor holds the
- * threat id there with NO foreign key on purpose: a run is a dated snapshot of what the evidence
- * said, and a re-ingestion that drops an analysis must not silently rewrite the history of the runs
- * that were computed from it.
+ * `groupKey` is an id drawn for the run, naming no threat, that pairs the row with its unplayable
+ * obstacles.
  */
 export const crqIndicatorGroupScores = pgTable('crq_indicator_group_scores', {
   id: uuid('id').primaryKey(),
@@ -259,7 +256,7 @@ defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationP
 /**
  * One obstacle an attacker's repertoire could not play at all, per attacker. An attack run stops
  * there rather than scoring zero, so the surface names the obstacle instead of showing a silent
- * zero. `groupKey` follows the same no-foreign-key rule as the group scores.
+ * zero. `groupKey` is the key of the attacker's group score row.
  */
 export const crqIndicatorRunUnplayableObstacles = pgTable('crq_indicator_run_unplayable_obstacles', {
   id: uuid('id').primaryKey(),
