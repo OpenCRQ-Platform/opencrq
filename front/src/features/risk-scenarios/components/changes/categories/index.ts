@@ -3,6 +3,7 @@ import type { CategoryView } from './category-view';
 import { criticalAssetsView, highAssetsView, otherAssetsView } from './asset-posture';
 import { controlsView } from './controls';
 import { attackFrequencyView } from './attack-frequency';
+import { attackerMixtureView } from './attacker-mixture';
 import { criticalFindingsView, highFindingsView, otherFindingsView } from './findings';
 import { modelView } from './model';
 import { runResultsView } from './run-results';
@@ -19,6 +20,7 @@ export const CATEGORY_VIEWS: Record<ChangeCategoryKey, CategoryView> = {
   'assets-high': highAssetsView,
   'assets-other': otherAssetsView,
   'attack-frequency': attackFrequencyView,
+  'attacker-mixture': attackerMixtureView,
   'run-results': runResultsView,
   'technique-coverage': techniqueCoverageView,
   model: modelView,

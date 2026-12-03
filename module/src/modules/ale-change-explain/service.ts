@@ -9,7 +9,7 @@ import { resolveCveChanges } from './categories/findings';
 import { magnitudeOf, susceptibilityOf, tefOf } from './categories/run-results';
 import { changeKindOf, groupEvents, groupRowOf, isGrouped, recordedTime, sortedBy } from './categories/groups';
 import { CHANGE_CATEGORIES } from './categories/registry';
-import { roundFigure } from './change-values';
+import { directionOf, roundFigure, valuesDiffer } from './change-values';
 import { aleChangeExplainRepository } from './repository';
 
 interface RunSummary {
@@ -75,6 +75,30 @@ const compare = async (repo: InferRepository<typeof aleChangeExplainRepository>,
   return { riskScenarioId: params.riskScenarioId, before, after, window, uniqueScoreHistoryStart, repo };
 };
 
+const aleOf = ({ run }: ComparedRun): number | null => (run.aleMean === null ? null : roundFigure(run.aleMean));
+
+/**
+ * The engine is deterministic for fixed inputs, so two runs over the same inputs print the same ALE:
+ * a printed ALE move that no input explains is a change the explainer cannot attribute, never a
+ * Monte Carlo balance. It is said as such, so a reader does not take a real shift for noise. An input
+ * is every event but the figures the engine computed (`run-results`), which are its consequences.
+ */
+const unattributedChange = ({ before, after }: CategoryResolverInput, resolved: ReadonlyArray<ChangeEvent>): Array<ChangeEvent> => {
+  const from = aleOf(before);
+  const to = aleOf(after);
+  if (from === null || to === null || !valuesDiffer('currency', from, to) || resolved.some((event) => event.category !== 'run-results')) {
+    return [];
+  }
+  return [{
+    category: 'run-results',
+    moment: { kind: 'balance' },
+    direction: directionOf('up', from, to),
+    item: { kind: 'run-figure', key: 'ale', label: null, link: { kind: 'scenario-tab', tab: 'crq' } },
+    sentence: { key: 'unattributed-change', parts: {} },
+    values: { format: 'currency', before: from, after: to },
+  }];
+};
+
 export const aleChangeExplainService = defineService('aleChangeExplain', aleChangeExplainRepository).implement({
   /**
    * One point per run of the scenario, newest first: what each tab of the page plots, so the page
@@ -107,7 +131,7 @@ export const aleChangeExplainService = defineService('aleChangeExplain', aleChan
     // Categories sharing a resolver are read once, each of its events naming its own category.
     const resolvers = new Set(categories.map((category) => category.resolve));
     const resolved = (await Promise.all([...resolvers].map((resolve) => resolve(input)))).flat();
-    const listed = resolved.filter((event) => !isGrouped(event.category));
+    const listed = [...resolved.filter((event) => !isGrouped(event.category)), ...unattributedChange(input, resolved)];
 
     const readAtOf = new Map(window.map((run) => [run.id, windowSummary(run).readAt.getTime()]));
     const hung = new Set(listed.flatMap(({ moment }) => (moment.kind === 'run' ? [moment.runId] : [])));
