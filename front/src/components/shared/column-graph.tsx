@@ -1,4 +1,4 @@
-import { Button, Chip, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
+import { Button, Menu, MenuContent, MenuLabel, MenuSeparator, MenuTrigger, Paper, Text } from '@filigran/design-system';
 import { toast } from '@filigran/ui';
 import { plural, t } from '@lingui/core/macro';
 import { ArrowDownToDot, ArrowDownUp, ArrowUpFromDot, Cable, Copy, Eye, EyeOff, Focus, Group, ImageIcon, Keyboard, LassoSelect, Link2, List, ListChecks, LocateFixed, Maximize, Minimize, Network, Orbit, Pin, PinOff, Radar, Repeat, Route, Scan, Spline, SquareDashed, SquareDashedMousePointer, SquareDashedX, UnfoldHorizontal, Unlink, WandSparkles, Waypoints, Workflow, X, ZoomIn, ZoomOut } from 'lucide-react';
@@ -24,7 +24,6 @@ import type { GraphImageCaption } from './graph-image-export';
 import type { GraphSelection, GraphWalk, LinksOfNodes, SelectedElement } from './column-graph-selection-utils';
 import type { Modifiers, SelectionShape, SelectionTool, SelectionType } from './column-graph-selection';
 import type { ColumnGraphToolbarSlots, ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
-import type { FocusForm } from './column-graph-toolbar-utils';
 import type { ColumnGraphNoticeKind, ColumnGraphStatus } from './column-graph-notice';
 import type { KeptGraphState } from './column-graph-kept-state';
 import type { LayeredLayout, LinkRoute } from './graph-layered-layout';
@@ -35,9 +34,9 @@ import { paintLinkLabels } from './column-graph-link-labels';
 import { labelSpots, linkLabelSize, linkLabelsReadable, strokedSegments } from './column-graph-link-labels-utils';
 import { boxesClearAt, fitBoxOf, frameBoxes, keptViewApplies, largestMove, nodeSetDigest } from './column-graph-framing';
 import { forgetGraphState, keepGraphState, peekGraphState } from './column-graph-kept-state';
-import { ColumnGraphFocusHops, defaultFocusHopsOptions, focusHopsNote, focusHopsTitle } from './column-graph-focus-hops';
+import { ColumnGraphFocusHops, defaultFocusHopsOptions, FOCUS_HOPS_WIDTH_PX, focusHopsNote, focusHopsTitle } from './column-graph-focus-hops';
 import { DEFAULT_FOCUS_HOPS, focusReach, hiddenNeighbours, sameCentreIds } from './column-graph-focus-hops-utils';
-import { centreNameHalfWidth, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { centreNameHalfWidth, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, settle, unheldIds, weightedPullForce } from './column-graph-forces';
 import { useStoredLegend } from './use-stored-legend';
@@ -2391,11 +2390,17 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   }, [isRevealed, graphData, focusOnKey, focusOn, keptOnReturn, addressedCentres]);
 
   const toggleFocus = (): boolean => {
-    if (focusMemoryRef.current !== null) {
-      leaveFocusByReader();
-      return true;
+    const candidates = focusCandidates();
+    if (focusMemoryRef.current === null) {
+      return startFocusByReader(candidates);
     }
-    return startFocusByReader(focusCandidates());
+    const centres = focused?.centreIds ?? [];
+    const others = candidates.filter((id) => !centres.includes(id));
+    if (others.length > 0) {
+      return startFocusByReader(others);
+    }
+    leaveFocusByReader();
+    return true;
   };
 
   /**
@@ -4242,7 +4247,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const canvasSelectionEntries: Array<MenuEntry> = selection === undefined ? [] : [
     ...(drawnPicked.nodeIds.size !== 1
       ? []
-      : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Bring the selection to the centre`, icon: <Radar className="size-4" />, shortcut: 'focus' as const }]),
+      : [{ id: 'focus-selection', run: 'focus-selection' as const, label: t`Focus on the selection`, icon: <Radar className="size-4" />, shortcut: 'focus' as const }]),
     ...selectionActionEntries,
     { id: 'select-all', run: 'select-all', label: t`Select all`, icon: <SquareDashed className="size-4" />, shortcut: 'selectAll' },
     { id: 'invert', run: 'invert', label: t`Invert the selection`, icon: <Repeat className="size-4" /> },
@@ -4465,16 +4470,60 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   };
   const arrangeAs = (target: GraphArrangement): void => {
     const before = arrangedAs;
+    const leaving = focusShape();
     if (target === before) {
+      if (leaving !== null) {
+        leaveFocusByReader();
+      }
       return;
     }
+    if (leaving !== null) {
+      leaveFocus();
+    }
     applyArrangement(target);
+    const restoresFocus = leaving !== null && recordsFocus;
     history.record({
       label: arrangementLabel(target),
-      undo: () => applyArrangement(before),
-      redo: () => applyArrangement(target),
+      undo: () => {
+        applyArrangement(before);
+        if (restoresFocus) {
+          focusTo(leaving);
+        }
+      },
+      redo: () => {
+        if (restoresFocus) {
+          focusTo(null);
+        }
+        applyArrangement(target);
+      },
     });
   };
+  const givenHopsOptions = focusHops?.options;
+  const hopsOptions = typeof givenHopsOptions === 'function'
+    ? givenHopsOptions(focused?.centreIds ?? [])
+    : (givenHopsOptions ?? defaultFocusHopsOptions());
+  const hopsTitle = focusHopsTitle();
+  const hopsCurrent = focused === null ? undefined : (hopsOptions.find((option) => option.value === focused.hops) ?? hopsOptions[0]);
+  const hopsCurrentLabel = hopsCurrent?.label ?? '';
+  const focusHopsEntry: ToolbarAction | undefined = focused === null
+    ? undefined
+    : {
+      id: 'focus-hops',
+      group: 'arrange',
+      priority: 0,
+      label: t`${hopsTitle}: ${hopsCurrentLabel}`,
+      caption: focusHopsNote(focused.hops, focused.beyond) ?? undefined,
+      icon: <Waypoints className="size-4" aria-hidden />,
+      menu: hopsOptions.map((option) => ({
+        id: `focus-hops:${String(option.value)}`,
+        label: option.label,
+        checked: option.value === focused.hops,
+        onSelect: () => changeHops(option.value),
+      })),
+    };
+  const focusHopsControl = focused === null
+    ? undefined
+    : <ColumnGraphFocusHops options={hopsOptions} value={focused.hops} beyond={focused.beyond} onChange={changeHops} />;
   const toolbarActions: Array<ToolbarAction> = [
     ...graphHistoryActions(history),
     { id: 'zoom-in', group: 'view', priority: 90, label: t`Zoom in`, note: wheelNote, shortcut: 'zoomIn', icon: <ZoomIn className="size-4" aria-hidden />, onSelect: () => stepZoom(ZOOM_STEP) },
@@ -4539,8 +4588,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           priority: 62,
           label: t`Arrange by forces`,
           icon: <Orbit className="size-4" aria-hidden />,
-          pressed: arrangedAs === 'forces',
-          disabledReason: focused !== null && isLayered ? t`Leave the centred view first` : undefined,
+          pressed: focused === null && arrangedAs === 'forces',
           onSelect: () => arrangeAs('forces'),
         },
         {
@@ -4550,8 +4598,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           label: t`Arrange in layers`,
           note: t`The same drawing each time`,
           icon: <Workflow className="size-4" aria-hidden />,
-          pressed: arrangedAs === 'layers',
-          disabledReason: isLayered ? undefined : (hasRings ? t`The rings around the centre place the nodes` : (focused === null ? undefined : t`Leave the centred view first`)),
+          pressed: focused === null && arrangedAs === 'layers',
+          disabledReason: isLayered || !hasRings ? undefined : t`The rings around the centre place the nodes`,
           onSelect: () => arrangeAs('layers'),
         },
       ]
@@ -4564,6 +4612,9 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       shortcut: 'focus',
       icon: <Radar className="size-4" aria-hidden />,
       pressed: focused !== null,
+      companion: focusHopsControl,
+      companionWidth: FOCUS_HOPS_WIDTH_PX,
+      companionListed: focusHopsEntry,
       disabledReason: focused === null && focusCandidates().length === 0 ? t`Select a node first` : undefined,
       onSelect: toggleFocus,
     },
@@ -4584,16 +4635,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ...(selection === undefined
       ? []
       : [
-        ...(drawnPicked.nodeIds.size !== 1
-          ? []
-          : [{
-            id: 'focus-selection',
-            group: 'selection' as const,
-            priority: 105,
-            label: t`Bring the selection to the centre`,
-            icon: <Radar className="size-4" aria-hidden />,
-            onSelect: () => startFocusByReader(focusCandidates()),
-          }]),
         ...(hasPicked
           ? selectionActions.map((action): ToolbarAction => ({
             id: `selection:${action.id}`,
@@ -4722,60 +4763,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         {drawsLinksByHand && <span className="whitespace-nowrap px-1 text-content-caption text-default-secondary">{linkDrawing.editHint}</span>}
       </>
     );
-
-  const centreNames = focused === null
-    ? []
-    : focused.centreIds.map((id) => {
-      const centre = drawnData.nodes.find((node) => node.id === id);
-      return centre === undefined ? id : nameOf(centre);
-    });
-  const centreText = focusChipText(centreNames);
-  const givenHopsOptions = focusHops?.options;
-  const hopsOptions = typeof givenHopsOptions === 'function'
-    ? givenHopsOptions(focused?.centreIds ?? [])
-    : (givenHopsOptions ?? defaultFocusHopsOptions());
-  const focusChip = focused === null
-    ? null
-    : (form: FocusForm): ReactNode => (
-      <>
-        <TooltipHint hint={t`Centred on ${centreText}`}>
-          <Chip
-            label={centreText}
-            startIcon={<Radar className="size-3.5" aria-hidden />}
-            onDelete={leaveFocusByReader}
-            deleteLabel={t`Leave the centred view`}
-          />
-        </TooltipHint>
-        {form !== 'overflow' && (
-          <ColumnGraphFocusHops
-            options={hopsOptions}
-            value={focused.hops}
-            beyond={focused.beyond}
-            compact={form === 'compact'}
-            onChange={changeHops}
-          />
-        )}
-      </>
-    );
-  const title = focusHopsTitle();
-  const hopsCurrent = focused === null ? undefined : (hopsOptions.find((option) => option.value === focused.hops) ?? hopsOptions[0]);
-  const currentLabel = hopsCurrent?.label ?? '';
-  const focusHopsAction: ToolbarAction | null = focused === null
-    ? null
-    : {
-      id: 'focus-hops',
-      group: 'arrange',
-      priority: 0,
-      label: t`${title}: ${currentLabel}`,
-      caption: focusHopsNote(focused.hops, focused.beyond) ?? undefined,
-      icon: <Waypoints className="size-4" aria-hidden />,
-      menu: hopsOptions.map((option) => ({
-        id: `focus-hops:${String(option.value)}`,
-        label: option.label,
-        checked: option.value === focused.hops,
-        onSelect: () => changeHops(option.value),
-      })),
-    };
 
   const fadedCount = fadedIds === undefined ? 0 : nodes.filter((node) => fadedIds.has(node.id)).length;
   const noticeKind: ColumnGraphNoticeKind | null = failure === undefined
@@ -5058,8 +5045,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         rootRef={toolbarRef}
         actions={toolbarActions}
         leading={toolbarLeading}
-        focusChip={focusChip}
-        focusHopsAction={focusHopsAction}
         counters={toolbar?.counters}
         filters={toolbar?.filters}
         refreshing={refreshing}

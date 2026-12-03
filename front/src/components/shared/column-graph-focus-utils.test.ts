@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreNameHalfWidth, focusChipNames, focusChipText, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
+import { centreNameHalfWidth, focusFadedIds, focusSpacing, glideAlong, recallNodes, rememberNodes } from './column-graph-focus-utils';
 import { layOutAroundCentres } from './radial-layout-utils';
 
 describe('centreNameHalfWidth', () => {
@@ -88,25 +88,5 @@ describe('focusFadedIds', () => {
     ]);
 
     expect([...faded].sort()).toEqual(['l2', 'x', 'y']);
-  });
-});
-
-describe('focusChipNames', () => {
-  it('shows the first two names and counts the rest', () => {
-    expect(focusChipNames(['A', 'B', 'C', 'D'])).toEqual({ shown: ['A', 'B'], more: 2 });
-    expect(focusChipNames(['A', 'B'])).toEqual({ shown: ['A', 'B'], more: 0 });
-    expect(focusChipNames(['A'])).toEqual({ shown: ['A'], more: 0 });
-  });
-});
-
-describe('focusChipText', () => {
-  it('lists up to two names and counts the rest', () => {
-    expect(focusChipText(['A', 'B', 'C'])).toBe('A, B +1');
-    expect(focusChipText(['A', 'B'])).toBe('A, B');
-    expect(focusChipText(['A'])).toBe('A');
-  });
-
-  it('cuts a long name so the second one stays in sight', () => {
-    expect(focusChipText(['A very long asset name indeed', 'Second'])).toBe('A very l…, Second');
   });
 });

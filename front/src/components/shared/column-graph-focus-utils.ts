@@ -80,19 +80,3 @@ export const focusFadedIds = (
     ...links.filter((link) => unreachable.has(link.source) || unreachable.has(link.target)).map((link) => link.id),
   ]);
 };
-
-/** The names a chip shows of the centres, in order, and how many more it leaves to its tooltip. */
-export const focusChipNames = (names: ReadonlyArray<string>, shown = 2): { shown: Array<string>, more: number } => ({
-  shown: names.slice(0, shown),
-  more: Math.max(0, names.length - shown),
-});
-
-/** The design system's chip cuts its label at 250 px: two names this long and the count still fit before it. */
-const CHIP_NAME_CHARS = 9;
-
-/** Up to two names, each cut to a fixed length so both stay readable, then how many more there are: "A, B +1". */
-export const focusChipText = (names: ReadonlyArray<string>): string => {
-  const { shown, more } = focusChipNames(names);
-  const cut = shown.map((name) => (name.length > CHIP_NAME_CHARS ? `${name.slice(0, CHIP_NAME_CHARS - 1).trimEnd()}…` : name));
-  return more === 0 ? cut.join(', ') : `${cut.join(', ')} +${more}`;
-};

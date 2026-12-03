@@ -13,6 +13,9 @@ export const defaultFocusHopsOptions = (): ReadonlyArray<FocusHopsOption> => [
   { value: 'all', label: t`All`, short: t`All` },
 ];
 
+/** The depth button and the gap after it, which the toolbar reserves beside the focus button. */
+export const FOCUS_HOPS_WIDTH_PX = 76;
+
 export const focusHopsTitle = (): string => t`Links from the centre`;
 
 /** What the choice leaves out, counted: `null` when it leaves nothing out. */
@@ -28,51 +31,46 @@ interface ColumnGraphFocusHopsProps {
   value: FocusHops,
   /** The nodes the choice leaves out of the drawing. */
   beyond: number,
-  /** The toolbar is short of room: the note moves into the tooltip. */
-  compact: boolean,
   onChange: (hops: FocusHops) => void,
 }
 
 /**
- * The depth of a focus: a menu of how many links from the centre are drawn, and a note counting what
+ * The depth of a focus: a menu of how many links from the centre are drawn, its tooltip counting what
  * lies further. Inside a `TooltipHintProvider`.
  */
-export const ColumnGraphFocusHops = ({ options, value, beyond, compact, onChange }: ColumnGraphFocusHopsProps): ReactElement => {
+export const ColumnGraphFocusHops = ({ options, value, beyond, onChange }: ColumnGraphFocusHopsProps): ReactElement => {
   const current = options.find((option) => option.value === value) ?? options[0];
   const note = focusHopsNote(value, beyond);
   const title = focusHopsTitle();
   const currentLabel = current.label;
   return (
-    <>
-      <Menu modal={false}>
-        <TooltipHint hint={compact && note !== null ? <span className="flex flex-col gap-0.5"><span>{title}</span><span>{note}</span></span> : title}>
-          <MenuTrigger asChild>
-            <Button
-              priority="tertiary"
-              aria-label={t`${title}: ${currentLabel}`}
-              startIcon={<Waypoints className="size-4" aria-hidden />}
-              endIcon={<ChevronDown className="size-3.5" aria-hidden />}
-            >
-              {current.short}
-            </Button>
-          </MenuTrigger>
-        </TooltipHint>
-        <MenuContent side="top" align="start">
-          <MenuLabel>{title}</MenuLabel>
-          {options.map((option) => (
-            <MenuItem
-              key={String(option.value)}
-              role="menuitemradio"
-              aria-checked={option.value === value}
-              selected={option.value === value}
-              onSelect={() => onChange(option.value)}
-            >
-              {option.label}
-            </MenuItem>
-          ))}
-        </MenuContent>
-      </Menu>
-      {note !== null && !compact && <span className="whitespace-nowrap text-content-caption leading-content-caption text-default-secondary">{note}</span>}
-    </>
+    <Menu modal={false}>
+      <TooltipHint hint={note !== null ? <span className="flex flex-col gap-0.5"><span>{title}</span><span>{note}</span></span> : title}>
+        <MenuTrigger asChild>
+          <Button
+            priority="tertiary"
+            aria-label={t`${title}: ${currentLabel}`}
+            startIcon={<Waypoints className="size-4" aria-hidden />}
+            endIcon={<ChevronDown className="size-3.5" aria-hidden />}
+          >
+            {current.short}
+          </Button>
+        </MenuTrigger>
+      </TooltipHint>
+      <MenuContent side="top" align="start">
+        <MenuLabel>{title}</MenuLabel>
+        {options.map((option) => (
+          <MenuItem
+            key={String(option.value)}
+            role="menuitemradio"
+            aria-checked={option.value === value}
+            selected={option.value === value}
+            onSelect={() => onChange(option.value)}
+          >
+            {option.label}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
   );
 };

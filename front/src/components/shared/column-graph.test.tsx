@@ -1841,8 +1841,24 @@ describe('ColumnGraph focus', () => {
     reduceMotion(true);
   });
 
-  /** The centre's name the focus chip shows, `null` out of a focus. */
-  const centreChip = (): string | null => screen.queryByRole('button', { name: 'Leave the centred view' })?.parentElement?.textContent ?? null;
+  const focusButton = (): HTMLElement => screen.getByRole('button', { name: 'Focus on the selection' });
+  /** The node the focus centres, `null` out of a focus. */
+  const centreChip = (): string | null => (
+    focusButton().getAttribute('aria-pressed') === 'true'
+      ? (graph.drawn.nodes.find((node) => node.fx !== undefined && Math.hypot(node.x ?? 1, node.y ?? 1) < 1e-6)?.id ?? null)
+      : null
+  );
+  const leaveFocus = (): void => {
+    fireEvent.click(focusButton());
+  };
+  const hopsNote = async (note: string): Promise<Array<HTMLElement>> => {
+    const trigger = screen.getByRole('button', { name: /^Links from the centre/ });
+    fireEvent.pointerLeave(trigger);
+    fireEvent.blur(trigger);
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+    fireEvent.focus(trigger);
+    return screen.findAllByText(note);
+  };
 
   afterEach(() => {
     localStorage.clear();
@@ -1900,14 +1916,45 @@ describe('ColumnGraph focus', () => {
     expect(detailOf('n1')).toEqual({ names: false, types: false });
   });
 
-  it('offers the layers only once the centred view is left, which a change of arrangement would drop', () => {
-    render(focusGraph());
+  it('shows one view mode at a time: the forces and the layers are not pressed while focused', () => {
+    render(focusGraph(true));
     pick('left');
+    expect(screen.getByRole('button', { name: 'Arrange by forces' }).getAttribute('aria-pressed')).toBe('true');
 
     press('c');
-    expect(screen.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Leave the centred view' }));
+
+    expect(focusButton().getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Arrange by forces' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('leaves the centred view when the forces or the layers are chosen', () => {
+    render(focusGraph(true));
+    pick('left');
+    press('c');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange in layers' }));
+    expect(centreChip()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-pressed')).toBe('true');
+
+    press('c');
+    // The arrangement store keeps its value in memory past `localStorage.clear()`, so the test ends on the default.
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange by forces' }));
+    expect(centreChip()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Arrange by forces' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('draws the depth picker right after the focus button, and only while focused', () => {
+    render(focusGraph());
+    pick('left');
+    expect(screen.queryByRole('button', { name: /^Links from the centre/ })).toBeNull();
+
+    press('c');
+
+    const hops = screen.getByRole('button', { name: /^Links from the centre/ });
+    expect(focusButton().nextElementSibling).toBe(hops);
+    expect(screen.queryByText('Centred on left')).toBeNull();
   });
 
   it('centres on the node picked last when several are selected, one centre at a time', () => {
@@ -1943,7 +1990,7 @@ describe('ColumnGraph focus', () => {
     expect(placesOf()).toEqual(before);
 
     press('c');
-    fireEvent.click(screen.getByRole('button', { name: 'Leave the centred view' }));
+    leaveFocus();
     expect(placesOf()).toEqual(before);
   });
 
@@ -1957,13 +2004,35 @@ describe('ColumnGraph focus', () => {
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('brings the selection to the centre from the toolbar', () => {
+  it('has one button for it, which centres on the pick', () => {
     render(focusGraph());
     pick('left');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bring the selection to the centre' }));
+    expect(screen.queryByRole('button', { name: 'Bring the selection to the centre' })).toBeNull();
+    fireEvent.click(focusButton());
 
     expect(drawn('left')).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('centres again on a pick other than the centre', () => {
+    render(focusGraph());
+    pick('left');
+    press('c');
+    expect(centreChip()).toBe('left');
+
+    pick('middle');
+    press('c');
+    expect(centreChip()).toBe('middle');
+  });
+
+  it('leaves the centred view on the toggle once the pick is the centre', () => {
+    render(focusGraph());
+    pick('left');
+    press('c');
+
+    press('c');
+
+    expect(centreChip()).toBeNull();
   });
 
   it('brings a node to the centre from its menu, whatever is selected', () => {
@@ -2004,17 +2073,17 @@ describe('ColumnGraph focus', () => {
       fireEvent.pointerDown(screen.getByRole('button', { name: /^Links from the centre/ }), { button: 0, ctrlKey: false });
     };
 
-    it('draws only the nodes within two links of the centre by default, and says how many lie beyond', () => {
+    it('draws only the nodes within two links of the centre by default, and says how many lie beyond', async () => {
       render(chainGraph());
       pick('a');
 
       press('c');
 
       expect(drawnIds()).toEqual(['a', 'b', 'c']);
-      expect(screen.getByText('2 beyond 2 links')).toBeTruthy();
+      expect((await hopsNote('2 beyond 2 links')).length).toBeGreaterThan(0);
     });
 
-    it('draws the part the reader picks in the menu, and the whole drawing back on leaving', () => {
+    it('draws the part the reader picks in the menu, and the whole drawing back on leaving', async () => {
       render(chainGraph());
       pick('a');
       press('c');
@@ -2022,7 +2091,7 @@ describe('ColumnGraph focus', () => {
       openDepth();
       fireEvent.click(screen.getByRole('menuitemradio', { name: '1 link' }));
       expect(drawnIds()).toEqual(['a', 'b']);
-      expect(screen.getByText('3 beyond 1 link')).toBeTruthy();
+      expect((await hopsNote('3 beyond 1 link')).length).toBeGreaterThan(0);
 
       openDepth();
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'All' }));
@@ -2085,12 +2154,12 @@ describe('ColumnGraph focus', () => {
   });
 
   describe('a filter that removes the centre of a focus', () => {
-    const NODES = ['a', 'b', 'c'].map((id, level) => ({ id, level }));
-    const LINKS = [{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }];
-    const filtered = (nodes: typeof NODES, extra: Record<string, unknown> = {}) => cloneElement(focusGraph(), { nodes, links: nodes.length === 3 ? LINKS : [], signature: `n${nodes.length}`, ...extra });
+    const CHAIN_NODES = ['a', 'b', 'c'].map((id, level) => ({ id, level }));
+    const CHAIN_LINKS = [{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }];
+    const filtered = (nodes: typeof CHAIN_NODES, extra: Record<string, unknown> = {}) => cloneElement(focusGraph(), { nodes, links: nodes.length === 3 ? CHAIN_LINKS : [], signature: `n${nodes.length}`, ...extra });
 
     it('leaves an empty drawing without looping when no node is left', () => {
-      const { rerender } = render(filtered(NODES));
+      const { rerender } = render(filtered(CHAIN_NODES));
       pick('a');
       press('c');
       expect(centreChip()).toBe('a');
@@ -2102,11 +2171,11 @@ describe('ColumnGraph focus', () => {
     });
 
     it('draws the other nodes unfocused when only the centre is removed', () => {
-      const { rerender } = render(filtered(NODES));
+      const { rerender } = render(filtered(CHAIN_NODES));
       pick('a');
       press('c');
 
-      rerender(filtered(NODES.filter((node) => node.id !== 'a')));
+      rerender(filtered(CHAIN_NODES.filter((node) => node.id !== 'a')));
 
       expect(centreChip()).toBeNull();
       expect(graph.drawn.nodes.map((node) => node.id).sort()).toEqual(['b', 'c']);

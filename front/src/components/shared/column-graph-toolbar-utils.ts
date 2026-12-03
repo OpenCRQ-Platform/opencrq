@@ -16,6 +16,8 @@ export interface ToolbarCandidate {
    * together. When they do not, they all go to "More actions", as the group they form.
    */
   pinned?: boolean,
+  /** Room of a control drawn right after the action, which stays or leaves with it. */
+  companionWidth?: number,
 }
 
 export interface ToolbarMetrics {
@@ -54,7 +56,7 @@ const pinnedWidth = (candidates: ReadonlyArray<ToolbarCandidate>, metrics: Toolb
   const openGroups = new Set<string>();
   let width = 0;
   for (const candidate of candidates.filter((other) => other.pinned === true)) {
-    width += metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
+    width += metrics.action + (candidate.companionWidth ?? 0) + (openGroups.has(candidate.group) ? 0 : metrics.divider);
     openGroups.add(candidate.group);
   }
   return width;
@@ -72,7 +74,7 @@ const fitWithin = (candidates: ReadonlyArray<ToolbarCandidate>, room: number, me
       || b.candidate.priority - a.candidate.priority
       || a.index - b.index)
     .forEach(({ candidate }) => {
-      const cost = metrics.action + (openGroups.has(candidate.group) ? 0 : metrics.divider);
+      const cost = metrics.action + (candidate.companionWidth ?? 0) + (openGroups.has(candidate.group) ? 0 : metrics.divider);
       if (candidate.pinned !== true && used + cost > room) {
         return;
       }
@@ -127,47 +129,4 @@ export const planToolbarSearch = (
   }
   const pinned = pinnedWidth(candidates, metrics);
   return (pinned <= room ? pinned : 0) + TOOLBAR_SEARCH_FIELD_WIDTH <= room ? 'field' : 'icon';
-};
-
-/**
- * The form of the chip of a focus: its names while the toolbar still holds every action it would
- * hold with the count, the count of its centres as soon as the names would cost one or overflow it.
- * The widths are what the names take beyond the count, and what the count takes.
- */
-export const planFocusChip = (
-  candidates: ReadonlyArray<ToolbarCandidate>,
-  room: number,
-  fullWidth: number,
-  compactWidth: number,
-  metrics: ToolbarMetrics = TOOLBAR_METRICS,
-): 'full' | 'compact' => {
-  if (!Number.isFinite(room) || fullWidth <= compactWidth) {
-    return 'full';
-  }
-  const withNames = planToolbarOverflow(candidates, room - fullWidth, metrics);
-  const withCount = planToolbarOverflow(candidates, room - compactWidth, metrics);
-  return withNames.shown.size === withCount.shown.size && withNames.used + fullWidth <= room ? 'full' : 'compact';
-};
-
-export type FocusForm = 'full' | 'compact' | 'overflow';
-
-/**
- * The form of a focus's controls: names and note as text, the centres counted with the note in the
- * depth's tooltip, or the depth left to "More actions". `room` is what the chip alone leaves,
- * `fullExtra` what names and note take beyond the compact form, `hopsExtra` the depth's button.
- */
-export const planFocusForm = (
-  candidates: ReadonlyArray<ToolbarCandidate>,
-  room: number,
-  fullExtra: number,
-  hopsExtra: number,
-  metrics: ToolbarMetrics = TOOLBAR_METRICS,
-): FocusForm => {
-  if (!Number.isFinite(room)) {
-    return 'full';
-  }
-  if (planToolbarOverflow(candidates, room - hopsExtra, metrics).used + hopsExtra > room) {
-    return 'overflow';
-  }
-  return planFocusChip(candidates, room - hopsExtra, fullExtra, 0, metrics);
 };

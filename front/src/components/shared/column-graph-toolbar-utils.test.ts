@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolbarCandidate, ToolbarMetrics } from './column-graph-toolbar-utils';
-import { planFocusChip, planFocusForm, planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
+import { planToolbarOverflow, planToolbarSearch, TOOLBAR_SEARCH_FIELD_WIDTH } from './column-graph-toolbar-utils';
 
 const METRICS: ToolbarMetrics = { action: 40, divider: 20, more: 40 };
 
@@ -140,57 +140,13 @@ describe('planToolbarSearch', () => {
   });
 });
 
-describe('planFocusChip', () => {
-  const FULL = 200;
-  const COMPACT = 80;
-  // 4 buttons and 3 dividers
-  const ALL = 4 * 40 + 3 * 20;
+describe('a companion', () => {
+  it('is paid for with its action, so both stay or both leave', () => {
+    const candidates = [{ ...candidate('focus', 'arrange', 62), companionWidth: 70 }, candidate('other', 'arrange', 60)];
+    // one divider, the focus button with its companion, then the other button
+    const room = 20 + 40 + 70 + 40;
 
-  it('keeps the names while they cost no action', () => {
-    expect(planFocusChip(CANDIDATES, ALL + FULL, FULL, COMPACT, METRICS)).toBe('full');
-  });
-
-  it('counts the centres once the names would push an action out', () => {
-    expect(planFocusChip(CANDIDATES, ALL + COMPACT, FULL, COMPACT, METRICS)).toBe('compact');
-    expect(planFocusChip(CANDIDATES, ALL + FULL - 1, FULL, COMPACT, METRICS)).toBe('compact');
-  });
-
-  it('counts the centres where the names overflow the toolbar, even with no action left to lose', () => {
-    expect(planFocusChip(CANDIDATES, 100, FULL, COMPACT, METRICS)).toBe('compact');
-  });
-
-  it('keeps the names for an unmeasured toolbar', () => {
-    expect(planFocusChip(CANDIDATES, Number.POSITIVE_INFINITY, FULL, COMPACT, METRICS)).toBe('full');
-  });
-});
-
-describe('planFocusForm', () => {
-  const FULL_EXTRA = 120;
-  const HOPS = 50;
-  // 4 buttons and 3 dividers
-  const ALL = 4 * 40 + 3 * 20;
-
-  it('keeps the chip with its names and the depth with its note while they cost no action', () => {
-    expect(planFocusForm(CANDIDATES, ALL + HOPS + FULL_EXTRA, FULL_EXTRA, HOPS, METRICS)).toBe('full');
-  });
-
-  it('puts the note in the depth tooltip once the text would push an action out', () => {
-    expect(planFocusForm(CANDIDATES, ALL + HOPS, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
-  });
-
-  it('keeps the depth while the actions that can leave make room for its button', () => {
-    expect(planFocusForm(CANDIDATES, ALL + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
-  });
-
-  it('keeps the depth in the toolbar where the pinned actions give way to the overflow instead', () => {
-    const pinned = [candidate('view-a', 'views', 95, true), candidate('view-b', 'views', 95, true)];
-    // 2 buttons and 1 divider
-    const room = 2 * 40 + 20;
-
-    expect(planFocusForm(pinned, room + HOPS - 1, FULL_EXTRA, HOPS, METRICS)).toBe('compact');
-  });
-
-  it('keeps everything for an unmeasured toolbar', () => {
-    expect(planFocusForm(CANDIDATES, Number.POSITIVE_INFINITY, FULL_EXTRA, HOPS, METRICS)).toBe('full');
+    expect(planToolbarOverflow(candidates, room, METRICS).overflowed).toEqual([]);
+    expect(planToolbarOverflow(candidates, room - 1, METRICS).shown.has('focus')).toBe(false);
   });
 });
