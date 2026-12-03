@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import { Text } from '@filigran/design-system';
-import { WarningDot } from '../../../components/shared';
+import { Notice, WarningDot } from '../../../components/shared';
 import { formatDollar, formatFixed } from '../../../utils';
 
 interface ScenarioPlausibilityNoticeProps {
@@ -22,9 +22,8 @@ export const ScenarioPlausibilityNotice: FunctionComponent<ScenarioPlausibilityN
   }
 
   return (
-    <div className="rounded-l-sm border-l-2 border-l-feedback-warning-primary bg-[var(--bg-elevation-default-layer-1)] px-4 py-3">
-      <Text as="p" variant="title-sm" className="text-feedback-warning-primary">{t`Worth a second look`}</Text>
-      <ul className="mt-2 flex flex-col gap-1">
+    <Notice tone="warning" title={t`Worth a second look`}>
+      <ul className="flex flex-col gap-1">
         {warnings.map((warning) => {
           const total = formatDollar(warning.expectedTotalUsd);
           const anchor = formatDollar(warning.anchorUsd);
@@ -51,6 +50,6 @@ export const ScenarioPlausibilityNotice: FunctionComponent<ScenarioPlausibilityN
           );
         })}
       </ul>
-    </div>
+    </Notice>
   );
 };

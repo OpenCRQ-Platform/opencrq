@@ -128,6 +128,18 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   `--fds-z-overlay` level and the later portal wins, so a toast raised under an open drawer paints
   below it. Ask: a level for transient messages above the overlay, reported upstream as a bug.
 
+## Notice (`@filigran/design-system@1.14.0`)
+
+- **`Alert` does not fit a quiet in-page notice.** The five notices that tell a reader something
+  before the figures below (a scope with no asset, a plausibility doubt, the missing data, a pending
+  recompute and a pending threat weighing) want a neutral card surface with a thin severity rule, a
+  coloured title and a body of any block content. `Alert` is a tinted surface with a 4 px rule, a
+  default-ink `title-xs` and a `<p>` description, with no collapse and no busy glyph. Stopgap:
+  `front/src/components/shared/notice.tsx`, whose collapse is the vendored `Accordion` above. Ask: a
+  quiet variant of `Alert`, or a separate component, with a neutral surface, a thin severity rule, a
+  coloured title, block content, an optional collapse and a busy leading slot, reported upstream as a
+  *Component gap*.
+
 ## Host setup (`@filigran/design-system@1.14.0`)
 
 - **Strategy B misses two lines.** The "CSS Import Strategy" of `llms-full.txt` has a Tailwind 4 host
