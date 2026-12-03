@@ -22,6 +22,7 @@ const graph = vi.hoisted(() => ({
   paintLink: undefined as undefined | ((link: unknown, ctx: unknown, globalScale: number) => void),
   dragEnd: undefined as undefined | ((node: DrawnNode) => void),
   paintAbove: undefined as undefined | ((ctx: unknown, globalScale: number) => void),
+  paintNode: undefined as undefined | ((node: DrawnNode, ctx: unknown, globalScale: number) => void),
   /** Ends of a link become the nodes themselves, as the library does; off, a link keeps its ids. */
   resolveLinks: false,
   handle: {
@@ -45,15 +46,17 @@ vi.mock('react-force-graph-2d', async () => {
     ref: (handle: unknown) => void,
     graphData: { nodes: Array<DrawnNode>, links: Array<{ source: unknown, target: unknown }> },
     linkCanvasObject: (link: unknown, ctx: unknown, globalScale: number) => void,
+    nodeCanvasObject: (node: DrawnNode, ctx: unknown, globalScale: number) => void,
     onNodeDragEnd: (node: DrawnNode) => void,
     onRenderFramePost: (ctx: unknown, globalScale: number) => void,
   }
-  const FakeForceGraph = ({ ref, graphData, linkCanvasObject, onNodeDragEnd, onRenderFramePost }: Props): null => {
+  const FakeForceGraph = ({ ref, graphData, linkCanvasObject, nodeCanvasObject, onNodeDragEnd, onRenderFramePost }: Props): null => {
     useEffect(() => {
       graph.paintLink = linkCanvasObject;
+      graph.paintNode = nodeCanvasObject;
       graph.dragEnd = onNodeDragEnd;
       graph.paintAbove = onRenderFramePost;
-    }, [linkCanvasObject, onNodeDragEnd, onRenderFramePost]);
+    }, [linkCanvasObject, nodeCanvasObject, onNodeDragEnd, onRenderFramePost]);
     useEffect(() => {
       graph.drawn = graphData;
       for (const node of graphData.nodes) {
@@ -1857,6 +1860,44 @@ describe('ColumnGraph focus', () => {
     expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
     expect(centreChip()).toBe('left');
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('names the centre once, through the page caption at full detail, where the names of a crowd are hidden', () => {
+    const paintNode = vi.fn<(node: { id: string }, ctx: unknown, scale: number, hovered: string | null, labels: { names: boolean, types: boolean }) => void>();
+    const crowd = Array.from({ length: 520 }, (_, index) => ({ id: `n${index}`, level: 1 }));
+    render(
+      <ColumnGraph
+        nodes={[{ id: 'hub', level: 0 }, ...crowd]}
+        links={crowd.map((node) => ({ id: `l-${node.id}`, source: 'hub', target: node.id }))}
+        signature="crowd"
+        columnGap={120}
+        layout="free"
+        nodeReach={() => 22}
+        paintNode={paintNode}
+        paintLink={() => undefined}
+        onNodeClick={() => undefined}
+        nodeMenu={(node) => ({ name: node.id, actions: [] })}
+        fitSignal={0}
+        isFullScreen={false}
+        onToggleFullScreen={() => undefined}
+        height={460}
+        viewKey="focus-test"
+        accessibleLabel="Graph"
+        accessibleItems={<li>Said in words</li>}
+        selection={{ current: null, labels: LABELS }}
+      />,
+    );
+    pick('hub');
+    press('c');
+    paintNode.mockClear();
+
+    for (const node of graph.drawn.nodes) {
+      graph.paintNode?.(node, { save: () => undefined, restore: () => undefined }, 0.2);
+    }
+
+    const detailOf = (id: string) => paintNode.mock.calls.find(([node]) => node.id === id)?.[4];
+    expect(detailOf('hub')).toEqual({ names: true, types: true });
+    expect(detailOf('n1')).toEqual({ names: false, types: false });
   });
 
   it('offers the layers only once the centred view is left, which a change of arrangement would drop', () => {

@@ -43,7 +43,7 @@ import { clusterForce, collideForce, freeIds, homeForce, letGo, nameFootprint, s
 import { useStoredLegend } from './use-stored-legend';
 import { useLinkDrawGesture } from './column-graph-link-draw';
 import { easeInOutCubic, GLIDE_MS, mix, prefersReducedMotion } from './column-graph-motion';
-import { ARROW_LENGTH, canvasFont, captionUnit, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, fitLabel, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, LABEL_TEXT, labelDetail, MARKED_HALO_ALPHA, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, nameHalfWidth, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
+import { ARROW_LENGTH, EMPHASISED_NAME_WIDTH_FACTOR, fadedAlpha, HALO_GAP, HALO_WIDTH, HOVER_HALO_ALPHA, HOVER_HALO_WIDTH, labelDetail, MARKED_HALO_ALPHA, MAX_LABEL_WIDTH, MIN_TEXT_SCALE, MIN_ZOOM, NAME_PILL_ALLOWANCE, nameHalfWidth, NODE_RADIUS, paintHalo, readCanvasColor } from './column-graph-paint';
 import { pointerCursor } from './column-graph-cursor-utils';
 import { activeFilterCount } from './column-graph-filters-utils';
 import { ColumnGraphNotice } from './column-graph-notice';
@@ -332,6 +332,8 @@ interface FocusMemory {
 
 /** The animation clock, read through a function of its own so a render never reads it. */
 const clockNow = (): number => performance.now();
+
+const FULL_LABEL_DETAIL: LabelDetail = { names: true, types: true };
 
 /** Screen pixels of the ring labels' text, which keep their size at every zoom. */
 const FOCUS_LABEL_PX = 11;
@@ -2679,7 +2681,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       if (halo !== null && halo !== undefined) {
         paintHalo(ctx, node.x ?? 0, node.y ?? 0, nodeReach(node), halo.corner, { color: halo.color, alpha: HOVER_HALO_ALPHA }, HOVER_HALO_WIDTH);
       }
-      paintNode(node, ctx, globalScale, hoveredNodeId, labelDetail(globalScale, drawnData.nodes.length));
+      const namedAlways = paintOverlay === undefined && focused !== null && focused.centreIds.includes(node.id);
+      paintNode(node, ctx, globalScale, hoveredNodeId, namedAlways ? FULL_LABEL_DETAIL : labelDetail(globalScale, drawnData.nodes.length));
     });
 
   const screenToGraph = (x: number, y: number): Point => graphRef.current?.screen2GraphCoords(x, y) ?? { x, y };
@@ -2875,7 +2878,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     });
     const routeBoxes = drawnLinks.flatMap((link) => routeOf(link)?.segments ?? []).flatMap((segment): Array<Box> => [segment.start, segment.c1, segment.c2, segment.end]
       .map((point) => ({ ...point, halfWidth: 0, halfHeight: 0 })));
-    const fullDetail: LabelDetail = { names: true, types: true };
     const caption = imageCaption();
     const now = new Date();
     const canvas = renderGraphImage({
@@ -2893,7 +2895,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           }
         }
         for (const node of placed) {
-          paintNode(node, ctx, globalScale, null, fullDetail);
+          paintNode(node, ctx, globalScale, null, FULL_LABEL_DETAIL);
         }
         const names: Array<Box> = [];
         paintOverlay?.(ctx, globalScale, {
@@ -2905,7 +2907,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           hoveredNodeId: null,
           isFaded: () => false,
           isOutsideSelection: () => false,
-          labels: fullDetail,
+          labels: FULL_LABEL_DETAIL,
           reportCaption: (_nodeId, box) => {
             names.push(box);
           },
@@ -4093,21 +4095,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     ctx.restore();
   };
 
-  /**
-   * The nodes a focus is centred on, marked by a ring that keeps its size on screen and named whatever
-   * the crowding: a surface painting its own names (`paintOverlay`) names them by `view.centreIds`.
-   */
+  /** The nodes a focus is centred on, marked by a ring that keeps its size on screen. Their names are painted with the nodes, at every zoom. */
   const paintFocusCentres = (ctx: CanvasRenderingContext2D, globalScale: number): void => {
     if (focused === null) {
       return;
     }
     const accent = readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8');
-    const surface = readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff');
-    const ink = readCanvasColor('--fds-text-default-primary', '#0b0b0b');
-    const unit = captionUnit(globalScale, true);
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     for (const id of focused.centreIds) {
       const node = drawnData.nodes.find((candidate) => candidate.id === id);
       if (node === undefined || node.x === undefined || node.y === undefined) {
@@ -4116,20 +4110,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       const reach = Math.max(nodeReach(node), FOCUS_CENTRE_MIN_PX / globalScale);
       ctx.globalAlpha = 1;
       paintHalo(ctx, node.x, node.y, reach, nodeHalo?.(node)?.corner ?? null, { color: accent, alpha: FOCUS_CENTRE_HALO_ALPHA }, FOCUS_CENTRE_HALO_PX / globalScale);
-      if (paintOverlay !== undefined) {
-        continue;
-      }
-      ctx.font = canvasFont('600', LABEL_TEXT * unit);
-      const name = fitLabel(ctx, nameOf(node), MAX_LABEL_WIDTH * 1.5 * unit);
-      const textHeight = LABEL_TEXT * unit;
-      const textWidth = ctx.measureText(name).width;
-      const y = node.y + reach + HALO_GAP + textHeight;
-      ctx.beginPath();
-      ctx.roundRect(node.x - textWidth / 2 - 4 * unit, y - textHeight / 2 - 2 * unit, textWidth + 8 * unit, textHeight + 4 * unit, 4 * unit);
-      ctx.fillStyle = surface;
-      ctx.fill();
-      ctx.fillStyle = ink;
-      ctx.fillText(name, node.x, y);
     }
     ctx.restore();
   };
