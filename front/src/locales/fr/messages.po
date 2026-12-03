@@ -1884,6 +1884,9 @@ msgstr "Un nouvel OpenCRQ ne s'ouvre qu'à un seul compte : l'administrateur de 
 msgid "A new service account is created with the integration, in the Connectors group."
 msgstr "Un nouveau compte de service est créé avec l'intégration, dans le groupe Connecteurs."
 
+msgid "A new version is available. This tab still runs the previous version. Reload it to use the new one."
+msgstr "Une nouvelle version est disponible. Cet onglet utilise encore la version précédente. Rechargez-le pour utiliser la nouvelle."
+
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "Un acteur non hostile dont l'intention bienveillante ou inoffensive cause un préjudice par inadvertance."
 
@@ -10482,6 +10485,9 @@ msgstr "Menaces pertinentes"
 
 msgid "Reload"
 msgstr "Recharger"
+
+msgid "Reload the page"
+msgstr "Recharger la page"
 
 msgid "Remediation"
 msgstr "Remédiation"

@@ -1884,6 +1884,9 @@ msgstr "A new OpenCRQ opens to one account: XTM One's platform administrator, th
 msgid "A new service account is created with the integration, in the Connectors group."
 msgstr "A new service account is created with the integration, in the Connectors group."
 
+msgid "A new version is available. This tab still runs the previous version. Reload it to use the new one."
+msgstr "A new version is available. This tab still runs the previous version. Reload it to use the new one."
+
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 
@@ -10482,6 +10485,9 @@ msgstr "Relevant Threats"
 
 msgid "Reload"
 msgstr "Reload"
+
+msgid "Reload the page"
+msgstr "Reload the page"
 
 msgid "Remediation"
 msgstr "Remediation"
