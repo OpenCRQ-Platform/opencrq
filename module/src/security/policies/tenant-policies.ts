@@ -167,6 +167,8 @@ export const crqIndicatorRunTenantIsolationPolicy = parentScopedPolicy('runId', 
 export const attackOutcomeTenantIsolationPolicy = parentScopedPolicy('attackOutcomeId', (id, tenantId) =>
   exists(sql`(select 1 from attack_outcomes where id = ${id} and tenant_id = ${tenantId})`));
 
+// Checks the claim's threat only, never the claim row: `findTargetingClaimPairs` and
+// `findRelevantForScenario` read claims raw, joined to the threats `views.threatAnalyses` admitted.
 export const threatAnalysisTenantIsolationPolicy = parentScopedPolicy('analysisId', (id, tenantId) =>
   exists(sql`(select 1 from threat_analyses where id = ${id} and tenant_id = ${tenantId})`));
 

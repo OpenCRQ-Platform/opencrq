@@ -185,6 +185,8 @@ type TableWithAnalysisId = PgTableWithColumns<any> & { analysisId: PgUUID<any> }
 /**
  * The same rule for a table hanging off a threat: its rows follow their threat. The parent is
  * named in raw SQL, as in `tenant-policies.ts`, since the threat schema imports this module.
+ * It checks the threat only, never the claim row: `findTargetingClaimPairs` and
+ * `findRelevantForScenario` read claims raw, joined to the threats `views.threatAnalyses` admitted.
  */
 export const threatAnalysisMarkingPolicy: SecurityPolicyRule<TableWithAnalysisId> = {
   read: (origin, table): GatekeeperResult => {
