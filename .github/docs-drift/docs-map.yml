@@ -22,6 +22,7 @@
   watches:
     - back/src/config-schema.ts
     - back/src/index-pm.ts
+    - back/src/utils/health-check-server.ts
     - docker/**
 
 - doc: docs/deployment/asset-consolidation.md

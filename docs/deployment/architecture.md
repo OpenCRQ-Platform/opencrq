@@ -88,6 +88,8 @@ For detailed configuration options and environment variables, please refer to th
 The application exposes a dedicated HTTP server for health checks, distinct from the main API server.
 - **Internal Port**: 8444
 - **Variable**: `HEALTHCHECK_HTTP_SERVER__PORT`
+- **Readiness**: `/health/ready` answers 200 only while every process runs and has sent a heartbeat within `PROCESS_MANAGER__HEARTBEAT_TIMEOUT`, 503 otherwise, during boot included. `/health`, and any other path but `/health/live`, answers the same, so a probe already set on it needs no change.
+- **Liveness**: `/health/live` answers what `/health/ready` answers, except while the process manager waits to be stopped after a newer release took the database over (see [One release at a time](configuration.md#database-postgresql)): it then answers 200, so that a restart does not start the older image again, to be refused at boot. A process that hangs or stops sending heartbeats still takes it down. Point the liveness probe at it, and keep the probe's initial delay, since it answers 503 during boot as readiness does.
 
 ### Profiling
 The App can stream continuous profiling data (CPU, Heap) to an operator-managed Pyroscope instance; OpenCRQ does not run or manage the Pyroscope service itself.
