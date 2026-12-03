@@ -193,6 +193,9 @@ export const uniqueFindingScoreHistory = pgTable('unique_finding_score_history',
 }, (table) => [
   index('unique_finding_score_history_tenant_changed_idx').on(table.tenantId, table.changedAt),
   index('unique_finding_score_history_cve_changed_idx').on(table.cveId, table.organizationId, table.changedAt.desc().nullsFirst()),
+  // An open estate reads `organization_id is null`, which Postgres cannot treat as an equality, so the
+  // index above returns its lines out of `changed_at` order and each per-CVE `limit 1` sorts them all.
+  index('unique_finding_score_history_tenant_cve_changed_idx').on(table.tenantId, table.cveId, table.changedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
   index('unique_finding_score_history_organization_idx').on(table.organizationId),
 ]);
 
