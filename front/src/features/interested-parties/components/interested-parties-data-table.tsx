@@ -6,19 +6,24 @@ import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { EllipsisVertical } from 'lucide-react';
+import { EllipsisVertical, List, Network } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { DebouncedSearchField } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { DataPageToolbar } from '../../../components/ui/data-page-toolbar';
+import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
+import { useConfirmationDialog, useEditSelection, usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { interestedPartiesListSearchSchema } from '../interested-parties-list-search';
+import { graphWrite } from '../../asset-dependencies/graph-view-address-utils';
+import { RequirementsGraphCard } from '../../requirements/components/requirements-graph-card';
 import { InterestedPartyDrawer } from './interested-party-drawer';
 
 type InterestedPartyRow = inferRouterOutputs<TRPCRouter>['interestedParties']['getInterestedParties'][number];
@@ -33,9 +38,13 @@ export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: str
   const confirmationDialog = useConfirmationDialog();
   const { confirm, requestConfirmation } = confirmationDialog;
   const { filters, setFilters } = useUrlListFilters(interestedPartiesListSearchSchema);
+  const { view, setView } = usePersistedView<'list' | 'graph'>('interested-parties', 'list', ['list', 'graph']);
 
   const { data, isLoading } = useQuery(trpc.interestedParties.getInterestedParties.queryOptions({ organizationId }));
   const rows = (data ?? []).filter((row) => includesFolded(row.name, filters.search) || includesFolded(row.description, filters.search));
+  const { data: requirements } = useQuery(trpc.requirements.getRequirements.queryOptions({ organizationId }, { enabled: view === 'graph' }));
+  const listedIds = new Set(rows.map((row) => row.id));
+  const owed = requirements?.filter((requirement) => requirement.interestedParties.some((party) => listedIds.has(party.id)));
   const editing = editId === undefined ? undefined : data?.find((row) => row.id === editId);
 
   const deleteParties = useMutation(trpc.interestedParties.deleteInterestedParties.mutationOptions({
@@ -102,31 +111,55 @@ export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: str
     },
   ];
 
+  const searchField = (
+    <DebouncedSearchField
+      placeholder={t`Search interested parties...`}
+      value={filters.search}
+      onCommit={(search) => setFilters({ search })}
+      clearLabel={t`Clear search`}
+      className="w-80"
+    />
+  );
+  const viewItems: Array<IconButtonGroupItem<'list' | 'graph'>> = [
+    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
+  ];
+  const viewToggle = <IconButtonGroup items={viewItems} value={view} onChange={setView} />;
+
   return (
     <>
-      <DataPageLayout
-        data={rows}
-        columns={columns}
-        isLoading={isLoading}
-        storageKey="interested-parties"
-        leftHeaderContent={(
-          <DebouncedSearchField
-            placeholder={t`Search interested parties...`}
-            value={filters.search}
-            onCommit={(search) => setFilters({ search })}
-            clearLabel={t`Clear search`}
-            className="w-80"
+      {view === 'graph' ? (
+        <div className="flex flex-col gap-4">
+          <DataPageToolbar leftHeaderContent={searchField} viewToggle={viewToggle} onCreate={() => setCreateOpen(true)} />
+          <RequirementsGraphCard
+            organizationId={organizationId}
+            requirements={data === undefined ? undefined : owed}
+            parties={rows}
+            hiddenCriteria={filters.hiddenCriteria}
+            onHiddenCriteriaChange={(hiddenCriteria) => setFilters({ hiddenCriteria }, graphWrite('filter'))}
+            hops={filters.hops}
+            onHopsChange={(hops) => setFilters({ hops }, graphWrite('depth'))}
+            search={filters.search}
           />
-        )}
-        onClickRow={({ original }) => {
-          void navigate({
-            to: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId',
-            params: { tenantId, organizationId, interestedPartyId: original.id },
-          });
-        }}
-        onCreate={() => setCreateOpen(true)}
-        onDeleteItems={(ids) => deleteParties.mutate(ids)}
-      />
+        </div>
+      ) : (
+        <DataPageLayout
+          data={rows}
+          columns={columns}
+          isLoading={isLoading}
+          storageKey="interested-parties"
+          leftHeaderContent={searchField}
+          viewToggle={viewToggle}
+          onClickRow={({ original }) => {
+            void navigate({
+              to: '/$tenantId/{-$organizationId}/interested-parties/$interestedPartyId',
+              params: { tenantId, organizationId, interestedPartyId: original.id },
+            });
+          }}
+          onCreate={() => setCreateOpen(true)}
+          onDeleteItems={(ids) => deleteParties.mutate(ids)}
+        />
+      )}
 
       <DeleteConfirmDialog
         open={confirmationDialog.isOpen}

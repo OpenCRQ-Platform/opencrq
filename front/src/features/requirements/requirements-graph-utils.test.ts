@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import type { GraphRequirement, GraphRequirementAsset } from './requirements-graph-utils';
-import { assetNodeId, brokenFadedIds, buildInterestedPartiesGraph, buildRequirementsGraph, buildRiskScenariosGraph, criterionCounts, filterByCriteria, partyNodeId, requirementNodeId, requirementsGraphFocus, requirementsLinkKindCounts, requirementsLinkKindFadedIds, resourceNodeId, scenarioNodeId } from './requirements-graph-utils';
+import { assetNodeId, brokenFadedIds, buildInterestedPartiesGraph, buildRequirementsGraph, buildRiskScenariosGraph, criterionCounts, filterByCriteria, partyNodeId, requirementNodeId, requirementsGraphFocus, requirementsLinkKindCounts, requirementsLinkKindFadedIds, resourceNodeId, scenarioNodeId, withOwingParties } from './requirements-graph-utils';
 
 const personalData = { id: 'cat-personal', code: 'personal-data', name: 'Personal data' };
 const services = { id: 'cat-services', code: 'services', name: 'Services' };
@@ -248,5 +248,30 @@ describe('link kinds', () => {
     expect(counts.get('targets')).toBe(model.edges.filter((edge) => edge.scenarioKind === undefined && edge.chain === undefined).length);
     expect(faded.size).toBe(counts.get('targets'));
     expect(model.nodes.some((node) => faded.has(node.id))).toBe(false);
+  });
+});
+
+describe('withOwingParties', () => {
+  const owedModel = buildRequirementsGraph([
+    requirement('gdpr', { interestedParties: [{ id: 'subjects', name: 'Data subjects' }, { id: 'authority', name: 'Authority' }] }),
+    requirement('closing', { interestedParties: [{ id: 'auditors', name: 'Auditors' }], primaryAssets: [{ id: 'ledger', name: 'ledger' }] }),
+  ], assets, new Map());
+
+  it('puts the parties in a column on the left, each linked only to the requirements owed to it', () => {
+    const graph = withOwingParties(owedModel, [{ id: 'subjects', name: 'Data subjects' }, { id: 'auditors', name: 'Auditors' }]);
+
+    expect(graph.nodes.filter((node) => node.kind === 'party').map((node) => [node.id, node.level])).toEqual([[partyNodeId('subjects'), 0], [partyNodeId('auditors'), 0]]);
+    expect(graph.nodes.find((node) => node.id === requirementNodeId('gdpr'))?.level).toBe(1);
+    expect(graph.edges.filter((edge) => edge.chain === 'owed-to').map((edge) => [edge.source, edge.target])).toEqual([
+      [partyNodeId('subjects'), requirementNodeId('gdpr')],
+      [partyNodeId('auditors'), requirementNodeId('closing')],
+    ]);
+  });
+
+  it('leaves out a party the list does not hold', () => {
+    const graph = withOwingParties(owedModel, [{ id: 'auditors', name: 'Auditors' }]);
+
+    expect(graph.edges.some((edge) => edge.source === partyNodeId('authority'))).toBe(false);
+    expect(graph.nodes.some((node) => node.id === partyNodeId('authority'))).toBe(false);
   });
 });

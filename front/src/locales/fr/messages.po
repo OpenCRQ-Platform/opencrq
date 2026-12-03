@@ -9733,6 +9733,9 @@ msgstr "Aucune menace ingérée ne cite cette CVE. C'est ce qui a été ingéré
 msgid "No interested parties found"
 msgstr "Aucune partie intéressée trouvée"
 
+msgid "No interested party matches the search."
+msgstr "Aucune partie intéressée ne correspond à la recherche."
+
 msgid "No known category"
 msgstr "Sans catégorie connue"
 

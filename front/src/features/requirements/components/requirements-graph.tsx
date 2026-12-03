@@ -201,6 +201,8 @@ interface RequirementsGraphProps {
   actionContext?: GraphActionContext,
   /** Which selected nodes open the panel the registries draw, for a type the caller has no panel of its own for. */
   opensEntityPanel?: (node: RequirementsGraphNode) => boolean,
+  /** The kind of node a graph without `markedNodeId` drew from its query, the start of what hiding one takes along. */
+  queriedKind?: RequirementsGraphNode['kind'],
 }
 
 export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
@@ -225,6 +227,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
   actionContext,
   markedNodeId,
   opensEntityPanel,
+  queriedKind,
 }) => {
   const { effectiveTheme } = useTheme();
   const [selectedLinkId, setSelectedLinkId] = useState<string | null>(null);
@@ -373,7 +376,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       links={model.edges}
       markedNodeId={markedNodeId !== undefined && model.nodes.some((node) => node.id === markedNodeId) ? markedNodeId : undefined}
       hideRoots={markedNodeId === undefined ? undefined : [markedNodeId]}
-      fromQuery={(node) => node.kind === 'requirement'}
+      fromQuery={(node) => node.kind === (queriedKind ?? 'requirement')}
       hideWalk="along-links"
       signature={graphSignature(model)}
       columnGap={COLUMN_GAP}

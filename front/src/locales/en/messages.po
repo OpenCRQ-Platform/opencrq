@@ -9733,6 +9733,9 @@ msgstr "No ingested threat cites this CVE. What the tenant has ingested decides 
 msgid "No interested parties found"
 msgstr "No interested parties found"
 
+msgid "No interested party matches the search."
+msgstr "No interested party matches the search."
+
 msgid "No known category"
 msgstr "No known category"
 

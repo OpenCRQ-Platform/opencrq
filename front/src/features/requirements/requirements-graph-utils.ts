@@ -172,6 +172,23 @@ export const buildRequirementsGraph = (
   };
 };
 
+/** Puts `parties` in a column of their own on the left of `model`, each linked to the requirements of the model owed to it. */
+export const withOwingParties = (model: RequirementsGraphModel, parties: ReadonlyArray<{ id: string, name: string }>): RequirementsGraphModel => {
+  const listed = new Set(parties.map((party) => party.id));
+  const owed = model.nodes.flatMap((node): Array<RequirementsGraphEdge> => (node.kind === 'requirement'
+    ? node.requirement.interestedParties
+      .filter((party) => listed.has(party.id))
+      .map((party) => ({ id: `${party.id}>${node.requirement.id}`, source: partyNodeId(party.id), target: node.id, chain: 'owed-to' }))
+    : []));
+  return {
+    nodes: [
+      ...parties.map((party): RequirementsGraphNode => ({ kind: 'party', id: partyNodeId(party.id), level: 0, party })),
+      ...model.nodes.map((node) => ({ ...node, level: node.level + 1 })),
+    ],
+    edges: [...owed, ...model.edges],
+  };
+};
+
 /** The broken requirements, and every link touching one: what the legend fades with the broken row. */
 export const brokenFadedIds = (model: RequirementsGraphModel): Set<string> => {
   const ids = new Set(model.nodes.filter(isBroken).map((node) => node.id));

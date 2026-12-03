@@ -12,7 +12,7 @@ import type { SelectionPreviewProps } from '../../../components/shared/selection
 import { useTRPC } from '../../../lib';
 import { useGraphView } from '../../asset-dependencies/use-graph-view';
 import { GraphHistoryContext } from '../../../components/shared/graph-history';
-import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken, requirementsLinkKindFadedIds } from '../requirements-graph-utils';
+import { assetNodeId, brokenFadedIds, brokenRequirementsById, buildRequirementsGraph, criterionCounts, filterByCriteria, isBroken, requirementsLinkKindFadedIds, withOwingParties } from '../requirements-graph-utils';
 import { REQUIREMENT_CRITERIA } from '../requirements-utils';
 import { criteriaFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
@@ -49,6 +49,11 @@ interface RequirementsGraphCardProps {
   onHopsChange: (hops: FocusHops) => void,
   /** The search that kept `requirements`, said again on the image the graph exports. */
   search: string,
+  /**
+   * The interested parties the graph starts from instead of the requirements, on their left: then
+   * `requirements` are the ones owed to them.
+   */
+  parties?: ReadonlyArray<{ id: string, name: string }>,
 }
 
 export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps> = ({
@@ -59,9 +64,10 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   hops,
   onHopsChange,
   search,
+  parties,
 }) => {
   const trpc = useTRPC();
-  const arrangement = useGraphArrangement('requirements', organizationId);
+  const arrangement = useGraphArrangement(parties === undefined ? 'requirements' : 'interested-parties', organizationId);
   const graphView = useGraphView({ layouts: ['columns'] });
   const ownSelectedId = graphView.selection?.kind === 'node' ? graphView.selection.id : null;
   const setSelectedId = (id: string | null): void => graphView.setSelection(id === null ? null : { kind: 'node', id });
@@ -126,7 +132,8 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
   const searched = requirements ?? [];
   const counts = criterionCounts(searched);
   const hidden = new Set(hiddenCriteria);
-  const model = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []), scenariosLayer ? scopeScenarios : undefined);
+  const requirementsModel = buildRequirementsGraph(filterByCriteria(searched, hidden), assets ?? [], brokenRequirementsById(broken ?? []), scenariosLayer ? scopeScenarios : undefined);
+  const model = parties === undefined ? requirementsModel : withOwingParties(requirementsModel, parties);
   const selected = model.nodes.find((node) => node.id === selectedId);
   const nameOfPicked = (id: string): string => {
     const node = model.nodes.find((candidate) => candidate.id === id);
@@ -222,9 +229,9 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           status={{
             emptyState: (
               <p className="text-default-secondary">
-                {searched.length === 0
-                  ? <Trans>No requirement matches the search.</Trans>
-                  : <Trans>No requirement protects the criteria shown.</Trans>}
+                {parties !== undefined && <Trans>No interested party matches the search.</Trans>}
+                {parties === undefined && searched.length === 0 && <Trans>No requirement matches the search.</Trans>}
+                {parties === undefined && searched.length > 0 && <Trans>No requirement protects the criteria shown.</Trans>}
               </p>
             ),
             failure: hasFailed
@@ -243,6 +250,7 @@ export const RequirementsGraphCard: FunctionComponent<RequirementsGraphCardProps
           }}
           imageCaption={() => requirementsGraphImageCaption(model, { hiddenCriteria, search })}
           opensEntityPanel={(node) => node.kind === 'resource' || node.kind === 'party'}
+          queriedKind={parties === undefined ? 'requirement' : 'party'}
         />
         {selected?.kind === 'scenario' && (
           <ScenarioPanel

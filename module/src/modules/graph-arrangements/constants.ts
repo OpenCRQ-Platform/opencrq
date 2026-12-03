@@ -1,6 +1,6 @@
 /**
- * The graphs whose arrangement is kept, each drawn about one subject: a scope for the primary asset
- * and the requirements graphs, an asset for its dependencies and its blast radius, a requirement for
+ * The graphs whose arrangement is kept, each drawn about one subject: a scope for the primary asset,
+ * the requirements and the interested parties graphs, an asset for its dependencies and its blast radius, a requirement for
  * the primary assets it is about and for its own blast radius.
  */
 export const GRAPH_ARRANGEMENT_SURFACES = [
@@ -10,6 +10,7 @@ export const GRAPH_ARRANGEMENT_SURFACES = [
   'blast-radius',
   'requirement-blast-radius',
   'requirements',
+  'interested-parties',
 ] as const;
 
 export type GraphArrangementSurface = typeof GRAPH_ARRANGEMENT_SURFACES[number];
