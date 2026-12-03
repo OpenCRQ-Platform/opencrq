@@ -1,4 +1,4 @@
-import { Button, Checkbox, Icon, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
+import { Button, Checkbox, Icon, Tabs, TabsList, TabsTrigger, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -82,11 +82,11 @@ export const NotificationsPage: FunctionComponent = () => {
   return (
     <div className="flex h-full flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1><Trans>Notifications</Trans></h1>
+        <Text as="h1" variant="title-md"><Trans>Notifications</Trans></Text>
         {total > 0 && (
-          <span className="txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             {t({ message: plural(total, { one: '# notification', other: '# notifications' }) })}
-          </span>
+          </Text>
         )}
       </div>
 
@@ -109,9 +109,9 @@ export const NotificationsPage: FunctionComponent = () => {
               aria-label={t`Select all notifications`}
             />
           </div>
-          <span className={`txt-mini text-muted-foreground ${selected.size === 0 ? 'invisible' : ''}`}>
+          <Text variant="content-caption" className={`text-muted-foreground ${selected.size === 0 ? 'invisible' : ''}`}>
             {t({ message: plural(selectedCount, { one: '# selected', other: '# selected' }) })}
-          </span>
+          </Text>
           <Button
             priority="secondary"
             size="sm"
@@ -145,11 +145,11 @@ export const NotificationsPage: FunctionComponent = () => {
       {items.length === 0 && !isLoading ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
           <Icon name="bell" size={24} className="opacity-20" />
-          <p className="txt-sub-content">
+          <Text variant="content-compact">
             {filters.status === 'unread'
               ? t`You're all caught up! No unread notifications.`
               : t`You're all caught up! Enjoy the calm.`}
-          </p>
+          </Text>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">

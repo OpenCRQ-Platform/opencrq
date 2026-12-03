@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import { DescriptionField, DetailPageLayout, SectionCard } from '../../../../../../../components/shared';
 import { trpcClient, useTRPC } from '../../../../../../../lib';
 import { businessResourceName, businessResourcePickerLine } from '../../../../../../../features/business-value-categories';
@@ -26,9 +27,9 @@ const BusinessValueCategoryDetail = () => {
         <DescriptionField title={t`Description`} value={businessResourcePickerLine(businessValueCategory)} />
       </SectionCard>
 
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>Business resources are platform reference data and cannot be edited.</Trans>
-      </p>
+      </Text>
     </DetailPageLayout>
   );
 };

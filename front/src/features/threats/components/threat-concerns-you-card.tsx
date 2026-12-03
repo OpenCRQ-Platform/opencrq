@@ -1,6 +1,7 @@
 import { plural, t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { TargetedCountryLocation } from './targeted-countries-map-utils';
 import type { OverviewSector } from './threat-overview-utils';
 import { SectionCard } from '../../../components/shared';
@@ -13,12 +14,14 @@ import { pickSectorTiles } from './threat-overview-utils';
 const MAP_HEIGHT = 280;
 const MAX_SECTOR_TILES = 8;
 
-const tileClassName = 'flex min-w-0 items-center gap-2 rounded border px-2.5 py-2 txt-sub-content';
+const tileClassName = 'flex min-w-0 items-center gap-2 rounded border px-2.5 py-2';
 
 const SectorTile: FunctionComponent<{ sector: OverviewSector }> = ({ sector }) => {
   const { name } = sector;
   return (
-    <li
+    <Text
+      as="li"
+      variant="content-compact"
       className={cn(
         tileClassName,
         sector.matchesOrganization
@@ -30,7 +33,7 @@ const SectorTile: FunctionComponent<{ sector: OverviewSector }> = ({ sector }) =
       <AnyIcon name={sectorIcon(name)} size={16} className={sector.matchesOrganization ? 'text-icon-alert' : 'text-default-secondary'} />
       <span className="truncate">{name}</span>
       {sector.matchesOrganization && <span className="sr-only">{t`(this concerns you)`}</span>}
-    </li>
+    </Text>
   );
 };
 
@@ -57,23 +60,23 @@ export const ThreatConcernsYouCard: FunctionComponent<ThreatConcernsYouCardProps
         <Link
           from="/$tenantId/{-$organizationId}/threat-center/threats/$threatId"
           to="locations-sectors"
-          className="txt-sub-content text-filigran-brand-primary hover:underline"
+          className="text-filigran-brand-primary hover:underline"
         >
-          {plural(total, { one: 'See the # location or sector', other: 'See the # locations and sectors' })}
+          <Text as="span" variant="content-compact">{plural(total, { one: 'See the # location or sector', other: 'See the # locations and sectors' })}</Text>
         </Link>
       )}
     >
       {hasKnownCountry
         ? <TargetedCountriesMap locations={locations} height={MAP_HEIGHT} />
         : (
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             {locations.length === 0 ? t`No location targeted.` : t`None of the locations this threat targets is a known country.`}
-          </p>
+          </Text>
         )}
       <div className="flex flex-col gap-2">
-        <p className="txt-sub-content text-muted-foreground">{t`Sectors`}</p>
+        <Text variant="content-compact" className="text-muted-foreground">{t`Sectors`}</Text>
         {sectors.length === 0
-          ? <p className="txt-sub-content text-muted-foreground">{t`No sector targeted.`}</p>
+          ? <Text variant="content-compact" className="text-muted-foreground">{t`No sector targeted.`}</Text>
           : (
             <ul aria-label={t`Targeted sectors`} className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2">
               {shown.map((sector) => <SectorTile key={sector.id} sector={sector} />)}
@@ -84,7 +87,7 @@ export const ThreatConcernsYouCard: FunctionComponent<ThreatConcernsYouCardProps
                     to="locations-sectors"
                     className={cn(tileClassName, 'w-full justify-center border-dashed border-[color:var(--fds-border-elevation-subtle-layer-1)] text-filigran-brand-primary hover:underline')}
                   >
-                    {plural(hiddenCount, { one: '# more sector', other: '# more sectors' })}
+                    <Text as="span" variant="content-compact">{plural(hiddenCount, { one: '# more sector', other: '# more sectors' })}</Text>
                   </Link>
                 </li>
               )}

@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -32,7 +32,7 @@ const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null
   <div aria-hidden className="grid grid-cols-[auto_auto] justify-self-start gap-1.5">
     <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
       <Icon name="arrow-up" size={16} />
-      <span className="txt-mini uppercase [writing-mode:vertical-rl] rotate-180"><Trans>Strength</Trans></span>
+      <Text variant="content-caption" className="uppercase [writing-mode:vertical-rl] rotate-180"><Trans>Strength</Trans></Text>
     </div>
     <div className="flex flex-col gap-0.5">
       {effectivenessGrid().map((row) => (
@@ -54,7 +54,7 @@ const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null
     </div>
     <div />
     <div className="flex items-center justify-center gap-1 text-muted-foreground">
-      <span className="txt-mini uppercase"><Trans>Coverage</Trans></span>
+      <Text variant="content-caption" className="uppercase"><Trans>Coverage</Trans></Text>
       <Icon name="arrow-right" size={16} />
     </div>
   </div>
@@ -85,14 +85,14 @@ const AxisValue: FunctionComponent<AxisValueProps> = ({ label, value, scope, not
   const tenantValue = scope?.tenantValue;
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="txt-container-title text-muted-foreground">{label}</span>
+      <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">{label}</Text>
       <span className="font-medium">{value}</span>
-      {note !== undefined && <span className="txt-sub-content text-muted-foreground">{note}</span>}
+      {note !== undefined && <Text as="span" variant="content-compact" className="text-muted-foreground">{note}</Text>}
       {scope?.source === 'tenant' && (
-        <span className="txt-sub-content text-muted-foreground"><Trans>Inherited from the tenant</Trans></span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>
       )}
       {scope?.source === 'scope' && (
-        <span className="txt-sub-content text-muted-foreground"><Trans>tenant: {tenantValue}</Trans></span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>tenant: {tenantValue}</Trans></Text>
       )}
     </div>
   );
@@ -166,18 +166,18 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @[27rem]:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex flex-col gap-4">
           {effectiveness === null && (
-            <span className="txt-title font-bold text-muted-foreground"><Trans>Not assessed</Trans></span>
+            <Text as="span" variant="title-md" className="font-bold text-muted-foreground"><Trans>Not assessed</Trans></Text>
           )}
           {effectiveness !== null && isScoredBand(effectiveness.band) && (
             <div className="flex items-baseline gap-3">
-              <span className={cn('txt-title font-bold tabular-nums', effectivenessTextClass(effectiveness.band))}>
+              <Text as="span" variant="title-md" className={cn('font-bold tabular-nums', effectivenessTextClass(effectiveness.band))}>
                 {formatEffectivenessPercent(effectiveness.score)}
-              </span>
+              </Text>
               <EffectivenessBandChip band={effectiveness.band} />
             </div>
           )}
           {effectiveness !== null && !isScoredBand(effectiveness.band) && (
-            <span className="txt-title font-bold text-muted-foreground">{effectivenessLabel(effectiveness.band)}</span>
+            <Text as="span" variant="title-md" className="font-bold text-muted-foreground">{effectivenessLabel(effectiveness.band)}</Text>
           )}
           {shown !== null && (
             <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -186,9 +186,9 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
             </div>
           )}
           {testedWhileAbsent && (
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>OpenAEV tests exercise this control although it is declared not deployed: they are not taken into account.</Trans>
-            </p>
+            </Text>
           )}
         </div>
         <EffectivenessMiniGrid assessment={shown} />

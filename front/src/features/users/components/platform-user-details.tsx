@@ -1,4 +1,4 @@
-import { Button, Chip, Separator } from '@filigran/design-system';
+import { Button, Chip, Separator, Text } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { Suspense } from 'react';
 import { t } from '@lingui/core/macro';
@@ -51,7 +51,7 @@ export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = 
           {getInitials(user.name, user.email)}
         </div>
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold">{user.name ?? user.email}</h1>
+          <Text as="h1" variant="title-lg" className="font-bold">{user.name ?? user.email}</Text>
           {user.title && <span className="text-sm text-muted-foreground">{user.title}</span>}
           <span className="text-sm text-muted-foreground">{user.email}</span>
         </div>

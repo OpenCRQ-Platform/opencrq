@@ -3,6 +3,7 @@ import { inheritedCriteriaOfRoles, SUPPORT_TO_PRIMARY_LINK_ROLES, UNKNOWN_LINK_R
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { useId } from 'react';
+import { Text } from '@filigran/design-system';
 import { InfoTooltip, SelectableCard } from '../../../components/shared';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { toggleLinkRole } from '../link-roles-utils';
@@ -20,7 +21,7 @@ export const LinkRolesField: FunctionComponent<LinkRolesFieldProps> = ({ value, 
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <span className="flex items-center gap-1.5">
-          <span id={roleLabelId} className="txt-category">{t`Role`}</span>
+          <Text as="span" variant="title-xs" id={roleLabelId}>{t`Role`}</Text>
           <InfoTooltip label={t`About roles`}>
             <span>{t`What the supporting asset does with the primary asset. A link can carry several roles.`}</span>
           </InfoTooltip>
@@ -40,7 +41,7 @@ export const LinkRolesField: FunctionComponent<LinkRolesFieldProps> = ({ value, 
       </div>
       <div className="flex flex-col gap-2" role="group" aria-labelledby={criteriaLabelId}>
         <span className="flex items-center gap-1.5">
-          <span id={criteriaLabelId} className="txt-category">{t`Inherited criteria`}</span>
+          <Text as="span" variant="title-xs" id={criteriaLabelId}>{t`Inherited criteria`}</Text>
           <InheritedCriteriaLegend />
         </span>
         <InheritedCriteriaChips criteria={inheritedCriteriaOfRoles(value)} />

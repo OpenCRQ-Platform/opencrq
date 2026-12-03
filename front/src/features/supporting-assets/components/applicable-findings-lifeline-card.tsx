@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -42,14 +42,14 @@ const markAnnouncement = ({ day, count, previous }: CountMark): string => {
 
 const MarkTooltip: FunctionComponent<{ mark: CountMark }> = ({ mark }) => (
   <>
-    <span className="txt-sub-content text-muted-foreground">{formatDate(mark.day)}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDate(mark.day)}</Text>
     <div className="flex items-baseline gap-2">
-      <span className="txt-body2 font-bold">{applicableFindingsLabel(mark.count)}</span>
-      <span className={cn('txt-body2 font-medium', LIFELINE_TONE_CLASS.bad[countDirection(mark.count - mark.previous)])}>
+      <Text as="span" variant="content-compact-bold">{applicableFindingsLabel(mark.count)}</Text>
+      <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.bad[countDirection(mark.count - mark.previous)])}>
         {formatSignedPoints(mark.count - mark.previous)}
-      </span>
+      </Text>
     </div>
-    <span className="txt-sub-content text-muted-foreground">{previousCountLabel(mark.previous)}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{previousCountLabel(mark.previous)}</Text>
   </>
 );
 
@@ -83,9 +83,9 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
     }
     return (
       <Card className={className}>
-        <p className="flex h-24 items-center justify-center txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="flex h-24 items-center justify-center text-muted-foreground">
           <Trans>The applicable findings trend could not be loaded.</Trans>
-        </p>
+        </Text>
       </Card>
     );
   }
@@ -101,12 +101,12 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-baseline gap-3">
-            <span className="txt-title font-bold">{latest.count}</span>
-            <span className={cn('txt-body2 font-medium', changeTone)}>{formatSignedPoints(change)}</span>
+            <Text as="span" variant="title-md" className="font-bold">{latest.count}</Text>
+            <Text as="span" variant="content-compact-medium" className={cn(changeTone)}>{formatSignedPoints(change)}</Text>
           </div>
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>applicable findings · {oldestCount} on {oldestDate}</Trans>
-          </p>
+          </Text>
         </div>
         <PeriodSelect
           value={windowId}
@@ -131,10 +131,10 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
           rise="bad"
           className="h-24"
         />
-        <div className="flex justify-between txt-mini text-muted-foreground">
+        <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
           <span>{oldestDate}</span>
           <span>{latestDate}</span>
-        </div>
+        </Text>
       </div>
     </Card>
   );

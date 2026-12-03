@@ -46,6 +46,10 @@ const restrictedSyntaxRules = [
     message: 'Use `<EmptyValue />` from components/ui/empty-value instead of a raw dash placeholder.',
   },
   {
+    selector: 'JSXElement[openingElement.name.name="Text"] JSXElement[openingElement.name.name="Text"]',
+    message: 'A `Text` inside another `Text` inherits its weight and doubles its style: make one of the two a plain element.',
+  },
+  {
     selector: 'JSXOpeningElement[name.name="SkeletonGroup"]:not(:has(JSXAttribute[name.name="label"]))',
     message: 'Pass ``label={t`Loading`}`` (or a more precise translated label): the FDS default is an untranslated "Loading…".',
   },

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { t } from '@lingui/core/macro';
+import { Text } from '@filigran/design-system';
 import { cn } from '../../utils';
 
 interface ExpandableTextProps {
@@ -39,26 +40,30 @@ export const ExpandableText = ({ text, className: classNameProp, lineClamp: line
   }, [text, isExpanded]);
 
   return (
-    <div className="w-full txt-default">
-      <div
+    <div className="w-full">
+      <Text
+        as="div"
+        variant="content-base"
         id={textId}
         ref={textRef}
         className={cn(isExpanded ? 'line-clamp-none' : 'line-clamp-(--line-clamp)', className)}
         style={isExpanded ? undefined : clampStyle}
       >
         {text}
-      </div>
+      </Text>
       {canExpand && (
         <div className="flex justify-end mt-1">
-          <button
+          <Text
+            as="button"
+            variant="content-compact"
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
             aria-expanded={isExpanded}
             aria-controls={textId}
-            className="txt-sub-content text-foreground hover:underline"
+            className="text-foreground hover:underline"
           >
             {isExpanded ? t`Read less` : t`Read more`}
-          </button>
+          </Text>
         </div>
       )}
     </div>

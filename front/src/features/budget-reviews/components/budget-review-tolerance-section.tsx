@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -57,8 +57,8 @@ const Figure: FunctionComponent<FigureProps> = ({ heading, value, assessed, clas
   <Paper elevation={2} padding={16}>
     <CardField title={heading}>
       <span className="flex flex-col">
-        <p className={cn('txt-title font-semibold', className)}>{assessed === 0 ? <EmptyValue /> : value}</p>
-        <span className="txt-sub-content text-default-secondary">{plural(assessed, { one: 'out of # scenario', other: 'out of # scenarios' })}</span>
+        <Text as="p" variant="title-md" className={cn('font-semibold', className)}>{assessed === 0 ? <EmptyValue /> : value}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{plural(assessed, { one: 'out of # scenario', other: 'out of # scenarios' })}</Text>
       </span>
     </CardField>
   </Paper>
@@ -221,9 +221,9 @@ export const BudgetReviewToleranceSection: FunctionComponent<BudgetReviewToleran
             ),
           }}
           emptyState={(
-            <p className="txt-sub-content text-default-secondary">
+            <Text variant="content-compact" className="text-default-secondary">
               {emptyStateMessage(closed)}
-            </p>
+            </Text>
           )}
         />
       </Paper>

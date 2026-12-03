@@ -1,4 +1,4 @@
-import { Icon, Paper, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Paper, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -41,7 +41,7 @@ const PostureTiles: FunctionComponent<{ control: ProtectingControl, scopeSelecte
         <PostureTile label={t`Effectiveness`}><EffectivenessCell control={control} /></PostureTile>
       </div>
       {scopeSelected && control.assessed && inherited && (
-        <span className="txt-sub-content text-muted-foreground"><Trans>Inherited from the tenant</Trans></span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>
       )}
     </div>
   );
@@ -65,7 +65,7 @@ const ProofTile: FunctionComponent<{
             <ProofMeter ratio={reading.tally.held / reading.tally.total} tone={tallyLetThrough(reading.tally) ? 'warning' : 'positive'} />
           </div>
         ))}
-        <span className="txt-sub-content text-muted-foreground">{caption}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{caption}</Text>
       </>
     )}
   </Paper>
@@ -106,7 +106,7 @@ const ReadingCell: FunctionComponent<{ verdicts: Verdicts, caption: string | nul
       <span className="flex flex-wrap gap-1">
         {verdictReadings(verdicts).map((reading) => <VerdictChip key={reading.key} reading={reading} />)}
       </span>
-      {caption !== null && <span className="txt-sub-content text-muted-foreground">{caption}</span>}
+      {caption !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{caption}</Text>}
     </span>
   );
 };
@@ -183,7 +183,7 @@ const OpenAevResults: FunctionComponent<{ children: ReactNode }> = ({ children }
   <section className={cn('flex flex-col gap-4 rounded-[var(--fds-radius-sm)] border p-[16px_20px_20px]', BORDER)}>
     <h3 className="flex items-center gap-2.5">
       <img src="/img/icon-openaev.png" alt="" className="size-5" />
-      <span className="txt-category"><Trans>OpenAEV results</Trans></span>
+      <Text as="span" variant="title-xs"><Trans>OpenAEV results</Trans></Text>
       <TooltipHintProvider>
         <Tooltip>
           <TooltipTrigger asChild>

@@ -4,6 +4,7 @@ import { CONFIDENCE_GATE_LEVELS } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { Control } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { Text } from '@filigran/design-system';
 import type { ThreatRelevanceSettingsFormValues } from './threat-relevance-settings-schema';
 import { Select, SelectContent, SelectHelperText, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { SectionCard } from '../../../components/shared';
@@ -15,9 +16,9 @@ interface ThreatRelevanceConfidenceGateSectionProps {
 
 export const ThreatRelevanceConfidenceGateSection: FunctionComponent<ThreatRelevanceConfidenceGateSectionProps> = ({ control }) => (
   <SectionCard title={t`Confidence gate`}>
-    <p className="txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="text-muted-foreground">
       <Trans>A claim from a producer is read only when the source confidence it carries reaches this level. Claims below it are stored, not read: nothing is discarded, and lowering the gate brings them back without re-importing anything. The attack outcome probabilities OpenCRQ's internal model gives each threat do not depend on this gate. A new level applies the next time a list is read.</Trans>
-    </p>
+    </Text>
     <Controller
       control={control}
       name="confidenceGate"

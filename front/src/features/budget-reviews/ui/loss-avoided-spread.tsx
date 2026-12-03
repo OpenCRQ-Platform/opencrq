@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { cn } from '../../../utils';
 import { formatDollar } from '../../../utils/format-currency';
 
@@ -14,5 +15,5 @@ export const LossAvoidedSpread: FunctionComponent<LossAvoidedSpreadProps> = ({ f
   }
   const low = formatDollar(figure.aleReductionP10);
   const high = formatDollar(figure.aleReductionP90);
-  return <span className={cn('txt-sub-content whitespace-nowrap text-default-secondary', className)}><Trans>{low} to {high}</Trans></span>;
+  return <Text as="span" variant="content-compact" className={cn('whitespace-nowrap text-default-secondary', className)}><Trans>{low} to {high}</Trans></Text>;
 };

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
+import { Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import { InfoTooltip, SectionCard } from '../../../../components/shared';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
@@ -85,9 +86,9 @@ export const CapabilityAssessmentEvidence: FunctionComponent<{ capabilityId: str
         storageKey="capability.assessmentEvidence"
         hideToolbar
         emptyState={(
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>No published assessment answers a requirement linked to this control.</Trans>
-          </p>
+          </Text>
         )}
       />
     </SectionCard>

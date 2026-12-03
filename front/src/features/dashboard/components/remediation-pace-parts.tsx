@@ -1,7 +1,7 @@
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Alert, Icon } from '@filigran/design-system';
+import { Alert, Icon, Text } from '@filigran/design-system';
 import type { SeverityBand } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { OccupancyLevel, PaceFiguresLike } from '../remediation-pace-utils';
@@ -67,9 +67,9 @@ export const OccupancyMeter: FunctionComponent<{ figures: Pick<PaceFiguresLike, 
   return (
     <span className={cn('grid grid-cols-[minmax(0,1fr)_3.75rem] items-center gap-3', className)}>
       <OccupancyBar figures={figures} />
-      <span className={cn('txt-table whitespace-nowrap text-right font-semibold tabular-nums', level === 'within' ? undefined : OCCUPANCY_TONE_CLASS[level])}>
+      <Text as="span" variant="content-base-bold" className={cn('whitespace-nowrap text-right tabular-nums', level === 'within' ? undefined : OCCUPANCY_TONE_CLASS[level])}>
         {formatOccupancy(figures)}
-      </span>
+      </Text>
     </span>
   );
 };
@@ -140,9 +140,9 @@ export const NotEnoughHistory: FunctionComponent<{ measurableFrom: string | null
       <p className="font-medium">
         <Trans>Not enough history yet</Trans>
       </p>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         {date === null ? <Trans>No finding has arrived in this scope.</Trans> : <Trans>Measurable from {date}.</Trans>}
-      </p>
+      </Text>
     </div>
   );
 };

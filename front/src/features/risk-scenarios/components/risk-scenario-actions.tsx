@@ -1,4 +1,4 @@
-import { Icon, Input } from '@filigran/design-system';
+import { Icon, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -135,10 +135,10 @@ const RiskScenarioEditForm: FunctionComponent<{ riskScenario: RiskScenario, focu
         )}
       />
       <CardField title={t`Attack Outcome`}>
-        <p className="txt-body2">{riskScenario.attackOutcome?.name ?? EMPTY_VALUE}</p>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact">{riskScenario.attackOutcome?.name ?? EMPTY_VALUE}</Text>
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it.</Trans>
-        </p>
+        </Text>
       </CardField>
       <Controller
         control={form.control}

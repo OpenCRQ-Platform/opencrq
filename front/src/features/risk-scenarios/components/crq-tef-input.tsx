@@ -10,8 +10,8 @@ import { useDebouncedCallback } from 'use-debounce';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
+import { Icon, Text } from '@filigran/design-system';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
-import { Icon } from '@filigran/design-system';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { useTRPC } from '../../../lib';
 import { InfoTooltip, NumberFormInput, SectionCard } from '../../../components/shared';
@@ -84,10 +84,10 @@ interface ReadOnlyTefFieldProps {
 // so the field's footprint is identical whether it holds an input or read-only text.
 const ReadOnlyTefField: FunctionComponent<ReadOnlyTefFieldProps> = ({ label, value }) => (
   <div className="flex flex-col gap-s">
-    <span className="txt-sub-content font-medium">{label}</span>
-    <div className="txt-default flex h-9 w-full items-center rounded bg-input-bg-default px-3 py-2">
+    <Text as="span" variant="content-compact-medium">{label}</Text>
+    <Text as="div" variant="content-base" className="flex h-9 w-full items-center rounded bg-input-bg-default px-3 py-2">
       {value ?? EMPTY_VALUE}
-    </div>
+    </Text>
   </div>
 );
 

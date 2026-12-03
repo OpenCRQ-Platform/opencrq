@@ -1,5 +1,5 @@
 import type { AssetMappingChange, EstateMode } from '@app/module/client';
-import { Avatar, Chip, Icon } from '@filigran/design-system';
+import { Avatar, Chip, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -127,28 +127,28 @@ const EventIcon: FunctionComponent<{ type: ScopeEventType }> = ({ type }) => {
 };
 
 const EventAuthor: FunctionComponent<{ userName: string | null }> = ({ userName }) => (userName === null
-  ? <span className="txt-sub-content text-muted-foreground">{t`Unknown user`}</span>
+  ? <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Unknown user`}</Text>
   : <Avatar name={userName} showName />);
 
 const SourceChip: FunctionComponent<{ source: ScopeEventSource }> = ({ source }) => <Chip severity="info" label={scopeEventSourceLabel(source)} />;
 
-const pillClassName = 'inline-flex flex-wrap items-center gap-1.5 rounded-full border border-elevation-subtle-soft px-2.5 py-0.5 txt-sub-content';
+const pillClassName = 'inline-flex flex-wrap items-center gap-1.5 rounded-full border border-elevation-subtle-soft px-2.5 py-0.5';
 
 const MovePill: FunctionComponent<{ move: ScopeEventMove }> = ({ move }) => {
   const { label, from, to } = move;
   return (
-    <span className={pillClassName}>
+    <Text as="span" variant="content-compact" className={pillClassName}>
       <span className="text-muted-foreground"><Trans>{label}: {from} → <strong>{to}</strong></Trans></span>
-    </span>
+    </Text>
   );
 };
 
 const MoveDetail: FunctionComponent<{ move: ScopeEventMove }> = ({ move }) => (
   <div className="space-y-2">
-    <p className="txt-sub-content">{move.label}</p>
+    <Text variant="content-compact">{move.label}</Text>
     <div className="flex flex-wrap items-center gap-x-2">
       <Chip label={move.from} />
-      <span className="txt-sub-content text-muted-foreground">→</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">→</Text>
       <Chip severity="info" label={move.to} />
     </div>
   </div>
@@ -158,7 +158,7 @@ const AssetList: FunctionComponent<{ title: string, assets: ReadonlyArray<{ id: 
   ? null
   : (
     <div className="space-y-2">
-      <p className="txt-sub-content">{title}</p>
+      <Text variant="content-compact">{title}</Text>
       <ul className="space-y-1">
         {assets.map((asset) => <li key={asset.id}><AssetName name={asset.name} derivedName={asset.derivedName} /></li>)}
       </ul>
@@ -178,9 +178,9 @@ const MappingDetail: FunctionComponent<{ eventId: string, mapping: { addedCount:
       <AssetList title={t`Assets added`} assets={ofChange('added')} />
       <AssetList title={t`Assets removed`} assets={ofChange('removed')} />
       {deletedSince > 0 && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {plural(deletedSince, { one: '# asset deleted since is no longer listed.', other: '# assets deleted since are no longer listed.' })}
-        </p>
+        </Text>
       )}
     </>
   );
@@ -193,7 +193,7 @@ const EventDetail: FunctionComponent<{ event: ScopeEventRow }> = ({ event }) => 
         <EventAuthor userName={event.userName} />
         <SourceChip source={event.source} />
       </span>
-      <p className="txt-sub-content text-muted-foreground">{formatDateTime(event.createdAt)}</p>
+      <Text variant="content-compact" className="text-muted-foreground">{formatDateTime(event.createdAt)}</Text>
     </div>
     {event.moves.map((move) => <MoveDetail key={move.label} move={move} />)}
     {event.mapping !== null && <MappingDetail eventId={event.id} mapping={event.mapping} />}
@@ -219,7 +219,7 @@ export const ScopeEvents: FunctionComponent<{ organizationId: string }> = ({ org
                 <SourceChip source={event.source} />
               </div>
               <div className="flex flex-wrap gap-2">
-                {event.counts.map((count) => <span key={count} className={pillClassName}>{count}</span>)}
+                {event.counts.map((count) => <Text as="span" variant="content-compact" key={count} className={pillClassName}>{count}</Text>)}
                 {event.moves.map((move) => <MovePill key={move.label} move={move} />)}
               </div>
             </div>
@@ -231,9 +231,9 @@ export const ScopeEvents: FunctionComponent<{ organizationId: string }> = ({ org
       id: 'createdAt',
       cell: ({ row }) => (
         <div className="py-3">
-          <p className="flex h-7 items-center justify-end whitespace-nowrap txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="flex h-7 items-center justify-end whitespace-nowrap text-muted-foreground">
             {formatDateTime(row.original.createdAt)}
-          </p>
+          </Text>
         </div>
       ),
     },

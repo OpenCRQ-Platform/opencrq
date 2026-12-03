@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Icon } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -52,19 +52,19 @@ export const TreatmentPlanReturnCard: FunctionComponent<TreatmentPlanReturnCardP
       contentClassName="grid grid-cols-1 gap-6 md:grid-cols-3"
     >
       <CardField title={t`One-year return`}>
-        <p className="txt-title font-semibold">
+        <Text as="p" variant="title-md" className="font-semibold">
           <PlanReturn value={projection?.returnPercent ?? null} />
-        </p>
+        </Text>
       </CardField>
       <CardField title={t`Annual ALE reduction`}>
-        <p className="txt-title font-semibold">
+        <Text as="p" variant="title-md" className="font-semibold">
           <AleReduction value={projection?.totalAleReduction ?? null} />
-        </p>
+        </Text>
       </CardField>
       <CardField title={t`First-year cost`}>
-        <p className="txt-title font-semibold">
+        <Text as="p" variant="title-md" className="font-semibold">
           {costYear1 === null ? <EmptyValue /> : formatDollar(costYear1)}
-        </p>
+        </Text>
       </CardField>
     </SectionCard>
   );

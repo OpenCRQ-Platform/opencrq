@@ -62,9 +62,10 @@ jobs:
       - name: Run lint
         run: yarn lint
         env:
-          # Per ESLint process, and lint runs one per workspace in turn: the largest, front,
-          # fails at 2 GB and passes at 3 GB.
-          NODE_OPTIONS: '--max-old-space-size=4096'
+          # Per ESLint process, and lint runs one per workspace in turn: the largest, front, peaks
+          # near 4.2 GB resident (its TypeScript program alone holds 3 GB), so a 4 GB heap leaves
+          # no room; the runner has 16 GB.
+          NODE_OPTIONS: '--max-old-space-size=6144'
       # The app imports a committed copy of the design system stylesheet, so a version bump
       # that skips `yarn fds:css` ships the new components against the old styles.
       - name: Check fds.css matches the installed design system

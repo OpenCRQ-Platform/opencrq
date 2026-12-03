@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogBody, DialogContent, DialogTitle, DialogTrigger } from '@filigran/design-system';
+import { Button, Dialog, DialogBody, DialogContent, DialogTitle, DialogTrigger, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -23,16 +23,16 @@ export const OpenctiConfiguredStream: FunctionComponent<{ streamId: string }> = 
   }
   if (isError) {
     return (
-      <span className="txt-sub-content text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-muted-foreground">
         <Trans>OpenCTI did not answer, so the filter of the stream in use could not be read.</Trans>
-      </span>
+      </Text>
     );
   }
   if (stream === null) {
     return (
-      <span className="txt-sub-content text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-muted-foreground">
         <Trans>This stream is no longer among those the deployment's token can see in OpenCTI.</Trans>
-      </span>
+      </Text>
     );
   }
 

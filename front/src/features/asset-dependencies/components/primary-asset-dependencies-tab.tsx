@@ -1,4 +1,4 @@
-import { Button, Icon, Paper } from '@filigran/design-system';
+import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
@@ -67,12 +67,12 @@ export const PrimaryAssetDependenciesTab: FunctionComponent<PrimaryAssetDependen
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
-            <p className="txt-subtitle font-medium">
+            <Text as="p" variant="title-sm" className="font-medium">
               <Trans>Failed to load the dependency graph</Trans>
-            </p>
-            <p className="txt-sub-content text-muted-foreground">
+            </Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>An error occurred while computing the dependency chain. Please try again.</Trans>
-            </p>
+            </Text>
           </div>
         </Paper>
       )}

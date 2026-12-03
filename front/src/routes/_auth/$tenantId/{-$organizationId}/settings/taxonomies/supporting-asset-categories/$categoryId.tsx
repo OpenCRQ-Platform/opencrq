@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../../../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -41,7 +41,7 @@ const CategoryDetailPage = () => {
       header: t`ID`,
       size: 130,
       cell: ({ row }): ReactElement => (
-        <span className="font-mono txt-body2">{row.original.externalId}</span>
+        <Text as="span" variant="content-compact" className="font-mono">{row.original.externalId}</Text>
       ),
     },
     {
@@ -68,7 +68,7 @@ const CategoryDetailPage = () => {
   return (
     <DetailPageLayout title={label}>
       <SectionCard title={t`Details`}>
-        <p className="txt-sub-content text-muted-foreground">{description}</p>
+        <Text variant="content-compact" className="text-muted-foreground">{description}</Text>
       </SectionCard>
       <SectionCard title={t`Techniques`}>
         <DataPageLayout

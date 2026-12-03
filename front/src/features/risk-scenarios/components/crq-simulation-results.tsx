@@ -1,4 +1,4 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Paper, Text } from '@filigran/design-system';
 import { useNavigate } from '@tanstack/react-router';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -28,9 +28,9 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
   if (scope?.noMappedAsset === true) {
     return (
       <Paper className="flex flex-col items-center gap-3 p-[32px_24px] text-center">
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Not priced: no mapped asset. This risk scope is measured over the assets mapped into it and holds none.</Trans>
-        </p>
+        </Text>
         <Button
           priority="secondary"
           onClick={() => void navigate({
@@ -48,9 +48,9 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
   if (latestRun == null) {
     return (
       <Paper className="text-center p-[32px_24px]">
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No simulation has been run yet. Click "Run Simulation" to compute CRQ indicators.</Trans>
-        </p>
+        </Text>
       </Paper>
     );
   }

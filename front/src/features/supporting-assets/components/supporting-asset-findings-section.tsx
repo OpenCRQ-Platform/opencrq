@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import type { ExpectationType } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -134,7 +134,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
     <>
       <div className="mb-4 flex flex-wrap items-stretch gap-4">
         <div className="flex min-w-0 flex-[0_1_auto] flex-col gap-2">
-          <p className="txt-sub-content">{t`Applicable findings over time (last year)`}</p>
+          <Text variant="content-compact">{t`Applicable findings over time (last year)`}</Text>
           <div className="flex-1 overflow-x-auto px-4 py-3 rounded-md border bg-card">
             <FindingsActivityChart assetId={supportingAssetId} />
           </div>

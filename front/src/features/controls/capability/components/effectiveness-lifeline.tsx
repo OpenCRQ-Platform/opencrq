@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
@@ -37,19 +37,19 @@ const MarkTooltip: FunctionComponent<{ mark: EffectivenessMark, inScope: boolean
   const inherited = effectivenessInheritedLine(mark.event, inScope);
   return (
     <>
-      <span className="txt-sub-content text-muted-foreground">{formatDate(mark.at)}</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDate(mark.at)}</Text>
       <div className="flex items-baseline gap-2">
-        <span className="txt-subtitle2 font-bold tabular-nums">{mark.value === null ? t`Not assessed` : formatEffectivenessPoints(mark.value)}</span>
+        <Text as="span" variant="title-sm" className="tabular-nums">{mark.value === null ? t`Not assessed` : formatEffectivenessPoints(mark.value)}</Text>
         {mark.value !== null && mark.previous !== null && (
-          <span className={cn('txt-body2 font-medium tabular-nums', LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.value)])}>
+          <Text as="span" variant="content-compact-medium" className={cn('tabular-nums', LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.value)])}>
             {formatSignedPoints(mark.value - mark.previous)}
-          </span>
+          </Text>
         )}
-        {mark.previous !== null && <span className="txt-sub-content text-muted-foreground">{previousLabel(formatEffectivenessPoints(mark.previous))}</span>}
+        {mark.previous !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{previousLabel(formatEffectivenessPoints(mark.previous))}</Text>}
       </div>
-      <span className="txt-sub-content">{capabilityEventSentence(mark.event)}</span>
-      <span className="txt-sub-content text-muted-foreground">{effectivenessSourceLine(mark.event)}</span>
-      {inherited !== null && <span className="txt-sub-content text-muted-foreground">{inherited}</span>}
+      <Text as="span" variant="content-compact">{capabilityEventSentence(mark.event)}</Text>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{effectivenessSourceLine(mark.event)}</Text>
+      {inherited !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{inherited}</Text>}
     </>
   );
 };
@@ -82,16 +82,16 @@ export const EffectivenessLifeline: FunctionComponent<EffectivenessLifelineProps
   if (lines === undefined) {
     body = isError
       ? (
-        <p className={cn('flex items-center justify-center txt-sub-content text-muted-foreground', PLOT_HEIGHT)}>
+        <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
           <Trans>The effectiveness history could not be loaded.</Trans>
-        </p>
+        </Text>
       )
       : <SkeletonGroup label={t`Loading`} loading><Skeleton className={cn('w-full', PLOT_HEIGHT)} /></SkeletonGroup>;
   } else if (lifeline === null || oldestValue === null || oldestDate === null || latestDate === null) {
     body = (
-      <p className={cn('flex items-center justify-center txt-sub-content text-muted-foreground', PLOT_HEIGHT)}>
+      <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
         <Trans>No effectiveness recorded over this period.</Trans>
-      </p>
+      </Text>
     );
   } else {
     body = (
@@ -111,10 +111,10 @@ export const EffectivenessLifeline: FunctionComponent<EffectivenessLifelineProps
           guideAt={guide.guideAt === null ? null : guideFraction(guide.guideAt, lifeline.start, lifeline.end)}
           className={PLOT_HEIGHT}
         />
-        <div className="flex justify-between txt-mini text-muted-foreground">
+        <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
           <span>{lifeline.single ? '' : oldestDate}</span>
           <span>{latestDate}</span>
-        </div>
+        </Text>
       </div>
     );
   }
@@ -122,16 +122,16 @@ export const EffectivenessLifeline: FunctionComponent<EffectivenessLifelineProps
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
-        <span className="txt-container-title text-muted-foreground"><Trans>Evolution</Trans></span>
+        <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Evolution</Trans></Text>
         <div className="flex items-center gap-3">
           {lifeline !== null && lifeline.change !== null && lifeline.latest !== null && oldestValue !== null && oldestDate !== null && (
-            <span className="txt-sub-content text-muted-foreground tabular-nums">
+            <Text as="span" variant="content-compact" className="text-muted-foreground tabular-nums">
               <span className={cn('font-medium', LIFELINE_TONE_CLASS.good[directionBetween(lifeline.oldest.value, lifeline.latest)])}>
                 {formatSignedPoints(lifeline.change)}
               </span>
               {' · '}
               <Trans>{oldestValue} on {oldestDate}</Trans>
-            </span>
+            </Text>
           )}
           <PeriodSelect
             value={windowId}

@@ -32,7 +32,7 @@ export const PostureScale = <T extends string>({ levels, start, end, label }: Po
           <span key={levels[index + 1]} className={cn('h-1.5 w-5 rounded-[2px]', STEP_CLASS[step])} />
         ))}
       </span>
-      <span className="txt-sub-content whitespace-nowrap text-default-secondary">
+      <span className="whitespace-nowrap text-default-secondary">
         {end === undefined && <span className="text-default-primary">{startLabel}</span>}
         {end !== undefined && !moved && <Trans>{startLabel}, unchanged</Trans>}
         {moved && <Trans>{startLabel} → <strong className="font-medium text-default-primary">{endLabel}</strong></Trans>}

@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { ActivationCellState } from '../loss-driver-activation-grid';
 import { SectionCard } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
@@ -45,7 +46,7 @@ export const LossDriverActivationMatrix: FunctionComponent<LossDriverActivationM
   return (
     <SectionCard title={t`When this driver applies`}>
       <div className="overflow-x-auto">
-        <table className="txt-sub-content">
+        <Text as="table" variant="content-compact">
           <thead>
             <tr>
               <th className="p-1 text-left font-normal text-muted-foreground" />
@@ -76,10 +77,10 @@ export const LossDriverActivationMatrix: FunctionComponent<LossDriverActivationM
               </tr>
             ))}
           </tbody>
-        </table>
+        </Text>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-4 txt-sub-content text-muted-foreground">
+      <Text as="div" variant="content-compact" className="mt-3 flex flex-wrap items-center gap-4 text-muted-foreground">
         <span className="flex items-center gap-2">
           <span className={`h-3 w-6 rounded-sm ${CELL_CLASS.applies}`} />
           <Trans>Applies</Trans>
@@ -92,7 +93,7 @@ export const LossDriverActivationMatrix: FunctionComponent<LossDriverActivationM
           <span className={`h-3 w-6 rounded-sm ${CELL_CLASS.incompatible}`} />
           <Trans>Pairing not held realistic</Trans>
         </span>
-      </div>
+      </Text>
     </SectionCard>
   );
 };

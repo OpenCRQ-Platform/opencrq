@@ -1,5 +1,6 @@
 import type { FunctionComponent } from 'react';
 import { Trans } from '@lingui/react/macro';
+import { Text } from '@filigran/design-system';
 import type { CapabilityAssessedBy } from '../types/capability';
 import { formatRelativeTime } from '../../../../utils';
 import { joinSourceNames } from '../utils/assessment-axes-utils';
@@ -20,38 +21,38 @@ export const AssessmentProvenanceLine: FunctionComponent<AssessmentProvenanceLin
     const author = by?.name ?? null;
     if (derivedFrom.length === 0) {
       return (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {author === null ? <Trans>Derived {when}</Trans> : <Trans>Adopted {when} by {author}</Trans>}
-        </p>
+        </Text>
       );
     }
     const connectorName = joinSourceNames(derivedFrom);
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         {author === null
           ? <Trans>Derived from {connectorName} {when}</Trans>
           : <Trans>Adopted from {connectorName} {when} by {author}</Trans>}
-      </p>
+      </Text>
     );
   }
   if (by === null) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>Declared {when} by a deleted user</Trans>
-      </p>
+      </Text>
     );
   }
   if (by.name === null) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>Declared {when}</Trans>
-      </p>
+      </Text>
     );
   }
   const author = by.name;
   return (
-    <p className="txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="text-muted-foreground">
       <Trans>Declared {when} by {author}</Trans>
-    </p>
+    </Text>
   );
 };

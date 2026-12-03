@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -18,14 +18,14 @@ export type CrqRunDetail = NonNullable<RouterOutputs['crqIndicators']['getRunWit
 
 const Row: FunctionComponent<{ label: ReactNode, value: ReactNode }> = ({ label, value }) => (
   <div className="flex items-center justify-between gap-4">
-    <span className="txt-sub-content text-muted-foreground">{label}</span>
-    <span className="txt-body2 font-medium text-right">{value}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact-medium" className="text-right">{value}</Text>
   </div>
 );
 
 const MeanWithBand: FunctionComponent<{ p10: number | null, mean: number, p90: number | null, format: (value: number) => string }> = ({ p10, mean, p90, format }) => (p10 === null || p90 === null ? (
   <div className="flex flex-col items-center gap-0.5 text-center">
-    <p className="text-muted-foreground txt-sub-content">{t`Mean`}</p>
+    <Text variant="content-compact" className="text-muted-foreground">{t`Mean`}</Text>
     <p className="font-bold">{format(mean)}</p>
     <ScenarioBand p10={null} p90={null} format={format} />
   </div>
@@ -37,7 +37,7 @@ const MeanWithBand: FunctionComponent<{ p10: number | null, mean: number, p90: n
       { key: 'p90', label: t`p90`, value: p90, strong: false },
     ].map(({ key, label, value, strong }) => (
       <div key={key}>
-        <p className="text-muted-foreground txt-sub-content">{label}</p>
+        <Text variant="content-compact" className="text-muted-foreground">{label}</Text>
         <p className={strong ? 'font-bold' : 'font-medium'}>{format(value)}</p>
       </div>
     ))}
@@ -66,9 +66,9 @@ export const CrqOutcomeCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
         value={run.outcomeImpactUndetected !== null ? formatFractionAsPercent(run.outcomeImpactUndetected, 1) : <EmptyValue />}
       />
     </div>
-    <p className="txt-mini text-muted-foreground">
+    <Text as="p" variant="content-caption" className="text-muted-foreground">
       <Trans>Share of attacks, weighted over the scenario's actors. The four outcomes sum to one.</Trans>
-    </p>
+    </Text>
   </SectionCard>
 );
 
@@ -89,15 +89,15 @@ export const CrqFrequencyCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =>
       {run.lefMean !== null ? (
         <>
           <MeanWithBand p10={run.lefP10} mean={run.lefMean} p90={run.lefP90} format={formatFrequency} />
-          <p className="txt-sub-content text-muted-foreground text-center"><Trans>loss events per year</Trans></p>
+          <Text variant="content-compact" className="text-muted-foreground text-center"><Trans>loss events per year</Trans></Text>
         </>
       ) : (
-        <p className="txt-sub-content text-muted-foreground"><Trans>No frequency: the scenario declares no threat event frequency.</Trans></p>
+        <Text variant="content-compact" className="text-muted-foreground"><Trans>No frequency: the scenario declares no threat event frequency.</Trans></Text>
       )}
       {hasTef && (
-        <p className="txt-sub-content text-muted-foreground text-center">
+        <Text variant="content-compact" className="text-muted-foreground text-center">
           <Trans>TEF input: {tefMin} - {tefLikely} - {tefMax} events/year</Trans>
-        </p>
+        </Text>
       )}
       <div className="flex flex-col gap-1 border-t pt-2">
         <Row
@@ -133,7 +133,7 @@ export const CrqLossCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
     {run.aleMean !== null ? (
       <>
         <MeanWithBand p10={run.aleP10} mean={run.aleMean} p90={run.aleP90} format={formatDollar} />
-        <p className="txt-sub-content text-muted-foreground flex items-center justify-center gap-1">
+        <Text variant="content-compact" className="text-muted-foreground flex items-center justify-center gap-1">
           <Trans>per year</Trans>
           <MetricInfo
             title={t`Annualized Loss Expectancy`}
@@ -141,10 +141,10 @@ export const CrqLossCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
             how={<Trans>Frequency times the outcome split times the loss magnitude, per world: an eviction costs the response, a noticed impact a fraction of the magnitude, an unnoticed one all of it.</Trans>}
             caveat={<Trans>The p90 is a lower bound: it rests on the unnoticed share, which is itself a lower bound. The mean is the figure that adds up across scenarios, the band is not.</Trans>}
           />
-        </p>
+        </Text>
       </>
     ) : (
-      <p className="txt-sub-content text-muted-foreground"><Trans>No price: the scenario declares no frequency or no loss estimate.</Trans></p>
+      <Text variant="content-compact" className="text-muted-foreground"><Trans>No price: the scenario declares no frequency or no loss estimate.</Trans></Text>
     )}
     <div className="flex flex-col gap-1 border-t pt-2">
       <Row
@@ -169,9 +169,9 @@ const familyLabel = (family: string): string => family.replaceAll('_', ' ');
 
 const PairList: FunctionComponent<{ pairs: CrqRunDetail['reachGaps'] }> = ({ pairs }) => (
   pairs.length === 0
-    ? <p className="txt-sub-content text-muted-foreground"><Trans>None.</Trans></p>
+    ? <Text variant="content-compact" className="text-muted-foreground"><Trans>None.</Trans></Text>
     : (
-      <ul className="max-h-48 overflow-y-auto txt-sub-content">
+      <Text as="ul" variant="content-compact" className="max-h-48 overflow-y-auto">
         {pairs.map((pair) => (
           <li key={pair.id} className="flex items-baseline justify-between gap-2">
             <span className="min-w-0 truncate">
@@ -180,7 +180,7 @@ const PairList: FunctionComponent<{ pairs: CrqRunDetail['reachGaps'] }> = ({ pai
             <span className="shrink-0 text-muted-foreground">{familyLabel(pair.family)}</span>
           </li>
         ))}
-      </ul>
+      </Text>
     )
 );
 
@@ -198,7 +198,7 @@ export const CrqReachCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ deta
     <SectionCard title={t`Attacks the run could not score`}>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <p className="txt-body2 font-medium flex items-center gap-1">
+          <Text variant="content-compact-medium" className="flex items-center gap-1">
             <Trans>Not contested by your controls ({estateCount})</Trans>
             <MetricInfo
               title={t`Not contested by your controls`}
@@ -206,11 +206,11 @@ export const CrqReachCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ deta
               how={<Trans>Every pair some capability of the catalogue could contest, minus the pairs at least one of your deployed controls covers on that family.</Trans>}
               caveat={<Trans>This is your gap, and the one you can close: a control from the catalogue exists for each of these pairs.</Trans>}
             />
-          </p>
+          </Text>
           <PairList pairs={estateGaps} />
         </div>
         <div className="flex flex-col gap-1">
-          <p className="txt-body2 font-medium flex items-center gap-1">
+          <Text variant="content-compact-medium" className="flex items-center gap-1">
             <Trans>Not contestable by the catalogue ({catalogueCount})</Trans>
             <MetricInfo
               title={t`Not contestable by the catalogue`}
@@ -218,7 +218,7 @@ export const CrqReachCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ deta
               how={<Trans>Pairs the attackers play on your estate for which the catalogue holds no control edge on that family. They leave the run entirely rather than scoring zero.</Trans>}
               caveat={<Trans>A modelling gap, not yours: it says nothing about your posture. These attacks are absent from every figure above.</Trans>}
             />
-          </p>
+          </Text>
           <PairList pairs={catalogueGaps} />
         </div>
       </div>
@@ -242,11 +242,11 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
     <SectionCard title={t`Actors`}>
       <div className="flex flex-col gap-3">
         {unplayablePaths.length > 0 && (
-          <p className="txt-sub-content text-amber-700">
+          <Text variant="content-compact" className="text-amber-700">
             {unplayablePaths.includes('outside_perimeter')
               ? <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. A denial of service needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says.</Trans>
               : <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access.</Trans>}
-          </p>
+          </Text>
         )}
         {detail.groupScores.map((actor) => {
           const { walk: obstacles } = splitUnplayableObstacles(obstaclesByActor.get(actor.groupKey) ?? []);
@@ -257,28 +257,28 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
           return (
             <div key={actor.id} className="flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="txt-body2 font-medium min-w-0 truncate">{actor.groupName ?? actorClassLabel(actor.actorClass)}</span>
+                <Text as="span" variant="content-compact-medium" className="min-w-0 truncate">{actor.groupName ?? actorClassLabel(actor.actorClass)}</Text>
                 <span className="flex shrink-0 items-center gap-2">
                   {actor.groupEntityType && <ThreatTypeBadge entityType={actor.groupEntityType} />}
                   {actor.groupName !== null && <Chip label={actorClassLabel(actor.actorClass)} />}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 txt-sub-content">
+              <Text as="div" variant="content-compact" className="grid grid-cols-3 gap-2">
                 <span className="text-muted-foreground"><Trans>Share</Trans> <span className="font-medium text-foreground">{formatFractionAsPercent(actor.share, 1)}</span></span>
                 <span className="text-muted-foreground"><Trans>Lands an impact</Trans> <span className="font-medium text-foreground">{formatFractionAsPercent(actor.vulnerabilityMean, 1)}</span></span>
                 <span className="text-muted-foreground"><Trans>ALE</Trans> <span className="font-medium text-foreground">{actor.aleMean !== null ? formatDollar(actor.aleMean) : <EmptyValue />}</span></span>
-              </div>
+              </Text>
               {obstacles.length > 0 && (
-                <p className="txt-sub-content text-amber-700">
+                <Text variant="content-compact" className="text-amber-700">
                   <Trans>Cannot play: {obstacleList}. Its repertoire holds no technique for these steps, so its attack runs stop there.</Trans>
-                </p>
+                </Text>
               )}
               {exceeded > 0 && (
-                <p className="txt-sub-content text-amber-700">
+                <Text variant="content-compact" className="text-amber-700">
                   {exceeded >= 1
                     ? <Trans>Your declared reaction time matches or exceeds every response window left after a detection in this actor's attack run ({attackRunDays} days): no detection control can evict it, whatever it detects.</Trans>
                     : <Trans>Your declared reaction time matches or exceeds every response window left after a detection in this actor's attack run ({attackRunDays} days) in {exceededPct} of its attack runs: in those no detection control can evict it, whatever it detects.</Trans>}
-                </p>
+                </Text>
               )}
             </div>
           );
@@ -361,7 +361,7 @@ export const CrqProvenanceCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =
       </div>
       {run.cornerConstants !== null && run.cornerConstants.length > 0 && (
         <div className="border-t pt-2">
-          <p className="txt-sub-content font-medium flex items-center gap-1">
+          <Text variant="content-compact-medium" className="flex items-center gap-1">
             <Trans>Constants at a corner, not at a calibrated point</Trans>
             <MetricInfo
               title={t`Constants at a corner`}
@@ -369,10 +369,10 @@ export const CrqProvenanceCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =
               how={<Trans>Named here because a reader who cannot tell a default from a decision has no way to ask the right question about the figure.</Trans>}
               caveat={<Trans>The figure above is a corner reading, not a calibrated point, along each of these axes.</Trans>}
             />
-          </p>
-          <ul className="txt-sub-content text-muted-foreground list-disc pl-4">
+          </Text>
+          <Text as="ul" variant="content-compact" className="text-muted-foreground list-disc pl-4">
             {run.cornerConstants.map((corner) => <li key={corner}>{corner}</li>)}
-          </ul>
+          </Text>
         </div>
       )}
     </SectionCard>

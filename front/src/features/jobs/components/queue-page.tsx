@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -91,8 +91,8 @@ const QueueTable = <T extends { id: string }>({ title, description, rows, total,
         enableSorting={false}
         leftHeaderContent={(
           <div className="flex items-baseline gap-3">
-            <h2 id={titleId}>{title}</h2>
-            {description !== undefined && <p className="txt-sub-content text-default-secondary">{description}</p>}
+            <Text as="h2" variant="title-sm" id={titleId}>{title}</Text>
+            {description !== undefined && <Text variant="content-compact" className="text-default-secondary">{description}</Text>}
           </div>
         )}
         pageIndex={page - 1}

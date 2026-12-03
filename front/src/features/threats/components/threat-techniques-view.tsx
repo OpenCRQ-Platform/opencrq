@@ -5,6 +5,7 @@ import type { CapabilityFunction } from '@app/module/client';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { HighlightedTechnique } from '../../../components/shared/ttp-matrix-cell';
 import type { ThreatTechniqueRow } from './threat-ttp-utils';
@@ -82,7 +83,7 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
       header: t`ID`,
       size: 120,
       cell: ({ row }): ReactElement => (
-        <span className="whitespace-nowrap font-mono txt-sub-content text-muted-foreground">{row.original.externalId}</span>
+        <Text as="span" variant="content-compact" className="whitespace-nowrap font-mono text-muted-foreground">{row.original.externalId}</Text>
       ),
     },
     {
@@ -96,7 +97,7 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
           <span className="flex min-w-0 flex-col">
             <span className="whitespace-nowrap">{row.original.name}</span>
             {/* The title holds the note whole where the cell clips it. */}
-            {note !== null && <span className="truncate txt-sub-content text-muted-foreground" title={note}>{note}</span>}
+            {note !== null && <Text as="span" variant="content-compact" className="truncate text-muted-foreground" title={note}>{note}</Text>}
           </span>
         );
       },
@@ -174,17 +175,19 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
     <div className="flex flex-wrap items-center gap-2">
       <div role="group" aria-label={t`Function`} className="flex items-center gap-1 rounded-lg border p-0.5">
         {functionOptions.map((option) => (
-          <button
+          <Text
+            as="button"
+            variant="content-compact"
             key={option.key}
             type="button"
             aria-pressed={option.key === capabilityFunction}
             onClick={() => setFilters({ function: option.key })}
             className={option.key === capabilityFunction
-              ? 'rounded-md bg-primary/20 px-2 py-1 txt-sub-content text-primary'
-              : 'rounded-md px-2 py-1 txt-sub-content hover:bg-hover'}
+              ? 'rounded-md bg-primary/20 px-2 py-1 text-primary'
+              : 'rounded-md px-2 py-1 hover:bg-hover'}
           >
             {option.label}
-          </button>
+          </Text>
         ))}
       </div>
       {!isUnavailable && (
@@ -200,7 +203,7 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
         />
       )}
       {isError && isUnavailable && (
-        <p className="txt-sub-content text-muted-foreground"><Trans>Could not load the coverage of these techniques.</Trans></p>
+        <Text variant="content-compact" className="text-muted-foreground"><Trans>Could not load the coverage of these techniques.</Trans></Text>
       )}
       {isList && (
         <DebouncedSearchField

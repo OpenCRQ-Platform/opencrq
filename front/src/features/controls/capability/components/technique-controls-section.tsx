@@ -1,4 +1,4 @@
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -301,9 +301,9 @@ export const TechniqueControlsSection: FunctionComponent<TechniqueControlsSectio
         isLoading={isLoading}
         isValidationAvailable={isValidationAvailable}
         emptyState={(
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No control in the catalogue prevents this technique.</Trans>
-          </p>
+          </Text>
         )}
       />
       <TechniqueControlsCard
@@ -316,9 +316,9 @@ export const TechniqueControlsSection: FunctionComponent<TechniqueControlsSectio
         isLoading={isLoading}
         isValidationAvailable={isValidationAvailable}
         emptyState={(
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No control in the catalogue detects this technique.</Trans>
-          </p>
+          </Text>
         )}
       />
     </>

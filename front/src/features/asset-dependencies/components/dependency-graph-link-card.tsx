@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton } from '@filigran/design-system';
+import { Button, Icon, IconButton, Text } from '@filigran/design-system';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -42,10 +42,10 @@ const LinkEnd: FunctionComponent<{ node: DependencyGraphNode }> = ({ node }) => 
     <>
       <DependencyGraphNodeBadge node={node} size="sm" />
       <span className="flex min-w-0 flex-col">
-        <span className="break-words txt-category">
+        <Text as="span" variant="title-xs" className="break-words">
           {node.asset === null ? node.label : <AssetName name={node.asset.name} derivedName={node.asset.derivedName} />}
-        </span>
-        <span className="txt-sub-content text-default-secondary">{typeLabel}</span>
+        </Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{typeLabel}</Text>
       </span>
     </>
   );
@@ -78,15 +78,15 @@ const Connector: FunctionComponent<{ children?: ReactNode }> = ({ children }) =>
       <line x1="5" y1="1" x2="5" y2="28" strokeWidth="2" style={{ stroke: LINK_INK }} />
       <path d="M1,27 L5,34 L9,27 z" style={{ fill: LINK_INK }} />
     </svg>
-    {children !== undefined && <span className="txt-body2 font-medium text-default-primary">{children}</span>}
+    {children !== undefined && <Text as="span" variant="content-compact-medium" className="text-default-primary">{children}</Text>}
   </span>
 );
 
 const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
-  <div className="flex items-center justify-between gap-3 txt-sub-content">
+  <Text as="div" variant="content-compact" className="flex items-center justify-between gap-3">
     <dt className="text-default-secondary">{label}</dt>
     <dd className="m-0 min-w-0 text-right break-words text-default-primary">{children}</dd>
-  </div>
+  </Text>
 );
 
 interface RelationSectionProps {
@@ -107,7 +107,7 @@ const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, 
   return (
     <>
       <div className="flex items-center justify-between gap-2 px-3.5 pt-3.5">
-        <span className="txt-category text-default-primary">{assetRelationKindLabel(link.kind)}</span>
+        <Text as="span" variant="title-xs" className="text-default-primary">{assetRelationKindLabel(link.kind)}</Text>
         {closeButton}
       </div>
       <div className="flex flex-col gap-1 px-3.5 pb-3.5 pt-2">
@@ -121,13 +121,13 @@ const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, 
           className="mx-3.5 mb-3 flex flex-col gap-1.5 rounded-[var(--fds-radius-sm)] p-2.5"
           style={{ backgroundColor: 'color-mix(in srgb, var(--fds-color-feedback-neutral-secondary) 12%, transparent)' }}
         >
-          <span className="flex items-center justify-between gap-2 txt-sub-content">
+          <Text as="span" variant="content-compact" className="flex items-center justify-between gap-2">
             <span className="text-default-secondary">{t`Criticality given`}</span>
             <CriticalityBandPill criticality={lift} lifted />
-          </span>
-          <span className="txt-sub-content text-default-primary">
+          </Text>
+          <Text as="span" variant="content-compact" className="text-default-primary">
             {liftReading({ criticality: lift, fromAsset: other.asset })}
-          </span>
+          </Text>
         </div>
       )}
 
@@ -185,19 +185,19 @@ const LinkSection: FunctionComponent<LinkSectionProps> = ({ link, byId, namesIts
 
       {roles !== null && (
         <dl className="m-0 flex flex-col gap-2.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-          <div className="flex items-center justify-between gap-3 txt-sub-content">
+          <Text as="div" variant="content-compact" className="flex items-center justify-between gap-3">
             <dt className="text-default-secondary">{t`Roles`}</dt>
             <dd className="m-0 min-w-0 text-right break-words text-default-primary">{roles.map(getLinkRoleLabel).join(', ')}</dd>
-          </div>
+          </Text>
           <div className="flex items-center justify-between gap-3">
-            <dt className="flex items-center gap-1.5 txt-sub-content text-default-secondary">
+            <Text as="dt" variant="content-compact" className="flex items-center gap-1.5 text-default-secondary">
               {t`Inherited criteria`}
               <InheritedCriteriaLegend />
-            </dt>
+            </Text>
             <dd className="m-0"><InheritedCriteriaTiles criteria={inheritedCriteriaOfRoles(roles)} /></dd>
           </div>
           {link.attackShare !== undefined && (
-            <div className="flex items-center justify-between gap-3 txt-sub-content">
+            <Text as="div" variant="content-compact" className="flex items-center justify-between gap-3">
               <dt className="flex items-center gap-1.5 text-default-secondary">
                 {t`Share of the attack transmitted`}
                 {shareExplanation?.(link)}
@@ -205,7 +205,7 @@ const LinkSection: FunctionComponent<LinkSectionProps> = ({ link, byId, namesIts
               <dd className="m-0 font-medium tabular-nums text-default-primary">
                 {formatWholePercent(link.attackShare.share, i18n.locale || 'en')}
               </dd>
-            </div>
+            </Text>
           )}
         </dl>
       )}

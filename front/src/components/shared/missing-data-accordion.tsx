@@ -1,4 +1,5 @@
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../legacy-ui';
 import { WarningDot } from './warning-dot';
 
@@ -8,7 +9,7 @@ import { WarningDot } from './warning-dot';
  * params together, and only the caller knows which params it can supply.
  */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-export const MISSING_DATA_ACTION_CLASS = 'txt-sub-content shrink-0 rounded-sm px-1 py-0.5 uppercase text-primary hover:bg-primary/5';
+export const MISSING_DATA_ACTION_CLASS = 'shrink-0 rounded-sm px-1 py-0.5 uppercase text-primary hover:bg-primary/5';
 
 export interface MissingDataRow {
   key: string,
@@ -39,15 +40,15 @@ export const MissingDataAccordion: FunctionComponent<MissingDataAccordionProps> 
       <Accordion type="single" collapsible defaultValue="missing-data">
         <AccordionItem value="missing-data" className="border-none">
           <AccordionTrigger className="min-h-12 px-4 hover:no-underline!">
-            <span className="txt-subtitle2 text-orange">{title}</span>
+            <Text as="span" variant="title-sm" className="text-orange">{title}</Text>
           </AccordionTrigger>
           <AccordionContent className="px-4 pt-2 pb-4">
             <ul className="flex flex-col">
               {items.map((item) => (
-                <li key={item.key} className="flex min-w-0 items-center gap-2 txt-sub-content">
+                <li key={item.key} className="flex min-w-0 items-center gap-2">
                   <WarningDot />
-                  <span className="txt-h3 shrink-0">{item.label}:</span>
-                  <span className="txt-table truncate">{item.description}</span>
+                  <Text as="span" variant="title-xs" className="shrink-0">{item.label}:</Text>
+                  <Text as="span" variant="content-base" className="truncate">{item.description}</Text>
                   {item.action}
                 </li>
               ))}

@@ -277,7 +277,7 @@ const DependencyGraphPlaceholder: FunctionComponent<{ isFullScreen: boolean, hei
         style={isFullScreen ? undefined : { height }}
       >
         <Spinner size="xl" />
-        <span aria-hidden className="text-default-secondary txt-sub-content">{loadingLabel}</span>
+        <Text as="span" variant="content-compact" aria-hidden className="text-default-secondary">{loadingLabel}</Text>
       </div>
       <div className="flex items-center gap-6 px-4 py-2.5" style={{ borderTop: SUBTLE_BORDER }}>
         <Skeleton className="h-4 w-64" />
@@ -460,11 +460,11 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       </div>
       {hiddenCount > 0 && (
         <div className="flex flex-wrap items-center gap-3 px-4 py-2" style={{ borderTop: SUBTLE_BORDER }}>
-          <span className="text-default-secondary txt-sub-content">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             {foldsByWidth
               ? <Trans>{shownCount} of {reachedCount} assets shown, too many to draw them all.</Trans>
               : <Trans>{shownCount} of {reachedCount} assets shown, the depth cuts the rest.</Trans>}
-          </span>
+          </Text>
           {canExpand && !foldsByWidth && (
             <Button priority="secondary" onClick={() => onDepthChange(DEPENDENCY_GRAPH_MAX_DEPTH)}>
               <Trans>See the whole chain</Trans>

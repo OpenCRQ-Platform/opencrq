@@ -1,4 +1,4 @@
-import { Button, Icon, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Icon, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { ChangeTab } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -75,10 +75,10 @@ const PENDING_MIN_DURATION_MS = 200;
 const PENDING_CLASS = 'opacity-40';
 
 const AxisEnds: FunctionComponent<{ axis: TimeAxis, className?: string }> = ({ axis, className }) => (
-  <div className={cn('flex justify-between txt-mini text-muted-foreground', className)}>
+  <Text as="div" variant="content-caption" className={cn('flex justify-between text-muted-foreground', className)}>
     <span>{formatDate(axis.start)}</span>
     <span>{formatDate(axis.end)}</span>
-  </div>
+  </Text>
 );
 
 interface CurveProps {
@@ -131,11 +131,11 @@ interface FactorPaperProps {
 const FactorPaper: FunctionComponent<FactorPaperProps> = ({ tab, explainChanges, title, displayValue, reading, axis, shownChange, changeLabel, ariaLabel, formatValue, pending }) => (
   <ChangesEntry tab={tab} enabled={explainChanges} className="flex [&>*]:flex-1 [&>*]:hover:border-primary/60">
     <Paper elevation={2} className="flex flex-col gap-2">
-      <span className="txt-category">{title}</span>
+      <Text as="span" variant="title-xs">{title}</Text>
       <div className="flex items-baseline gap-2">
-        <span className="txt-subtitle2 font-bold">{reading.value === null ? EMPTY_VALUE : displayValue}</span>
+        <Text as="span" variant="title-sm">{reading.value === null ? EMPTY_VALUE : displayValue}</Text>
         {changeLabel !== null && (
-          <span className={cn('txt-body2 font-medium', changeTone(reading.value, shownChange))}>{changeLabel}</span>
+          <Text as="span" variant="content-compact-medium" className={cn(changeTone(reading.value, shownChange))}>{changeLabel}</Text>
         )}
       </div>
       {axis !== null && <Curve series={reading.series} axis={axis} ariaLabel={ariaLabel} formatValue={formatValue} pending={pending} />}
@@ -192,23 +192,23 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
       <Paper className="flex flex-col gap-4" inert={unavailable}>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span className="txt-category">{t`Annual Loss Exposure`}</span>
+            <Text as="span" variant="title-xs">{t`Annual Loss Exposure`}</Text>
             <div className="flex items-baseline gap-3">
               <ChangesEntry tab="ale" enabled={opensChanges} className="hover:underline">
-                <span className="txt-title font-bold">{loss.value === null ? EMPTY_VALUE : formatDollar(loss.value)}</span>
+                <Text as="span" variant="title-md" className="font-bold">{loss.value === null ? EMPTY_VALUE : formatDollar(loss.value)}</Text>
               </ChangesEntry>
               {loss.change !== null && loss.previous !== null && loss.value !== null && (
-                <span className={cn('txt-body2 font-medium', LIFELINE_TONE_CLASS.bad[directionBetween(loss.previous.value, loss.value)])}>
+                <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.bad[directionBetween(loss.previous.value, loss.value)])}>
                   {formatDollarChange(loss.change)}
-                </span>
+                </Text>
               )}
             </div>
             {loss.p10 !== null && loss.p90 !== null && (
-              <p className="txt-sub-content text-muted-foreground">
+              <Text variant="content-compact" className="text-muted-foreground">
                 {previousLossValueLabel !== null && previousLossDateLabel !== null
                   ? <Trans>per year on average · {lossP10Label} to {lossP90Label} · {previousLossValueLabel} on {previousLossDateLabel}</Trans>
                   : <Trans>per year on average · {lossP10Label} to {lossP90Label}</Trans>}
-              </p>
+              </Text>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -240,7 +240,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             formatValue={formatThreat}
             pending={showPending}
           />
-          <div className="flex items-center justify-center txt-title text-muted-foreground">×</div>
+          <Text as="div" variant="title-md" className="flex items-center justify-center text-muted-foreground">×</Text>
           <FactorPaper
             tab="susceptibility"
             explainChanges={opensChanges}
@@ -254,7 +254,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             formatValue={formatDefences}
             pending={showPending}
           />
-          <div className="flex items-center justify-center txt-title text-muted-foreground">×</div>
+          <Text as="div" variant="title-md" className="flex items-center justify-center text-muted-foreground">×</Text>
           <FactorPaper
             tab="magnitude"
             explainChanges={opensChanges}

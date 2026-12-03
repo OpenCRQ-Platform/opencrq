@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import type { Control } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { Text } from '@filigran/design-system';
 import type { CrqIndicatorSettingsFormValues } from './crq-indicator-settings-schema';
 import { NumberFormInput, SectionCard } from '../../../components/shared';
 
@@ -12,15 +13,15 @@ interface CrqSettingsSusceptibilitySectionProps {
 
 export const CrqSettingsSusceptibilitySection: FunctionComponent<CrqSettingsSusceptibilitySectionProps> = ({ control }) => (
   <SectionCard title={t`Control aggregation`}>
-    <p className="txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="text-muted-foreground">
       <Trans>
         When several controls defend the same technique, their protection is combined with
         diminishing returns: the strongest control counts fully, each additional one is discounted
         by this factor (γ). This prevents stacking many controls from mechanically driving
         resistance to 100%.
       </Trans>
-    </p>
-    <ul className="txt-sub-content text-muted-foreground list-disc pl-4">
+    </Text>
+    <Text as="ul" variant="content-compact" className="text-muted-foreground list-disc pl-4">
       <li>
         <Trans><strong>γ = 1</strong> — every stacked control counts fully (most optimistic about defense-in-depth).</Trans>
       </li>
@@ -30,7 +31,7 @@ export const CrqSettingsSusceptibilitySection: FunctionComponent<CrqSettingsSusc
       <li>
         <Trans><strong>γ = 0</strong> — only the single strongest control on a technique is counted (conservative "max" aggregation).</Trans>
       </li>
-    </ul>
+    </Text>
     <Controller
       control={control}
       name="susceptibilityGamma"

@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { useCanGoBack, useRouter } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -17,8 +17,8 @@ export const RouteNotFoundComponent = () => {
           <GapIcon name="server-off" size={24} className="text-red/80" />
         </div>
       </div>
-      <h1 className="mb-s">{t`Page not found`}</h1>
-      <p className="txt-sub-content text-muted-foreground">{t`The page you are looking for doesn't exist.`}</p>
+      <Text as="h1" variant="title-md" className="mb-s">{t`Page not found`}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">{t`The page you are looking for doesn't exist.`}</Text>
       <div className="mt-l flex justify-center gap-s">
         {canGoBack ? (
           <Button priority="secondary" onClick={() => router.history.back()}><Trans>Go Back</Trans></Button>

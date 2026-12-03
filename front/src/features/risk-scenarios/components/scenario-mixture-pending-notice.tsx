@@ -1,4 +1,4 @@
-import { Spinner } from '@filigran/design-system';
+import { Spinner, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 
@@ -10,9 +10,9 @@ import type { FunctionComponent } from 'react';
 export const ScenarioMixturePendingNotice: FunctionComponent = () => (
   <div className="flex items-center gap-2 rounded-l-sm border-l-2 border-l-highlight bg-card px-4 py-3">
     <Spinner size="sm" />
-    <p className="txt-sub-content">
+    <Text variant="content-compact">
       <Trans>Weighing the threats for this scenario. This page updates on its own once it is done.</Trans>
-    </p>
+    </Text>
   </div>
 );
 
@@ -21,8 +21,8 @@ export const ScenarioMixturePendingNotice: FunctionComponent = () => (
  * wraps rather than inherit a truncating cell's ellipsis, which would cut it with no hover text.
  */
 export const ScenarioMixturePendingLabel: FunctionComponent = () => (
-  <span className="flex items-center gap-2 whitespace-normal txt-sub-content text-muted-foreground">
+  <Text as="span" variant="content-compact" className="flex items-center gap-2 whitespace-normal text-muted-foreground">
     <Spinner size="sm" />
     <span><Trans>Threats being weighed</Trans></span>
-  </span>
+  </Text>
 );

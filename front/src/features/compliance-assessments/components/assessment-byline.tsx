@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { ComplianceAssessment } from './compliance-assessment-types';
 import { ActorName } from '../../../components/shared';
 import { formatDate, resolveActor } from '../../../utils';
@@ -20,7 +21,7 @@ export const AssessmentByline: FunctionComponent<{ assessment: AssessmentBylineF
   const publishedByActor = resolveActor(personName(assessment.publishedBy), assessment.publishedByServiceAccount);
   const publishedBy = publishedByActor === null ? null : <ActorName actor={publishedByActor} />;
   return (
-    <p className="txt-sub-content text-default-secondary">
+    <Text variant="content-compact" className="text-default-secondary">
       {openedBy === null
         ? <Trans>Framework {framework} · opened on {openedOn}</Trans>
         : <Trans>Framework {framework} · opened on {openedOn} by {openedBy}</Trans>}
@@ -32,6 +33,6 @@ export const AssessmentByline: FunctionComponent<{ assessment: AssessmentBylineF
             : <Trans>published on {publishedOn} by {publishedBy}</Trans>}
         </>
       )}
-    </p>
+    </Text>
   );
 };

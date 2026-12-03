@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link, linkOptions, notFound, Outlet, redirect } from '@tanstack/react-router';
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { EntityUnavailable } from '../../../../../../../../../components/layout';
 import { DetailPageLayout, RouteTabs } from '../../../../../../../../../components/shared';
 import { canonicalExternalIdHref } from '../../../../../../../../../features/mitre-attack/external-id-path-utils';
@@ -57,7 +57,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
         {technique.revoked && (
           <div className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-4">
             <Icon name="triangle-alert" size={20} className="mt-0.5 shrink-0 text-destructive" />
-            <p className="txt-body2 text-destructive">
+            <Text variant="content-compact" className="text-destructive">
               {technique.replacedByTechniqueExternalId
                 ? (
                   <Trans>
@@ -76,7 +76,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
                 : (
                   <Trans>This technique has been deprecated by MITRE ATT&CK and is no longer actively maintained.</Trans>
                 )}
-            </p>
+            </Text>
           </div>
         )}
         <RouteTabs tabs={tabs} />

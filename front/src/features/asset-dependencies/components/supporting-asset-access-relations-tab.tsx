@@ -1,4 +1,4 @@
-import { Icon, Paper } from '@filigran/design-system';
+import { Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -76,12 +76,12 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
           <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
-            <p className="txt-subtitle font-medium">
+            <Text as="p" variant="title-sm" className="font-medium">
               <Trans>Failed to load the access relations</Trans>
-            </p>
-            <p className="txt-sub-content text-muted-foreground">
+            </Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>An error occurred while reading the access relations. Please try again.</Trans>
-            </p>
+            </Text>
           </div>
         </Paper>
       )}

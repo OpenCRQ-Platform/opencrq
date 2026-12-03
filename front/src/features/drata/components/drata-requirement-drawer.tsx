@@ -1,4 +1,4 @@
-import { Chip, Icon, Skeleton, SkeletonGroup, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Chip, Icon, Skeleton, SkeletonGroup, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -55,7 +55,7 @@ const ControlRow: FunctionComponent<{ control: DrataControlRow }> = ({ control }
   const isArchived = control.archivedAt != null;
   return (
     <div className={cn('flex items-center gap-3 py-2', isArchived && 'opacity-50')}>
-      <span className="font-mono txt-sub-content shrink-0">{control.code}</span>
+      <Text as="span" variant="content-compact" className="font-mono shrink-0">{control.code}</Text>
       <span className="min-w-0 flex-1 truncate">{control.name}</span>
       {isArchived && <Chip label={t`Archived`} />}
       <ControlSignals control={control} />
@@ -88,31 +88,31 @@ const DrawerBody: FunctionComponent<{ requirement: RequirementDrawerTarget }> = 
       {isDetailPending && <CardField title={t`Description`}><SkeletonGroup label={t`Loading`} loading><Skeleton className="h-5 w-2/3" /></SkeletonGroup></CardField>}
       {isDetailError && (
         <CardField title={t`Description`}>
-          <p className="txt-sub-content text-muted-foreground"><Trans>Could not load the description.</Trans></p>
+          <Text variant="content-compact" className="text-muted-foreground"><Trans>Could not load the description.</Trans></Text>
         </CardField>
       )}
       {!isDetailPending && !isDetailError && <DescriptionField title={t`Description`} value={detail?.description ?? null} />}
       <div className="flex flex-col gap-2">
-        <span className="txt-sub-content font-medium text-muted-foreground"><Trans>Drata controls</Trans></span>
+        <Text as="span" variant="content-compact-medium" className="text-muted-foreground"><Trans>Drata controls</Trans></Text>
         {isControlsPending && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-5 w-2/3" /></SkeletonGroup>}
         {isControlsError && (
-          <p className="txt-sub-content text-muted-foreground"><Trans>Could not load the controls.</Trans></p>
+          <Text variant="content-compact" className="text-muted-foreground"><Trans>Could not load the controls.</Trans></Text>
         )}
         {isControlsSuccess && controls.length === 0 && (
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>Drata maps no control to this requirement.</Trans>
-          </p>
+          </Text>
         )}
         {readiness.active > 0 && (
           <>
-            <span className="txt-sub-content text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-muted-foreground">
               {t({
                 message: plural(activeCount, {
                   one: `${readyCount} of # control ready`,
                   other: `${readyCount} of # controls ready`,
                 }),
               })}
-            </span>
+            </Text>
             <ReadinessBar
               variant="mini"
               ready={readiness.readyActive}

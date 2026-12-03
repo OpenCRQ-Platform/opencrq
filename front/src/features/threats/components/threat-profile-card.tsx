@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { ThreatAnalysisDetailData } from './threat-detail-tabs';
@@ -37,7 +37,7 @@ export const ThreatProfileCard: FunctionComponent<ThreatProfileCardProps> = ({ d
   return (
     <SectionCard title={t`Profile`} className="h-full" cardClassName="flex-1">
       <div className="flex flex-col gap-3">
-        <p className="txt-sub-content text-muted-foreground">{t`Declared intent`}</p>
+        <Text variant="content-compact" className="text-muted-foreground">{t`Declared intent`}</Text>
         {nothingDeclared ? <p>{t`No source describing this threat declared a motivation or a goal.`}</p> : (
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <CardField title={t`Primary motivation`}>
@@ -85,7 +85,7 @@ export const ThreatProfileCard: FunctionComponent<ThreatProfileCardProps> = ({ d
         <InfoField title={t`Original Creation Date`} value={optionalDate(analysis.stixCreated)} />
         {origin.kind === 'stix-import' && (
           <CardField title={t`STIX ID`} className="col-span-2">
-            <span className="font-mono txt-sub-content text-muted-foreground break-all">{origin.stixId}</span>
+            <Text as="span" variant="content-compact" className="font-mono text-muted-foreground break-all">{origin.stixId}</Text>
           </CardField>
         )}
       </div>

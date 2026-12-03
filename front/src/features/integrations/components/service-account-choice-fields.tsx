@@ -1,4 +1,4 @@
-import { Input, RadioGroup } from '@filigran/design-system';
+import { Input, RadioGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { Control, FieldValues, Path } from 'react-hook-form';
 import { Controller, useWatch } from 'react-hook-form';
@@ -42,7 +42,7 @@ export const ServiceAccountChoiceFields = <T extends FieldValues & ServiceAccoun
 
   return (
     <div className="flex flex-col gap-4">
-      <span className="txt-category">{t`Service account`}</span>
+      <Text as="span" variant="title-xs">{t`Service account`}</Text>
       {canReuse && (
         <Controller
           control={control}
@@ -73,9 +73,9 @@ export const ServiceAccountChoiceFields = <T extends FieldValues & ServiceAccoun
         />
       )}
       {!canReuse && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {t`A new service account is created with the integration, in the Connectors group.`}
-        </p>
+        </Text>
       )}
       {(mode === 'new' || !canReuse) && (
         <Controller

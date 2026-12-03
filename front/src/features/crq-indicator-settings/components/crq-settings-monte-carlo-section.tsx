@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import type { Control } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { Text } from '@filigran/design-system';
 import type { CrqIndicatorSettingsFormValues } from './crq-indicator-settings-schema';
 import { NumberFormInput, SectionCard } from '../../../components/shared';
 
@@ -12,9 +13,9 @@ interface CrqSettingsMonteCarloSectionProps {
 
 export const CrqSettingsMonteCarloSection: FunctionComponent<CrqSettingsMonteCarloSectionProps> = ({ control }) => (
   <SectionCard title={t`Monte Carlo`}>
-    <p className="txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="text-muted-foreground">
       <Trans>Number of iterations run per simulation. Higher values increase accuracy but slow down computation.</Trans>
-    </p>
+    </Text>
     <Controller
       control={control}
       name="iterations"

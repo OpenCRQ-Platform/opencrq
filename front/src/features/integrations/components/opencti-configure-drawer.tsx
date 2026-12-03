@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Suspense } from 'react';
+import { Text } from '@filigran/design-system';
 import { DrawerForm, DrawerFormActions, DrawerLoading, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { OpenctiConfigureFields, OpenctiEnabledSwitch, useOpenctiConfigure } from './opencti-configure-form';
 
@@ -11,16 +12,16 @@ const ConfigureForm: FunctionComponent = () => {
 
   if (!configure.platformConfigured) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>Add this connector to your deployment configuration to use it.</Trans>
-      </p>
+      </Text>
     );
   }
   if (configure.isStreamsError) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>Unable to load Live Streams from OpenCTI right now. It may be temporarily unavailable, so try again shortly.</Trans>
-      </p>
+      </Text>
     );
   }
 

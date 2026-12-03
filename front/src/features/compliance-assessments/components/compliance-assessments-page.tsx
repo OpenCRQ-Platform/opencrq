@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip, Icon } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -57,9 +57,9 @@ const DrataReadinessCell: FunctionComponent<{ framework: RouterOutputs['drata'][
       <span className="w-36">
         <ReadinessBar variant="mini" ready={readiness.readyInScope} notReady={readiness.notReadyInScope} outOfScope={readiness.outOfScope} />
       </span>
-      <span className="txt-sub-content tabular-nums whitespace-nowrap text-default-secondary">
+      <Text as="span" variant="content-compact" className="tabular-nums whitespace-nowrap text-default-secondary">
         {percent === null ? <Trans>Nothing in scope</Trans> : <Trans>{percent}% ready</Trans>}
-      </span>
+      </Text>
     </span>
   );
 };
@@ -78,7 +78,7 @@ const AssessmentRowActions: FunctionComponent<{ published: boolean, onDelete: ()
           ? (
             <span className="flex flex-col">
               <span>{t`Delete`}</span>
-              <span className="txt-sub-content">{t`Reopen the assessment first`}</span>
+              <Text as="span" variant="content-compact">{t`Reopen the assessment first`}</Text>
             </span>
           )
           : t`Delete`}

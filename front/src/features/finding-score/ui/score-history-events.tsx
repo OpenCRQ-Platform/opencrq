@@ -1,5 +1,5 @@
 import type { ChipSeverity } from '@filigran/design-system';
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -86,7 +86,7 @@ const EventRow: FunctionComponent<{ event: ScoreEvent }> = ({ event }) => {
           {eventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {detail !== null && <span className="txt-sub-content text-muted-foreground">{detail}</span>}
+        {detail !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{detail}</Text>}
       </span>
     </div>
   );
@@ -114,7 +114,7 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
     { id: 'event', cell: ({ row }) => <EventRow event={row.original} /> },
     {
       id: 'at',
-      cell: ({ row }) => <p className="whitespace-nowrap txt-sub-content text-right text-muted-foreground">{formatDateMinute(row.original.at)}</p>,
+      cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-muted-foreground">{formatDateMinute(row.original.at)}</Text>,
     },
   ];
 
@@ -124,9 +124,9 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
       columns={columns}
       title={<Trans>Events</Trans>}
       headerActions={(
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {plural(events.length, { one: '# event', other: '# events' })}
-        </span>
+        </Text>
       )}
     />
   );

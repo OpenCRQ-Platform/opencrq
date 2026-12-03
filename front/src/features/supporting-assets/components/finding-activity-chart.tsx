@@ -1,6 +1,7 @@
 import type { FunctionComponent, ReactElement } from 'react';
 import { t } from '@lingui/core/macro';
 import type { DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
+import { Text } from '@filigran/design-system';
 import type { HeatmapCell } from '../../../components/shared/activity-heatmap-grid';
 import type { FlawKind } from '../../finding-detail/dismissal-vocabulary';
 import { addDays, buildChartDateRange, CELL_SIZE, DAYS_PER_WEEK, toDateKey, WEEKS } from '../../../components/shared/activity-chart-utils';
@@ -68,21 +69,19 @@ export const FindingActivityChart: FunctionComponent<FindingActivityChartProps> 
     cells.push({ date, isFuture, fill: getCellFill(state), opacity: 1, tooltip });
   }
 
-  // Legacy `txt-*` typography: the chart is also rendered by two surfaces on the legacy library, and the
-  // migration moves a surface whole rather than one shared component ahead of its callers.
   const legend = (
     <div className="flex items-center gap-3">
       <div className="flex items-center gap-1.5">
         <svg viewBox={`0 0 ${CELL_SIZE} ${CELL_SIZE}`} style={{ width: CELL_SIZE, height: CELL_SIZE }}>
           <rect x={0} y={0} width={CELL_SIZE} height={CELL_SIZE} rx={2} style={{ fill: APPLICABLE_COLOR }} />
         </svg>
-        <span className="txt-sub-content text-muted-foreground">{t`Applicable`}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Applicable`}</Text>
       </div>
       <div className="flex items-center gap-1.5">
         <svg viewBox={`0 0 ${CELL_SIZE} ${CELL_SIZE}`} style={{ width: CELL_SIZE, height: CELL_SIZE }}>
           <rect x={0} y={0} width={CELL_SIZE} height={CELL_SIZE} rx={2} style={{ fill: DISMISSED_COLOR }} />
         </svg>
-        <span className="txt-sub-content text-muted-foreground">{dismissedStateFilterLabel(kind)}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{dismissedStateFilterLabel(kind)}</Text>
       </div>
     </div>
   );

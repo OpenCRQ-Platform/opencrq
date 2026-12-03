@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -53,7 +53,7 @@ export const AllScopesFrequency: FunctionComponent<AllScopesFrequencyProps> = ({
   const { filters, setFilters } = useUrlListFilters(threatEventFrequencyScopesListSearchSchema);
   const { data: readings, isError } = useQuery(trpc.crqIndicators.getTefCatalogScopeReadings.queryOptions());
   if (isError) {
-    return <p className="txt-sub-content text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></p>;
+    return <Text variant="content-compact" className="text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></Text>;
   }
   if (readings === undefined) {
     return <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-96 w-full" /></SkeletonGroup>;

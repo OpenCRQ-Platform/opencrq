@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -85,20 +85,20 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <div className="flex flex-col gap-0.5">
             <Caption>{t`Occupancy`}</Caption>
-            <Figure className={cn('txt-title', level === 'within' ? undefined : OCCUPANCY_TONE_CLASS[level])}>
+            <Text as={Figure} variant="title-md" className={cn('font-semibold', level === 'within' ? undefined : OCCUPANCY_TONE_CLASS[level])}>
               {formatOccupancy(total)}
-            </Figure>
+            </Text>
           </div>
           {secondaryFigures.map((figure) => (
             <div key={figure.key} className="flex flex-col gap-0.5">
               <Caption>{figure.caption}</Caption>
-              <Figure className="txt-body2 text-muted-foreground pt-2.5">{figure.value}</Figure>
+              <Text as={Figure} variant="content-compact-bold" className="text-muted-foreground pt-2.5">{figure.value}</Text>
             </div>
           ))}
           <div className="flex flex-col gap-0.5">
             <Caption>{t`Open findings`}</Caption>
             <span className="inline-flex items-center gap-2 pt-1.5">
-              <Figure className="txt-body2 text-muted-foreground">{formatNumber(total.openCount)}</Figure>
+              <Text as={Figure} variant="content-compact-bold" className="text-muted-foreground">{formatNumber(total.openCount)}</Text>
               {openChange !== null && openChange !== 0 && (
                 <TrendChangeChip
                   reading={{ change: openChange, direction: openChange > 0 ? 'up' : 'down' }}
@@ -110,11 +110,13 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
           </div>
           <div className="flex flex-col gap-0.5">
             <Caption>{t`Median time open`}</Caption>
-            <Figure className="txt-body2 text-muted-foreground pt-2.5">{formatDays(total.medianDaysOpen)}</Figure>
+            <Text as={Figure} variant="content-compact-bold" className="text-muted-foreground pt-2.5">{formatDays(total.medianDaysOpen)}</Text>
           </div>
         </div>
 
-        <PaceVerdictLabel figures={total} windowDays={pace.windowDays} className="txt-sub-content shrink-0" />
+        <Text as="span" variant="content-compact" className="shrink-0">
+          <PaceVerdictLabel figures={total} windowDays={pace.windowDays} />
+        </Text>
       </div>
 
       <div className="overflow-x-auto">
@@ -131,7 +133,7 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
             const sparkline = occupancySparkline(band.occupancyHistory);
             const label = severityBandLabel(band.band);
             return (
-              <div key={band.band} role="row" className={cn(BAND_ROW_GRID, 'txt-table border-b py-2.5')}>
+              <div key={band.band} role="row" className={cn(BAND_ROW_GRID, 'border-b py-2.5')}>
                 <span role="cell"><BandName band={band.band} /></span>
                 <span role="cell"><OccupancyMeter figures={band} /></span>
                 <span role="cell">
@@ -162,9 +164,9 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
           to="/$tenantId/{-$organizationId}/dashboards/$dashboardId"
           params={(prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, dashboardId: 'remediation-pace' })}
           search={detailsSearch}
-          className="txt-sub-content text-primary font-medium hover:underline"
+          className="text-primary hover:underline"
         >
-          <Trans>View details</Trans>
+          <Text as="span" variant="content-compact-medium"><Trans>View details</Trans></Text>
         </Link>
       </div>
     </div>

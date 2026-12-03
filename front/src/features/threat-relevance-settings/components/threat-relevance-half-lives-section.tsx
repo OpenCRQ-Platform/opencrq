@@ -4,6 +4,7 @@ import { MAX_ACT_HALF_LIFE_DAYS, MIN_ACT_HALF_LIFE_DAYS } from '@app/module/clie
 import type { FunctionComponent } from 'react';
 import type { Control } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { Text } from '@filigran/design-system';
 import type { ThreatRelevanceSettingsFormValues } from './threat-relevance-settings-schema';
 import { NumberFormInput, SectionCard } from '../../../components/shared';
 import { HALF_LIFE_STEP_DAYS } from './threat-relevance-settings-schema';
@@ -14,9 +15,9 @@ interface ThreatRelevanceHalfLivesSectionProps {
 
 export const ThreatRelevanceHalfLivesSection: FunctionComponent<ThreatRelevanceHalfLivesSectionProps> = ({ control }) => (
   <SectionCard title={t`Activity Half-Lives`}>
-    <p className="txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="text-muted-foreground">
       <Trans>A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay.</Trans>
-    </p>
+    </Text>
     <div className="grid grid-cols-2 gap-4">
       {(
         [

@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -114,7 +114,7 @@ export const CweDetailPage: FunctionComponent<CweDetailPageProps> = ({ cweId }) 
       size: 280,
       cell: ({ row }): ReactElement => (
         <span className={cn(row.original.state === 'removed' && 'line-through text-muted-foreground')}>
-          <span className="font-mono txt-sub-content text-muted-foreground">{row.original.externalId}</span>
+          <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.externalId}</Text>
           {' '}{row.original.name}
         </span>
       ),

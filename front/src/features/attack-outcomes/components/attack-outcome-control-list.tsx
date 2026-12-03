@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -36,9 +36,9 @@ export const AttackOutcomeControlList: FunctionComponent<AttackOutcomeControlLis
   if (isError) {
     return (
       <SectionCard title={t`Controls that reduce this outcome`}>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Controls could not be loaded.</Trans>
-        </p>
+        </Text>
       </SectionCard>
     );
   }
@@ -47,9 +47,9 @@ export const AttackOutcomeControlList: FunctionComponent<AttackOutcomeControlLis
     <SectionCard title={t`Controls that reduce this outcome`}>
       {controls.length === 0
         ? (
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>No control has a simulated upgrade against this outcome yet.</Trans>
-          </p>
+          </Text>
         )
         : (
           <div className="flex items-center gap-2">

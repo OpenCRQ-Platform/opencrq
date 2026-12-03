@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -152,7 +152,7 @@ const TechniqueAssets = () => {
   return (
     <div className="flex flex-col gap-6">
       <SectionCard title={t`Impacted assets activity`}>
-        <p className="txt-sub-content text-muted-foreground">{t`Applicable assets over the last year`}</p>
+        <Text variant="content-compact" className="text-muted-foreground">{t`Applicable assets over the last year`}</Text>
         <TechniqueAssetsActivityChart mitreTechniqueId={technique.id} />
       </SectionCard>
       <SectionCard title={t`Affected assets`}>

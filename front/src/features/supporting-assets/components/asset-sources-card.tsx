@@ -1,4 +1,4 @@
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -102,7 +102,7 @@ export const AssetSourcesCard: FunctionComponent<AssetSourcesCardProps> = ({ sou
   const urlBySource = new Map<string, string | null>((connectors ?? []).map((c) => [c.source, c.url]));
 
   if (sources.length === 0) {
-    return <p className="text-muted-foreground txt-sub-content">{t`This asset was created by hand.`}</p>;
+    return <Text variant="content-compact" className="text-muted-foreground">{t`This asset was created by hand.`}</Text>;
   }
 
   return (

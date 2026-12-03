@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { CapabilityFunction } from '@app/module/client';
 import { roundPercentPoints } from '@app/utils/decimals';
 import { plural, t } from '@lingui/core/macro';
@@ -66,20 +66,20 @@ const MarkTooltip: FunctionComponent<{ mark: ProvenPostureMark }> = ({ mark }) =
   const change = changeOf(mark);
   return (
     <>
-      <span className="txt-sub-content text-muted-foreground">{formatDate(mark.at)}</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDate(mark.at)}</Text>
       <div className="flex items-baseline gap-2">
-        <span className="txt-subtitle2 font-bold tabular-nums">{formatBoundedRate(mark.value)}</span>
+        <Text as="span" variant="title-sm" className="tabular-nums">{formatBoundedRate(mark.value)}</Text>
         {change !== null && mark.previous !== null && (
           <>
-            <span className={cn('txt-body2 font-medium tabular-nums', LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.value)])}>
+            <Text as="span" variant="content-compact-medium" className={cn('tabular-nums', LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.value)])}>
               {change}
-            </span>
-            <span className="txt-sub-content text-muted-foreground">{previousLabel(formatBoundedRate(mark.previous))}</span>
+            </Text>
+            <Text as="span" variant="content-compact" className="text-muted-foreground">{previousLabel(formatBoundedRate(mark.previous))}</Text>
           </>
         )}
       </div>
-      <span className="txt-sub-content">{heldLine(mark.payload.held, mark.payload.tested)}</span>
-      <span className="txt-sub-content text-muted-foreground">{coverageLine(mark.payload)}</span>
+      <Text as="span" variant="content-compact">{heldLine(mark.payload.held, mark.payload.tested)}</Text>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{coverageLine(mark.payload)}</Text>
     </>
   );
 };
@@ -128,16 +128,16 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
   if (lines === undefined) {
     body = isError
       ? (
-        <p className={cn('flex items-center justify-center txt-sub-content text-muted-foreground', PLOT_HEIGHT)}>
+        <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
           <Trans>The success rate history could not be loaded.</Trans>
-        </p>
+        </Text>
       )
       : <SkeletonGroup label={t`Loading`} loading><Skeleton className={cn('w-full', PLOT_HEIGHT)} /></SkeletonGroup>;
   } else if (lifeline === null || oldestDate === null || latestDate === null) {
     body = (
-      <p className={cn('flex items-center justify-center txt-sub-content text-muted-foreground', PLOT_HEIGHT)}>
+      <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
         <Trans>No success rate measured over this period.</Trans>
-      </p>
+      </Text>
     );
   } else {
     const ariaLabel = curveLabel(capabilityFunction, {
@@ -166,10 +166,10 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
           guideAt={guide.guideAt === null ? null : guideFraction(guide.guideAt, lifeline.start, lifeline.end)}
           className={PLOT_HEIGHT}
         />
-        <div className="flex justify-between txt-mini text-muted-foreground">
+        <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
           <span>{lifeline.single ? '' : oldestDate}</span>
           <span>{latestDate}</span>
-        </div>
+        </Text>
       </div>
     );
   }
@@ -180,31 +180,31 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="txt-container-title text-muted-foreground">
+          <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">
             {isEmpty ? <Trans>Success rate over time</Trans> : <Trans>Evolution</Trans>}
-          </span>
+          </Text>
           {lifeline !== null && (
             <>
-              <span className="flex items-center gap-1.5 txt-sub-content text-muted-foreground">
+              <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-muted-foreground">
                 <Swatch className={rateTone} />
                 <Trans>Success rate</Trans>
-              </span>
-              <span className="flex items-center gap-1.5 txt-sub-content text-muted-foreground">
+              </Text>
+              <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-muted-foreground">
                 <Swatch className="text-primary" />
                 <Trans>Proof coverage</Trans>
-              </span>
+              </Text>
             </>
           )}
         </div>
         <div className="flex items-center gap-3">
           {lifeline !== null && lifeline.latest !== null && oldestValue !== null && oldestDate !== null && (
-            <span className="txt-sub-content text-muted-foreground tabular-nums">
+            <Text as="span" variant="content-compact" className="text-muted-foreground tabular-nums">
               <span className={cn('font-medium', LIFELINE_TONE_CLASS.good[directionBetween(lifeline.oldest.value, lifeline.latest)])}>
                 {formatSignedPoints(toPoints(lifeline.latest) - toPoints(lifeline.oldest.value))}
               </span>
               {' · '}
               <Trans>{oldestValue} on {oldestDate}</Trans>
-            </span>
+            </Text>
           )}
           <PeriodSelect
             value={windowId}

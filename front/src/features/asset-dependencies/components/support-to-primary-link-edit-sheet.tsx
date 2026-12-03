@@ -6,6 +6,7 @@ import type { FunctionComponent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
+import { Text } from '@filigran/design-system';
 import { useToast, useTRPC } from '../../../lib';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { LinkRolesField } from './link-roles-field';
@@ -54,7 +55,7 @@ const SupportToPrimaryLinkEditForm: FunctionComponent<{ link: EditedSupportToPri
       onSubmit={onSubmit}
       footer={<DrawerFormActions isPending={updateLink.isPending} />}
     >
-      <p className="txt-body2 text-default-secondary">{`${supportingAssetName} → ${primaryAssetName}`}</p>
+      <Text variant="content-compact" className="text-default-secondary">{`${supportingAssetName} → ${primaryAssetName}`}</Text>
       <Controller
         control={form.control}
         name="roles"

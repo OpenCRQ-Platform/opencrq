@@ -1,4 +1,4 @@
-import { Button, ProgressBar } from '@filigran/design-system';
+import { Button, ProgressBar, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { CONNECTOR_INVENTORY } from '@app/module/client';
@@ -49,7 +49,7 @@ const CurrentRunPanel: FunctionComponent<{ activeRun: NonNullable<JobKindDetail[
       {percent !== null && (
         <CardField title={t`Progress`} className="col-span-2">
           <ProgressBar value={percent} size="lg" tone={RUN_PROGRESS_TONE[activeRun.status]} aria-label={t`Progress`} />
-          <span className="txt-sub-content tabular-nums text-default-secondary">{percent} %</span>
+          <Text as="span" variant="content-compact" className="tabular-nums text-default-secondary">{percent} %</Text>
         </CardField>
       )}
     </SectionCard>

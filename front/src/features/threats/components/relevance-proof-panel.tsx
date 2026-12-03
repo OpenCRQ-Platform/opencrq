@@ -1,4 +1,4 @@
-import { Chip, Icon, Paper } from '@filigran/design-system';
+import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { OUTCOME_WEIGHT_THRESHOLD, resolveSeverityBand } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -142,9 +142,9 @@ const FieldLabel: FunctionComponent<{ children: ReactNode }> = ({ children }) =>
 );
 
 const DefectSentence: FunctionComponent = () => (
-  <p className="txt-table">
+  <Text variant="content-base">
     <Trans>This dimension matched, but no claim behind it could be read. That is a defect, not an absence of evidence.</Trans>
-  </p>
+  </Text>
 );
 
 interface ProofSectionProps {
@@ -161,7 +161,7 @@ const ProofSection: FunctionComponent<ProofSectionProps> = ({ summary, isOpen, o
       onToggle={(event) => onToggle(event.currentTarget.open)}
       className="flex flex-col gap-4"
     >
-      <summary className="txt-sub-content cursor-pointer">{summary}</summary>
+      <Text as="summary" variant="content-compact" className="cursor-pointer">{summary}</Text>
       <div className="pt-4">{children}</div>
     </details>
   </Paper>
@@ -183,22 +183,22 @@ const OutcomeAssessmentBlock: FunctionComponent<OutcomeAssessmentBlockProps> = (
   const judgedOnLabel = judgedOn === null ? null : formatDate(judgedOn);
   return (
     <div className="flex flex-col gap-4">
-      <p className="txt-table">
+      <Text variant="content-base">
         {judgedOnLabel === null ? <Trans>Assessed by OpenCRQ's internal model</Trans> : <Trans>Judged by OpenCRQ on {judgedOnLabel}</Trans>}
-      </p>
+      </Text>
       <div className="flex flex-col gap-2">
         <FieldLabel><Trans>Probability</Trans></FieldLabel>
-        <span className="txt-default font-medium text-foreground">
+        <Text as="span" variant="content-base-medium" className="text-foreground">
           {probability === null || !evidenceSufficient ? EMPTY_VALUE : formatOutcomeProbability(probability)}
-        </span>
+        </Text>
       </div>
       {!evidenceSufficient && (
-        <p className="txt-sub-content text-muted-foreground"><Trans>Not enough data on this threat to weigh it.</Trans></p>
+        <Text variant="content-compact" className="text-muted-foreground"><Trans>Not enough data on this threat to weigh it.</Trans></Text>
       )}
       {evidenceSufficient && !weighsOnOutcome({ probability, evidenceSufficient }) && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>At {thresholdLabel} or below, a threat does not weigh on the outcome.</Trans>
-        </p>
+        </Text>
       )}
     </div>
   );
@@ -223,17 +223,17 @@ const RelevanceProofBody: FunctionComponent<{
 
   if (isPending) {
     return (
-      <p role="status" aria-live="polite" className="txt-body2 p-6 text-muted-foreground">
+      <Text variant="content-compact" role="status" aria-live="polite" className="p-6 text-muted-foreground">
         <Trans>Reading the claims behind this threat's relevance…</Trans>
-      </p>
+      </Text>
     );
   }
 
   if (isError || !proof) {
     return (
-      <p role="alert" className="txt-table p-6">
+      <Text variant="content-base" role="alert" className="p-6">
         <Trans>The claims behind this threat's relevance could not be read. Close the panel and open it again.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -306,21 +306,20 @@ const RelevanceProofBody: FunctionComponent<{
               from="/$tenantId/{-$organizationId}"
               to="threat-center/threats/$threatId"
               params={{ threatId: target.analysisId }}
-              className="txt-body2 text-primary hover:underline"
+              className="text-primary hover:underline"
             >
-              <Trans>Open the threat page</Trans>
+              <Text as="span" variant="content-compact"><Trans>Open the threat page</Trans></Text>
             </Link>
             <OpenCtiLink
               href={openctiHref}
               label={openctiLabel}
-              className="flex items-center gap-1.5 txt-body2 text-primary hover:underline"
             />
           </p>
         </div>
       </Paper>
 
       <section className="flex flex-col gap-2">
-        <h3 className="txt-default flex items-center gap-1 font-medium text-foreground">
+        <Text as="h3" variant="content-base-medium" className="flex items-center gap-1 text-foreground">
           <Trans>Score</Trans>
           <ThreatScoreInfoButton
             combinedRelevance={combinedRelevance}
@@ -336,7 +335,7 @@ const RelevanceProofBody: FunctionComponent<{
             lastObservedVia={proof.lastObservedVia}
             gateLabel={gateLabel}
           />
-        </h3>
+        </Text>
         <Paper elevation={1} className="flex items-center gap-6 p-6">
           <ScoreGauge score={score} band={band} label={t`Threat score: ${score} out of 100, ${bandWord} band`} />
           <div className="grid min-w-0 flex-1 grid-cols-2 content-center gap-6 self-stretch border-l border-[color:var(--fds-border-elevation-subtle)] pl-6">
@@ -345,12 +344,12 @@ const RelevanceProofBody: FunctionComponent<{
               <div className="flex flex-wrap items-center gap-2">
                 <RelevanceSeverityChip relevance={combinedRelevance} />
                 {matchedDimensionNames.length > 0 && (
-                  <span className="txt-sub-content text-muted-foreground first-letter:uppercase">{joinDimensions(matchedDimensionNames)}</span>
+                  <Text as="span" variant="content-compact" className="text-muted-foreground first-letter:uppercase">{joinDimensions(matchedDimensionNames)}</Text>
                 )}
                 {missingDimensionNames.length > 0 && (
-                  <span className="basis-full txt-sub-content text-muted-foreground">
+                  <Text as="span" variant="content-compact" className="basis-full text-muted-foreground">
                     <MissingDimensionsNote dimensions={missingDimensionNames} />
-                  </span>
+                  </Text>
                 )}
               </div>
             </div>
@@ -359,9 +358,9 @@ const RelevanceProofBody: FunctionComponent<{
               <div className="flex flex-wrap items-center gap-2">
                 <ActivityGradeBadge lastObservedAt={proof.lastObservedAt} />
                 {proof.lastObservedVia !== null && (
-                  <span className="txt-sub-content text-muted-foreground">
+                  <Text as="span" variant="content-compact" className="text-muted-foreground">
                     <LastObservedVia via={proof.lastObservedVia} />
-                  </span>
+                  </Text>
                 )}
               </div>
             </div>
@@ -370,7 +369,7 @@ const RelevanceProofBody: FunctionComponent<{
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="txt-default font-medium text-foreground"><Trans>Overview</Trans></h3>
+        <Text as="h3" variant="content-base-medium" className="text-foreground"><Trans>Overview</Trans></Text>
         <Paper elevation={1} className="p-6">
           <div className="grid grid-cols-2 gap-6">
             <div className="col-span-2 flex flex-col gap-2">
@@ -390,15 +389,15 @@ const RelevanceProofBody: FunctionComponent<{
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="txt-default flex flex-wrap items-center gap-2 font-medium text-foreground">
+        <Text as="h3" variant="content-base-medium" className="flex flex-wrap items-center gap-2 text-foreground">
           <span><Trans>Why the relevance is</Trans></span>
           <RelevanceSeverityChip relevance={combinedRelevance} />
-        </h3>
+        </Text>
         <Paper elevation={1} className="p-6">
           {/* The sentence opens on a translated dimension name, which no locale capitalises. */}
-          <p className="txt-table pb-4 first-letter:uppercase">
+          <Text variant="content-base" className="pb-4 first-letter:uppercase">
             <CarrySentence dimensions={matchedDimensionNames} />
-          </p>
+          </Text>
           <div className="flex flex-col gap-4">
             <ProofSection
               isOpen={openSections.country}

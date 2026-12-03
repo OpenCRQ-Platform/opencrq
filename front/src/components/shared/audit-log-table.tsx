@@ -1,4 +1,4 @@
-import { Paper } from '@filigran/design-system';
+import { Paper, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../legacy-ui';
 import type { ReactNode } from 'react';
 import { DataTable } from '../legacy-ui';
@@ -26,7 +26,7 @@ export const AuditLogTable = <T extends { id: string }>({
 }: AuditLogTableProps<T>): ReactNode => (
   <div className="space-y-2">
     <div className="flex items-center justify-between">
-      <p className="txt-sub-content">{title}</p>
+      <Text variant="content-compact">{title}</Text>
       {headerActions}
     </div>
     <Paper className="p-[16px_24px]">

@@ -1,4 +1,4 @@
-import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Switch } from '@filigran/design-system';
+import { Alert, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, Switch, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -48,9 +48,9 @@ export const DisableDefaultThreatsDialog: FunctionComponent<DisableDialogProps> 
             description={<Trans>Every risk scenario will be refused for lack of an admitted threat until you connect OpenCTI or upload a STIX bundle.</Trans>}
           />
         ) : (
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back.</Trans>
-          </p>
+          </Text>
         )}
         <DialogFooter>
           <DialogClose asChild>
@@ -83,12 +83,12 @@ const EnabledSwitch: FunctionComponent = () => {
         label={overview.enabled ? <Trans>Enabled</Trans> : <Trans>Disabled</Trans>}
       />
       {overview.enabled && ownThreats > 0 && (
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {plural(ownThreats, {
             one: 'Disabling removes its # threat from this tenant.',
             other: 'Disabling removes its # threats from this tenant.',
           })}
-        </span>
+        </Text>
       )}
       <DisableDefaultThreatsDialog
         open={confirming}

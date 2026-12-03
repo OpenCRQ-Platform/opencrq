@@ -1,6 +1,7 @@
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { plural, t } from '@lingui/core/macro';
+import { Text } from '@filigran/design-system';
 
 interface UnassessedCountProps {
   count: number,
@@ -52,11 +53,11 @@ export const UnassessedCount: FunctionComponent<UnassessedCountProps> = ({ count
 
   return (
     <>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <strong className="text-foreground">{count}</strong>
         {' '}
         {t({ message: plural(count, { one: 'control not assessed', other: 'controls not assessed' }) })}
-      </p>
+      </Text>
       <p role="status" aria-live="polite" className="sr-only">{message}</p>
     </>
   );

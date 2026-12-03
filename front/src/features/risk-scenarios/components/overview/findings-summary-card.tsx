@@ -1,4 +1,4 @@
-import { Chip, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -43,13 +43,13 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
           ))}
         </SkeletonGroup>
       ) : isError ? (
-        <p className="txt-sub-content text-destructive">
+        <Text variant="content-compact" className="text-destructive">
           <Trans>Findings could not be loaded, so this is not a clean scenario.</Trans>
-        </p>
+        </Text>
       ) : total === 0 ? (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
-        </p>
+        </Text>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -65,15 +65,15 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
             </div>
             <Link
               {...findingsTabLink}
-              className="txt-sub-content text-primary hover:underline"
+              className="text-primary hover:underline"
             >
-              <Trans>View findings</Trans>
+              <Text as="span" variant="content-compact"><Trans>View findings</Trans></Text>
             </Link>
           </div>
           {topFindings.length === 0 ? (
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>Every finding in this scenario's blast radius is set aside or no longer reported.</Trans>
-            </p>
+            </Text>
           ) : (
             <ul className="divide-y">
               {topFindings.map((finding) => {
@@ -94,10 +94,10 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
                       <AssetName name={finding.supportingAssetName} derivedName={finding.supportingAssetDerivedName} className="text-muted-foreground truncate" />
                       <span className="flex items-center gap-2 ml-auto shrink-0">
                         {firstThreat && (
-                          <span className="txt-sub-content text-muted-foreground">
+                          <Text as="span" variant="content-compact" className="text-muted-foreground">
                             {firstThreat.name}
                             {finding.exploitedBy.length > 1 && ` +${finding.exploitedBy.length - 1}`}
-                          </span>
+                          </Text>
                         )}
                         {finding.kev && (
                           <Chip severity="critical" label={t`KEV`} />

@@ -1,4 +1,4 @@
-import { Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Icon, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -53,9 +53,9 @@ const LoadingCard: FunctionComponent = () => (
 
 const FailedCard: FunctionComponent = () => (
   <SectionCard title={t`OpenCRQ Posture`}>
-    <p className="flex h-24 items-center justify-center txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="flex h-24 items-center justify-center text-muted-foreground">
       <Trans>The posture history could not be loaded.</Trans>
-    </p>
+    </Text>
   </SectionCard>
 );
 
@@ -77,19 +77,19 @@ const MarkTooltip: FunctionComponent<MarkTooltipProps> = ({ mark }) => {
   const cause = postureCauseSentence(mark.cause);
   return (
     <>
-      <span className="txt-sub-content text-muted-foreground">{formatDateMinute(mark.at)}</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDateMinute(mark.at)}</Text>
       <div className="flex items-baseline gap-2">
-        <span className="txt-subtitle2 font-bold" style={{ color: scoreColor }}>{mark.score}</span>
+        <Text as="span" variant="title-sm" style={{ color: scoreColor }}>{mark.score}</Text>
         {mark.previous !== null && (
           <>
-            <span className={cn('txt-body2 font-medium', LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.score)])}>
+            <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.score)])}>
               {changePointsLabel(mark.score - mark.previous)}
-            </span>
-            <span className="txt-sub-content text-muted-foreground">{previousScoreLabel(mark.previous)}</span>
+            </Text>
+            <Text as="span" variant="content-compact" className="text-muted-foreground">{previousScoreLabel(mark.previous)}</Text>
           </>
         )}
       </div>
-      {cause !== null && <span className="txt-sub-content">{cause}</span>}
+      {cause !== null && <Text as="span" variant="content-compact">{cause}</Text>}
     </>
   );
 };
@@ -122,22 +122,24 @@ export const AssetPostureLifelineCard: FunctionComponent<AssetPostureLifelineCar
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <div className="flex items-baseline gap-3">
-            <span
-              className="txt-title font-bold"
+            <Text
+              as="span"
+              variant="title-md"
+              className="font-bold"
               style={band === null ? undefined : { color: severityBandFigureColor(postureSeverityBand(band)) }}
             >
               {latest ?? EMPTY_VALUE}
-            </span>
+            </Text>
             {lifeline !== null && lifeline.change !== null && oldestScore !== null && latest !== null && (
-              <span className={cn('txt-body2 font-medium', LIFELINE_TONE_CLASS.good[directionBetween(oldestScore, latest)])}>
+              <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.good[directionBetween(oldestScore, latest)])}>
                 {changePointsLabel(lifeline.change)}
-              </span>
+              </Text>
             )}
           </div>
           {bandLabel !== null && oldestScore !== null && oldestDate !== null && (
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>out of 100 · {bandLabel} · {oldestScore} on {oldestDate}</Trans>
-            </p>
+            </Text>
           )}
         </div>
         <PeriodSelect
@@ -151,9 +153,9 @@ export const AssetPostureLifelineCard: FunctionComponent<AssetPostureLifelineCar
 
       {lifeline === null || oldestScore === null || oldestDate === null || latestDate === null
         ? (
-          <p className="flex h-24 items-center justify-center txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="flex h-24 items-center justify-center text-muted-foreground">
             {t`No OpenCRQ Posture recorded over this period.`}
-          </p>
+          </Text>
         )
         : (
           <div className="flex flex-col gap-1">
@@ -170,18 +172,18 @@ export const AssetPostureLifelineCard: FunctionComponent<AssetPostureLifelineCar
               rise="good"
               className="h-24"
             />
-            <div className="flex justify-between txt-mini text-muted-foreground">
+            <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
               <span>{lifeline.single ? '' : oldestDate}</span>
               <span>{endLabel}</span>
-            </div>
+            </Text>
           </div>
         )}
       <Link
         to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/events"
         params={{ tenantId, supportingAssetId }}
-        className="flex items-center gap-1 self-end txt-sub-content text-primary hover:underline"
+        className="flex items-center gap-1 self-end text-primary hover:underline"
       >
-        <Trans>View events</Trans>
+        <Text as="span" variant="content-compact"><Trans>View events</Trans></Text>
         <Icon name="chevron-right" size={16} />
       </Link>
     </SectionCard>

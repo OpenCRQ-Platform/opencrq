@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { isNotFound, useCanGoBack, useMatches, useRouter } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
@@ -45,8 +45,8 @@ export const RouteErrorComponent = ({ error }: ErrorComponentProps) => {
           <GapIcon name="server-off" size={24} className="text-red/80" />
         </div>
       </div>
-      <h1 className="mb-s">{title}</h1>
-      <p className="txt-sub-content text-muted-foreground">{description}</p>
+      <Text as="h1" variant="title-md" className="mb-s">{title}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">{description}</Text>
       <div className="mt-l flex justify-center gap-s">
         {canGoBack ? (
           <Button priority="secondary" onClick={() => router.history.back()}><Trans>Go Back</Trans></Button>

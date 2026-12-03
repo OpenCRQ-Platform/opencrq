@@ -1,4 +1,4 @@
-import { Chip, Icon, Paper } from '@filigran/design-system';
+import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -47,7 +47,7 @@ const SectionRow: FunctionComponent<{
       </button>
       <Chip label={entry.node.code} />
     </Indent>
-    <span className={cn('font-medium', depth === 0 ? 'txt-default' : 'txt-sub-content')}>{entry.node.title}</span>
+    <Text as="span" variant={depth === 0 ? 'content-base-medium' : 'content-compact-medium'}>{entry.node.title}</Text>
     <span className="col-span-2"><AssessmentProgress maturity={entry.maturity} /></span>
     <span />
     <span className="flex justify-end"><MeanMaturityChip meanLevel={entry.maturity.meanLevel} /></span>
@@ -58,10 +58,10 @@ const ControlCount: FunctionComponent<{ count: number }> = ({ count }) => (
   count === 0
     ? <EmptyValue />
     : (
-      <span className="txt-sub-content inline-flex items-center gap-1 tabular-nums text-primary" title={t({ message: plural(count, { one: 'Feeds # control', other: 'Feeds # controls' }) })}>
+      <Text as="span" variant="content-compact" className="inline-flex items-center gap-1 tabular-nums text-primary" title={t({ message: plural(count, { one: 'Feeds # control', other: 'Feeds # controls' }) })}>
         <Icon name="shield" size={16} />
         {count}
-      </span>
+      </Text>
     )
 );
 
@@ -76,13 +76,13 @@ const RequirementRow: FunctionComponent<{
   return (
     <div className={cn(ROW_GRID_CLASS_NAME, 'min-h-11 py-2 border-b border-[var(--fds-border-elevation-subtle-soft)] hover:bg-elevation-hover')}>
       <Indent depth={depth}>
-        <span className="txt-sub-content font-content-code text-default-secondary">{entry.node.code}</span>
+        <Text as="span" variant="content-compact" className="font-content-code text-default-secondary">{entry.node.code}</Text>
       </Indent>
-      <button type="button" onClick={onOpen} className="txt-sub-content text-left text-primary hover:underline">
+      <Text as="button" variant="content-compact" type="button" onClick={onOpen} className="text-left text-primary hover:underline">
         {entry.node.title}
-      </button>
-      <span className="txt-sub-content truncate">{owner ?? <EmptyValue />}</span>
-      <span className="txt-sub-content whitespace-nowrap">{answer?.dueDate ? formatDate(answer.dueDate) : <EmptyValue />}</span>
+      </Text>
+      <Text as="span" variant="content-compact" className="truncate">{owner ?? <EmptyValue />}</Text>
+      <Text as="span" variant="content-compact" className="whitespace-nowrap">{answer?.dueDate ? formatDate(answer.dueDate) : <EmptyValue />}</Text>
       <ControlCount count={controlCount} />
       <span className="flex justify-end">
         <AnswerChip level={answer?.level ?? null} notApplicable={answer?.notApplicable ?? false} />
@@ -115,16 +115,16 @@ export const ComplianceAssessmentTree: FunctionComponent<TreeProps> = ({ tree, a
 
   return (
     <Paper className="p-0 overflow-hidden">
-      <div className={cn(ROW_GRID_CLASS_NAME, 'py-3 border-b border-[var(--fds-border-elevation-subtle-soft)] txt-container-title text-default-secondary')}>
+      <Text as="div" variant="content-compact" className={cn(ROW_GRID_CLASS_NAME, 'py-3 border-b border-[var(--fds-border-elevation-subtle-soft)] uppercase text-default-secondary')}>
         <span><Trans>Code</Trans></span>
         <span><Trans>Title</Trans></span>
         <span><Trans>Owner</Trans></span>
         <span><Trans>Due date</Trans></span>
         <span><Trans>Controls</Trans></span>
         <span className="text-right"><Trans>Maturity</Trans></span>
-      </div>
+      </Text>
       {tree.length === 0
-        ? <p className="txt-sub-content px-5 py-6 text-default-secondary"><Trans>No requirement matches these filters.</Trans></p>
+        ? <Text variant="content-compact" className="px-5 py-6 text-default-secondary"><Trans>No requirement matches these filters.</Trans></Text>
         : renderEntries(tree, 0)}
     </Paper>
   );

@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -159,9 +159,9 @@ export const DependencyRulesDataTable: FunctionComponent = () => {
 
   return (
     <DetailPageLayout title={t`Dependency Rules`}>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins.</Trans>
-      </p>
+      </Text>
       <TooltipHintProvider>
         <DataPageLayout
           data={rules ?? []}

@@ -1,83 +1,96 @@
 ---
-applyTo: "front/src/**/*.tsx"
-description: 'Legacy typography (txt-* classes of the vendored @filigran/ui theme) for existing surfaces; FDS surfaces use the Text component instead. Never Tailwind text-* size classes.'
+applyTo: "front/src/**/*.{tsx,css}"
+description: 'Typography with the Filigran Design System Text component: variants, tags, weights, the global body style. Never Tailwind text-* size classes, never a hand-written font class.'
 ---
 
 <!-- Generated from .agents/instructions/typography.md by scripts/render-agent-files.mjs. Edit the source, not this file. -->
 
-# Typography (legacy surfaces): `txt-*` Utility Classes
+# Typography: the FDS `Text` component
 
-**Scope**: surfaces still styled by the legacy library vendored from `@filigran/ui` (`front/src/components/legacy-ui/`), which is most of the existing app. Surfaces built on `@filigran/design-system` (FDS) use the FDS `Text` component instead; read its variant list from the design system, per [Design System routing](.github/instructions/design-system.instructions.md). The rules below stay mandatory wherever the legacy library powers the surface.
+All text of `front` is set with the `Text` component of `@filigran/design-system`. Read the variant list
+and the contract from the design system, never from memory: `node_modules/@filigran/design-system/skills/consumer/usage-contracts/Text.md`
+and `dist/components/text/Text.mjs`, per [Design System routing](.github/instructions/design-system.instructions.md).
 
-The legacy surfaces use custom typography utility classes provided by the legacy theme. **Never use Tailwind's native `text-sm`, `text-base`, `text-lg`, `text-xl`, etc. to control font size or font family.** Always use the `txt-*` classes below.
+The tag and the style are two choices: `as` picks the element, `variant` the Named Style. `variant` is
+required. Omit `as` when the variant's default tag is the right element (`content-*` is a `p`,
+`content-caption` a `span`, `title-md` an `h4`...), pass it otherwise.
 
-The `txt-*` classes are defined in `front/src/components/legacy-ui/theme.css`, which `styles.css` imports. Do not re-declare them elsewhere.
-
-## Class Reference
-
-| Class | Size | Weight | Font | Notes |
-|---|---|---|---|---|
-| `txt-jumbo` | 2.5rem | — | Geologica | Hero/landing headings only |
-| `txt-title` | 1.375rem | 400 | Geologica | Page-level title — applied to `h1` by default |
-| `txt-subtitle` | 1rem | 500 | Geologica | Section title — applied to `h2` by default |
-| `txt-subtitle2` | 1.125rem | 400 | Geologica | Alternative subtitle variant |
-| `txt-category` | 0.875rem | 600 | Geologica | Category labels, section headers |
-| `txt-tab` | 0.875rem uppercase | — | Geologica | Tab labels |
-| `txt-h3` | 0.8125rem | 400 | Geologica | Heading level 3 variant |
-| `txt-h4` | 0.75rem | 500 | IBM Plex Sans | Heading level 4 variant |
-| `txt-h5` | 1rem | 700 | Geologica | Heading level 5 variant |
-| `txt-container-title` | 0.75rem uppercase | — | IBM Plex Sans | Table headers, panel/card column titles |
-| `txt-default` | 0.9rem | — | IBM Plex Sans | Body text — applied to `<p>` by default |
-| `txt-body2` | 0.8rem | — | IBM Plex Sans | Compact body text variant |
-| `txt-sub-content` | 0.75rem | — | IBM Plex Sans | Secondary/supporting text inside content areas |
-| `txt-table` | 0.8125rem | — | IBM Plex Sans | Table cell text (already applied by `Table` component) |
-| `txt-mini` | 0.5625rem | — | IBM Plex Sans | Badges, micro labels |
-
-> `h1` → `txt-title`, `h2` → `txt-subtitle`, `p` → `txt-default` are set globally in `styles.css`. No class needed on those elements unless overriding.
+```tsx
+<Text variant="content-base">A paragraph.</Text>
+<Text as="span" variant="content-compact" className="text-muted-foreground">Supporting text</Text>
+<Text as="h1" variant="title-md">Page title</Text>
+<Text as="div" variant="content-compact" className="uppercase">Column heading</Text>
+```
 
 ## Rules
 
-1. **Use semantic HTML tags** matched to the visual role:
-   - Page/section title → `<h1>` / `<h2>` (styled automatically)
-   - Body copy, descriptions → `<p>` (styled automatically)
-   - Supporting info, sub-labels → `<p className="txt-sub-content">` or `<span className="txt-sub-content">`
-   - Category name, bold group header → `<span className="txt-category">`
-   - Tab label → `<span className="txt-tab">`
-   - Table/panel column header → element with `txt-container-title`
+1. **Never Tailwind size or family classes** (`text-sm`, `text-xl`, `font-sans`...) and **never a hand-written
+   FDS typography class** (`text-content-compact`, `font-title-md`, `leading-content-base`...): pick a variant.
+   Colour (`text-muted-foreground`, `text-default-secondary`), layout, `truncate`, `uppercase`, `tabular-nums`
+   and `leading-none` go in `className`.
+2. **Weights**: the variant carries it. `content-base`, `content-compact` have `-medium` (500) and `-bold`
+   (600) forms; use them rather than `font-medium` / `font-semibold`. `title-*` variants keep a `font-*`
+   class when the design needs another weight than the variant's. `content-caption` has no weight form:
+   `font-medium` stays.
+3. **No `Text` inside a `Text`**: each renders one element, and a `Text` takes the weight of the one around
+   it (`font-[number:inherit]`), which a `font-normal` would have to cancel. A wrapper that sets the text of
+   its children takes the variant itself and its children stay plain; a wrapper holding several `Text` is a
+   plain element. A small component that is meant to sit in a `Text` (a pill, a mark) is a plain element
+   that takes the size around it; a component with its own size has a `Text` root and is never put in one.
+   An emphasis inside a `Text` is a plain `<span className="font-medium">` or `<strong>`.
+   A `no-restricted-syntax` selector rejects a `Text` written inside another in the same file; a component
+   rendering one for you is on the reviewer.
+4. **A component that carries text**: `Text as={Component}` when it forwards `className` and takes children
+   (a local row, a vendored `TableCell`); the component's own `font-*` is dropped by `Text` (it sets
+   `font-weight: inherit`), so the weight goes on the `Text` (`content-*-bold`, or a `font-*` class). A router `Link` cannot (its generics are lost): wrap its label in
+   `<Text as="span" ...>`. A component without children (`<AssetName />`) is wrapped in a `Text` span.
+5. **Whatever has no `Text` inherits the body**: `styles.css` gives `body` the `content-base` tokens (font,
+   size, weight, line height, letter spacing), so a bare `p`, `span`, `td` is 14 px IBM Plex Sans. No tag is
+   styled globally: a heading is a `Text`, with a `title-*` variant for a title; a small, muted section label
+   may stay a heading element on a `content-*` variant, since `Text` decouples the tag from the style.
+6. **Where a `Text` cannot go** (an HTML string given to a chart tooltip, the class map of a third-party
+   widget such as the date picker), use the Named Style class the design system ships for it
+   (`content-compact`, `content-compact-medium`), nowhere else.
+7. **SVG text** is `<Text as="text" ...>`; its size can still be set with a `style` when the drawing scales
+   with its `viewBox`.
 
-2. **Do not add `txt-default` to `<p>` elements** — it is already the default.
+## Variants in use
 
-3. **Never use Tailwind text-size classes** (`text-sm`, `text-xs`, `text-base`, `text-lg`, `text-2xl`, …) for typography. These classes conflict with the design system and must be replaced by the appropriate `txt-*` class.
+| Role | Variant | Notes |
+|---|---|---|
+| Secondary, supporting text, labels, table-like rows | `content-compact` (12 px) | `-medium` / `-bold` for a stressed label |
+| Body text, cell text | `content-base` (14 px) | `-medium` / `-bold` |
+| Badge text, micro labels | `content-caption` (10 px) | a `span` |
+| Column or panel heading in capitals | `content-compact` + `uppercase` | the plain table's `TableHead` is `content-compact-bold` |
+| Page title, figures of a hero | `title-md` (20 px) | `h1` is the page title |
+| Section title | `title-sm` (16 px, 700) | `h2` |
+| Category label, group header | `title-xs` (14 px, 600) | |
+| Landing figure | `title-jumbo` (42 px) | |
 
-4. **`font-bold`, `font-medium`, etc. may be combined** with `txt-*` classes when a weight variant is needed, but the size/family must always come from a `txt-*` class.
+## Porting code written for the former `txt-*` scale
 
-5. **`text-muted-foreground`, `text-primary`, etc.** (color utilities) are fine to combine with `txt-*` classes.
+A branch that still carries a utility class of the removed theme maps it as follows; the test in
+`front/src/styles/typography.test.ts` fails on any `txt-` left under `front/src`.
 
-## Code Review Checklist
+| Former class | `Text variant` | Delta |
+|---|---|---|
+| `txt-sub-content` | `content-compact` | none |
+| `txt-body2` | `content-compact` | -0.8 px |
+| `txt-mini` | `content-caption` | +1 px |
+| `txt-container-title` | `content-compact` + `uppercase` | none |
+| `txt-title` | `title-md` | -2 px, weight 500 |
+| `txt-default`, `txt-table` | `content-base` | -0.4 px, +1 px |
+| `txt-category`, `txt-h3` | `title-xs` | none, +1 px and bolder |
+| `txt-subtitle`, `txt-subtitle2`, `txt-h5` | `title-sm` | bolder, Geologica, -2 px |
+| `txt-h4` | `content-compact-medium` | none |
+| `txt-jumbo` | `title-jumbo` | +2 px |
 
-When reviewing frontend code, flag the following as bugs:
+## Code review checklist
 
-- [ ] Any use of `text-sm`, `text-xs`, `text-base`, `text-lg`, `text-xl`, `text-2xl`, `text-3xl` on a non-component element
-- [ ] Any use of `font-size` inline styles that should be a `txt-*` class
-- [ ] A `<div>` or `<span>` used as a text container when a `<p>` would be semantically correct
-- [ ] `txt-default` applied explicitly to a `<p>` (redundant)
-- [ ] Missing `txt-sub-content` on secondary/supporting text that currently has `text-xs` or `text-sm`
-- [ ] `txt-container-title` missing on panel column headers or table `<th>` content
-
-## Examples
-
-```tsx
-// ✅ Correct
-<h1>Page Title</h1>                                    // txt-title applied automatically
-<h2>Section</h2>                                       // txt-subtitle applied automatically
-<p>Some description text.</p>                          // txt-default applied automatically
-<p className="txt-sub-content">Supporting detail.</p>  // smaller secondary text
-<span className="txt-category">Risk</span>             // bold category label
-<span className="txt-tab">Overview</span>              // tab label
-<span className="txt-container-title">Name</span>      // table/panel column header
-
-// ❌ Wrong — replace with txt-* classes
-<p className="text-sm">Some description text.</p>
-<span className="text-xs text-gray-500">Supporting detail.</span>
-<div className="text-base font-bold">Risk</div>
-```
+- [ ] A `text-sm` / `text-xs` / `text-base` / `text-lg` / `text-2xl` on any element
+- [ ] A hand-written `font-content-*`, `text-content-*`, `font-title-*`, `leading-content-*` class
+- [ ] A `Text` without a variant that suits its role, or a heading that is not a `Text`
+- [ ] A component whose root is a `Text`, used inside a `Text`
+- [ ] A `Text` nested in a `Text`
+- [ ] A `font-*` weight class on a `content-*` variant that has a weight form
+- [ ] A `<div>` or `<span>` used as a text container where a `Text` should be

@@ -237,14 +237,14 @@ export const EstateAssetsPicker: FunctionComponent<EstateAssetsPickerProps> = ({
           serverSorted
           onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
           leftHeaderContent={estateTotal === undefined ? null : (
-            <span className="txt-sub-content text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-muted-foreground">
               {sortBy === 'mapped' && sortDesc
                 ? plural(estateTotal, {
                   one: '# asset in the tenant · sorted with the selected first',
                   other: '# assets in the tenant · sorted with the selected first',
                 })
                 : plural(estateTotal, { one: '# asset in the tenant', other: '# assets in the tenant' })}
-            </span>
+            </Text>
           )}
         />
       </div>

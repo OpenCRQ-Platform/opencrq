@@ -1,4 +1,4 @@
-import { Chip, Icon, RadioGroup } from '@filigran/design-system';
+import { Chip, Icon, RadioGroup, Text } from '@filigran/design-system';
 import { OPENCTI_THREAT_VISIBILITIES } from '@app/module/client';
 import type { OpenctiThreatVisibility } from '@app/module/client';
 import { t } from '@lingui/core/macro';
@@ -67,7 +67,7 @@ export const ThreatVisibilityFields = <T extends FieldValues & { threatVisibilit
   const name = 'threatVisibility' as Path<T>;
   return (
     <div className="flex flex-col gap-4">
-      <span className="txt-category">{t`Threat visibility`}</span>
+      <Text as="span" variant="title-xs">{t`Threat visibility`}</Text>
       <Controller
         control={control}
         name={name}

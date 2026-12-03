@@ -1,4 +1,4 @@
-import { Icon, IconButton } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ReactElement, ReactNode } from 'react';
@@ -60,9 +60,9 @@ export const ClaimList = <T extends ProofClaim>({
 
   if (total === 0) {
     return (
-      <p className="txt-body2 text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>No claim was read here.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -98,9 +98,9 @@ export const ClaimList = <T extends ProofClaim>({
             icon={<Icon name="chevron-right" size={16} />}
             onClick={() => !isLastPage && goToPage(page.pageIndex + 1)}
           />
-          <span className="txt-body2 text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             <Trans>Claims {from} to {to} of {total}</Trans>
-          </span>
+          </Text>
           <Select value={String(pageSize)} onValueChange={(value) => changePageSize(Number(value))}>
             <SelectTrigger aria-label={t`Claims per page`}>
               <SelectValue />

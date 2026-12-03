@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -42,9 +42,9 @@ export const SlickExposedAssetsWidget: FunctionComponent<SlickExposedAssetsWidge
       meta: (
         <span className="flex shrink-0 items-center gap-1">
           <Chip label={getAssetCriticalityLabel(asset.criticality)} />
-          <span className="txt-mini text-muted-foreground">
+          <Text variant="content-caption" className="text-muted-foreground">
             <Trans>critical / high</Trans>
-          </span>
+          </Text>
         </span>
       ),
       onClick: () => {

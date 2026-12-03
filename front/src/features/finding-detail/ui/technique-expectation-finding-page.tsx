@@ -1,4 +1,4 @@
-import { Avatar, Chip, Icon } from '@filigran/design-system';
+import { Avatar, Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -230,23 +230,23 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                   ? <Chip label={dismissedStateLabel({ kind: 'technique', origin: latest?.origin, dismissalType: latest?.dismissalType })} />
                   : <Chip label={t`Applicable`} />}
                 {stateDuration !== null && (
-                  <span className="txt-sub-content text-muted-foreground">{stateDuration}</span>
+                  <Text as="span" variant="content-compact" className="text-muted-foreground">{stateDuration}</Text>
                 )}
                 {isManuallySet && (
-                  <span className="txt-sub-content text-muted-foreground"><Trans>Set by user</Trans></span>
+                  <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Set by user</Trans></Text>
                 )}
               </div>
             </CardField>
           </SectionCard>
 
           <SectionCard title={t`State evolution`}>
-            <p className="txt-sub-content text-muted-foreground">{t`Finding state over the last year`}</p>
+            <Text variant="content-compact" className="text-muted-foreground">{t`Finding state over the last year`}</Text>
             <FindingActivityChart history={finding.history} kind="technique" />
           </SectionCard>
 
           <SectionCard title={t`History`}>
             {finding.history.length === 0 ? (
-              <span className="txt-sub-content text-muted-foreground"><Trans>No history yet.</Trans></span>
+              <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>No history yet.</Trans></Text>
             ) : (
               <ul className="divide-y">
                 {finding.history.map((entry, index) => {
@@ -260,13 +260,13 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                       <div className="flex gap-x-2 items-center">
                         <HistoryEntryIcon state={entry.state} isFirst={index === 0} />
                         <div className="flex flex-col">
-                          <p className="txt-body2">{title}</p>
-                          <HistoryTestedOn testedAt={testedAt} className="txt-sub-content text-muted-foreground" />
+                          <Text variant="content-compact">{title}</Text>
+                          <Text as="span" variant="content-compact" className="text-muted-foreground"><HistoryTestedOn testedAt={testedAt} /></Text>
                         </div>
                       </div>
-                      <p className="txt-sub-content text-muted-foreground">
+                      <Text variant="content-compact" className="text-muted-foreground">
                         {formatDateTime(entry.stateChangedAt)}
-                      </p>
+                      </Text>
                     </li>
                   );
                 })}
@@ -287,22 +287,22 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
             <div className="flex items-center justify-between">
               {selectedDescription?.actor ? <Avatar name={selectedDescription.actor} showName /> : null}
               <div className="flex flex-col">
-                <p className="txt-sub-content text-muted-foreground">
+                <Text variant="content-compact" className="text-muted-foreground">
                   {formatDateTime(selectedHistoryEntry.stateChangedAt)}
-                </p>
-                <HistoryTestedOn testedAt={selectedDescription?.testedAt ?? null} className="txt-sub-content text-muted-foreground" />
+                </Text>
+                <Text as="span" variant="content-compact" className="text-muted-foreground"><HistoryTestedOn testedAt={selectedDescription?.testedAt ?? null} /></Text>
               </div>
             </div>
             <div className="space-y-2">
-              <p className="txt-sub-content"><Trans>State</Trans></p>
+              <Text variant="content-compact"><Trans>State</Trans></Text>
               {selectedHistoryEntry.state === 'dismissed'
                 ? <Chip label={dismissedStateLabel({ kind: 'technique', ...selectedHistoryEntry })} />
                 : <Chip label={t`Applicable`} />}
             </div>
             {selectedHistoryEntry.reason && (
               <div className="space-y-1">
-                <p className="txt-sub-content"><Trans>Reason</Trans></p>
-                <p className="txt-body2 italic">"{selectedHistoryEntry.reason}"</p>
+                <Text variant="content-compact"><Trans>Reason</Trans></Text>
+                <Text variant="content-compact" className="italic">"{selectedHistoryEntry.reason}"</Text>
               </div>
             )}
           </div>

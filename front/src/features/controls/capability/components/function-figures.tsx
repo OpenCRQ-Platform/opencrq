@@ -2,6 +2,7 @@ import { plural } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityFunction } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { CapabilityEdge } from '../types/capability';
 import type { ProvenPosture } from '../utils/validation-summary-utils';
 import { ProofMeter } from '../ui/proof-meter';
@@ -52,8 +53,8 @@ export const FunctionFigures: FunctionComponent<FunctionFiguresProps> = ({
 
   return (
     <>
-      <p className="txt-title tabular-nums leading-none">{covered.length}</p>
-      <p className="txt-sub-content text-muted-foreground">{unit}</p>
+      <Text as="p" variant="title-md" className="tabular-nums leading-none">{covered.length}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">{unit}</Text>
 
       {notDeployedOnScope && (
         <p className="mt-4 text-muted-foreground"><Trans>Not deployed on this scope</Trans></p>
@@ -62,10 +63,10 @@ export const FunctionFigures: FunctionComponent<FunctionFiguresProps> = ({
       {measured !== null && (
         <div className="mt-4 flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="txt-container-title text-muted-foreground"><Trans>Proof coverage</Trans></span>
-            <span className="txt-sub-content tabular-nums">
+            <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Proof coverage</Trans></Text>
+            <Text as="span" variant="content-compact" className="tabular-nums">
               {formatRateReadout(measured.coverageRate, measured.tested, measured.credited)}
-            </span>
+            </Text>
           </div>
           <ProofMeter ratio={measured.coverageRate} tone="coverage" />
         </div>
@@ -77,17 +78,17 @@ export const FunctionFigures: FunctionComponent<FunctionFiguresProps> = ({
       {measured !== null && measured.tested > 0 && (
         <div className="mt-3 flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="txt-container-title text-muted-foreground"><Trans>Success rate</Trans></span>
-            <span className="txt-sub-content tabular-nums">
+            <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Success rate</Trans></Text>
+            <Text as="span" variant="content-compact" className="tabular-nums">
               {formatRateReadout(measured.successRate, measured.met, measured.tested)}
-            </span>
+            </Text>
           </div>
           <ProofMeter ratio={measured.successRate} tone={measured.tone} />
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             {measured.missed > 0 && describeMisses(isPrevention, measured.missed)}
             {measured.missed > 0 && freshness !== null && ' · '}
             {freshness}
-          </p>
+          </Text>
         </div>
       )}
     </>

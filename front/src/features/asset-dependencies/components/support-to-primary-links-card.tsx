@@ -1,6 +1,6 @@
 import type { AssetCategory, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -111,9 +111,9 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
           <span className="flex flex-col">
             <AssetName name={name} derivedName={derivedName} />
             {supportingAssetCategoryId != null && (
-              <span className="text-muted-foreground txt-sub-content">
+              <Text as="span" variant="content-compact" className="text-muted-foreground">
                 {getAssetCategoryLabel(supportingAssetCategoryId)}
-              </span>
+              </Text>
             )}
           </span>
         );

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import { cn } from '../../utils';
 
 export interface SegmentedCount {
@@ -24,19 +25,21 @@ export const SegmentedCounts = ({ segments, value, onChange, ariaLabel }: Segmen
     {segments.map((segment) => {
       const isActive = segment.key === value;
       return (
-        <button
+        <Text
+          as="button"
+          variant="content-compact"
           key={segment.key}
           type="button"
           aria-pressed={isActive}
           onClick={() => onChange(segment.key)}
           className={cn(
-            'flex items-center gap-1.5 rounded-md px-2 py-1 txt-sub-content',
+            'flex items-center gap-1.5 rounded-md px-2 py-1',
             isActive ? 'bg-primary/20 text-primary' : 'hover:bg-hover',
           )}
         >
           <span>{segment.label}</span>
           <span className="font-medium tabular-nums">{segment.count}</span>
-        </button>
+        </Text>
       );
     })}
   </div>

@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import { Link, useCanGoBack, useRouter } from '@tanstack/react-router';
 import type { ComponentProps, FunctionComponent } from 'react';
@@ -25,8 +25,8 @@ export const EntityUnavailable: FunctionComponent<EntityUnavailableProps> = ({ t
           <GapIcon name="file-x-corner" size={24} className="text-red/80" />
         </div>
       </div>
-      <h1 className="mb-s">{title}</h1>
-      <p className="txt-sub-content text-muted-foreground">{description}</p>
+      <Text as="h1" variant="title-md" className="mb-s">{title}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">{description}</Text>
       <div className="mt-l flex justify-center gap-s">
         <Button asChild>
           <Link {...listLink}>{listLabel}</Link>

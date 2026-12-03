@@ -1,9 +1,9 @@
 import type { ThreatEntityType } from '@app/module/client';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Icon, Text } from '@filigran/design-system';
 import type { ThreatOrigin } from './threat-origin';
 import type { LastObservedViaThreat } from './last-observed-via';
-import { Icon } from '@filigran/design-system';
 import { matchedTechniques } from './threat-hero-utils';
 import { ThreatTechniquesView } from './threat-techniques-view';
 
@@ -109,19 +109,19 @@ interface TabProps {
 }
 
 export const EmptyRow: FunctionComponent<{ children: string }> = ({ children }) => (
-  <p className="txt-sub-content text-muted-foreground">{children}</p>
+  <Text variant="content-compact" className="text-muted-foreground">{children}</Text>
 );
 
 const NoRecognizedTechniques: FunctionComponent = () => (
   <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
     <Icon name="shield" size={24} className="text-muted-foreground" />
     <div className="text-center">
-      <p className="txt-subtitle2">
+      <Text as="p" variant="title-sm">
         <Trans>No ATT&CK techniques recognized</Trans>
-      </p>
-      <p className="txt-sub-content text-muted-foreground">
+      </Text>
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>None of the techniques used by this threat matched the MITRE ATT&CK catalog.</Trans>
-      </p>
+      </Text>
     </div>
   </div>
 );

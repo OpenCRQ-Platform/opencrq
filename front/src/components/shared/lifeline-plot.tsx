@@ -1,4 +1,5 @@
 import type { FunctionComponent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import type { LifelineRise } from './lifeline-utils';
 import { cn } from '../../utils';
 import { Lifeline } from './lifeline';
@@ -116,7 +117,7 @@ export const LifelinePlot: FunctionComponent<LifelinePlotProps> = ({
   return (
     <div className={cn('flex w-full gap-2', className ?? 'h-24')}>
       {axisLabels !== undefined && geometry !== null && (
-        <div aria-hidden className="relative shrink-0 txt-mini text-muted-foreground">
+        <Text as="div" variant="content-caption" aria-hidden className="relative shrink-0 text-muted-foreground">
           <span className="invisible block whitespace-nowrap">{axisLabels.max.length >= axisLabels.min.length ? axisLabels.max : axisLabels.min}</span>
           <span className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${geometry.maxY * 100}%` }}>
             {axisLabels.max}
@@ -126,7 +127,7 @@ export const LifelinePlot: FunctionComponent<LifelinePlotProps> = ({
               {axisLabels.min}
             </span>
           )}
-        </div>
+        </Text>
       )}
       <div
         className={cn(

@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@filigran/design-system';
+import { Button, IconButton, Text } from '@filigran/design-system';
 import { Link } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -39,14 +39,14 @@ export const NotificationBell: FunctionComponent = () => {
           />
         </PopoverTrigger>
         {count > 0 && (
-          <span className="pointer-events-none absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-feedback-error-primary txt-mini font-bold text-negative-primary">
+          <Text variant="content-caption" className="pointer-events-none absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-feedback-error-primary font-bold text-negative-primary">
             {count > 99 ? '99+' : count}
-          </span>
+          </Text>
         )}
       </span>
       <PopoverContent align="end" className="w-[380px] p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h3 className="txt-category"><Trans>Notifications</Trans></h3>
+          <Text as="h3" variant="title-xs"><Trans>Notifications</Trans></Text>
           <Button
             priority="tertiary"
             size="sm"
@@ -65,10 +65,10 @@ export const NotificationBell: FunctionComponent = () => {
             <Link
               to="/$tenantId/{-$organizationId}/notifications"
               params={{ tenantId: tenantContext.tenantId }}
-              className="txt-sub-content text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
               onClick={close}
             >
-              <Trans>View all notifications</Trans>
+              <Text as="span" variant="content-compact"><Trans>View all notifications</Trans></Text>
             </Link>
           </div>
         )}

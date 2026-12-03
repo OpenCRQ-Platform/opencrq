@@ -1,4 +1,4 @@
-import { Icon, IconButton } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, Ref } from 'react';
@@ -44,9 +44,9 @@ export const ServiceAccountSelect: FunctionComponent<ServiceAccountSelectProps> 
     return (
       <div>
         {label !== undefined && <SelectLabel required={required}>{label}</SelectLabel>}
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No service account is available on this tenant.</Trans>
-        </p>
+        </Text>
       </div>
     );
   }

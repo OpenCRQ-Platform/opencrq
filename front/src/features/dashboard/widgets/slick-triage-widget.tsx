@@ -1,4 +1,4 @@
-import { Chip, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -72,7 +72,9 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
             <Chip severity="critical" label={t`KEV`} />
           )}
           {severity && <Chip severity={severity.tone} label={severity.label} />}
-          <AssetName name={finding.assetName} derivedName={finding.assetDerivedName} className="txt-mini text-muted-foreground min-w-0 truncate" />
+          <Text as="span" variant="content-caption" className="min-w-0 truncate text-muted-foreground">
+            <AssetName name={finding.assetName} derivedName={finding.assetDerivedName} />
+          </Text>
         </span>
       ),
       onClick: () => {
@@ -122,12 +124,12 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
           <div className="flex items-end justify-between gap-4">
             <div className="flex flex-col gap-0.5">
               <Caption><Trans>Open findings</Trans></Caption>
-              <Figure className="txt-title">{mix.total}</Figure>
+              <Text as={Figure} variant="title-md" className="font-semibold">{mix.total}</Text>
             </div>
             {kevCount > 0 && (
-              <span className="txt-sub-content shrink-0 font-medium text-red-600 dark:text-red-400">
+              <Text as="span" variant="content-compact-medium" className="shrink-0 text-red-600 dark:text-red-400">
                 <Trans>{kevCount} known exploited</Trans>
-              </span>
+              </Text>
             )}
           </div>
 
@@ -141,7 +143,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
                   title: `${bucketLabel(segment.bucket)} · ${segment.count}`,
                 }))}
               />
-              <div className="txt-mini text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Text as="div" variant="content-caption" className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
                 {mix.segments.map((segment) => (
                   <span key={segment.bucket} className="flex items-center gap-1">
                     <span className={`h-2 w-2 shrink-0 rounded-sm ${SEVERITY_BAR_CLASSES[segment.bucket]}`} />
@@ -149,7 +151,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
                     <Figure>{segment.count}</Figure>
                   </span>
                 ))}
-              </div>
+              </Text>
             </>
           )}
         </div>

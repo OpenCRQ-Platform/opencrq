@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ReactElement } from 'react';
 import { plural, t } from '@lingui/core/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -85,7 +85,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
             <span className="flex items-baseline gap-2 min-w-0">
               <span className="font-mono font-medium shrink-0">{row.original.name}</span>
               {row.original.detail && (
-                <span className="txt-sub-content text-muted-foreground truncate">{row.original.detail}</span>
+                <Text as="span" variant="content-compact" className="text-muted-foreground truncate">{row.original.detail}</Text>
               )}
             </span>
           )

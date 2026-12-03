@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import type { ReactElement, ReactNode } from 'react';
 import { plural, t } from '@lingui/core/macro';
@@ -31,7 +31,7 @@ const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?:
         <span className="font-mono font-medium">{row.name}</span>
         {marks}
       </span>
-      {row.detail !== null && <span className="txt-sub-content truncate text-muted-foreground">{row.detail}</span>}
+      {row.detail !== null && <Text as="span" variant="content-compact" className="truncate text-muted-foreground">{row.detail}</Text>}
     </span>
   );
 };
@@ -104,7 +104,7 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
       return (
         <span className="flex items-baseline gap-1.5">
           <span className="font-medium tabular-nums" style={{ color: severityBandFigureColor(worstBand) }}>{worstScore}</span>
-          <span className="txt-sub-content text-muted-foreground">{severityBandLabel(worstBand)}</span>
+          <Text as="span" variant="content-compact" className="text-muted-foreground">{severityBandLabel(worstBand)}</Text>
         </span>
       );
     },

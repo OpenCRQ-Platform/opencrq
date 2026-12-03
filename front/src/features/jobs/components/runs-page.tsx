@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { RunSortKey } from '@app/module/client';
@@ -266,7 +266,7 @@ export const RunsPage: FunctionComponent = () => {
                 onChange={(date) => setUrlFilters({ dateFrom: date ?? '' })}
               />
             </div>
-            <span className="txt-sub-content text-default-secondary">{t`to`}</span>
+            <Text as="span" variant="content-compact" className="text-default-secondary">{t`to`}</Text>
             <div className="w-44">
               <DateFormInput
                 hideLabel

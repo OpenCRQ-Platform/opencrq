@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, linkOptions, Outlet, redirect } from '@tanstack/react-router';
@@ -56,7 +56,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/primar
         <DetailPageLayout
           title={primaryAsset.name}
           titleLeading={primaryAsset.reference !== null && (
-            <span className="txt-title shrink-0 text-muted-foreground">{primaryAsset.reference}</span>
+            <Text as="span" variant="title-md" className="shrink-0 text-muted-foreground">{primaryAsset.reference}</Text>
           )}
           actions={<Button onClick={() => setShowUpdateSheet(true)}><Trans>Edit</Trans></Button>}
         >

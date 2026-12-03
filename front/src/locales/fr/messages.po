@@ -430,9 +430,6 @@ msgstr "{citingCount, plural, one {# menace cite cette CVE} other {# menaces cit
 msgid "{cleared, plural, one {These fixes would close # finding across the estate.} other {These fixes would close # findings across the estate.}}"
 msgstr "{cleared, plural, one {Ces correctifs fermeraient # finding sur l'ensemble du parc.} other {Ces correctifs fermeraient # findings sur l'ensemble du parc.}}"
 
-msgid "{completed} <0>/ {total} requirements</0>"
-msgstr "{completed} <0>/ {total} exigences</0>"
-
 msgid "{completed} of {total}"
 msgstr "{completed} sur {total}"
 
@@ -741,9 +738,6 @@ msgstr "{failed, plural, one {# changement n'a pas pu être enregistré. Il rest
 
 msgid "{familyCount} independent families"
 msgstr "{familyCount} familles indépendantes"
-
-msgid "{fed} <0>/ {reached} controls</0>"
-msgstr "{fed} <0>/ {reached} contrôles</0>"
 
 msgid "{feed} · updated {date}"
 msgstr "{feed} · mis à jour le {date}"
@@ -1602,8 +1596,14 @@ msgstr "<0/> par rapport aux {days} jours précédents ({previousNew} alors)"
 msgid "<0>{changeLabel}</0> since {oldestScore} on {oldestDate}"
 msgstr "<0>{changeLabel}</0> depuis {oldestScore} le {oldestDate}"
 
+msgid "<0>{completed}</0> <1>/ {total} requirements</1>"
+msgstr "<0>{completed}</0> <1>/ {total} exigences</1>"
+
 msgid "<0>{cveId}</0> <1>on</1> <2/>"
 msgstr "<0>{cveId}</0> <1>sur</1> <2/>"
+
+msgid "<0>{fed}</0> <1>/ {reached} controls</1>"
+msgstr "<0>{fed}</0> <1>/ {reached} contrôles</1>"
 
 msgid "<0>{outside}</0> <1>of {assessed, plural, one {# scenario} other {# scenarios}}</1>"
 msgstr "<0>{outside}</0> <1>{outside, plural, one {scénario} other {scénarios}} sur {assessed}</1>"

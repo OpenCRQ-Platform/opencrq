@@ -1,4 +1,4 @@
-import { Chip, ProgressBar, Spinner } from '@filigran/design-system';
+import { Chip, ProgressBar, Spinner, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { RunUnit } from '@app/module/client';
 import type { FunctionComponent } from 'react';
@@ -31,7 +31,7 @@ const runLastRow = (shown: { progress: boolean, currentStep: boolean, lastAttemp
 
 const Figure: FunctionComponent<{ title: string, value: number | null }> = ({ title, value }) => (
   <CardField title={title}>
-    {value === null ? <EmptyValue /> : <RunCount value={value} className="txt-title font-bold" />}
+    {value === null ? <EmptyValue /> : <Text as="span" variant="title-md" className="font-bold"><RunCount value={value} /></Text>}
   </CardField>
 );
 
@@ -47,17 +47,17 @@ const StatusNote: FunctionComponent<{ run: JobRunListItem, now: number, skewMs: 
     const seconds = pulse.secondsSinceHeartbeat;
     const stale = pulse.state === 'stale';
     return (
-      <span className={cn('flex items-center gap-1.5 txt-sub-content', stale ? 'text-feedback-alert-primary' : 'text-default-secondary')}>
+      <Text as="span" variant="content-compact" className={cn('flex items-center gap-1.5', stale ? 'text-feedback-alert-primary' : 'text-default-secondary')}>
         <span aria-hidden="true" className={cn('size-2 rounded-full', stale ? 'bg-feedback-alert-primary' : 'bg-feedback-success-primary')} />
         {stale ? t`No sign of life for ${seconds} s` : t`Alive ${seconds} s ago`}
-      </span>
+      </Text>
     );
   }
   const wait = runRetryWait(run);
   if (wait !== null) {
     const { attempt, maxAttempts } = wait;
     const at = formatDateTime(wait.at);
-    return <span className="txt-sub-content text-default-secondary">{t`Attempt ${attempt} of ${maxAttempts} at ${at}`}</span>;
+    return <Text as="span" variant="content-compact" className="text-default-secondary">{t`Attempt ${attempt} of ${maxAttempts} at ${at}`}</Text>;
   }
   return null;
 };
@@ -126,7 +126,7 @@ export const RunRow: FunctionComponent<{ run: JobRunListItem, unit: RunUnit | nu
               tone={RUN_PROGRESS_TONE[run.status]}
               aria-label={t`Progress of ${kind}`}
             />
-            <span className="txt-sub-content tabular-nums text-default-secondary">{percent} %</span>
+            <Text as="span" variant="content-compact" className="tabular-nums text-default-secondary">{percent} %</Text>
           </CardField>
         )}
         {showCurrentStep && (

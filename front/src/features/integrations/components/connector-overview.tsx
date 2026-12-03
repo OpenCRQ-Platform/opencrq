@@ -1,4 +1,4 @@
-import { Alert, Button, Chip, Icon, IconButton } from '@filigran/design-system';
+import { Alert, Button, Chip, Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -75,9 +75,9 @@ const StateField: FunctionComponent<{ connector: ConnectorDetail }> = ({ connect
   return (
     <CardField title={t`State`} className="col-span-2">
       <span className="flex items-start gap-2">
-        <span className="min-w-0 flex-1 break-all font-mono txt-sub-content">
+        <Text as="span" variant="content-compact" className="min-w-0 flex-1 break-all font-mono">
           {state === null ? <EmptyValue /> : state.slice(0, STATE_PREVIEW_LIMIT)}
-        </span>
+        </Text>
         {state !== null && (
           <IconButton
             priority="tertiary"
@@ -240,8 +240,8 @@ const DatasetPanel: FunctionComponent = () => {
       <CardField title={t`File`} className="col-span-2">
         {overview.datasetFileUrl === null ? <EmptyValue /> : (
           <span className="flex flex-col gap-1">
-            <span className="break-all font-mono txt-sub-content">{overview.datasetFileUrl}</span>
-            <span className="txt-sub-content text-muted-foreground"><Trans>Set in the platform configuration.</Trans></span>
+            <Text as="span" variant="content-compact" className="break-all font-mono">{overview.datasetFileUrl}</Text>
+            <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Set in the platform configuration.</Trans></Text>
           </span>
         )}
       </CardField>

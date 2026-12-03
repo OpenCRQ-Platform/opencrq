@@ -1,4 +1,4 @@
-import { Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Icon, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { SupportingAssetExposure } from '@app/module/client';
@@ -133,9 +133,9 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
           {Array.from({ length: SKELETON_ROWS }).map((_, index) => <Skeleton key={index} className="h-9 w-full" />)}
         </SkeletonGroup>
       ) : rows.length === 0 ? (
-        <p className="txt-sub-content text-muted-foreground py-10 text-center">
+        <Text variant="content-compact" className="text-muted-foreground py-10 text-center">
           <Trans>No supporting asset in scope.</Trans>
-        </p>
+        </Text>
       ) : (
         <>
           <div className="flex flex-col gap-3">
@@ -147,16 +147,16 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
               return (
                 <div key={row.id} className="flex flex-col gap-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className={`txt-table min-w-0 truncate ${row.accent ? 'font-semibold' : 'font-medium'}`}>
+                    <Text as="span" variant={row.accent ? 'content-base-bold' : 'content-base-medium'} className="min-w-0 truncate">
                       {row.label}
-                    </span>
-                    <span className="txt-sub-content text-muted-foreground shrink-0">
+                    </Text>
+                    <Text as="span" variant="content-compact" className="text-muted-foreground shrink-0">
                       <Figure className={row.accent ? 'text-red-600 dark:text-red-400' : 'text-foreground'}>
                         {row.share === null ? <EmptyValue /> : formatFractionAsPercent(row.share, 1)}
                       </Figure>
                       {' · '}
                       <Trans>{impacted} of {total}</Trans>
-                    </span>
+                    </Text>
                   </div>
                   <MagnitudeBar
                     ratio={row.share ?? 0}
@@ -167,9 +167,9 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
             })}
           </div>
 
-          <div className="txt-sub-content text-muted-foreground flex items-baseline gap-2 border-t pt-2.5">
+          <div className="text-muted-foreground flex items-baseline gap-2 border-t pt-2.5">
             <Caption><Trans>Estate</Trans></Caption>
-            <span>
+            <Text as="span" variant="content-compact">
               <Trans>{totalImpacted} of {totalAssets} assets carry findings</Trans>
               {overall !== null && (
                 <>
@@ -177,7 +177,7 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
                   <Figure>{formatFractionAsPercent(overall, 1)}</Figure>
                 </>
               )}
-            </span>
+            </Text>
           </div>
         </>
       )}
