@@ -62,13 +62,16 @@ describe('isPlatformScope', () => {
 
 describe('looksLikeTenantId', () => {
   it('reads a tenant id, whole or damaged, as one', () => {
-    for (const segment of ['01a043da-ff47-72c2-aaa4-7da56d85c83e', '01a043da-ff47', '01A043DA-FF47-72C2', '7']) {
+    for (const segment of ['01a043da-ff47-72c2-aaa4-7da56d85c83e', '01a043da-ff47', '01a043da', '01a043da-', '01A043DA-FF47-72C2']) {
       expect(looksLikeTenantId(segment)).toBe(true);
     }
   });
 
   it('reads a mistyped page as no tenant id', () => {
-    for (const segment of ['settingz', 'cafe', 'added', 'page2', '01a043da-ff47-72c2-aaa4-7da56d85c83g', '\u0000', '']) {
+    for (const segment of [
+      'settingz', 'cafe', 'page2', '404', '7', '2026', 'e2e', '01a043d', '01a043da0', '-01a043da',
+      '01a043da-ff47-72c2-aaa4-7da56d85c83g', '\u0000', '',
+    ]) {
       expect(looksLikeTenantId(segment)).toBe(false);
     }
   });

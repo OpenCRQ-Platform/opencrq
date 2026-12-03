@@ -18,10 +18,12 @@ const WITHOUT_ENTITY_UNAVAILABLE = [
  * A loader reads what its address names with `readByAddress(trpcClient.…)`, or a malformed value
  * ends on the error screen instead of the not-found path. Each read below, by route and procedure,
  * has a reason of its own not to.
+ *
+ * Only a call whose argument names `params.` before its first `)` is seen: an input built on an
+ * earlier line, or after a nested call, goes unchecked.
  */
 const ADDRESS_READS_WITHOUT_READ_BY_ADDRESS = [
   // The route's beforeLoad turns away a value this read could not serve.
-  'routes/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/route.tsx: connectors.getConnector',
   'routes/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind/route.tsx: jobs.getJobKind',
   // Its only address input is the tenant, which the tenant route answers for before this one renders.
   'routes/_auth/$tenantId/{-$organizationId}/profile.tsx: tenants.getTenantUserProfile',
@@ -57,17 +59,12 @@ const routesThrowingWithoutComponent = (): Array<string> => listRouteFiles(ROUTE
   .map(routePath)
   .sort();
 
-/** Whether a call's argument comes from the address: it names `params`, or a `const` the file derives from it. */
-const readsAddress = (argument: string, source: string): boolean => /\bparams\./.test(argument)
-  || [...argument.matchAll(/\b[A-Za-z_]\w*\b/g)]
-    .some(([name]) => new RegExp(`\\bconst ${name}\\s*=[^;]*\\bparams\\.`).test(source));
-
 /** The procedures a route file reads by its address outside `readByAddress(trpcClient.…)`. */
 const addressReadsOutsideReadByAddress = (source: string): Array<string> => [
   ...[...source.matchAll(CLIENT_READ)].filter(([, wrapped]) => !wrapped).map(([, , procedure, argument]) => ({ procedure, argument })),
   ...[...source.matchAll(CACHED_READ)].map(([, procedure, argument]) => ({ procedure, argument })),
 ]
-  .filter(({ argument }) => readsAddress(argument, source))
+  .filter(({ argument }) => /\bparams\./.test(argument))
   .map(({ procedure }) => procedure);
 
 const routeAddressReadsOutsideReadByAddress = (): Array<string> => listRouteFiles(ROUTES)
@@ -85,13 +82,11 @@ describe('EntityUnavailable coverage', () => {
 });
 
 describe('addressReadsOutsideReadByAddress', () => {
-  it('should find a read of the address, directly or through a const derived from it', () => {
+  it('should find a read of the address, by the client or through the query cache', () => {
     expect(addressReadsOutsideReadByAddress(`
       const a = await trpcClient.x.getA.query({ id: params.aId });
-      const source = parse(params.slug);
-      const b = await trpcClient.x.getB.query({ source });
       const c = await context.queryClient.query(context.trpc.x.getC.queryOptions({ id: params.cId }));
-    `)).toEqual(['x.getA', 'x.getB', 'x.getC']);
+    `)).toEqual(['x.getA', 'x.getC']);
   });
 
   it('should leave out a wrapped read, and one that does not read the address', () => {

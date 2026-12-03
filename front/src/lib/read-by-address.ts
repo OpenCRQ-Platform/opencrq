@@ -4,7 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 const isClientError = (error: unknown): error is TRPCClientError<TRPCRouter> => error instanceof TRPCClientError;
 
 /** The procedure refused its input's shape, as opposed to a refusal its own logic raised. */
-const isInputRefusal =(error: unknown): boolean => (
+const isInputRefusal = (error: unknown): boolean => (
   isClientError(error) && error.data?.code === 'BAD_REQUEST' && error.data.zodError != null
 );
 

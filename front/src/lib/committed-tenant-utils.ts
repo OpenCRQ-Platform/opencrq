@@ -16,11 +16,11 @@ export const isPlatformScope = (routeId: string | undefined): boolean =>
   routeId !== undefined && PLATFORM_ROUTE_IDS.some((id) => routeId === id || routeId.startsWith(`${id}/`));
 
 /**
- * Whether a first path segment reads as a damaged tenant id rather than a mistyped page: a tenant id
- * is hex digits and dashes and always holds a digit, its uuid version, which a word made of the
- * letters a to f does not.
+ * Whether a first path segment reads as a damaged tenant id rather than a mistyped page: it starts
+ * with the eight hex digits of a uuid's first group, which a short number (`/404`) does not. An id
+ * cut inside that group reads as a mistyped page.
  */
-export const looksLikeTenantId = (segment: string): boolean => /^[\da-f-]*\d[\da-f-]*$/i.test(segment);
+export const looksLikeTenantId = (segment: string): boolean => /^[\da-f]{8}(-[\da-f-]*)?$/i.test(segment);
 
 /**
  * The tenant the address names. The segment holds whatever was typed, and one that is not a tenant
