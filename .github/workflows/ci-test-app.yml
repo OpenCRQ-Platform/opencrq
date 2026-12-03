@@ -14,7 +14,7 @@ permissions:
 jobs:
   # Nothing needs this job: gating the others on it put its whole duration on the critical path
   # for a cache the parallel jobs never got to share anyway. It stays so that a lockfile mismatch
-  # reports as one failure instead of ten.
+  # reports as one failure instead of ten. It is also the one job running Yarn's hardened mode.
   install:
     name: Install Dependencies
     runs-on: ubuntu-26.04
@@ -36,6 +36,8 @@ jobs:
             exit 1
           fi
       - uses: ./.github/actions/setup
+        with:
+          hardened: 'true'
       - name: Check the lockfile is deduplicated
         run: |
           # A second copy of a package the backend bundle keeps external is one it can never load.

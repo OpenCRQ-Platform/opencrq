@@ -1,6 +1,11 @@
 name: 'Setup Node & Yarn'
 description: 'Setup Node.js and install dependencies. The repository must already be checked out.'
 
+inputs:
+  hardened:
+    description: "Run Yarn's hardened mode, which re-resolves the whole lockfile against the registry"
+    default: 'false'
+
 runs:
   using: "composite"
   steps:
@@ -31,6 +36,17 @@ runs:
         restore-keys: |
           yarn-${{ runner.os }}-${{ runner.arch }}-
 
+    # Yarn turns hardened mode on by itself on a public repository's pull requests. One job checking
+    # the lockfile is enough, and a dozen re-resolving it at once had the registry drop connections.
+    # The retry covers the drops left on the one job still doing it.
     - name: Install dependencies
       shell: bash
-      run: yarn install --immutable
+      env:
+        YARN_ENABLE_HARDENED_MODE: ${{ inputs.hardened == 'true' && '1' || '0' }}
+      run: |
+        for attempt in 1 2 3; do
+          yarn install --immutable && exit 0
+          echo "::warning::yarn install failed (attempt $attempt of 3)"
+          sleep 10
+        done
+        exit 1
