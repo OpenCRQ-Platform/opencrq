@@ -1,9 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip, Paper, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Text } from '@filigran/design-system';
+import type { IconSize } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
-import { RefreshCw } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ResimulationControl } from '../../treatment-plans/treatment-plan-utils';
 import type { BudgetLineNature } from '../budget-review-utils';
@@ -50,7 +50,7 @@ const HeadingSpacer: FunctionComponent = () => <Spacer className="@max-[48rem]:h
 type RowWeight = 'lead' | 'second' | 'muted';
 
 /** The arrow of a loss avoided, in pixels, for the type size each row sets its figures in. */
-const ARROW_SIZE: Record<RowWeight, number> = { lead: 24, second: 18, muted: 14 };
+const ARROW_SIZE: Record<RowWeight, IconSize> = { lead: 24, second: 20, muted: 16 };
 
 const Value: FunctionComponent<{ weight: RowWeight, emphasis?: boolean, children: ReactNode }> = ({ weight, emphasis, children }) => {
   if (weight === 'muted') {
@@ -156,7 +156,7 @@ export const BudgetReviewReturnSection: FunctionComponent<BudgetReviewReturnSect
         <Button
           priority="tertiary"
           size="sm"
-          startIcon={<RefreshCw className="size-3" />}
+          startIcon={<Icon name="refresh-cw" size={16} />}
           loading={resimulation === 'running'}
           onClick={onResimulate}
         >

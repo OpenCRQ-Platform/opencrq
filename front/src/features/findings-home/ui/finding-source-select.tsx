@@ -1,9 +1,9 @@
-import { UserRound } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 /** Names no connector: a finding attached by hand, with no reporting source at all. */
 const NO_SOURCE = 'user';
@@ -30,7 +30,7 @@ export const FindingSourceSelect: FunctionComponent<FindingSourceSelectProps> = 
         return (
           <SelectItem key={source} value={source}>
             <span className="flex items-center gap-1.5">
-              {source === NO_SOURCE && <UserRound className="h-3.5 w-3.5" />}
+              {source === NO_SOURCE && <GapIcon name="user-round" size={16} />}
               {icon !== null && <img src={icon} alt="" className="h-3.5 w-3.5 rounded-full object-contain" />}
               {sourceFilterLabel(source)}
               <span className="text-muted-foreground">({findingCount})</span>

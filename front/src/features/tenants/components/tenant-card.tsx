@@ -13,10 +13,10 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
-import { EllipsisVertical } from 'lucide-react';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { CurrentMark } from '../../../components/shared';
 import { EntityCard } from '../../../components/ui';
@@ -50,7 +50,7 @@ export const TenantCard: FunctionComponent<TenantCardProps> = ({
       <div className="flex items-center gap-2">
         {isCurrent === true && <CurrentMark label={t`Current tenant`} />}
         {(onRename !== undefined || onDelete !== undefined) && (
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             {onRename !== undefined && (
               <IconActionsItem
                 onClick={(e) => {

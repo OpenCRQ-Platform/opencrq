@@ -1,8 +1,7 @@
-import { Checkbox, Paper } from '@filigran/design-system';
+import { Checkbox, Icon, Paper } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { CONNECTOR_SCOPE_KINDS, CONNECTOR_STATES } from '@app/module/client';
 import type { ConnectorDomain, ConnectorScopeKind, ConnectorState } from '@app/module/client';
-import { Activity, Boxes, Layers } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ConnectorFacetCounts, ConnectorFilters } from '../connector-list-utils';
 import { DOMAIN_ORDER } from '../connector-list-utils';
@@ -83,7 +82,7 @@ export const ConnectorFacets: FunctionComponent<{
   <Paper elevation={1} as="aside" aria-label={t`Filters`} className="flex flex-col gap-5 p-4">
     <FacetGroup<ConnectorDomain>
       title={t`Domain`}
-      icon={<Layers className="size-4" />}
+      icon={<Icon name="layers" size={16} />}
       values={DOMAIN_ORDER}
       label={connectorDomainLabel}
       counts={counts.domains}
@@ -92,7 +91,7 @@ export const ConnectorFacets: FunctionComponent<{
     />
     <FacetGroup<ConnectorScopeKind>
       title={t`Scope`}
-      icon={<Boxes className="size-4" />}
+      icon={<Icon name="boxes" size={16} />}
       values={CONNECTOR_SCOPE_KINDS}
       label={connectorScopeKindLabel}
       counts={counts.scopeKinds}
@@ -102,7 +101,7 @@ export const ConnectorFacets: FunctionComponent<{
     {withStatus && (
       <FacetGroup<ConnectorState>
         title={t`Status`}
-        icon={<Activity className="size-4" />}
+        icon={<Icon name="activity" size={16} />}
         values={DEPLOYED_STATES}
         label={connectorStateLabel}
         counts={counts.states}

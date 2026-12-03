@@ -2,13 +2,13 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ThreatEntityType } from '@app/module/client';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, MoveRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import type { Curve, Point } from '../../../components/shared/column-graph-geometry';
 import type { ColumnGraphLinkTarget, ColumnGraphView, PlacedNode } from '../../../components/shared/column-graph';
 import type { AttributionGraphColumn, AttributionGraphLink, AttributionGraphNode } from './threat-attribution-graph-utils';
 import type { AttributionReference } from './threat-overview-utils';
+import { Icon } from '@filigran/design-system';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { boxesClearOfEachOther, curveMidpoint, endTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
@@ -34,6 +34,7 @@ import {
   readCanvasColor,
   TINT_ALPHA,
 } from '../../../components/shared/column-graph-paint';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { FOLD_GLYPH, THREAT_GLYPHS, THREAT_TYPE_GLYPH } from './threat-attribution-graph-glyphs';
 import { ATTRIBUTION_ROW_GAP, buildAttributionGraph, MARKED_REACH } from './threat-attribution-graph-utils';
 import { threatEntityTypeLabel } from './threat-type-badge';
@@ -339,7 +340,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
     ? (
       <span className="flex items-center gap-1.5 whitespace-nowrap">
         <Trans>Open its page</Trans>
-        <ArrowUpRight className="size-3" aria-hidden />
+        <Icon name="arrow-up-right" size={16} />
       </span>
     )
     : null);
@@ -433,7 +434,7 @@ const AttributionGraphLegend: FunctionComponent<{ types: ReadonlyArray<ThreatEnt
       <span className="text-default-primary"><Trans>Types</Trans></span>
       {types.map((type) => (
         <span key={type} className="flex items-center gap-1.5">
-          <ThreatTypeIcon entityType={type} size={13} />
+          <ThreatTypeIcon entityType={type} size={16} />
           {threatEntityTypeLabel(type)}
         </span>
       ))}
@@ -441,7 +442,7 @@ const AttributionGraphLegend: FunctionComponent<{ types: ReadonlyArray<ThreatEnt
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-default-primary"><Trans>Links</Trans></span>
       <span className="flex items-center gap-1.5">
-        <MoveRight className="size-3.5" style={{ color: LINK_INK }} aria-hidden />
+        <span className="inline-flex" style={{ color: LINK_INK }}><GapIcon name="move-right" size={16} /></span>
         <Trans>Attributed to</Trans>
       </span>
     </span>

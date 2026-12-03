@@ -1,8 +1,7 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
-import { Upload } from 'lucide-react';
 import type { ChangeEvent, FunctionComponent } from 'react';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
@@ -104,7 +103,7 @@ export const ThreatUploadButton: FunctionComponent = () => {
       <span title={fileStorageConfirmedDisabled ? t`File storage is not configured` : undefined}>
         <Button
           priority="secondary"
-          startIcon={<Upload className="size-4" />}
+          startIcon={<Icon name="upload" size={16} />}
           loading={isBusy}
           disabled={fileStorageDisabled}
           onClick={() => inputRef.current?.click()}

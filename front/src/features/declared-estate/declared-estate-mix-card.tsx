@@ -3,7 +3,6 @@ import { Chip, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Globe } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { DeclaredEstateMix, DeclaredEstateMixCategory } from './declared-estate-utils';
 import { TooltipHint, TooltipHintProvider } from '../../components/shared';
@@ -11,6 +10,7 @@ import { getAssetCategoryLabel } from '../../utils/asset-category-utils';
 import { assetDomain, assetDomainColor } from '../asset-dependencies/dependency-graph-utils';
 import { subcategoryShadePercent } from '../dashboard/asset-mix-utils';
 import { DashboardWidgetCard } from '../dashboard/components/dashboard-widget-card';
+import { GapIcon } from '../../components/ui/gap-icon';
 import { declaredEstateKindLabel, declaredEstateKindNames, declaredEstateRangeLabel } from './declared-estate-labels';
 
 /* eslint-disable lingui/no-unlocalized-strings -- CSS values, not copy */
@@ -32,7 +32,7 @@ const CategoryRow: FunctionComponent<{ category: DeclaredEstateMixCategory, larg
         <Text as="span" variant="content-compact-medium">{getAssetCategoryLabel(category.category)}</Text>
         {category.internetFacing && (
           <Text as="span" variant="content-caption" className="flex items-center gap-1 text-default-secondary">
-            <Globe aria-hidden="true" className="size-3" />
+            <GapIcon name="globe" size={16} />
             {t`Reachable from the Internet`}
           </Text>
         )}

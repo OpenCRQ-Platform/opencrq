@@ -1,9 +1,8 @@
-import { Button, Chip, Paper } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory } from '@app/module/client';
 import { DEPENDENCY_GRAPH_DEFAULT_DEPTH } from '@app/module/client';
-import { List, Network, ServerOff } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +12,7 @@ import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
 import { buildDependencyGraph } from '../dependency-graph-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
 import { ManageSupportingAssetDependenciesDrawer } from './manage-dependencies-drawer';
 import { SupportToPrimaryLinksCard } from './support-to-primary-links-card';
@@ -50,8 +50,8 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
   );
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
-    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
   return (
@@ -81,7 +81,7 @@ export const SupportingAssetDependenciesTab: FunctionComponent<SupportingAssetDe
       )}
       {view === 'graph' && isError && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <ServerOff className="h-12 w-12 text-muted-foreground" />
+          <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
             <p className="txt-subtitle font-medium">
               <Trans>Failed to load the dependency graph</Trans>

@@ -1,7 +1,6 @@
 import { Chip, Icon, Paper } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { AssessmentAnswer, AssessmentNodeRow } from './compliance-assessment-types';
 import type { AssessmentTreeNode } from '../compliance-assessments-utils';
@@ -60,7 +59,7 @@ const ControlCount: FunctionComponent<{ count: number }> = ({ count }) => (
     ? <EmptyValue />
     : (
       <span className="txt-sub-content inline-flex items-center gap-1 tabular-nums text-primary" title={t({ message: plural(count, { one: 'Feeds # control', other: 'Feeds # controls' }) })}>
-        <Shield className="size-3.5" aria-hidden />
+        <Icon name="shield" size={16} />
         {count}
       </span>
     )

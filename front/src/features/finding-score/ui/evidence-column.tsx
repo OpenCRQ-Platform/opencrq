@@ -1,20 +1,20 @@
 import { Icon, Paper } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { resolveSeverityBand } from '@app/module/client';
-import { Coins, Radar, Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ColumnAccent } from './column-vocabulary';
 import { cn } from '../../../utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { columnQuestion, columnTitle } from './column-vocabulary';
 import { ScoreGaugeMark } from './score-gauge';
 import { severityBandFillColor, severityBandLabel, severityBandWash } from './severity-ramp';
 
 /** Threat intelligence wears the OpenCTI product mark: that is where its signals come from. */
 const COLUMN_ICON: Record<ColumnAccent, ReactNode> = {
-  reachability: <Radar aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
+  reachability: <Icon name="radar" size={16} className="shrink-0 text-default-secondary" />,
   threat: <Icon name="custom/opencti" aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
-  controls: <Shield aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
-  potentialImpact: <Coins aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
+  controls: <Icon name="shield" size={16} className="shrink-0 text-default-secondary" />,
+  potentialImpact: <GapIcon name="coins" size={16} className="shrink-0 text-default-secondary" />,
 };
 
 interface EvidenceRowProps {

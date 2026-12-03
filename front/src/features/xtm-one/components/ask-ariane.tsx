@@ -29,7 +29,6 @@ import {
 } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useLocation } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import type { CSSProperties, FunctionComponent, Ref } from 'react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -229,7 +228,7 @@ const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogProps> =
           <Button asChild>
             <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
               {t`Install the license in XTM One`}
-              <ExternalLink className="size-4" aria-hidden />
+              <Icon name="external-link" size={16} />
             </a>
           </Button>
         )}

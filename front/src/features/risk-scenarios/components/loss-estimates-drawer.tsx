@@ -1,17 +1,7 @@
-import {
-  Combobox,
-  ComboboxControls,
-  ComboboxField,
-  ComboboxInput,
-  ComboboxLabel,
-  ComboboxTrigger,
-  IconButton,
-  Input,
-} from '@filigran/design-system';
+import { Combobox, ComboboxControls, ComboboxField, ComboboxInput, ComboboxLabel, ComboboxTrigger, Icon, IconButton, Input } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Sparkles, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
@@ -96,10 +86,10 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
   const pert = getRowPert(effective);
 
   const sourceItems: Array<IconButtonGroupItem<EstimateSource>> = [
-    { value: 'manual', icon: <Pencil className="size-4" />, tooltip: t`Manual` },
+    { value: 'manual', icon: <Icon name="pencil" size={16} />, tooltip: t`Manual` },
     {
       value: 'auto',
-      icon: <Sparkles className="size-4" />,
+      icon: <Icon name="sparkles" size={16} />,
       tooltip: automatic ? t`Auto` : t`No automatic value available`,
       disabled: !automatic,
     },
@@ -145,7 +135,7 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
           {pert === null ? <EmptyValue /> : formatDollar(pert)}
         </span>
         {onRemove ? (
-          <IconButton priority="tertiary" size="sm" icon={<X className="size-4" />} aria-label={t`Remove`} onClick={onRemove} />
+          <IconButton priority="tertiary" size="sm" icon={<Icon name="x" size={16} />} aria-label={t`Remove`} onClick={onRemove} />
         ) : <span />}
       </div>
       {errorCode && (

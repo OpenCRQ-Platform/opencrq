@@ -3,11 +3,11 @@ import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ArrowLeft } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { BudgetLineNature } from '../budget-review-utils';
+import { Icon } from '@filigran/design-system';
 import { ConfirmDialog, DetailPageLayout } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { useTRPC } from '../../../lib';
@@ -93,7 +93,7 @@ export const BudgetReviewPage: FunctionComponent<{ review: Review }> = ({ review
             aria-label={t`Back to the budget reviews`}
             className="inline-flex h-8 w-8 items-center justify-center text-primary"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <Icon name="arrow-left" size={16} />
           </Link>
         )}
         actions={(

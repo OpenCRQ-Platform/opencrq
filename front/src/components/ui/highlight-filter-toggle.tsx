@@ -1,6 +1,5 @@
-import { IconButton } from '@filigran/design-system';
+import { Icon, IconButton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Eye, EyeOff } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { TooltipHint, TooltipHintProvider } from '../shared/tooltip-hint';
 
@@ -18,7 +17,7 @@ export const HighlightFilterToggle: FunctionComponent<HighlightFilterToggleProps
         <IconButton
           priority="secondary"
           active={active}
-          icon={active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          icon={active ? <Icon name="eye-off" size={16} /> : <Icon name="eye" size={16} />}
           aria-label={label}
           onClick={onToggle}
         />

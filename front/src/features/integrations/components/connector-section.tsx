@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Icon } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -13,7 +13,6 @@ export const ConnectorSectionHeader: FunctionComponent<{
   children: ReactNode,
 }> = ({ title, icon, count, children }) => {
   const [isOpen, setIsOpen] = useState(true);
-  const Chevron = isOpen ? ChevronDown : ChevronRight;
 
   return (
     <section className="flex flex-col gap-3">
@@ -33,7 +32,7 @@ export const ConnectorSectionHeader: FunctionComponent<{
         <span className="font-content-compact text-content-compact rounded-[var(--fds-radius-sm)] bg-elevation-highlight px-2 py-0.5 tabular-nums text-default-secondary">
           {count}
         </span>
-        <Chevron className="size-4 text-default-secondary" aria-hidden="true" />
+        <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={16} className="text-default-secondary" />
       </button>
       {isOpen && children}
     </section>

@@ -1,9 +1,8 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ProfileLabels, ScopeScenarioTef, TefRead } from '../threat-event-frequency-utils';
@@ -86,7 +85,7 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
         className="inline-flex items-center gap-1.5 text-primary hover:underline"
       >
         {t`See it in the threat event frequency`}
-        <ArrowRight className="size-3.5" />
+        <Icon name="arrow-right" size={16} />
       </Link>
     </div>
   );

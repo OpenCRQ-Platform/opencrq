@@ -1,8 +1,7 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared/period-window';
@@ -176,7 +175,7 @@ export const ScoreLifelinePanel = <Line extends ScoreLifelineLine>({
         children: (
           <>
             <Trans>View events</Trans>
-            <ChevronRight className="size-3.5" aria-hidden />
+            <Icon name="chevron-right" size={16} />
           </>
         ),
       })}

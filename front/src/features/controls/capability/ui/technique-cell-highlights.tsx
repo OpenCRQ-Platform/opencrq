@@ -1,13 +1,14 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityFunction } from '@app/module/client';
-import { FlaskConical, PenLine } from 'lucide-react';
+import { Icon } from '@filigran/design-system';
 import type { ReactNode } from 'react';
 import type { ControlTechniqueTestReading, CoveredTechniqueTestReading, TechniqueTestOutcome } from '../types/validation';
 import type { CellBar, HighlightedTechnique } from '../../../../components/shared/ttp-matrix-cell';
 import type { EfficacyVerdict } from '../utils/engine-efficacy-utils';
 import type { TestedUncoveredReading } from '../utils/control-technique-readings-utils';
 import { CellBars } from '../../../../components/shared/ttp-matrix-cell';
+import { GapIcon } from '../../../../components/ui/gap-icon';
 import { cn } from '../../../../utils';
 import { feedbackFigureColor, feedbackFillColor } from '../../../finding-score';
 import { efficacyFigureColor } from '../components/engine-efficacy-cells';
@@ -16,7 +17,7 @@ import { FUNCTION_COLOR } from '../utils/technique-matrix-utils';
 import { verdictOfTechnique } from '../utils/control-technique-readings-utils';
 import { openAevResultLine } from './test-result-text';
 
-const BAR_ICON_SIZE = 11;
+const BAR_ICON_SIZE = 16;
 const DECLARED_BAR_COLOR = 'var(--fds-text-default-secondary)';
 const CONFIRMED_BAR_COLOR = 'var(--fds-color-filigran-brand-primary)';
 
@@ -39,7 +40,7 @@ const declaredBar = (reading: CoveredTechniqueTestReading): CellBar => {
     figureColor: DECLARED_BAR_COLOR,
     figure: declared,
     label: t`Declared ${declared}`,
-    icon: <PenLine size={BAR_ICON_SIZE} />,
+    icon: <GapIcon name="pen-line" size={BAR_ICON_SIZE} />,
     name: t({ message: 'Declared', context: 'engine efficacy' }),
   };
 };
@@ -55,7 +56,7 @@ const resultBar = (reading: ControlTechniqueTestReading, ratio: number): CellBar
     figureColor: (reading.covered ? efficacyFigureColor(reading) : undefined) ?? color,
     figure: rate,
     label: t`OpenAEV ${rate}`,
-    icon: <FlaskConical size={BAR_ICON_SIZE} />,
+    icon: <Icon name="flask-conical" size={BAR_ICON_SIZE} />,
     name: t`OpenAEV`,
   };
 };
@@ -101,11 +102,11 @@ export const MatrixLegend = (): ReactNode => (
       <Trans>Engine efficacy, on the tested techniques</Trans>
     </span>
     <span className="flex items-center gap-1.5">
-      <PenLine aria-hidden size={BAR_ICON_SIZE} />
+      <GapIcon name="pen-line" size={BAR_ICON_SIZE} />
       <Trans context="engine efficacy">Declared</Trans>
     </span>
     <span className="flex items-center gap-1.5">
-      <FlaskConical aria-hidden size={BAR_ICON_SIZE} />
+      <Icon name="flask-conical" size={BAR_ICON_SIZE} />
       <Trans>OpenAEV result</Trans>
     </span>
   </div>

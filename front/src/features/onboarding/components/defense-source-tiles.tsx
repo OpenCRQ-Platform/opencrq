@@ -1,6 +1,5 @@
 import { Button } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ClipboardCheck } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { getConnectors } from '../../integrations';
@@ -65,7 +64,7 @@ export const SelfAssessmentTile: FunctionComponent = () => {
 
   return (
     <SourceTile
-      icon={<SourceGlyph icon={ClipboardCheck} />}
+      icon={<SourceGlyph icon="clipboard-check" />}
       chip={<ActiveChip count={count} />}
       name={t`Assess yourself`}
       count={count === undefined ? undefined : capabilitiesByHandLabel(count)}

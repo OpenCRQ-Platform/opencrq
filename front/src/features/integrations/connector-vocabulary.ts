@@ -1,7 +1,5 @@
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
-import { ClipboardCheck, Crosshair, Radar, ShieldAlert } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import type { ChipSeverity } from '@filigran/design-system';
 import type {
   ConnectorDomain,
@@ -14,6 +12,7 @@ import type {
 } from '@app/module/client';
 import type { StreamAlarm, StreamRelationship, StreamVerdict } from './opencti-stream-filter-utils';
 import type { ConnectorBannerSeverity } from './components/connector-banner';
+import type { AnyIconName } from '../../components/ui/gap-icon';
 import { formatDateMinute, formatList } from '../../utils';
 import { browserTimeZone } from '../../utils/date-utils';
 import { formatMinuteOfDay, utcOffsetLabel } from './connector-schedule-utils';
@@ -100,11 +99,11 @@ export const CONNECTOR_STATE_SEVERITY: Record<ConnectorState, ChipSeverity> = {
 };
 
 /** The mark a domain carries, the same one on its section header and beside its facet group. */
-export const CONNECTOR_DOMAIN_ICON: Record<ConnectorDomain, LucideIcon> = {
-  vulnerability: ShieldAlert,
-  simulation: Crosshair,
-  compliance: ClipboardCheck,
-  threat_intelligence: Radar,
+export const CONNECTOR_DOMAIN_ICON: Record<ConnectorDomain, AnyIconName> = {
+  vulnerability: 'shield-alert',
+  simulation: 'crosshair',
+  compliance: 'clipboard-check',
+  threat_intelligence: 'radar',
 };
 
 export const connectorDomainLabel = (domain: ConnectorDomain): string => {

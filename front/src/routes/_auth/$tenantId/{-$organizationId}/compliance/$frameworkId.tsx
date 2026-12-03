@@ -1,8 +1,7 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { EntityUnavailable } from '../../../../../components/layout';
 import { scopePath } from '../../../../../utils/scope-path-utils';
@@ -76,7 +75,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/compli
                 rel="noreferrer noopener"
                 className="flex items-center gap-1 underline txt-sub-content"
               >
-                <ExternalLink className="size-4 shrink-0" />
+                <Icon name="external-link" size={16} className="shrink-0" />
                 <Trans>Open in Drata</Trans>
               </a>
             )}

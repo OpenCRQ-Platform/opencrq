@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
-import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Icon } from '@filigran/design-system';
 import { StepProgressRing } from './step-progress-ring';
 
 interface WizardStepIndicatorStep {
@@ -64,7 +64,7 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
                   : 'bg-muted text-muted-foreground'
               }`}
             >
-              {isDone(step, index) ? <Check className="h-4 w-4" /> : index + 1}
+              {isDone(step, index) ? <Icon name="check" size={16} /> : index + 1}
               {progress !== undefined && <StepProgressRing fraction={progress.fraction} />}
               {syncing && (
                 // The static ring still tells a reader who asked for no motion that a source imports.

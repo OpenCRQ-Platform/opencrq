@@ -1,4 +1,4 @@
-import { Button, Chip, Paper } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -8,7 +8,6 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { List, Network, ServerOff } from 'lucide-react';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
@@ -27,6 +26,7 @@ import { formatNumber } from '../../../utils/format-number';
 import { buildDependencyGraph } from '../../asset-dependencies/dependency-graph-utils';
 import { DependencyGraphCard, DependencyGraphDepthSelect, LinkRoleChips } from '../../asset-dependencies';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { ImpactExplanationButton, LinkShareExplanationButton } from './impact/impact-explanation';
 import { useOpenRiskScenarioEdit } from './risk-scenario-edit-context';
 
@@ -206,8 +206,8 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
   );
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
-    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
   const graphOutcome = graph?.attackOutcome ?? null;
@@ -262,7 +262,7 @@ export const RiskScenarioTargets: FunctionComponent<RiskScenarioTargetsProps> = 
 
 const TargetsErrorCard: FunctionComponent = () => (
   <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-    <ServerOff className="h-12 w-12 text-muted-foreground" />
+    <GapIcon name="server-off" size={24} className="text-muted-foreground" />
     <div className="text-center">
       <p className="txt-subtitle font-medium">
         <Trans>Failed to load targeted supporting assets</Trans>
@@ -279,7 +279,7 @@ const NoPrimaryAssetCard: FunctionComponent = () => {
   const openEdit = useOpenRiskScenarioEdit();
   return (
     <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-      <ServerOff className="h-12 w-12 text-muted-foreground" />
+      <GapIcon name="server-off" size={24} className="text-muted-foreground" />
       <p className="txt-subtitle text-center font-medium">
         <Trans>This scenario targets no primary asset</Trans>
       </p>

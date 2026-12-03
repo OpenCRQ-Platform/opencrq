@@ -6,7 +6,6 @@ import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ShieldAlert } from 'lucide-react';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useId } from 'react';
 import type { ScenarioTrendReading } from '../risk-treatment-utils';
@@ -23,6 +22,7 @@ import { AGGREGATE_RISK_WINDOW_DAYS } from '../aggregate-risk-utils';
 import { changeTitleSince, formatPointsChange, formatTrendMonth, TrendChangeChip } from '../components/trend-change-chip';
 import { readScenarioTrend, scenarioTrendWindow } from '../risk-treatment-utils';
 import { useRiskTreatmentSeries } from '../use-risk-treatment-series';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { LossExceedanceCard } from './loss-exceedance-card';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -249,7 +249,7 @@ export const RiskTreatmentScenarioCard: FunctionComponent<RiskTreatmentScenarioC
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--fds-radius-sm)]"
           style={{ background: paint.fill, color: paint.glyph }}
         >
-          <ShieldAlert className="h-5 w-5" />
+          <GapIcon name="shield-alert" size={20} />
         </span>
         <Text variant="title-md" as="h2" id={titleId} className="min-w-0">
           <Link

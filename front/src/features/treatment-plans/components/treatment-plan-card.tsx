@@ -1,8 +1,7 @@
 import type { TreatmentPlanStatus } from '@app/module/client';
-import { Card, CardHeader, CardTitle, ProgressBar, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Icon, ProgressBar, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -53,7 +52,7 @@ export const TreatmentPlanCard: FunctionComponent<TreatmentPlanCardProps> = ({ p
     <Card gap={16} padding={16} className={`h-full ${CARD_CONTENT_FILLS}`} data-testid="treatment-plan-card" onClick={() => onNavigate(plan.id)}>
       <CardHeader
         action={(
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem onClick={() => onDelete(plan.id)}>
               <Trans>Delete</Trans>
             </IconActionsItem>

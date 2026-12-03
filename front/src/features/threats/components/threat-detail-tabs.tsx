@@ -1,9 +1,9 @@
 import type { ThreatEntityType } from '@app/module/client';
 import { Trans } from '@lingui/react/macro';
-import { Shield } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { ThreatOrigin } from './threat-origin';
 import type { LastObservedViaThreat } from './last-observed-via';
+import { Icon } from '@filigran/design-system';
 import { matchedTechniques } from './threat-hero-utils';
 import { ThreatTechniquesView } from './threat-techniques-view';
 
@@ -114,7 +114,7 @@ export const EmptyRow: FunctionComponent<{ children: string }> = ({ children }) 
 
 const NoRecognizedTechniques: FunctionComponent = () => (
   <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-    <Shield className="h-12 w-12 text-muted-foreground" />
+    <Icon name="shield" size={24} className="text-muted-foreground" />
     <div className="text-center">
       <p className="txt-subtitle2">
         <Trans>No ATT&CK techniques recognized</Trans>

@@ -53,6 +53,28 @@ const restrictedSyntaxRules = [
   ...localeFormattingSelectors,
 ];
 
+const DRAWER_RESTRICTION = {
+  name: '@filigran/design-system',
+  importNames: ['Drawer', 'DrawerContent', 'DrawerHeader', 'DrawerTrigger'],
+  message: 'Use FormDrawer, DisplayDrawer, or EditEntityDrawer from components/shared instead of the raw Drawer. If you need a new drawer variant, create it in components/shared/.',
+};
+
+const LUCIDE_RESTRICTION = {
+  name: 'lucide-react',
+  message: 'Draw an icon with the design system\'s <Icon name="...">. A glyph it does not ship goes through <GapIcon> from components/ui/gap-icon, the one file allowed to import lucide-react.',
+};
+
+const LUCIDE_SUBPATH_RESTRICTION = {
+  group: ['lucide-react/*'],
+  message: LUCIDE_RESTRICTION.message,
+};
+
+// They check the canvas glyphs' path data against lucide's own, which they read through its subpaths.
+const LUCIDE_GLYPH_TESTS = [
+  'src/features/asset-dependencies/dependency-graph-painter.test.ts',
+  'src/features/threats/components/threat-attribution-graph-glyphs.test.ts',
+];
+
 const sourceExtensions = ['.ts', '.tsx', '.js'];
 
 const appLayer = ['./routes', './router.ts', './router-context.ts', './routeTree.gen.ts', './app.tsx', './main.tsx'];
@@ -180,16 +202,30 @@ export default defineConfig([
       'src/components/shared/display-drawer.tsx',
       'src/components/shared/drawer-content.tsx',
       'src/features/members/components/add-members-drawer.tsx',
+      'src/components/ui/gap-icon.tsx',
+      ...LUCIDE_GLYPH_TESTS,
     ],
     rules: {
-      /** Enforce usage of generic drawer wrappers instead of the raw design-system Drawer */
-      'no-restricted-imports': ['error', {
-        paths: [{
-          name: '@filigran/design-system',
-          importNames: ['Drawer', 'DrawerContent', 'DrawerHeader', 'DrawerTrigger'],
-          message: 'Use FormDrawer, DisplayDrawer, or EditEntityDrawer from components/shared instead of the raw Drawer. If you need a new drawer variant, create it in components/shared/.',
-        }],
-      }],
+      /** Enforce usage of generic drawer wrappers instead of the raw design-system Drawer, and the design system's Icon over lucide-react */
+      'no-restricted-imports': ['error', { paths: [DRAWER_RESTRICTION, LUCIDE_RESTRICTION], patterns: [LUCIDE_SUBPATH_RESTRICTION] }],
+    },
+  },
+  {
+    files: LUCIDE_GLYPH_TESTS,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [DRAWER_RESTRICTION, LUCIDE_RESTRICTION] }],
+    },
+  },
+  {
+    // The drawer wrappers may import the raw Drawer, not lucide-react.
+    files: [
+      'src/components/shared/form-drawer.tsx',
+      'src/components/shared/display-drawer.tsx',
+      'src/components/shared/drawer-content.tsx',
+      'src/features/members/components/add-members-drawer.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [LUCIDE_RESTRICTION], patterns: [LUCIDE_SUBPATH_RESTRICTION] }],
     },
   },
   {

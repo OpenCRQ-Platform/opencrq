@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Icon } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -67,7 +66,7 @@ const DrataReadinessCell: FunctionComponent<{ framework: RouterOutputs['drata'][
 
 const AssessmentRowActions: FunctionComponent<{ published: boolean, onDelete: () => void }> = ({ published, onDelete }) => (
   <div className="flex items-center justify-end">
-    <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+    <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
       <IconActionsItem
         disabled={published}
         onClick={(e) => {

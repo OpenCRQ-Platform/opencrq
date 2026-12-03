@@ -1,10 +1,9 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { INTEGRATION_SOURCES } from '@app/module/client';
 import type { ConnectorDomain, IntegrationSource } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import { LayoutGrid, List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -22,6 +21,7 @@ import {
 } from '../connector-list-utils';
 import { connectorsListSearchSchema, toConnectorFilters, toConnectorUrlFilters } from '../connectors-list-search';
 import { DebouncedSearchField, TooltipHintProvider } from '../../../components/shared';
+import { AnyIcon } from '../../../components/ui/gap-icon';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { useHasManageSecurity, usePersistedView, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -130,10 +130,7 @@ const ConnectorRow: FunctionComponent<{
     )
 );
 
-const SectionIcon: FunctionComponent<{ domain: ConnectorDomain }> = ({ domain }) => {
-  const Icon = CONNECTOR_DOMAIN_ICON[domain];
-  return <Icon className="size-3.5" />;
-};
+const SectionIcon: FunctionComponent<{ domain: ConnectorDomain }> = ({ domain }) => <AnyIcon name={CONNECTOR_DOMAIN_ICON[domain]} size={16} />;
 
 export const ConnectorsPage: FunctionComponent<{ tab: ConnectorTab }> = ({ tab }) => {
   const { filters: urlFilters, setFilters: setUrlFilters } = useUrlListFilters(connectorsListSearchSchema);
@@ -144,8 +141,8 @@ export const ConnectorsPage: FunctionComponent<{ tab: ConnectorTab }> = ({ tab }
   const canConfigure = useHasManageSecurity();
 
   const viewItems: Array<IconButtonGroupItem<'grid' | 'table'>> = [
-    { value: 'grid', icon: <LayoutGrid className="size-4" />, tooltip: t`Cards view` },
-    { value: 'table', icon: <List className="size-4" />, tooltip: t`Lines view` },
+    { value: 'grid', icon: <Icon name="layout-grid" size={16} />, tooltip: t`Cards view` },
+    { value: 'table', icon: <Icon name="list" size={16} />, tooltip: t`Lines view` },
   ];
 
   const entries = useConnectorEntries();

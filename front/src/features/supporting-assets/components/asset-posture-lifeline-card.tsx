@@ -1,9 +1,8 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared';
@@ -183,7 +182,7 @@ export const AssetPostureLifelineCard: FunctionComponent<AssetPostureLifelineCar
         className="flex items-center gap-1 self-end txt-sub-content text-primary hover:underline"
       >
         <Trans>View events</Trans>
-        <ChevronRight className="size-3.5" aria-hidden />
+        <Icon name="chevron-right" size={16} />
       </Link>
     </SectionCard>
   );

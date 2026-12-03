@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core';
-import { Bell } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { formatTimestamp } from '../../../utils';
 import { parseMemberAdded } from '../member-added-notification';
 
@@ -45,7 +45,7 @@ export const GenericNotificationItem: FunctionComponent<GenericNotificationItemP
   return (
     <div className="flex gap-3">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Bell className="size-4" />
+        <Icon name="bell" size={16} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className={`text-sm leading-tight ${notification.read ? 'font-normal' : 'font-semibold'}`}>

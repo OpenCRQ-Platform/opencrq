@@ -1,9 +1,8 @@
-import { Checkbox, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Checkbox, Icon, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { MessageDescriptor } from '@lingui/core';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { TooltipHintProvider } from './tooltip-hint';
 
@@ -97,7 +96,7 @@ export const CapabilitiesChecklist: FunctionComponent<CapabilitiesChecklistProps
                             <TooltipHintProvider>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Info className="h-4 w-4 text-muted-foreground" />
+                                  <Icon name="info" size={16} className="text-muted-foreground" />
                                 </TooltipTrigger>
                                 <TooltipContent>{i18n._(capabilityInfo.description)}</TooltipContent>
                               </Tooltip>

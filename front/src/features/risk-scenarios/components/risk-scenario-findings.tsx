@@ -2,13 +2,12 @@ import type { ScenarioFindingSortKey } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Button, Chip, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { SCENARIO_FINDING_SORT_KEYS } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Bug, List, ShieldCheck, TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
@@ -244,7 +243,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   if (isError) {
     return (
       <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-        <TriangleAlert className="h-12 w-12 text-destructive" />
+        <Icon name="triangle-alert" size={24} className="text-destructive" />
         <div className="text-center">
           <p className="txt-subtitle font-medium">
             <Trans>Findings could not be loaded</Trans>
@@ -263,7 +262,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   if (data === undefined || data.summary.unfiltered === 0) {
     return (
       <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-        <ShieldCheck className="h-12 w-12 text-muted-foreground" />
+        <Icon name="shield-check" size={24} className="text-muted-foreground" />
         <div className="text-center">
           <p className="txt-subtitle font-medium">
             <Trans>No findings on this scenario</Trans>
@@ -359,8 +358,8 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
 export const RiskScenarioFindings: FunctionComponent<RiskScenarioFindingsProps> = ({ riskScenarioId }) => {
   const { filters, setFilters } = useUrlListFilters(riskScenarioFindingsListSearchSchema);
   const viewItems: Array<IconButtonGroupItem<'all' | 'unique'>> = [
-    { value: 'all', icon: <List className="size-4" />, tooltip: t`By finding` },
-    { value: 'unique', icon: <Bug className="size-4" />, tooltip: t`By CVE` },
+    { value: 'all', icon: <Icon name="list" size={16} />, tooltip: t`By finding` },
+    { value: 'unique', icon: <Icon name="bug" size={16} />, tooltip: t`By CVE` },
   ];
 
   return (

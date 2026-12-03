@@ -10,6 +10,7 @@ import { DetailPageLayout, TooltipHint, TooltipHintProvider } from '../../../com
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -135,7 +136,7 @@ export const DependencyRulesDataTable: FunctionComponent = () => {
               {t`Edit`}
             </IconActionsItem>
             <IconActionsItem
-              startIcon={<Icon name={row.original.enabled ? 'circle-stop' : 'play'} size={16} />}
+              startIcon={row.original.enabled ? <GapIcon name="pause" size={16} /> : <Icon name="play" size={16} />}
               onClick={() => toggle(row.original)}
             >
               {row.original.enabled ? t`Disable` : t`Enable`}

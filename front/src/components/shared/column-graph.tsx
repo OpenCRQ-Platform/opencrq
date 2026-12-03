@@ -1,11 +1,11 @@
-import { IconButton } from '@filigran/design-system';
+import { Icon, IconButton } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { LocateFixed, Maximize, Minimize, Scan, ZoomIn, ZoomOut } from 'lucide-react';
 import type { MouseEvent, PointerEvent, ReactElement, ReactNode, RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
 import type { Box, Curve, Point } from './column-graph-geometry';
+import { GapIcon } from '../ui/gap-icon';
 import { boxContains, distanceToCurve, edgeCurve } from './column-graph-geometry';
 import { MIN_ZOOM, NODE_RADIUS } from './column-graph-paint';
 import { pinUnlinkedBelow, spreadPeersOnce } from './column-graph-utils';
@@ -613,14 +613,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             <IconButton
               priority="tertiary"
               aria-label={centreOnMarkedLabel}
-              icon={<LocateFixed className="size-4" aria-hidden />}
+              icon={<Icon name="locate-fixed" size={16} />}
               onClick={centreOnMarked}
             />
           )}
           <IconButton
             priority="tertiary"
             aria-label={t`Recentre the graph`}
-            icon={<Scan className="size-4" aria-hidden />}
+            icon={<GapIcon name="scan" size={16} />}
             onClick={() => {
               zoomedByHandRef.current = false;
               const graph = graphRef.current;
@@ -634,13 +634,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           <IconButton
             priority="tertiary"
             aria-label={t`Zoom in`}
-            icon={<ZoomIn className="size-4" aria-hidden />}
+            icon={<GapIcon name="zoom-in" size={16} />}
             onClick={() => stepZoom(ZOOM_STEP)}
           />
           <IconButton
             priority="tertiary"
             aria-label={t`Zoom out`}
-            icon={<ZoomOut className="size-4" aria-hidden />}
+            icon={<GapIcon name="zoom-out" size={16} />}
             onClick={() => stepZoom(1 / ZOOM_STEP)}
           />
           <span aria-hidden className="mx-1 my-0.5 border-t border-elevation-subtle-soft" />
@@ -648,8 +648,8 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
             priority="tertiary"
             aria-label={isFullScreen ? t`Leave full screen` : t`Show the graph full screen`}
             icon={isFullScreen
-              ? <Minimize className="size-4" aria-hidden />
-              : <Maximize className="size-4" aria-hidden />}
+              ? <Icon name="minimize" size={16} />
+              : <GapIcon name="maximize" size={16} />}
             onClick={onToggleFullScreen}
           />
         </div>

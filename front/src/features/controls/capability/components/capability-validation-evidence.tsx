@@ -5,12 +5,12 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { SecurityPlatformFamily } from '../types/capability';
 import type { ValidationEvidenceLine } from '../types/validation';
 import type { EvidenceFunctionFilter, EvidenceResultFilter } from '../capability-validation-evidence-list-search';
+import { Icon } from '@filigran/design-system';
 import { SingleSelectField } from '../../../../components/shared';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
@@ -188,7 +188,7 @@ export const CapabilityValidationEvidence = ({
             className="inline-flex items-center gap-1 hover:underline"
           >
             <Trans>Open in OpenAEV</Trans>
-            <ExternalLink className="size-3" />
+            <Icon name="external-link" size={16} />
           </a>
         );
       },

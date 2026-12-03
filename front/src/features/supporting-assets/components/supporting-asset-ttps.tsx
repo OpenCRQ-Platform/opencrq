@@ -1,9 +1,8 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, ExpectationType } from '@app/module/client';
 import { DEFAULT_PHISHING_SUSCEPTIBILITY, resolveSeverityBand } from '@app/module/client';
-import { Bug, Eye, Shield, UserRound } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +13,7 @@ import type { TechniqueScoreCell, TechniqueScoreFinding } from './technique-scor
 import type { TechniqueTests, TestTally } from './technique-tests-utils';
 import { MetricInfo } from '../../../components/shared';
 import { DataPageWithTtpMatrix } from '../../../components/ui/data-page-layout';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { cn, getAssetCategoryLabel } from '../../../utils';
@@ -38,13 +38,13 @@ interface SupportingAssetTtpsProps {
 
 const NO_TESTS: TechniqueTests = { prevention: null, detection: null };
 
-const READING_ICON_SIZE = 12;
+const READING_ICON_SIZE = 16;
 
 const NO_DATA_COLOR = 'var(--fds-text-default-disabled)';
 
 const vulnerabilityReading = (cell: TechniqueScoreCell | null): CellReading => {
   const isSusceptibility = cell?.source === 'susceptibility';
-  const icon = isSusceptibility ? <UserRound size={READING_ICON_SIZE} /> : <Bug size={READING_ICON_SIZE} />;
+  const icon = isSusceptibility ? <GapIcon name="user-round" size={READING_ICON_SIZE} /> : <Icon name="bug" size={READING_ICON_SIZE} />;
   if (cell === null) {
     return { icon, color: NO_DATA_COLOR, figure: '', label: t`Vulnerability: no finding` };
   }
@@ -58,7 +58,7 @@ const vulnerabilityReading = (cell: TechniqueScoreCell | null): CellReading => {
 
 /** The figure is the ratio, never the share: a technique tested once must not read as one tested a hundred times. */
 const testReading = (type: ExpectationType, tally: TestTally | null): CellReading => {
-  const icon = type === 'prevention' ? <Shield size={READING_ICON_SIZE} /> : <Eye size={READING_ICON_SIZE} />;
+  const icon = type === 'prevention' ? <Icon name="shield" size={READING_ICON_SIZE} /> : <Icon name="eye" size={READING_ICON_SIZE} />;
   if (tally === null) {
     return { icon, color: NO_DATA_COLOR, figure: '', label: tallyHereLabel(type, null) };
   }
@@ -252,7 +252,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
   if (techniques.length === 0 && !isLoading) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-        <Shield className="h-12 w-12 text-muted-foreground" />
+        <Icon name="shield" size={24} className="text-muted-foreground" />
         <div className="text-center">
           <p className="txt-subtitle2">
             <Trans>No ATT&CK techniques associated</Trans>

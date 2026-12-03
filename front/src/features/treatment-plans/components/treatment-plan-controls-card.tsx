@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { PencilIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -105,7 +104,7 @@ export const TreatmentPlanControlsCard: FunctionComponent<TreatmentPlanControlsC
     <SectionCard
       title={<Trans>Moves of the plan · {moveCount}</Trans>}
       headerAction={(
-        <Button priority="tertiary" size="sm" startIcon={<PencilIcon className="size-3" />} onClick={onEditControls}>
+        <Button priority="tertiary" size="sm" startIcon={<Icon name="pencil" size={16} />} onClick={onEditControls}>
           {moveCount === 0 ? <Trans>Choose the controls</Trans> : <Trans>Edit the controls</Trans>}
         </Button>
       )}

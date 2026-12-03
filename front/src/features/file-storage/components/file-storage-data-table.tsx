@@ -1,9 +1,9 @@
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { useParams } from '@tanstack/react-router';
-import { Download } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
+import { Icon } from '@filigran/design-system';
 import { ActorName } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -43,7 +43,7 @@ export const FileStorageDataTable: FunctionComponent = () => {
         className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
         aria-label={t`Download`}
       >
-        <Download className="h-4 w-4" />
+        <Icon name="download" size={16} />
       </a>
     ),
   };

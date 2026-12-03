@@ -1,6 +1,5 @@
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { Bot, EllipsisVertical, UserRound } from 'lucide-react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -33,6 +32,7 @@ import { resolveAssetsEmptyState } from '../assets-empty-state-utils';
 import { exposureIsNotApplicable } from '../exposure-utils';
 import { identityGlanceOf } from '../identity-glance-utils';
 import { SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS, supportingAssetsListSearchSchema } from '../supporting-assets-list-search';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { postureBandWord } from './posture-band-word';
 import { SupportingAssetCreateSheet } from './supporting-asset-create-sheet';
 
@@ -166,8 +166,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
             {glance !== null && (
               <span title={glance === 'human' ? t`Human identity` : t`Non-human identity`}>
                 {glance === 'human'
-                  ? <UserRound className="h-3.5 w-3.5 text-muted-foreground" aria-label={t`Human identity`} />
-                  : <Bot className="h-3.5 w-3.5 text-muted-foreground" aria-label={t`Non-human identity`} />}
+                  ? <GapIcon name="user-round" size={16} className="text-muted-foreground" aria-label={t`Human identity`} />
+                  : <Icon name="bot" size={16} className="text-muted-foreground" aria-label={t`Non-human identity`} />}
               </span>
             )}
             <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" />
@@ -326,7 +326,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();
@@ -471,7 +471,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
                     onSelect={() => applyFilters({ source: supportingAssetsListSearchSchema.shape.source.parse(source) })}
                   >
                     <span className="flex items-center gap-1.5">
-                      {source === NO_SOURCE && <UserRound className="h-3.5 w-3.5" />}
+                      {source === NO_SOURCE && <GapIcon name="user-round" size={16} />}
                       {icon !== null && <img src={icon} alt="" className="h-3.5 w-3.5 rounded-full object-contain" />}
                       {sourceFilterLabel(source)}
                       <span className="text-muted-foreground">({assetCount})</span>

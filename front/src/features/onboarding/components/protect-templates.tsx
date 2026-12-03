@@ -2,12 +2,11 @@ import { Button, Card, CardHeader, CardMetaBar, CardOverview, CardTitle, Chip } 
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Factory, Landmark, Lightbulb, Mail, Plus, UserRound, Users } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { uuidv7 } from 'uuidv7';
 import type { ProtectTemplate, ProtectTemplateKey } from '../protect-utils';
+import type { AnyIconName } from '../../../components/ui/gap-icon';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -17,13 +16,13 @@ import { protectTemplateName } from '../protect-labels';
 import { findCategoryId, findTemplateAsset, PROTECT_TEMPLATES } from '../protect-utils';
 import { SourceGlyph } from './source-tile';
 
-const TEMPLATE_ICONS: Record<ProtectTemplateKey, LucideIcon> = {
-  'customer-data': Users,
-  'payments-and-treasury': Landmark,
-  'production-and-operations': Factory,
-  'hr-data': UserRound,
-  'intellectual-property': Lightbulb,
-  'email-and-collaboration': Mail,
+const TEMPLATE_ICONS: Record<ProtectTemplateKey, AnyIconName> = {
+  'customer-data': 'users',
+  'payments-and-treasury': 'landmark',
+  'production-and-operations': 'factory',
+  'hr-data': 'user-round',
+  'intellectual-property': 'lightbulb',
+  'email-and-collaboration': 'mail',
 };
 
 export interface LinkTarget {
@@ -107,7 +106,7 @@ export const ProtectTemplates: FunctionComponent<ProtectTemplatesProps> = ({ org
           );
         })}
         <Card padding={16} gap={16} onClick={() => setAddingOwn(true)}>
-          <CardHeader icon={<SourceGlyph icon={Plus} />}>
+          <CardHeader icon={<SourceGlyph icon="plus" />}>
             <CardOverview>{t`Name it and pick its category`}</CardOverview>
             <CardTitle as="h3">{t`Add your own`}</CardTitle>
           </CardHeader>

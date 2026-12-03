@@ -1,8 +1,7 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type { AssetCategory, SupportingAssetExposure } from '@app/module/client';
-import { Columns3, List } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -83,8 +82,8 @@ export const AttackTechniquesCard: FunctionComponent<AttackTechniquesCardProps> 
   const tableKey = coverage === undefined ? 'finding-attack' : 'unique-finding-attack';
 
   const viewItems: Array<IconButtonGroupItem<TtpView>> = [
-    { value: 'matrix', icon: <Columns3 className="h-4 w-4" />, tooltip: t`Matrix view` },
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'matrix', icon: <Icon name="columns-3" size={16} />, tooltip: t`Matrix view` },
+    { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
   const totalAssetCount = coverage?.totalAssetCount ?? 0;

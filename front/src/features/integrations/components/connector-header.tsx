@@ -1,8 +1,7 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ConnectorSource } from '@app/module/client';
-import { MoreVertical, RefreshCw } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ConnectorDetail } from '../connector-detail-types';
@@ -92,7 +91,7 @@ export const ConnectorHeader: FunctionComponent<{ connector: ConnectorDetail }> 
         <div className="flex shrink-0 items-center gap-2">
           {connector.jobKind !== null && (
             <Button
-              startIcon={<RefreshCw className="size-4" />}
+              startIcon={<Icon name="refresh-cw" size={16} />}
               loading={syncNow.isPending}
               disabled={!controls.canSync}
               onClick={() => syncNow.mutate({ source: connector.source })}
@@ -143,7 +142,7 @@ export const ConnectorHeader: FunctionComponent<{ connector: ConnectorDetail }> 
             </Button>
           )}
           {controls.showReset && (
-            <IconActions size="md" icon={<MoreVertical className="size-4" />}>
+            <IconActions size="md" icon={<Icon name="ellipsis-vertical" size={16} />}>
               {showRunInventory && (
                 <IconActionsItem onSelect={() => runInventoryNow.mutate({ source: connector.source })}>
                   <Trans>Run inventory now</Trans>

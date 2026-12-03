@@ -1,10 +1,9 @@
-import { Button, Chip, IconButton, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Button, Chip, Icon, IconButton, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { postureBandForScore, postureSeverityBand, resolveSeverityBand, wholePercent } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, Eye, Info, Pencil, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type {
@@ -89,7 +88,7 @@ const LinkRolesHint: FunctionComponent<{ name: string, roles: ReadonlyArray<Supp
             aria-label={t`Roles of the link with ${name}: ${listed}`}
             className="ml-1 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-[var(--fds-radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
           >
-            <Info className="size-3.5" aria-hidden />
+            <Icon name="info" size={16} />
           </button>
         </TooltipTrigger>
         <TooltipContent side="top">{t`Roles: ${listed}`}</TooltipContent>
@@ -133,7 +132,7 @@ const NeighbourList: FunctionComponent<{
                   priority="tertiary"
                   className="shrink-0"
                   aria-label={t`Edit the link with ${name}`}
-                  icon={<Pencil className="size-3.5" aria-hidden />}
+                  icon={<Icon name="pencil" size={16} />}
                   onClick={() => onEditLink(primaryLink)}
                 />
               )}
@@ -142,7 +141,7 @@ const NeighbourList: FunctionComponent<{
                   priority="tertiary"
                   className="shrink-0"
                   aria-label={t`Show the link with ${name} in the graph`}
-                  icon={<Eye className="size-3.5" aria-hidden />}
+                  icon={<Icon name="eye" size={16} />}
                   onClick={() => onSelectEdge(edge.id)}
                 />
               )}
@@ -214,7 +213,7 @@ const RelationList: FunctionComponent<{
                 priority="tertiary"
                 className="shrink-0"
                 aria-label={t`Show the link with ${name} in the graph`}
-                icon={<Eye className="size-3.5" aria-hidden />}
+                icon={<Icon name="eye" size={16} />}
                 onClick={() => onSelectEdge(edge.id)}
               />
             )}
@@ -344,7 +343,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
         <IconButton
           priority="tertiary"
           aria-label={t`Close the panel`}
-          icon={<X className="size-4" aria-hidden />}
+          icon={<Icon name="x" size={16} />}
           onClick={onClose}
         />
       </div>
@@ -372,7 +371,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   params={{ tenantId, organizationId: primaryScope, primaryAssetId: node.id }}
                 >
                   <Trans>Open the asset</Trans>
-                  <ChevronRight className="size-3.5" aria-hidden />
+                  <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
             </div>
@@ -482,7 +481,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   params={{ tenantId, supportingAssetId: asset.id }}
                 >
                   <Trans>Open the asset</Trans>
-                  <ChevronRight className="size-3.5" aria-hidden />
+                  <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
             </div>

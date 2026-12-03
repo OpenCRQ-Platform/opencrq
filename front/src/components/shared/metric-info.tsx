@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
-import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@filigran/design-system';
 import { Popover, PopoverContent, PopoverTrigger } from '../legacy-ui';
 import { cn } from '../../utils';
 
@@ -88,7 +88,7 @@ export const MetricInfo: FunctionComponent<MetricInfoProps> = ({ title, what, ho
             className,
           )}
         >
-          <Info className="h-3 w-3" />
+          <Icon name="info" size={16} />
         </button>
       </PopoverTrigger>
       <PopoverContent

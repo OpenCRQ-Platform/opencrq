@@ -1,10 +1,9 @@
 import type { ThreatEntityType } from '@app/module/client';
 import { includesFolded } from '@app/utils/text-fold';
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { t } from '@lingui/core/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { List, Network } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
@@ -53,8 +52,8 @@ export const ThreatAttributionsTable: FunctionComponent<ThreatAttributionsTableP
   const view = isEmpty ? 'list' : chosenView;
 
   const viewItems: Array<IconButtonGroupItem<AttributionView>> = [
-    { value: 'list', icon: <List className="size-4" />, tooltip: t`List view` },
-    { value: 'graph', icon: <Network className="size-4" />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
   ];
   const viewToggle = isEmpty ? undefined : <IconButtonGroup items={viewItems} value={view} onChange={setView} />;
 

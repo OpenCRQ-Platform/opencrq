@@ -1,9 +1,8 @@
-import { Card, CardHeader, CardOverview, CardTitle, Chip, Paper, Spinner, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardOverview, CardTitle, Chip, Icon, Paper, Spinner, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Check, ShieldAlert } from 'lucide-react';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
@@ -29,13 +28,13 @@ interface SuggestionCardProps {
 
 export const SuggestionCard: FunctionComponent<SuggestionCardProps> = ({ suggestion, checked, creating, onToggle }) => (
   <Card padding={16} gap={16} selected={checked && !creating} disabled={creating} onClick={onToggle}>
-    <CardHeader icon={<SourceGlyph icon={ShieldAlert} />}>
+    <CardHeader icon={<SourceGlyph icon="shield-alert" />}>
       <CardOverview>{creating ? t`Creating…` : suggestionTargetLabel(suggestion)}</CardOverview>
       <CardTitle
         as="h3"
         endAdornment={creating
           ? <Spinner size="sm" tone="inherit" />
-          : checked ? <Check className="size-4" role="img" aria-label={t`Selected`} /> : undefined}
+          : checked ? <Icon name="check" size={16} aria-label={t`Selected`} /> : undefined}
       >
         {suggestionOutcomeLabel(suggestion)}
       </CardTitle>

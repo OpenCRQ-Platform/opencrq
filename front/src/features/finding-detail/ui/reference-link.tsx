@@ -1,6 +1,5 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { RemediationReference } from '../remediation-utils';
 import { referenceLabel } from '../remediation-utils';
@@ -21,7 +20,7 @@ export const ReferenceLink: FunctionComponent<{ reference: RemediationReference 
     className="flex min-w-0 flex-col gap-1"
   >
     <span className="flex min-w-0 items-center gap-1.5 font-content-base text-content-base text-primary underline-offset-4 hover:underline">
-      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+      <Icon name="external-link" size={16} className="shrink-0" />
       <span className="truncate">{referenceLabel(reference.url)}</span>
     </span>
     {(reference.fromCisa || (reference.tags ?? []).length > 0) && (

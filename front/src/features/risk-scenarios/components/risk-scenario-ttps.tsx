@@ -1,9 +1,8 @@
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -255,7 +254,7 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
 
 const EmptyPanel: FunctionComponent<{ title: ReactNode, hint: ReactNode, action?: ReactNode }> = ({ title, hint, action }) => (
   <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-    <Shield className="h-12 w-12 text-muted-foreground" />
+    <Icon name="shield" size={24} className="text-muted-foreground" />
     <div className="text-center">
       <p className="txt-subtitle2">{title}</p>
       <p className="txt-sub-content text-muted-foreground">{hint}</p>

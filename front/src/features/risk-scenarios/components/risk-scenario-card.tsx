@@ -1,6 +1,5 @@
 import type { ScenarioReadiness } from '@app/module/client';
-import { Card, CardHeader, CardOverview, CardTitle } from '@filigran/design-system';
-import { EllipsisVertical } from 'lucide-react';
+import { Card, CardHeader, CardOverview, CardTitle, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -109,7 +108,7 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
     >
       <CardHeader
         action={(
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem onClick={() => onDelete(id)}>
               <Trans>Delete</Trans>
             </IconActionsItem>

@@ -1,8 +1,7 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import type { ExpectationType } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { EllipsisVertical, Trash2 } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -103,7 +102,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
         const toggleLabel = current === 'applicable' ? t({ message: 'Set aside', context: 'action' }) : t`Mark applicable`;
         return (
           <div className="flex items-center justify-end">
-            <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+            <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
               <IconActionsItem
                 onClick={(e) => {
                   e.stopPropagation();
@@ -115,7 +114,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
               {row.original.sourceCount === 0 && (
                 <IconActionsItem
                   className="text-feedback-error-primary"
-                  startIcon={<Trash2 className="h-4 w-4 text-feedback-error-primary" />}
+                  startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
                   onClick={(e) => {
                     e.stopPropagation();
                     deleteConfirmation.requestConfirmation(row.original.id);

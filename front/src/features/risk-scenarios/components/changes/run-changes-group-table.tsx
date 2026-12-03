@@ -4,10 +4,10 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, linkOptions } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
+import { Icon } from '@filigran/design-system';
 import { AssetName } from '../../../../components/shared/asset-name';
 import { DebouncedSearchField } from '../../../../components/shared/debounced-search-field';
 import { DataPageLayout } from '../../../../components/ui/data-page-layout';
@@ -95,7 +95,7 @@ const BandCell: FunctionComponent<{ row: ChangeGroupRow, kind: ChangeGroupKind }
       return (
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
           <BandWord band={row.from} ofAsset={ofAsset} />
-          <ArrowRight aria-label={t`to`} className="size-3.5 text-muted-foreground" />
+          <Icon name="arrow-right" size={16} className="text-muted-foreground" aria-label={t`to`} />
           <BandWord band={row.to} ofAsset={ofAsset} />
         </span>
       );

@@ -1,7 +1,6 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { BudgetReviewStatus } from '../ui/review-chips';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
@@ -59,7 +58,7 @@ export const BudgetReviewHeaderActions: FunctionComponent<BudgetReviewHeaderActi
             )}
         </>
       )}
-    <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+    <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
       <IconActionsItem onClick={onDelete}>{t`Delete`}</IconActionsItem>
     </IconActions>
   </div>

@@ -1,6 +1,5 @@
-import { IconButton, Text } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Minus, Plus } from 'lucide-react';
 import type { FunctionComponent, Ref } from 'react';
 import type { TargetedCountry } from './targeted-countries-map-utils';
 import { CONCERNS_YOU_COLOR_TOKEN, TARGETED_COLOR_TOKEN } from './targeted-countries-map-utils';
@@ -51,8 +50,8 @@ export const TargetedCountriesMapOverlay: FunctionComponent<TargetedCountriesMap
 }) => (
   <>
     <div ref={zoomControlsRef} className="absolute top-3 left-3 flex flex-col gap-1">
-      <IconButton type="button" priority="secondary" size="sm" aria-label={t`Zoom in`} icon={<Plus className="size-4" />} onClick={onZoomIn} />
-      <IconButton type="button" priority="secondary" size="sm" aria-label={t`Zoom out`} icon={<Minus className="size-4" />} onClick={onZoomOut} />
+      <IconButton type="button" priority="secondary" size="sm" aria-label={t`Zoom in`} icon={<Icon name="plus" size={16} />} onClick={onZoomIn} />
+      <IconButton type="button" priority="secondary" size="sm" aria-label={t`Zoom out`} icon={<Icon name="minus" size={16} />} onClick={onZoomOut} />
     </div>
 
     <div className="absolute bottom-3 left-3 flex flex-col gap-1.5 rounded border border-[color:var(--fds-border-elevation-subtle-layer-1)] bg-[var(--fds-bg-elevation-default-layer-1)] px-2.5 py-2">

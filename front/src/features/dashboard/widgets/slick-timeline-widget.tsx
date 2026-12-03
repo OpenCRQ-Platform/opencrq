@@ -1,5 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
-import { Activity, DollarSign } from 'lucide-react';
+import { Icon, Skeleton, SkeletonGroup } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -14,6 +13,7 @@ import { bandFormatters, DEFAULT_BAND_WINDOW, toBandChartSeries } from '../expos
 import { BandWindowSelect } from '../components/band-window-select';
 import { Caption, Figure, MetaChip, Panel } from '../components/slick-primitives';
 import { useExposureBandData } from '../use-exposure-band-data';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 export interface BandForecast {
   /** What is being projected, e.g. a control name. */
@@ -91,8 +91,8 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
   const projection = isMoney ? forecast ?? null : null;
 
   const metricItems: Array<IconButtonGroupItem<BandMetric>> = [
-    { value: 'ale', icon: <DollarSign className="h-4 w-4" />, tooltip: t`Annual loss exposure, in money` },
-    { value: 'lef', icon: <Activity className="h-4 w-4" />, tooltip: t`Loss events per year` },
+    { value: 'ale', icon: <GapIcon name="dollar-sign" size={16} />, tooltip: t`Annual loss exposure, in money` },
+    { value: 'lef', icon: <Icon name="activity" size={16} />, tooltip: t`Loss events per year` },
   ];
 
   const seriesNames = {

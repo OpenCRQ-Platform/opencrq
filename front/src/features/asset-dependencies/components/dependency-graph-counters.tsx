@@ -1,8 +1,8 @@
 import { plural } from '@lingui/core/macro';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { DependencyGraphModel, DependencyHighlight } from '../dependency-graph-utils';
+import { Icon } from '@filigran/design-system';
 import { criticalityRingProperty, dependencyHighlights } from '../dependency-graph-utils';
 import { cn } from '../../../utils';
 
@@ -87,8 +87,8 @@ export const DependencyGraphCounters: FunctionComponent<DependencyGraphCountersP
               )}
             >
               {isOpen
-                ? <ChevronDown className="size-3" aria-hidden />
-                : <ChevronRight className="size-3" aria-hidden />}
+                ? <Icon name="chevron-down" size={16} />
+                : <Icon name="chevron-right" size={16} />}
               {counter.label}
             </button>
           );

@@ -1,7 +1,6 @@
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
-import { Chip } from '@filigran/design-system';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { Chip, Icon } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import type { LifelineDirection } from '../../../components/shared';
 import { roundPercentPoints } from '@app/utils/decimals';
@@ -53,12 +52,11 @@ export const TrendChangeChip: FunctionComponent<TrendChangeChipProps> = ({ readi
     return null;
   }
   const chip = readChangeChip({ change: reading.change, direction: reading.direction }, formatChange);
-  const Arrow = chip.sign > 0 ? ArrowUp : ArrowDown;
   return (
     <Chip
       label={chip.label}
       severity={CHANGE_SEVERITY[chip.direction]}
-      startIcon={chip.sign === 0 ? undefined : <Arrow className="h-4 w-4" />}
+      startIcon={chip.sign === 0 ? undefined : <Icon name={chip.sign > 0 ? 'arrow-up' : 'arrow-down'} size={16} />}
       title={title ?? t`Change over 12 months`}
       className="tabular-nums"
     />

@@ -1,7 +1,7 @@
 import { Plural } from '@lingui/react/macro';
-import { ChevronRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { RemediationReference } from '../remediation-utils';
+import { Icon } from '@filigran/design-system';
 import { ReferenceLink } from './reference-link';
 
 /**
@@ -19,7 +19,7 @@ export const OtherReferencesCard: FunctionComponent<{ references: Array<Remediat
   return (
     <details className="group flex flex-col gap-2">
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 font-content-compact text-content-compact text-default-secondary">
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        <Icon name="chevron-right" size={16} className="shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
         <Plural value={references.length} one="# other reference" other="# other references" />
       </summary>
       <ul className="mt-3 flex flex-col">

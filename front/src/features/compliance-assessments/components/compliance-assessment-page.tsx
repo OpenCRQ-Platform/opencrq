@@ -1,10 +1,9 @@
 import type { MaturitySummary } from '@app/module/client';
 import { summariseMaturity } from '@app/module/client';
-import { Button, ProgressBar } from '@filigran/design-system';
+import { Button, Icon, ProgressBar } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, EllipsisVertical, LockOpen } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -33,6 +32,7 @@ import {
 import { AssessmentStatusChip } from '../ui/maturity-chips';
 import { MaturityGauge } from '../ui/maturity-gauge';
 import { averageMaturityLabel } from '../ui/maturity-labels';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { AssessmentByline } from './assessment-byline';
 import { ComplianceAnswerDrawer } from './compliance-answer-drawer';
 import { ComplianceAssessmentRenameDrawer } from './compliance-assessment-rename-drawer';
@@ -179,14 +179,14 @@ export const ComplianceAssessmentPage: FunctionComponent<{ assessment: Complianc
             aria-label={t`Back to the assessments`}
             className="inline-flex h-8 w-8 items-center justify-center text-primary"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <Icon name="arrow-left" size={16} />
           </Link>
         )}
         actions={(
           <div className="flex items-center gap-2">
             <AssessmentStatusChip status={assessment.status} />
             {locked && (
-              <Button priority="secondary" startIcon={<LockOpen className="size-4" />} onClick={() => setReopenOpen(true)}>
+              <Button priority="secondary" startIcon={<GapIcon name="lock-open" size={16} />} onClick={() => setReopenOpen(true)}>
                 <Trans>Reopen</Trans>
               </Button>
             )}
@@ -195,7 +195,7 @@ export const ComplianceAssessmentPage: FunctionComponent<{ assessment: Complianc
                 <Button onClick={() => setPublishOpen(true)}>
                   <Trans>Publish</Trans>
                 </Button>
-                <IconActions icon={<EllipsisVertical className="h-4 w-4" />} priority="secondary" size="md">
+                <IconActions icon={<Icon name="ellipsis-vertical" size={16} />} priority="secondary" size="md">
                   <IconActionsItem onClick={() => setRenameOpen(true)}>{t`Rename`}</IconActionsItem>
                   <IconActionsItem onClick={() => setDeleteOpen(true)}>{t`Delete`}</IconActionsItem>
                 </IconActions>

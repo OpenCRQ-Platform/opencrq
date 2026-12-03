@@ -1,10 +1,9 @@
-import { Button, Chip, Textarea } from '@filigran/design-system';
+import { Button, Chip, Icon, Textarea } from '@filigran/design-system';
 import { Suspense, useEffect, useId } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowRight, Pencil, Sparkles } from 'lucide-react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { useParams, useRouter } from '@tanstack/react-router';
@@ -93,7 +92,7 @@ const EffectivenessLine: FunctionComponent<{ initial: EffectivenessInputs, curre
       {changed && (
         <>
           <del className="txt-sub-content text-muted-foreground">{effectivenessText(before.band, before.score)}</del>
-          <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
+          <Icon name="arrow-right" size={16} className="text-muted-foreground" />
         </>
       )}
       {after === null
@@ -148,14 +147,14 @@ const AxisFromTo = <T extends string>({ question, infoLabel, info, values, label
           <span className="txt-container-title text-muted-foreground [grid-area:current-label]">{t`Current`}</span>
           <div className="flex w-36 flex-col justify-center gap-0.5 rounded-sm border border-border px-3 py-2 [grid-area:current]">
             <span className="inline-flex items-center gap-1 txt-sub-content text-muted-foreground">
-              {saved.attached ? <Sparkles className="size-3" aria-hidden /> : <Pencil className="size-3" aria-hidden />}
+              {saved.attached ? <Icon name="sparkles" size={16} /> : <Icon name="pencil" size={16} />}
               {saved.attached ? t`Auto` : t`Manual`}
             </span>
             <span className={saved.value === null ? 'italic text-muted-foreground' : 'font-semibold'}>
               {saved.value === null ? t`Not assessed` : labelOf(saved.value)}
             </span>
           </div>
-          <ArrowRight className={`size-4 self-center [grid-area:arrow] ${moved ? 'text-primary' : 'text-muted-foreground'}`} aria-hidden />
+          <Icon name="arrow-right" size={16} className={`self-center [grid-area:arrow] ${moved ? 'text-primary' : 'text-muted-foreground'}`} />
           <span className="self-center txt-container-title text-primary [grid-area:target-label]">{t`Target`}</span>
           <div role="group" aria-labelledby={questionId} className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2 [grid-area:targets] @[48rem]:grid-cols-[repeat(5,minmax(0,1fr))]">
             <Button
@@ -168,7 +167,7 @@ const AxisFromTo = <T extends string>({ question, infoLabel, info, values, label
               onClick={() => onPick('auto')}
             >
               <span className="flex flex-col items-center">
-                <span className="inline-flex items-center gap-1"><Sparkles className="size-3.5" aria-hidden />{t`Auto`}</span>
+                <span className="inline-flex items-center gap-1"><Icon name="sparkles" size={16} />{t`Auto`}</span>
                 <span className="txt-mini font-normal">{autoHint}</span>
               </span>
             </Button>

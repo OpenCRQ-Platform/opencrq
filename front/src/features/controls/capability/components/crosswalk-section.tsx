@@ -1,8 +1,7 @@
 import type { FunctionComponent } from 'react';
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Waypoints } from 'lucide-react';
 import type { CapabilityCrosswalk } from '../types/capability';
 import { SectionCard } from '../../../../components/shared';
 import { groupCrosswalkByFramework } from '../utils/crosswalk-frameworks';
@@ -17,7 +16,7 @@ export const CrosswalkSection: FunctionComponent<CrosswalkSectionProps> = ({ cro
   return (
     <SectionCard title={t`Crosswalk to external frameworks`}>
       <div className="flex items-start gap-2">
-        <Waypoints className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Icon name="waypoints" size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
         <p className="txt-sub-content text-muted-foreground">
           <Trans>
             This control is equivalent to the requirements and controls listed below in external

@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ArrowLeft } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -77,7 +76,7 @@ export const TreatmentPlanPage: FunctionComponent<TreatmentPlanPageProps> = ({ p
             aria-label={t`Back to the treatment plans`}
             className="inline-flex h-8 w-8 items-center justify-center text-primary"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <Icon name="arrow-left" size={16} />
           </Link>
         )}
         actions={(

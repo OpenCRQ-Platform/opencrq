@@ -1,7 +1,6 @@
-import { IconButton, Paper } from '@filigran/design-system';
+import { Icon, IconButton, Paper } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { Check, Copy } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { JobLogGroup } from '../run-types';
 import type { LogGroupView, TimedLogLine } from '../logs-utils';
@@ -47,8 +46,8 @@ export const CopyButton: FunctionComponent<{ text: string, label: string, classN
         className={className}
         aria-label={label}
         icon={copied
-          ? <Check className="size-3.5 text-feedback-success-primary" />
-          : <Copy className="size-3.5" />}
+          ? <Icon name="check" size={16} className="text-feedback-success-primary" />
+          : <Icon name="copy" size={16} />}
         onClick={() => {
           void copy(text);
         }}

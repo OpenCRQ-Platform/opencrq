@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import type { AssetCriticality } from '@app/module/client';
-import { ArrowUp } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { getAssetCriticalityLabel } from '../../../utils';
 import { criticalityRingProperty } from '../dependency-graph-utils';
 
@@ -15,7 +15,7 @@ export const CriticalityBandPill: FunctionComponent<{ criticality: AssetCritical
     >
       <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: ink }} />
       <span aria-hidden={lifted}>{band}</span>
-      {lifted && <ArrowUp className="size-[11px]" strokeWidth={3} aria-hidden />}
+      {lifted && <Icon name="arrow-up" size={16} />}
       {lifted && <span className="sr-only">{t`${band}, given by the assigned user`}</span>}
     </span>
   );

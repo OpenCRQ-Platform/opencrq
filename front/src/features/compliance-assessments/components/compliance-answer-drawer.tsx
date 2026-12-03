@@ -1,12 +1,11 @@
 import type { MaturityLevel } from '@app/module/client';
 import { MATURITY_LEVELS } from '@app/module/client';
-import { Button, DrawerBody, Textarea } from '@filigran/design-system';
+import { Button, DrawerBody, Icon, Textarea } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -131,7 +130,7 @@ const FedControls: FunctionComponent<{ controls: ReadonlyArray<AssessmentControl
                 >
                   <ControlIdPill externalId={control.externalId} />
                   <span className="txt-default min-w-0 flex-1 truncate text-primary">{control.name}</span>
-                  <ChevronRight className="size-4 text-primary" aria-hidden />
+                  <Icon name="chevron-right" size={16} className="text-primary" />
                 </Link>
               </li>
             ))}

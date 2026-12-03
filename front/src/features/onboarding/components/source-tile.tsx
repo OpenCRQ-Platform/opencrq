@@ -1,9 +1,10 @@
 import { Chip, Paper, ProgressBar, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { ConnectorState } from '@app/module/client';
-import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { AnyIconName } from '../../../components/ui/gap-icon';
 import { TooltipHintProvider } from '../../../components/shared';
+import { AnyIcon } from '../../../components/ui/gap-icon';
 import { formatPointsAsPercentAtMost } from '../../../utils';
 import { ConnectorStateChip, getConnectors } from '../../integrations';
 
@@ -18,9 +19,9 @@ export const SourceProgressLine: FunctionComponent<{ percent: number, name: stri
 );
 
 /** The tile's mark for a source that has no connector icon. */
-export const SourceGlyph: FunctionComponent<{ icon: LucideIcon }> = ({ icon: Icon }) => (
+export const SourceGlyph: FunctionComponent<{ icon: AnyIconName }> = ({ icon }) => (
   <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded bg-elevation-highlight">
-    <Icon className="size-5" />
+    <AnyIcon name={icon} size={20} />
   </span>
 );
 

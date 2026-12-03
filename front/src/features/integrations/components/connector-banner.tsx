@@ -1,7 +1,13 @@
-import { TriangleAlert } from 'lucide-react';
+import { Icon } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
+import { cn } from '../../../utils';
 
 export type ConnectorBannerSeverity = 'warning' | 'error';
+
+const ICON_COLOR: Record<ConnectorBannerSeverity, string> = {
+  warning: 'text-feedback-warning-primary',
+  error: 'text-feedback-error-primary',
+};
 
 /**
  * The page-level notice of a connector, rendered between the header and the tabs so it reaches every
@@ -17,10 +23,7 @@ export const ConnectorBanner: FunctionComponent<{
     className="flex items-start gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
     style={{ background: `var(--fds-color-feedback-${severity}-secondary-transparency-30)` }}
   >
-    <TriangleAlert
-      className="mt-0.5 size-[18px] shrink-0"
-      style={{ color: `var(--fds-color-feedback-${severity}-primary)` }}
-    />
+    <Icon name="triangle-alert" size={20} className={cn('mt-0.5', ICON_COLOR[severity])} />
     <div className="font-content-base text-content-base">
       {title !== undefined && <p className="font-semibold">{title}</p>}
       <div>{children}</div>

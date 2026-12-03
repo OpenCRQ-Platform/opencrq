@@ -1,15 +1,15 @@
-import { Chip, Skeleton, SkeletonGroup, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Chip, Icon, Skeleton, SkeletonGroup, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Activity, FileCheck, ScrollText } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import { CardField, DescriptionField, DisplayDrawer, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn } from '../../../utils';
 import { computeControlReadiness, NOT_READY_SEVERITY, READY_SEVERITY } from '../drata-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { ReadinessBar } from './readiness-bar';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
@@ -39,9 +39,9 @@ const SignalPip: FunctionComponent<{ active: boolean, label: string, icon: React
 
 export const ControlSignals: FunctionComponent<{ control: Pick<DrataControlRow, 'isMonitored' | 'hasEvidence' | 'hasPolicy'> }> = ({ control }) => (
   <span className="flex items-center gap-1.5">
-    <SignalPip active={control.isMonitored} label={control.isMonitored ? t`Monitored` : t`Not monitored`} icon={<Activity className="size-4" />} />
-    <SignalPip active={control.hasEvidence} label={control.hasEvidence ? t`Has evidence` : t`No evidence`} icon={<FileCheck className="size-4" />} />
-    <SignalPip active={control.hasPolicy} label={control.hasPolicy ? t`Has policy` : t`No policy`} icon={<ScrollText className="size-4" />} />
+    <SignalPip active={control.isMonitored} label={control.isMonitored ? t`Monitored` : t`Not monitored`} icon={<Icon name="activity" size={16} />} />
+    <SignalPip active={control.hasEvidence} label={control.hasEvidence ? t`Has evidence` : t`No evidence`} icon={<GapIcon name="file-check" size={16} />} />
+    <SignalPip active={control.hasPolicy} label={control.hasPolicy ? t`Has policy` : t`No policy`} icon={<GapIcon name="scroll-text" size={16} />} />
   </span>
 );
 

@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
-import { UserRound } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { getConnectorIconBySource, getConnectorNameBySource } from './connectors-list';
 
 interface SourceStackProps {
@@ -20,7 +20,7 @@ export const SourceStack: FunctionComponent<SourceStackProps> = ({ sources: repo
   if (sources.length === 0) {
     return (
       <span title={t`Set by user`} className={className}>
-        <UserRound className="h-4 w-4 text-muted-foreground" aria-label={t`Set by user`} />
+        <GapIcon name="user-round" size={16} className="text-muted-foreground" aria-label={t`Set by user`} />
       </span>
     );
   }
