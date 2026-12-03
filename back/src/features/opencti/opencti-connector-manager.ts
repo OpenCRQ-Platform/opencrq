@@ -42,9 +42,13 @@ const SYSTEM_ORIGIN = { type: 'system' } as const;
 // One live SSE consumer per tenant with `enabled=true`.
 const activeConsumers = new Map<string, AbortController>();
 
-// A consumer's final flush runs after its signal aborts, and `stopConsumerForTenant` drops the map
-// entry at once, so a session still owing the database a write is only reachable through here.
-const consumerSessions = new Set<Promise<void>>();
+// What may still go through the database after the engines' abort: a consumer's final flush, which
+// runs once `stopConsumerForTenant` has dropped its map entry, and a reconcile a NOTIFY started.
+const pendingWork = new Set<Promise<void>>();
+const track = (work: Promise<void>): void => {
+  pendingWork.add(work);
+  void work.finally(() => pendingWork.delete(work));
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object';
 const getStixString = (obj: Record<string, unknown>, key: string): string | null => {
@@ -162,9 +166,11 @@ const consumeTenantStream = async (
     }
   };
   try {
-    await syncMarkings(await fetchOpenCtiMarkingDefinitions(openctiConfig.url, openctiConfig.token));
+    await syncMarkings(await fetchOpenCtiMarkingDefinitions(openctiConfig.url, openctiConfig.token, signal));
   } catch (err) {
-    logWarnFromError(err, 'OpenCTI marking definitions sync failed', { tenantId });
+    if (!signal.aborted) {
+      logWarnFromError(err, 'OpenCTI marking definitions sync failed', { tenantId });
+    }
   }
 
   /**
@@ -425,18 +431,17 @@ const startConsumerForTenant = (tenantId: string, engineSignal: AbortSignal): vo
         activeConsumers.delete(tenantId);
       }
     });
-  consumerSessions.add(session);
-  void session.finally(() => consumerSessions.delete(session));
+  track(session);
   logTrace('OpenCTI stream consumer started', { tenantId });
 };
 
 /**
  * Resolves once every running consumer has ended, final flush included, which writes the stream's
- * position: the database must outlive it.
+ * position, and every reconcile under way has settled: the database must outlive both.
  */
 export const whenAllConsumersStopped = async (): Promise<void> => {
-  while (consumerSessions.size > 0) {
-    await Promise.allSettled([...consumerSessions]);
+  while (pendingWork.size > 0) {
+    await Promise.allSettled([...pendingWork]);
   }
 };
 
@@ -501,10 +506,10 @@ export const startAll = (signal: AbortSignal): void => {
     signal,
     parse: (payload) => payload,
     onNotify: (tenantId) => {
-      reconcileTenant(tenantId, signal).catch((err) => logFromError(err, 'OpenCTI reconcile failed', { tenantId }));
+      track(reconcileTenant(tenantId, signal).catch((err) => logFromError(err, 'OpenCTI reconcile failed', { tenantId })));
     },
     onListening: () => {
-      reconcileAllTenants(signal).catch((err) => logFromError(err, 'OpenCTI initial load failed'));
+      track(reconcileAllTenants(signal).catch((err) => logFromError(err, 'OpenCTI initial load failed')));
     },
     logger,
   }).catch((err) => logFromError(err, 'opencti_config_changed LISTEN loop stopped unexpectedly'));

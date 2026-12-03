@@ -84,7 +84,7 @@ describe('fetchOpenCtiMarkingDefinitions', () => {
       .mockResolvedValueOnce(jsonResponse(page([node(TLP_RED, 'TLP', 'TLP:RED', 4)], 'cursor-1', true)))
       .mockResolvedValueOnce(jsonResponse(page([node(PAP_RED, 'PAP', 'PAP:RED', 4)], 'cursor-2', false)));
 
-    const markings = await fetchOpenCtiMarkingDefinitions('https://opencti.example/', 'tok', fetchImpl);
+    const markings = await fetchOpenCtiMarkingDefinitions('https://opencti.example/', 'tok', new AbortController().signal, fetchImpl);
 
     expect(markings.map((marking) => marking.stixId)).toEqual([TLP_RED, PAP_RED]);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
@@ -95,9 +95,21 @@ describe('fetchOpenCtiMarkingDefinitions', () => {
   });
 
   it('should throw on a refusal or a malformed answer, so nothing is synced in part', async () => {
-    await expect(fetchOpenCtiMarkingDefinitions('https://opencti.example', 'tok', vi.fn().mockResolvedValue(jsonResponse({}, 403))))
+    await expect(fetchOpenCtiMarkingDefinitions('https://opencti.example', 'tok', new AbortController().signal, vi.fn().mockResolvedValue(jsonResponse({}, 403))))
       .rejects.toThrow('OpenCTI marking definitions read failed');
-    await expect(fetchOpenCtiMarkingDefinitions('https://opencti.example', 'tok', vi.fn().mockResolvedValue(jsonResponse({ data: {} }))))
+    await expect(fetchOpenCtiMarkingDefinitions('https://opencti.example', 'tok', new AbortController().signal, vi.fn().mockResolvedValue(jsonResponse({ data: {} }))))
       .rejects.toThrow('unexpected shape');
+  });
+
+  it('should cancel the read in flight when the caller aborts', async () => {
+    const controller = new AbortController();
+    const fetchImpl = vi.fn((_input: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    }));
+    const read = fetchOpenCtiMarkingDefinitions('https://opencti.example', 'tok', controller.signal, fetchImpl);
+
+    controller.abort();
+
+    await expect(read).rejects.toThrow('aborted');
   });
 });

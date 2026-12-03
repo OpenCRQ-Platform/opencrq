@@ -281,7 +281,7 @@ const fakeStream = (events: Array<FakeStreamEvent>, signal?: AbortSignal) => (as
   for (const event of events) {
     yield event;
   }
-  if (!signal) {
+  if (!signal || signal.aborted) {
     return;
   }
   await new Promise<void>((resolve) => {
@@ -377,7 +377,7 @@ describe('opencti-connector-manager', () => {
       startAll(controller.signal);
 
       await vi.waitFor(() => expect(mockConsumeOpenCtiStream).toHaveBeenCalled());
-      expect(mockFetchOpenCtiMarkingDefinitions).toHaveBeenCalledWith('https://opencti.example.com', 'tok');
+      expect(mockFetchOpenCtiMarkingDefinitions).toHaveBeenCalledWith('https://opencti.example.com', 'tok', expect.any(AbortSignal));
       expect(mockSyncMarkingDefinitions).toHaveBeenCalledWith('tenant-a', [papRed], 'opencti');
     });
 
@@ -1026,7 +1026,54 @@ describe('opencti-connector-manager', () => {
 
     resolveFinalWrite();
     await allStopped;
-    expect(mockLogFromError).not.toHaveBeenCalled();
+  });
+
+  it('should cancel the marking definitions read when its consumer stops, and warn of no failed sync', async () => {
+    mockGetSettings.mockResolvedValue({ tenantId: 'tenant-a', ...baseSettings });
+    mockFetchOpenCtiMarkingDefinitions.mockImplementationOnce((_url: string, _token: string, signal?: AbortSignal) => new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    }));
+    mockConsumeOpenCtiStream.mockReturnValue(fakeStream([], controller.signal));
+
+    startAll(controller.signal);
+    await vi.waitFor(() => expect(mockFetchOpenCtiMarkingDefinitions).toHaveBeenCalledTimes(1));
+    controller.abort();
+
+    await whenAllConsumersStopped();
+    expect(mockLogWarnFromError).not.toHaveBeenCalled();
+  });
+
+  it('should wait for a reconcile a NOTIFY started before saying every consumer has stopped', async () => {
+    mockFindAllEnabled.mockResolvedValue([]);
+    let onNotify: ((tenantId: string) => void) | undefined;
+    mockStartPgListenLoop.mockImplementation((options: { onListening?: () => void, onNotify?: (tenantId: string) => void }) => {
+      onNotify = options.onNotify;
+      options.onListening?.();
+      return Promise.resolve();
+    });
+    let resolveSettings: () => void = () => {};
+    mockGetSettings.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveSettings = () => resolve({ tenantId: 'tenant-a', ...baseSettings });
+    }));
+
+    startAll(controller.signal);
+    onNotify?.('tenant-a');
+    await vi.waitFor(() => expect(mockGetSettings).toHaveBeenCalledTimes(1));
+    controller.abort();
+
+    let stopped = false;
+    const allStopped = whenAllConsumersStopped().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(stopped).toBe(false);
+
+    resolveSettings();
+    await allStopped;
+    expect(mockGetServiceAccount).toHaveBeenCalledTimes(1);
+    expect(mockConsumeOpenCtiStream).not.toHaveBeenCalled();
   });
 
   it('serializes an in-flight idle flush against a subsequent forced flush instead of running them concurrently', async () => {

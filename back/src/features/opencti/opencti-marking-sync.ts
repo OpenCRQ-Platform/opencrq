@@ -81,11 +81,12 @@ export const parseMarkingsPage = (answer: unknown): MarkingsPage | null => {
 };
 
 /**
- * Every marking definition the connector token reads in OpenCTI. Throws on a refusal, a timeout or a
- * malformed answer, so the caller keeps what the tenant already holds instead of syncing a part.
+ * Every marking definition the connector token reads in OpenCTI. Throws on a refusal, a timeout, an
+ * abort of `signal` or a malformed answer, so the caller keeps what the tenant already holds instead
+ * of syncing a part.
  */
 export const fetchOpenCtiMarkingDefinitions = async (
-  url: string, token: string, fetchImpl: FetchLike = fetch,
+  url: string, token: string, signal: AbortSignal, fetchImpl: FetchLike = fetch,
 ): Promise<Array<SyncedMarkingDefinition>> => {
   const endpoint = `${url.replace(/\/+$/, '')}/graphql`;
   const markings: Array<SyncedMarkingDefinition> = [];
@@ -96,7 +97,7 @@ export const fetchOpenCtiMarkingDefinitions = async (
       // Never logged: the header carries the connector token.
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: MARKING_DEFINITIONS_QUERY, variables: { first: MARKINGS_PAGE_SIZE, after } }),
-      signal: AbortSignal.timeout(MARKINGS_TIMEOUT_MS),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(MARKINGS_TIMEOUT_MS)]),
     });
     if (!res.ok) {
       throw newError('OpenCTI marking definitions read failed', { status: res.status });
