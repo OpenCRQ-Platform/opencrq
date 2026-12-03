@@ -317,10 +317,10 @@ describe('attacker mixture category', () => {
       { id: 'second', createdAt: new Date('2026-10-03T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
       { id: 'unpriced', createdAt: new Date('2026-10-04T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
     ];
-    const findGroupSharesByRunIds = async () => [
+    const findGroupSharesByRunIds = () => Promise.resolve([
       ...shareRows('first', [['ransomware_operator', 0.41], ['state_sponsored', 0.22]]),
       ...shareRows('second', [['ransomware_operator', 0.48], ['state_sponsored', 0.22]]),
-    ];
+    ]);
 
     const events = await attackerMixtureCategory.resolve(between(before, after, { findGroupSharesByRunIds }, inner));
 

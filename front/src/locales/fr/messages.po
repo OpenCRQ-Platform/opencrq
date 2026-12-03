@@ -751,6 +751,9 @@ msgstr "{feed} · mis à jour le {date}"
 msgid "{figure} · {verdict}"
 msgstr "{figure} · {verdict}"
 
+msgid "{figure} moved with no input, model or estate change recorded between these runs"
+msgstr "{figure} a bougé sans changement d'entrée, de modèle ou de parc enregistré entre ces exécutions"
+
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
 
@@ -2554,6 +2557,9 @@ msgstr "Chiffre d'affaires annuel"
 msgid "Annualized Loss Expectancy"
 msgstr "Perte annuelle attendue"
 
+msgid "Annualized loss expectancy (ALE)"
+msgstr "Perte annuelle attendue (ALE)"
+
 msgid "Annualized Loss Expectancy (ALE)"
 msgstr "Perte annuelle attendue (ALE)"
 
@@ -3045,6 +3051,9 @@ msgstr "Techniques d'attaque couvertes par au moins un contrôle déployé"
 
 msgid "Attack vector"
 msgstr "Vecteur d'attaque"
+
+msgid "Attacker mixture"
+msgstr "Mélange d'attaquants"
 
 msgid "Attacks blocked"
 msgstr "Attaques bloquées"

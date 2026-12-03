@@ -168,7 +168,7 @@ describe('What changed between two runs of a risk scenario (HTTP/tRPC)', () => {
 
     expect(res.json.result.data.events).toEqual([{
       category: 'run-results',
-      moment: { kind: 'balance' },
+      moment: { kind: 'run', runId: second },
       direction: 'up',
       item: { kind: 'run-figure', key: 'ale', label: null, link: { kind: 'scenario-tab', tab: 'crq' } },
       sentence: { key: 'unattributed-change', parts: {} },

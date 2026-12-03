@@ -80,8 +80,9 @@ const aleOf = ({ run }: ComparedRun): number | null => (run.aleMean === null ? n
 /**
  * The engine is deterministic for fixed inputs, so two runs over the same inputs print the same ALE:
  * a printed ALE move that no input explains is a change the explainer cannot attribute, never a
- * Monte Carlo balance. It is said as such, so a reader does not take a real shift for noise. An input
- * is every event but the figures the engine computed (`run-results`), which are its consequences.
+ * Monte Carlo balance. It is said as such, on the later run that first showed it, so a reader does not
+ * take a real shift for noise. An input is every event but the figures the engine computed
+ * (`run-results`), which are its consequences.
  */
 const unattributedChange = ({ before, after }: CategoryResolverInput, resolved: ReadonlyArray<ChangeEvent>): Array<ChangeEvent> => {
   const from = aleOf(before);
@@ -91,7 +92,7 @@ const unattributedChange = ({ before, after }: CategoryResolverInput, resolved: 
   }
   return [{
     category: 'run-results',
-    moment: { kind: 'balance' },
+    moment: { kind: 'run', runId: after.run.id },
     direction: directionOf('up', from, to),
     item: { kind: 'run-figure', key: 'ale', label: null, link: { kind: 'scenario-tab', tab: 'crq' } },
     sentence: { key: 'unattributed-change', parts: {} },
