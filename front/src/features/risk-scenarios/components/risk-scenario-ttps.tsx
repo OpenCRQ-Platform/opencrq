@@ -15,6 +15,7 @@ import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { cn, formatDateTime, formatDollar, formatNumber } from '../../../utils';
 import { createTechniqueColumn } from '../../mitre-attack/components';
+import { useOpenScopeDrawer } from '../../organizations';
 import { useCrqSimulationOrchestrator } from '../use-crq-simulation-orchestrator';
 import {
   buildTtpRows,
@@ -273,6 +274,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
   );
   const { isRunning, isDisabled, onRun } = useCrqSimulationOrchestrator(riskScenario.id, { autoEnqueue: false });
   const { data: scope } = useQuery(trpc.organizations.getOrganization.queryOptions({ id: riskScenario.organizationId }));
+  const openScopeDrawer = useOpenScopeDrawer();
 
   const { data: repertoire, isPending: isRepertoireLoading } = useQuery(trpc.attackOutcomes.getRepertoireTechniquesForOutcome.queryOptions(
     { attackOutcomeId: riskScenario.attackOutcomeId, organizationId: riskScenario.organizationId },
@@ -368,20 +370,31 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
         {readingToggle()}
         <EmptyPanel
           title={estateRetired
-            ? <Trans>Not priced: the scope maps no asset</Trans>
+            ? <Trans>Not priced: no mapped asset</Trans>
             : <Trans>No run has priced these techniques yet</Trans>}
           hint={estateRetired
-            ? <Trans>What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset to price it over. Map assets to it to run one.</Trans>
+            ? <Trans>What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset and declares no estate to price it over. Map assets into it or declare its estate to run one.</Trans>
             : <Trans>What interdicting a technique is worth comes from a CRQ run. Until one has priced them, this reading has nothing to show.</Trans>}
-          action={(
-            <RunCrqButton
-              isRunning={isRunning}
-              // A scope that has not answered may be one mapping nothing, whose run the engine
-              // would skip without writing a row.
-              isDisabled={isDisabled || scope == null || scope.noMappedAsset}
-              onRun={onRun}
-            />
-          )}
+          action={estateRetired
+            ? (
+              <div className="flex gap-2">
+                <Button priority="secondary" onClick={() => openScopeDrawer(riskScenario.organizationId, 'manage-assets')}>
+                  <Trans>Manage assets</Trans>
+                </Button>
+                <Button priority="secondary" onClick={() => openScopeDrawer(riskScenario.organizationId, 'declare-estate')}>
+                  <Trans>Declare the estate</Trans>
+                </Button>
+              </div>
+            )
+            : (
+              <RunCrqButton
+                isRunning={isRunning}
+                // A scope that has not answered may be one mapping nothing, whose run the engine
+                // would skip without writing a row.
+                isDisabled={isDisabled || scope == null}
+                onRun={onRun}
+              />
+            )}
         />
       </div>
     );

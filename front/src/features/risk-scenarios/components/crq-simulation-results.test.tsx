@@ -55,10 +55,21 @@ describe('CrqSimulationResults', () => {
     expect(navigate.mock.calls[0][0]).toMatchObject({ search: { scopeDrawerTab: 'estate' } });
   });
 
+  it('sends the reader to the declared estate of the scope', async () => {
+    renderResults({ estateMode: 'closed', mappedAssetCount: 0, noMappedAsset: true });
+
+    await waitFor(() => expect(screen.getByText('Declare the estate')).toBeTruthy());
+    fireEvent.click(screen.getByText('Declare the estate'));
+
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(navigate.mock.calls[0][0]).toMatchObject({ search: { scopeDrawerTab: 'declared-estate' } });
+  });
+
   it('asks for a run instead when the scope has an estate to price', async () => {
     renderResults({ estateMode: 'closed', mappedAssetCount: 12, noMappedAsset: false });
 
     await waitFor(() => expect(screen.getByText(/No simulation has been run yet/)).toBeTruthy());
     expect(screen.queryByText('Manage assets')).toBeNull();
+    expect(screen.queryByText('Declare the estate')).toBeNull();
   });
 });

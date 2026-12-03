@@ -1,9 +1,8 @@
 import { Button, Paper, Text } from '@filigran/design-system';
-import { useNavigate } from '@tanstack/react-router';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { tabForAction } from '../../organizations/scope-drawer-tabs';
+import { useOpenScopeDrawer } from '../../organizations';
 import { useTRPC } from '../../../lib';
 import { CrqActorsCard, CrqFrequencyCard, CrqLossCard, CrqOutcomeCard, CrqProvenanceCard, CrqReachCard } from './crq-run-cards';
 import { CrqTechniqueBreakdown } from './crq-technique-breakdown';
@@ -15,7 +14,7 @@ interface CrqSimulationResultsProps {
 
 export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> = ({ riskScenarioId, organizationId }) => {
   const trpc = useTRPC();
-  const navigate = useNavigate();
+  const openScopeDrawer = useOpenScopeDrawer();
   const { data: latestRun } = useQuery(trpc.crqIndicators.getLatestRun.queryOptions({ riskScenarioId }));
   const { data: scope } = useQuery(trpc.organizations.getOrganization.queryOptions({ id: organizationId }));
   const { data: detail } = useQuery(trpc.crqIndicators.getRunWithScores.queryOptions(
@@ -24,23 +23,21 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
   ));
 
   // A closed scope holding nothing retires whatever figure is on file: the estate it was priced
-  // over is gone, and the next run cannot start until assets are mapped back in.
+  // over is gone, and the next run waits on assets being mapped or the estate being declared.
   if (scope?.noMappedAsset === true) {
     return (
       <Paper className="flex flex-col items-center gap-3 p-[32px_24px] text-center">
         <Text variant="content-compact" className="text-muted-foreground">
-          <Trans>Not priced: no mapped asset. This risk scope is measured over the assets mapped into it and holds none.</Trans>
+          <Trans>Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate.</Trans>
         </Text>
-        <Button
-          priority="secondary"
-          onClick={() => void navigate({
-            to: '/$tenantId/{-$organizationId}/details/overview',
-            params: (prev) => ({ ...prev, tenantId: prev.tenantId!, organizationId }),
-            search: { scopeDrawerTab: tabForAction('manage-assets') },
-          })}
-        >
-          <Trans>Manage assets</Trans>
-        </Button>
+        <div className="flex gap-2">
+          <Button priority="secondary" onClick={() => openScopeDrawer(organizationId, 'manage-assets')}>
+            <Trans>Manage assets</Trans>
+          </Button>
+          <Button priority="secondary" onClick={() => openScopeDrawer(organizationId, 'declare-estate')}>
+            <Trans>Declare the estate</Trans>
+          </Button>
+        </div>
       </Paper>
     );
   }

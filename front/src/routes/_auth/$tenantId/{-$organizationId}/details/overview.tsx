@@ -2,11 +2,10 @@ import { Button, Chip, Text } from '@filigran/design-system';
 import { createFileRoute } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { plural, t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { CardField, InfoField, SectionCard } from '../../../../../components/shared';
 import { ExpandableText } from '../../../../../components/ui/expandable-text';
-import { useOpenScopeDrawer } from '../../../../../features/organizations';
+import { NoMappedAssetBanner, useOpenScopeDrawer } from '../../../../../features/organizations';
 import { ScopeRiskToleranceCard } from '../../../../../features/risk-tolerance';
 import { useTRPC } from '../../../../../lib';
 import { formatNumber, formatRevenueBand } from '../../../../../utils';
@@ -50,14 +49,7 @@ const OrganizationDetailsOverview: FunctionComponent = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      {isEmptyEstate && (
-        <div className="flex items-center justify-between gap-4 rounded-l-sm border-l-2 border-l-orange bg-card p-4">
-          <Text as="p" variant="content-compact">
-            <Trans>This scope has no asset: nothing is measured over it until one is mapped.</Trans>
-          </Text>
-          <Button priority="secondary" onClick={() => openScopeDrawer(organization.id, 'manage-assets')}><Trans>Manage assets</Trans></Button>
-        </div>
-      )}
+      {isEmptyEstate && <NoMappedAssetBanner organizationId={organization.id} />}
       <div className="grid grid-cols-2 items-start gap-6">
         <div className="flex flex-col gap-6">
           <SectionCard title={t`Risk scope information`}>

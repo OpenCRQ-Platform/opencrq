@@ -43,7 +43,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
   const missingDataItems = useMissingDataItems({
     riskScenarioId: riskScenario.id,
     whatIfStale: isWhatIfStale,
-    noMappedAsset,
+    noMappedAssetScopeId: noMappedAsset ? riskScenario.organizationId : undefined,
   });
 
   const [windowId, setWindowId] = useState<PeriodWindowId>(DEFAULT_PERIOD_WINDOW);
