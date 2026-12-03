@@ -14,6 +14,7 @@ import type { GraphLinkEnd } from '../../../components/shared/graph-link-panel-h
 import type { RequirementsGraphEdge, RequirementsGraphModel, RequirementsGraphNode } from '../requirements-graph-utils';
 import type { RequirementEntity } from '../requirement-entity-type';
 import type { PrimaryAssetEntity } from '../../asset-dependencies/asset-entity-types';
+import { Text } from '@filigran/design-system';
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { createEntityPainter, entityCard, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
@@ -446,10 +447,10 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
             const label = graphLinkType(type)?.label() ?? type;
             return (
               <section key={type} aria-label={label} className="flex flex-col gap-1 px-3.5 pb-3">
-                <span className="txt-sub-content text-default-secondary">{label}</span>
-                <ul className="m-0 flex list-none flex-col items-start gap-1 p-0 txt-sub-content">
+                <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
+                <Text as="ul" variant="content-compact" className="m-0 flex list-none flex-col items-start gap-1 p-0">
                   {links.map(({ id, end }) => <li key={id}><GraphLinkEndName end={end} /></li>)}
-                </ul>
+                </Text>
               </section>
             );
           })}

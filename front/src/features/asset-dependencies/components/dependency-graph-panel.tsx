@@ -197,16 +197,16 @@ const PrimaryNeighbourList: FunctionComponent<{
   const rest = neighbours.slice(MAX_NAMED_NEIGHBOURS).reduce((sum, neighbour) => sum + assetWeight(neighbour.node), 0);
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="flex items-center gap-2 txt-sub-content text-default-secondary">
+      <Text as="span" variant="content-compact" className="flex items-center gap-2 text-default-secondary">
         <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: `var(${PRIMARY_LINK_COLOR_PROPERTY})` }} />
         {title}
-      </span>
+      </Text>
       <ul aria-label={title} className="m-0 flex list-none flex-col p-0">
         {neighbours.slice(0, MAX_NAMED_NEIGHBOURS).map((neighbour) => {
           const name = neighbourName(neighbour.node);
           const edge = drawnEdgeBetween(edges, node.id, neighbour.node.id);
           return (
-            <li key={neighbour.node.id} className="flex min-h-7 items-center gap-2 txt-sub-content text-default-primary">
+            <Text as="li" key={neighbour.node.id} variant="content-compact" className="flex min-h-7 items-center gap-2 text-default-primary">
               <span aria-hidden className="mx-2 size-1 shrink-0 rounded-full bg-[color:var(--fds-text-default-secondary)]" />
               <span title={name} className="min-w-0 flex-1 truncate font-medium">{name}</span>
               {neighbour.strength !== null && <span className="shrink-0 text-default-secondary">{getLinkStrengthLabel(neighbour.strength)}</span>}
@@ -219,13 +219,13 @@ const PrimaryNeighbourList: FunctionComponent<{
                   onClick={() => onSelectEdge(edge.id)}
                 />
               )}
-            </li>
+            </Text>
           );
         })}
         {rest > 0 && (
-          <li className="flex min-h-7 items-center pl-5 txt-sub-content text-default-secondary">
+          <Text as="li" variant="content-compact" className="flex min-h-7 items-center pl-5 text-default-secondary">
             {plural(rest, { one: 'and # more', other: 'and # more' })}
-          </li>
+          </Text>
         )}
       </ul>
     </div>

@@ -9,6 +9,7 @@ import type { GraphEntityNode } from '../../../components/shared/graph-entity-ty
 import type { ThreatEntity } from '../threat-entity-registrations';
 import type { AttributionGraphColumn, AttributionGraphLink, AttributionGraphNode } from './threat-attribution-graph-utils';
 import type { AttributionReference } from './threat-overview-utils';
+import { Text } from '@filigran/design-system';
 import { useTheme } from '../../../providers/theme-provider';
 import { ColumnGraph, columnGraphNodeItem, LEVEL_DISTANCE } from '../../../components/shared/column-graph';
 import { createEntityPainter, entityCard, entityTypesLegendSection, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
@@ -486,7 +487,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
             onClose={() => setSelectedId(null)}
           />
           {selected !== undefined && relationsOf(selected.id).length > 0 && (
-            <p className="m-0 px-3.5 pb-3 txt-sub-content text-default-secondary">{relationsOf(selected.id).join(', ')}</p>
+            <Text variant="content-compact" className="m-0 px-3.5 pb-3 text-default-secondary">{relationsOf(selected.id).join(', ')}</Text>
           )}
         </Panel>
       )}

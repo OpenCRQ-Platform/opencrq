@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@filigran/design-system';
+import { Button, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
@@ -42,28 +42,28 @@ export const GraphEntityPanelHeader: FunctionComponent<GraphEntityPanelHeaderPro
       <div className="flex items-start gap-2 p-3.5">
         <GraphEntitySwatch look={entity.look} size="md" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="txt-sub-content text-default-secondary">{entity.type.label()}</span>
-          <span className="break-words txt-subtitle text-default-primary">{entity.name}</span>
+          <Text as="span" variant="content-compact" className="text-default-secondary">{entity.type.label()}</Text>
+          <Text as="span" variant="title-sm" className="break-words text-default-primary">{entity.name}</Text>
         </span>
         <IconButton priority="tertiary" className="shrink-0" aria-label={t`Close the panel`} icon={<X className="size-4" aria-hidden />} onClick={onClose} />
       </div>
       {allFacts.length > 0 && (
         <dl className="m-0 flex flex-col px-3.5 pb-3">
           {allFacts.map((fact) => (
-            <div key={fact.label} className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
+            <Text as="div" key={fact.label} variant="content-compact" className="flex min-h-7 items-center justify-between gap-3">
               <dt className="text-default-secondary">{fact.label}</dt>
               <dd className="m-0 min-w-0 text-right break-words text-default-primary">{fact.value}</dd>
-            </div>
+            </Text>
           ))}
         </dl>
       )}
       {badges.length > 0 && (
         <ul aria-label={t`States`} className="m-0 flex list-none flex-col gap-1 px-3.5 pb-3">
           {badges.map((badge) => (
-            <li key={badge.key} className="flex items-center gap-2 txt-sub-content text-default-primary">
+            <Text as="li" key={badge.key} variant="content-compact" className="flex items-center gap-2 text-default-primary">
               <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cssGraphColor(badgeColor(badge), effectiveTheme) }} />
               {badge.label}
-            </li>
+            </Text>
           ))}
         </ul>
       )}

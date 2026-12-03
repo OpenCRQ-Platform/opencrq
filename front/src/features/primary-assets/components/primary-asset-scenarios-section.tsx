@@ -1,4 +1,4 @@
-import { Chip, Paper } from '@filigran/design-system';
+import { Chip, Paper, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -135,9 +135,9 @@ export const PrimaryAssetScenariosSection: FunctionComponent<PrimaryAssetScenari
                 texts: (row) => [row.scenario.name, linkLabel(row), row.hops === 0 ? '' : nameOf(row.targetAssetId), row.scenario.attackOutcome.name],
               }}
               emptyState={(
-                <p className="txt-sub-content text-default-secondary">
+                <Text variant="content-compact" className="text-default-secondary">
                   <Trans>No risk scenario targets this asset or an asset it depends on.</Trans>
-                </p>
+                </Text>
               )}
             />
           </TooltipHintProvider>

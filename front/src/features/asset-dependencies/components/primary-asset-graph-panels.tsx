@@ -1,5 +1,5 @@
 import { SECURITY_NEED_CRITERIA } from '@app/module/client';
-import { IconButton } from '@filigran/design-system';
+import { IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { X } from 'lucide-react';
@@ -78,10 +78,10 @@ export const CloseButton: FunctionComponent<{ onClose: () => void }> = ({ onClos
 );
 
 export const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
-  <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
+  <Text as="div" variant="content-compact" className="flex min-h-7 items-center justify-between gap-3">
     <dt className="text-default-secondary">{label}</dt>
     <dd className="m-0 min-w-0 text-right break-words text-default-primary">{children}</dd>
-  </div>
+  </Text>
 );
 
 const linkFacts = (link: PrimaryGraphLink): string => {
@@ -107,9 +107,9 @@ interface NeighbourListProps {
 /** Every link of the asset, the ones the filters leave off the canvas included, so a filter never reads as an absence. */
 const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, onSelectNode }) => (
   <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-    <span className="txt-category text-default-primary">{title}</span>
+    <Text as="span" variant="title-xs" className="text-default-primary">{title}</Text>
     {entries.length === 0
-      ? <span className="txt-sub-content text-default-secondary"><Trans>None</Trans></span>
+      ? <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>None</Trans></Text>
       : (
         <ul aria-label={title} className="m-0 flex list-none flex-col gap-1.5 p-0">
           {entries.map(({ link, otherId, otherName, hidden }) => (
@@ -117,8 +117,8 @@ const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, 
               {hidden
                 ? (
                   <span className="flex w-full flex-col items-start px-2 py-1.5 opacity-60">
-                    <span className="txt-sub-content font-medium text-default-primary">{otherName}</span>
-                    <span className="txt-sub-content text-default-secondary">{`${linkFacts(link)} · ${t`Hidden by the filters`}`}</span>
+                    <Text as="span" variant="content-compact" className="font-medium text-default-primary">{otherName}</Text>
+                    <Text as="span" variant="content-compact" className="text-default-secondary">{`${linkFacts(link)} · ${t`Hidden by the filters`}`}</Text>
                   </span>
                 )
                 : (
@@ -127,8 +127,8 @@ const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, 
                     className="flex w-full flex-col items-start rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
                     onClick={() => onSelectNode(otherId)}
                   >
-                    <span className="txt-sub-content font-medium text-default-primary">{otherName}</span>
-                    <span className="txt-sub-content text-default-secondary">{linkFacts(link)}</span>
+                    <Text as="span" variant="content-compact" className="font-medium text-default-primary">{otherName}</Text>
+                    <Text as="span" variant="content-compact" className="text-default-secondary">{linkFacts(link)}</Text>
                   </button>
                 )}
             </li>
@@ -139,9 +139,9 @@ const NeighbourList: FunctionComponent<NeighbourListProps> = ({ title, entries, 
 );
 
 export const BrokenTag: FunctionComponent = () => (
-  <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--fds-color-feedback-error-primary)_18%,transparent)] px-2 txt-sub-content font-medium text-[var(--fds-color-feedback-error-primary)]">
+  <Text as="span" variant="content-compact" className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--fds-color-feedback-error-primary)_18%,transparent)] px-2 font-medium text-[var(--fds-color-feedback-error-primary)]">
     <Trans>Broken</Trans>
-  </span>
+  </Text>
 );
 
 interface RequirementsAtStakeListProps {
@@ -160,25 +160,25 @@ const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListProps> =
   const title = t`Requirements at stake`;
   return (
     <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-      <span className="txt-category text-default-primary">{title}</span>
+      <Text as="span" variant="title-xs" className="text-default-primary">{title}</Text>
       {entries.length === 0
-        ? <span className="txt-sub-content text-default-secondary"><Trans>None</Trans></span>
+        ? <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>None</Trans></Text>
         : (
           <ul aria-label={title} className="m-0 flex list-none flex-col gap-1.5 p-0">
             {chainRequirements(entries, hits).map((entry) => {
               const { node, reach } = entry;
               const name = onSelectNode === undefined
-                ? <RequirementLink id={node.id} name={node.requirement.name} organizationId={organizationId} className="flex-1 txt-sub-content" />
-                : <span className="min-w-0 flex-1 break-words txt-sub-content font-medium text-default-primary">{node.requirement.name}</span>;
+                ? <Text as="span" variant="content-compact" className="min-w-0 flex-1"><RequirementLink id={node.id} name={node.requirement.name} organizationId={organizationId} /></Text>
+                : <Text as="span" variant="content-compact" className="min-w-0 flex-1 break-words font-medium text-default-primary">{node.requirement.name}</Text>;
               const content = (
                 <>
                   <span className="flex w-full items-center gap-2">
                     {name}
                     {node.broken && <BrokenTag />}
                   </span>
-                  <span className="txt-sub-content text-default-secondary">
+                  <Text as="span" variant="content-compact" className="text-default-secondary">
                     {[reachText(reach, nameOf), chainText(entry), criteriaText(node.criteria)].filter((part) => part !== '').join(' · ')}
-                  </span>
+                  </Text>
                 </>
               );
               return (
@@ -221,16 +221,16 @@ const OutageReach: FunctionComponent<{ assetId: string, links: ReadonlyArray<Pri
   const strong = hits.filter((hit) => hit.weakest === 'critical' || hit.weakest === 'important').length;
   return (
     <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-      <span className="txt-category text-default-primary"><Trans>If it stops</Trans></span>
+      <Text as="span" variant="title-xs" className="text-default-primary"><Trans>If it stops</Trans></Text>
       <dl className="m-0 flex flex-col">
         <PropertyRow label={t`Primary assets hit`}>{hits.length}</PropertyRow>
         <PropertyRow label={t`Through Critical or Important links`}>{strong}</PropertyRow>
       </dl>
       {loops.length > 0 && <DependencyLoops loops={loops} nameOf={nameOf} links={links} organizationId={organizationId} />}
       {hits.length === 0 && (
-        <span className="txt-sub-content text-default-secondary">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           <Trans>No primary asset depends on this one.</Trans>
-        </span>
+        </Text>
       )}
     </div>
   );
@@ -284,7 +284,7 @@ export const PrimaryAssetGraphNodePanel: FunctionComponent<PrimaryAssetGraphNode
         onClose={onClose}
       />
       <div className="flex flex-col px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-        <span className="txt-category text-default-primary"><Trans>Security needs</Trans></span>
+        <Text as="span" variant="title-xs" className="text-default-primary"><Trans>Security needs</Trans></Text>
         <dl className="m-0 flex flex-col">
           {SECURITY_NEED_CRITERIA.map((criterion) => {
             const level = asset[criterion];
@@ -371,7 +371,7 @@ export const PrimaryAssetGraphEdgePanel: FunctionComponent<PrimaryAssetGraphEdge
         const provider = nameOf(link.providerAssetId);
         return (
           <dl key={link.id} className="m-0 flex flex-col px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-            {edge.links.length > 1 && <span className="txt-sub-content text-default-secondary">{t`${dependent} depends on ${provider}`}</span>}
+            {edge.links.length > 1 && <Text as="span" variant="content-compact" className="text-default-secondary">{t`${dependent} depends on ${provider}`}</Text>}
             <PropertyRow label={t({ message: 'Strength', context: 'of a dependency' })}>{getLinkStrengthLabel(link.strength)}</PropertyRow>
             <PropertyRow label={t`Runs through`}>{link.dependencyResourceTypeName ?? <EmptyValue />}</PropertyRow>
           </dl>

@@ -1,4 +1,4 @@
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -21,7 +21,7 @@ const BROKEN_INK_PROPERTY = '--fds-color-feedback-error-primary';
 
 const Section: FunctionComponent<{ title: string, children: ReactNode }> = ({ title, children }) => (
   <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-    <span className="txt-category text-default-primary">{title}</span>
+    <Text as="span" variant="title-xs" className="text-default-primary">{title}</Text>
     {children}
   </div>
 );
@@ -77,16 +77,16 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
           className="mx-3.5 mb-3 flex flex-col gap-1.5 rounded-[var(--fds-radius-sm)] px-3 py-2.5"
           style={{ border: `1px solid var(${BROKEN_INK_PROPERTY})` }}
         >
-          <span className="txt-category" style={{ color: `var(${BROKEN_INK_PROPERTY})` }}><Trans>Broken by</Trans></span>
+          <Text as="span" variant="title-xs" style={{ color: `var(${BROKEN_INK_PROPERTY})` }}><Trans>Broken by</Trans></Text>
           <ul aria-label={t`Scenarios breaking this requirement`} className="m-0 flex list-none flex-col gap-1 p-0">
             {breakingScenarios.map((scenario) => (
               <li key={scenario.id}>
                 <Link
                   to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
                   params={{ tenantId, organizationId, riskScenarioId: scenario.id }}
-                  className="txt-sub-content text-primary hover:underline"
+                  className="text-primary hover:underline"
                 >
-                  {scenario.name}
+                  <Text as="span" variant="content-compact">{scenario.name}</Text>
                 </Link>
               </li>
             ))}
@@ -94,7 +94,7 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
         </div>
       )}
       {requirement.description !== null && (
-        <p className="m-0 whitespace-pre-line px-3.5 pb-3 txt-sub-content text-default-secondary">{requirement.description}</p>
+        <Text variant="content-compact" className="m-0 whitespace-pre-line px-3.5 pb-3 text-default-secondary">{requirement.description}</Text>
       )}
       <Section title={t`Targets`}>
         <ul aria-label={t`Targets`} className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -103,8 +103,8 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
               {onSelectPrimaryAsset === undefined
                 ? (
                   <span className="flex flex-col px-2 py-1.5">
-                    <span className="txt-sub-content font-medium text-default-primary">{asset.name}</span>
-                    <span className="txt-sub-content text-default-secondary"><Trans>Primary asset</Trans></span>
+                    <Text as="span" variant="content-compact" className="font-medium text-default-primary">{asset.name}</Text>
+                    <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Primary asset</Trans></Text>
                   </span>
                 )
                 : (
@@ -113,20 +113,20 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
                     className="flex w-full flex-col items-start rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1.5 text-left hover:bg-hover"
                     onClick={() => onSelectPrimaryAsset(asset.id)}
                   >
-                    <span className="txt-sub-content font-medium text-default-primary">{asset.name}</span>
-                    <span className="txt-sub-content text-default-secondary"><Trans>Primary asset</Trans></span>
+                    <Text as="span" variant="content-compact" className="font-medium text-default-primary">{asset.name}</Text>
+                    <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Primary asset</Trans></Text>
                   </button>
                 )}
             </li>
           ))}
           {requirement.businessValueCategories.map((category) => (
             <li key={category.id} className="flex flex-col px-2 py-1.5">
-              <span className="txt-sub-content font-medium text-default-primary">{businessResourceName(category)}</span>
-              <span className="txt-sub-content text-default-secondary">
+              <Text as="span" variant="content-compact" className="font-medium text-default-primary">{businessResourceName(category)}</Text>
+              <Text as="span" variant="content-compact" className="text-default-secondary">
                 <Trans>Business resource</Trans>
                 {' · '}
                 {carriersOf(category.id)}
-              </span>
+              </Text>
             </li>
           ))}
         </ul>

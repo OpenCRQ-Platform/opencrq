@@ -19,8 +19,6 @@ const PENDING = [
   'components/ui/data-page-layout.tsx',
   'components/ui/data-table-i18n.ts',
   'components/ui/data-table-types.ts',
-  'features/asset-dependencies/components/support-to-primary-links-card.tsx',
-  'features/asset-dependencies/components/support-to-support-links-card.tsx',
   'features/dashboard/widgets/risk-treatment-scenario-card.tsx',
   'features/dashboard/widgets/scenarios-table-widget.tsx',
   'features/dashboard/widgets/threats-group.tsx',

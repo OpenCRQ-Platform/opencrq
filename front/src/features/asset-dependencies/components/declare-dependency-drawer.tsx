@@ -1,6 +1,5 @@
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 import { IconButton, Text } from '@filigran/design-system';
-import { useToast } from '../../../lib/toast';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -12,6 +11,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
 import type { DrawnDependency } from '../drawn-dependency-utils';
+import { useToast } from '../../../lib/toast';
 import { DrawerForm, DrawerFormActions, FormDrawer, SingleSelectField, useFormDrawerContext } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { useHoldDoorbells } from '../../../providers/event-stream-provider';

@@ -2,6 +2,7 @@ import type { DerivedCriticality } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { CardField, MetricInfo, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { formatList } from '../../../utils';
 import { securityCriteriaOrder } from '../../asset-dependencies/link-roles-utils';
@@ -33,17 +34,17 @@ export const DerivedCriticalityField: FunctionComponent<{ derived: DerivedCritic
           <ul className="flex flex-col gap-2">
             {criteria.map((entry) => (
               <li key={entry.criterion} className="grid grid-cols-[minmax(0,7rem)_auto_minmax(0,1fr)] items-center gap-3">
-                <span className="txt-sub-content text-muted-foreground">{securityCriterionLabel(entry.criterion)}</span>
+                <Text as="span" variant="content-compact" className="text-muted-foreground">{securityCriterionLabel(entry.criterion)}</Text>
                 <SecurityNeedChip level={entry.level} />
                 {entry.origins.length > NAMED_ORIGINS
                   ? (
                     <TooltipHintProvider>
                       <TooltipHint hint={formatList(entry.origins.map(derivedOriginLabel))}>
-                        <span className="txt-sub-content min-w-0 underline decoration-dotted underline-offset-2">{derivedOriginsLabel(entry.origins)}</span>
+                        <Text as="span" variant="content-compact" className="min-w-0 underline decoration-dotted underline-offset-2">{derivedOriginsLabel(entry.origins)}</Text>
                       </TooltipHint>
                     </TooltipHintProvider>
                   )
-                  : <span className="txt-sub-content min-w-0">{derivedOriginsLabel(entry.origins)}</span>}
+                  : <Text as="span" variant="content-compact" className="min-w-0">{derivedOriginsLabel(entry.origins)}</Text>}
               </li>
             ))}
           </ul>

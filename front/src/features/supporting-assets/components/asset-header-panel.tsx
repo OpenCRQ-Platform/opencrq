@@ -16,8 +16,8 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { getAssetCategoryLabel } from '../../../utils';
 import { ScoreGaugeMark } from '../../finding-score';
 import { identityGlanceOf } from '../identity-glance-utils';
-import { AssetExposureChip, ShownCriticality } from './asset-chips';
 import { formatNumber } from '../../../utils/format-number';
+import { AssetExposureChip, ShownCriticality } from './asset-chips';
 import { CrqPostureTile } from './crq-posture-tile';
 import { postureBandWord } from './posture-band-word';
 

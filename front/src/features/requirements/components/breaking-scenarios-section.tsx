@@ -1,4 +1,4 @@
-import { Chip, Paper } from '@filigran/design-system';
+import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -129,7 +129,7 @@ export const BreakingScenariosSection: FunctionComponent<BreakingScenariosSectio
                 placeholder: t`Search risk scenarios...`,
                 texts: (row) => [row.scenario.name, brokenText?.(row) ?? targetsText(row), row.scenario.attackOutcome.name, criteriaText(row)],
               }}
-              emptyState={<p className="txt-sub-content text-default-secondary">{emptyText}</p>}
+              emptyState={<Text variant="content-compact" className="text-default-secondary">{emptyText}</Text>}
             />
           </TooltipHintProvider>
         </Paper>

@@ -1,5 +1,4 @@
 import { Button, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
-import { toast } from '../../../lib/toast';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ColumnGraphFilters, ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
@@ -22,6 +21,7 @@ import type { NodeTypeKey } from '../dependency-graph-legend-utils';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { DeclaredDependency } from './declare-dependency-drawer';
 import type { DrawnDependency } from '../drawn-dependency-utils';
+import { toast } from '../../../lib/toast';
 import { isFoldGroupId, nextPageSize } from '../supporting-asset-folds-utils';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';

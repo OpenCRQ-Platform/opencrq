@@ -1,7 +1,7 @@
 import type { AssetCategory, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
 import { includesFolded } from '@app/utils/text-fold';
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -230,7 +230,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
           fixedColumnWidths
           onClickRow={openRelatedAsset}
           isLoading={links === undefined}
-          emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency yet.</Trans></p>}
+          emptyState={<Text variant="content-compact" className="text-default-secondary"><Trans>No dependency yet.</Trans></Text>}
           leftHeaderContent={(
             <>
               <DebouncedSearchField

@@ -1,4 +1,4 @@
-import { Paper } from '@filigran/design-system';
+import { Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -105,9 +105,9 @@ export const PrimaryAssetPartiesSection: FunctionComponent<PrimaryAssetPartiesSe
               }}
               search={{ placeholder: t`Search interested parties...`, texts: (row) => [row.name, requirementsText(row)] }}
               emptyState={(
-                <p className="txt-sub-content text-default-secondary">
+                <Text variant="content-compact" className="text-default-secondary">
                   <Trans>No requirement at stake is owed to an interested party.</Trans>
-                </p>
+                </Text>
               )}
             />
           </TooltipHintProvider>

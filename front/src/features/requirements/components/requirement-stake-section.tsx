@@ -1,6 +1,6 @@
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
 import type { PrimaryToPrimaryLinkStrength } from '@app/module/client';
-import { Chip, Paper } from '@filigran/design-system';
+import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -108,7 +108,7 @@ export const StakeTable: FunctionComponent<StakeTableProps> = ({ rows, organizat
             placeholder: t`Search primary assets...`,
             texts: (row) => [nameOf(row.id), stakeLinkLabel(row), row.throughAssetId === null ? '' : nameOf(row.throughAssetId), requirementsOf?.(row) ?? ''],
           }}
-          emptyState={<p className="txt-sub-content text-default-secondary">{emptyText}</p>}
+          emptyState={<Text variant="content-compact" className="text-default-secondary">{emptyText}</Text>}
         />
       </TooltipHintProvider>
     </Paper>

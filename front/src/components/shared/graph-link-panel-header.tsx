@@ -1,4 +1,4 @@
-import { IconButton } from '@filigran/design-system';
+import { IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
@@ -60,25 +60,25 @@ export const GraphLinkPanelHeader: FunctionComponent<GraphLinkPanelHeaderProps> 
           <line x1="0" y1="10" x2="20" y2="10" strokeWidth={2} strokeDasharray={derived ? '5 3' : undefined} style={{ stroke: LINK_INK }} />
         </svg>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="txt-sub-content text-default-secondary">{t({ message: 'Link', context: 'the kind of element a details panel shows' })}</span>
-          <span className="break-words txt-subtitle text-default-primary">{linkType?.label() ?? fallbackLabel ?? type}</span>
+          <Text as="span" variant="content-compact" className="text-default-secondary">{t({ message: 'Link', context: 'the kind of element a details panel shows' })}</Text>
+          <Text as="span" variant="title-sm" className="break-words text-default-primary">{linkType?.label() ?? fallbackLabel ?? type}</Text>
         </span>
         <IconButton priority="tertiary" className="shrink-0" aria-label={t`Close the panel`} icon={<X className="size-4" aria-hidden />} onClick={onClose} />
       </div>
-      {sentence !== undefined && <p className="m-0 px-3.5 pb-2 txt-sub-content text-default-primary">{sentence}</p>}
+      {sentence !== undefined && <Text variant="content-compact" className="m-0 px-3.5 pb-2 text-default-primary">{sentence}</Text>}
       <dl className="m-0 flex flex-col px-3.5 pb-3">
-        <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
+        <Text as="div" variant="content-compact" className="flex min-h-7 items-center justify-between gap-3">
           <dt className="text-default-secondary">{t({ message: 'From', context: 'the start of a link' })}</dt>
           <dd className="m-0 min-w-0 text-default-primary"><GraphLinkEndName end={source} /></dd>
-        </div>
-        <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
+        </Text>
+        <Text as="div" variant="content-compact" className="flex min-h-7 items-center justify-between gap-3">
           <dt className="text-default-secondary">{t({ message: 'To', context: 'the end of a link' })}</dt>
           <dd className="m-0 min-w-0 text-default-primary"><GraphLinkEndName end={target} /></dd>
-        </div>
-        <div className="flex min-h-7 items-center justify-between gap-3 txt-sub-content">
+        </Text>
+        <Text as="div" variant="content-compact" className="flex min-h-7 items-center justify-between gap-3">
           <dt className="text-default-secondary">{t`Origin`}</dt>
           <dd className="m-0 min-w-0 text-right text-default-primary">{derived ? t`Computed from other data` : t`Recorded`}</dd>
-        </div>
+        </Text>
       </dl>
     </>
   );

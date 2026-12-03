@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -24,8 +24,8 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({ req
     <Panel label={t`Selected requirement`} preview={preview}>
       <div className="flex items-start gap-2 p-3.5">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="txt-sub-content text-default-secondary"><Trans>Requirement</Trans></span>
-          <span className="break-words txt-subtitle text-default-primary">{requirement.name}</span>
+          <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Requirement</Trans></Text>
+          <Text as="span" variant="title-sm" className="break-words text-default-primary">{requirement.name}</Text>
         </span>
         <CloseButton onClose={onClose} />
       </div>

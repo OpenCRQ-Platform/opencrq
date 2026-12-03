@@ -32,8 +32,8 @@ import { resolveAssetsEmptyState } from '../assets-empty-state-utils';
 import { exposureIsNotApplicable } from '../exposure-utils';
 import { identityGlanceOf } from '../identity-glance-utils';
 import { SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS, supportingAssetsListSearchSchema } from '../supporting-assets-list-search';
-import { ShownCriticality } from './asset-chips';
 import { GapIcon } from '../../../components/ui/gap-icon';
+import { ShownCriticality } from './asset-chips';
 import { postureBandWord } from './posture-band-word';
 import { SupportingAssetCreateSheet } from './supporting-asset-create-sheet';
 

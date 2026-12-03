@@ -1,4 +1,4 @@
-import { Button, Chip, Paper } from '@filigran/design-system';
+import { Button, Chip, Paper, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -141,7 +141,7 @@ export const PartyRequirementsSection: FunctionComponent<PartyRequirementsSectio
                 placeholder: t`Search requirements...`,
                 texts: (row) => [row.name, criteriaText(protectedCriteria(row)), statusLabel(row), targetsText(row)],
               }}
-              emptyState={<p className="txt-sub-content text-default-secondary">{emptyText}</p>}
+              emptyState={<Text variant="content-compact" className="text-default-secondary">{emptyText}</Text>}
             />
           </TooltipHintProvider>
         </Paper>

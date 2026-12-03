@@ -1,4 +1,4 @@
-import { Paper, Spinner } from '@filigran/design-system';
+import { Paper, Spinner, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
@@ -410,26 +410,26 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     ? undefined
     : (
       <div className="flex flex-col gap-1.5 px-3.5 py-3" style={{ borderTop: SUBTLE_BORDER }}>
-        <span className="txt-category text-default-primary"><Trans>In this blast radius</Trans></span>
-        <span className="txt-sub-content text-default-secondary">
+        <Text as="span" variant="title-xs" className="text-default-primary"><Trans>In this blast radius</Trans></Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {plural(selected.distance, { one: '# link away', other: '# links away' })}
           {selected.distance > 1 && ` · ${selected.path.slice(1, -1).map(nameOf).join(' → ')}`}
-        </span>
-        <span className="txt-sub-content text-default-secondary">
+        </Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {selectedWeakest === null ? directLabel(selected.assetId) : t`Weakest link: ${selectedWeakest}`}
-        </span>
+        </Text>
         {isMulti && selected.reachedBy.length > 0 && (
-          <span className="txt-sub-content text-default-secondary"><Trans>Falls if any of these fails: {selectedSources}</Trans></span>
+          <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Falls if any of these fails: {selectedSources}</Trans></Text>
         )}
         {selectedLoop !== null && (
-          <span className="txt-sub-content text-[color:var(--fds-color-feedback-warning-primary)]">
+          <Text as="span" variant="content-compact" className="text-[color:var(--fds-color-feedback-warning-primary)]">
             <Trans>A loop: {selectedPartner} also needs it, through {selectedLoop}. It falls all the same, losing what it depends on.</Trans>
-          </span>
+          </Text>
         )}
         {selectedLoop !== null && (
-          <span className="txt-sub-content text-default-secondary">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             <Trans>These assets and a failing asset need each other: restoring one needs the other, so their restart has to be planned together.</Trans>
-          </span>
+          </Text>
         )}
       </div>
     );
@@ -675,21 +675,21 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           {fallingCount === 0 && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
               <span className="font-medium text-default-primary">{shown.length === 0 ? t`Nothing falls` : t`Nothing falls at ${thresholdText}`}</span>
-              <span className="txt-sub-content text-default-secondary">
+              <Text as="span" variant="content-compact" className="text-default-secondary">
                 <Trans>The Weakest link filter in the toolbar sets which links count: widen it to see more.</Trans>
-              </span>
+              </Text>
             </div>
           )}
           {notes.length > 0 && (
             <div className="flex flex-col gap-1 px-4 py-3" style={{ borderBottom: SUBTLE_BORDER }}>
-              {notes.map((note) => <span key={note} className="txt-sub-content text-default-secondary">{note}</span>)}
+              {notes.map((note) => <Text as="span" key={note} variant="content-compact" className="text-default-secondary">{note}</Text>)}
             </div>
           )}
           {groups.map((group) => (
             <section key={group.key} className="flex flex-col">
-              <h3 className="sticky top-0 m-0 bg-[var(--fds-bg-elevation-default-layer-1)] px-4 py-2 txt-container-title text-default-secondary">
+              <Text as="h3" variant="content-compact" className="sticky top-0 m-0 bg-[var(--fds-bg-elevation-default-layer-1)] px-4 py-2 text-default-secondary uppercase">
                 {group.title} · {group.hits.length}
-              </h3>
+              </Text>
               <ul className="m-0 flex list-none flex-col p-0">
                 {group.hits.map((hit) => (
                   <li key={hit.assetId}>
@@ -701,11 +701,11 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
                       className={`flex w-full items-center gap-2 border-0 bg-transparent px-4 py-1.5 text-left hover:bg-hover ${selectedId === hit.assetId ? 'bg-primary/20' : ''}`}
                     >
                       <span aria-hidden className="size-2.5 shrink-0 rounded-[3px] border-2" style={{ borderColor: `var(${overallLevelColorProperty(levels.get(hit.assetId) ?? null)})` }} />
-                      <span className="min-w-0 flex-1 truncate txt-sub-content text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</span>
-                      {isMulti && <span className="shrink-0 txt-sub-content text-default-secondary">{plural(hit.distance, { one: '# link', other: '# links' })}</span>}
-                      <span className="shrink-0 txt-sub-content text-default-secondary">
+                      <Text as="span" variant="content-compact" className="min-w-0 flex-1 truncate text-default-primary" title={nameOf(hit.assetId)}>{nameOf(hit.assetId)}</Text>
+                      {isMulti && <Text as="span" variant="content-compact" className="shrink-0 text-default-secondary">{plural(hit.distance, { one: '# link', other: '# links' })}</Text>}
+                      <Text as="span" variant="content-compact" className="shrink-0 text-default-secondary">
                         {hit.weakest === null ? directLabel(hit.assetId) : getLinkStrengthLabel(hit.weakest)}
-                      </span>
+                      </Text>
                     </button>
                   </li>
                 ))}
@@ -714,15 +714,15 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
           ))}
           {atStake.length > 0 && (
             <section className="flex flex-col gap-1 px-4 py-3" style={{ borderTop: SUBTLE_BORDER }}>
-              <h3 className="m-0 txt-container-title text-default-secondary"><Trans>Requirements at stake</Trans></h3>
-              <p className="m-0 txt-sub-content text-default-secondary">
+              <Text as="h3" variant="content-compact" className="m-0 text-default-secondary uppercase"><Trans>Requirements at stake</Trans></Text>
+              <Text variant="content-compact" className="m-0 text-default-secondary">
                 <Trans>At stake: this outage would put it at risk. Broken: a risk scenario of the scope breaks it today, outage or not.</Trans>
-              </p>
+              </Text>
               {atStake.map(({ node }) => (
-                <span key={node.id} className="flex items-center gap-2 txt-sub-content text-default-primary">
+                <Text as="span" key={node.id} variant="content-compact" className="flex items-center gap-2 text-default-primary">
                   <span className="min-w-0 flex-1 truncate" title={node.requirement.name}>{node.requirement.name}</span>
                   {node.broken && <BrokenTag />}
-                </span>
+                </Text>
               ))}
             </section>
           )}

@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 export interface SelectionPreviewProps {
@@ -15,7 +16,7 @@ export const SelectionPreview: FunctionComponent<SelectionPreviewProps> = ({ opt
   const count = options.length;
   return (
     <div className="flex items-center gap-2 border-0 border-b border-solid border-elevation-subtle-soft p-3">
-      <span className="shrink-0 txt-category text-default-primary">{plural(count, { one: '# selected', other: '# selected' })}</span>
+      <Text as="span" variant="title-xs" className="shrink-0 text-default-primary">{plural(count, { one: '# selected', other: '# selected' })}</Text>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="min-w-0 flex-1" aria-label={t`Element shown in the panel`}>
           <SelectValue />

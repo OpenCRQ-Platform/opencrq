@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -58,9 +58,9 @@ export const BrokenRequirements: FunctionComponent<{ riskScenarioId: string }> =
 
   return (
     <div className="flex basis-full flex-col gap-2">
-      <span className="txt-sub-content text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-muted-foreground">
         <Trans>Requirements it breaks</Trans>
-      </span>
+      </Text>
       <TooltipHintProvider>
         <DataPageLayout
           data={broken}

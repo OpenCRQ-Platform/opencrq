@@ -1,4 +1,4 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Paper, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -123,7 +123,7 @@ export const RequirementPartiesSection: FunctionComponent<RequirementPartiesSect
                 });
               }}
               search={{ placeholder: t`Search interested parties...`, texts: (row) => [row.name, row.description ?? ''] }}
-              emptyState={<p className="txt-sub-content text-default-secondary"><Trans>It is owed to no interested party.</Trans></p>}
+              emptyState={<Text variant="content-compact" className="text-default-secondary"><Trans>It is owed to no interested party.</Trans></Text>}
             />
           </TooltipHintProvider>
         </Paper>

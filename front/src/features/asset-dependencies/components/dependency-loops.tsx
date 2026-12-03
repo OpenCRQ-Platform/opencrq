@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import type { ClosingLink, FlaggedHit } from '../downstream-impact-utils';
 import type { PrimaryGraphLink } from '../primary-asset-graph-utils';
+import { Text } from '@filigran/design-system';
 import { useTenant } from '../../../providers/tenant-provider';
 import { closingLinks, leadingClosingLinks } from '../downstream-impact-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
@@ -78,7 +79,7 @@ export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops
   const sorted = [...loops].sort((first, second) => first.distance - second.distance || compareText(nameOf(first.assetId), nameOf(second.assetId)));
   const { leading, rest } = leadingClosingLinks(closingLinks(links, loops, directIds));
   return (
-    <div className="flex flex-col gap-1.5 txt-sub-content text-default-secondary">
+    <Text as="div" variant="content-compact" className="flex flex-col gap-1.5 text-default-secondary">
       <details>
         <summary className="cursor-pointer">
           {directIds === undefined
@@ -117,6 +118,6 @@ export const DependencyLoops: FunctionComponent<DependencyLoopsProps> = ({ loops
           )}
         </div>
       )}
-    </div>
+    </Text>
   );
 };

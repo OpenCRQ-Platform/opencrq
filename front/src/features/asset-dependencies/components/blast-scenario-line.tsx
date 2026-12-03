@@ -1,4 +1,4 @@
-import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '@filigran/design-system';
+import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { ArrowLeft, Plus, X } from 'lucide-react';
@@ -80,7 +80,7 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <p className="m-0 font-medium text-default-primary">{headline}</p>
         {shown.map((chip) => (
-          <span key={chip.id} className="flex items-center gap-1.5 rounded-full border border-elevation-subtle-soft py-0.5 pl-2.5 pr-1.5 txt-sub-content text-default-primary">
+          <Text as="span" key={chip.id} variant="content-compact" className="flex items-center gap-1.5 rounded-full border border-elevation-subtle-soft py-0.5 pl-2.5 pr-1.5 text-default-primary">
             <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: chip.color }} />
             <span className="max-w-[180px] truncate" title={chip.name}>{chip.name}</span>
             <button
@@ -91,18 +91,20 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
             >
               <X className="size-3" aria-hidden />
             </button>
-          </span>
+          </Text>
         ))}
         {more.length > 0 && (
           <Menu modal={false}>
             <MenuTrigger asChild>
-              <button
+              <Text
+                as="button"
+                variant="content-compact"
                 type="button"
                 aria-label={t`Show the other failing assets`}
-                className="rounded-full border border-elevation-subtle-soft bg-transparent px-2.5 py-0.5 txt-sub-content text-default-primary hover:bg-hover"
+                className="rounded-full border border-elevation-subtle-soft bg-transparent px-2.5 py-0.5 text-default-primary hover:bg-hover"
               >
                 +{more.length}
-              </button>
+              </Text>
             </MenuTrigger>
             <MenuContent align="start">
               <MenuLabel><Trans>Other failing assets</Trans></MenuLabel>
@@ -134,7 +136,7 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
           </Button>
         )}
       </div>
-      {details.length > 0 && <p className="m-0 txt-sub-content text-default-secondary">{details.join(' · ')}</p>}
+      {details.length > 0 && <Text variant="content-compact" className="m-0 text-default-secondary">{details.join(' · ')}</Text>}
     </div>
   );
 };

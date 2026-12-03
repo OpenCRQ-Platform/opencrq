@@ -4,6 +4,7 @@ import { plural, t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { ColumnGraphMultiFilter, ColumnGraphSingleFilter } from '../../../components/shared/column-graph-filters-utils';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
+import { Text } from '@filigran/design-system';
 import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
 import { useTheme } from '../../../providers/theme-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
@@ -136,13 +137,16 @@ export const criteriaFilter = ({ counts, hidden, onToggle, tintProperty }: Crite
     label: securityCriterionLabel(criterion),
     count: counts[criterion],
     swatch: (
-      <span
+      <Text
+        as="span"
         aria-hidden
-        className="flex size-4 items-center justify-center rounded-[3px] border border-elevation-subtle-soft txt-mini font-semibold"
+        variant="content-caption"
+        className="flex size-4 items-center justify-center rounded-[3px] border border-elevation-subtle-soft font-semibold"
+        // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
         style={tintProperty === undefined ? undefined : { backgroundColor: `color-mix(in srgb, var(${tintProperty}) 40%, transparent)` }}
       >
         {criterionInitial(criterion)}
-      </span>
+      </Text>
     ),
   })),
   checked: REQUIREMENT_CRITERIA.filter((criterion) => !hidden.includes(criterion)),

@@ -1,4 +1,4 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Paper, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -108,7 +108,7 @@ export const RequirementTargetsSection: FunctionComponent<RequirementTargetsSect
                 });
               }}
               search={{ placeholder: t`Search primary assets...`, texts: (row) => [nameOf(row.target), targetingWay(row)] }}
-              emptyState={<p className="txt-sub-content text-default-secondary"><Trans>It covers no primary asset of the risk scope.</Trans></p>}
+              emptyState={<Text variant="content-compact" className="text-default-secondary"><Trans>It covers no primary asset of the risk scope.</Trans></Text>}
             />
           </TooltipHintProvider>
         </Paper>

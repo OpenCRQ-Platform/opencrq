@@ -1,5 +1,5 @@
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { Paper, Icon } from '@filigran/design-system';
+import { Icon, Paper } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';

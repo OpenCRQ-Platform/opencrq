@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -120,9 +120,9 @@ export const RequirementsAtStakeList: FunctionComponent<RequirementsAtStakeListP
           texts: (row) => [row.node.requirement.name, interestedPartiesText(row.node.requirement.interestedParties), reachText(row.reach, nameOf), criteriaText(row.node.criteria), scenarioNames(row)],
         }}
         emptyState={(
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No requirement covers this asset or the assets depending on it.</Trans>
-          </p>
+          </Text>
         )}
       />
     </TooltipHintProvider>

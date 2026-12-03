@@ -1,5 +1,5 @@
 import type { SecurityNeedLevel } from '@app/module/client';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Icon } from '@filigran/design-system';
+import { Icon, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { List, Network } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';

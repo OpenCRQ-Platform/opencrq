@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { Text } from '@filigran/design-system';
 import { DebouncedSearchField, TooltipHintProvider } from '../../../components/shared';
 import { CutText } from '../../../components/ui/cut-text';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -113,7 +114,7 @@ export const PrimaryToPrimaryLinksCard: FunctionComponent<PrimaryToPrimaryLinksC
             });
           }}
           isLoading={links === undefined}
-          emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency between primary assets.</Trans></p>}
+          emptyState={<Text variant="content-compact" className="text-default-secondary"><Trans>No dependency between primary assets.</Trans></Text>}
           leftHeaderContent={(
             <>
               <DebouncedSearchField

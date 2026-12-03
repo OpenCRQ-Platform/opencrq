@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
+import { Text } from '@filigran/design-system';
 import { GraphEntityActions } from '../../../components/shared/graph-entity-panel-header';
 import { SUPPORTING_ASSET_TYPE } from '../asset-entity-types';
 import { CloseButton, Panel } from './primary-asset-graph-panels';
@@ -19,8 +20,8 @@ export const SupportingAssetOpenPanel: FunctionComponent<SupportingAssetOpenPane
   <Panel label={t`Selected asset`} preview={preview}>
     <div className="flex items-start gap-2 p-3.5">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="txt-sub-content text-default-secondary"><Trans>Supporting asset</Trans></span>
-        <span className="break-words txt-subtitle text-default-primary">{name}</span>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Supporting asset</Trans></Text>
+        <Text as="span" variant="title-sm" className="break-words text-default-primary">{name}</Text>
       </span>
       <CloseButton onClose={onClose} />
     </div>

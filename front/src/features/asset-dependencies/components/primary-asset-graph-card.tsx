@@ -1,6 +1,6 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Paper, Spinner } from '@filigran/design-system';
+import { Paper, Spinner, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -115,7 +115,7 @@ interface PrimaryAssetGraphCardProps {
 }
 
 export const chipClassName = (shown: boolean): string => cn(
-  'flex h-7 items-center gap-2 rounded-full border px-3 txt-sub-content',
+  'flex h-7 items-center gap-2 rounded-full border px-3',
   shown ? 'border-primary bg-primary/20 text-default-primary' : 'border-elevation-subtle-soft text-default-secondary hover:bg-hover',
 );
 
@@ -128,11 +128,11 @@ interface StrengthChipProps {
 
 /** Legend and filter at once: each chip draws its strength's line and counts the links it shows or hides. */
 export const StrengthChip: FunctionComponent<StrengthChipProps> = ({ strength, count, shown, onToggle }) => (
-  <button type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
+  <Text as="button" variant="content-compact" type="button" aria-pressed={shown} onClick={onToggle} className={chipClassName(shown)}>
     <StrengthSample strength={strength} />
     <span className={shown ? undefined : 'line-through'}>{getLinkStrengthLabel(strength)}</span>
     <span className="tabular-nums text-default-secondary">{count}</span>
-  </button>
+  </Text>
 );
 
 const primaryLinkKindLabel = (kind: PrimaryLinkKind): string => {

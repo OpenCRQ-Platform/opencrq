@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { Fragment } from 'react';
 import type { BreakingScenario } from '../../requirements/requirements-graph-utils';
+import { Text } from '@filigran/design-system';
 import { useTenant } from '../../../providers/tenant-provider';
 
 export const BrokenBy: FunctionComponent<{ scenarios: ReadonlyArray<BreakingScenario>, organizationId: string }> = ({ scenarios, organizationId }) => {
@@ -23,5 +24,5 @@ export const BrokenBy: FunctionComponent<{ scenarios: ReadonlyArray<BreakingScen
       ))}
     </>
   );
-  return <span className="txt-sub-content text-default-secondary"><Trans>Broken by {links}</Trans></span>;
+  return <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Broken by {links}</Trans></Text>;
 };

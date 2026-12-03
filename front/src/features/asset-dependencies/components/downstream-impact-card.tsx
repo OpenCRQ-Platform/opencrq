@@ -1,4 +1,4 @@
-import { Chip, Spinner } from '@filigran/design-system';
+import { Chip, Spinner, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { compareText } from '@app/utils/text-fold';
@@ -203,18 +203,18 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
     <>
       <LinksFrame bare={bare === true} title={title}>
         <div className="flex flex-col gap-4">
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             {plural(allRows.length, {
               one: '# primary asset depends on this one, directly or through others.',
               other: '# primary assets depend on this one, directly or through others.',
             })}
-          </p>
+          </Text>
           {loops.length > 0 && (
             <DependencyLoops loops={loops} nameOf={nameOf} links={chain.links} directIds={directPrimaryAssetIds} organizationId={organizationId} />
           )}
           {allRows.length > 0 && bare !== true && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span className="txt-sub-content text-default-secondary"><Trans>Weakest link</Trans></span>
+              <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Weakest link</Trans></Text>
               <div role="group" aria-label={t`Show the primary assets reached through each weakest link`} className="flex flex-wrap items-center gap-2">
                 {PRIMARY_TO_PRIMARY_LINK_STRENGTHS.map((strength) => (
                   <StrengthChip
@@ -226,16 +226,16 @@ export const DownstreamImpactCard: FunctionComponent<DownstreamImpactCardProps> 
                   />
                 ))}
                 {notQualifiedCount > 0 && (
-                  <button type="button" aria-pressed={shown.includes(NOT_QUALIFIED)} onClick={() => toggle(NOT_QUALIFIED)} className={chipClassName(shown.includes(NOT_QUALIFIED))}>
+                  <Text as="button" variant="content-compact" type="button" aria-pressed={shown.includes(NOT_QUALIFIED)} onClick={() => toggle(NOT_QUALIFIED)} className={chipClassName(shown.includes(NOT_QUALIFIED))}>
                     <span className={shown.includes(NOT_QUALIFIED) ? undefined : 'line-through'}><Trans>Not qualified</Trans></span>
                     <span className="tabular-nums text-default-secondary">{notQualifiedCount}</span>
-                  </button>
+                  </Text>
                 )}
               </div>
               {hiddenCount > 0 && (
-                <span className="txt-sub-content text-default-secondary">
+                <Text as="span" variant="content-compact" className="text-default-secondary">
                   {plural(hiddenCount, { one: '# hidden by this filter', other: '# hidden by this filter' })}
-                </span>
+                </Text>
               )}
             </div>
           )}

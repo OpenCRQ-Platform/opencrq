@@ -5,6 +5,7 @@ import type { FunctionComponent, ReactNode } from 'react';
 import type { BlastRadiusHit } from '../blast-radius-utils';
 import type { PrimaryGraphModel } from '../primary-asset-graph-utils';
 import type { RequirementEnd } from './blast-radius-graph';
+import { Text } from '@filigran/design-system';
 import { getLinkRoleLabel } from '../link-role-labels';
 import { GraphLinkPanelHeader } from '../../../components/shared/graph-link-panel-header';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles } from './link-role-display';
@@ -27,10 +28,10 @@ export const BlastDirectLinkPanel: FunctionComponent<BlastDirectLinkPanelProps> 
         <PropertyRow label={t`Roles`}>{roles.length === 0 ? t`Direct` : roles.map(getLinkRoleLabel).join(', ')}</PropertyRow>
         {roles.length > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <dt className="flex items-center gap-1.5 txt-sub-content text-default-secondary">
+            <Text as="dt" variant="content-compact" className="flex items-center gap-1.5 text-default-secondary">
               {t`Inherited criteria`}
               <InheritedCriteriaLegend />
-            </dt>
+            </Text>
             <dd className="m-0"><InheritedCriteriaTiles criteria={inheritedCriteriaOfRoles(roles)} /></dd>
           </div>
         )}

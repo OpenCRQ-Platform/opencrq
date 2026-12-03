@@ -64,7 +64,7 @@ const DependencyReachCell: FunctionComponent<{ reach: NonNullable<TargetRow['dep
   return (
     <span className="flex flex-col">
       <span>{getLinkStrengthLabel(reach.weakestLink)}</span>
-      <span className="txt-sub-content text-default-secondary">{t`via ${primaryAssetName}`}</span>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{t`via ${primaryAssetName}`}</Text>
     </span>
   );
 };
@@ -222,9 +222,9 @@ const TargetsList: FunctionComponent<RiskScenarioTargetsProps> = ({ riskScenario
           groupOf: (row) => (row.throughDependency ? 'dependency' : 'own'),
           order: TARGET_GROUPS,
           renderHeader: (group) => (
-            <span className="txt-category">
+            <Text as="span" variant="title-xs">
               {group === 'own' ? <Trans>Supporting the scenario's primary assets</Trans> : <Trans>Through a dependency of those primary assets</Trans>}
-            </span>
+            </Text>
           ),
         }}
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}

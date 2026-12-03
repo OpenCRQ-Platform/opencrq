@@ -4,6 +4,7 @@ import type { AssetCategory, AssetCriticality, AssetRelationKind, AssetRelationS
 import type { FunctionComponent, ReactElement } from 'react';
 import type { AssetRelationDirection } from '../asset-relations-utils';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { Text } from '@filigran/design-system';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTenant } from '../../../providers/tenant-provider';
@@ -102,7 +103,7 @@ export const AssetRelationsCard: FunctionComponent<{ relations: ReadonlyArray<As
         order: groups.map(groupKey),
         renderHeader: (key) => {
           const group = groups.find((candidate) => groupKey(candidate) === key);
-          return <span className="txt-container-title text-muted-foreground">{group === undefined ? '' : assetRelationGroupLabel(group.kind, group.direction)}</span>;
+          return <Text as="span" variant="content-compact" className="text-muted-foreground uppercase">{group === undefined ? '' : assetRelationGroupLabel(group.kind, group.direction)}</Text>;
         },
       }}
     />

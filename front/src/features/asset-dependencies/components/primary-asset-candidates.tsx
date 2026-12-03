@@ -211,7 +211,7 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
       pageIndex={currentPage - 1}
       enableSorting={false}
       onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
-      leftHeaderContent={<span className="txt-sub-content text-muted-foreground">{leftHeader}</span>}
+      leftHeaderContent={<Text as="span" variant="content-compact" className="text-muted-foreground">{leftHeader}</Text>}
       emptyState={show === 'pending' ? <Trans>No pending change.</Trans> : <Trans>No primary asset matches.</Trans>}
     />
   );

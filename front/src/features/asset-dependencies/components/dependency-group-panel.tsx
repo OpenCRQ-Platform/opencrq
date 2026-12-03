@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@filigran/design-system';
+import { Button, IconButton, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { X } from 'lucide-react';
@@ -50,10 +50,10 @@ export const DependencyGroupPanel: FunctionComponent<DependencyGroupPanelProps> 
       <div className="flex items-start gap-2.5 p-3.5">
         <DependencyGraphNodeBadge node={node} size="md" />
         <span className="min-w-0 flex-1">
-          <span className="block break-words txt-category text-default-primary">{title}</span>
-          <span className="block txt-sub-content text-default-secondary">
+          <Text as="span" variant="title-xs" className="block break-words text-default-primary">{title}</Text>
+          <Text as="span" variant="content-compact" className="block text-default-secondary">
             {fallen > 0 ? t`${fallen} of ${memberCount} fall` : t`Folded in this graph`}
-          </span>
+          </Text>
         </span>
         <IconButton priority="tertiary" aria-label={t`Close the panel`} icon={<X className="size-4" aria-hidden />} onClick={onClose} />
       </div>
@@ -66,7 +66,7 @@ export const DependencyGroupPanel: FunctionComponent<DependencyGroupPanelProps> 
           onCommit={setQuery}
         />
         {rows.length === 0 ? (
-          <p className="m-0 txt-sub-content text-default-secondary"><Trans>No asset of this group matches.</Trans></p>
+          <Text variant="content-compact" className="m-0 text-default-secondary"><Trans>No asset of this group matches.</Trans></Text>
         ) : (
           <ul aria-label={t`Assets of this group`} className="m-0 flex min-h-16 list-none flex-col gap-0.5 overflow-y-auto p-0">
             {rows.map((row) => (
@@ -77,20 +77,20 @@ export const DependencyGroupPanel: FunctionComponent<DependencyGroupPanelProps> 
                   className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--fds-radius-sm)] border-0 bg-transparent px-2 py-1 text-left text-default-primary hover:bg-[var(--fds-bg-elevation-default-layer-2)]"
                   onClick={() => onPick(row.id)}
                 >
-                  <span className="min-w-0 truncate txt-sub-content">{row.label}</span>
-                  <span className="shrink-0 txt-sub-content text-default-secondary">{row.criticality === undefined ? row.ring : getAssetCriticalityLabel(row.criticality)}</span>
+                  <Text as="span" variant="content-compact" className="min-w-0 truncate">{row.label}</Text>
+                  <Text as="span" variant="content-compact" className="shrink-0 text-default-secondary">{row.criticality === undefined ? row.ring : getAssetCriticalityLabel(row.criticality)}</Text>
                 </button>
               </li>
             ))}
           </ul>
         )}
         {more > 0 && (
-          <p className="m-0 txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="m-0 text-default-secondary">
             {t`Showing the first ${limit} matches, refine your search to narrow them.`}
-          </p>
+          </Text>
         )}
         {total > 0 && more === 0 && query !== '' && (
-          <p className="m-0 txt-sub-content text-default-secondary">{plural(total, { one: '# match', other: '# matches' })}</p>
+          <Text variant="content-compact" className="m-0 text-default-secondary">{plural(total, { one: '# match', other: '# matches' })}</Text>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2 px-3.5 pb-3.5 pt-1" style={{ borderTop: SECTION_RULE, paddingTop: 12 }}>

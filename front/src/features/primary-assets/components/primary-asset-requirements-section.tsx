@@ -1,4 +1,4 @@
-import { Button, Chip, IconButton, Paper } from '@filigran/design-system';
+import { Button, Chip, IconButton, Paper, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -198,9 +198,9 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
                 texts: (row) => [row.name, linkLabel(row.link), nameOf(row.throughAssetId), partiesOf(row), criteriaText(row.entry.node.criteria)],
               }}
               emptyState={(
-                <p className="txt-sub-content text-default-secondary">
+                <Text variant="content-compact" className="text-default-secondary">
                   <Trans>No requirement covers this asset or the assets depending on it.</Trans>
-                </p>
+                </Text>
               )}
             />
           </TooltipHintProvider>

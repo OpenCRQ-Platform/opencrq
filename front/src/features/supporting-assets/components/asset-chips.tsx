@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { AssetCategory, AssetCriticality, DerivedCriticality } from '@app/module/client';
@@ -36,7 +36,7 @@ export const ShownCriticality: FunctionComponent<{ criticality: AssetCriticality
       <TooltipHint hint={hint}>
         <span className="inline-flex items-center gap-1.5" aria-label={hint}>
           <AssetCriticalityChip criticality={derived.level} />
-          <span className="txt-sub-content text-muted-foreground">{t({ message: 'Derived', context: 'a criticality derived from primary assets' })}</span>
+          <Text as="span" variant="content-compact" className="text-muted-foreground">{t({ message: 'Derived', context: 'a criticality derived from primary assets' })}</Text>
         </span>
       </TooltipHint>
     </TooltipHintProvider>

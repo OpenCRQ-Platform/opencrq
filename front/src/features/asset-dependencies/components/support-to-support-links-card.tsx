@@ -4,8 +4,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { Icon, Text } from '@filigran/design-system';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks';
@@ -116,7 +116,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
               link.direction === 'provides' ? t`Provides` : t`Depends on`,
             ],
           }}
-          emptyState={<p className="txt-sub-content text-default-secondary"><Trans>No dependency yet.</Trans></p>}
+          emptyState={<Text variant="content-compact" className="text-default-secondary"><Trans>No dependency yet.</Trans></Text>}
         />
       </SectionCard>
 
