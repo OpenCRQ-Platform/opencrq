@@ -125,7 +125,7 @@ describe('crqIndicatorRunMarkingPolicy.read', () => {
   it('should keep a row of a run only when the run\'s scenario is in the reader\'s clearance or the reader is super administrator', () => {
     const { sql, params } = render(crqIndicatorRunMarkingPolicy.read?.(client, crqIndicatorGroupScores));
 
-    expect(sql).toContain('from crq_indicator_runs as marked_run inner join risk_scenarios as marked_scenario on marked_scenario.id = marked_run.risk_scenario_id where marked_run.id = "crq_indicator_group_scores"."run_id"');
+    expect(sql).toMatch(/^exists\(select 1 from crq_indicator_runs as marked_run where marked_run\.id = "crq_indicator_group_scores"\."run_id" and marked_run\.risk_scenario_id = any\(array\(/);
     expect(sql).toContain('marked_scenario.marking_refs <@ array(select cleared.stix_id');
     expect(sql).toContain('is_super_admin');
     expect(params).toContain(userId);

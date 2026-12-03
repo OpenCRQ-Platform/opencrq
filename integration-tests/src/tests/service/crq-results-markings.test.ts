@@ -2,24 +2,29 @@ import type { EventOrigin } from '@app/module';
 import {
   budgetReviewClosedTolerances,
   budgetReviewsRepository,
+  controlCapabilities,
   crqBudgetReviewAnnualLosses,
   crqBudgetReviewResults,
+  crqControlWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
+  crqIndicatorRunReachGaps,
   crqIndicatorRuns,
   crqIndicatorsRepository,
   crqIndicatorTefInputs,
   crqPlanWhatIfResults,
   deriveSeedId,
   LossDriver_ForensicsIncidentManagement,
+  mitreTechniques,
   riskScenarioRiskTolerances,
   riskScenarios,
   scenarioLossEstimates,
+  users,
 } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { createTenantUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -192,6 +197,69 @@ describe('Simulation results follow the markings of their scenario', () => {
     it('should leave a background job reading all of them', async () => {
       const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
       expect(await readByIds(job, marked)).toEqual(all);
+    });
+  });
+
+  describe('the rows a run holds, read through their views', () => {
+    let superAdmin: EventOrigin;
+    let outsider: EventOrigin;
+    let outsiderInThisTenant: EventOrigin;
+    let otherTenantJob: EventOrigin;
+
+    const readRunChildren = async (origin: EventOrigin, { runId }: MarkedScenario) => {
+      const { db: context, views } = repositoryContextOf(db, origin);
+      return {
+        whatIfs: (await context.select().from(views.crqControlWhatIfResults).where(eq(views.crqControlWhatIfResults.runId, runId))).length,
+        groupScores: (await context.select().from(views.crqIndicatorGroupScores).where(eq(views.crqIndicatorGroupScores.runId, runId))).length,
+        reachGaps: (await context.select().from(views.crqIndicatorRunReachGaps).where(eq(views.crqIndicatorRunReachGaps.runId, runId))).length,
+      };
+    };
+
+    const all = { whatIfs: 1, groupScores: 1, reachGaps: 1 };
+    const none = { whatIfs: 0, groupScores: 0, reachGaps: 0 };
+
+    beforeEach(async () => {
+      const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).limit(1);
+      const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).limit(1);
+      for (const { runId } of [green, marked]) {
+        await db.insert(crqControlWhatIfResults).values({
+          id: uuidv7(), runId, controlId: capability.id, controlKind: 'capability', dimension: 'strength', currentStrength: 'L1', upgradedStrength: 'L2', currentCoverage: 'L1', upgradedCoverage: 'L1', aleReductionMean: 1,
+        });
+        await db.insert(crqIndicatorRunReachGaps).values({ id: uuidv7(), runId, mitreTechniqueId: technique.id, family: 'host', gap: 'estate' });
+      }
+
+      const superAdminId = (await createUser(db)).userId;
+      await db.update(users).set({ isSuperAdmin: true }).where(eq(users.id, superAdminId));
+      superAdmin = { type: 'client', userId: superAdminId, tenantId };
+
+      const other = await createTenantWithAdmin(services);
+      outsider = other.origin;
+      outsiderInThisTenant = { type: 'client', userId: other.userId, tenantId };
+      otherTenantJob = { type: 'job', tenantId: other.tenantId, jobKind: 'crq-simulation', interactive: false };
+    });
+
+    it('should return them to the super administrator, a member of no tenant', async () => {
+      expect(await readRunChildren(superAdmin, marked)).toEqual(all);
+    });
+
+    it('should return them to a member cleared for the scenario\'s marking', async () => {
+      expect(await readRunChildren(red, marked)).toEqual(all);
+    });
+
+    it('should return none of them for a marked scenario to a member not cleared for its marking', async () => {
+      expect(await readRunChildren(amber, marked)).toEqual(none);
+      expect(await readRunChildren(uncleared, marked)).toEqual(none);
+    });
+
+    it('should return none of them to a member of another tenant, whichever tenant the call names', async () => {
+      expect(await readRunChildren(outsider, green)).toEqual(none);
+      expect(await readRunChildren(outsiderInThisTenant, green)).toEqual(none);
+    });
+
+    it('should leave a job of the tenant reading all of them, and a job of another tenant none', async () => {
+      const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
+      expect(await readRunChildren(job, marked)).toEqual(all);
+      expect(await readRunChildren(otherTenantJob, marked)).toEqual(none);
     });
   });
 
