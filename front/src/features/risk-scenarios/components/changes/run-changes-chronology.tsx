@@ -69,25 +69,29 @@ const ChangeRowLink: FunctionComponent<{ event: ChangeEvent, className: string, 
   return <Link {...SCENARIO_TAB_LINKS[link.tab]} className={linkClassName} {...focus}>{children}</Link>;
 };
 
-const EngineRow: FunctionComponent<{ event: ChangeEvent }> = ({ event }) => {
+// The before and after values of a value-changed event, the same on a dated row and on an engine row.
+const ChangeValues: FunctionComponent<{ event: ChangeEvent }> = ({ event }) => {
   const view = CATEGORY_VIEWS[event.category];
   const values = event.values;
+  if (values === null) {
+    return <span />;
+  }
   return (
-    <ChangeRowLink event={event} className="grid grid-cols-[minmax(0,1fr)_auto_22px] items-center gap-2.5 border-t border-[var(--fds-border-elevation-subtle)] px-1 py-2">
-      <Text as="span" variant="content-compact">{changeSentence(event)}</Text>
-      {values === null
-        ? <span />
-        : (
-          <Text as="span" variant="content-compact" className="inline-flex items-center justify-end gap-1.5 tabular-nums">
-            <span className="text-muted-foreground">{formatChangeValue(view, event.item, values.format, values.before)}</span>
-            <Icon name="arrow-right" size={16} className="text-muted-foreground" aria-label={t`to`} />
-            {formatChangeValue(view, event.item, values.format, values.after)}
-          </Text>
-        )}
-      <EffectMark direction={event.direction} />
-    </ChangeRowLink>
+    <Text as="span" variant="content-compact" className="inline-flex shrink-0 items-center justify-end gap-1.5 tabular-nums">
+      <span className="text-muted-foreground">{formatChangeValue(view, event.item, values.format, values.before)}</span>
+      <Icon name="arrow-right" size={16} className="text-muted-foreground" aria-label={t`to`} />
+      {formatChangeValue(view, event.item, values.format, values.after)}
+    </Text>
   );
 };
+
+const EngineRow: FunctionComponent<{ event: ChangeEvent }> = ({ event }) => (
+  <ChangeRowLink event={event} className="grid grid-cols-[minmax(0,1fr)_auto_22px] items-center gap-2.5 border-t border-[var(--fds-border-elevation-subtle)] px-1 py-2">
+    <Text as="span" variant="content-compact">{changeSentence(event)}</Text>
+    <ChangeValues event={event} />
+    <EffectMark direction={event.direction} />
+  </ChangeRowLink>
+);
 
 const momentKey = (moment: ChangeEvent['moment']): string => {
   switch (moment.kind) {
@@ -104,12 +108,13 @@ const momentKey = (moment: ChangeEvent['moment']): string => {
 const eventKey = (event: ChangeEvent): string =>
   `${event.category}-${event.item.kind}-${event.item.key}-${event.sentence.key}-${event.group?.from ?? ''}-${momentKey(event.moment)}`;
 
-const DatedRow: FunctionComponent<{ event: ChangeEvent, focus: RowFocus }> = ({ event, focus }) => {
+export const DatedRow: FunctionComponent<{ event: ChangeEvent, focus?: RowFocus }> = ({ event, focus }) => {
   const view = CATEGORY_VIEWS[event.category];
   return (
     <ChangeRowLink event={event} focus={focus} className="flex items-center gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] px-3.5 py-2.5">
       <Text as="span" variant="content-compact" className="w-40 shrink-0 uppercase text-muted-foreground">{view.label()}</Text>
       <Text as="span" variant="content-compact" className="flex-1">{changeSentence(event)}</Text>
+      {event.values !== null && <ChangeValues event={event} />}
       <EffectMark direction={event.direction} />
     </ChangeRowLink>
   );
