@@ -1,8 +1,7 @@
-import { Alert, Button, Chip, IconButton } from '@filigran/design-system';
+import { Alert, Button, Chip, Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { Check, Copy, ExternalLink, ShieldCheck, User, Users } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ConnectorDetail } from '../connector-detail-types';
@@ -76,16 +75,16 @@ const StateField: FunctionComponent<{ connector: ConnectorDetail }> = ({ connect
   return (
     <CardField title={t`State`} className="col-span-2">
       <span className="flex items-start gap-2">
-        <span className="min-w-0 flex-1 break-all font-mono txt-sub-content">
+        <Text as="span" variant="content-compact" className="min-w-0 flex-1 break-all font-mono">
           {state === null ? <EmptyValue /> : state.slice(0, STATE_PREVIEW_LIMIT)}
-        </span>
+        </Text>
         {state !== null && (
           <IconButton
             priority="tertiary"
             size="sm"
             aria-label={t`Copy state`}
             onClick={() => void copy(state)}
-            icon={copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            icon={copied ? <Icon name="check" size={16} /> : <Icon name="copy" size={16} />}
           />
         )}
       </span>
@@ -94,7 +93,7 @@ const StateField: FunctionComponent<{ connector: ConnectorDetail }> = ({ connect
 };
 
 const ExternalLinkButton: FunctionComponent<{ href: string, children: ReactNode }> = ({ href, children }) => (
-  <Button priority="secondary" size="sm" startIcon={<ExternalLink className="size-4" />} asChild>
+  <Button priority="secondary" size="sm" startIcon={<Icon name="external-link" size={16} />} asChild>
     <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>
   </Button>
 );
@@ -121,7 +120,7 @@ export const AboutPanel: FunctionComponent<{ connector: Pick<ConnectorDetail, 's
     {connector.source === 'default_threats' && <DefaultThreatsAbout />}
     {connector.url !== null && connector.source !== 'default_threats' && (
       <span className="flex gap-2">
-        <Button priority="secondary" size="sm" startIcon={<ExternalLink className="size-4" />} asChild>
+        <Button priority="secondary" size="sm" startIcon={<Icon name="external-link" size={16} />} asChild>
           <a href={connector.url} target="_blank" rel="noreferrer noopener">
             <Trans>Vendor contact</Trans>
           </a>
@@ -154,7 +153,7 @@ const BasicInformationPanel: FunctionComponent<{ connector: ConnectorDetail }> =
           />
           <IdentityField
             title={t`Service account`}
-            icon={<User className="size-4" />}
+            icon={<Icon name="user" size={16} />}
             className="col-start-1"
             items={serviceAccount === null ? [] : [serviceAccount]}
             onOpen={(serviceAccountId) => void navigate({
@@ -165,13 +164,13 @@ const BasicInformationPanel: FunctionComponent<{ connector: ConnectorDetail }> =
           {/* Groups and roles have no page of their own, so their chips open the list that holds them. */}
           <IdentityField
             title={t`Service account groups`}
-            icon={<Users className="size-4" />}
+            icon={<Icon name="users" size={16} />}
             items={connector.groups}
             onOpen={() => void navigate({ to: '/$tenantId/{-$organizationId}/settings/security/groups', params: { tenantId } })}
           />
           <IdentityField
             title={t`Service account roles`}
-            icon={<ShieldCheck className="size-4" />}
+            icon={<Icon name="shield-check" size={16} />}
             items={connector.roles}
             onOpen={() => void navigate({ to: '/$tenantId/{-$organizationId}/settings/security/roles', params: { tenantId } })}
           />
@@ -241,8 +240,8 @@ const DatasetPanel: FunctionComponent = () => {
       <CardField title={t`File`} className="col-span-2">
         {overview.datasetFileUrl === null ? <EmptyValue /> : (
           <span className="flex flex-col gap-1">
-            <span className="break-all font-mono txt-sub-content">{overview.datasetFileUrl}</span>
-            <span className="txt-sub-content text-muted-foreground"><Trans>Set in the platform configuration.</Trans></span>
+            <Text as="span" variant="content-compact" className="break-all font-mono">{overview.datasetFileUrl}</Text>
+            <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Set in the platform configuration.</Trans></Text>
           </span>
         )}
       </CardField>

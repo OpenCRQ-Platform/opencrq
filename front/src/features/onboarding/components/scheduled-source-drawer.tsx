@@ -1,7 +1,6 @@
-import { Button, Text } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
-import { RefreshCw } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { Suspense } from 'react';
 import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
@@ -49,7 +48,7 @@ const ConfiguredControls: FunctionComponent<{ source: IntegrationSource, connect
     <div className="flex flex-wrap items-center gap-4 border-t border-[var(--fds-border-elevation-subtle)] pt-4">
       <Button
         type="button"
-        startIcon={<RefreshCw className="size-4" aria-hidden />}
+        startIcon={<Icon name="refresh-cw" size={16} />}
         loading={syncNow.isPending}
         disabled={!canSync}
         onClick={() => syncNow.mutate({ source })}

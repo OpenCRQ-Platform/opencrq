@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -58,16 +57,16 @@ const DrataReadinessCell: FunctionComponent<{ framework: RouterOutputs['drata'][
       <span className="w-36">
         <ReadinessBar variant="mini" ready={readiness.readyInScope} notReady={readiness.notReadyInScope} outOfScope={readiness.outOfScope} />
       </span>
-      <span className="txt-sub-content tabular-nums whitespace-nowrap text-default-secondary">
+      <Text as="span" variant="content-compact" className="tabular-nums whitespace-nowrap text-default-secondary">
         {percent === null ? <Trans>Nothing in scope</Trans> : <Trans>{percent}% ready</Trans>}
-      </span>
+      </Text>
     </span>
   );
 };
 
 const AssessmentRowActions: FunctionComponent<{ published: boolean, onDelete: () => void }> = ({ published, onDelete }) => (
   <div className="flex items-center justify-end">
-    <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+    <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
       <IconActionsItem
         disabled={published}
         onClick={(e) => {
@@ -79,7 +78,7 @@ const AssessmentRowActions: FunctionComponent<{ published: boolean, onDelete: ()
           ? (
             <span className="flex flex-col">
               <span>{t`Delete`}</span>
-              <span className="txt-sub-content">{t`Reopen the assessment first`}</span>
+              <Text as="span" variant="content-compact">{t`Reopen the assessment first`}</Text>
             </span>
           )
           : t`Delete`}

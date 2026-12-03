@@ -1,9 +1,8 @@
-import { Checkbox, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Checkbox, Icon, Separator, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { MessageDescriptor } from '@lingui/core';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { TooltipHintProvider } from './tooltip-hint';
 
@@ -70,10 +69,10 @@ export const CapabilitiesChecklist: FunctionComponent<CapabilitiesChecklistProps
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <span className="txt-sub-content font-normal">{title}</span>
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="font-normal">{title}</Text>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           <Trans>{assignedCount} of {totalCount} assigned</Trans>
-        </span>
+        </Text>
       </div>
       <div className="flex flex-col gap-4">
         {Object.entries(groupedCapabilities).map(([category, categoryCapabilities]) => {
@@ -81,7 +80,7 @@ export const CapabilitiesChecklist: FunctionComponent<CapabilitiesChecklistProps
           const categoryLabel = mapEntry ? i18n._(mapEntry.category) : t`Other`;
           return (
             <div key={category} className="flex flex-col gap-2">
-              <span className="txt-sub-content font-normal">{categoryLabel}</span>
+              <Text as="span" variant="content-compact" className="font-normal">{categoryLabel}</Text>
               <div className="flex flex-col gap-0 border rounded-md">
                 {categoryCapabilities.map((capability, index) => {
                   const isChecked = selectedSet.has(capability.id);
@@ -92,12 +91,12 @@ export const CapabilitiesChecklist: FunctionComponent<CapabilitiesChecklistProps
                     <div key={capability.id}>
                       <div className="flex items-center gap-2 py-3 px-2">
                         <div className="flex flex-1 items-center gap-2">
-                          <span className="txt-body2 font-medium">{capabilityLabel}</span>
+                          <Text as="span" variant="content-compact-medium">{capabilityLabel}</Text>
                           {capabilityInfo?.description && (
                             <TooltipHintProvider>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Info className="h-4 w-4 text-muted-foreground" />
+                                  <Icon name="info" size={16} className="text-muted-foreground" />
                                 </TooltipTrigger>
                                 <TooltipContent>{i18n._(capabilityInfo.description)}</TooltipContent>
                               </Tooltip>

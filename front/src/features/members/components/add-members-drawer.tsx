@@ -1,29 +1,7 @@
-import {
-  Alert,
-  Button,
-  Chip,
-  Combobox,
-  ComboboxChips,
-  ComboboxClear,
-  ComboboxControls,
-  ComboboxField,
-  ComboboxInput,
-  ComboboxLabel,
-  ComboboxTrigger,
-  Drawer,
-  DrawerBody,
-  DrawerClose,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTrigger,
-  Input,
-  Text,
-} from '@filigran/design-system';
+import { Alert, Button, Chip, Combobox, ComboboxChips, ComboboxClear, ComboboxControls, ComboboxField, ComboboxInput, ComboboxLabel, ComboboxTrigger, Drawer, DrawerBody, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTrigger, Icon, Input, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Check, Copy } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
@@ -98,7 +76,7 @@ const CopyableLink: FunctionComponent<{ label: string, copyLabel: string, link: 
       <div>
         <Button
           priority="secondary"
-          startIcon={copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+          startIcon={copied ? <Icon name="check" size={16} /> : <Icon name="copy" size={16} />}
           onClick={() => void copy(link)}
         >
           {copied ? t`Copied` : copyLabel}

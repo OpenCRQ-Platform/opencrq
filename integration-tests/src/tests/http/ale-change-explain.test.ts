@@ -137,21 +137,22 @@ describe('What changed between two runs of a risk scenario (HTTP/tRPC)', () => {
     expect(before.readAt).toBe(earlierCreatedAt.toISOString());
   });
 
-  it('should list the class share and the catalogue vintage that differ, as a balance of the two runs', async () => {
+  it('should list the class share as an input of the later run and the catalogue vintage as a balance of the two runs', async () => {
     const res = await getRunChanges({ riskScenarioId, firstRunId: earlierRunId, secondRunId: laterRunId });
 
     const { events, runs } = res.json.result.data;
     expect(runs).toEqual([]);
     expect(events).toEqual([
       expect.objectContaining({
-        category: 'run-results',
-        moment: { kind: 'balance' },
+        category: 'attacker-mixture',
+        moment: { kind: 'run', runId: laterRunId },
         direction: 'up',
         item: expect.objectContaining({ kind: 'actor-class-share', key: 'ransomware_operator' }),
         values: { format: 'share', before: 0.41, after: 0.48 },
       }),
       expect.objectContaining({
         category: 'model',
+        moment: { kind: 'balance' },
         direction: 'none',
         item: expect.objectContaining({ kind: 'model-setting', key: 'catalogue-vintage' }),
         values: { format: 'text', before: 'attack-enterprise-17', after: 'attack-enterprise-18' },
@@ -159,11 +160,36 @@ describe('What changed between two runs of a risk scenario (HTTP/tRPC)', () => {
     ]);
   });
 
+  it('should say an ALE move no input explains is unattributed, never a Monte Carlo balance', async () => {
+    const first = await insertRun({ riskScenarioId: otherScenarioId, createdAt: new Date('2026-10-01T10:00:00Z'), catalogueVintage: 'attack-enterprise-17', aleMean: 478_277 }, [['default', 0.867]]);
+    const second = await insertRun({ riskScenarioId: otherScenarioId, createdAt: new Date('2026-10-01T12:00:00Z'), catalogueVintage: 'attack-enterprise-17', aleMean: 492_063 }, [['default', 0.867]]);
+
+    const res = await getRunChanges({ riskScenarioId: otherScenarioId, firstRunId: first, secondRunId: second });
+
+    expect(res.json.result.data.events).toEqual([{
+      category: 'run-results',
+      moment: { kind: 'run', runId: second },
+      direction: 'up',
+      item: { kind: 'run-figure', key: 'ale', label: null, link: { kind: 'scenario-tab', tab: 'crq' } },
+      sentence: { key: 'unattributed-change', parts: {} },
+      values: { format: 'currency', before: 478_277, after: 492_063 },
+    }]);
+  });
+
+  it('should list nothing between two runs over the same inputs', async () => {
+    const first = await insertRun({ riskScenarioId: otherScenarioId, createdAt: new Date('2026-10-01T10:00:00Z'), catalogueVintage: 'attack-enterprise-17', aleMean: 478_277 }, [['default', 0.867]]);
+    const second = await insertRun({ riskScenarioId: otherScenarioId, createdAt: new Date('2026-10-01T10:01:00Z'), catalogueVintage: 'attack-enterprise-17', aleMean: 478_273 }, [['default', 0.867]]);
+
+    const res = await getRunChanges({ riskScenarioId: otherScenarioId, firstRunId: first, secondRunId: second });
+
+    expect(res.json.result.data.events).toEqual([]);
+  });
+
   it('should name the categories with their tabs', async () => {
     const res = await getRunChanges({ riskScenarioId, firstRunId: earlierRunId, secondRunId: laterRunId });
 
     const { categories } = res.json.result.data;
-    expect(categories.map((category: { key: string }) => category.key)).toEqual(['controls', 'findings-critical', 'findings-high', 'findings-other', 'assets-critical', 'assets-high', 'assets-other', 'attack-frequency', 'run-results', 'model']);
+    expect(categories.map((category: { key: string }) => category.key)).toEqual(['controls', 'findings-critical', 'findings-high', 'findings-other', 'assets-critical', 'assets-high', 'assets-other', 'attack-frequency', 'attacker-mixture', 'run-results', 'model']);
   });
 
   describe('technique coverage', () => {

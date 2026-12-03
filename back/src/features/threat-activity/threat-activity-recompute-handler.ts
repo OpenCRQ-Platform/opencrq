@@ -22,6 +22,14 @@ export const threatActivityRecomputeHandler: JobHandler<{ date?: string }> = asy
   const { scope, rebuilt, folded } = await services.threatActivity.recomputeActivity({
     now: new Date(),
     isDailyBooking: typeof ctx.payload.date === 'string',
+    signal: ctx.signal,
+  });
+  // The actors the pass rebuilt or folded, so the run never reads "0 processed" over a pass that moved them.
+  const processed = rebuilt + folded;
+  await ctx.updateProgress({
+    processedTotal: processed,
+    expectedTotal: processed,
+    message: `Scope ${scope}: ${rebuilt} actors rebuilt, ${folded} more folded`,
   });
   logTrace('Threat activity recomputed', { tenantId: ctx.tenantId, scope, rebuilt, folded });
 };

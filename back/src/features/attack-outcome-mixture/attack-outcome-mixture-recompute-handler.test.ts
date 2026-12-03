@@ -66,6 +66,19 @@ describe('attackOutcomeMixtureRecomputeHandler', () => {
     expect(mockRecomputeAttackOutcomeMixtures).toHaveBeenCalledOnce();
   });
 
+  it('reports the pairs it read as processed, so the run summary never reads 0 over a pass that moved mixtures', async () => {
+    mockRecomputeAttackOutcomeMixtures.mockResolvedValueOnce({ written: 2, removed: 1, unchanged: 5 });
+    const ctx = makeCtx();
+
+    await attackOutcomeMixtureRecomputeHandler(ctx);
+
+    expect(ctx.updateProgress).toHaveBeenCalledWith({
+      processedTotal: 7,
+      expectedTotal: 7,
+      message: '7 mixtures: 2 rewritten, 1 removed, 5 unchanged',
+    });
+  });
+
   it('does nothing once aborted', async () => {
     const controller = new AbortController();
     controller.abort();

@@ -1,13 +1,14 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CapabilityFunction } from '@app/module/client';
-import { FlaskConical, PenLine } from 'lucide-react';
+import { Icon, Text } from '@filigran/design-system';
 import type { ReactNode } from 'react';
 import type { ControlTechniqueTestReading, CoveredTechniqueTestReading, TechniqueTestOutcome } from '../types/validation';
 import type { CellBar, HighlightedTechnique } from '../../../../components/shared/ttp-matrix-cell';
 import type { EfficacyVerdict } from '../utils/engine-efficacy-utils';
 import type { TestedUncoveredReading } from '../utils/control-technique-readings-utils';
 import { CellBars } from '../../../../components/shared/ttp-matrix-cell';
+import { GapIcon } from '../../../../components/ui/gap-icon';
 import { cn } from '../../../../utils';
 import { feedbackFigureColor, feedbackFillColor } from '../../../finding-score';
 import { efficacyFigureColor } from '../components/engine-efficacy-cells';
@@ -16,7 +17,7 @@ import { FUNCTION_COLOR } from '../utils/technique-matrix-utils';
 import { verdictOfTechnique } from '../utils/control-technique-readings-utils';
 import { openAevResultLine } from './test-result-text';
 
-const BAR_ICON_SIZE = 11;
+const BAR_ICON_SIZE = 16;
 const DECLARED_BAR_COLOR = 'var(--fds-text-default-secondary)';
 const CONFIRMED_BAR_COLOR = 'var(--fds-color-filigran-brand-primary)';
 
@@ -39,7 +40,7 @@ const declaredBar = (reading: CoveredTechniqueTestReading): CellBar => {
     figureColor: DECLARED_BAR_COLOR,
     figure: declared,
     label: t`Declared ${declared}`,
-    icon: <PenLine size={BAR_ICON_SIZE} />,
+    icon: <GapIcon name="pen-line" size={BAR_ICON_SIZE} />,
     name: t({ message: 'Declared', context: 'engine efficacy' }),
   };
 };
@@ -55,7 +56,7 @@ const resultBar = (reading: ControlTechniqueTestReading, ratio: number): CellBar
     figureColor: (reading.covered ? efficacyFigureColor(reading) : undefined) ?? color,
     figure: rate,
     label: t`OpenAEV ${rate}`,
-    icon: <FlaskConical size={BAR_ICON_SIZE} />,
+    icon: <Icon name="flask-conical" size={BAR_ICON_SIZE} />,
     name: t`OpenAEV`,
   };
 };
@@ -77,36 +78,36 @@ const TestedCellTooltip = ({ verdict, verdictColor, efficacy, efficacyColor, bar
   origin?: string,
 }): ReactNode => (
   <>
-    <span className="flex items-center gap-1.5 txt-sub-content font-medium" style={{ color: verdictColor }}>
+    <Text as="span" variant="content-compact-medium" className="flex items-center gap-1.5" style={{ color: verdictColor }}>
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: verdictColor }} />
       {verdict}
-    </span>
+    </Text>
     {efficacy !== undefined && (
       <span className="flex items-baseline gap-2">
-        <span className="txt-title font-medium leading-none tabular-nums" style={efficacyColor === undefined ? undefined : { color: efficacyColor }}>{efficacy}</span>
-        <span className="txt-sub-content text-muted-foreground"><Trans>Engine efficacy</Trans></span>
+        <Text as="span" variant="title-md" className="leading-none tabular-nums" style={efficacyColor === undefined ? undefined : { color: efficacyColor }}>{efficacy}</Text>
+        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Engine efficacy</Trans></Text>
       </span>
     )}
     <CellBars bars={bars} named />
-    <span className="txt-sub-content text-muted-foreground">{result}</span>
-    {origin !== undefined && <span className="txt-sub-content text-muted-foreground">{origin}</span>}
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{result}</Text>
+    {origin !== undefined && <Text as="span" variant="content-compact" className="text-muted-foreground">{origin}</Text>}
   </>
 );
 
 /** What a tested cell carries, said once above the matrix. */
 export const MatrixLegend = (): ReactNode => (
-  <div className="flex flex-wrap items-center gap-3.5 txt-sub-content text-muted-foreground">
+  <div className="flex flex-wrap items-center gap-3.5 text-muted-foreground">
     <span className="flex items-center gap-1.5">
-      <span aria-hidden="true" className="txt-subtitle2 leading-none text-default-primary">%</span>
-      <Trans>Engine efficacy, on the tested techniques</Trans>
+      <Text as="span" variant="title-sm" aria-hidden="true" className="leading-none text-default-primary">%</Text>
+      <Text as="span" variant="content-compact"><Trans>Engine efficacy, on the tested techniques</Trans></Text>
     </span>
     <span className="flex items-center gap-1.5">
-      <PenLine aria-hidden size={BAR_ICON_SIZE} />
-      <Trans context="engine efficacy">Declared</Trans>
+      <GapIcon name="pen-line" size={BAR_ICON_SIZE} />
+      <Text as="span" variant="content-compact"><Trans context="engine efficacy">Declared</Trans></Text>
     </span>
     <span className="flex items-center gap-1.5">
-      <FlaskConical aria-hidden size={BAR_ICON_SIZE} />
-      <Trans>OpenAEV result</Trans>
+      <Icon name="flask-conical" size={BAR_ICON_SIZE} />
+      <Text as="span" variant="content-compact"><Trans>OpenAEV result</Trans></Text>
     </span>
   </div>
 );

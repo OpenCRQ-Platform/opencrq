@@ -1,10 +1,9 @@
 import type { ChipSeverity } from '@filigran/design-system';
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { explainAssetPosture, postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import { Ban, CircleDot, TrendingDown, TrendingUp } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -17,6 +16,7 @@ import { cn, formatDateMinute } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { severityBandFigureColor } from '../../finding-score';
 import { buildPostureEvents, findingsInCause, postureEventPoints } from '../posture-events-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { postureBandLabel } from './posture-band-word';
 import { postureCauseDetail } from './posture-cause-sentence';
 import { PostureReading } from './posture-reading';
@@ -46,11 +46,11 @@ const KIND_SEVERITY: Record<PostureEventKind, ChipSeverity> = {
 
 const KindIcon: FunctionComponent<{ kind: PostureEventKind }> = ({ kind }) => {
   const icons: Record<PostureEventKind, ReactNode> = {
-    rise: <TrendingUp className="size-4" />,
-    fall: <TrendingDown className="size-4" />,
-    lost: <Ban className="size-4" />,
-    first: <CircleDot className="size-4" />,
-    regained: <CircleDot className="size-4" />,
+    rise: <GapIcon name="trending-up" size={16} />,
+    fall: <GapIcon name="trending-down" size={16} />,
+    lost: <Icon name="ban" size={16} />,
+    first: <GapIcon name="circle-dot" size={16} />,
+    regained: <GapIcon name="circle-dot" size={16} />,
   };
   return (
     <span aria-hidden className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-current/15', KIND_TONE[kind])}>
@@ -101,7 +101,7 @@ const EventRow: FunctionComponent<{ event: AssetEvent }> = ({ event }) => {
           {postureEventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {cause !== null && <span className="txt-sub-content text-muted-foreground">{cause}</span>}
+        {cause !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{cause}</Text>}
       </span>
     </div>
   );
@@ -119,25 +119,27 @@ const PostureSide: FunctionComponent<PostureSideProps> = ({ label, score, cause 
   const worst = cause?.worstFinding ?? null;
   return (
     <div className="flex flex-1 basis-0 flex-col gap-2 rounded-sm border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] p-3">
-      <span className="txt-sub-content font-semibold uppercase tracking-[var(--fds-tracking-relaxed)] text-muted-foreground">{label}</span>
+      <Text as="span" variant="content-compact-bold" className="uppercase tracking-[var(--fds-tracking-relaxed)] text-muted-foreground">{label}</Text>
       <span className="flex items-baseline gap-1.5">
-        <span
-          className="txt-title font-bold tabular-nums"
+        <Text
+          as="span"
+          variant="title-md"
+          className="font-bold tabular-nums"
           style={band === null ? undefined : { color: severityBandFigureColor(postureSeverityBand(band)) }}
         >
           {score ?? EMPTY_VALUE}
-        </span>
-        {bandLabel !== null && <span className="txt-sub-content text-muted-foreground"><Trans>out of 100 · {bandLabel}</Trans></span>}
+        </Text>
+        {bandLabel !== null && <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>out of 100 · {bandLabel}</Trans></Text>}
       </span>
       {score !== null && cause !== null && worst !== null && (
-        <span className="txt-sub-content">
+        <Text as="span" variant="content-compact">
           <PostureReading
             name={worst.name}
             exploitability={cause.worstExploitability}
             countsByBand={cause.countsByBand}
             tailPoints={explainAssetPosture(cause.worstExploitability, cause.countsByBand).composition.tailPoints}
           />
-        </span>
+        </Text>
       )}
     </div>
   );
@@ -173,7 +175,7 @@ const FindingInCauseRow: FunctionComponent<{ tenantId: string, finding: FindingI
       <span className="font-semibold tabular-nums">
         {finding.from === null ? finding.exploitability : `${finding.from} → ${finding.exploitability}`}
       </span>
-      <span className="txt-mini text-muted-foreground"><Trans>Exploitability</Trans></span>
+      <Text variant="content-caption" className="text-muted-foreground"><Trans>Exploitability</Trans></Text>
     </span>
   </div>
 );
@@ -183,7 +185,7 @@ const EventDetail: FunctionComponent<{ tenantId: string, event: AssetEvent }> = 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <span className="txt-sub-content text-muted-foreground">{formatDateMinute(event.at)}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDateMinute(event.at)}</Text>
         <PointsChip event={event} />
       </div>
       <div className="flex gap-3">
@@ -192,7 +194,7 @@ const EventDetail: FunctionComponent<{ tenantId: string, event: AssetEvent }> = 
       </div>
       {findings.length > 0 && (
         <section className="flex flex-col gap-1">
-          <h3 className="txt-subtitle2"><Trans>Findings in cause</Trans></h3>
+          <Text as="h3" variant="title-sm"><Trans>Findings in cause</Trans></Text>
           <div className="flex flex-col">
             {findings.map((finding) => <FindingInCauseRow key={`${finding.role}-${finding.evidenceId}`} tenantId={tenantId} finding={finding} />)}
           </div>
@@ -224,7 +226,7 @@ export const AssetEvents: FunctionComponent<AssetEventsProps> = ({ tenantId, sup
     { id: 'event', cell: ({ row }) => <EventRow event={row.original} /> },
     {
       id: 'at',
-      cell: ({ row }) => <p className="whitespace-nowrap txt-sub-content text-right text-muted-foreground">{formatDateMinute(row.original.at)}</p>,
+      cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-muted-foreground">{formatDateMinute(row.original.at)}</Text>,
     },
   ];
 
@@ -235,9 +237,9 @@ export const AssetEvents: FunctionComponent<AssetEventsProps> = ({ tenantId, sup
         columns={columns}
         title={<Trans>Events</Trans>}
         headerActions={(
-          <span className="txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             {plural(events.length, { one: '# event', other: '# events' })}
-          </span>
+          </Text>
         )}
         onClickRow={(row) => setSelected(row.original)}
       />

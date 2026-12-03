@@ -1,5 +1,5 @@
+import { Icon, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
-import { Bug, Eye, Shield } from 'lucide-react';
 import type { CSSProperties, FunctionComponent } from 'react';
 import type { TechniqueVerdict, TileVerdict } from './technique-verdict-utils';
 import { cn } from '../../../utils';
@@ -7,7 +7,7 @@ import { feedbackFigureColor, feedbackFillColor } from '../../finding-score';
 import { notAssessedLegendLabel, tileSubtitle, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TILE_VERDICTS, VERDICT_ORDER } from './technique-verdict-utils';
 
-const LEGEND_ICON_SIZE = 13;
+const LEGEND_ICON_SIZE = 16;
 
 /* eslint-disable lingui/no-unlocalized-strings -- CSS values, not copy */
 const swatchStyle = (verdict: TechniqueVerdict): CSSProperties => {
@@ -73,7 +73,7 @@ export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps
 );
 
 export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }> = ({ categoryLabel }) => (
-  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 txt-sub-content text-muted-foreground">
+  <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
     {VERDICT_ORDER.map((verdict) => (
       <span key={verdict} className="flex items-center gap-1.5">
         <Swatch verdict={verdict} />
@@ -82,16 +82,16 @@ export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }
     ))}
     <span aria-hidden="true" className="h-4 w-px bg-[var(--fds-border-elevation-subtle)]" />
     <span className="flex items-center gap-1.5">
-      <Bug aria-hidden size={LEGEND_ICON_SIZE} />
+      <Icon name="bug" size={LEGEND_ICON_SIZE} />
       <Trans>Vulnerability</Trans>
     </span>
     <span className="flex items-center gap-1.5">
-      <Shield aria-hidden size={LEGEND_ICON_SIZE} />
+      <Icon name="shield" size={LEGEND_ICON_SIZE} />
       <Trans>Prevention</Trans>
     </span>
     <span className="flex items-center gap-1.5">
-      <Eye aria-hidden size={LEGEND_ICON_SIZE} />
+      <Icon name="eye" size={LEGEND_ICON_SIZE} />
       <Trans>Detection</Trans>
     </span>
-  </div>
+  </Text>
 );

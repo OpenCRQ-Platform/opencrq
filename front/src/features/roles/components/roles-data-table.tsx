@@ -1,6 +1,5 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { uuidv7 } from 'uuidv7';
@@ -77,7 +76,7 @@ export const RolesDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={() => openEdit(row.original.id)}
             >

@@ -56,27 +56,27 @@ const BuildSentence: FunctionComponent<SentenceProps> = ({ clauses, buildSpent, 
 const BriefSentence: FunctionComponent<SentenceProps> = (props) => {
   const { clauses, periodFrom, periodTo, scopeName, spent } = props;
   return (
-    <p className="txt-subtitle2">
+    <Text as="p" variant="title-sm">
       {clauses.spent
         ? <Trans>From {periodFrom} to {periodTo}, {scopeName} spent <strong>{spent}</strong>.</Trans>
         : <Trans>No budget line is entered for this fiscal year yet.</Trans>}
       {clauses.build !== 'none' && ' '}
       <BuildSentence {...props} />
-    </p>
+    </Text>
   );
 };
 
 const BriefFigure: FunctionComponent<{ label: ReactNode, value: ReactNode, sub?: ReactNode }> = ({ label, value, sub }) => (
   <Paper elevation={2} padding={16} className="flex min-w-0 flex-col gap-1">
-    <span className="flex items-center gap-1.5 txt-sub-content text-default-secondary">{label}</span>
-    <Text variant="title-xl" as="div" className="flex items-baseline gap-2">{value}</Text>
-    {sub !== undefined && <span className="txt-sub-content text-default-secondary">{sub}</span>}
+    <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-default-secondary">{label}</Text>
+    <div className="flex items-baseline gap-2">{value}</div>
+    {sub !== undefined && <Text as="span" variant="content-compact" className="text-default-secondary">{sub}</Text>}
   </Paper>
 );
 
 /** The arrow beside an amount, in pixels, sized to the type it stands in: the figure, and the line under it. */
 const FIGURE_ARROW_SIZE = 24;
-const SUB_ARROW_SIZE = 12;
+const SUB_ARROW_SIZE = 16;
 
 interface OutsideToleranceFigureProps {
   tolerance: ReviewTolerance | null | undefined,
@@ -92,10 +92,10 @@ const OutsideToleranceFigure: FunctionComponent<OutsideToleranceFigureProps> = (
   }
   const figure = tolerance === null ? 'not-assessed' : toleranceFigure(tolerance.scenarios);
   if (tolerance === null || figure === 'not-assessed') {
-    return <BriefFigure label={label} value={<EmptyValue />} />;
+    return <BriefFigure label={label} value={<Text as="span" variant="title-xl"><EmptyValue /></Text>} />;
   }
   if (figure === 'no-tolerance') {
-    return <BriefFigure label={label} value={<span className="txt-body2 text-default-secondary"><Trans>No risk tolerance is set on this scope.</Trans></span>} />;
+    return <BriefFigure label={label} value={<Text as="span" variant="content-compact" className="text-default-secondary"><Trans>No risk tolerance is set on this scope.</Trans></Text>} />;
   }
   const { outsideAtReference: outside, outsideWithoutBuild, assessed } = reviewToleranceSummary(tolerance.scenarios);
   return (
@@ -103,8 +103,8 @@ const OutsideToleranceFigure: FunctionComponent<OutsideToleranceFigureProps> = (
       label={label}
       value={(
         <Trans>
-          <span className={cn(tolerance.state === 'expired' && 'text-default-secondary')}>{outside}</span>{' '}
-          <span className="txt-body2 text-default-secondary">of <Plural value={assessed} one="# scenario" other="# scenarios" /></span>
+          <Text as="span" variant="title-xl" className={cn(tolerance.state === 'expired' && 'text-default-secondary')}>{outside}</Text>{' '}
+          <Text as="span" variant="content-compact" className="text-default-secondary">of <Plural value={assessed} one="# scenario" other="# scenarios" /></Text>
         </Trans>
       )}
       sub={hasBuildLine ? t`${outsideWithoutBuild} without the period's build work` : undefined}
@@ -167,7 +167,7 @@ export const BudgetReviewBriefCard: FunctionComponent<BudgetReviewBriefCardProps
       <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-4">
         <BriefFigure
           label={t`Spent`}
-          value={formatDollar(spent.total)}
+          value={<Text as="span" variant="title-xl">{formatDollar(spent.total)}</Text>}
           sub={bothNatures
             ? t`of which ${buildSpent} build, ${runSpent} run`
             : plural(review.lines.length, { one: '# line', other: '# lines' })}
@@ -176,7 +176,7 @@ export const BudgetReviewBriefCard: FunctionComponent<BudgetReviewBriefCardProps
           label={<>{t`Loss avoided per year`}<OverallInfo />{ensemble !== undefined && !closed && <FigureStateChip state={ensemble.state} />}</>}
           value={figures === undefined
             ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-8 w-24" /></SkeletonGroup>
-            : <AleReduction value={ensemble?.aleReductionMean ?? null} expired={ensemble?.state === 'expired'} iconSize={FIGURE_ARROW_SIZE} />}
+            : <Text as="span" variant="title-xl"><AleReduction value={ensemble?.aleReductionMean ?? null} expired={ensemble?.state === 'expired'} iconSize={FIGURE_ARROW_SIZE} /></Text>}
           sub={counts.build > 0 && build !== undefined && build.aleReductionMean !== null
             ? <Trans>of which <AleReduction value={build.aleReductionMean} expired={build.state === 'expired'} iconSize={SUB_ARROW_SIZE} /> by the build work</Trans>
             : undefined}

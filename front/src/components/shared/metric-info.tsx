@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
-import { Info } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { Icon, Text } from '@filigran/design-system';
 import { Popover, PopoverContent, PopoverTrigger } from '../legacy-ui';
 import { cn } from '../../utils';
 
@@ -88,7 +88,7 @@ export const MetricInfo: FunctionComponent<MetricInfoProps> = ({ title, what, ho
             className,
           )}
         >
-          <Info className="h-3 w-3" />
+          <Icon name="info" size={16} />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -107,11 +107,11 @@ export const MetricInfo: FunctionComponent<MetricInfoProps> = ({ title, what, ho
         onMouseLeave={scheduleClose}
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="txt-sub-content font-semibold">{title}</p>
-        <p className="txt-sub-content">{what}</p>
-        <p className="txt-sub-content text-muted-foreground">{how}</p>
+        <Text variant="content-compact-bold">{title}</Text>
+        <Text variant="content-compact">{what}</Text>
+        <Text variant="content-compact" className="text-muted-foreground">{how}</Text>
         {caveat !== undefined && (
-          <p className="txt-sub-content border-t pt-1.5 font-medium">{caveat}</p>
+          <Text variant="content-compact-medium" className="border-t pt-1.5">{caveat}</Text>
         )}
       </PopoverContent>
     </Popover>

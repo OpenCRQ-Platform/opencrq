@@ -1,7 +1,6 @@
-import { IconButton, Paper } from '@filigran/design-system';
+import { Icon, IconButton, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { Check, Copy } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { JobLogGroup } from '../run-types';
 import type { LogGroupView, TimedLogLine } from '../logs-utils';
@@ -47,8 +46,8 @@ export const CopyButton: FunctionComponent<{ text: string, label: string, classN
         className={className}
         aria-label={label}
         icon={copied
-          ? <Check className="size-3.5 text-feedback-success-primary" />
-          : <Copy className="size-3.5" />}
+          ? <Icon name="check" size={16} className="text-feedback-success-primary" />
+          : <Icon name="copy" size={16} />}
         onClick={() => {
           void copy(text);
         }}
@@ -130,17 +129,17 @@ export const RunLogsPanel: FunctionComponent<{
 
   if (error || !data) {
     return (
-      <p role="alert" className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-muted-foreground">
         <Trans>These logs could not be read.</Trans>
-      </p>
+      </Text>
     );
   }
 
   if (data.groups.length === 0) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>No logs available</Trans>
-      </p>
+      </Text>
     );
   }
 

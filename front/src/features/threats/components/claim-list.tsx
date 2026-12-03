@@ -1,7 +1,6 @@
-import { IconButton } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import type { ProofClaim } from './claim-item';
@@ -61,9 +60,9 @@ export const ClaimList = <T extends ProofClaim>({
 
   if (total === 0) {
     return (
-      <p className="txt-body2 text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>No claim was read here.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -89,19 +88,19 @@ export const ClaimList = <T extends ProofClaim>({
             priority="tertiary"
             aria-disabled={isFirstPage}
             aria-label={t`Previous claims`}
-            icon={<ChevronLeft className="size-4" />}
+            icon={<Icon name="chevron-left" size={16} />}
             onClick={() => !isFirstPage && goToPage(page.pageIndex - 1)}
           />
           <IconButton
             priority="tertiary"
             aria-disabled={isLastPage}
             aria-label={t`Next claims`}
-            icon={<ChevronRight className="size-4" />}
+            icon={<Icon name="chevron-right" size={16} />}
             onClick={() => !isLastPage && goToPage(page.pageIndex + 1)}
           />
-          <span className="txt-body2 text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             <Trans>Claims {from} to {to} of {total}</Trans>
-          </span>
+          </Text>
           <Select value={String(pageSize)} onValueChange={(value) => changePageSize(Number(value))}>
             <SelectTrigger aria-label={t`Claims per page`}>
               <SelectValue />

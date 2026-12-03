@@ -1,7 +1,6 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -75,7 +74,7 @@ export const RunErrorsDrawer: FunctionComponent<{
               className="flex items-start gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
               style={{ background: 'var(--fds-color-feedback-info-secondary-transparency-30)' }}
             >
-              <TriangleAlert className="mt-0.5 size-[18px] shrink-0" style={{ color: 'var(--fds-color-feedback-info-primary)' }} />
+              <Icon name="triangle-alert" size={20} className="mt-0.5 text-feedback-info-primary" />
               <span className="font-content-base text-content-base">
                 <Trans>Every error this run recorded, one row per failed attempt.</Trans>
               </span>

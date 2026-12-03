@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -15,8 +15,8 @@ type TechniqueCoverageCardProps = {
 
 const CoverageRow: FunctionComponent<{ label: ReactNode, value: number | null, pending: boolean }> = ({ label, value, pending }) => (
   <div className="flex items-center justify-between">
-    <span className="txt-sub-content text-muted-foreground">{label}</span>
-    {pending ? <Skeleton className="h-4 w-8" /> : <span className="txt-body2 font-medium">{value ?? EMPTY_VALUE}</span>}
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    {pending ? <Skeleton className="h-4 w-8" /> : <Text as="span" variant="content-compact-medium">{value ?? EMPTY_VALUE}</Text>}
   </div>
 );
 
@@ -32,9 +32,9 @@ export const TechniqueCoverageCard: FunctionComponent<TechniqueCoverageCardProps
       />
     </SkeletonGroup>
     {runDate && (
-      <p className="txt-mini mt-2 text-muted-foreground">
+      <Text as="p" variant="content-caption" className="mt-2 text-muted-foreground">
         <Trans>Run date: {runDate}</Trans>
-      </p>
+      </Text>
     )}
   </SectionCard>
 );

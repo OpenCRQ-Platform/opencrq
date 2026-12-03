@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
 import { CVE_AFFECTED_ASSET_SORT_KEYS } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../../../../../components/ui/data-table-types';
@@ -173,12 +173,12 @@ const CveDetailPage = () => {
         </SectionCard>
         <div className="flex flex-col gap-4">
           <SectionCard title={t`Impacted assets activity`} cardClassName="flex-1">
-            <p className="txt-sub-content text-muted-foreground">{t`Applicable assets over the last year`}</p>
+            <Text variant="content-compact" className="text-muted-foreground">{t`Applicable assets over the last year`}</Text>
             <CveAssetsActivityChart cveId={cveId} />
           </SectionCard>
           <SectionCard title={t`Threats activity`} cardClassName="flex-1">
             <div className="flex items-center gap-1">
-              <p className="txt-sub-content text-muted-foreground">{t`Threats targeting this CVE over the last year`}</p>
+              <Text variant="content-compact" className="text-muted-foreground">{t`Threats targeting this CVE over the last year`}</Text>
               <HiddenThreatsHint />
             </div>
             <ThreatsCveActivityChart cveId={cveId} />

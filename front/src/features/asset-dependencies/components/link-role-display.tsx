@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { CriterionInheritance, InheritedCriteria, SecurityCriterion, SupportToPrimaryLinkRole } from '@app/module/client';
 import { UNKNOWN_LINK_ROLE } from '@app/module/client';
 import { i18n } from '@lingui/core';
@@ -40,13 +40,15 @@ export const InheritedCriteriaTiles: FunctionComponent<{ criteria: InheritedCrit
         const hint = getCriterionInheritanceHint(criterion, criteria[criterion]);
         return (
           <TooltipHint key={criterion} hint={hint}>
-            <span
+            <Text
+              as="span"
+              variant="content-compact-bold"
               role="img"
               aria-label={hint}
-              className={`inline-flex size-6 items-center justify-center rounded-[var(--fds-radius-sm)] txt-sub-content font-semibold ${inheritanceClassName(criteria[criterion])}`}
+              className={`inline-flex size-6 items-center justify-center rounded-[var(--fds-radius-sm)] ${inheritanceClassName(criteria[criterion])}`}
             >
               {getSecurityCriterionLetter(criterion)}
-            </span>
+            </Text>
           </TooltipHint>
         );
       })}
@@ -63,13 +65,15 @@ export const InheritedCriteriaChips: FunctionComponent<{
       const inheritance = criteria[criterion];
       const label = chipLabel ?? getInheritedCriterionChipLabel;
       return (
-        <span
+        <Text
+          as="span"
+          variant="content-compact"
           key={criterion}
-          className={`inline-flex h-8 items-center gap-2 rounded-[var(--fds-radius-sm)] pl-1 pr-3 txt-body2 ${inheritanceClassName(inheritance)}`}
+          className={`inline-flex h-8 items-center gap-2 rounded-[var(--fds-radius-sm)] pl-1 pr-3 ${inheritanceClassName(inheritance)}`}
         >
           <span aria-hidden className="inline-flex size-6 items-center justify-center font-semibold">{getSecurityCriterionLetter(criterion)}</span>
           {label(criterion, inheritance)}
-        </span>
+        </Text>
       );
     })}
   </span>

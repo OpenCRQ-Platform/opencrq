@@ -1,6 +1,5 @@
 import type { ScenarioReadiness } from '@app/module/client';
-import { Card, CardHeader, CardOverview, CardTitle } from '@filigran/design-system';
-import { EllipsisVertical } from 'lucide-react';
+import { Card, CardHeader, CardOverview, CardTitle, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -54,15 +53,17 @@ const UnpricedFigure: FunctionComponent<{ readiness: ScenarioReadiness, onManage
   return (
     <>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="txt-subtitle2 text-muted-foreground"><Trans>Not priced</Trans></span>
-        <span className="txt-sub-content truncate text-muted-foreground">
+        <Text as="span" variant="title-sm" className="text-muted-foreground"><Trans>Not priced</Trans></Text>
+        <Text as="span" variant="content-compact" className="truncate text-muted-foreground">
           {noMappedAsset ? t`No mapped asset` : readiness.missing.length > 0 ? t`Needs ${missingInputs}` : t`Ready to simulate`}
-        </span>
+        </Text>
       </span>
       {noMappedAsset ? (
-        <button
+        <Text
+          as="button"
+          variant="content-compact"
           type="button"
-          className="txt-sub-content whitespace-nowrap text-primary"
+          className="whitespace-nowrap text-primary"
           // The card itself navigates to the scenario, and this affordance answers the scope.
           onClick={(event) => {
             event.stopPropagation();
@@ -70,9 +71,9 @@ const UnpricedFigure: FunctionComponent<{ readiness: ScenarioReadiness, onManage
           }}
         >
           <Trans>Manage assets</Trans>
-        </button>
+        </Text>
       ) : (
-        <span className="txt-sub-content whitespace-nowrap text-primary"><Trans>Simulate</Trans></span>
+        <Text as="span" variant="content-compact" className="whitespace-nowrap text-primary"><Trans>Simulate</Trans></Text>
       )}
     </>
   );
@@ -109,7 +110,7 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
     >
       <CardHeader
         action={(
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem onClick={() => onDelete(id)}>
               <Trans>Delete</Trans>
             </IconActionsItem>
@@ -132,9 +133,9 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
             // two, it runs out of a narrow card.
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <span className="txt-subtitle2 font-semibold tabular-nums text-foreground">
+                <Text as="span" variant="title-sm" className="font-semibold tabular-nums text-foreground">
                   {formatDollar(pricedRun.aleMean)}
-                </span>
+                </Text>
                 {/* No period label: the words do not fit beside the figure at card width. */}
                 <ScenarioAleChangeCell
                   hasRun
@@ -148,7 +149,7 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
           )}
       </div>
       <ScenarioLifeline points={lifeline} />
-      <dl className="txt-sub-content m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
+      <Text as="dl" variant="content-compact" className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
         <dt className="text-muted-foreground"><Trans>Outcome</Trans></dt>
         <dd className="m-0 truncate">{attackOutcome.name}</dd>
         <dt className="text-muted-foreground"><Trans>Targets</Trans></dt>
@@ -162,7 +163,7 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
           </span>
           {latestRun !== null && <ScenarioReadinessFlag readiness={readiness} />}
         </dd>
-      </dl>
+      </Text>
     </Card>
   );
 };

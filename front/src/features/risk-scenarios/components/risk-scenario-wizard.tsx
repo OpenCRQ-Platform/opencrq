@@ -1,4 +1,4 @@
-import { Button, Input } from '@filigran/design-system';
+import { Button, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -48,9 +48,9 @@ interface ReviewSummaryCardProps {
 
 const ReviewSummaryCard: FunctionComponent<ReviewSummaryCardProps> = ({ label, name }) => (
   <div className="flex flex-col gap-1">
-    <span className="txt-sub-content font-medium text-muted-foreground">{label}</span>
+    <Text as="span" variant="content-compact-medium" className="text-muted-foreground">{label}</Text>
     <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
-      <span className="txt-body2 font-medium">{name}</span>
+      <Text as="span" variant="content-compact-medium">{name}</Text>
     </div>
   </div>
 );
@@ -198,10 +198,10 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="font-bold"><Trans>Create Risk Scenario</Trans></h1>
-        <p className="mt-1 txt-sub-content text-muted-foreground">
+        <Text as="h1" variant="title-md" className="font-bold"><Trans>Create Risk Scenario</Trans></Text>
+        <Text variant="content-compact" className="mt-1 text-muted-foreground">
           <Trans>Define a risk scenario by selecting an outcome and target assets.</Trans>
-        </p>
+        </Text>
       </div>
 
       <WizardStepIndicator steps={steps} currentStep={currentStep} />
@@ -209,10 +209,10 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
       <form noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-6">
         {steps[currentStep]?.key === 'organization' && (
           <div className="flex flex-col gap-4">
-            <h2 className="font-semibold"><Trans>Select a risk scope</Trans></h2>
-            <p className="txt-sub-content text-muted-foreground">
+            <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Select a risk scope</Trans></Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>Which risk scope is this risk scenario about?</Trans>
-            </p>
+            </Text>
             <WizardSelectionGrid
               items={organizations ?? []}
               selectedId={selectedOrganizationId || null}
@@ -223,10 +223,10 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
 
         {steps[currentStep]?.key === 'outcome' && (
           <div className="flex flex-col gap-4">
-            <h2 className="font-semibold"><Trans>Select an Attack Outcome</Trans></h2>
-            <p className="txt-sub-content text-muted-foreground">
+            <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Select an Attack Outcome</Trans></Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>What is the expected impact of this threat?</Trans>
-            </p>
+            </Text>
             <WizardSelectionGrid
               items={attackOutcomes ?? []}
               selectedId={attackOutcomeId || null}
@@ -237,13 +237,13 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
 
         {steps[currentStep]?.key === 'asset' && (
           <div className="flex flex-col gap-4">
-            <h2 className="font-semibold"><Trans>Select Target Assets</Trans></h2>
-            <p className="txt-sub-content text-muted-foreground">
+            <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Select Target Assets</Trans></Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>Select the primary assets impacted by this risk scenario.</Trans>
-            </p>
+            </Text>
             {suggestedAssets.length > 0 && (
               <div className="flex flex-col gap-3">
-                <span className="txt-category"><Trans>Suggested for this outcome</Trans></span>
+                <Text as="span" variant="title-xs"><Trans>Suggested for this outcome</Trans></Text>
                 <WizardMultiSelectionGrid
                   items={suggestedAssets}
                   selectedIds={primaryAssetIds}
@@ -254,7 +254,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
             {otherAssets.length > 0 && (
               <div className="flex flex-col gap-3">
                 {suggestedAssets.length > 0 && (
-                  <span className="txt-category text-muted-foreground"><Trans>Other assets</Trans></span>
+                  <Text as="span" variant="title-xs" className="text-muted-foreground"><Trans>Other assets</Trans></Text>
                 )}
                 <WizardMultiSelectionGrid
                   items={otherAssets}
@@ -268,10 +268,10 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
 
         {steps[currentStep]?.key === 'review' && (
           <div className="flex flex-col gap-6">
-            <h2 className="font-semibold"><Trans>Review & Create</Trans></h2>
-            <p className="txt-sub-content text-muted-foreground">
+            <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Review & Create</Trans></Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>Review your selections, adjust the name if needed, and create the scenario.</Trans>
-            </p>
+            </Text>
 
             {/* Summary grid */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

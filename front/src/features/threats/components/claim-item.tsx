@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { formatDate } from '../../../utils/date-utils';
@@ -81,14 +81,14 @@ const activityWindowSentence = (claim: ProofClaim): string => {
  */
 export const ClaimItem: FunctionComponent<ClaimItemProps> = ({ claim, statement, caption, unstatedConfidence, href }): ReactElement => (
   <li className="flex flex-col gap-xs">
-    <p className="txt-table">{statement}</p>
-    {caption && <p className="txt-sub-content text-muted-foreground">{caption}</p>}
-    <div className="txt-body2 flex flex-wrap items-center gap-2 text-muted-foreground">
+    <Text variant="content-base">{statement}</Text>
+    {caption && <Text variant="content-compact" className="text-muted-foreground">{caption}</Text>}
+    <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-2 text-muted-foreground">
       <span>{recordedSentence(claim)}</span>
       <span>{confidenceSentence(claim, unstatedConfidence)}</span>
       <span>{activityWindowSentence(claim)}</span>
       {claim.isInferred && <Chip label={t`Inferred by OpenCTI`} />}
       <OpenCtiLink href={href} label={t`Open this relationship in OpenCTI`} iconOnly />
-    </div>
+    </Text>
   </li>
 );

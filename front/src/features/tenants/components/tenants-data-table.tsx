@@ -14,11 +14,10 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
 import { includesFolded } from '@app/utils/text-fold';
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { PlatformCapability_CreateTenants } from '@app/module/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { EllipsisVertical } from 'lucide-react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -108,9 +107,9 @@ export const TenantsDataTable: FunctionComponent = () => {
       size: 300,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 txt-mini font-semibold text-primary">
+          <Text as="div" variant="content-caption" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 font-semibold text-primary">
             {row.original.name.slice(0, 2).toUpperCase()}
-          </div>
+          </Text>
           <span className="font-medium">
             {row.original.name}
           </span>
@@ -132,9 +131,9 @@ export const TenantsDataTable: FunctionComponent = () => {
       header: t`Identifier`,
       size: 320,
       cell: ({ row }): ReactElement => (
-        <span className="font-mono txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">
           {row.original.id}
-        </span>
+        </Text>
       ),
     },
     {
@@ -148,7 +147,7 @@ export const TenantsDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={() => handleNavigate(row.original.id)}
             >

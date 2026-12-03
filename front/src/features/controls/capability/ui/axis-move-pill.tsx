@@ -1,7 +1,7 @@
 import type { FunctionComponent, ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
-import { Pencil, Sparkles } from 'lucide-react';
 import type { AssessmentAxis, AssessmentMode } from '@app/module/client';
+import { Icon, Text } from '@filigran/design-system';
 import type { AxisLevel, AxisMove } from '../utils/capability-event-utils';
 import { coverageLabel } from './coverage-label';
 import { strengthLabel } from './strength-label';
@@ -27,8 +27,8 @@ const levelLabel = (axis: AssessmentAxis, level: AxisLevel): string => {
 const modeName = (mode: AssessmentMode): string => (mode === 'auto' ? t`Auto` : t`Manual`);
 
 const ModeIcon = ({ mode }: { mode: AssessmentMode }): ReactNode => (mode === 'auto'
-  ? <Sparkles className="size-3.5" aria-hidden />
-  : <Pencil className="size-3.5" aria-hidden />);
+  ? <Icon name="sparkles" size={16} />
+  : <Icon name="pencil" size={16} />);
 
 interface AxisMovePillProps {
   move: AxisMove,
@@ -51,7 +51,7 @@ export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inSco
   const fromModeName = fromMode === null ? '' : modeName(fromMode);
   const modeLabel = fromMode === null ? toModeName : t`${fromModeName} → ${toModeName}`;
   return (
-    <span className="inline-flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-2.5 py-1 txt-sub-content">
+    <Text as="span" variant="content-compact" className="inline-flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-2.5 py-1">
       <span className="text-muted-foreground">{axisName(axis)}</span>
       {hasBefore && from !== to && (
         <>
@@ -72,6 +72,6 @@ export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inSco
           <ModeIcon mode={toMode} />
         </span>
       )}
-    </span>
+    </Text>
   );
 };

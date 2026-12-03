@@ -1,7 +1,6 @@
-import { IconButton } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { X } from 'lucide-react';
 import type { FunctionComponent, Ref } from 'react';
 import type { ServiceAccountOption } from '../service-account-choice-utils';
 import { Select, SelectContent, SelectHelperText, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
@@ -45,9 +44,9 @@ export const ServiceAccountSelect: FunctionComponent<ServiceAccountSelectProps> 
     return (
       <div>
         {label !== undefined && <SelectLabel required={required}>{label}</SelectLabel>}
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No service account is available on this tenant.</Trans>
-        </p>
+        </Text>
       </div>
     );
   }
@@ -80,7 +79,7 @@ export const ServiceAccountSelect: FunctionComponent<ServiceAccountSelectProps> 
               size="md"
               aria-label={t`Remove the service account`}
               onClick={() => onChange('')}
-              icon={<X className="size-4" />}
+              icon={<Icon name="x" size={16} />}
             />
           )}
         </span>

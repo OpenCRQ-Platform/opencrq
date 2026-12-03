@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import type { TopControlToImprove } from '../../use-scenario-control-rows';
@@ -28,7 +28,7 @@ const ControlRow: FunctionComponent<{ control: TopControlToImprove }> = ({ contr
   <div className="flex items-center justify-between gap-2">
     <span className="flex min-w-0 items-center gap-2">
       <ControlIdPill externalId={control.externalId} size="compact" />
-      <span className="txt-body2 min-w-0 truncate">{control.name}</span>
+      <Text as="span" variant="content-compact" className="min-w-0 truncate">{control.name}</Text>
     </span>
     <div className="flex shrink-0 items-center gap-3">
       <ControlEvolutionBadges
@@ -38,9 +38,9 @@ const ControlRow: FunctionComponent<{ control: TopControlToImprove }> = ({ contr
         currentCoverage={control.currentCoverage}
         upgradedCoverage={control.upgradedCoverage}
       />
-      <span className="txt-sub-content whitespace-nowrap text-green-600">
+      <Text as="span" variant="content-compact" className="whitespace-nowrap text-green-600">
         -{formatDollar(control.aleReduction)}
-      </span>
+      </Text>
     </div>
   </div>
 );

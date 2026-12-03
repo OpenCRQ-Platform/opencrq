@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -48,9 +48,9 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
   if (isSummaryError || isSplitError || !summary || !split) {
     return (
       <SectionCard title={t`Exposure`}>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Exposure could not be loaded.</Trans>
-        </p>
+        </Text>
       </SectionCard>
     );
   }
@@ -63,9 +63,9 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
   if (rows.length === 0 && shares.length === 0) {
     return (
       <SectionCard title={t`Exposure`}>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No risk scenario names this outcome yet.</Trans>
-        </p>
+        </Text>
       </SectionCard>
     );
   }
@@ -74,26 +74,26 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
     <SectionCard title={t`Exposure`}>
       <div>
         <div className="flex items-center gap-1.5">
-          <p className="txt-title font-medium tabular-nums">
+          <Text as="p" variant="title-md" className="tabular-nums">
             {totalAleMean === null
               ? <span className="text-muted-foreground italic">{t`Not priced`}</span>
               : formatDollar(totalAleMean)}
-          </p>
+          </Text>
           <MetricInfo
             title={t`Annual Loss Exposure`}
             what={<Trans>The yearly cost this outcome is expected to carry, summed across every risk scenario naming it.</Trans>}
             how={<Trans>Each named risk scenario is simulated on its own, and its ALE mean is added to the total.</Trans>}
           />
         </div>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>{pricedCount} of {totalCount} priced.</Trans>
-        </p>
-        <p className="txt-sub-content text-muted-foreground">
+        </Text>
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>
             Scenarios are priced one at a time, so this total is their sum, not the cost of them landing together
             — that would be more than any single scenario and less than the sum.
           </Trans>
-        </p>
+        </Text>
       </div>
 
       {rows.length > 0 && (
@@ -101,12 +101,12 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
           <table className="w-full">
             <thead>
               <tr>
-                <th scope="col" className="txt-sub-content text-muted-foreground text-left font-normal">
+                <Text as="th" variant="content-compact" scope="col" className="text-muted-foreground text-left">
                   <Trans>Risk scenario</Trans>
-                </th>
-                <th scope="col" className="txt-sub-content text-muted-foreground text-right font-normal">
+                </Text>
+                <Text as="th" variant="content-compact" scope="col" className="text-muted-foreground text-right">
                   <Trans>ALE mean</Trans>
-                </th>
+                </Text>
               </tr>
             </thead>
             <tbody>
@@ -117,15 +117,15 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
                       from="/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId"
                       to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
                       params={{ riskScenarioId: row.scenarioId }}
-                      className="txt-default text-primary hover:underline"
+                      className="text-primary hover:underline"
                     >
-                      {row.scenarioName}
+                      <Text as="span" variant="content-base">{row.scenarioName}</Text>
                     </Link>
-                    <span className="block txt-sub-content text-muted-foreground">{row.organizationName}</span>
+                    <Text as="span" variant="content-compact" className="block text-muted-foreground">{row.organizationName}</Text>
                   </td>
                   <td className="py-2 text-right tabular-nums">
                     {row.aleMean === null
-                      ? <span className="txt-default text-muted-foreground italic">{t`Not simulated`}</span>
+                      ? <Text as="span" variant="content-base" className="text-muted-foreground italic">{t`Not simulated`}</Text>
                       : formatDollar(row.aleMean)}
                   </td>
                 </tr>
@@ -138,7 +138,7 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
       <div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <p className="txt-sub-content text-muted-foreground">{t`Loss drivers`}</p>
+            <Text variant="content-compact" className="text-muted-foreground">{t`Loss drivers`}</Text>
             <MetricInfo
               title={t`Loss drivers`}
               what={<Trans>What a single occurrence of this outcome is estimated to cost, split by the kind of loss that drives it.</Trans>}
@@ -146,19 +146,19 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
             />
           </div>
           {shares.length > 0 && (
-            <p className="txt-default font-medium tabular-nums">{formattedSplitTotal}</p>
+            <Text variant="content-base-medium" className="tabular-nums">{formattedSplitTotal}</Text>
           )}
         </div>
         {shares.length === 0
           ? (
-            <p className="txt-sub-content text-muted-foreground mt-1">
+            <Text variant="content-compact" className="text-muted-foreground mt-1">
               <Trans>No loss estimate has been recorded on the scenarios naming this outcome.</Trans>
-            </p>
+            </Text>
           )
           : (
-            <p className="txt-sub-content text-muted-foreground mt-1">
+            <Text variant="content-compact" className="text-muted-foreground mt-1">
               <Trans>A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it.</Trans>
-            </p>
+            </Text>
           )}
         {shares.length > 0 && (
           <div className="grid grid-cols-[9rem_1fr] gap-6 items-center mt-2">
@@ -175,12 +175,12 @@ export const AttackOutcomeExposure: FunctionComponent<AttackOutcomeExposureProps
             />
             <ul id={legendId} className="flex flex-col gap-1">
               {shares.map((row, index) => (
-                <li key={row.driverId} className="flex items-center gap-2 txt-table">
+                <Text as="li" variant="content-base" key={row.driverId} className="flex items-center gap-2">
                   <ChartSwatch color={categoricalChartColor(effectiveTheme, index, shares.length)} />
                   <span className="flex-1">{row.driver}</span>
                   <span className="tabular-nums">{formatDollar(row.amount)}</span>
                   <span className="tabular-nums text-muted-foreground w-12 text-right">{formatFractionAsPercent(row.share, 0)}</span>
-                </li>
+                </Text>
               ))}
             </ul>
           </div>

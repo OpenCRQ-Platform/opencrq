@@ -25,8 +25,8 @@ const HOLD_TICK_MS = 60 * 60 * 1000;
 /**
  * Once a newer release has taken the database over, a process manager that exited would be started
  * again by its supervisor (a container's restart policy), and its older image refused at boot. It
- * waits to be stopped instead, its health check failing while no child runs, and a timer holds the
- * event loop open until a signal or a fatal error ends the wait.
+ * waits to be stopped instead, its readiness failing while no child runs but its liveness holding,
+ * and a timer holds the event loop open until a signal or a fatal error ends the wait.
  */
 export const createChildExitHandling = (logger: Pick<Logger, 'logTrace' | 'logWarn' | 'logError' | 'logErrorFromError'>) => {
   let hold: NodeJS.Timeout | undefined;

@@ -1,5 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import { Button, Chip, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Button, Chip, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader, SelectionState } from '../../../components/legacy-ui';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -116,7 +116,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
   }
 
   if (scenarioTtpIds.length === 0) {
-    return <p className="txt-sub-content text-muted-foreground"><Trans>No TTPs associated with this scenario.</Trans></p>;
+    return <Text variant="content-compact" className="text-muted-foreground"><Trans>No TTPs associated with this scenario.</Trans></Text>;
   }
 
   const baselineAle = latestRun?.aleMean ?? null;
@@ -263,7 +263,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       <ScenarioConfigurationAccordion items={configItems} />
 
       <div className="flex items-center gap-2">
-        <h2><Trans>How to strengthen your defence</Trans></h2>
+        <Text as="h2" variant="title-sm"><Trans>How to strengthen your defence</Trans></Text>
         <InfoTooltip label={t`How these reductions are computed`}>
           <span><Trans>Each reduction is the mean annual loss one move removes, priced exactly on the run's own worlds, with its spread underneath. A flask marks a spread wider than the gain: test that control before investing on the figure.</Trans></span>
           <span><Trans>Reductions do not add up: each one is priced alone, and two controls covering the same technique remove less together than the sum of their figures.</Trans></span>
@@ -274,9 +274,9 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       </div>
 
       {!hasWhatIfData && latestRun == null && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Run a CRQ simulation to see the impact of improving each control's strength or coverage.</Trans>
-        </p>
+        </Text>
       )}
 
       <DataPageLayout

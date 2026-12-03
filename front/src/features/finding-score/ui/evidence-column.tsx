@@ -1,20 +1,20 @@
-import { Icon, Paper } from '@filigran/design-system';
+import { Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { resolveSeverityBand } from '@app/module/client';
-import { Coins, Radar, Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ColumnAccent } from './column-vocabulary';
 import { cn } from '../../../utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { columnQuestion, columnTitle } from './column-vocabulary';
 import { ScoreGaugeMark } from './score-gauge';
 import { severityBandFillColor, severityBandLabel, severityBandWash } from './severity-ramp';
 
 /** Threat intelligence wears the OpenCTI product mark: that is where its signals come from. */
 const COLUMN_ICON: Record<ColumnAccent, ReactNode> = {
-  reachability: <Radar aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
+  reachability: <Icon name="radar" size={16} className="shrink-0 text-default-secondary" />,
   threat: <Icon name="custom/opencti" aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
-  controls: <Shield aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
-  potentialImpact: <Coins aria-hidden className="h-3.5 w-3.5 shrink-0 text-default-secondary" />,
+  controls: <Icon name="shield" size={16} className="shrink-0 text-default-secondary" />,
+  potentialImpact: <GapIcon name="coins" size={16} className="shrink-0 text-default-secondary" />,
 };
 
 interface EvidenceRowProps {
@@ -26,8 +26,8 @@ interface EvidenceRowProps {
 
 export const EvidenceRow: FunctionComponent<EvidenceRowProps> = ({ label, children, absent }) => (
   <div className={`grid grid-cols-[1fr_auto] items-baseline gap-2 py-[0.15rem] ${absent === true ? 'opacity-50' : ''}`}>
-    <span className="txt-sub-content text-muted-foreground">{label}</span>
-    <span className="txt-sub-content text-right">{children}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="text-right">{children}</Text>
   </div>
 );
 
@@ -127,7 +127,7 @@ export const EvidenceColumn: FunctionComponent<EvidenceColumnProps> = ({ accent,
           {name}
           {nameAdornment}
         </span>
-        <span className="txt-sub-content lowercase text-muted-foreground">{columnQuestion(accent)}</span>
+        <Text as="span" variant="content-compact" className="lowercase text-muted-foreground">{columnQuestion(accent)}</Text>
         <ScoreGaugeMark score={figure} band={band} label={gaugeLabel} />
       </span>
       <span aria-hidden className="my-3 block h-px bg-[var(--fds-border-elevation-subtle)]" />

@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { TooltipHintProvider } from '../../../components/shared';
@@ -61,7 +61,7 @@ export const ReadinessBar: FunctionComponent<ReadinessBarProps> = ({
   return (
     <div className="w-full space-y-2">
       {bar('h-3')}
-      <div className="flex flex-wrap gap-3 txt-sub-content text-muted-foreground">
+      <Text as="div" variant="content-compact" className="flex flex-wrap gap-3 text-muted-foreground">
         <span className="flex items-center gap-1">
           <ChartSwatch color={READY_COLOR} />
           {t`Ready`}
@@ -76,7 +76,7 @@ export const ReadinessBar: FunctionComponent<ReadinessBarProps> = ({
             {t`Out of scope`}
           </span>
         )}
-      </div>
+      </Text>
     </div>
   );
 };

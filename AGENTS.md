@@ -7,7 +7,7 @@ written. Claude Code, the development assistant, loads it through the `@AGENTS.m
 > **Deep-dive references** — read the relevant doc before touching the related code:
 > - [Frontend Architecture](.github/instructions/frontend.instructions.md) — before working on `front` (testability, hooks, shared components, test utils)
 > - [Backend Architecture](.github/instructions/backend.instructions.md) — before working on `back` (Fastify, tRPC routers, feature modules, engines)
-> - [Typography](.github/instructions/typography.instructions.md) — before writing or reviewing text/font styling on legacy surfaces (`txt-*` classes of the theme vendored from `@filigran/ui`)
+> - [Typography](.github/instructions/typography.instructions.md) — before writing or reviewing any text styling: the FDS `Text` component, its variants and the body style
 > - [Design System](.github/instructions/design-system.instructions.md) — before styling any `.tsx` and before any design/UX research or mockup: where to read FDS tokens and component contracts, never from memory
 > - [FDS cohabitation bridge](.github/instructions/fds-migration.instructions.md) — before touching the generated `fds.css`, the styles or the theme provider
 > - [Domain Modules & Security](.github/instructions/domain-modules.instructions.md) — before working on `module`
@@ -143,7 +143,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 - **Approvals**: 1 required, **2 required** for security-sensitive changes (auth, permissions, secrets, crypto).
 - **PR description**: must include context, scope, and how to test.
 - **Draft early**: CI runs on pull requests and on `main`, never on a branch push, so open as draft as soon as you want CI to run.
-- **Post-merge**: once the pull request that closes the issue merges, close it and add the `solved` or `wontfix` label; a `Part of` chunk leaves it open.
+- **Post-merge**: the merge closes the issue, and Project Sync labels every closed issue from its close reason (`solved`, `wontfix` or `duplicate`); a `Part of` chunk leaves it open.
 
 ## Database schema
 

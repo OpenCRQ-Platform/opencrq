@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { RefreshCw } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ResimulationControl } from '../treatment-plan-utils';
@@ -26,7 +25,7 @@ const hasFigures = (scenario: PlanScenario): boolean =>
 
 /** No figure to show, which a dash would leave the reader to read as a zero. */
 const NotComputed: FunctionComponent = () => (
-  <span className="txt-table font-normal text-default-secondary"><Trans>Not computed</Trans></span>
+  <Text as="span" variant="content-base" className="text-default-secondary"><Trans>Not computed</Trans></Text>
 );
 
 /** What share of the scenario's own exposure the saving is, which the amounts beside it do not state. */
@@ -36,7 +35,7 @@ const ReductionShare: FunctionComponent<{ scenario: PlanScenario }> = ({ scenari
     return null;
   }
   const share = formatFractionAsPercent(Math.abs(aleReductionMean) / aleMean, 1);
-  return <span className="txt-sub-content whitespace-nowrap text-default-secondary">{`(${share})`}</span>;
+  return <Text as="span" variant="content-compact" className="whitespace-nowrap text-default-secondary">{`(${share})`}</Text>;
 };
 
 interface TreatmentPlanScenariosCardProps {
@@ -62,9 +61,9 @@ export const TreatmentPlanScenariosCard: FunctionComponent<TreatmentPlanScenario
             {row.original.name}
           </span>
           {row.original.readinessStatus === 'ready' && row.original.state === 'not-priced' && (
-            <span className="txt-sub-content text-default-secondary">
+            <Text as="span" variant="content-compact" className="text-default-secondary">
               <Trans>Not simulated since the plan last changed.</Trans>
-            </span>
+            </Text>
           )}
         </span>
       ),
@@ -76,17 +75,15 @@ export const TreatmentPlanScenariosCard: FunctionComponent<TreatmentPlanScenario
       accessorFn: (row) => row.aleMean ?? undefined,
       sortUndefined: 'last',
       cell: ({ row }): ReactElement => (
-        <span className="txt-default font-semibold whitespace-nowrap">
-          {row.original.aleMean === null || row.original.aleTargetMean === null
-            ? <NotComputed />
-            : (
-              <>
-                {formatDollar(row.original.aleMean)}
-                <span aria-hidden="true" className="px-1 font-normal text-default-secondary">&rarr;</span>
-                {formatDollar(row.original.aleTargetMean)}
-              </>
-            )}
-        </span>
+        row.original.aleMean === null || row.original.aleTargetMean === null
+          ? <NotComputed />
+          : (
+            <Text as="span" variant="content-base-bold" className="whitespace-nowrap">
+              {formatDollar(row.original.aleMean)}
+              <span aria-hidden="true" className="px-1 font-normal text-default-secondary">&rarr;</span>
+              {formatDollar(row.original.aleTargetMean)}
+            </Text>
+          )
       ),
     },
     {
@@ -102,12 +99,13 @@ export const TreatmentPlanScenariosCard: FunctionComponent<TreatmentPlanScenario
         }
         return (
           <span className="flex items-center gap-1">
-            <AleReductionWithSpread
-              value={row.original.aleReductionMean}
-              p10={row.original.aleReductionP10}
-              p90={row.original.aleReductionP90}
-              className="txt-default font-semibold"
-            />
+            <Text as="span" variant="content-base-bold">
+              <AleReductionWithSpread
+                value={row.original.aleReductionMean}
+                p10={row.original.aleReductionP10}
+                p90={row.original.aleReductionP90}
+              />
+            </Text>
             <ReductionShare scenario={row.original} />
           </span>
         );
@@ -136,7 +134,7 @@ export const TreatmentPlanScenariosCard: FunctionComponent<TreatmentPlanScenario
         <Button
           priority="tertiary"
           size="sm"
-          startIcon={<RefreshCw className="size-3" />}
+          startIcon={<Icon name="refresh-cw" size={16} />}
           loading={resimulation === 'running'}
           onClick={onResimulate}
         >
@@ -156,9 +154,9 @@ export const TreatmentPlanScenariosCard: FunctionComponent<TreatmentPlanScenario
           params: { riskScenarioId: row.original.riskScenarioId },
         })}
         emptyState={(
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>This risk scope holds no scenario to read the plan against.</Trans>
-          </p>
+          </Text>
         )}
       />
     </SectionCard>

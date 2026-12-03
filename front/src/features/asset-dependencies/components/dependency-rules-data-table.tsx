@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { DetailPageLayout, TooltipHint, TooltipHintProvider } from '../../../com
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { useConfirmationDialog } from '../../../hooks';
 import { useTRPC } from '../../../lib';
@@ -135,7 +136,7 @@ export const DependencyRulesDataTable: FunctionComponent = () => {
               {t`Edit`}
             </IconActionsItem>
             <IconActionsItem
-              startIcon={<Icon name={row.original.enabled ? 'circle-stop' : 'play'} size={16} />}
+              startIcon={row.original.enabled ? <GapIcon name="pause" size={16} /> : <Icon name="play" size={16} />}
               onClick={() => toggle(row.original)}
             >
               {row.original.enabled ? t`Disable` : t`Enable`}
@@ -158,9 +159,9 @@ export const DependencyRulesDataTable: FunctionComponent = () => {
 
   return (
     <DetailPageLayout title={t`Dependency Rules`}>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins.</Trans>
-      </p>
+      </Text>
       <TooltipHintProvider>
         <DataPageLayout
           data={rules ?? []}

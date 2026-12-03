@@ -1,8 +1,7 @@
-import { Input } from '@filigran/design-system';
+import { Icon, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { EllipsisVertical, Pencil } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -43,8 +42,8 @@ interface RiskScenarioActionsProps {
 
 export const RiskScenarioActions: FunctionComponent<RiskScenarioActionsProps> = ({ riskScenario, edit, onEditChange }) => (
   <>
-    <IconActions className="h-9 w-9" icon={<EllipsisVertical className="h-5 w-5 text-primary" />} priority="secondary">
-      <IconActionsItem startIcon={<Pencil className="h-4 w-4" />} onClick={() => onEditChange('name')}>
+    <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-primary" />} priority="secondary">
+      <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => onEditChange('name')}>
         <Trans>Edit</Trans>
       </IconActionsItem>
     </IconActions>
@@ -136,10 +135,10 @@ const RiskScenarioEditForm: FunctionComponent<{ riskScenario: RiskScenario, focu
         )}
       />
       <CardField title={t`Attack Outcome`}>
-        <p className="txt-body2">{riskScenario.attackOutcome?.name ?? EMPTY_VALUE}</p>
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact">{riskScenario.attackOutcome?.name ?? EMPTY_VALUE}</Text>
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it.</Trans>
-        </p>
+        </Text>
       </CardField>
       <Controller
         control={form.control}

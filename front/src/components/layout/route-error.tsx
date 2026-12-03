@@ -1,13 +1,13 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { isNotFound, useCanGoBack, useMatches, useRouter } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useEffect } from 'react';
-import { ServerOff } from 'lucide-react';
 import { clientReportQueue } from '../../stores';
 import { ErrorPage } from '../shared/error-page';
 import { useIsInsideLayout } from '../shared/layout-context';
+import { GapIcon } from '../ui/gap-icon';
 
 export const RouteErrorComponent = ({ error }: ErrorComponentProps) => {
   const router = useRouter();
@@ -42,11 +42,11 @@ export const RouteErrorComponent = ({ error }: ErrorComponentProps) => {
       <div className="relative mb-m mx-auto w-fit">
         <div className="absolute inset-0 rounded-full blur-xl bg-red/15" />
         <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-red/10">
-          <ServerOff className="h-8 w-8 text-red/80" />
+          <GapIcon name="server-off" size={24} className="text-red/80" />
         </div>
       </div>
-      <h1 className="mb-s">{title}</h1>
-      <p className="txt-sub-content text-muted-foreground">{description}</p>
+      <Text as="h1" variant="title-md" className="mb-s">{title}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">{description}</Text>
       <div className="mt-l flex justify-center gap-s">
         {canGoBack ? (
           <Button priority="secondary" onClick={() => router.history.back()}><Trans>Go Back</Trans></Button>

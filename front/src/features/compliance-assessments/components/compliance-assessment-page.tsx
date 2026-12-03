@@ -1,10 +1,9 @@
 import type { MaturitySummary } from '@app/module/client';
 import { summariseMaturity } from '@app/module/client';
-import { Button, ProgressBar } from '@filigran/design-system';
+import { Button, Icon, ProgressBar, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, EllipsisVertical, LockOpen } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -33,6 +32,7 @@ import {
 import { AssessmentStatusChip } from '../ui/maturity-chips';
 import { MaturityGauge } from '../ui/maturity-gauge';
 import { averageMaturityLabel } from '../ui/maturity-labels';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { AssessmentByline } from './assessment-byline';
 import { ComplianceAnswerDrawer } from './compliance-answer-drawer';
 import { ComplianceAssessmentRenameDrawer } from './compliance-assessment-rename-drawer';
@@ -53,15 +53,19 @@ const ProgressCard: FunctionComponent<{ maturity: MaturitySummary }> = ({ maturi
       cardClassName={HEADER_PAPER_CLASS_NAME}
       contentClassName="gap-3"
     >
-      <span className="txt-title font-semibold tabular-nums">
-        <Trans>{completed} <span className="txt-default font-normal text-default-secondary">/ {total} requirements</span></Trans>
+      <span>
+        <Trans>
+          <Text as="span" variant="title-md" className="font-semibold tabular-nums">{completed}</Text>
+          {' '}
+          <Text as="span" variant="content-base" className="text-default-secondary">/ {total} requirements</Text>
+        </Trans>
       </span>
       <ProgressBar value={completionPercent(maturity)} aria-label={t`Progress`} />
-      <span className="txt-sub-content text-default-secondary">
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         {t({ message: plural(answered, { one: '# answered', other: '# answered' }) })}
         {' · '}
         {t({ message: plural(notApplicable, { one: '# not applicable', other: '# not applicable' }) })}
-      </span>
+      </Text>
     </SectionCard>
   );
 };
@@ -96,8 +100,12 @@ const ControlsFedCard: FunctionComponent<{ fed: number, reached: number }> = ({ 
     className={HEADER_CARD_CLASS_NAME}
     cardClassName={HEADER_PAPER_CLASS_NAME}
   >
-    <span className="txt-title font-semibold tabular-nums">
-      <Trans>{fed} <span className="txt-default font-normal text-default-secondary">/ {reached} controls</span></Trans>
+    <span>
+      <Trans>
+        <Text as="span" variant="title-md" className="font-semibold tabular-nums">{fed}</Text>
+        {' '}
+        <Text as="span" variant="content-base" className="text-default-secondary">/ {reached} controls</Text>
+      </Trans>
     </span>
   </SectionCard>
 );
@@ -179,14 +187,14 @@ export const ComplianceAssessmentPage: FunctionComponent<{ assessment: Complianc
             aria-label={t`Back to the assessments`}
             className="inline-flex h-8 w-8 items-center justify-center text-primary"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <Icon name="arrow-left" size={16} />
           </Link>
         )}
         actions={(
           <div className="flex items-center gap-2">
             <AssessmentStatusChip status={assessment.status} />
             {locked && (
-              <Button priority="secondary" startIcon={<LockOpen className="size-4" />} onClick={() => setReopenOpen(true)}>
+              <Button priority="secondary" startIcon={<GapIcon name="lock-open" size={16} />} onClick={() => setReopenOpen(true)}>
                 <Trans>Reopen</Trans>
               </Button>
             )}
@@ -195,7 +203,7 @@ export const ComplianceAssessmentPage: FunctionComponent<{ assessment: Complianc
                 <Button onClick={() => setPublishOpen(true)}>
                   <Trans>Publish</Trans>
                 </Button>
-                <IconActions icon={<EllipsisVertical className="h-4 w-4" />} priority="secondary" size="md">
+                <IconActions icon={<Icon name="ellipsis-vertical" size={16} />} priority="secondary" size="md">
                   <IconActionsItem onClick={() => setRenameOpen(true)}>{t`Rename`}</IconActionsItem>
                   <IconActionsItem onClick={() => setDeleteOpen(true)}>{t`Delete`}</IconActionsItem>
                 </IconActions>

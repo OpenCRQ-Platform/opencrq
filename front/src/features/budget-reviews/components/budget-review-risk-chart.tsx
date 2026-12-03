@@ -1,4 +1,4 @@
-import { Paper } from '@filigran/design-system';
+import { Paper, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ApexOptions } from 'apexcharts';
@@ -375,10 +375,10 @@ interface BudgetReviewRiskChartProps {
 }
 
 const MoveSwatch: FunctionComponent<{ color: string }> = ({ color }) => (
-  <span className="inline-flex items-center gap-2 txt-sub-content text-default-secondary">
+  <Text as="span" variant="content-compact" className="inline-flex items-center gap-2 text-default-secondary">
     <span aria-hidden="true" className="inline-block h-3" style={{ borderLeft: `1.5px dashed ${color}` }} />
     <Trans>A build line's work</Trans>
-  </span>
+  </Text>
 );
 
 /**
@@ -402,10 +402,10 @@ export const BudgetReviewRiskChart: FunctionComponent<BudgetReviewRiskChartProps
   return (
     <Paper elevation={2} padding={16} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <span className="inline-flex items-center gap-1.5 txt-body2 font-medium">
+        <Text as="span" variant="content-compact-medium" className="inline-flex items-center gap-1.5">
           <Trans>Risk over the period</Trans>
           {gap !== null && <WithoutBuildInfo />}
-        </span>
+        </Text>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <LegendSwatch color={chartSeriesColors(theme)[0]} dashed={false} label={t`Simulated ALE`} />
           {gap !== null && <LegendSwatch color={counterfactualColor} dashed label={t`Without the period's work`} />}
@@ -414,9 +414,9 @@ export const BudgetReviewRiskChart: FunctionComponent<BudgetReviewRiskChartProps
       </div>
       {points.length === 0
         ? (
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             {isLoading ? <Trans>Loading...</Trans> : <Trans>No simulation of this scope's scenarios falls within this period.</Trans>}
-          </p>
+          </Text>
         )
         : (
           <RiskChart points={points} gap={gap} moves={moves} periodStart={periodStart} periodEnd={periodEnd} approximatedOn={approximatedOn} />

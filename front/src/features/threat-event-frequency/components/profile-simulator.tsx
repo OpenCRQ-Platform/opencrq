@@ -1,4 +1,4 @@
-import { Button, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Button, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -128,7 +128,7 @@ export const ProfileSimulator: FunctionComponent<ProfileSimulatorProps> = ({ cat
           </Button>
         </div>
       </SectionCard>
-      {isError && <p className="txt-sub-content text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></p>}
+      {isError && <Text variant="content-compact" className="text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></Text>}
       {!isError && (reading === undefined
         ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>
         : <ProfileFrequency reading={reading} labels={profileLabels(catalog, profile, filters.size !== undefined)} hasEmployeeCount={size !== 'unknown'} />)}

@@ -1,10 +1,9 @@
-import { Chip, ProgressBar } from '@filigran/design-system';
+import { Chip, Icon, ProgressBar, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { CONNECTOR_INVENTORY } from '@app/module/client';
 import type { ConnectorSource } from '@app/module/client';
-import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -35,7 +34,7 @@ const CatchingUpNotice: FunctionComponent<{ shown: boolean }> = ({ shown }) => (
         className="flex items-center gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
         style={{ background: 'var(--fds-color-feedback-warning-secondary-transparency-30)' }}
       >
-        <TriangleAlert className="size-[18px] shrink-0" style={{ color: 'var(--fds-color-feedback-warning-primary)' }} />
+        <Icon name="triangle-alert" size={20} className="text-feedback-warning-primary" />
         <span className="font-content-base text-content-base">
           {t`This stream is still replaying its history. What it has received so far is imported in batches, so this platform's threat intelligence is behind the stream.`}
         </span>
@@ -46,8 +45,8 @@ const CatchingUpNotice: FunctionComponent<{ shown: boolean }> = ({ shown }) => (
 
 const Figure: FunctionComponent<{ value: ReactNode, label: string }> = ({ value, label }) => (
   <div className="flex flex-col gap-0.5">
-    <span className="txt-title font-bold tabular-nums">{value}</span>
-    <span className="txt-sub-content text-muted-foreground">{label}</span>
+    <Text as="span" variant="title-md" className="font-bold tabular-nums">{value}</Text>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
   </div>
 );
 
@@ -139,9 +138,9 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
   ));
   if (!isStream) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>This connector runs as a job, and its work is listed on its Works tab.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -151,9 +150,9 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
 
   if (error || !stream) {
     return (
-      <p role="alert" className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-muted-foreground">
         <Trans>This stream's state could not be read.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -175,11 +174,11 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
 
   if (stream.streamId === null) {
     return (
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         {hasManageSecurity
           ? <Trans>No Live Stream is bound to this tenant yet. Press Configure to choose one.</Trans>
           : <Trans>No Live Stream is bound to this tenant yet.</Trans>}
-      </p>
+      </Text>
     );
   }
 

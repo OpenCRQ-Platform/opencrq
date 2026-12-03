@@ -2,8 +2,8 @@ import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-
 import { t } from '@lingui/core/macro';
 import { COVERAGE_BUCKETS, STRENGTH_RUNGS } from '@app/module/client';
 import type { MouseEvent } from 'react';
-import { EllipsisVertical } from 'lucide-react';
 import type { ListedCapability } from '../types/capability';
+import { Icon } from '@filigran/design-system';
 import { ControlIdPill } from '../../../../components/shared';
 import { IconActions, IconActionsItem } from '../../../../components/shared/icon-actions';
 import { formatDate } from '../../../../utils';
@@ -78,7 +78,7 @@ export const useCapabilityColumns = (
         className="flex justify-end"
         data-row-action={row.original.id}
       >
-        <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
           <IconActionsItem onClick={(e) => openDrawer(row.original, e)}>
             {t`Edit`}
           </IconActionsItem>

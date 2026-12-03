@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -35,19 +35,19 @@ export const MostActiveThreatsCard: FunctionComponent<MostActiveThreatsCardProps
           ))}
         </SkeletonGroup>
       ) : items.length === 0 ? (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No relevant threats identified yet.</Trans>
-        </p>
+        </Text>
       ) : topThreats.length === 0 ? (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>No relevant threat has a dated activity yet.</Trans>
-        </p>
+        </Text>
       ) : (
         <ul className="flex flex-col gap-2">
           {topThreats.map((threat, index) => (
             <li key={threat.id} className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2">
-                <span className="txt-sub-content text-muted-foreground">{index + 1}</span>
+                <Text as="span" variant="content-compact" className="text-muted-foreground">{index + 1}</Text>
                 <Link
                   from="/$tenantId/{-$organizationId}"
                   to="threat-center/threats/$threatId"

@@ -1,9 +1,8 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef } from 'react';
 import type { XtmOneRegistration, XtmOneRegistrationFailure } from '../hooks/use-xtm-one-settings';
@@ -31,7 +30,7 @@ const detailsAction = (navigate: ReturnType<typeof useNavigate>, tenantId: strin
         <Button
           priority="secondary"
           size="sm"
-          endIcon={<ArrowRight className="size-4" aria-hidden />}
+          endIcon={<Icon name="arrow-right" size={16} />}
           onClick={() => {
             void navigate({
               to: '/$tenantId/{-$organizationId}/settings/parameters',

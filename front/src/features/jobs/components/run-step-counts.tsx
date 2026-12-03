@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import type { RunStepCounts as StepCounts } from '../run-types';
 import { CardField } from '../../../components/shared';
 import { RunCount } from './run-count';
@@ -45,7 +46,7 @@ export const RunStepCounts: FunctionComponent<{ stepCounts: Array<StepCounts>, f
         const labels = entityLabels(counts.entity);
         return (
           <div key={`${counts.step}:${counts.entity}`} className="col-span-full grid grid-cols-subgrid items-start gap-y-4">
-            <p className="col-span-full txt-sub-content font-bold" data-testid="run-step-title">{stepTitle(counts)}</p>
+            <Text variant="content-compact-bold" className="col-span-full" data-testid="run-step-title">{stepTitle(counts)}</Text>
             <div className="col-span-full grid grid-cols-subgrid items-start gap-y-4" data-testid="run-step-count-row">
               <Count title={labels.read} value={counts.read} />
               <Count title={labels.written} value={counts.written} />

@@ -1,7 +1,6 @@
 import type { FunctionComponent } from 'react';
-import { Chip } from '@filigran/design-system';
+import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ArrowRight } from 'lucide-react';
 import type { CoverageBucket, CrqControlWhatIfDimension, StrengthRung } from '@app/module/client';
 import { StrengthBadge } from '../../controls/capability/ui/strength-badge';
 import { CoverageBadge } from '../../controls/capability/ui/coverage-badge';
@@ -31,7 +30,7 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
     return (
       <div className="flex items-center gap-x-2">
         <Chip label={t`Not deployed`} />
-        <ArrowRight className="text-muted-foreground h-3 w-3" />
+        <Icon name="arrow-right" size={16} className="text-muted-foreground" />
         <StrengthBadge value={upgradedStrength} />
         <CoverageBadge value={upgradedCoverage} />
       </div>
@@ -42,7 +41,7 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
     return (
       <div className="flex items-center gap-x-2">
         <CoverageBadge value={currentCoverage} />
-        <ArrowRight className="text-muted-foreground h-3 w-3" />
+        <Icon name="arrow-right" size={16} className="text-muted-foreground" />
         <CoverageBadge value={upgradedCoverage} />
       </div>
     );
@@ -51,7 +50,7 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
   return (
     <div className="flex items-center gap-x-2">
       <StrengthBadge value={currentStrength} />
-      <ArrowRight className="text-muted-foreground h-3 w-3" />
+      <Icon name="arrow-right" size={16} className="text-muted-foreground" />
       <StrengthBadge value={upgradedStrength} />
     </div>
   );

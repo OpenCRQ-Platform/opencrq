@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -57,9 +57,9 @@ export const CrqIndicatorSettings: FunctionComponent = () => {
 
   return (
     <DetailPageLayout title={t`CRQ Indicators`}>
-      <p className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" className="text-muted-foreground">
         <Trans>Configure the Monte Carlo simulation parameters used for Cyber Risk Quantification.</Trans>
-      </p>
+      </Text>
 
       <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex max-w-lg flex-col gap-6">
         <CrqSettingsMonteCarloSection control={form.control} />

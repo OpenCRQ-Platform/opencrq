@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { plural, t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
@@ -93,7 +93,7 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
   return (
     <SectionCard title={t`Attack outcomes`} className="h-full" cardClassName="flex-1">
       <div className="flex flex-col gap-2">
-        {judgedOnLabel !== null && <p className="txt-sub-content text-muted-foreground">{t`Judged by OpenCRQ on ${judgedOnLabel}`}</p>}
+        {judgedOnLabel !== null && <Text variant="content-compact" className="text-muted-foreground">{t`Judged by OpenCRQ on ${judgedOnLabel}`}</Text>}
         <DataPageLayout
           data={tableRows}
           columns={columns}
@@ -116,22 +116,24 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
               className="w-64"
             />
           )}
-          emptyState={<p className="txt-sub-content text-muted-foreground">{emptyMessage()}</p>}
+          emptyState={<Text variant="content-compact" className="text-muted-foreground">{emptyMessage()}</Text>}
         />
         {unmatchedCount > 0 && (
-          <button
+          <Text
+            as="button"
+            variant="content-compact"
             type="button"
             onClick={() => {
               setShowUnmatched((shown) => !shown);
               setPageIndex(0);
             }}
             aria-expanded={showUnmatched}
-            className="self-start txt-sub-content text-filigran-brand-primary hover:underline"
+            className="self-start text-filigran-brand-primary hover:underline"
           >
             {showUnmatched
               ? plural(unmatchedCount, { one: 'Hide the # outcome with no match', other: 'Hide the # outcomes with no match' })
               : plural(unmatchedCount, { one: 'Show the # outcome with no match', other: 'Show the # outcomes with no match' })}
-          </button>
+          </Text>
         )}
       </div>
     </SectionCard>

@@ -1,9 +1,8 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
-import { Plus } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { BudgetLineNature } from '../budget-review-utils';
 import { formatDate } from '../../../utils';
@@ -77,9 +76,9 @@ export const BudgetReviewFundedSection: FunctionComponent<BudgetReviewFundedSect
     <ReviewSection
       number={number}
       title={<Trans>What was funded</Trans>}
-      adornment={<span className="txt-body2 whitespace-nowrap text-default-secondary">{linesAndSpent(lines.length, spent.total)}</span>}
+      adornment={<Text as="span" variant="content-compact" className="whitespace-nowrap text-default-secondary">{linesAndSpent(lines.length, spent.total)}</Text>}
       action={closed ? undefined : (
-        <Button priority="tertiary" size="sm" startIcon={<Plus className="size-3" />} onClick={onAddLine}>
+        <Button priority="tertiary" size="sm" startIcon={<Icon name="plus" size={16} />} onClick={onAddLine}>
           <Trans>Add a line</Trans>
         </Button>
       )}
@@ -106,9 +105,9 @@ export const BudgetReviewFundedSection: FunctionComponent<BudgetReviewFundedSect
       )}
       {lines.length === 0
         ? (
-          <p className="txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No budget line yet: add one for each project or standing cost this period's budget paid for.</Trans>
-          </p>
+          </Text>
         )
         : (
           <div className="@container">
@@ -124,9 +123,9 @@ export const BudgetReviewFundedSection: FunctionComponent<BudgetReviewFundedSect
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-1">
                         <span className="flex items-center gap-2.5">
                           <LineNatureChip nature={nature} />
-                          <span className="txt-body2 text-default-secondary">{natureDefinition(nature)}</span>
+                          <Text as="span" variant="content-compact" className="text-default-secondary">{natureDefinition(nature)}</Text>
                         </span>
-                        <span className="txt-body2 text-default-secondary">{linesAndSpent(natureLines.length, spent[nature])}</span>
+                        <Text as="span" variant="content-compact" className="text-default-secondary">{linesAndSpent(natureLines.length, spent[nature])}</Text>
                       </div>
                       {natureLines.map((line) => (
                         <BudgetReviewLineCard

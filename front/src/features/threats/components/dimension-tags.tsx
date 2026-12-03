@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactElement } from 'react';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -24,7 +24,7 @@ const matchPhrase = (kind: DimensionKind, value: string): string => (kind === 'c
   : t`${value}, which matches your risk scope's sector`);
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-const TAG_CLASS = 'shrink-0 rounded border px-1.5 py-0.5 txt-sub-content';
+const TAG_CLASS = 'shrink-0 rounded border px-1.5 py-0.5';
 
 /**
  * Country or sector values as tags, the matched one first and marked, the rest plain. Position
@@ -74,7 +74,9 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
         {visible.map((value) => {
           const isMatched = value === matchedValue;
           return (
-            <span
+            <Text
+              as="span"
+              variant="content-compact"
               key={value}
               className={cn(
                 TAG_CLASS,
@@ -91,12 +93,12 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
                   </>
                 )
                 : value}
-            </span>
+            </Text>
           );
         })}
       </span>
       {hiddenCount > 0 && (
-        <span className="shrink-0 txt-sub-content text-muted-foreground">+{hiddenCount}</span>
+        <Text as="span" variant="content-compact" className="shrink-0 text-muted-foreground">+{hiddenCount}</Text>
       )}
     </span>
   );

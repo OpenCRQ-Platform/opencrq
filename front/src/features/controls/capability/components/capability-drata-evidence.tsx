@@ -1,4 +1,4 @@
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -120,15 +120,15 @@ export const CapabilityDrataEvidence: FunctionComponent<{ capability: Capability
   return (
     <SectionCard title={title}>
       {data.derived === null && supportCount > 0 && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <Trans>None of these Drata controls attests this control's base level, L1, so Drata gives it no level.</Trans>
-        </p>
+        </Text>
       )}
       {supportCount === 0
         ? (
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>No Drata control of your account is mapped to this control.</Trans>
-          </p>
+          </Text>
         )
         : (
           <DataPageLayout

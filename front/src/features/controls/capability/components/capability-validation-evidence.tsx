@@ -5,9 +5,9 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Icon, Text } from '@filigran/design-system';
 import type { SecurityPlatformFamily } from '../types/capability';
 import type { ValidationEvidenceLine } from '../types/validation';
 import type { EvidenceFunctionFilter, EvidenceResultFilter } from '../capability-validation-evidence-list-search';
@@ -95,10 +95,10 @@ export const CapabilityValidationEvidence = ({
       header: t`Technique`,
       size: 260,
       cell: ({ row }) => (
-        <span className="flex items-baseline gap-2 txt-sub-content">
+        <Text as="span" variant="content-compact" className="flex items-baseline gap-2">
           <span className="font-mono">{row.original.techniqueExternalId}</span>
           <span className="truncate">{techniqueName.get(row.original.techniqueExternalId)}</span>
-        </span>
+        </Text>
       ),
     },
     {
@@ -157,7 +157,7 @@ export const CapabilityValidationEvidence = ({
           formatNumber(assetCounts.validated + assetCounts.contradicted),
           formatBoundedRate(heldShare(assetCounts)),
         );
-        return <span className={cn('txt-sub-content', assetCounts.contradicted > 0 && 'font-medium text-destructive')}>{label}</span>;
+        return <Text as="span" variant={assetCounts.contradicted > 0 ? 'content-compact-medium' : 'content-compact'} className={cn(assetCounts.contradicted > 0 && 'text-destructive')}>{label}</Text>;
       },
     },
     {
@@ -188,7 +188,7 @@ export const CapabilityValidationEvidence = ({
             className="inline-flex items-center gap-1 hover:underline"
           >
             <Trans>Open in OpenAEV</Trans>
-            <ExternalLink className="size-3" />
+            <Icon name="external-link" size={16} />
           </a>
         );
       },
@@ -198,9 +198,9 @@ export const CapabilityValidationEvidence = ({
   // A failed read must never wear the empty state: "no evidence" is a claim about the estate.
   if (isError) {
     return (
-      <p role="alert" className="txt-sub-content text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-muted-foreground">
         <Trans>The validation evidence could not be read. Reload the page to try again.</Trans>
-      </p>
+      </Text>
     );
   }
 
@@ -270,13 +270,13 @@ export const CapabilityValidationEvidence = ({
       onServerPageChange={(pagination) => setPaging({ filterKey, pageIndex: pagination.pageIndex })}
       leftHeaderContent={filterBar}
       emptyState={(
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {/* The control-wide claim is only true when the unfiltered response is empty: a stale
               filter must not state an estate that has evidence as having none. */}
           {isFiltered(filters) && (data?.unfilteredTotal ?? 0) > 0
             ? <Trans>No evidence line matches the filters. Clear the filters to see every line.</Trans>
             : <Trans>No simulation has produced evidence for this control yet.</Trans>}
-        </p>
+        </Text>
       )}
     />
   );

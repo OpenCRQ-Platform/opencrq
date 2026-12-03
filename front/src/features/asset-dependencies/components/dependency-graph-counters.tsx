@@ -1,7 +1,7 @@
 import { plural } from '@lingui/core/macro';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
+import { Icon, Text } from '@filigran/design-system';
 import type { DependencyGraphModel, DependencyHighlight } from '../dependency-graph-utils';
 import { criticalityRingProperty, dependencyHighlights } from '../dependency-graph-utils';
 import { cn } from '../../../utils';
@@ -29,12 +29,14 @@ interface AssetChipProps {
 }
 
 const AssetChip: FunctionComponent<AssetChipProps> = ({ asset, selected, onSelect }) => (
-  <button
+  <Text
+    as="button"
+    variant="content-compact"
     type="button"
     aria-pressed={selected}
     onClick={() => onSelect(selected ? null : asset.id)}
     className={cn(
-      'flex h-6 items-center gap-1.5 rounded-full border px-2.5 txt-sub-content',
+      'flex h-6 items-center gap-1.5 rounded-full border px-2.5',
       selected ? 'border-primary bg-primary/20 text-primary' : 'border-elevation-subtle-soft hover:bg-hover',
     )}
   >
@@ -44,7 +46,7 @@ const AssetChip: FunctionComponent<AssetChipProps> = ({ asset, selected, onSelec
       style={{ borderColor: `var(${criticalityRingProperty(asset.criticality)})` }}
     />
     {asset.label}
-  </button>
+  </Text>
 );
 
 /**
@@ -70,27 +72,29 @@ export const DependencyGraphCounters: FunctionComponent<DependencyGraphCountersP
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-1 px-2 py-1.5">
-        <span className="px-2 text-default-secondary txt-sub-content">
+        <Text as="span" variant="content-compact" className="px-2 text-default-secondary">
           {plural(assetCount, { one: '# supporting asset', other: '# supporting assets' })}
-        </span>
+        </Text>
         {counters.map((counter) => {
           const isOpen = counter.key === openKey;
           return (
-            <button
+            <Text
+              as="button"
+              variant={isOpen ? 'content-compact-bold' : 'content-compact-medium'}
               key={counter.key}
               type="button"
               aria-expanded={isOpen}
               onClick={() => setOpenKey(isOpen ? null : counter.key)}
               className={cn(
-                'flex items-center gap-1.5 rounded-md px-2 py-1 txt-sub-content',
-                isOpen ? 'bg-hover font-semibold' : 'font-medium hover:bg-hover',
+                'flex items-center gap-1.5 rounded-md px-2 py-1',
+                isOpen ? 'bg-hover' : 'hover:bg-hover',
               )}
             >
               {isOpen
-                ? <ChevronDown className="size-3" aria-hidden />
-                : <ChevronRight className="size-3" aria-hidden />}
+                ? <Icon name="chevron-down" size={16} />
+                : <Icon name="chevron-right" size={16} />}
               {counter.label}
-            </button>
+            </Text>
           );
         })}
       </div>

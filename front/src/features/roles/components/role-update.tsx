@@ -1,4 +1,4 @@
-import { Chip, Input } from '@filigran/design-system';
+import { Chip, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
@@ -85,7 +85,7 @@ const EditRoleForm: FunctionComponent<{
 
   const footer = roleGroups && roleGroups.length > 0 ? (
     <div className="flex flex-col gap-2">
-      <span className="txt-sub-content font-normal">{t`Used by groups`}</span>
+      <Text as="span" variant="content-compact" className="font-normal">{t`Used by groups`}</Text>
       <div className="flex flex-wrap gap-1">
         {roleGroups.map((rg) => <Chip key={rg.group.id} label={rg.group.name} />)}
       </div>

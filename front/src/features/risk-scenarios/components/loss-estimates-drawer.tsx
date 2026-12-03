@@ -1,17 +1,7 @@
-import {
-  Combobox,
-  ComboboxControls,
-  ComboboxField,
-  ComboboxInput,
-  ComboboxLabel,
-  ComboboxTrigger,
-  IconButton,
-  Input,
-} from '@filigran/design-system';
+import { Combobox, ComboboxControls, ComboboxField, ComboboxInput, ComboboxLabel, ComboboxTrigger, Icon, IconButton, Input, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Sparkles, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
@@ -96,10 +86,10 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
   const pert = getRowPert(effective);
 
   const sourceItems: Array<IconButtonGroupItem<EstimateSource>> = [
-    { value: 'manual', icon: <Pencil className="size-4" />, tooltip: t`Manual` },
+    { value: 'manual', icon: <Icon name="pencil" size={16} />, tooltip: t`Manual` },
     {
       value: 'auto',
-      icon: <Sparkles className="size-4" />,
+      icon: <Icon name="sparkles" size={16} />,
       tooltip: automatic ? t`Auto` : t`No automatic value available`,
       disabled: !automatic,
     },
@@ -145,11 +135,11 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
           {pert === null ? <EmptyValue /> : formatDollar(pert)}
         </span>
         {onRemove ? (
-          <IconButton priority="tertiary" size="sm" icon={<X className="size-4" />} aria-label={t`Remove`} onClick={onRemove} />
+          <IconButton priority="tertiary" size="sm" icon={<Icon name="x" size={16} />} aria-label={t`Remove`} onClick={onRemove} />
         ) : <span />}
       </div>
       {errorCode && (
-        <p className="txt-sub-content text-right text-destructive">{VALIDATION_ERROR_MESSAGES[errorCode]()}</p>
+        <Text variant="content-compact" className="text-right text-destructive">{VALIDATION_ERROR_MESSAGES[errorCode]()}</Text>
       )}
       {savedMeanwhile && !sameDraftRow(row, savedMeanwhile) && (
         <div className="mt-2">
@@ -312,7 +302,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
 
   const renderGroup = (groups: typeof recommendedGroups, removable: boolean) => groups.map((group) => (
     <div key={group.lossCategoryId} className="flex flex-col">
-      <span className="txt-category pt-4 pb-1">{group.lossCategoryName}</span>
+      <Text as="span" variant="title-xs" className="pt-4 pb-1">{group.lossCategoryName}</Text>
       {group.rows.map(({ field, index, row }) => (
         <EstimateRowEditor
           key={field.fieldKey}
@@ -346,7 +336,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
         <TotalTile label={t`PERT Expected`} value={totals.pert} emphasized />
       </div>
 
-      <div className={`${ROW_GRID_CLASSNAME} txt-container-title border-b border-border pb-2 text-muted-foreground`}>
+      <Text as="div" variant="content-compact" className={`${ROW_GRID_CLASSNAME} uppercase border-b border-border pb-2 text-muted-foreground`}>
         <span><Trans>Loss Driver</Trans></span>
         <span><Trans>Source</Trans></span>
         <span className="text-right"><Trans>Min ($)</Trans></span>
@@ -354,13 +344,13 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
         <span className="text-right"><Trans>Max ($)</Trans></span>
         <span className="text-right"><Trans>PERT Expected</Trans></span>
         <span />
-      </div>
+      </Text>
 
       <div className="-mt-4 flex flex-col">
         {renderGroup(recommendedGroups, false)}
 
         <div className="flex items-center gap-2 pt-6 pb-1">
-          <span className="txt-category text-orange"><Trans>Not recommended for this scenario</Trans></span>
+          <Text as="span" variant="title-xs" className="text-orange"><Trans>Not recommended for this scenario</Trans></Text>
           <InfoTooltip label={t`Not recommended for this scenario`}>
             <p><Trans>The loss model does not recommend these drivers for this attack outcome and this scenario's business resources. Their amounts are kept and counted.</Trans></p>
           </InfoTooltip>
@@ -385,7 +375,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
                 <span className="flex flex-col py-1">
                   <span>{option.lossDriverName}</span>
                   {option.lossDriverDescription && (
-                    <span className="txt-sub-content line-clamp-1 text-muted-foreground">{option.lossDriverDescription}</span>
+                    <Text as="span" variant="content-compact" className="line-clamp-1 text-muted-foreground">{option.lossDriverDescription}</Text>
                   )}
                 </span>
               )}
@@ -404,9 +394,9 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
       </div>
 
       {changedCount > 0 && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           {plural(changedCount, { one: '# driver changed', other: '# drivers changed' })}
-        </p>
+        </Text>
       )}
       <DrawerFormActions
         isPending={upsertMutation.isPending}
@@ -430,8 +420,8 @@ interface TotalTileProps {
 
 const TotalTile: FunctionComponent<TotalTileProps> = ({ label, value, emphasized }) => (
   <div className="flex flex-col">
-    <span className={`txt-sub-content ${emphasized ? 'text-primary' : 'text-muted-foreground'}`}>{label}</span>
-    <span className={`txt-subtitle tabular-nums ${emphasized ? 'text-primary' : ''}`}>{formatDollar(value)}</span>
+    <Text as="span" variant="content-compact" className={`${emphasized ? 'text-primary' : 'text-muted-foreground'}`}>{label}</Text>
+    <Text as="span" variant="title-sm" className={`tabular-nums ${emphasized ? 'text-primary' : ''}`}>{formatDollar(value)}</Text>
   </div>
 );
 

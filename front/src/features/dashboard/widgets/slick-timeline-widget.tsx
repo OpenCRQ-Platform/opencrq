@@ -1,5 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
-import { Activity, DollarSign } from 'lucide-react';
+import { Icon, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
@@ -14,6 +13,7 @@ import { bandFormatters, DEFAULT_BAND_WINDOW, toBandChartSeries } from '../expos
 import { BandWindowSelect } from '../components/band-window-select';
 import { Caption, Figure, MetaChip, Panel } from '../components/slick-primitives';
 import { useExposureBandData } from '../use-exposure-band-data';
+import { GapIcon } from '../../../components/ui/gap-icon';
 
 export interface BandForecast {
   /** What is being projected, e.g. a control name. */
@@ -91,8 +91,8 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
   const projection = isMoney ? forecast ?? null : null;
 
   const metricItems: Array<IconButtonGroupItem<BandMetric>> = [
-    { value: 'ale', icon: <DollarSign className="h-4 w-4" />, tooltip: t`Annual loss exposure, in money` },
-    { value: 'lef', icon: <Activity className="h-4 w-4" />, tooltip: t`Loss events per year` },
+    { value: 'ale', icon: <GapIcon name="dollar-sign" size={16} />, tooltip: t`Annual loss exposure, in money` },
+    { value: 'lef', icon: <Icon name="activity" size={16} />, tooltip: t`Loss events per year` },
   ];
 
   const seriesNames = {
@@ -144,11 +144,11 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
       ) : latest === undefined ? (
         // An empty series has two causes that look identical on screen, and only one of them is
         // good news. Say which it is.
-        <p className={`txt-sub-content py-16 text-center ${data.hasError ? 'text-destructive' : 'text-muted-foreground'}`}>
+        <Text variant="content-compact" className={`py-16 text-center ${data.hasError ? 'text-destructive' : 'text-muted-foreground'}`}>
           {data.hasError
             ? <Trans>Run history could not be loaded.</Trans>
             : <Trans>No simulation on file yet.</Trans>}
-        </p>
+        </Text>
       ) : (
         <>
           {/* Figures on a fixed grid, so captions and values each hold one baseline. */}
@@ -157,14 +157,18 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
               {figures.map((figure) => (
                 <div key={figure.key} className="flex flex-col gap-0.5">
                   <Caption>{figure.caption}</Caption>
-                  <Figure className={figure.strong ? 'txt-title' : 'txt-body2 text-muted-foreground'}>
+                  <Text
+                    as={Figure}
+                    variant={figure.strong ? 'title-md' : 'content-compact-bold'}
+                    className={figure.strong ? 'font-semibold' : 'text-muted-foreground'}
+                  >
                     {figure.value}
-                  </Figure>
+                  </Text>
                 </div>
               ))}
             </div>
 
-            <div className="txt-sub-content text-muted-foreground flex shrink-0 items-center gap-3 whitespace-nowrap">
+            <Text as="div" variant="content-compact" className="text-muted-foreground flex shrink-0 items-center gap-3 whitespace-nowrap">
               <span className="flex items-center gap-1.5">
                 <span className="h-0.5 w-3.5 rounded-full" style={{ backgroundColor: seriesColor }} />
                 {seriesNames.line}
@@ -177,7 +181,7 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
                 <span className="h-0.5 w-3.5 rounded-full" style={{ backgroundColor: forecastColor }} />
                 {seriesNames.forecast}
               </span>
-            </div>
+            </Text>
           </div>
 
           <Suspense fallback={<SkeletonGroup label={t`Loading`} loading><Skeleton className="h-[340px] w-full" /></SkeletonGroup>}>
@@ -199,14 +203,14 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
             />
           </Suspense>
 
-          <div className="txt-sub-content text-muted-foreground flex flex-wrap items-center gap-2 border-t pt-2.5">
+          <div className="text-muted-foreground flex flex-wrap items-center gap-2 border-t pt-2.5">
             <MetaChip>{isMoney ? t`USD` : t`events / year`}</MetaChip>
             {/* An errored history reduces to a portfolio with no runs, which draws exactly like a
                 portfolio that was never simulated. The failure has to be stated. */}
             {data.hasError && (
-              <span className="text-destructive">
+              <Text as="span" variant="content-compact" className="text-destructive">
                 <Trans>Run history could not be loaded, so this curve is incomplete.</Trans>
-              </span>
+              </Text>
             )}
           </div>
         </>

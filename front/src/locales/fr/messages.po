@@ -430,9 +430,6 @@ msgstr "{citingCount, plural, one {# menace cite cette CVE} other {# menaces cit
 msgid "{cleared, plural, one {These fixes would close # finding across the estate.} other {These fixes would close # findings across the estate.}}"
 msgstr "{cleared, plural, one {Ces correctifs fermeraient # finding sur l'ensemble du parc.} other {Ces correctifs fermeraient # findings sur l'ensemble du parc.}}"
 
-msgid "{completed} <0>/ {total} requirements</0>"
-msgstr "{completed} <0>/ {total} exigences</0>"
-
 msgid "{completed} of {total}"
 msgstr "{completed} sur {total}"
 
@@ -742,14 +739,14 @@ msgstr "{failed, plural, one {# changement n'a pas pu être enregistré. Il rest
 msgid "{familyCount} independent families"
 msgstr "{familyCount} familles indépendantes"
 
-msgid "{fed} <0>/ {reached} controls</0>"
-msgstr "{fed} <0>/ {reached} contrôles</0>"
-
 msgid "{feed} · updated {date}"
 msgstr "{feed} · mis à jour le {date}"
 
 msgid "{figure} · {verdict}"
 msgstr "{figure} · {verdict}"
+
+msgid "{figure} moved with no input, model or estate change recorded between these runs"
+msgstr "{figure} a bougé sans changement d'entrée, de modèle ou de parc enregistré entre ces exécutions"
 
 msgid "{findings, plural, one {# finding} other {# findings}}"
 msgstr "{findings, plural, one {# finding} other {# findings}}"
@@ -1602,8 +1599,14 @@ msgstr "<0/> par rapport aux {days} jours précédents ({previousNew} alors)"
 msgid "<0>{changeLabel}</0> since {oldestScore} on {oldestDate}"
 msgstr "<0>{changeLabel}</0> depuis {oldestScore} le {oldestDate}"
 
+msgid "<0>{completed}</0> <1>/ {total} requirements</1>"
+msgstr "<0>{completed}</0> <1>/ {total} exigences</1>"
+
 msgid "<0>{cveId}</0> <1>on</1> <2/>"
 msgstr "<0>{cveId}</0> <1>sur</1> <2/>"
+
+msgid "<0>{fed}</0> <1>/ {reached} controls</1>"
+msgstr "<0>{fed}</0> <1>/ {reached} contrôles</1>"
 
 msgid "<0>{outside}</0> <1>of {assessed, plural, one {# scenario} other {# scenarios}}</1>"
 msgstr "<0>{outside}</0> <1>{outside, plural, one {scénario} other {scénarios}} sur {assessed}</1>"
@@ -1812,8 +1815,8 @@ msgstr "Une CVE ciblée par plusieurs menaces compte une seule fois, parmi les a
 msgid "A CVE several threats target counts once. A threat is active as on the Threats page, from how recently it was observed or reported."
 msgstr "Une CVE ciblée par plusieurs menaces compte une seule fois. Une menace est active comme sur la page Menaces, selon la date de sa dernière observation ou de son dernier signalement."
 
-msgid "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it and now maps none, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
-msgstr "Un tiret signifie que le scénario ne porte aucun chiffre courant, non que son exposition est nulle : soit il n'a jamais été simulé, soit son périmètre de risque est mesuré sur les actifs qui y sont mappés et n'en contient plus aucun, ce qui périme les chiffres au dossier. Dans les deux cas il est non mesuré, et il ne contribue à aucun total de cette page."
+msgid "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it, now maps none and declares no estate, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
+msgstr "Un tiret signifie que le scénario ne porte aucun chiffre courant, non que son exposition est nulle : soit il n'a jamais été simulé, soit son périmètre de risque est mesuré sur les actifs qui y sont mappés, n'en mappe plus aucun et ne déclare aucun parc, ce qui périme les chiffres au dossier. Dans les deux cas il est non mesuré, et il ne contribue à aucun total de cette page."
 
 msgid "a deleted user"
 msgstr "un utilisateur supprimé"
@@ -2554,6 +2557,9 @@ msgstr "Chiffre d'affaires annuel"
 msgid "Annualized Loss Expectancy"
 msgstr "Perte annuelle attendue"
 
+msgid "Annualized loss expectancy (ALE)"
+msgstr "Perte annuelle attendue (ALE)"
+
 msgid "Annualized Loss Expectancy (ALE)"
 msgstr "Perte annuelle attendue (ALE)"
 
@@ -3045,6 +3051,9 @@ msgstr "Techniques d'attaque couvertes par au moins un contrôle déployé"
 
 msgid "Attack vector"
 msgstr "Vecteur d'attaque"
+
+msgid "Attacker mixture"
+msgstr "Mélange d'attaquants"
 
 msgid "Attacks blocked"
 msgstr "Attaques bloquées"
@@ -4536,6 +4545,9 @@ msgstr "Déclarer un contrôle sur la famille {categoryLabel}"
 
 msgid "Declare on {control}"
 msgstr "Déclarer sur {control}"
+
+msgid "Declare the estate"
+msgstr "Déclarer le parc"
 
 msgid "Declared"
 msgstr "Déclaré"
@@ -8857,11 +8869,11 @@ msgstr "Non bloqué, {rate} de réussite"
 msgid "Not priced"
 msgstr "Non chiffré"
 
-msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it and holds none."
-msgstr "Non chiffré : aucun actif mappé. Ce périmètre de risque est mesuré sur les actifs qui y sont mappés et n'en contient aucun."
+msgid "Not priced: no mapped asset"
+msgstr "Non chiffré : aucun actif mappé"
 
-msgid "Not priced: the scope maps no asset"
-msgstr "Non chiffré : le périmètre ne mappe aucun actif"
+msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
+msgstr "Non chiffré : aucun actif mappé. Ce périmètre de risque est mesuré sur les actifs qui y sont mappés, n'en mappe aucun et ne déclare aucun parc. Mappez-lui des actifs, ou déclarez son parc."
 
 msgid "not reachable from the Internet"
 msgstr "non joignable depuis Internet"
@@ -13162,8 +13174,11 @@ msgstr "Les scénarios n'étaient pas chiffrés face à leur tolérance à la cl
 msgid "the scope"
 msgstr "le périmètre"
 
-msgid "The scope maps no asset, so this scenario's simulations are set aside."
-msgstr "Le périmètre ne rattache aucun actif : les simulations de ce scénario sont mises de côté."
+msgid "The scope maps no asset and declares no estate, so this scenario's simulations are set aside."
+msgstr "Le périmètre ne mappe aucun actif et ne déclare aucun parc : les simulations de ce scénario sont mises de côté."
+
+msgid "The scope maps no asset and declares no estate."
+msgstr "Le périmètre ne mappe aucun actif et ne déclare aucun parc."
 
 msgid "The scope's annual loss exposure divided by its loss event frequency, both summed over its scenarios."
 msgstr "La perte annuelle attendue du périmètre divisée par sa fréquence des événements de perte, toutes deux additionnées sur ses scénarios."
@@ -13621,9 +13636,6 @@ msgstr "Ce périmètre de risque n'a pas encore répondu au questionnaire financ
 msgid "This risk scope holds no scenario to read the plan against."
 msgstr "Ce périmètre de risque ne contient aucun scénario sur lequel lire le plan."
 
-msgid "This risk scope is measured over the assets mapped into it and holds none. Map assets into it before pricing this scenario."
-msgstr "Ce périmètre de risque est mesuré sur les actifs qui lui sont mappés et n'en contient aucun. Mappez-lui des actifs avant de chiffrer ce scénario."
-
 msgid "This risk scope is not part of {tenantName}. It may have been deleted, or the link may come from another tenant."
 msgstr "Ce périmètre de risque ne fait pas partie du tenant {tenantName}. Il a peut-être été supprimé, ou le lien provient d'un autre tenant."
 
@@ -13642,11 +13654,11 @@ msgstr "Ce scénario n'a pas encore été simulé."
 msgid "This scenario targets no primary asset"
 msgstr "Ce scénario ne vise aucun actif primaire"
 
-msgid "This scope has no asset: nothing is measured over it until one is mapped."
-msgstr "Ce périmètre n'a aucun actif : rien n'y est mesuré tant qu'aucun actif n'y est rattaché."
+msgid "This scope is measured over its mapped assets, maps none and declares no estate, so no simulation can run. Map assets into it or declare its estate."
+msgstr "Ce périmètre est mesuré sur ses actifs mappés, n'en mappe aucun et ne déclare aucun parc : aucune simulation ne peut démarrer. Mappez-lui des actifs ou déclarez son parc."
 
-msgid "This scope is measured over its mapped assets and holds none, so no simulation can run."
-msgstr "Ce périmètre est mesuré sur ses actifs mappés et n'en contient aucun : aucune simulation ne peut démarrer."
+msgid "This scope maps no asset and declares no estate: nothing is measured over it until an asset is mapped or its estate is declared."
+msgstr "Ce périmètre ne mappe aucun actif et ne déclare aucun parc : rien n'y est mesuré avant qu'un actif y soit mappé ou que son parc soit déclaré."
 
 msgid "This score is computed from every object mirrored from OpenCTI, including sources some users may not see there. It is not recomputed for what each user can read."
 msgstr "Ce score est calculé à partir de tous les objets répliqués depuis OpenCTI, y compris des sources que certains utilisateurs ne peuvent pas y voir. Il n'est pas recalculé selon ce que chacun peut lire."
@@ -14588,8 +14600,8 @@ msgstr "Ce qui passe sur la technique la plus faible, détaillé sur la tuile de
 msgid "What has already happened, and what it has already cost."
 msgstr "Ce qui s'est déjà produit, et ce que cela a déjà coûté."
 
-msgid "What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset to price it over. Map assets to it to run one."
-msgstr "Ce que vaut le fait de contrer une technique provient d'une simulation CRQ, et le périmètre de ce scénario ne rattache aucun actif sur lequel la chiffrer. Rattachez-lui des actifs pour en lancer une."
+msgid "What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset and declares no estate to price it over. Map assets into it or declare its estate to run one."
+msgstr "Ce que vaut le fait de contrer une technique provient d'une simulation CRQ, et le périmètre de ce scénario ne mappe aucun actif et ne déclare aucun parc sur lequel la chiffrer. Mappez-lui des actifs ou déclarez son parc pour en lancer une."
 
 msgid "What interdicting a technique is worth comes from a CRQ run. Until one has priced them, this reading has nothing to show."
 msgstr "Ce que vaut le fait de contrer une technique provient d'une simulation CRQ. Tant qu'aucune ne les a chiffrées, cette lecture n'a rien à montrer."

@@ -2,6 +2,7 @@ import type { ChangeCategory } from '../types';
 import { criticalAssetsCategory, highAssetsCategory, otherAssetsCategory } from './asset-posture';
 import { controlsCategory } from './controls';
 import { attackFrequencyCategory } from './attack-frequency';
+import { attackerMixtureCategory } from './attacker-mixture';
 import { criticalFindingsCategory, highFindingsCategory, otherFindingsCategory } from './findings';
 import { modelCategory } from './model';
 import { runResultsCategory } from './run-results';
@@ -17,6 +18,7 @@ export const CHANGE_CATEGORIES: ReadonlyArray<ChangeCategory> = [
   highAssetsCategory,
   otherAssetsCategory,
   attackFrequencyCategory,
+  attackerMixtureCategory,
   runResultsCategory,
   techniqueCoverageCategory,
   modelCategory,

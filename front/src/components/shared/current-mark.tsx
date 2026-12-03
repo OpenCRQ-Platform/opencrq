@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 
 interface CurrentMarkProps {
   label: string,
@@ -14,5 +14,5 @@ interface CurrentMarkProps {
  * punches a hole in the card's click target.
  */
 export const CurrentMark: FunctionComponent<CurrentMarkProps> = ({ label }) => (
-  <Check role="img" aria-label={label} className="pointer-events-none size-4 text-primary" />
+  <Icon name="check" size={16} className="pointer-events-none text-primary" aria-label={label} />
 );

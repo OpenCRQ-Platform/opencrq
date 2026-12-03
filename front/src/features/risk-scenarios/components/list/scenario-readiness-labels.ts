@@ -10,7 +10,7 @@ export const getScenarioReadinessLabel = (status: ScenarioReadinessStatus): stri
 }[status]);
 
 export const getScenarioReadinessExplanation = (status: ScenarioReadinessStatus): string => ({
-  'no-mapped-asset': t`This scope is measured over its mapped assets and holds none, so no simulation can run.`,
+  'no-mapped-asset': t`This scope is measured over its mapped assets, maps none and declares no estate, so no simulation can run. Map assets into it or declare its estate.`,
   ready: t`Every input is filled in and reflected by the latest simulation.`,
   stale: t`These inputs changed after the latest simulation:`,
   incomplete: t`These inputs have never been filled in:`,

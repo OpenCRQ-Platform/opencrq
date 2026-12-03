@@ -1,8 +1,7 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, linkOptions } from '@tanstack/react-router';
-import { PencilIcon } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { LifelineGuide } from '../hooks/use-lifeline-guide';
@@ -29,7 +28,7 @@ export const CapabilityAssessmentSection: FunctionComponent<CapabilityAssessment
         tone="brand"
         title={t`Assessment`}
         action={(
-          <Button priority="tertiary" size="sm" startIcon={<PencilIcon className="size-3" />} onClick={() => setIsDrawerOpen(true)}>
+          <Button priority="tertiary" size="sm" startIcon={<Icon name="pencil" size={16} />} onClick={() => setIsDrawerOpen(true)}>
             <Trans>Edit assessment</Trans>
           </Button>
         )}
@@ -41,9 +40,9 @@ export const CapabilityAssessmentSection: FunctionComponent<CapabilityAssessment
               provenanceAction={(
                 <Link
                   {...linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'events' })}
-                  className="txt-sub-content text-primary hover:underline"
+                  className="text-primary hover:underline"
                 >
-                  <Trans>View events</Trans>
+                  <Text as="span" variant="content-compact"><Trans>View events</Trans></Text>
                 </Link>
               )}
             />

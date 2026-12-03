@@ -1,10 +1,9 @@
-import { Chip, ProgressBar, Spinner } from '@filigran/design-system';
+import { Chip, ProgressBar, Spinner, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import { Link, notFound } from '@tanstack/react-router';
-import { Merge } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import type { ResolvedReference } from '../run-references-utils';
@@ -19,6 +18,7 @@ import { triggeredByReference } from '../run-references-utils';
 import { runTimings } from '../run-timings';
 import { useRunReferences } from '../use-run-references';
 import { RUN_PROGRESS_TONE, RUN_STATUS_SEVERITY, runStatusLabel } from '../run-vocabulary';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { CopyButton, RunLogsPanel } from './run-logs-panel';
 import { RunErrorsDrawer } from './run-errors-drawer';
 import { RunReferenceList } from './run-reference-list';
@@ -39,7 +39,7 @@ const AbsorbedAskMarker: FunctionComponent = () => (
       aria-label={t`Absorbed an ask`}
       className="flex shrink-0 cursor-default text-default-secondary focus-visible:outline-none focus-visible:ring-2 ring-focus"
     >
-      <Merge className="h-3 w-3" aria-hidden="true" />
+      <GapIcon name="merge" size={16} />
     </span>
   </TooltipHint>
 );
@@ -77,7 +77,7 @@ const ChronologySection: FunctionComponent<{ run: RunDetail }> = ({ run }) => {
       {percent !== null && (
         <CardField title={t`Progress`} className="col-span-full">
           <ProgressBar value={percent} size="lg" tone={RUN_PROGRESS_TONE[run.status]} aria-label={t`Progress`} />
-          <span className="txt-sub-content tabular-nums text-default-secondary">{percent} %</span>
+          <Text as="span" variant="content-compact" className="tabular-nums text-default-secondary">{percent} %</Text>
         </CardField>
       )}
       {running && run.currentStep !== null && (
@@ -190,7 +190,7 @@ const LogsSection: FunctionComponent<{ runId: string }> = ({ runId }) => {
   const { data, isPending, error } = useQuery(trpc.jobs.listRunLogs.queryOptions({ id: runId }));
   return (
     <div className="flex flex-col gap-2">
-      <p className="txt-sub-content"><Trans>Logs</Trans></p>
+      <Text variant="content-compact"><Trans>Logs</Trans></Text>
       <RunLogsPanel data={data} isPending={isPending} error={error} retention={null} />
     </div>
   );

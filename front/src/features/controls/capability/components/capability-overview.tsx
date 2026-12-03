@@ -1,5 +1,5 @@
 import type { FunctionComponent } from 'react';
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link, linkOptions } from '@tanstack/react-router';
@@ -87,9 +87,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
           notDeployedOnScope={notDeployedOnScope}
           guide={guideFor('prevent')}
           action={(
-            <Link {...preventionLink} className="txt-sub-content text-primary hover:underline">
-              <Trans>Open prevention</Trans>
-            </Link>
+            <Link {...preventionLink} className="text-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open prevention</Trans></Text></Link>
           )}
         />
         <CapabilityFunctionSection
@@ -99,9 +97,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
           notDeployedOnScope={notDeployedOnScope}
           guide={guideFor('detect')}
           action={(
-            <Link {...detectionLink} className="txt-sub-content text-primary hover:underline">
-              <Trans>Open detection</Trans>
-            </Link>
+            <Link {...detectionLink} className="text-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open detection</Trans></Text></Link>
           )}
         />
       </div>

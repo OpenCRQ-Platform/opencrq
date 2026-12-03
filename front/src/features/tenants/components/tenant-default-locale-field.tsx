@@ -1,7 +1,6 @@
-import { Text } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Info } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { LocaleSettingSelect, SettingsField, TooltipHint, TooltipHintProvider } from '../../../components/shared';
@@ -47,7 +46,7 @@ export const TenantDefaultLocaleField: FunctionComponent<{ tenantId: string }> =
                 aria-label={hint}
                 className="inline-flex size-4 cursor-help items-center justify-center border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
               >
-                <Info className="size-3.5" aria-hidden />
+                <Icon name="info" size={16} />
               </button>
             </TooltipHint>
           </TooltipHintProvider>

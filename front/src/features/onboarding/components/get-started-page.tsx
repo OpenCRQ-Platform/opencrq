@@ -1,7 +1,6 @@
-import { Button, Chip, Paper, Spinner, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, Paper, Spinner, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
-import { Check } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { OnboardingStep } from '../onboarding-steps';
 import type { GetStartedProgress, OnboardingStepStatus, OnboardingWizard, StepProgressCount, StepSync } from '../onboarding-utils';
@@ -72,7 +71,7 @@ const StepRow: FunctionComponent<StepRowProps> = ({ step, index, status, sync, p
             : 'bg-feedback-neutral-secondary-transparency-30 text-default-secondary',
         )}
       >
-        {isStepDone(status) ? <Check className="size-4" /> : <Text as="span" variant="content-compact-bold">{index + 1}</Text>}
+        {isStepDone(status) ? <Icon name="check" size={16} /> : <Text as="span" variant="content-compact-bold">{index + 1}</Text>}
         {status === 'started' && sync === null && progress !== undefined && <StepProgressRing fraction={stepProgressFraction(progress)} />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col items-start gap-1">

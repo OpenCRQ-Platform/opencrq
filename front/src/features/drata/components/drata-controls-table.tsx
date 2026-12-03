@@ -1,5 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -98,14 +98,14 @@ export const DrataControlsTable: FunctionComponent<{ frameworkId: string }> = ({
             <Trans>Not ready</Trans>
           </Button>
           {notReadyOnly && (
-            <span className="txt-sub-content text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-muted-foreground">
               {t({
                 message: plural(totalCount, {
                   one: `${shownCount} of # control`,
                   other: `${shownCount} of # controls`,
                 }),
               })}
-            </span>
+            </Text>
           )}
         </>
       )}

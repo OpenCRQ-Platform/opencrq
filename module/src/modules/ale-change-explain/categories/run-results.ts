@@ -1,4 +1,3 @@
-import type { ActorClass } from '../../threat-analyses/actor-classes';
 import type { ChangeCategory, ChangeDirection, ChangeEvent, ChangeValueFormat, ComparedRun, ComparedRunRow, ScenarioTab } from '../types';
 import { pricedFraction } from '../../crq-indicators/engine/priced-fraction';
 import { computePertExpectedValue } from '../../scenario-loss-estimates/pert';
@@ -41,20 +40,6 @@ const RUN_FIGURES: ReadonlyArray<RunFigure> = [
   { key: 'unscanned-asset-count', format: 'count', rise: 'none', tab: 'targets', read: (run) => run.unscannedAssetCount },
 ];
 
-/**
- * A run's attackers by class. `group_key` is drawn afresh on every run, so the class is the only
- * name two runs share for an attacker; rows of one class are summed.
- */
-const classShares = (run: ComparedRunRow): Map<ActorClass, number> => {
-  const shares = new Map<ActorClass, number>();
-  for (const score of run.groupScores) {
-    if (score.actorClass !== null) {
-      shares.set(score.actorClass, (shares.get(score.actorClass) ?? 0) + score.share);
-    }
-  }
-  return shares;
-};
-
 const figureEvents = (before: ComparedRun, after: ComparedRun): Array<ChangeEvent> => RUN_FIGURES.flatMap((figure) => {
   const event = engineDifference({
     category: 'run-results',
@@ -67,26 +52,12 @@ const figureEvents = (before: ComparedRun, after: ComparedRun): Array<ChangeEven
   return event === null ? [] : [event];
 });
 
-/** A class taking a larger share of the attacks is read as raising the loss, as a larger TEF term would. */
-const classShareEvents = (before: ComparedRun, after: ComparedRun): Array<ChangeEvent> => {
-  const beforeShares = classShares(before.run);
-  const afterShares = classShares(after.run);
-  const classes = [...new Set([...beforeShares.keys(), ...afterShares.keys()])].toSorted();
-  return classes.flatMap((actorClass) => {
-    const event = engineDifference({
-      category: 'run-results',
-      item: { kind: 'actor-class-share', key: actorClass, label: null, link: { kind: 'scenario-tab', tab: 'threat' } },
-      format: 'share',
-      rise: 'up',
-      before: beforeShares.get(actorClass) ?? null,
-      afterValue: afterShares.get(actorClass) ?? null,
-    });
-    return event === null ? [] : [event];
-  });
-};
-
+/**
+ * The figures the run computed. The class shares the run simulated are its inputs, read by the
+ * `attacker-mixture` category, never listed here as an engine difference.
+ */
 export const runResultsCategory: ChangeCategory = {
   key: 'run-results',
   tabs: ['ale', 'tef', 'susceptibility', 'magnitude'],
-  resolve: ({ before, after }) => [...figureEvents(before, after), ...classShareEvents(before, after)],
+  resolve: ({ before, after }) => figureEvents(before, after),
 };

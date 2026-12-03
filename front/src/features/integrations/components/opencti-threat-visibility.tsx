@@ -1,10 +1,9 @@
-import { Chip, RadioGroup } from '@filigran/design-system';
+import { Chip, Icon, RadioGroup, Text } from '@filigran/design-system';
 import { OPENCTI_THREAT_VISIBILITIES } from '@app/module/client';
 import type { OpenctiThreatVisibility } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { Control, FieldValues, Path } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
@@ -68,7 +67,7 @@ export const ThreatVisibilityFields = <T extends FieldValues & { threatVisibilit
   const name = 'threatVisibility' as Path<T>;
   return (
     <div className="flex flex-col gap-4">
-      <span className="txt-category">{t`Threat visibility`}</span>
+      <Text as="span" variant="title-xs">{t`Threat visibility`}</Text>
       <Controller
         control={control}
         name={name}
@@ -90,7 +89,7 @@ export const ThreatVisibilityFields = <T extends FieldValues & { threatVisibilit
               disabled={perMemberUnavailable}
               note={perMemberUnavailable && (
                 <span className="flex items-center gap-1.5" style={{ color: 'var(--fds-color-feedback-warning-primary)' }}>
-                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Icon name="triangle-alert" size={16} className="shrink-0" />
                   <Trans>This OpenCTI is not linked to OpenCRQ's XTM One.</Trans>
                 </span>
               )}

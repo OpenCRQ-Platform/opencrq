@@ -1,11 +1,11 @@
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { EllipsisVertical } from 'lucide-react';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table/legacy';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
+import { Icon, Text } from '@filigran/design-system';
 import { DataTable, DataTableHeadBarOptions } from '../../../components/legacy-ui';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
@@ -59,7 +59,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
         const label = row.original.direction === 'provides' ? t`Provides` : t`Depends on`;
         return (
           <span className="flex items-center gap-1.5">
-            <span className="txt-default text-muted-foreground">{arrow}</span>
+            <Text as="span" variant="content-base" className="text-muted-foreground">{arrow}</Text>
             <span>{label}</span>
           </span>
         );
@@ -82,7 +82,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem onClick={() => confirmationDialog.requestConfirmation(row.original.id)}>
               {t`Delete`}
             </IconActionsItem>

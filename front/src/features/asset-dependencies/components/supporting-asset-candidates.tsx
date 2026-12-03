@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import type { AssetCategory, AssetCriticality, DependencyCandidateRelation, SupportingAssetExposure, SupportToPrimaryLinkRole } from '@app/module/client';
 import { ASSET_CATEGORY_VALUES, INTEGRATION_SOURCES } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -189,7 +189,7 @@ const CandidateTable: FunctionComponent<CandidateTableProps> = ({
       pageIndex={pageIndex}
       enableSorting={false}
       onServerPageChange={(pagination) => onPageChange(pagination.pageIndex)}
-      leftHeaderContent={<span className="txt-sub-content text-muted-foreground">{leftHeader}</span>}
+      leftHeaderContent={<Text as="span" variant="content-compact" className="text-muted-foreground">{leftHeader}</Text>}
       emptyState={emptyState}
     />
   );
@@ -315,9 +315,9 @@ export const SupportingAssetCandidates: FunctionComponent<SupportingAssetCandida
       <div>
         <p>{sentence}</p>
         {withRoles && (
-          <p className="txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>Pick a role to link a supporting asset, and remove its last role to unlink it.</Trans>
-          </p>
+          </Text>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

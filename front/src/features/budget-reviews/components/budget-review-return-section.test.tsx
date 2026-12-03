@@ -94,8 +94,8 @@ describe('BudgetReviewReturnSection', () => {
       return within(row).getAllByRole('cell')[1].querySelector('svg')?.getAttribute('width');
     };
     expect(arrowSize('Build')).toBe('24');
-    expect(arrowSize('Run')).toBe('18');
-    expect(arrowSize('Overall')).toBe('14');
+    expect(arrowSize('Run')).toBe('20');
+    expect(arrowSize('Overall')).toBe('16');
   });
 
   it('shows the prudent return, on the p10 of the loss avoided, only where a p10 and a spend exist', () => {

@@ -1,4 +1,4 @@
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import Markdown from 'react-markdown';
@@ -65,9 +65,9 @@ const COMPONENTS: Components = {
 
 /** An ATT&CK description laid out as attack.mitre.org shows it: paragraphs, lists, code, links and references. */
 export const MitreDescription: FunctionComponent<{ text: string }> = ({ text }) => (
-  <div className="flex w-full flex-col gap-3 txt-default">
+  <Text as="div" variant="content-base" className="flex w-full flex-col gap-3">
     <Markdown remarkPlugins={[remarkGfm, remarkMitreDescription]} components={COMPONENTS}>
       {normalizeMitreMarkdown(text)}
     </Markdown>
-  </div>
+  </Text>
 );

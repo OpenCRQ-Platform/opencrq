@@ -1,14 +1,4 @@
-import {
-  Combobox,
-  ComboboxClear,
-  ComboboxControls,
-  ComboboxField,
-  ComboboxHelperText,
-  ComboboxInput,
-  ComboboxLabel,
-  ComboboxTrigger,
-  Switch,
-} from '@filigran/design-system';
+import { Combobox, ComboboxClear, ComboboxControls, ComboboxField, ComboboxHelperText, ComboboxInput, ComboboxLabel, ComboboxTrigger, Switch, Text } from '@filigran/design-system';
 import { OPENCTI_THREAT_VISIBILITIES } from '@app/module/client';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
@@ -43,7 +33,7 @@ const SelectedStreamDetail: FunctionComponent<{ stream: OpenctiStream }> = ({ st
     <OpenctiStreamVerdictNotice verdict={stream.verdict} missingRelationships={stream.missingRelationships} />
     {!stream.replaysHistory && <OpenctiStreamHistoryNotice />}
     <div className="flex flex-col gap-1">
-      <span className="txt-container-title text-muted-foreground">{t`Stream filter`}</span>
+      <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">{t`Stream filter`}</Text>
       <OpenctiStreamFilter filterGroup={stream.filterGroup} rawFilter={stream.rawFilter} />
     </div>
   </div>

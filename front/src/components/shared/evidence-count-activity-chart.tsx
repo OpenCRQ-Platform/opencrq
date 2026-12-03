@@ -1,5 +1,6 @@
 import type { FunctionComponent, ReactElement } from 'react';
 import { t } from '@lingui/core/macro';
+import { Text } from '@filigran/design-system';
 import type { HeatmapCell } from './activity-heatmap-grid';
 import { addDays, buildChartDateRange, CELL_SIZE, DAYS_PER_WEEK, GAP, STEP, toDateKey, WEEKS } from './activity-chart-utils';
 import { ActivityHeatmapGrid } from './activity-heatmap-grid';
@@ -51,7 +52,7 @@ export const EvidenceCountActivityChart: FunctionComponent<EvidenceCountActivity
 
   const legend = (
     <>
-      <span className="txt-sub-content text-muted-foreground">{t`Less`}</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Less`}</Text>
       <svg
         viewBox={`0 0 ${LEGEND_LEVELS.length * STEP - GAP} ${CELL_SIZE}`}
         style={{ width: LEGEND_LEVELS.length * STEP - GAP, height: CELL_SIZE }}
@@ -71,7 +72,7 @@ export const EvidenceCountActivityChart: FunctionComponent<EvidenceCountActivity
           />
         ))}
       </svg>
-      <span className="txt-sub-content text-muted-foreground">{t`More`}</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{t`More`}</Text>
     </>
   );
 

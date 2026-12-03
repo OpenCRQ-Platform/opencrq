@@ -147,20 +147,19 @@ component, and it only shrinks.
   (deliberately not re-exported from `components/index.ts`): `Accordion`, `DataTable`, `Popover` and
   the plain `Table`, with the pieces they are made of (`button`, `checkbox`, `dropdown-menu`,
   `skeleton` and the glyphs in `icons.tsx`, which no app code imports). The legacy theme `theme.css`
-  (tokens and `txt-*` utilities) is imported first by `src/styles.css`. Each file opens with a header
+  (its tokens) is imported first by `src/styles.css`. Each file opens with a header
   naming its upstream path. The drawer, the toasts, `Skeleton`, `Separator` and `Avatar` are the FDS
   ones: the toast store is `src/lib/toast.ts`, its renderer `src/components/shared/toaster.tsx`.
 - **No new consumer**: `legacy-ui-ratchet.test.ts` lists the files importing the folder, and that
   list only shrinks. A component FDS ships is used instead. One FDS lacks is reported upstream through
   its *Component gap* form and listed in `fds-migration/LIBRARY-FEEDBACK.md`.
-- **Kept as upstream wrote it**: the folder keeps its own `cn` (the app's `cn` merges `txt-*`
-  differently, which would change rendering), is excluded from the React Compiler through its
+- **Kept as upstream wrote it**: the folder keeps its own `cn`, is excluded from the React Compiler through its
   `sources` option in `front/vite.config.ts` (the package ran uncompiled), and lint relaxes the rules
   of its override block in `front/local.eslint.config.ts`. Fix a bug in place when one must be fixed;
   never refactor a file there, replace it.
 - **Removing a component**: switch its consumers to the FDS component, take them out of the ratchet,
   delete the file and its export, drop the dependencies only it used (`@radix-ui/*`, `@dnd-kit/*`),
-  and its `LIBRARY-FEEDBACK.md` entry. The theme leaves last, once no `txt-*` class and no legacy
+  and its `LIBRARY-FEEDBACK.md` entry. The theme leaves last, once no legacy
   colour utility remains, and the token renaming of `generate-fds-css.ts` goes with it.
 
 ### Verifying after a version bump
@@ -169,7 +168,7 @@ Probe `dist/assets/*.css` from `yarn build:prod`: `rounded-md` must resolve to
 `var(--fds-radius-md)` (FDS owns shared names), `text-sm` must read its line height from
 `--tw-leading` while `leading-tight` writes it (composition crosses the boundary),
 `font-content-code` must survive (FDS-only classes), and an app-only class the app actually uses
-(`bg-background`, `txt-sub-content`) must still render.
+(`bg-background`) must still render.
 
 Read those probes **layer-aware**, never by taking the last matching rule: our utilities sit in
 `@layer utilities` and the FDS sheet does not, so the unlayered rule wins wherever both build the

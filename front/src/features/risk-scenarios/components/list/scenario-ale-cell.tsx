@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { EmptyValue } from '../../../../components/ui/empty-value';
 import { formatDollar } from '../../../../utils';
 import { ScenarioBand } from './scenario-band';
@@ -17,16 +18,16 @@ interface ScenarioAleCellProps {
 export const ScenarioAleCell: FunctionComponent<ScenarioAleCellProps> = ({ latestRun, noMappedAsset }) => {
   if (noMappedAsset) {
     return (
-      <span className="txt-sub-content text-muted-foreground whitespace-nowrap">
+      <Text as="span" variant="content-compact" className="text-muted-foreground whitespace-nowrap">
         <Trans>Not priced</Trans>
-      </span>
+      </Text>
     );
   }
   if (!latestRun) {
     return (
-      <span className="txt-sub-content text-muted-foreground whitespace-nowrap">
+      <Text as="span" variant="content-compact" className="text-muted-foreground whitespace-nowrap">
         <Trans>Not simulated</Trans>
-      </span>
+      </Text>
     );
   }
   const { aleMean, aleP10, aleP90 } = latestRun;

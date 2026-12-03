@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 import { TooltipHintProvider } from './tooltip-hint';
 
@@ -32,7 +32,7 @@ export const ImportProgressIndicator: FunctionComponent<ImportProgressIndicatorP
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
             <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
           </span>
-          <span className="txt-sub-content text-muted-foreground">{label}</span>
+          <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
           {progressPercent !== undefined && (
             <span className="absolute inset-x-0 bottom-0 h-1 bg-muted">
               <span className="block h-full bg-primary transition-[width]" style={{ width: `${progressPercent ?? 0}%` }} />

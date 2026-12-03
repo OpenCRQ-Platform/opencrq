@@ -1,9 +1,8 @@
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { Button } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Shield } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +15,7 @@ import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { cn, formatDateTime, formatDollar, formatNumber } from '../../../utils';
 import { createTechniqueColumn } from '../../mitre-attack/components';
+import { useOpenScopeDrawer } from '../../organizations';
 import { useCrqSimulationOrchestrator } from '../use-crq-simulation-orchestrator';
 import {
   buildTtpRows,
@@ -132,8 +132,8 @@ const ReadingToggle: FunctionComponent<{
               key === reading ? 'bg-primary/20 text-primary' : 'hover:bg-hover',
             )}
           >
-            <span className="txt-sub-content font-medium">{label[key]}</span>
-            <span className="txt-mini text-muted-foreground">{hint[key]}</span>
+            <Text as="span" variant="content-compact-medium">{label[key]}</Text>
+            <Text variant="content-caption" className="text-muted-foreground">{hint[key]}</Text>
           </button>
         ))}
       </div>
@@ -144,9 +144,9 @@ const ReadingToggle: FunctionComponent<{
 
 const DrawerFigure: FunctionComponent<{ label: string, value: ReactNode, hint: ReactNode }> = ({ label, value, hint }) => (
   <div className="flex flex-col gap-0.5">
-    <span className="txt-sub-content text-muted-foreground">{label}</span>
-    <span className="txt-subtitle2">{value}</span>
-    <span className="txt-mini text-muted-foreground">{hint}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="title-sm">{value}</Text>
+    <Text variant="content-caption" className="text-muted-foreground">{hint}</Text>
   </div>
 );
 
@@ -186,9 +186,9 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
     <DisplayDrawer title={`${technique.externalId} ${technique.name}`} open={true} onClose={onClose}>
       <div className="flex flex-col gap-4">
         {technique.tacticNames.length > 0 && (
-          <span className="w-fit rounded-md border px-2 py-0.5 txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="w-fit rounded-md border px-2 py-0.5 text-muted-foreground">
             {technique.tacticNames.join(', ')}
-          </span>
+          </Text>
         )}
 
         <div className="grid grid-cols-2 gap-4">
@@ -213,19 +213,19 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
         </div>
 
         <div className="flex flex-col gap-1">
-          <p className="txt-category"><Trans>How the share is read</Trans></p>
-          <p className="txt-sub-content text-muted-foreground">
+          <Text as="p" variant="title-xs"><Trans>How the share is read</Trans></Text>
+          <Text variant="content-compact" className="text-muted-foreground">
             <WeighingRuleSentence />
             {' '}
             <Trans>Each receives a share of the threat from how likely it is to lead to the outcome, how closely its targeting matches this risk scope and how recent its activity is. A technique's share is the sum of the shares of the actors that play it. The shares are counted between the threats that weigh on the scenario, so they add up to 100% over the actors the catalogue could name rather than over the whole threat.</Trans>
-          </p>
+          </Text>
         </div>
 
         <div className="flex flex-col gap-1">
-          <p className="txt-category"><Trans>How the value is read</Trans></p>
-          <p className="txt-sub-content text-muted-foreground">
+          <Text as="p" variant="title-xs"><Trans>How the value is read</Trans></Text>
+          <Text variant="content-compact" className="text-muted-foreground">
             <Trans>What the annual loss exposure drops by when the technique is still played but never succeeds, plus what it drops by when its detection is fully covered, on the same simulated worlds. Measured alone, never a sum with the other techniques.</Trans>
-          </p>
+          </Text>
         </div>
 
         <div className="flex items-center gap-2">
@@ -255,10 +255,10 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
 
 const EmptyPanel: FunctionComponent<{ title: ReactNode, hint: ReactNode, action?: ReactNode }> = ({ title, hint, action }) => (
   <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-    <Shield className="h-12 w-12 text-muted-foreground" />
+    <Icon name="shield" size={24} className="text-muted-foreground" />
     <div className="text-center">
-      <p className="txt-subtitle2">{title}</p>
-      <p className="txt-sub-content text-muted-foreground">{hint}</p>
+      <Text as="p" variant="title-sm">{title}</Text>
+      <Text variant="content-compact" className="text-muted-foreground">{hint}</Text>
     </div>
     {action}
   </div>
@@ -274,6 +274,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
   );
   const { isRunning, isDisabled, onRun } = useCrqSimulationOrchestrator(riskScenario.id, { autoEnqueue: false });
   const { data: scope } = useQuery(trpc.organizations.getOrganization.queryOptions({ id: riskScenario.organizationId }));
+  const openScopeDrawer = useOpenScopeDrawer();
 
   const { data: repertoire, isPending: isRepertoireLoading } = useQuery(trpc.attackOutcomes.getRepertoireTechniquesForOutcome.queryOptions(
     { attackOutcomeId: riskScenario.attackOutcomeId, organizationId: riskScenario.organizationId },
@@ -369,20 +370,31 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
         {readingToggle()}
         <EmptyPanel
           title={estateRetired
-            ? <Trans>Not priced: the scope maps no asset</Trans>
+            ? <Trans>Not priced: no mapped asset</Trans>
             : <Trans>No run has priced these techniques yet</Trans>}
           hint={estateRetired
-            ? <Trans>What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset to price it over. Map assets to it to run one.</Trans>
+            ? <Trans>What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset and declares no estate to price it over. Map assets into it or declare its estate to run one.</Trans>
             : <Trans>What interdicting a technique is worth comes from a CRQ run. Until one has priced them, this reading has nothing to show.</Trans>}
-          action={(
-            <RunCrqButton
-              isRunning={isRunning}
-              // A scope that has not answered may be one mapping nothing, whose run the engine
-              // would skip without writing a row.
-              isDisabled={isDisabled || scope == null || scope.noMappedAsset}
-              onRun={onRun}
-            />
-          )}
+          action={estateRetired
+            ? (
+              <div className="flex gap-2">
+                <Button priority="secondary" onClick={() => openScopeDrawer(riskScenario.organizationId, 'manage-assets')}>
+                  <Trans>Manage assets</Trans>
+                </Button>
+                <Button priority="secondary" onClick={() => openScopeDrawer(riskScenario.organizationId, 'declare-estate')}>
+                  <Trans>Declare the estate</Trans>
+                </Button>
+              </div>
+            )
+            : (
+              <RunCrqButton
+                isRunning={isRunning}
+                // A scope that has not answered may be one mapping nothing, whose run the engine
+                // would skip without writing a row.
+                isDisabled={isDisabled || scope == null}
+                onRun={onRun}
+              />
+            )}
         />
       </div>
     );
@@ -426,7 +438,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
             }
             return (
               <span className="inline-flex items-center gap-1">
-                <span className="txt-sub-content text-muted-foreground">{reason.label}</span>
+                <Text as="span" variant="content-compact" className="text-muted-foreground">{reason.label}</Text>
                 <InfoTooltip label={reason.label}>{reason.explanation}</InfoTooltip>
               </span>
             );
@@ -505,11 +517,11 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
         leftHeaderContent={
           <div className="flex flex-col gap-1">
             <div className="flex items-start gap-1.5">
-              <p className="txt-sub-content text-muted-foreground">
+              <Text variant="content-compact" className="text-muted-foreground">
                 {reading === 'usage'
                   ? <Trans>Every technique the threats that weigh on {outcomeLink} are known to use, weighted by the share of them that use it.</Trans>
                   : <Trans>Every technique the threats that weigh on {outcomeLink} are known to use, priced by what interdicting it would take off this scenario's annual loss exposure.</Trans>}
-              </p>
+              </Text>
               {reading === 'usage'
                 ? (
                   <MetricInfo
@@ -531,7 +543,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
                 )}
             </div>
             {unplayedCuratedCount > 0 && (
-              <p className="txt-sub-content text-muted-foreground">
+              <Text variant="content-compact" className="text-muted-foreground">
                 <Plural
                   value={unplayedCuratedCount}
                   one="# technique curated on the outcome is played by no threat that weighs on this scenario."
@@ -539,15 +551,15 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
                 />
                 {' '}
                 <Trans>Review them on {outcomeLink}.</Trans>
-              </p>
+              </Text>
             )}
           </div>
         }
         matrixFooter={reading === 'value'
           ? (
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>Each contribution is measured on its own, by re-evaluating the scenario with that technique interdicted. They are not a sum: adding them up does not give the scenario's exposure.</Trans>
-            </p>
+            </Text>
           )
           : undefined}
         onClickRow={(row) => setDrawerTechniqueId(row.original.id)}

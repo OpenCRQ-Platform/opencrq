@@ -1,8 +1,7 @@
 import type { ChipSeverity } from '@filigran/design-system';
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { CircleDot, MoveRight, TrendingDown, TrendingUp } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +12,7 @@ import { changePointsLabel } from '../../../components/shared/change-points-labe
 import { useTRPC } from '../../../lib';
 import { cn, formatDateMinute } from '../../../utils';
 import { buildScoreEvents, scoreEventBandMove, scoreEventPoints } from '../score-history-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { bandMoveSentence } from './score-history-lifeline';
 import { severityBandLabel } from './severity-ramp';
 
@@ -34,10 +34,10 @@ const KIND_SEVERITY: Record<ScoreEventKind, ChipSeverity> = {
 
 const KindIcon: FunctionComponent<{ kind: ScoreEventKind }> = ({ kind }) => {
   const icons: Record<ScoreEventKind, ReactNode> = {
-    rise: <TrendingUp className="size-4" />,
-    fall: <TrendingDown className="size-4" />,
-    first: <CircleDot className="size-4" />,
-    held: <MoveRight className="size-4" />,
+    rise: <GapIcon name="trending-up" size={16} />,
+    fall: <GapIcon name="trending-down" size={16} />,
+    first: <GapIcon name="circle-dot" size={16} />,
+    held: <GapIcon name="move-right" size={16} />,
   };
   return (
     <span aria-hidden className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-current/15', KIND_TONE[kind])}>
@@ -86,7 +86,7 @@ const EventRow: FunctionComponent<{ event: ScoreEvent }> = ({ event }) => {
           {eventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {detail !== null && <span className="txt-sub-content text-muted-foreground">{detail}</span>}
+        {detail !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{detail}</Text>}
       </span>
     </div>
   );
@@ -114,7 +114,7 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
     { id: 'event', cell: ({ row }) => <EventRow event={row.original} /> },
     {
       id: 'at',
-      cell: ({ row }) => <p className="whitespace-nowrap txt-sub-content text-right text-muted-foreground">{formatDateMinute(row.original.at)}</p>,
+      cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-muted-foreground">{formatDateMinute(row.original.at)}</Text>,
     },
   ];
 
@@ -124,9 +124,9 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
       columns={columns}
       title={<Trans>Events</Trans>}
       headerActions={(
-        <span className="txt-sub-content text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-muted-foreground">
           {plural(events.length, { one: '# event', other: '# events' })}
-        </span>
+        </Text>
       )}
     />
   );

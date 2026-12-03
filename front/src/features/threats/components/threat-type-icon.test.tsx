@@ -8,7 +8,7 @@ afterEach(() => {
   cleanup();
 });
 
-const renderIcon = (entityType: ThreatEntityType, size?: number): SVGElement => {
+const renderIcon = (entityType: ThreatEntityType, size?: 16 | 20 | 24): SVGElement => {
   const { container } = render(<ThreatTypeIcon entityType={entityType} size={size} />);
   const svg = container.querySelector('svg');
   if (svg === null) {

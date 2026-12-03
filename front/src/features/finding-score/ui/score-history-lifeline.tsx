@@ -1,8 +1,7 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Icon, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
 import type { PeriodWindowId } from '../../../components/shared/period-window';
@@ -48,10 +47,10 @@ export const scoreMarkMovedFrom = ({ score, previous }: Pick<ScoreMark<ScoreLife
 
 export const ScoreMarkMove: FunctionComponent<{ score: number, previous: number }> = ({ score, previous }) => (
   <>
-    <span className={cn('txt-body2 font-medium', LIFELINE_TONE_CLASS.bad[directionBetween(previous, score)])}>
+    <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.bad[directionBetween(previous, score)])}>
       {changePointsLabel(score - previous)}
-    </span>
-    <span className="txt-sub-content text-muted-foreground">{previousScoreLabel(previous)}</span>
+    </Text>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{previousScoreLabel(previous)}</Text>
   </>
 );
 
@@ -86,9 +85,9 @@ export const ScoreLifelinePanel = <Line extends ScoreLifelineLine>({
   if (lines === undefined) {
     return isError
       ? (
-        <p className="flex h-24 items-center justify-center txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="flex h-24 items-center justify-center text-muted-foreground">
           <Trans>The score history could not be loaded.</Trans>
-        </p>
+        </Text>
       )
       : <Loading />;
   }
@@ -115,24 +114,24 @@ export const ScoreLifelinePanel = <Line extends ScoreLifelineLine>({
           ? (
             <div className="flex flex-col gap-1">
               <div className="flex items-baseline gap-3">
-                <span className="txt-title font-bold" style={band === null ? undefined : { color: severityBandFigureColor(band) }}>
+                <Text as="span" variant="title-md" className="font-bold" style={band === null ? undefined : { color: severityBandFigureColor(band) }}>
                   {latest ?? EMPTY_VALUE}
-                </span>
-                {changeLabel !== null && <span className={cn('txt-body2 font-medium', changeTone)}>{changeLabel}</span>}
+                </Text>
+                {changeLabel !== null && <Text as="span" variant="content-compact-medium" className={cn(changeTone)}>{changeLabel}</Text>}
               </div>
               {bandLabel !== null && oldestScore !== null && oldestDate !== null && (
-                <p className="txt-sub-content text-muted-foreground">
+                <Text variant="content-compact" className="text-muted-foreground">
                   <Trans>out of 100 · {bandLabel} · {oldestScore} on {oldestDate}</Trans>
-                </p>
+                </Text>
               )}
             </div>
           )
           : changeLabel !== null && oldestScore !== null && oldestDate !== null && (
-            <p className="txt-sub-content text-muted-foreground">
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>
-                <span className={cn('txt-body2 font-medium', changeTone)}>{changeLabel}</span> since {oldestScore} on {oldestDate}
+                <span className={cn('font-medium', changeTone)}>{changeLabel}</span> since {oldestScore} on {oldestDate}
               </Trans>
-            </p>
+            </Text>
           )}
         <PeriodSelect
           value={windowId}
@@ -146,9 +145,9 @@ export const ScoreLifelinePanel = <Line extends ScoreLifelineLine>({
 
       {lifeline === null || oldestScore === null || oldestDate === null || latestDate === null
         ? (
-          <p className="flex h-24 items-center justify-center txt-sub-content text-muted-foreground">
+          <Text variant="content-compact" className="flex h-24 items-center justify-center text-muted-foreground">
             {wording.empty}
-          </p>
+          </Text>
         )
         : (
           <div className="flex flex-col gap-1">
@@ -165,18 +164,18 @@ export const ScoreLifelinePanel = <Line extends ScoreLifelineLine>({
               rise="bad"
               className="h-24"
             />
-            <div className="flex justify-between txt-mini text-muted-foreground">
+            <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
               <span>{lifeline.single ? '' : oldestDate}</span>
               <span>{endLabel}</span>
-            </div>
+            </Text>
           </div>
         )}
       {renderEventsLink({
-        className: 'flex items-center gap-1 self-end txt-sub-content text-primary hover:underline',
+        className: 'flex items-center gap-1 self-end text-primary hover:underline',
         children: (
           <>
-            <Trans>View events</Trans>
-            <ChevronRight className="size-3.5" aria-hidden />
+            <Text as="span" variant="content-compact"><Trans>View events</Trans></Text>
+            <Icon name="chevron-right" size={16} />
           </>
         ),
       })}
@@ -203,7 +202,7 @@ const FindingMarkTooltip: FunctionComponent<{ mark: ScoreMark }> = ({ mark }) =>
   if (score === null || band === null) {
     return (
       <>
-        <span className="txt-sub-content text-muted-foreground">{formatDateMinute(mark.at)}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDateMinute(mark.at)}</Text>
         <span><Trans>Pending vector</Trans></span>
       </>
     );
@@ -211,12 +210,12 @@ const FindingMarkTooltip: FunctionComponent<{ mark: ScoreMark }> = ({ mark }) =>
   const previous = scoreMarkMovedFrom(mark);
   return (
     <>
-      <span className="txt-sub-content text-muted-foreground">{formatDateMinute(mark.at)}</span>
+      <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDateMinute(mark.at)}</Text>
       <div className="flex items-baseline gap-2">
-        <span className="txt-subtitle2 font-bold" style={{ color: severityBandFigureColor(band) }}>{score}</span>
+        <Text as="span" variant="title-sm" style={{ color: severityBandFigureColor(band) }}>{score}</Text>
         {previous !== null && <ScoreMarkMove score={score} previous={previous} />}
       </div>
-      {mark.bandMove !== null && <span className="txt-sub-content">{bandMoveSentence(mark.bandMove)}</span>}
+      {mark.bandMove !== null && <Text as="span" variant="content-compact">{bandMoveSentence(mark.bandMove)}</Text>}
     </>
   );
 };

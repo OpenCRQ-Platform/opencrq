@@ -55,9 +55,9 @@ export const FinancialProfileQuestionnaireFields: FunctionComponent<FinancialPro
               <AccordionTrigger>
                 <span className="flex w-full items-baseline justify-between gap-3 pr-3">
                   <span>{SECTION_TITLES[section]()}</span>
-                  <span className="txt-sub-content text-muted-foreground">
+                  <Text as="span" variant="content-compact" className="text-muted-foreground">
                     {t`${sectionAnswered} of ${sectionTotal}`}
-                  </span>
+                  </Text>
                 </span>
               </AccordionTrigger>
               <AccordionContent>

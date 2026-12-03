@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 
@@ -22,8 +22,8 @@ interface SavedMeanwhileProps {
 export const SavedMeanwhile: FunctionComponent<SavedMeanwhileProps> = ({ children, onUse }) => (
   <div role="note" className="flex items-start justify-between gap-3 rounded border border-[var(--fds-border-elevation-subtle-soft)] px-3 py-2">
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="txt-sub-content text-default-secondary"><Trans>Saved meanwhile</Trans></span>
-      <div className="txt-sub-content min-w-0 break-words">{children}</div>
+      <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Saved meanwhile</Trans></Text>
+      <Text as="div" variant="content-compact" className="min-w-0 break-words">{children}</Text>
     </div>
     <Button type="button" priority="tertiary" size="sm" onClick={onUse}>
       <Trans>Use saved value</Trans>

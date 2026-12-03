@@ -1,4 +1,5 @@
 import type { FunctionComponent, ReactElement } from 'react';
+import { Text } from '@filigran/design-system';
 import { EmptyValue } from '../../../components/ui/empty-value';
 
 interface ResourceLevelValueProps {
@@ -14,5 +15,5 @@ export const ResourceLevelValue: FunctionComponent<ResourceLevelValueProps> = ({
   if (!value) {
     return <span className="text-muted-foreground"><EmptyValue /></span>;
   }
-  return <span className="txt-table text-foreground capitalize">{value}</span>;
+  return <Text as="span" variant="content-base" className="text-foreground capitalize">{value}</Text>;
 };

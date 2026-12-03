@@ -1,7 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { TREATMENT_PLAN_STATUSES } from '@app/module/client';
-import { Button } from '@filigran/design-system';
-import { EllipsisVertical } from 'lucide-react';
+import { Button, Icon } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { inferRouterOutputs } from '@trpc/server';
 import { useNavigate } from '@tanstack/react-router';
@@ -174,7 +173,7 @@ export const TreatmentPlansDataTable: FunctionComponent<TreatmentPlansDataTableP
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();

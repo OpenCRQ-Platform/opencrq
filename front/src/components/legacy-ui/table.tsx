@@ -4,6 +4,7 @@
  * A stopgap kept until a Filigran Design System component replaces it.
  */
 
+import { Text } from '@filigran/design-system'
 import * as React from 'react'
 import { cn } from './utils'
 
@@ -61,7 +62,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      'bg-text-foreground/50 border-t txt-table font-medium [&>tr]:last:border-b-0',
+      'bg-text-foreground/50 border-t font-medium [&>tr]:last:border-b-0',
       className,
     )}
     {...props}
@@ -76,7 +77,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      'hover:bg-text-foreground/50 data-[state=selected]:bg-text-foreground txt-table border-b border-border-light transition-colors',
+      'hover:bg-text-foreground/50 data-[state=selected]:bg-text-foreground border-b border-border-light transition-colors',
       className,
     )}
     {...props}
@@ -87,15 +88,19 @@ TableRow.displayName = 'TableRow'
 const TableHead = React.forwardRef<
   HTMLTableCellElement,
   React.ThHTMLAttributes<HTMLTableCellElement>
->(({ className, ...props }, ref) => (
-  <th
+>(({ className, children, ...props }, ref) => (
+  <Text
+    as="th"
+    variant="content-compact-bold"
     ref={ref}
     className={cn(
-      'align-center relative h-12 pl-l pr-s text-left text-foreground txt-container-title [&:has([role=checkbox])]:pr-0',
+      'align-center relative h-12 pl-l pr-s text-left text-foreground uppercase [&:has([role=checkbox])]:pr-0',
       className,
     )}
     {...props}
-  />
+  >
+    {children}
+  </Text>
 ))
 TableHead.displayName = 'TableHead'
 

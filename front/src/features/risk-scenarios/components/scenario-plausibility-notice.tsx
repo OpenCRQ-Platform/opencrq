@@ -2,6 +2,7 @@ import type { SanityWarning } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 import { WarningDot } from '../../../components/shared';
 import { formatDollar, formatFixed } from '../../../utils';
 
@@ -22,14 +23,14 @@ export const ScenarioPlausibilityNotice: FunctionComponent<ScenarioPlausibilityN
 
   return (
     <div className="rounded-l-sm border-l-2 border-l-orange bg-card px-4 py-3">
-      <p className="txt-subtitle2 text-orange">{t`Worth a second look`}</p>
+      <Text as="p" variant="title-sm" className="text-orange">{t`Worth a second look`}</Text>
       <ul className="mt-2 flex flex-col gap-1">
         {warnings.map((warning) => {
           const total = formatDollar(warning.expectedTotalUsd);
           const anchor = formatDollar(warning.anchorUsd);
           const multiple = formatFixed(warning.ratio, 1);
           return (
-            <li key={warning.kind} className="flex min-w-0 items-start gap-2 txt-sub-content">
+            <Text as="li" variant="content-compact" key={warning.kind} className="flex min-w-0 items-start gap-2">
               <WarningDot />
               <span>
                 {warning.kind === 'over_pricing' ? (
@@ -46,7 +47,7 @@ export const ScenarioPlausibilityNotice: FunctionComponent<ScenarioPlausibilityN
                   </Trans>
                 )}
               </span>
-            </li>
+            </Text>
           );
         })}
       </ul>

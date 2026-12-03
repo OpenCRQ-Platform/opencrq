@@ -1,6 +1,7 @@
 export * from './estate-assets-picker';
 export * from './estate-assets-picker-utils';
 export * from './manage-scope-assets-button';
+export * from './no-mapped-asset-banner';
 export * from './organization-card';
 export * from './organizations-data-table';
 export * from './perimeter-empty-card';

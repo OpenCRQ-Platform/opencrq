@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { Icon } from '@filigran/design-system';
+import type { IconSize } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -13,11 +14,11 @@ interface AleReductionProps {
   /** Priced against a set of moves the plan has since changed: the figure stays, greyed. */
   expired?: boolean,
   className?: string,
-  /** The arrow's side in pixels, for a figure set larger than body text; 16 when left out. */
-  iconSize?: number,
+  /** The arrow's side in pixels, one of the design system's icon sizes, for a figure set larger than body text; 16 when left out. */
+  iconSize?: IconSize,
 }
 
-const DEFAULT_ICON_SIZE = 16;
+const DEFAULT_ICON_SIZE: IconSize = 16;
 
 /**
  * The arrow carries the direction and the colour the verdict, so the amount beside them is
@@ -34,10 +35,9 @@ export const AleReduction: FunctionComponent<AleReductionProps> = ({ value, expi
   const tone = expired === true
     ? 'text-default-secondary'
     : falls ? 'text-green-600' : 'text-red';
-  const Arrow = falls ? ArrowDown : ArrowUp;
   return (
     <span className={cn('inline-flex items-center gap-1 whitespace-nowrap', tone, className)}>
-      <Arrow aria-hidden="true" size={iconSize ?? DEFAULT_ICON_SIZE} className="shrink-0" />
+      <Icon name={falls ? 'arrow-down' : 'arrow-up'} size={iconSize ?? DEFAULT_ICON_SIZE} />
       {formatDollar(Math.abs(value))}
     </span>
   );

@@ -36,10 +36,10 @@ export const CrqTechniqueBreakdown: FunctionComponent<CrqTechniqueBreakdownProps
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead><span className="txt-container-title"><Trans>Technique</Trans></span></TableHead>
-            <TableHead className="text-right"><span className="txt-container-title"><Trans>By preventing it</Trans></span></TableHead>
-            <TableHead className="text-right"><span className="txt-container-title"><Trans>By detecting it</Trans></span></TableHead>
-            <TableHead className="text-right"><span className="txt-container-title"><Trans>Value of interdicting</Trans></span></TableHead>
+            <TableHead><Trans>Technique</Trans></TableHead>
+            <TableHead className="text-right"><Trans>By preventing it</Trans></TableHead>
+            <TableHead className="text-right"><Trans>By detecting it</Trans></TableHead>
+            <TableHead className="text-right"><Trans>Value of interdicting</Trans></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

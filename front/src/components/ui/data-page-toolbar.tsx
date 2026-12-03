@@ -1,4 +1,4 @@
-import { Button } from '@filigran/design-system';
+import { Button, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -27,13 +27,13 @@ export const DataPageToolbar: FunctionComponent<DataPageToolbarProps> = ({
     {leftHeaderContent && <div className="flex flex-wrap items-center gap-2">{leftHeaderContent}</div>}
     <div className="ml-auto flex items-center gap-2">
       {dataLength !== undefined && (
-        <p className="txt-sub-content text-muted-foreground">
+        <Text variant="content-compact" className="text-muted-foreground">
           <strong>
             {totalLength === undefined
               ? t({ message: plural(dataLength, { one: '# entity', other: '# entities' }) })
               : t({ message: plural(totalLength, { one: `${dataLength} of # entity`, other: `${dataLength} of # entities` }) })}
           </strong>
-        </p>
+        </Text>
       )}
       {pagination}
       {viewToggle}

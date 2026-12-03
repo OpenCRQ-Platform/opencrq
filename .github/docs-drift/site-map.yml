@@ -129,8 +129,12 @@
 
 - doc: docs/content/opencrq/administer/telemetry.md
   watches:
-    - back/src/engines/filigran-telemetry/**
-    - back/src/features/filigran-telemetry/index.ts
+    - back/src/features/usage-telemetry-sender/**
+    - back/src/services/usage-telemetry/**
+    - back/src/features/app-router/usage-telemetry/**
+    - front/src/features/usage-telemetry/**
+    - utils/src/telemetry-pages.ts
+    - module/src/modules/onboarding-wizards/wizard-*.ts
     - back/src/utils/platform-identity.ts
     - back/src/features/app-router/app-router-feature.ts
     - back/src/features/xtm-one/xtm-one-feature.ts
@@ -211,6 +215,8 @@
     - module/src/modules/declared-estate/**
     - module/src/modules/asset-dependencies/link-roles.ts
     - module/src/modules/asset-dependencies/constants.ts
+    - module/src/modules/asset-dependencies/rule-matching.ts
+    - module/src/modules/asset-dependencies/reach.ts
     - module/src/modules/risk-scenarios/impact.ts
     - module/src/modules/attack-outcomes/data/attack-outcomes-data.ts
     - module/src/modules/business-value-categories/data/business-value-categories-data.ts
@@ -260,6 +266,10 @@
     - module/src/modules/threat-analyses/technique-weighting.ts
     - module/src/modules/attack-surfaces/phishing.ts
     - module/src/modules/finding-score/engine.ts
+    - back/src/features/dependency-rules/**
+    - back/src/features/app-router/asset-dependencies/**
+    - module/src/modules/asset-dependencies/service.ts
+    - module/src/modules/asset-dependencies/rule-matching.ts
 
 - doc: docs/content/opencrq/configure/risk-taxonomies.md
   watches:
@@ -895,6 +905,7 @@
 - doc: docs/content/deploy/operate/health-probes.md
   watches:
     - back/src/utils/health-check.ts
+    - back/src/utils/health-check-server.ts
     - back/src/index-pm.ts
     - back/src/config-schema.ts
     - back/config/default.json

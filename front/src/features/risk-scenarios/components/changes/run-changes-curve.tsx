@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, PointerEvent } from 'react';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
+import { Text } from '@filigran/design-system';
 import type { MarkerStore } from './run-changes-marker-store';
 import type { CurveDrag, CurveMarker, CurvePoint, CurveRange, RangeEnd } from './run-changes-utils';
 import { buildLifelineGeometry, nearestMarkIndex, TooltipFrame } from '../../../../components/shared';
@@ -79,17 +80,18 @@ const MarkerOverlay: FunctionComponent<MarkerOverlayProps> = ({ marker, points, 
           style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
         />
       )}
-      <span
+      <Text
+        variant="content-caption"
         aria-hidden
         className={cn(
-          'pointer-events-none absolute whitespace-nowrap txt-mini font-medium text-default-primary',
+          'pointer-events-none absolute whitespace-nowrap font-medium text-default-primary',
           beside && (centre > 0.5 ? '-translate-x-full pr-2' : 'pl-2'),
           !beside && (centre < 0.15 ? 'translate-x-0' : centre > 0.85 ? '-translate-x-full' : '-translate-x-1/2'),
         )}
         style={{ left: `${centre * 100}%`, top: labelTop }}
       >
         {marker.label}
-      </span>
+      </Text>
     </>
   );
 };
@@ -180,7 +182,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
   return (
     <div className="flex flex-col gap-1" style={{ paddingTop: between(20, 0, collapse) }}>
       <div className="flex w-full gap-2" style={{ height: between(224, 64, collapse) }}>
-        <div aria-hidden className="relative shrink-0 overflow-hidden txt-mini text-muted-foreground" style={{ opacity: fade, maxWidth: (1 - collapse) * 120 }}>
+        <Text as="div" variant="content-caption" aria-hidden className="relative shrink-0 overflow-hidden text-muted-foreground" style={{ opacity: fade, maxWidth: (1 - collapse) * 120 }}>
           <span className="invisible block whitespace-nowrap">{formatValue(domain.max)}</span>
           <span className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${whole.maxY * 100}%` }}>
             {formatValue(domain.max)}
@@ -190,7 +192,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
               {formatValue(domain.min)}
             </span>
           )}
-        </div>
+        </Text>
         <div
           className="relative h-full min-w-0 flex-1 cursor-crosshair touch-none select-none text-primary"
           onPointerDown={(event) => {
@@ -345,16 +347,16 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
               {collapse > 0.5
                 ? (
                   <span className="flex items-baseline gap-2 whitespace-nowrap">
-                    <span className="txt-sub-content text-muted-foreground">{hoverDate}</span>
-                    <span className="txt-default font-bold">{formatValue(hovered.value)}</span>
+                    <Text as="span" variant="content-compact" className="text-muted-foreground">{hoverDate}</Text>
+                    <Text as="span" variant="content-base-bold">{formatValue(hovered.value)}</Text>
                   </span>
                 )
                 : (
                   <>
-                    <span className="txt-sub-content text-muted-foreground"><Trans>Run of {hoverDate}</Trans></span>
-                    <span className="txt-default font-bold">{formatValue(hovered.value)}</span>
+                    <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Run of {hoverDate}</Trans></Text>
+                    <Text as="span" variant="content-base-bold">{formatValue(hovered.value)}</Text>
                     {hoverChange !== null && (
-                      <span className="txt-sub-content text-muted-foreground"><Trans>{hoverChange} since the previous run</Trans></span>
+                      <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{hoverChange} since the previous run</Trans></Text>
                     )}
                   </>
                 )}
@@ -362,10 +364,10 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
           )}
         </div>
       </div>
-      <div aria-hidden className="flex justify-between overflow-hidden txt-mini text-muted-foreground" style={{ opacity: fade, maxHeight: (1 - collapse) * 24 }}>
+      <Text as="div" variant="content-caption" aria-hidden className="flex justify-between overflow-hidden text-muted-foreground" style={{ opacity: fade, maxHeight: (1 - collapse) * 24 }}>
         <span>{formatDate(timeAtX(points, view.from))}</span>
         <span>{formatDate(timeAtX(points, view.to))}</span>
-      </div>
+      </Text>
     </div>
   );
 };

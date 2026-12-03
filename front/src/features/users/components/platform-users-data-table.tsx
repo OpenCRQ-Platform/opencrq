@@ -1,10 +1,10 @@
 import { includesFolded } from '@app/utils/text-fold';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { EllipsisVertical } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
+import { Icon } from '@filigran/design-system';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { BadgeCellList } from '../../../components/ui/badge-cell-list';
@@ -93,7 +93,7 @@ export const PlatformUsersDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
             <IconActionsItem
               onClick={() => void navigate({ href: userHref(row.original.id) })}
             >

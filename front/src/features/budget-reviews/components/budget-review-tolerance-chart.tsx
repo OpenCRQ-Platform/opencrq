@@ -3,6 +3,7 @@ import { isOutsideTolerance } from '@app/module/client';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import type { ExceedanceScale } from '../../dashboard/components/loss-exceedance-chart';
 import type { ToleranceChartModel, ToleranceCurveKey, ToleranceReference } from '../budget-review-tolerance-utils';
 import { chartSeriesColors, chartVerdictColor } from '../../../components/shared/chart-utils';
@@ -50,10 +51,10 @@ const chartLabel = (model: ToleranceChartModel, reference: ToleranceReference): 
 };
 
 const ToleranceSwatch: FunctionComponent = () => (
-  <span className="inline-flex items-center gap-2 txt-sub-content text-default-secondary">
+  <Text as="span" variant="content-compact" className="inline-flex items-center gap-2 text-default-secondary">
     <span aria-hidden="true" className="inline-block size-2 rotate-45 bg-current text-default-primary" />
     <Trans>Risk tolerance point</Trans>
-  </span>
+  </Text>
 );
 
 interface BudgetReviewToleranceChartProps {
@@ -140,7 +141,7 @@ export const BudgetReviewToleranceChart: FunctionComponent<BudgetReviewTolerance
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <span className="txt-sub-content text-default-secondary"><Trans>Loss exceedance curve</Trans></span>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Loss exceedance curve</Trans></Text>
         <span className="flex flex-wrap items-center gap-5">
           <LegendSwatch color={colors.reference} dashed={false} label={referenceLegend(reference)} />
           <LegendSwatch color={colors.withoutBuild} dashed label={t`Without the period's build work`} />

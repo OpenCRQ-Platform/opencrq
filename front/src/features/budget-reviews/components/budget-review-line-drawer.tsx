@@ -1,12 +1,11 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { BUDGET_LINE_MAX_AMORTIZATION_YEARS } from '@app/module/client';
-import { IconButton, Input } from '@filigran/design-system';
+import { Icon, IconButton, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form';
@@ -69,13 +68,13 @@ const BuildControls: FunctionComponent<BuildControlsProps> = ({ controls, lineId
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="txt-container-title text-default-secondary">
+        <Text as="span" variant="content-compact" className="uppercase text-default-secondary">
           {plural(count, { one: 'Controls that moved · # selected', other: 'Controls that moved · # selected' })}
-        </span>
-        <span className="txt-sub-content text-default-secondary"><Trans>{from} to {to}</Trans></span>
+        </Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>{from} to {to}</Trans></Text>
       </div>
       {choices.length === 0 && (
-        <p className="txt-sub-content text-default-secondary"><Trans>No control of this scope moved during the period.</Trans></p>
+        <Text variant="content-compact" className="text-default-secondary"><Trans>No control of this scope moved during the period.</Trans></Text>
       )}
       {choices.map(({ control, heldBy }) => {
         const heldName = heldBy?.name ?? '';
@@ -94,7 +93,7 @@ const BuildControls: FunctionComponent<BuildControlsProps> = ({ controls, lineId
               </span>
               {heldBy === null
                 ? <PostureMove start={control.start} end={control.end} />
-                : <span className="txt-sub-content"><Trans>In “{heldName}”</Trans></span>}
+                : <span><Trans>In “{heldName}”</Trans></span>}
             </span>
           </SelectableCard>
         );
@@ -149,7 +148,7 @@ const RunControls: FunctionComponent<RunControlsProps> = ({ reviewId, organizati
 
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="txt-container-title text-default-secondary">{t`Funded controls · ${count}`}</span>
+      <Text as="span" variant="content-compact" className="uppercase text-default-secondary">{t`Funded controls · ${count}`}</Text>
       <SingleSelectField
         // Remounted on every addition, so the field empties instead of keeping the name just picked.
         key={count}
@@ -172,7 +171,7 @@ const RunControls: FunctionComponent<RunControlsProps> = ({ reviewId, organizati
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="flex items-center gap-2">
                   {control.externalId !== null && <ControlIdPill externalId={control.externalId} size="compact" />}
-                  <span className="min-w-0 truncate txt-body2">{control.name}</span>
+                  <Text as="span" variant="content-compact" className="min-w-0 truncate">{control.name}</Text>
                 </span>
                 {control.posture !== null && <PostureChips posture={control.posture} />}
               </span>
@@ -181,7 +180,7 @@ const RunControls: FunctionComponent<RunControlsProps> = ({ reviewId, organizati
                 priority="tertiary"
                 size="sm"
                 aria-label={t`Remove ${controlName}`}
-                icon={<X aria-hidden="true" className="size-3.5" />}
+                icon={<Icon name="x" size={16} />}
                 onClick={() => onRemove(control.capabilityId)}
               />
             </li>
@@ -276,7 +275,7 @@ const BudgetReviewLineForm: FunctionComponent<LineFormProps> = ({ reviewId, orga
           name="nature"
           render={({ field }) => (
             <div role="group" aria-label={t`Nature`} className="flex flex-col gap-1.5">
-              <span className="txt-sub-content">{t`Nature`} *</span>
+              <Text as="span" variant="content-compact">{t`Nature`} *</Text>
               <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
                 {NATURES.map((option) => (
                   <SelectableCard key={option} selected={field.value === option} onToggle={() => field.onChange(option)}>

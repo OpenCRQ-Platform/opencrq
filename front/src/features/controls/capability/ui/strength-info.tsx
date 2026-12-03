@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import type { CapabilityDetail } from '../types/capability';
 import { splitFirstSentence } from '../utils/first-sentence';
 import { strengthLabel } from './strength-label';
@@ -13,7 +14,7 @@ export const strengthInfo = (rungs: CapabilityDetail['rungs']): ReactNode => [
     return (
       <span key={rung.rung} className="flex flex-col gap-0.5">
         <span><strong>{rungName}</strong>{` ${first}`}</span>
-        {rest === '' ? null : <span className="txt-sub-content text-default-secondary">{rest}</span>}
+        {rest === '' ? null : <Text as="span" variant="content-compact" className="text-default-secondary">{rest}</Text>}
       </span>
     );
   }),

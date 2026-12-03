@@ -1,7 +1,6 @@
 import { Button, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Link } from '@tanstack/react-router';
-import { FileJson } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -124,7 +123,7 @@ export const StixTile: FunctionComponent = () => {
 
   return (
     <SourceTile
-      icon={<SourceGlyph icon={FileJson} />}
+      icon={<SourceGlyph icon="file-json" />}
       chip={<ActiveChip count={count} />}
       name={t`STIX bundle`}
       count={count === undefined ? undefined : threatsCountLabel(count)}

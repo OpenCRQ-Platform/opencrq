@@ -1,7 +1,6 @@
-import { Paper } from '@filigran/design-system';
+import { Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { List, Network, ServerOff } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +12,7 @@ import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { AssetRelationsCard } from '../../supporting-assets/components/asset-relations-card';
 import { buildDependencyGraph } from '../dependency-graph-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { DependencyGraphCard, DependencyGraphDepthSelect } from './dependency-graph-card';
 
 interface SupportingAssetAccessRelationsTabProps {
@@ -48,8 +48,8 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
   );
 
   const viewItems: Array<IconButtonGroupItem<'graph' | 'list'>> = [
-    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} />, tooltip: t`List view` },
   ];
 
   const emptyState = (
@@ -74,14 +74,14 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
         ))}
       {view === 'graph' && isError && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <ServerOff className="h-12 w-12 text-muted-foreground" />
+          <GapIcon name="server-off" size={24} className="text-muted-foreground" />
           <div className="text-center">
-            <p className="txt-subtitle font-medium">
+            <Text as="p" variant="title-sm" className="font-medium">
               <Trans>Failed to load the access relations</Trans>
-            </p>
-            <p className="txt-sub-content text-muted-foreground">
+            </Text>
+            <Text variant="content-compact" className="text-muted-foreground">
               <Trans>An error occurred while reading the access relations. Please try again.</Trans>
-            </p>
+            </Text>
           </div>
         </Paper>
       )}

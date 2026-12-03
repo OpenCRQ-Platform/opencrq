@@ -1,10 +1,9 @@
-import { Alert, Chip, Spinner } from '@filigran/design-system';
+import { Alert, Chip, Icon, Spinner } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ExpectationType, TechniqueClaimLane } from '@app/module/client';
 import { partFigure, resolveSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import { Ban, Bug, Check, Eye, Shield, ShieldX, UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { CSSProperties, FunctionComponent, ReactNode } from 'react';
 import type { FeedbackFamily } from '../../finding-score';
@@ -13,6 +12,7 @@ import type { TechniqueTests, TestTally } from './technique-tests-utils';
 import type { TechniqueVerdict } from './technique-verdict-utils';
 import { DisplayDrawer } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
 import { cn, formatAtMost, formatDate, formatFixed } from '../../../utils';
 import { EmptyScoreGauge, feedbackFillColor, ScoreGauge, ScoreGaugeMark, severityBandFamily } from '../../finding-score';
@@ -111,7 +111,7 @@ const VulnerabilitySection: FunctionComponent<{
   const finding = holdingFindingOf(cell, findingsById);
   return (
     <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
-      <SectionHeading icon={<Bug size={18} />}><Trans>Vulnerability</Trans></SectionHeading>
+      <SectionHeading icon={<Icon name="bug" size={20} />}><Trans>Vulnerability</Trans></SectionHeading>
       <div className="flex items-center gap-5 border-t border-[var(--fds-border-elevation-subtle)] pt-3">
         {cell === null
           ? <EmptyScoreGauge label={t`Score: no finding`} />
@@ -141,7 +141,7 @@ const SusceptibilitySection: FunctionComponent<{ cell: TechniqueScoreCell }> = (
   const isExpired = cell.susceptibility?.expired === true && date !== null;
   return (
     <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
-      <SectionHeading icon={<UserRound size={18} />}><Trans>Susceptibility</Trans></SectionHeading>
+      <SectionHeading icon={<GapIcon name="user-round" size={20} />}><Trans>Susceptibility</Trans></SectionHeading>
       <div className="flex items-center gap-5 border-t border-[var(--fds-border-elevation-subtle)] pt-3">
         <ScoreGauge score={score} band={resolveSeverityBand(score)} label={gaugeLabel(t`Score`, score)} />
         <div className="flex min-w-0 flex-1 flex-col gap-2 font-content-compact text-content-compact">
@@ -183,7 +183,7 @@ const TestSection: FunctionComponent<{
   return (
     <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <SectionHeading icon={type === 'prevention' ? <Shield size={18} /> : <Eye size={18} />}>{testTypeLabel(type)}</SectionHeading>
+        <SectionHeading icon={type === 'prevention' ? <Icon name="shield" size={20} /> : <Icon name="eye" size={20} />}>{testTypeLabel(type)}</SectionHeading>
         <span className="flex flex-wrap items-center gap-2.5">
           {fleet !== null && (
             <span className="font-content-caption text-content-caption text-default-secondary">{fleetTallyText(type, fleet)}</span>
@@ -320,18 +320,18 @@ const StepStrip: FunctionComponent<{
       <StepCard
         name={t`Pertinence`}
         value={inCategory ? categoryCarriesLabel(categoryLabel) : verdictLabel('out_of_category')}
-        icon={inCategory ? <Check size={16} /> : <Ban size={16} />}
+        icon={inCategory ? <Icon name="check" size={16} /> : <Icon name="ban" size={16} />}
         family={inCategory ? 'info' : null}
         dashed={!inCategory}
       />
       <StepCard
         name={t`Vulnerability`}
         value={vulnerabilityValue}
-        icon={isSusceptibility ? <UserRound size={16} /> : <Bug size={16} />}
+        icon={isSusceptibility ? <GapIcon name="user-round" size={16} /> : <Icon name="bug" size={16} />}
         family={scores === null ? null : severityBandFamily(resolveSeverityBand(scores.score))}
       />
-      <StepCard name={testTypeLabel('prevention')} value={prevention.value} icon={preventionFails ? <ShieldX size={16} /> : <Shield size={16} />} family={prevention.family} />
-      <StepCard name={testTypeLabel('detection')} value={detection.value} icon={<Eye size={16} />} family={detection.family} />
+      <StepCard name={testTypeLabel('prevention')} value={prevention.value} icon={preventionFails ? <GapIcon name="shield-x" size={16} /> : <Icon name="shield" size={16} />} family={prevention.family} />
+      <StepCard name={testTypeLabel('detection')} value={detection.value} icon={<Icon name="eye" size={16} />} family={detection.family} />
     </div>
   );
 };

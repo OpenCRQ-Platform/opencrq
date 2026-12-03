@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro';
-import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Icon, Text } from '@filigran/design-system';
 import { StepProgressRing } from './step-progress-ring';
 
 interface WizardStepIndicatorStep {
@@ -56,15 +56,17 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
         const progress = isDone(step, index) || syncing ? undefined : stepProgress?.[step.key];
         const content = (
           <>
-            <div
-              className={`relative flex h-8 w-8 items-center justify-center rounded-full txt-body2 font-medium ${index === currentStep
+            <Text
+              as="div"
+              variant="content-compact-medium"
+              className={`relative flex h-8 w-8 items-center justify-center rounded-full ${index === currentStep
                 ? 'bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background'
                 : isDone(step, index)
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-muted text-muted-foreground'
               }`}
             >
-              {isDone(step, index) ? <Check className="h-4 w-4" /> : index + 1}
+              {isDone(step, index) ? <Icon name="check" size={16} /> : index + 1}
               {progress !== undefined && <StepProgressRing fraction={progress.fraction} />}
               {syncing && (
                 // The static ring still tells a reader who asked for no motion that a source imports.
@@ -73,13 +75,14 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
                   className="pointer-events-none absolute -inset-[6px] rounded-full border-2 border-[color:var(--fds-color-feedback-info-secondary)] border-t-[color:var(--fds-color-feedback-info-primary)] motion-safe:animate-spin"
                 />
               )}
-            </div>
-            <span
-              className={`txt-body2 ${isDone(step, index) || index === currentStep ? 'font-medium text-foreground' : 'text-muted-foreground'
-              }`}
+            </Text>
+            <Text
+              as="span"
+              variant={isDone(step, index) || index === currentStep ? 'content-compact-medium' : 'content-compact'}
+              className={isDone(step, index) || index === currentStep ? 'text-foreground' : 'text-muted-foreground'}
             >
               {step.label()}
-            </span>
+            </Text>
             {syncing && <>{' '}<span className="sr-only">{t`Syncing`}</span></>}
             {progress !== undefined && <>{' '}<span className="sr-only">{progress.label}</span></>}
           </>

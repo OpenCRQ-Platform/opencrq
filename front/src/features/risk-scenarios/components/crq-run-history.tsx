@@ -3,6 +3,7 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import { t } from '@lingui/core/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Text } from '@filigran/design-system';
 import { usePersistedPageSize, usePersistedSorting } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, formatDollar, formatFixed, formatFractionAsPercent } from '../../../utils';
@@ -53,9 +54,9 @@ export const CrqRunHistory: FunctionComponent<CrqRunHistoryProps> = ({ riskScena
       cell: ({ row }): ReactElement => (
         <div className="flex flex-col">
           <span className="font-medium">{formatFractionAsPercent(row.original.vulnerabilityP50, 1)}</span>
-          <span className="txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             {formatFractionAsPercent(row.original.vulnerabilityP5, 1)} – {formatFractionAsPercent(row.original.vulnerabilityP95, 1)}
-          </span>
+          </Text>
         </div>
       ),
     },

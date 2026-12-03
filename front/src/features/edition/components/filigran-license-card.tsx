@@ -13,11 +13,10 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
-import { Alert, Button, Chip } from '@filigran/design-system';
+import { Alert, Button, Chip, Icon } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { EntitlementRefusal, LicenseMessage, LicenseType, ShownLicense } from '../filigran-license-utils';
 import type { XtmOneOutageEdition } from '../xtm-one-outage-consequence';
@@ -123,7 +122,7 @@ const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ messag
               <Button asChild>
                 <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
                   {t`Install the license in XTM One`}
-                  <ExternalLink className="size-4" aria-hidden />
+                  <Icon name="external-link" size={16} />
                 </a>
               </Button>
             </div>

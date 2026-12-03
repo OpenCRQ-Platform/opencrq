@@ -1,4 +1,4 @@
-import { Button, Icon, Menu, MenuContent, MenuTrigger } from '@filigran/design-system';
+import { Button, Icon, Menu, MenuContent, MenuTrigger, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -65,9 +65,9 @@ export const FilterClearAll: FunctionComponent<FilterClearAllProps> = ({ count, 
     : (
       <span className="flex shrink-0 items-center gap-2">
         {/* The foreground token: muted-foreground reads 3.79:1 on the light surface, under WCAG AA's 4.5:1. */}
-        <span className="txt-sub-content text-foreground" data-testid="filter-clear-all-count">
+        <Text as="span" variant="content-compact" className="text-foreground" data-testid="filter-clear-all-count">
           {plural(count, { one: '# active filter', other: '# active filters' })}
-        </span>
+        </Text>
         <Button type="button" priority="tertiary" onClick={onClearAll}>
           <Trans>Clear all</Trans>
         </Button>

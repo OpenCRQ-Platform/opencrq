@@ -1,10 +1,9 @@
-import { Button, Chip, IconButton, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Button, Chip, Icon, IconButton, Spinner, Text, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import type { SupportToPrimaryLinkRole } from '@app/module/client';
 import { postureBandForScore, postureSeverityBand, resolveSeverityBand, wholePercent } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, Eye, Info, Pencil, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type {
@@ -89,7 +88,7 @@ const LinkRolesHint: FunctionComponent<{ name: string, roles: ReadonlyArray<Supp
             aria-label={t`Roles of the link with ${name}: ${listed}`}
             className="ml-1 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-[var(--fds-radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
           >
-            <Info className="size-3.5" aria-hidden />
+            <Icon name="info" size={16} />
           </button>
         </TooltipTrigger>
         <TooltipContent side="top">{t`Roles: ${listed}`}</TooltipContent>
@@ -111,10 +110,10 @@ const NeighbourList: FunctionComponent<{
   const rest = neighbours.slice(MAX_NAMED_NEIGHBOURS).reduce((sum, neighbour) => sum + assetWeight(neighbour), 0);
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="flex items-center gap-2 txt-sub-content text-default-secondary">
+      <Text as="span" variant="content-compact" className="flex items-center gap-2 text-default-secondary">
         <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: LINK_INK }} />
         {title}
-      </span>
+      </Text>
       <ul aria-label={title} className="m-0 flex list-none flex-col p-0">
         {neighbours.slice(0, MAX_NAMED_NEIGHBOURS).map((neighbour) => {
           const edge = drawnEdgeBetween(edges, node.id, neighbour.id);
@@ -123,7 +122,7 @@ const NeighbourList: FunctionComponent<{
           const primaryLink = model.links.find((link) => link.roles !== null
             && ((link.source === neighbour.id && link.target === node.id) || (link.source === node.id && link.target === neighbour.id)));
           return (
-            <li key={neighbour.id} className="flex min-h-7 items-center txt-sub-content text-default-primary">
+            <Text as="li" variant="content-compact" key={neighbour.id} className="flex min-h-7 items-center text-default-primary">
               <span aria-hidden className="mx-2 size-1 shrink-0 rounded-full bg-[color:var(--fds-text-default-secondary)]" />
               <span title={name} className="min-w-0 truncate font-medium">{name}</span>
               {primaryLink !== undefined && primaryLink.roles !== null && <LinkRolesHint name={name} roles={primaryLink.roles} />}
@@ -133,7 +132,7 @@ const NeighbourList: FunctionComponent<{
                   priority="tertiary"
                   className="shrink-0"
                   aria-label={t`Edit the link with ${name}`}
-                  icon={<Pencil className="size-3.5" aria-hidden />}
+                  icon={<Icon name="pencil" size={16} />}
                   onClick={() => onEditLink(primaryLink)}
                 />
               )}
@@ -142,17 +141,17 @@ const NeighbourList: FunctionComponent<{
                   priority="tertiary"
                   className="shrink-0"
                   aria-label={t`Show the link with ${name} in the graph`}
-                  icon={<Eye className="size-3.5" aria-hidden />}
+                  icon={<Icon name="eye" size={16} />}
                   onClick={() => onSelectEdge(edge.id)}
                 />
               )}
-            </li>
+            </Text>
           );
         })}
         {rest > 0 && (
-          <li className="flex min-h-7 items-center pl-5 txt-sub-content text-default-secondary">
+          <Text as="li" variant="content-compact" className="flex min-h-7 items-center pl-5 text-default-secondary">
             {plural(rest, { one: 'and # more', other: 'and # more' })}
-          </li>
+          </Text>
         )}
       </ul>
     </div>
@@ -188,7 +187,7 @@ const RelationList: FunctionComponent<{
   onSelectEdge: (edgeId: string) => void,
 }> = ({ group, edges, node, onSelectEdge }) => (
   <div className="flex flex-col gap-1.5">
-    <span className="txt-sub-content text-default-secondary">{group.title}</span>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{group.title}</Text>
     <ul aria-label={group.title} className="m-0 flex list-none flex-col gap-1.5 p-0">
       {group.rows.map(({ link, other }) => {
         const name = other.label;
@@ -203,18 +202,20 @@ const RelationList: FunctionComponent<{
             style={{ border: SECTION_RULE }}
           >
             <span className="flex min-w-0 flex-1 flex-col">
-              <span title={name} className="truncate txt-sub-content font-medium text-default-primary">{name}</span>
-              <span className="txt-sub-content text-default-secondary"><Trans>{source}, last seen {lastSeen}</Trans></span>
+              <Text as="span" variant="content-compact-medium" title={name} className="truncate text-default-primary">{name}</Text>
+              <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>{source}, last seen {lastSeen}</Trans></Text>
             </span>
             {otherAsset !== null && (
-              <CriticalityBandPill criticality={otherAsset.criticality} lifted={otherAsset.criticalityLift !== undefined && otherAsset.criticalityLift !== null} />
+              <Text as="span" variant="content-compact" className="shrink-0">
+                <CriticalityBandPill criticality={otherAsset.criticality} lifted={otherAsset.criticalityLift !== undefined && otherAsset.criticalityLift !== null} />
+              </Text>
             )}
             {edge !== undefined && (
               <IconButton
                 priority="tertiary"
                 className="shrink-0"
                 aria-label={t`Show the link with ${name} in the graph`}
-                icon={<Eye className="size-3.5" aria-hidden />}
+                icon={<Icon name="eye" size={16} />}
                 onClick={() => onSelectEdge(edge.id)}
               />
             )}
@@ -233,7 +234,7 @@ const PostureExplanationBody: FunctionComponent<{ tenantId: string, assetId: str
     return <Spinner size="md" />;
   }
   return posture === null
-    ? <p className="m-0 txt-sub-content text-default-secondary"><Trans>OpenCRQ Posture: no applicable finding to measure</Trans></p>
+    ? <Text variant="content-compact" className="m-0 text-default-secondary"><Trans>OpenCRQ Posture: no applicable finding to measure</Trans></Text>
     : <CrqPostureExplanation tenantId={tenantId} posture={posture} />;
 };
 
@@ -242,10 +243,10 @@ const PanelGauge: FunctionComponent<{ mark: ReactNode, caption: string, explanat
     {mark}
     {/* A half-panel column cannot hold a two-line caption beside its "i", so the "i" floats one line high:
         it narrows the first line only and the longest word keeps the second. */}
-    <span className="block min-w-0 flex-1 break-words txt-sub-content text-default-secondary">
+    <Text as="span" variant="content-compact" className="block min-w-0 flex-1 break-words text-default-secondary">
       {explanation !== undefined && <span className="float-right ml-1 inline-flex h-[1lh] items-center">{explanation}</span>}
       {caption}
-    </span>
+    </Text>
   </div>
 );
 
@@ -294,10 +295,10 @@ const ImpactGauge: FunctionComponent<{ impact: number, explanation: ReactNode }>
 };
 
 const PropertyRow: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
-  <div className="flex items-center justify-between gap-3 txt-sub-content">
+  <Text as="div" variant="content-compact" className="flex items-center justify-between gap-3">
     <dt className="text-default-secondary">{label}</dt>
     <dd className="m-0 min-w-0 text-right break-words text-default-primary">{children}</dd>
-  </div>
+  </Text>
 );
 
 export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> = ({
@@ -336,15 +337,15 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
       <div className="flex items-start gap-2.5 p-3.5">
         <DependencyGraphNodeBadge node={node} size="md" />
         <span className="min-w-0 flex-1">
-          <span className="block break-words txt-category text-default-primary">
+          <Text as="span" variant="title-xs" className="block break-words text-default-primary">
             {asset === null ? node.label : <AssetName name={asset.name} derivedName={asset.derivedName} />}
-          </span>
-          <span className="block txt-sub-content text-default-secondary">{typeLabel}</span>
+          </Text>
+          <Text as="span" variant="content-compact" className="block text-default-secondary">{typeLabel}</Text>
         </span>
         <IconButton
           priority="tertiary"
           aria-label={t`Close the panel`}
-          icon={<X className="size-4" aria-hidden />}
+          icon={<Icon name="x" size={16} />}
           onClick={onClose}
         />
       </div>
@@ -372,7 +373,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   params={{ tenantId, organizationId: primaryScope, primaryAssetId: node.id }}
                 >
                   <Trans>Open the asset</Trans>
-                  <ChevronRight className="size-3.5" aria-hidden />
+                  <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
             </div>
@@ -382,12 +383,12 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
 
       {node.kind !== 'primary' && asset === null && (
         <div className="flex flex-col gap-3 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-          <p className="m-0 txt-sub-content text-default-secondary">
+          <Text variant="content-compact" className="m-0 text-default-secondary">
             <Trans>
               Internet is not an inventoried asset. Every asset declared as internet-facing is drawn
               as depending on it, so the whole exposed surface of the chain reads at once.
             </Trans>
-          </p>
+          </Text>
           <dl className="m-0 flex flex-col gap-2">
             <PropertyRow label={t`Exposed assets`}>
               {plural(exposedAssetCount, { one: '# asset', other: '# assets' })}
@@ -482,7 +483,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   params={{ tenantId, supportingAssetId: asset.id }}
                 >
                   <Trans>Open the asset</Trans>
-                  <ChevronRight className="size-3.5" aria-hidden />
+                  <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
             </div>

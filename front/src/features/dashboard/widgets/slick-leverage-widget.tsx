@@ -1,4 +1,4 @@
-import { Chip } from '@filigran/design-system';
+import { Chip, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -50,9 +50,9 @@ export const SlickLeverageWidget: FunctionComponent<SlickLeverageWidgetProps> = 
           )}
           {severity && <Chip severity={severity.tone} label={severity.label} />}
           {epss !== null && (
-            <span className="txt-mini text-muted-foreground">
+            <Text variant="content-caption" className="text-muted-foreground">
               <Trans>EPSS {epss}</Trans>
-            </span>
+            </Text>
           )}
         </span>
       ),
@@ -100,13 +100,13 @@ export const SlickLeverageWidget: FunctionComponent<SlickLeverageWidgetProps> = 
         barClassName="bg-amber-600/60 dark:bg-amber-400/60"
       />
       {cves.length > 0 && (
-        <p className="txt-sub-content text-muted-foreground border-t pt-2.5">
+        <Text variant="content-compact" className="text-muted-foreground border-t pt-2.5">
           <Plural
             value={cleared}
             one="These fixes would close # finding across the estate."
             other="These fixes would close # findings across the estate."
           />
-        </p>
+        </Text>
       )}
     </Panel>
   );

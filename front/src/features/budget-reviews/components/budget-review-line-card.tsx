@@ -1,10 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { COVERAGE_BUCKETS, STRENGTH_RUNGS } from '@app/module/client';
-import { Chip, Paper } from '@filigran/design-system';
+import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { ControlIdPill } from '../../../components/shared';
@@ -35,15 +34,15 @@ const amortizedSpend = (years: number | null): string | null =>
 
 const ChainFigure: FunctionComponent<{ label: string, sub: ReactNode, className: string, children: ReactNode }> = ({ label, sub, className, children }) => (
   <div className={className}>
-    <dt className="txt-container-title text-default-secondary">{label}</dt>
+    <Text as="dt" variant="content-compact" className="uppercase text-default-secondary">{label}</Text>
     <dd className="mt-1 flex flex-col">
-      <span className="flex items-center gap-2 txt-subtitle2 font-medium">{children}</span>
-      {sub !== null && (typeof sub === 'string' ? <span className="txt-sub-content whitespace-nowrap text-default-secondary">{sub}</span> : sub)}
+      <Text as="span" variant="title-sm" className="flex items-center gap-2 font-medium">{children}</Text>
+      {sub !== null && (typeof sub === 'string' ? <Text as="span" variant="content-compact" className="whitespace-nowrap text-default-secondary">{sub}</Text> : sub)}
     </dd>
   </div>
 );
 
-const ChainArrow: FunctionComponent = () => <ArrowRight aria-hidden="true" className="mt-6 size-3.5 shrink-0 text-default-secondary" />;
+const ChainArrow: FunctionComponent = () => <Icon name="arrow-right" size={16} className="mt-6 shrink-0 text-default-secondary" />;
 
 /** Below 48rem the control spans the row and its two scales sit under it, below their own headers. */
 const ControlsRow: FunctionComponent<{ className: string, children: ReactNode }> = ({ className, children }) => (
@@ -66,8 +65,8 @@ interface LineControlsProps {
 const LineControls: FunctionComponent<LineControlsProps> = ({ line, controls, onOpenBuildLine }) => {
   const moving = line.nature === 'build';
   return (
-    <div role="table" className="@container rounded-[var(--fds-radius-sm)] bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)] px-4 py-1 txt-body2">
-      <ControlsRow className="py-2 txt-container-title text-default-secondary">
+    <Text as="div" variant="content-compact" role="table" className="@container rounded-[var(--fds-radius-sm)] bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)] px-4 py-1">
+      <ControlsRow className="py-2 uppercase text-default-secondary">
         <span role="columnheader" className="@max-[48rem]:sr-only">{t`Control`}</span>
         <span role="columnheader">{t`Strength`}</span>
         <span role="columnheader">{t`Coverage`}</span>
@@ -83,11 +82,11 @@ const LineControls: FunctionComponent<LineControlsProps> = ({ line, controls, on
                 <span>{control.name}</span>
               </span>
               {!moving && buildLineId !== undefined && (onOpenBuildLine === undefined
-                ? <span className="mt-1 block txt-sub-content text-primary"><Trans>Progress counted in “{buildLineName}”</Trans></span>
+                ? <span className="mt-1 block text-primary"><Trans>Progress counted in “{buildLineName}”</Trans></span>
                 : (
                   <button
                     type="button"
-                    className="mt-1 block txt-sub-content text-primary underline-offset-4 hover:underline"
+                    className="mt-1 block text-primary underline-offset-4 hover:underline"
                     onClick={() => onOpenBuildLine(buildLineId)}
                   >
                     <Trans>Progress counted in “{buildLineName}”</Trans>
@@ -103,7 +102,7 @@ const LineControls: FunctionComponent<LineControlsProps> = ({ line, controls, on
           </ControlsRow>
         );
       })}
-    </div>
+    </Text>
   );
 };
 
@@ -127,7 +126,6 @@ export const BudgetReviewLineCard: FunctionComponent<BudgetReviewLineCardProps> 
   const canExpand = count > 0 && (controls === undefined || controls.length > 0);
   const { shown, more } = firstAndMore(controls ?? []);
   const expired = figure?.state === 'expired';
-  const Chevron = open ? ChevronDown : ChevronRight;
   const csfLabels = line.csfFunctions.map(csfFunctionLabel).join(', ');
 
   return (
@@ -135,16 +133,16 @@ export const BudgetReviewLineCard: FunctionComponent<BudgetReviewLineCardProps> 
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="flex min-w-0 flex-col gap-2">
           {onOpen === undefined
-            ? <span className="txt-default font-medium">{line.name}</span>
+            ? <Text as="span" variant="content-base-medium">{line.name}</Text>
             : (
-              <button type="button" className="txt-default text-left font-medium underline-offset-4 hover:underline" onClick={onOpen}>
+              <Text as="button" variant="content-base-medium" type="button" className="text-left underline-offset-4 hover:underline" onClick={onOpen}>
                 {line.name}
-              </button>
+              </Text>
             )}
           <span className="flex flex-wrap items-center gap-1.5">
             {controls === undefined && count > 0 && <Chip label={String(count)} />}
             {shown.map((control) => <ControlIdPill key={control.capabilityId} externalId={control.externalId} size="compact" />)}
-            {more > 0 && <span className="txt-sub-content text-default-secondary">{`+${more}`}</span>}
+            {more > 0 && <Text as="span" variant="content-compact" className="text-default-secondary">{`+${more}`}</Text>}
             {line.csfFunctions.length > 0 && (
               <span className="ml-2 inline-flex items-center gap-1 border-l border-elevation-subtle pl-3" title={csfLabels}>
                 {line.csfFunctions.map((csfFunction) => (
@@ -171,23 +169,25 @@ export const BudgetReviewLineCard: FunctionComponent<BudgetReviewLineCardProps> 
         </dl>
       </div>
       {canExpand && (
-        <button
+        <Text
+          as="button"
+          variant="content-compact-medium"
           type="button"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => setOpen((current) => !current)}
-          className="inline-flex items-center gap-1.5 self-start txt-body2 font-medium text-primary"
+          className="inline-flex items-center gap-1.5 self-start text-primary"
         >
-          <Chevron aria-hidden="true" className="size-4" />
+          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
           {open
             ? plural(count, { one: 'Hide its control', other: 'Hide its # controls' })
             : plural(count, { one: 'Show its control', other: 'Show its # controls' })}
-        </button>
+        </Text>
       )}
       {open && (
         <div id={panelId}>
           {controls === undefined
-            ? <p className="py-2 txt-sub-content text-default-secondary"><Trans>Loading...</Trans></p>
+            ? <Text variant="content-compact" className="py-2 text-default-secondary"><Trans>Loading...</Trans></Text>
             : <LineControls line={line} controls={controls} onOpenBuildLine={onOpenBuildLine} />}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { Chip, Icon } from '@filigran/design-system';
+import { Chip, Icon, Text } from '@filigran/design-system';
 import type { ChipSeverity } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -49,11 +49,11 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
     <table className="w-full">
       <thead>
         <tr>
-          <th scope="col" className="txt-container-title text-muted-foreground text-left font-normal"><Trans>Source</Trans></th>
-          <th scope="col" className="txt-container-title text-muted-foreground text-left font-normal"><Trans>First seen</Trans></th>
-          <th scope="col" className="txt-container-title text-muted-foreground text-left font-normal"><Trans>Last seen</Trans></th>
-          <th scope="col" className="txt-container-title text-muted-foreground text-left font-normal"><Trans>Severity reported</Trans></th>
-          <th scope="col" className="txt-container-title text-muted-foreground text-left font-normal"><Trans>Source finding</Trans></th>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Source</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>First seen</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Last seen</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Severity reported</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Source finding</Trans></Text>
         </tr>
       </thead>
       <tbody>

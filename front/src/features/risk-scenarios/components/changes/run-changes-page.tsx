@@ -1,4 +1,4 @@
-import { Button, Paper, Skeleton, SkeletonGroup, Tabs, TabsList, TabsTrigger } from '@filigran/design-system';
+import { Button, Icon, Paper, Skeleton, SkeletonGroup, Tabs, TabsList, TabsTrigger, Text } from '@filigran/design-system';
 import type { ChangeCategoryKey, ChangeTab } from '@app/module/client';
 import { CHANGE_TABS } from '@app/module/client';
 import { i18n } from '@lingui/core';
@@ -6,7 +6,6 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRight, ChevronLeft, ZoomIn, ZoomOut } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { ChangePeriod, ChangesRun, CurveRange } from './run-changes-utils';
@@ -23,6 +22,7 @@ import {
   printedChange,
   THREAT_DIGITS,
 } from '../overview/ale-decomposition-utils';
+import { GapIcon } from '../../../../components/ui/gap-icon';
 import { RunChangesChronology } from './run-changes-chronology';
 import { RunChangesCurve } from './run-changes-curve';
 import { RunChangesDock } from './run-changes-dock';
@@ -178,14 +178,14 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
     const header = (
       <div className="flex flex-wrap items-end gap-8">
         <RunFigure label={<Trans>Before</Trans>} value={beforeLabel} date={beforeDate} muted />
-        <ArrowRight aria-hidden className="mb-6 size-7 text-muted-foreground" />
+        <Icon name="arrow-right" size={24} className="mb-6 text-muted-foreground" />
         <RunFigure label={<Trans>After</Trans>} value={afterLabel} date={afterDate} muted={false} chip={changeChip} />
         <div className="ml-auto flex flex-col items-end gap-2">
           <div className="flex flex-wrap items-center justify-end gap-4">
             <Button
               size="sm"
               priority={focused ? 'secondary' : 'tertiary'}
-              startIcon={focused ? <ZoomOut className="size-3" /> : <ZoomIn className="size-3" />}
+              startIcon={focused ? <GapIcon name="zoom-out" size={16} /> : <GapIcon name="zoom-in" size={16} />}
               onClick={() => setFocused(!focused)}
             >
               {focused ? <Trans>Zoom out</Trans> : <Trans>Zoom in</Trans>}
@@ -204,20 +204,20 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
               ))}
             </div>
           </div>
-          <span className="txt-sub-content text-muted-foreground"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></span>
+          <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></Text>
         </div>
       </div>
     );
     const summary = (
       <div className="flex flex-col gap-0.5">
-        <span className="txt-sub-content text-muted-foreground">{curveLabel}</span>
+        <Text as="span" variant="content-compact" className="text-muted-foreground">{curveLabel}</Text>
         <div className="flex items-center gap-2 whitespace-nowrap">
-          <span className="txt-default font-bold text-muted-foreground"><RunValue value={beforeLabel} /></span>
-          <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          <span className="txt-default font-bold"><RunValue value={afterLabel} /></span>
+          <Text as="span" variant="content-base-bold" className="text-muted-foreground"><RunValue value={beforeLabel} /></Text>
+          <Icon name="arrow-right" size={16} className="shrink-0 text-muted-foreground" />
+          <Text as="span" variant="content-base-bold"><RunValue value={afterLabel} /></Text>
           {changeChip}
         </div>
-        <span className="truncate txt-sub-content text-muted-foreground"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></span>
+        <Text as="span" variant="content-compact" className="truncate text-muted-foreground"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></Text>
       </div>
     );
 
@@ -277,10 +277,10 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
           aria-label={i18n._({ id: 'Back to {scenarioName}', message: 'Back to {scenarioName}', values: { scenarioName } })}
           className="inline-flex size-8 items-center justify-center rounded-sm border border-[var(--fds-border-elevation-subtle)] hover:border-primary/60"
         >
-          <ChevronLeft className="size-4" />
+          <Icon name="chevron-left" size={16} />
         </Link>
       )}
-      actions={latestAge === null ? undefined : <span className="txt-sub-content text-muted-foreground"><Trans>Latest run {latestAge}</Trans></span>}
+      actions={latestAge === null ? undefined : <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Latest run {latestAge}</Trans></Text>}
     >
       <Tabs
         value={tab}

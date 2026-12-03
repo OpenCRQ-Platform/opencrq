@@ -1,4 +1,4 @@
-import { Card, CardHeader, CardTitle, Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
+import { Card, CardHeader, CardTitle, Chip, Icon, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
@@ -6,7 +6,6 @@ import { Trans } from '@lingui/react/macro';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { TopRisksNode, TopRisksScenarioInput } from '../top-risks-flow-utils';
@@ -154,17 +153,14 @@ const TopRisksCard: FunctionComponent<{ organizationId?: string }> = ({ organiza
 
 type Mover = ScenarioSummary & { likelihoodChange: number };
 
-const LikelihoodChangeChip: FunctionComponent<{ change: number }> = ({ change }) => {
-  const Arrow = change > 0 ? ArrowUp : ArrowDown;
-  return (
-    <Chip
-      label={formatTenthsOfPointsChange(change)}
-      severity={change > 0 ? 'critical' : 'low'}
-      startIcon={<Arrow className="h-4 w-4" />}
-      className="tabular-nums"
-    />
-  );
-};
+const LikelihoodChangeChip: FunctionComponent<{ change: number }> = ({ change }) => (
+  <Chip
+    label={formatTenthsOfPointsChange(change)}
+    severity={change > 0 ? 'critical' : 'low'}
+    startIcon={<Icon name={change > 0 ? 'arrow-up' : 'arrow-down'} size={16} />}
+    className="tabular-nums"
+  />
+);
 
 const PerformersCard: FunctionComponent<{
   title: string,

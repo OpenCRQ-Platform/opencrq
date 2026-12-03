@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import { TooltipHint } from '../../../../components/shared';
 import { cn } from '../../../../utils';
 import { EMPTY_VALUE } from '../../../../utils/empty-value';
@@ -27,12 +28,12 @@ interface RunFigureProps {
 /** One side of the compared pair in the page header, its empty value explained under it. */
 export const RunFigure: FunctionComponent<RunFigureProps> = ({ label, value, date, muted, chip }) => (
   <div className="flex flex-col gap-1">
-    <span className="txt-sub-content text-muted-foreground">{label}</span>
+    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
     <div className="flex items-center gap-3">
-      <span className={cn('txt-title font-bold', muted && 'text-muted-foreground')}>{value ?? EMPTY_VALUE}</span>
+      <Text as="span" variant="title-md" className={cn('font-bold', muted && 'text-muted-foreground')}>{value ?? EMPTY_VALUE}</Text>
       {chip}
     </div>
-    {value === null && <span className="txt-sub-content text-muted-foreground"><Trans>No value on this run</Trans></span>}
-    <span className="txt-sub-content text-muted-foreground"><Trans>Run of {date}</Trans></span>
+    {value === null && <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>No value on this run</Trans></Text>}
+    <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Run of {date}</Trans></Text>
   </div>
 );

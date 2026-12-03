@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -48,15 +48,15 @@ const CatalogLine: FunctionComponent<{ catalog: TefCatalog }> = ({ catalog }) =>
   const builtOn = formatDate(catalog.builtOn);
   const sources = listOf(catalog.sources.map((source) => source.title));
   return (
-    <p className="-mt-4 txt-sub-content text-muted-foreground">
+    <Text variant="content-compact" className="-mt-4 text-muted-foreground">
       <Trans>Catalog {version}, {builtOn}. Source: {sources}.</Trans>
-    </p>
+    </Text>
   );
 };
 
 const PageMessage: FunctionComponent<{ title: string, children: ReactNode }> = ({ title, children }) => (
   <DetailPageLayout title={title}>
-    <p className="txt-sub-content text-muted-foreground">{children}</p>
+    <Text variant="content-compact" className="text-muted-foreground">{children}</Text>
   </DetailPageLayout>
 );
 

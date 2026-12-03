@@ -1,12 +1,12 @@
 import { Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ServerOff } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useRef } from 'react';
 import type { FinancialProfileAnswers } from '../../financial-profiles';
 import { Loader } from '../../../components/ui/loader';
 import { FinancialProfileQuestionnaireFields, useFinancialProfileForm } from '../../financial-profiles';
 import { useOnboardingWizard } from '../hooks/use-onboarding-wizard';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { OnboardingStepLayout } from './onboarding-step-layout';
 
 const sameAnswers = (values: FinancialProfileAnswers, baseline: Partial<FinancialProfileAnswers> | undefined): boolean =>
@@ -44,7 +44,7 @@ const FinancesForm: FunctionComponent<{ organizationId: string }> = ({ organizat
     return (
       <OnboardingStepLayout stepKey="finances" why={why}>
         <Paper elevation={2} padding={16} className="flex items-center gap-3">
-          <ServerOff className="size-5 shrink-0" aria-hidden />
+          <GapIcon name="server-off" size={20} className="shrink-0" />
           <Text as="p" variant="content-compact">{t`Your financial figures could not be loaded.`}</Text>
         </Paper>
       </OnboardingStepLayout>

@@ -1,9 +1,9 @@
 import { msg } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
-import { EllipsisVertical, Trash2 } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import { Icon } from '@filigran/design-system';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dialog';
@@ -27,9 +27,9 @@ export const AssetActionsMenu: FunctionComponent<AssetActionsMenuProps> = ({ sup
 
   return (
     <>
-      <IconActions className="h-9 w-9" icon={<EllipsisVertical className="h-5 w-5 text-primary" />} priority="secondary">
+      <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-primary" />} priority="secondary">
         <IconActionsItem
-          startIcon={<Trash2 className="h-4 w-4" />}
+          startIcon={<Icon name="trash-2" size={16} />}
           onClick={() => deleteConfirmation.requestConfirmation(supportingAssetId)}
         >
           <Trans>Delete</Trans>

@@ -2,8 +2,9 @@ import { printedDollars, roundPercentPoints, roundToDecimals } from '@app/utils'
 import type { ChangeDirection, ChangeEvent, ChangeItem, ChangeValueFormat } from './types';
 
 /**
- * Two runs never draw the same worlds, so a Monte Carlo figure moves a little on every run: a
- * difference counts only once it shows at the precision the page prints.
+ * The engine is deterministic for fixed inputs (keyed draws, the scenario's id as seed), so two runs
+ * over the same inputs print the same figures; what still moves below the printed precision is noise
+ * of floating-point order. A difference counts only once it shows at the precision the page prints.
  */
 const PRINTED: Record<Exclude<ChangeValueFormat, 'currency' | 'text'>, (value: number) => number> = {
   frequency: (value) => roundToDecimals(value, 2),
@@ -50,6 +51,12 @@ const FIGURE_DIGITS = 8;
 /** A figure the curve and the change list both print is read through this, so the two never print it apart. */
 export const roundFigure = (value: number): number => Number(value.toPrecision(FIGURE_DIGITS));
 
+/**
+ * A figure the engine computed that differs between the two runs: a consequence of the inputs that
+ * moved, listed as a balance of the two runs because the figure itself has no moment of its own. An
+ * input the engine reads (a class share, a setting) is never passed here: it is listed by its own
+ * category, at its own moment.
+ */
 export const engineDifference = (params: {
   category: ChangeEvent['category'],
   item: ChangeItem,

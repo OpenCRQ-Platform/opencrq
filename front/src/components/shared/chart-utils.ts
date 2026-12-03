@@ -226,7 +226,7 @@ export const buildChartTooltip = ({ timestamp, rows, footer = '' }: {
   const heading = new Date(timestamp).toLocaleDateString(i18n.locale || 'en', {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
-  return '<div class="txt-sub-content" style="padding:9px 11px; min-width:216px;">'
+  return '<div class="content-compact" style="padding:9px 11px; min-width:216px;">'
     + `<div style="font-weight:600; margin-bottom:5px; letter-spacing:0.04em; text-transform:uppercase;">${escapeHtml(heading)}</div>`
     + `${rows.map((row) => chartTooltipRow(row)).join('')}${footer}</div>`;
 };

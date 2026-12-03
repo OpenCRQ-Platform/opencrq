@@ -1,6 +1,5 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
+import { Icon, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { CircleAlert } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { TooltipHintProvider } from '../../../components/shared';
 
@@ -29,7 +28,7 @@ export const LowConfidenceIndicator: FunctionComponent<LowConfidenceIndicatorPro
             aria-label={explanation}
             className="flex shrink-0 cursor-default text-feedback-warning-primary focus-visible:outline-none focus-visible:ring-2 ring-focus"
           >
-            <CircleAlert className="h-3 w-3" aria-hidden="true" />
+            <Icon name="circle-alert" size={16} />
           </span>
         </TooltipTrigger>
         <TooltipContent side="top">

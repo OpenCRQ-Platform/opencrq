@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -106,9 +106,9 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
           {Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}
         </SkeletonGroup>
       ) : tiers.length === 0 ? (
-        <p className="txt-sub-content text-muted-foreground py-10 text-center">
+        <Text variant="content-compact" className="text-muted-foreground py-10 text-center">
           <Trans>No control recommendation yet. Run simulations to compute what-if reductions.</Trans>
-        </p>
+        </Text>
       ) : (
         <div className="flex flex-col gap-4">
           {tiers.map((tier, tierIndex) => {
@@ -119,9 +119,9 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
                 <div className="flex items-baseline justify-between gap-2">
                   <Caption><Trans>Tier {tierNumber}</Trans></Caption>
                   {tier.moves.length > 1 && (
-                    <p className="txt-mini text-muted-foreground">
+                    <Text as="p" variant="content-caption" className="text-muted-foreground">
                       <Trans>{spread}× spread · interchangeable</Trans>
-                    </p>
+                    </Text>
                   )}
                 </div>
                 {tier.moves.map((move) => {
@@ -148,18 +148,18 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
                       <span className="flex w-full items-center gap-2">
                         <RankChip rank={rankByControl.get(move.controlId) ?? 0} />
                         <ControlIdPill externalId={move.externalId} size="compact" />
-                        <span className="txt-table min-w-0 flex-1 truncate font-medium group-hover:underline">
+                        <Text as="span" variant="content-base-medium" className="min-w-0 flex-1 truncate group-hover:underline">
                           {move.name}
-                        </span>
-                        <Figure className="txt-table shrink-0 text-green-600 dark:text-green-400">
+                        </Text>
+                        <Text as={Figure} variant="content-base-bold" className="shrink-0 text-green-600 dark:text-green-400">
                           −{formatDollar(move.aleReduction)}
-                        </Figure>
+                        </Text>
                       </span>
                       <span className="flex w-full items-center gap-2 pl-7">
                         <MetaChip>{dimensionLabel(move.dimension)}</MetaChip>
-                        <span className="txt-mini text-muted-foreground shrink-0">
+                        <Text variant="content-caption" className="text-muted-foreground shrink-0">
                           <Plural value={move.scenarioCount} one="# scenario" other="# scenarios" />
-                        </span>
+                        </Text>
                         <span className="min-w-0 flex-1">
                           <MagnitudeBar
                             ratio={peak > 0 ? move.aleReduction / peak : 0}

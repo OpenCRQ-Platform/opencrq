@@ -2,10 +2,9 @@ import { Button, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from '@tanstack/react-router';
-import { Box, ClipboardCheck, ListChecks, Scale, ShieldAlert } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { OnboardingWizard } from '../onboarding-utils';
+import type { AnyIconName } from '../../../components/ui/gap-icon';
 import { useTRPC } from '../../../lib';
 import { useOnboardingWizard } from '../hooks/use-onboarding-wizard';
 import { getStepLink } from '../onboarding-links';
@@ -15,7 +14,7 @@ import { countComputedScenarios } from '../scenarios-utils';
 import { OnboardingStepper } from './onboarding-stepper';
 import { SourceGlyph } from './source-tile';
 
-const ActionRowContent: FunctionComponent<{ icon: LucideIcon, title: string, description: string }> = ({ icon, title, description }) => (
+const ActionRowContent: FunctionComponent<{ icon: AnyIconName, title: string, description: string }> = ({ icon, title, description }) => (
   <>
     <SourceGlyph icon={icon} />
     <span className="flex min-w-0 flex-col items-start gap-1">
@@ -37,7 +36,7 @@ const FinishedPage: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wizard 
       key: 'risk-scenarios',
       link: (
         <Link to="/$tenantId/{-$organizationId}/risk-scenarios" params={scoped} className={rowClassName}>
-          <ActionRowContent icon={ShieldAlert} title={t`Risk scenarios`} description={t`Track your estimated annual losses`} />
+          <ActionRowContent icon="shield-alert" title={t`Risk scenarios`} description={t`Track your estimated annual losses`} />
         </Link>
       ),
     },
@@ -45,7 +44,7 @@ const FinishedPage: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wizard 
       key: 'assets',
       link: (
         <Link to="/$tenantId/{-$organizationId}/assets" params={scoped} className={rowClassName}>
-          <ActionRowContent icon={Box} title={t`Assets`} description={t`See which assets weigh most`} />
+          <ActionRowContent icon="box" title={t`Assets`} description={t`See which assets weigh most`} />
         </Link>
       ),
     },
@@ -53,7 +52,7 @@ const FinishedPage: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wizard 
       key: 'treatment-plans',
       link: (
         <Link to="/$tenantId/{-$organizationId}/treatment-plans" params={scoped} className={rowClassName}>
-          <ActionRowContent icon={ListChecks} title={t`Treatment plans`} description={t`Compare a measure's cost with the loss it avoids`} />
+          <ActionRowContent icon="list-checks" title={t`Treatment plans`} description={t`Compare a measure's cost with the loss it avoids`} />
         </Link>
       ),
     },
@@ -61,7 +60,7 @@ const FinishedPage: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wizard 
       key: 'budget-reviews',
       link: (
         <Link to="/$tenantId/{-$organizationId}/budget-reviews" params={scoped} className={rowClassName}>
-          <ActionRowContent icon={Scale} title={t`Budget reviews`} description={t`Arbitrate your security budget`} />
+          <ActionRowContent icon="scale" title={t`Budget reviews`} description={t`Arbitrate your security budget`} />
         </Link>
       ),
     },
@@ -69,7 +68,7 @@ const FinishedPage: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wizard 
       key: 'compliance',
       link: (
         <Link to="/$tenantId/{-$organizationId}/compliance" params={scoped} className={rowClassName}>
-          <ActionRowContent icon={ClipboardCheck} title={t`Compliance`} description={t`Assess yourself against NIST CSF 2.0`} />
+          <ActionRowContent icon="clipboard-check" title={t`Compliance`} description={t`Assess yourself against NIST CSF 2.0`} />
         </Link>
       ),
     },

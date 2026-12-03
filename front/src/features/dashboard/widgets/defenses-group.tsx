@@ -1,4 +1,4 @@
-import { Chip, Paper, ProgressBar, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
+import { Chip, Icon, Paper, ProgressBar, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import type { StrengthRung } from '@app/module/client';
 import { STRENGTH_RUNGS, TECHNIQUE_POSTURE_CHANGE_DAYS } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -7,7 +7,6 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { TestTally } from '../defenses-utils';
@@ -144,12 +143,11 @@ const ScoreChangeChip: FunctionComponent<{ change: number | null }> = ({ change 
     ? i18n._({ id: '+{points} pts', message: '+{points} pts', values: { points } })
     : i18n._({ id: '{points} pts', message: '{points} pts', values: { points } });
   const days = TECHNIQUE_POSTURE_CHANGE_DAYS;
-  const Arrow = change > 0 ? ArrowUp : ArrowDown;
   return (
     <Chip
       label={label}
       severity={CHANGE_SEVERITY[change > 0 ? 'up' : (change < 0 ? 'down' : 'flat')]}
-      startIcon={change === 0 ? undefined : <Arrow className="h-4 w-4" />}
+      startIcon={change === 0 ? undefined : <Icon name={change > 0 ? 'arrow-up' : 'arrow-down'} size={16} />}
       title={i18n._({ id: 'Change over {days} days', message: 'Change over {days} days', values: { days } })}
       className="tabular-nums"
     />

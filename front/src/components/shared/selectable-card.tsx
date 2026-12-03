@@ -1,4 +1,4 @@
-import { Icon } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import type { FunctionComponent, ReactNode } from 'react';
 import { cn } from '../../utils';
 
@@ -14,15 +14,17 @@ interface SelectableCardProps {
 }
 
 export const SelectableCard: FunctionComponent<SelectableCardProps> = ({ selected, onToggle, children, placeholder, disabled, className }) => (
-  <button
+  <Text
+    as="button"
+    variant={selected && !disabled ? 'content-compact-medium' : 'content-compact'}
     type="button"
     aria-pressed={selected}
     disabled={disabled}
     onClick={onToggle}
     className={cn(
-      'flex min-h-12 items-center justify-between gap-2 rounded-[var(--fds-radius-sm)] px-3 text-left txt-body2 transition-colors focus-visible:outline-none focus-visible:ring-2 ring-focus',
+      'flex min-h-12 items-center justify-between gap-2 rounded-[var(--fds-radius-sm)] px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 ring-focus',
       disabled ? 'cursor-not-allowed border border-dashed border-elevation-default text-default-secondary' : 'hover:bg-elevation-hover',
-      !disabled && selected && 'border-2 border-[color:var(--fds-text-default-primary)] bg-elevation-highlight font-medium text-default-primary',
+      !disabled && selected && 'border-2 border-[color:var(--fds-text-default-primary)] bg-elevation-highlight text-default-primary',
       !disabled && !selected && placeholder && 'border border-dashed border-elevation-default text-default-secondary',
       !disabled && !selected && !placeholder && 'border border-elevation-subtle',
       className,
@@ -30,5 +32,5 @@ export const SelectableCard: FunctionComponent<SelectableCardProps> = ({ selecte
   >
     <span className="min-w-0">{children}</span>
     {selected && !disabled && <Icon name="check" size={16} aria-hidden />}
-  </button>
+  </Text>
 );

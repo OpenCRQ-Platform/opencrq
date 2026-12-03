@@ -1,8 +1,7 @@
-import { Button, Paper } from '@filigran/design-system';
+import { Button, Icon, Paper, Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Pencil } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -138,7 +137,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
           search={{ scopeDrawerTab: tabForAction('answer-questionnaire') }}
           className={MISSING_DATA_ACTION_CLASS}
         >
-          {t`Go to questionnaire`}
+          <Text as="span" variant="content-compact">{t`Go to questionnaire`}</Text>
         </Link>
       ),
     });
@@ -197,7 +196,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="txt-sub-content text-muted-foreground"><Trans>Loss Magnitude Summary</Trans></h2>
+        <Text as="h2" variant="content-compact" className="text-muted-foreground"><Trans>Loss Magnitude Summary</Trans></Text>
         <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4">
           <SummaryFigure label={t`Min`} value={totals.min} />
           <SummaryFigure label={t`Most Likely`} value={totals.likely} />
@@ -208,10 +207,10 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
 
       <div className="flex flex-col gap-2">
         <div className="flex items-end justify-between">
-          <span className="txt-sub-content text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-muted-foreground">
             <Trans>Loss drivers · {estimatedCount} of {shownCount} estimated</Trans>
-          </span>
-          <Button startIcon={<Pencil className="size-4" />} onClick={() => openDrawer(null)}>
+          </Text>
+          <Button startIcon={<Icon name="pencil" size={16} />} onClick={() => openDrawer(null)}>
             <Trans>Edit estimates</Trans>
           </Button>
         </div>
@@ -222,7 +221,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <WarningDot />
-            <span className="txt-subtitle2 text-orange"><Trans>Not recommended for this scenario</Trans></span>
+            <Text as="span" variant="title-sm" className="text-orange"><Trans>Not recommended for this scenario</Trans></Text>
             <InfoTooltip label={t`Not recommended for this scenario`}>
               <p><Trans>The loss model does not recommend these drivers for this attack outcome and this scenario's business resources. Their amounts are kept and counted.</Trans></p>
             </InfoTooltip>
@@ -252,7 +251,7 @@ const SummaryFigure: FunctionComponent<SummaryFigureProps> = ({ label, value, em
     elevation={1}
     className={`flex flex-col gap-2 p-5 ${emphasized ? 'border border-[color:var(--fds-color-filigran-brand-primary-transparency-55)]' : ''}`}
   >
-    <span className={`txt-sub-content ${emphasized ? 'text-primary' : 'text-muted-foreground'}`}>{label}</span>
+    <Text as="span" variant="content-compact" className={`${emphasized ? 'text-primary' : 'text-muted-foreground'}`}>{label}</Text>
     <span className={`font-title-lg text-[length:var(--fds-text-7)] font-medium leading-none tabular-nums ${emphasized ? 'text-primary' : ''}`}>
       {formatDollar(value)}
     </span>
@@ -286,7 +285,7 @@ const EstimatesTable: FunctionComponent<EstimatesTableProps> = ({ groups, onOpen
           const subtotalCell = (value: number) => (isPriced ? formatDollar(value) : <EmptyValue />);
           return [
             <TableRow key={group.lossCategoryId} className="bg-muted/40 hover:bg-muted/40">
-              <TableCell colSpan={2}><span className="txt-category">{group.lossCategoryName}</span></TableCell>
+              <TableCell colSpan={2}><Text as="span" variant="title-xs">{group.lossCategoryName}</Text></TableCell>
               <TableCell className="text-right tabular-nums text-muted-foreground">{subtotalCell(subtotal.min)}</TableCell>
               <TableCell className="text-right tabular-nums text-muted-foreground">{subtotalCell(subtotal.likely)}</TableCell>
               <TableCell className="text-right tabular-nums text-muted-foreground">{subtotalCell(subtotal.max)}</TableCell>

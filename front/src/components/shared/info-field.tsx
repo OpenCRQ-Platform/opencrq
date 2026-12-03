@@ -1,4 +1,5 @@
 import type { FunctionComponent, ReactNode } from 'react';
+import { Text } from '@filigran/design-system';
 import { EmptyValue } from '../ui/empty-value';
 import { ExpandableText } from '../ui/expandable-text';
 import { EMPTY_VALUE } from '../../utils/empty-value';
@@ -15,7 +16,7 @@ interface CardFieldProps extends BaseFieldProps {
 
 export const CardField: FunctionComponent<CardFieldProps> = ({ title, children, className }) => (
   <div className={className}>
-    <p className="text-muted-foreground txt-sub-content">{title}</p>
+    <Text variant="content-compact" className="text-muted-foreground">{title}</Text>
     <div className="mt-1">
       {children}
     </div>

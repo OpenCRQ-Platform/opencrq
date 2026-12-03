@@ -1,6 +1,5 @@
 import { includesFolded } from '@app/utils/text-fold';
-import { SearchField, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
-import { Check, Info, X } from 'lucide-react';
+import { Icon, SearchField, Separator, Tooltip, TooltipContent, TooltipTrigger } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { MessageDescriptor } from '@lingui/core';
@@ -164,8 +163,8 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
                   <div key={cap.id}>
                     <div className="flex items-start gap-3 px-4 py-3">
                       {cap.granted
-                        ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                        : <X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+                        ? <Icon name="check" size={16} className="mt-0.5 shrink-0 text-green-600" />
+                        : <Icon name="x" size={16} className="mt-0.5 shrink-0 text-muted-foreground" />}
                       <div className="flex flex-1 flex-col gap-1">
                         <div className="flex items-center gap-2">
                           <span className={cap.granted ? 'text-sm font-semibold' : 'text-sm text-muted-foreground'}>
@@ -174,8 +173,8 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
                           {cap.description && (
                             <TooltipHintProvider>
                               <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Info className="h-4 w-4 text-muted-foreground" />
+                                <TooltipTrigger>
+                                  <Icon name="info" size={16} className="text-muted-foreground" />
                                 </TooltipTrigger>
                                 <TooltipContent side="top">{cap.description}</TooltipContent>
                               </Tooltip>

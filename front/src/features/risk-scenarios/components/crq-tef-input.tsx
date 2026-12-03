@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Pencil, Sparkles } from 'lucide-react';
 import type { Control } from 'react-hook-form';
 import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,6 +10,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
+import { Icon, Text } from '@filigran/design-system';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { useTRPC } from '../../../lib';
@@ -84,10 +84,10 @@ interface ReadOnlyTefFieldProps {
 // so the field's footprint is identical whether it holds an input or read-only text.
 const ReadOnlyTefField: FunctionComponent<ReadOnlyTefFieldProps> = ({ label, value }) => (
   <div className="flex flex-col gap-s">
-    <span className="txt-sub-content font-medium">{label}</span>
-    <div className="txt-default flex h-9 w-full items-center rounded bg-input-bg-default px-3 py-2">
+    <Text as="span" variant="content-compact-medium">{label}</Text>
+    <Text as="div" variant="content-base" className="flex h-9 w-full items-center rounded bg-input-bg-default px-3 py-2">
       {value ?? EMPTY_VALUE}
-    </div>
+    </Text>
   </div>
 );
 
@@ -149,8 +149,8 @@ export const CrqTefInput: FunctionComponent<CrqTefInputProps> = ({ riskScenarioI
   };
 
   const modeItems: Array<IconButtonGroupItem<TefMode>> = [
-    { value: 'manual', icon: <Pencil className="size-4" />, tooltip: t`Manual` },
-    { value: 'auto', icon: <Sparkles className="size-4" />, tooltip: t`Auto` },
+    { value: 'manual', icon: <Icon name="pencil" size={16} />, tooltip: t`Manual` },
+    { value: 'auto', icon: <Icon name="sparkles" size={16} />, tooltip: t`Auto` },
   ];
 
   return (

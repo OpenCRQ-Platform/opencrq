@@ -1,4 +1,5 @@
 import type { FunctionComponent } from 'react';
+import { Text } from '@filigran/design-system';
 
 interface DescribedOptionProps {
   label: string,
@@ -9,6 +10,6 @@ interface DescribedOptionProps {
 export const DescribedOption: FunctionComponent<DescribedOptionProps> = ({ label, description }) => (
   <span className="flex min-w-0 flex-col py-1">
     <span>{label}</span>
-    {description !== '' && <span className="txt-sub-content whitespace-normal break-words text-muted-foreground">{description}</span>}
+    {description !== '' && <Text as="span" variant="content-compact" className="whitespace-normal break-words text-muted-foreground">{description}</Text>}
   </span>
 );

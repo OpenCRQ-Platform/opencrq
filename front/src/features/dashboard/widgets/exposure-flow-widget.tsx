@@ -1,4 +1,4 @@
-import { Chip, Skeleton, SkeletonGroup } from '@filigran/design-system';
+import { Chip, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Link, linkOptions, useNavigate, useRouter } from '@tanstack/react-router';
@@ -144,7 +144,7 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
         })}
         className={MISSING_DATA_ACTION_CLASS}
       >
-        {linkText}
+        <Text as="span" variant="content-compact">{linkText}</Text>
       </Link>
     ),
   });
@@ -160,7 +160,7 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
         search={{ scopeDrawerTab: tabForAction('manage-assets') }}
         className={MISSING_DATA_ACTION_CLASS}
       >
-        {t`Manage assets`}
+        <Text as="span" variant="content-compact">{t`Manage assets`}</Text>
       </Link>
     ),
   });
@@ -253,15 +253,15 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
         // One query stands behind the whole diagram, so its failure is total. An empty Sankey
         // beside a zero total reads as "nothing is exposed", which is the opposite of what is
         // known here: nothing is known at all.
-        <p className="txt-sub-content text-destructive py-16 text-center">
+        <Text variant="content-compact" className="text-destructive py-16 text-center">
           <Trans>Exposure data could not be loaded, so the flow cannot be drawn.</Trans>
-        </p>
+        </Text>
       ) : flow.total === 0 ? (
         <div className="py-6">
           {data.scenarioCount === 0 ? (
-            <p className="txt-sub-content text-muted-foreground text-center">
+            <Text variant="content-compact" className="text-muted-foreground text-center">
               <Trans>No risk scenario in scope yet.</Trans>
-            </p>
+            </Text>
           ) : (
             // No headline sentence: every row of the accordion already names the scenario,
             // states why it is out and links to the page that fixes it.
@@ -281,13 +281,13 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
 
           {attentionItems.length > 0 && (
             <div>
-              <p className="txt-sub-content text-muted-foreground pb-2">
+              <Text variant="content-compact" className="text-muted-foreground pb-2">
                 <Plural
                   value={attentionItems.length}
                   one="# scenario is excluded from the flow above."
                   other="# scenarios are excluded from the flow above."
                 />
-              </p>
+              </Text>
               <MissingDataAccordion title={<Trans>Scenarios needing attention</Trans>} items={attentionItems} />
             </div>
           )}
