@@ -4,6 +4,8 @@ import { actorClassLabel } from '../../../../threats/actor-class-label';
 
 const runFigureName = (key: string): string => {
   switch (key) {
+    case 'ale':
+      return t`Annualized loss expectancy (ALE)`;
     case 'tef':
       return t`Threat event frequency (TEF)`;
     case 'susceptibility':
@@ -41,5 +43,11 @@ export const runResultsView: CategoryView = {
       return t`Share of ${actorClass}`;
     }
     return runFigureName(item.key);
+  },
+  sentence: (event) => {
+    const figure = runFigureName(event.item.key);
+    return event.sentence.key === 'unattributed-change'
+      ? t`${figure} moved with no input, model or estate change recorded between these runs`
+      : figure;
   },
 };

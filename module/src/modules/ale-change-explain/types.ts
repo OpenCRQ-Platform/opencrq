@@ -7,7 +7,7 @@ import type { aleChangeExplainRepository } from './repository';
 export const CHANGE_TABS = ['ale', 'tef', 'susceptibility', 'magnitude'] as const;
 export type ChangeTab = typeof CHANGE_TABS[number];
 
-export const CHANGE_CATEGORY_KEYS = ['run-results', 'technique-coverage', 'model', 'controls', 'findings-critical', 'findings-high', 'findings-other', 'assets-critical', 'assets-high', 'assets-other', 'attack-frequency'] as const;
+export const CHANGE_CATEGORY_KEYS = ['run-results', 'technique-coverage', 'model', 'controls', 'findings-critical', 'findings-high', 'findings-other', 'assets-critical', 'assets-high', 'assets-other', 'attack-frequency', 'attacker-mixture'] as const;
 export type ChangeCategoryKey = typeof CHANGE_CATEGORY_KEYS[number];
 
 /** On the loss side: `up` raises it, `down` lowers it, `none` moves the model rather than the risk. */

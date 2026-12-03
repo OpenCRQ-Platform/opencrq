@@ -16,5 +16,12 @@ export const attackOutcomeMixtureRecomputeHandler: JobHandler = async (ctx) => {
   const services = createServices([...allServiceDefinitions], ctx.runDb)
     .withOrigin({ type: 'job', tenantId: ctx.tenantId, jobKind: ctx.kind, interactive: ctx.interactive });
   const { written, removed, unchanged } = await services.attackOutcomes.recomputeAttackOutcomeMixtures();
+  // The pairs the pass read, so the run never reads "0 processed" over a pass that moved mixtures.
+  const pairs = written + unchanged;
+  await ctx.updateProgress({
+    processedTotal: pairs,
+    expectedTotal: pairs,
+    message: `${pairs} mixtures: ${written} rewritten, ${removed} removed, ${unchanged} unchanged`,
+  });
   logTrace('Attack outcome mixtures recomputed', { tenantId: ctx.tenantId, written, removed, unchanged });
 };

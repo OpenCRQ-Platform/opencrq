@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { ActorClass } from '../../threat-analyses/actor-classes';
 import type { CategoryResolverInput, ComparedRun, ComparedRunRow, WindowRun } from '../types';
 import { TEF_EVERY_SIZE } from '../../tef-catalog/catalogue-constants';
 import { roundFigure, valuesDiffer } from '../change-values';
 import { criticalAssetsCategory } from './asset-posture';
 import { attackFrequencyCategory } from './attack-frequency';
+import { attackerMixtureCategory } from './attacker-mixture';
 import { controlsCategory } from './controls';
 import { criticalFindingsCategory } from './findings';
 import { modelCategory } from './model';
@@ -200,7 +202,7 @@ describe('run results category', () => {
     expect(await runResultsCategory.resolve(between(before, after))).toEqual([]);
   });
 
-  it('lists each actor class whose share moved, with its share before and after, as a balance of the two runs', async () => {
+  it('never lists a class share, an input the attacker-mixture category reads', async () => {
     const after = compared({
       id: 'after',
       groupScores: [
@@ -209,40 +211,7 @@ describe('run results category', () => {
       ],
     }, '2026-10-06T09:00:00Z');
 
-    const events = await runResultsCategory.resolve(between(before, after));
-
-    expect(events).toEqual([
-      expect.objectContaining({
-        category: 'run-results',
-        moment: { kind: 'balance' },
-        direction: 'up',
-        item: { kind: 'actor-class-share', key: 'ransomware_operator', label: null, link: { kind: 'scenario-tab', tab: 'threat' } },
-        values: { format: 'share', before: 0.41, after: 0.48 },
-      }),
-      expect.objectContaining({
-        direction: 'down',
-        item: expect.objectContaining({ key: 'state_sponsored' }),
-        values: { format: 'share', before: 0.22, after: 0.18 },
-      }),
-    ]);
-  });
-
-  it('matches classes across runs whatever the rows, a class absent from a run reading as null', async () => {
-    const after = compared({
-      id: 'after',
-      groupScores: [
-        { actorClass: 'ransomware_operator', share: 0.2 },
-        { actorClass: 'ransomware_operator', share: 0.21 },
-        { actorClass: 'state_sponsored', share: 0.22 },
-        { actorClass: 'hacktivist', share: 0.1 },
-      ],
-    }, '2026-10-06T09:00:00Z');
-
-    const events = await runResultsCategory.resolve(between(before, after));
-
-    expect(events.map((event) => [event.item.key, event.values?.before, event.values?.after])).toEqual([
-      ['hacktivist', null, 0.1],
-    ]);
+    expect(await runResultsCategory.resolve(between(before, after))).toEqual([]);
   });
 
   it('reads the TEF as the PERT mean of the triplet and the susceptibility as the priced fraction', async () => {
@@ -271,6 +240,105 @@ describe('run results category', () => {
 
     expect(event.item.key).toBe('covered-technique-count');
     expect(event.direction).toBe('down');
+  });
+});
+
+describe('attacker mixture category', () => {
+  const shareRows = (runId: string, rows: Array<[ActorClass, number]>) => rows.map(([actorClass, share]) => ({ runId, actorClass, share }));
+
+  it('lists nothing when the two runs read the same mixture', async () => {
+    const after = compared({ id: 'after' }, '2026-10-06T09:00:00Z');
+
+    expect(await attackerMixtureCategory.resolve(between(before, after))).toEqual([]);
+  });
+
+  it('lists each actor class whose share moved as an input of the later run, never as a balance', async () => {
+    const after = compared({
+      id: 'after',
+      groupScores: [
+        { actorClass: 'ransomware_operator', share: 0.48 },
+        { actorClass: 'state_sponsored', share: 0.18 },
+      ],
+    }, '2026-10-06T09:00:00Z');
+
+    const events = await attackerMixtureCategory.resolve(between(before, after));
+
+    expect(events).toEqual([
+      {
+        category: 'attacker-mixture',
+        moment: { kind: 'run', runId: 'after' },
+        direction: 'up',
+        item: { kind: 'actor-class-share', key: 'ransomware_operator', label: null, link: { kind: 'scenario-tab', tab: 'threat' } },
+        sentence: { key: 'value-changed', parts: {} },
+        values: { format: 'share', before: 0.41, after: 0.48 },
+      },
+      expect.objectContaining({
+        direction: 'down',
+        item: expect.objectContaining({ key: 'state_sponsored' }),
+        values: { format: 'share', before: 0.22, after: 0.18 },
+      }),
+    ]);
+  });
+
+  it('reads a move of a tenth of a point, the step a mixture recompute makes', async () => {
+    const earlier = compared({ id: 'before', groupScores: [{ actorClass: 'default', share: 0.867 }, { actorClass: 'state_sponsored', share: 0.111 }] }, '2026-10-01T09:00:00Z');
+    const after = compared({ id: 'after', groupScores: [{ actorClass: 'default', share: 0.870 }, { actorClass: 'state_sponsored', share: 0.109 }] }, '2026-10-06T09:00:00Z');
+
+    const events = await attackerMixtureCategory.resolve(between(earlier, after));
+
+    expect(events.map((event) => [event.item.key, event.values?.before, event.values?.after])).toEqual([
+      ['default', 0.867, 0.87],
+      ['state_sponsored', 0.111, 0.109],
+    ]);
+  });
+
+  it('sums the rows of one class and reads a class absent from a run as null', async () => {
+    const after = compared({
+      id: 'after',
+      groupScores: [
+        { actorClass: 'ransomware_operator', share: 0.2 },
+        { actorClass: 'ransomware_operator', share: 0.21 },
+        { actorClass: 'state_sponsored', share: 0.22 },
+        { actorClass: 'hacktivist', share: 0.1 },
+      ],
+    }, '2026-10-06T09:00:00Z');
+
+    const events = await attackerMixtureCategory.resolve(between(before, after));
+
+    expect(events.map((event) => [event.item.key, event.values?.before, event.values?.after])).toEqual([
+      ['hacktivist', null, 0.1],
+    ]);
+  });
+
+  it('hangs a share on the earliest run of the window that read the later mixture, skipping a run that stored none', async () => {
+    const after = compared({ id: 'after', groupScores: [{ actorClass: 'ransomware_operator', share: 0.48 }, { actorClass: 'state_sponsored', share: 0.22 }] }, '2026-10-06T09:00:00Z');
+    const inner = [
+      { id: 'first', createdAt: new Date('2026-10-02T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
+      { id: 'second', createdAt: new Date('2026-10-03T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
+      { id: 'unpriced', createdAt: new Date('2026-10-04T10:00:00Z'), readAt: null, uncontestedPairCount: 0, uncontestablePairCount: 0 },
+    ];
+    const findGroupSharesByRunIds = () => Promise.resolve([
+      ...shareRows('first', [['ransomware_operator', 0.41], ['state_sponsored', 0.22]]),
+      ...shareRows('second', [['ransomware_operator', 0.48], ['state_sponsored', 0.22]]),
+    ]);
+
+    const events = await attackerMixtureCategory.resolve(between(before, after, { findGroupSharesByRunIds }, inner));
+
+    expect(events).toEqual([expect.objectContaining({ moment: { kind: 'run', runId: 'second' }, item: expect.objectContaining({ key: 'ransomware_operator' }) })]);
+  });
+
+  it('lists a change of the admitted actors, which moves the model rather than the risk', async () => {
+    const earlier = compared({ id: 'before', admittedActorCount: 12 }, '2026-10-01T09:00:00Z');
+    const after = compared({ id: 'after', admittedActorCount: 14 }, '2026-10-06T09:00:00Z');
+
+    expect(await attackerMixtureCategory.resolve(between(earlier, after))).toEqual([{
+      category: 'attacker-mixture',
+      moment: { kind: 'run', runId: 'after' },
+      direction: 'none',
+      item: { kind: 'run-figure', key: 'admitted-actor-count', label: null, link: { kind: 'scenario-tab', tab: 'threat' } },
+      sentence: { key: 'value-changed', parts: {} },
+      values: { format: 'count', before: 12, after: 14 },
+    }]);
   });
 });
 
