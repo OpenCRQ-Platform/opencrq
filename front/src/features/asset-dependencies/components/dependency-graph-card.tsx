@@ -57,6 +57,7 @@ import { legendBadgesOf } from '../../../components/shared/graph-entity-render';
 import { graphEntityType } from '../../../components/shared/graph-entity-types';
 import { AGGREGATE_NODE, GROUP_NODE, INTERNET_EXPOSURE_LINK, isTechnicalNode } from '../../../components/shared/graph-technical-nodes';
 import { NEUTRAL_READING, useGraphReading } from '../../../components/shared/graph-reading';
+import { useGraphLayered } from '../../../components/shared/graph-layered';
 import { offeredColorScales, offeredRings, offeredSizeScales, readingLegendSections, readingToolbarAction } from '../../../components/shared/graph-reading-controls';
 import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
 import { getAssetCriticalityLabel } from '../../../utils';
@@ -259,6 +260,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     currentId: currentAssetId,
   });
   const { reading, set: setReading } = useGraphReading(keepsStateAs ?? instanceKey, readingDefaults ?? NEUTRAL_READING);
+  const layeredByGraph = useGraphLayered(instanceKey) && toolbar?.layered === undefined;
   const [declared, setDeclared] = useState<DeclaredDependency | null>(null);
   const [holdPlacesSignal, setHoldPlacesSignal] = useState(0);
   /** A dependency just declared, until the graph draws it or is found not to. */
@@ -624,7 +626,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const sizeScales = offeredSizeScales(entityTypes);
   const colorScales = offeredColorScales(linkTypes);
   const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading, {
-    disabledReason: layout === 'layered' ? t`Only the forces place the nodes by weight` : undefined,
+    disabledReason: layout === 'layered' || layeredByGraph ? t`Only the forces place the nodes by weight` : undefined,
   });
   const types = shownGraph === null ? [] : legendTypes(shownGraph, centres);
   const linkKinds = shownGraph === null ? [] : linkKindCounts(shownGraph);

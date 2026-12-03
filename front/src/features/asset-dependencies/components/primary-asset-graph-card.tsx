@@ -33,6 +33,7 @@ import { LINK_INK } from '../../../components/shared/column-graph-paint';
 import { cssGraphColor } from '../../../components/shared/graph-entity-paint';
 import { GraphEntityTypeSwatch, useEntityTypeInk } from '../../../components/shared/graph-entity-swatch';
 import { NEUTRAL_READING, useGraphReading } from '../../../components/shared/graph-reading';
+import { useGraphLayered } from '../../../components/shared/graph-layered';
 import { offeredColorScales, offeredRings, offeredSizeScales, readingLegendSections, readingToolbarAction } from '../../../components/shared/graph-reading-controls';
 import { BADGE_TONE_COLOR } from '../../../components/shared/graph-badges';
 import { useGraphActionContext } from '../../../components/shared/use-graph-action-context';
@@ -208,6 +209,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const failingIds = inSection ? [] : graphView.failing;
   const reach = graphView.reach;
   const layout = inSection ? 'columns' : graphView.layout;
+  const layeredByGraph = useGraphLayered(instanceKey) && inSection;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [scenariosLayer, setScenariosLayer] = useState(false);
   const scenariosShown = scenariosLayer || focusRequirementId !== undefined;
@@ -465,7 +467,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const colorScales = offeredColorScales(PRIMARY_LINK_TYPES);
   const sizeScales = offeredSizeScales(drawnTypes);
   const readingAction = readingToolbarAction(colorScales, sizeScales, reading, setReading, {
-    disabledReason: layout === 'layered' ? t`Only the forces place the nodes by weight` : undefined,
+    disabledReason: layout === 'layered' || layeredByGraph ? t`Only the forces place the nodes by weight` : undefined,
   });
   const ringSections = readingLegendSections(
     offeredRings(drawnTypes).filter((ring) => !ring.id.startsWith(`${PRIMARY_ASSET_TYPE}:`)),

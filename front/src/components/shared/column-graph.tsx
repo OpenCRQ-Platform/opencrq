@@ -84,6 +84,7 @@ import {
 import { laneRoute, layeredLayout, passRoute, slideAlong } from './graph-layered-layout';
 import { hitReach, nodeHitAt, pinUnlinkedBelow, placeCard, placeLoopTags, spreadPeersOnce } from './column-graph-utils';
 import { forgetInColumns, useKeptInColumns } from './graph-in-columns';
+import { setGraphLayered, useGraphLayered } from './graph-layered';
 import { depthStepLabel, graphHistoryActions, useGraphHistory } from './graph-history';
 import { useLatest } from './use-latest';
 import { legendRowsHidden, showLegendRowsAgain, undoableFilters, undoableLegend } from './column-graph-undoable';
@@ -1260,22 +1261,26 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     }
   }, [card, cardHeight]);
   const shape = shapeSignature ?? idsSignature(nodes, links);
-  const layout = givenLayout ?? 'columns';
+  const hasRings = nodes.some((node) => node.ringRadius !== undefined);
+  const pageHoldsLayers = givenToolbar?.layered !== undefined;
+  const holdsLayers = !pageHoldsLayers && givenLayout === 'free';
+  const storedLayered = useGraphLayered(instanceKey);
+  const layout = holdsLayers && storedLayered && !hasRings ? 'layered' : givenLayout ?? 'columns';
   const isFree = layout === 'free';
   const isLayered = layout === 'layered';
   const draggable = isFree || isLayered;
-  const hasRings = nodes.some((node) => node.ringRadius !== undefined);
   const keptInColumns = useKeptInColumns(instanceKey);
-  const offersLayers = givenToolbar?.layered !== undefined;
   useEffect(() => {
-    if (!keptInColumns || !offersLayers) {
+    if (!keptInColumns || (!pageHoldsLayers && !holdsLayers)) {
       return;
     }
     forgetInColumns(instanceKey);
-    if (!isLayered) {
+    if (holdsLayers) {
+      setGraphLayered(true, instanceKey);
+    } else if (!isLayered) {
       latestToolbar()?.layered?.onChange(true);
     }
-  }, [keptInColumns, offersLayers, isLayered, instanceKey, latestToolbar]);
+  }, [keptInColumns, pageHoldsLayers, holdsLayers, isLayered, instanceKey, latestToolbar]);
   /** The nodes the reader dropped, which keep their place until released. */
   const heldIdsRef = useRef(new Set<string>());
   /** Bumped to lay the layered drawing out again, which pins and unpins nodes by what the reader holds. */
@@ -1582,10 +1587,12 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * which a click and the framing of a node raise too.
    */
   const nodesDigest = nodeSetDigest(nodes.map((node) => node.id));
-  const viewByHandRef = useRef(viewKey !== undefined && readKeptView(viewKey, nodesDigest) !== undefined);
+  /** The layers place the nodes far from where the forces did, so a view kept for one misses the other's drawing. */
+  const keptViewKey = viewKey === undefined || !isLayered ? viewKey : `${viewKey}:layered`;
+  const viewByHandRef = useRef(keptViewKey !== undefined && readKeptView(keptViewKey, nodesDigest) !== undefined);
   /** Where a press that may become a pan started; `null` for a press on a node a free layout drags instead. */
   const pressRef = useRef<Point | null>(null);
-  const restoredViewRef = useRef(viewKey === undefined ? undefined : readKeptView(viewKey, nodesDigest));
+  const restoredViewRef = useRef(keptViewKey === undefined ? undefined : readKeptView(keptViewKey, nodesDigest));
   const framedRef = useRef<{ graphData: typeof graphData | null, fitSignal: number, size: typeof size | null }>({ graphData: null, fitSignal, size: null });
   /** Raised once a frame was applied to a measured canvas, which `holdsFrame` keeps through a resize. */
   const frameAppliedRef = useRef(false);
@@ -2472,10 +2479,10 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
    * force-graph reports the graph point at the centre of the canvas as `x` and `y`, in place of the translation.
    */
   const keepView = (view: { k: number, x: number, y: number }): void => {
-    if (viewKey === undefined) {
+    if (keptViewKey === undefined) {
       return;
     }
-    writeKeptView(viewKey, viewByHandRef.current
+    writeKeptView(keptViewKey, viewByHandRef.current
       ? { zoom: view.k, centre: { x: view.x, y: view.y }, nodes: nodeSetDigest(graphData.nodes.map((node) => node.id)) }
       : undefined);
   };
@@ -4467,10 +4474,13 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     },
   ];
   const wheelNote = isFullScreen ? t`The wheel zooms the graph` : t`Ctrl or Cmd and the wheel zoom the graph`;
-  const layeredToggle = toolbar?.layered;
   const arrangedAs: GraphArrangement = isLayered ? 'layers' : 'forces';
   const applyArrangement = (target: GraphArrangement): void => {
-    latestToolbar()?.layered?.onChange(target === 'layers');
+    if (pageHoldsLayers) {
+      latestToolbar()?.layered?.onChange(target === 'layers');
+    } else {
+      setGraphLayered(target === 'layers', instanceKey);
+    }
   };
   const arrangeAs = (target: GraphArrangement): void => {
     const before = arrangedAs;
@@ -4540,7 +4550,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         onSelect: () => storeLegendVisible(!legendVisible),
       }]
       : []),
-    ...(layeredToggle !== undefined
+    ...(pageHoldsLayers || holdsLayers
       ? [
         {
           id: 'forces',
@@ -4549,6 +4559,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           label: t`Arrange by forces`,
           icon: <Orbit className="size-4" aria-hidden />,
           pressed: arrangedAs === 'forces',
+          disabledReason: focused !== null && isLayered ? t`Leave the centred view first` : undefined,
           onSelect: () => arrangeAs('forces'),
         },
         {
@@ -4559,6 +4570,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
           note: t`The same drawing each time`,
           icon: <Workflow className="size-4" aria-hidden />,
           pressed: arrangedAs === 'layers',
+          disabledReason: isLayered ? undefined : (hasRings ? t`The rings around the centre place the nodes` : (focused === null ? undefined : t`Leave the centred view first`)),
           onSelect: () => arrangeAs('layers'),
         },
       ]

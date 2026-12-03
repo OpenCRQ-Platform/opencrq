@@ -1394,7 +1394,8 @@ describe('ColumnGraph weight in the forces', () => {
 describe('ColumnGraph toolbar', () => {
   interface ToolbarProps {
     layered?: { on: boolean, onChange: (on: boolean) => void },
-    layout?: 'free' | 'layered',
+    layout?: 'columns' | 'free' | 'layered',
+    ringed?: boolean,
     isFullScreen?: boolean,
     onToggleFullScreen?: () => void,
     imageCaption?: () => never,
@@ -1403,7 +1404,7 @@ describe('ColumnGraph toolbar', () => {
 
   const renderToolbar = (props: ToolbarProps = {}) => render(
     <ColumnGraph
-      nodes={NODES}
+      nodes={props.ringed === true ? NODES.map((node) => ({ ...node, ringRadius: 120 })) : NODES}
       links={LINKS}
       signature="s"
       columnGap={120}
@@ -1471,8 +1472,30 @@ describe('ColumnGraph toolbar', () => {
     expect(onChange).toHaveBeenLastCalledWith(true);
   });
 
-  it('offers no arrangement on a graph the forces alone draw', () => {
-    renderToolbar();
+  it('offers the layers on a graph drawn by forces whose page keeps no choice, and holds the choice itself', () => {
+    renderToolbar({ instanceKey: 'held-layers' });
+    const arrange = within(screen.getByRole('group', { name: 'Arrange' }));
+
+    fireEvent.click(arrange.getByRole('button', { name: 'Arrange in layers' }));
+    expect(arrange.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('graph-layered:held-layers')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: arrange in layers' }));
+    expect(arrange.getByRole('button', { name: 'Arrange by forces' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('graph-layered:held-layers')).toBe('false');
+  });
+
+  it('keeps the forces while rings place the nodes, saying why', () => {
+    localStorage.setItem('graph-layered:ringed', 'true');
+    renderToolbar({ ringed: true, instanceKey: 'ringed' });
+    const arrange = within(screen.getByRole('group', { name: 'Arrange' }));
+
+    expect(arrange.getByRole('button', { name: 'Arrange by forces' }).getAttribute('aria-pressed')).toBe('true');
+    expect(arrange.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('offers no arrangement on a graph drawn in fixed columns', () => {
+    renderToolbar({ layout: 'columns' });
 
     expect(within(screen.getByRole('group', { name: 'Arrange' })).queryByRole('button', { name: 'Arrange by forces' })).toBeNull();
   });
@@ -1484,6 +1507,14 @@ describe('ColumnGraph toolbar', () => {
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
     expect(localStorage.getItem('graph-left-to-right:kept-in-columns')).toBe('false');
+  });
+
+  it('moves a reader who kept the graph in columns to the layers the graph holds, once', () => {
+    localStorage.setItem('graph-left-to-right:kept-held', 'true');
+    renderToolbar({ instanceKey: 'kept-held' });
+
+    expect(within(screen.getByRole('group', { name: 'Arrange' })).getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('graph-left-to-right:kept-held')).toBe('false');
   });
 
   it('selects what a counter counts when it is pressed', () => {
@@ -1826,6 +1857,16 @@ describe('ColumnGraph focus', () => {
     expect(drawn('middle')).toMatchObject({ fx: drawn('middle').x, fy: drawn('middle').y });
     expect(centreChip()).toBe('left');
     expect(screen.getByRole('button', { name: 'Focus on the selection' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('offers the layers only once the centred view is left, which a change of arrangement would drop', () => {
+    render(focusGraph());
+    pick('left');
+
+    press('c');
+    expect(screen.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the centred view' }));
+    expect(screen.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('centres on the node picked last when several are selected, one centre at a time', () => {

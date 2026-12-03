@@ -5,6 +5,7 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { Curve } from '../../../components/shared/column-graph-geometry';
+import type { LinkRoute } from '../../../components/shared/graph-layered-layout';
 import type { ColumnGraphArrangement, ColumnGraphFocusHopsProps, ColumnGraphLinkLabel, ColumnGraphNodeAction, PlacedNode } from '../../../components/shared/column-graph';
 import type { GraphActionContext } from '../../../components/shared/graph-node-actions';
 import type { GraphEntityNode } from '../../../components/shared/graph-entity-types';
@@ -16,7 +17,8 @@ import type { PrimaryAssetEntity } from '../../asset-dependencies/asset-entity-t
 import { ColumnGraph, columnGraphNodeItem } from '../../../components/shared/column-graph';
 import { isLitBeside, neighbourIndex } from '../../../components/shared/column-graph-utils';
 import { createEntityPainter, entityCard, registeredNodeActions, withBadgesLegend } from '../../../components/shared/graph-entity-render';
-import { startTangent, trimCurve } from '../../../components/shared/column-graph-geometry';
+import { startTangent } from '../../../components/shared/column-graph-geometry';
+import { traceRoute } from '../../../components/shared/graph-layered-layout';
 import {
   CAPTION_HEIGHT,
   captionUnit,
@@ -297,7 +299,7 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
     ctx: CanvasRenderingContext2D,
     globalScale: number,
     hoveredNodeId: string | null,
-    _route?: unknown,
+    route?: LinkRoute,
     _direction?: unknown,
     pointed = false,
   ): void => {
@@ -308,18 +310,17 @@ export const RequirementsGraph: FunctionComponent<RequirementsGraphProps> = ({
       globalScale,
       { emphasised: focused || touchesHovered, pointed },
     );
-    const line = trimCurve(curve, ink.arrow?.length ?? 0, 0);
+    const segments = route?.segments ?? [curve];
+    const first = segments[0];
     ctx.save();
     ctx.globalAlpha *= ink.alpha;
     ctx.strokeStyle = palette.link;
     ctx.fillStyle = palette.link;
     ctx.lineWidth = ink.width;
-    ctx.beginPath();
-    ctx.moveTo(line.start.x, line.start.y);
-    ctx.bezierCurveTo(line.c1.x, line.c1.y, line.c2.x, line.c2.y, line.end.x, line.end.y);
+    traceRoute(ctx, segments, ink.arrow?.length ?? 0, 0);
     ctx.stroke();
     if (ink.arrow !== null) {
-      paintArrowHead(ctx, curve.start, startTangent(curve), ink.arrow);
+      paintArrowHead(ctx, first.start, startTangent(first), ink.arrow);
     }
     ctx.restore();
   };
