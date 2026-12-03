@@ -22,13 +22,15 @@ export const claimChunkReload = (storage: () => Pick<Storage, 'getItem' | 'setIt
 };
 
 /**
- * A redeploy renames every chunk, so a tab opened before it fails to load a route it had not loaded
- * yet: reload it once onto the new version. A second failure reaches the error boundary.
+ * A redeploy renames every chunk, so a tab opened before it fails to load a module or a stylesheet it
+ * had not loaded yet: reload it once onto the new version. The error still reaches its importer,
+ * since cancelling it would resolve the import to `undefined`: for a route module, TanStack's
+ * `lazyRouteComponent` then reloads too, in the same page, behind a guard of its own, so a module
+ * still missing after that one reload reaches the error boundary.
  */
 export const reloadOnMissingChunk = (): void => {
-  window.addEventListener('vite:preloadError', (event) => {
+  window.addEventListener('vite:preloadError', () => {
     if (claimChunkReload(() => window.sessionStorage, Date.now())) {
-      event.preventDefault();
       window.location.reload();
     }
   });

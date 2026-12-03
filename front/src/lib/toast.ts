@@ -10,6 +10,8 @@ export interface ToastOptions {
   action?: ReactNode,
   /** What the action does, for a screen-reader user: required with `action`. */
   actionAltText?: string,
+  /** Called when the reader closes the toast, never when code dismisses it or another toast replaces it. */
+  onClose?: () => void,
 }
 
 export interface ToastEntry extends ToastOptions {

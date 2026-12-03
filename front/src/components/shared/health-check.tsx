@@ -22,12 +22,6 @@ export const HealthCheck = () => {
 
   useEffect(() => {
     toastIds.current = toasts.filter((t) => t.open).map((t) => t.id);
-    // A toast another one pushed off leaves the list; one the reader closed stays in it, closed.
-    const notice = newVersionNotice.current;
-    if (notice && toasts.some((t) => t.id === notice.toast.id && !t.open)) {
-      closedVersion.current = notice.version;
-      newVersionNotice.current = null;
-    }
   }, [toasts]);
 
   useEffect(() => {
@@ -47,9 +41,14 @@ export const HealthCheck = () => {
         newVersionNotice.current = {
           version: serverVersion,
           toast: toast({
+            variant: 'info',
             description: i18n._(msg`A new version is available. This tab still runs the previous version. Reload it to use the new one.`),
             duration: Infinity,
             ...reloadToastAction(),
+            onClose: () => {
+              closedVersion.current = serverVersion;
+              newVersionNotice.current = null;
+            },
           }),
         };
       }

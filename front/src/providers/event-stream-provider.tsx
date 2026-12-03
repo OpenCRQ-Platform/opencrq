@@ -55,7 +55,8 @@ export const EventStreamProvider: FunctionComponent<{ children: ReactNode }> = (
   // tRPC's subscription recovers neither from a terminal `error` nor from an end, so re-subscribe
   // after a capped backoff, whatever the error: an `UNAUTHORIZED` answer already sends the page to
   // the sign-in, and a session that ended otherwise turns the subscription off once `isLoggedIn`
-  // says so.
+  // says so. A `FORBIDDEN`, a tenant the reader was removed from, retries until the page leaves that
+  // tenant, which the banner's Reload does, the tenant route sending the reader where they land.
   useEffect(() => {
     if (status === 'pending') {
       reconnectAttempt.current = 0;
