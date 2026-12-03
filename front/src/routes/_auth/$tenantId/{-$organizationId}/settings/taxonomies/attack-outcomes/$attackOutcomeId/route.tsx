@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-router';
 import { EntityUnavailable } from '../../../../../../../../components/layout';
-import { trpcClient } from '../../../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../../../lib';
 import { DetailPageLayout, RouteTabs } from '../../../../../../../../components/shared';
 
 const AttackOutcomeNotFound = () => (
@@ -15,7 +15,7 @@ const AttackOutcomeNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId')({
   loader: async ({ params }) => {
-    const attackOutcome = await trpcClient.attackOutcomes.getAttackOutcome.query({ id: params.attackOutcomeId });
+    const attackOutcome = await readByAddress(trpcClient.attackOutcomes.getAttackOutcome.query({ id: params.attackOutcomeId }));
     if (!attackOutcome) {
       throw notFound();
     }

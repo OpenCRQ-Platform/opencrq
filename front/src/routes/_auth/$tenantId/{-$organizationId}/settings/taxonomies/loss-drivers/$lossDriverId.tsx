@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { LossDriverDetail } from '../../../../../../../features';
-import { trpcClient } from '../../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../../lib';
 import { EntityUnavailable } from '../../../../../../../components/layout';
 
 const RouteComponent = () => {
@@ -20,7 +20,7 @@ const LossDriverNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/taxonomies/loss-drivers/$lossDriverId')({
   loader: async ({ params }) => {
-    const lossDriver = await trpcClient.lossDrivers.getLossDriver.query({ id: params.lossDriverId });
+    const lossDriver = await readByAddress(trpcClient.lossDrivers.getLossDriver.query({ id: params.lossDriverId }));
     if (!lossDriver) {
       throw notFound();
     }

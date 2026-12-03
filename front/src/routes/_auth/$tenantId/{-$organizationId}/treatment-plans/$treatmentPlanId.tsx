@@ -3,7 +3,7 @@ import { createFileRoute, linkOptions, notFound, redirect } from '@tanstack/reac
 import { useQuery } from '@tanstack/react-query';
 import { EntityUnavailable } from '../../../../../components/layout';
 import { TreatmentPlanPage } from '../../../../../features';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 
 const TreatmentPlanNotFound = () => (
   <EntityUnavailable
@@ -16,7 +16,7 @@ const TreatmentPlanNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/treatment-plans/$treatmentPlanId')({
   loader: async ({ params }) => {
-    const treatmentPlan = await trpcClient.treatmentPlans.getTreatmentPlan.query({ id: params.treatmentPlanId });
+    const treatmentPlan = await readByAddress(trpcClient.treatmentPlans.getTreatmentPlan.query({ id: params.treatmentPlanId }));
     if (!treatmentPlan) {
       throw notFound();
     }

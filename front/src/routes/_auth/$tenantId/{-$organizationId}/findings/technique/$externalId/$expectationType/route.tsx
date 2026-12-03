@@ -6,7 +6,7 @@ import { RouteTabs } from '../../../../../../../../components/shared';
 import { parseVulnerabilityToken, vulnerabilityFilterLabel } from '../../../../../../../../features/findings-home/vulnerability-filter-utils';
 import { canonicalExternalIdHref } from '../../../../../../../../features/mitre-attack/external-id-path-utils';
 import { UniqueTechniqueFindingHeaderPanel } from '../../../../../../../../features/unique-technique-finding';
-import { trpcClient, useTRPC } from '../../../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../../../lib';
 
 const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType';
 
@@ -65,11 +65,11 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
     if (filter?.kind !== 'technique') {
       throw notFound();
     }
-    const finding = await trpcClient.findingScore.getUniqueTechniqueFinding.query({
+    const finding = await readByAddress(trpcClient.findingScore.getUniqueTechniqueFinding.query({
       externalId: filter.externalId,
       expectationType: filter.expectationType,
       organizationId: params.organizationId ?? null,
-    });
+    }));
     if (!finding) {
       throw notFound();
     }

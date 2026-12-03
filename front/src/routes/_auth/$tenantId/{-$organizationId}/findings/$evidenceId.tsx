@@ -3,7 +3,7 @@ import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CveFindingDossier, TechniqueExpectationFindingPage } from '../../../../../features/finding-detail';
 import { getFindingTitle } from '../../../../../features/supporting-assets/finding-title';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { EntityUnavailable } from '../../../../../components/layout';
 
 const FindingDetailLayout = () => {
@@ -32,7 +32,7 @@ const FindingNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$evidenceId')({
   loader: async ({ params }) => {
-    const finding = await trpcClient.supportingAssets.getEvidenceDetail.query({ evidenceId: params.evidenceId });
+    const finding = await readByAddress(trpcClient.supportingAssets.getEvidenceDetail.query({ evidenceId: params.evidenceId }));
     if (!finding) {
       throw notFound();
     }

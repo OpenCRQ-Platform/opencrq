@@ -7,11 +7,11 @@ import { useQuery } from '@tanstack/react-query';
 import { PrimaryAssetUpdateSheet } from '../../../../../features';
 import { riskScopeHref } from '../../../../../features/organizations/scope-path-utils';
 import { DetailPageLayout, RouteTabs } from '../../../../../components/shared';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId')({
   loader: async ({ params, location }) => {
-    const primaryAsset = await trpcClient.primaryAssets.getPrimaryAsset.query({ id: params.primaryAssetId });
+    const primaryAsset = await readByAddress(trpcClient.primaryAssets.getPrimaryAsset.query({ id: params.primaryAssetId }));
     if (!primaryAsset) {
       throw redirect({
         to: '/$tenantId/{-$organizationId}/primary-assets',

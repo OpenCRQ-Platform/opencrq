@@ -14,7 +14,7 @@ import { EditUser } from './platform-user-update';
 
 export interface PlatformUserDetailsProps {
   userId: string,
-  initialUser?: {
+  initialUser: {
     id: string,
     email: string,
     name: string | null,
@@ -29,16 +29,14 @@ export interface PlatformUserDetailsProps {
 export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = ({ userId, initialUser }) => {
   const trpc = useTRPC();
 
-  const { data: user, isLoading } = useQuery(trpc.users.getPlatformUser.queryOptions({ id: userId }, {
+  const { data: user } = useQuery(trpc.users.getPlatformUser.queryOptions({ id: userId }, {
     initialData: initialUser,
   }));
 
   const { data: userGroups } = useQuery(trpc.platformGroups.getUserPlatformGroups.queryOptions({ userId }));
   const { data: userRoles } = useQuery(trpc.platformRoles.getUserPlatformRoles.queryOptions({ userId }));
 
-  if (isLoading) {
-    return <Loader />;
-  } else if (!user) {
+  if (!user) {
     throw notFound();
   }
 

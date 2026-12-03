@@ -4,7 +4,7 @@ import { createFileRoute, linkOptions, notFound, Outlet } from '@tanstack/react-
 import { t } from '@lingui/core/macro';
 import { EntityUnavailable } from '../../../../../../components/layout';
 import { ControlIdPill, DetailPageLayout, RouteTabs } from '../../../../../../components/shared';
-import { trpcClient } from '../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../lib';
 import { CapabilityAssessmentEditDrawer } from '../../../../../../features/controls/capability/components/capability-assessment-edit-drawer';
 import { useCapabilityValidation } from '../../../../../../features/controls/capability/hooks/use-capability-validation';
 import { isSimulationReachable } from '../../../../../../features/controls/capability/utils/function-posture-utils';
@@ -20,7 +20,7 @@ const ControlNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/controls/$controlId')({
   loader: async ({ params }) => {
-    const capability = await trpcClient.controlCapabilities.getControlCapability.query({ id: params.controlId });
+    const capability = await readByAddress(trpcClient.controlCapabilities.getControlCapability.query({ id: params.controlId }));
     if (!capability) {
       throw notFound();
     }

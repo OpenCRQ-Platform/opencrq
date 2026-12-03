@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export interface MatchWithRouteId {
   routeId: string,
   params: Record<string, unknown>,
@@ -13,7 +15,18 @@ const PLATFORM_ROUTE_IDS = ['/_auth/platform'];
 export const isPlatformScope = (routeId: string | undefined): boolean =>
   routeId !== undefined && PLATFORM_ROUTE_IDS.some((id) => routeId === id || routeId.startsWith(`${id}/`));
 
+/**
+ * Whether a first path segment reads as a damaged tenant id rather than a mistyped page: a tenant id
+ * is hex digits and dashes and always holds a digit, its uuid version, which a word made of the
+ * letters a to f does not.
+ */
+export const looksLikeTenantId = (segment: string): boolean => /^[\da-f-]*\d[\da-f-]*$/i.test(segment);
+
+/**
+ * The tenant the address names. The segment holds whatever was typed, and one that is not a tenant
+ * id names none: sent as `x-tenant-id`, a control character would make `fetch` refuse every request.
+ */
 export const getTenantIdFromMatches = (matches: ReadonlyArray<MatchWithRouteId>): string | null => {
   const tenantId = matches.at(-1)?.params.tenantId;
-  return typeof tenantId === 'string' ? tenantId : null;
+  return typeof tenantId === 'string' && z.uuid().safeParse(tenantId).success ? tenantId : null;
 };

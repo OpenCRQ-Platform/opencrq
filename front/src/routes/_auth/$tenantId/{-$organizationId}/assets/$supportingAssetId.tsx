@@ -11,7 +11,7 @@ import { AssetActionsMenu, AssetHeaderPanel, assetManualAttributeLabel, AssetRes
 import { SupportingAssetUpdateSheet } from '../../../../../features';
 import { canResyncWithConnectors } from '../../../../../features/supporting-assets/connectors-utils';
 import { sourceExternalUrl } from '../../../../../features/supporting-assets/source-external-url';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { assetNameText } from '../../../../../utils/asset-name-utils';
 import { XTM_PRODUCTS, XtmPivotEmblems } from '../../../../../features/xtm/xtm-counterparts';
 import { assetCounterpartKeys } from '../../../../../features/xtm/asset-counterpart-keys';
@@ -32,7 +32,7 @@ const SupportingAssetNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId')({
   loader: async ({ params }) => {
-    const supportingAsset = await trpcClient.supportingAssets.getSupportingAsset.query({ id: params.supportingAssetId });
+    const supportingAsset = await readByAddress(trpcClient.supportingAssets.getSupportingAsset.query({ id: params.supportingAssetId }));
     if (!supportingAsset) {
       throw notFound();
     }

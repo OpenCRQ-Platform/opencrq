@@ -8,7 +8,7 @@ import { Loader } from '../../../../../../../components/ui';
 import { EntityUnavailable } from '../../../../../../../components/layout';
 import { EffectivePermissions, PlatformUserDetails, UserManageDrawer } from '../../../../../../../features';
 import { withSuperAdministratorTag } from '../../../../../../../features/users/utils';
-import { trpcClient, useTRPC } from '../../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../../lib';
 import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../components/shared';
 import { securityScopeHref } from '../../../../../../../components/shared/security-scope-utils';
 import { EmptyValue } from '../../../../../../../components/ui/empty-value';
@@ -121,10 +121,13 @@ const TenantUserDetails: FunctionComponent<TenantUserDetailsProps> = ({ initial,
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/security/users/$userId')({
   loader: async ({ params, context }) => {
     if (context.securityScope === 'platform') {
-      const user = await trpcClient.users.getPlatformUser.query({ id: params.userId });
-      return { scope: 'platform' as const, user: user ?? undefined, crumb: user ? (user.name ?? user.email) : t`User` };
+      const user = await readByAddress(trpcClient.users.getPlatformUser.query({ id: params.userId }));
+      if (!user) {
+        throw notFound();
+      }
+      return { scope: 'platform' as const, user, crumb: user.name ?? user.email };
     }
-    const user = await trpcClient.users.getUser.query({ id: params.userId });
+    const user = await readByAddress(trpcClient.users.getUser.query({ id: params.userId }));
     if (!user) {
       throw notFound();
     }

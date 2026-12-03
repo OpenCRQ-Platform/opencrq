@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ComplianceAssessmentPage } from '../../../../../../features/compliance-assessments';
-import { trpcClient, useTRPC } from '../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../lib';
 import { EntityUnavailable } from '../../../../../../components/layout';
 
 const ComplianceAssessmentNotFound = () => (
@@ -16,7 +16,7 @@ const ComplianceAssessmentNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/compliance/assessments/$assessmentId')({
   loader: async ({ params }) => {
-    const assessment = await trpcClient.complianceAssessments.getAssessment.query({ id: params.assessmentId });
+    const assessment = await readByAddress(trpcClient.complianceAssessments.getAssessment.query({ id: params.assessmentId }));
     if (!assessment) {
       throw notFound();
     }

@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { RunDetailPage } from '../../../../../../../features/jobs';
-import { trpcClient } from '../../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../../lib';
 import { EntityUnavailable } from '../../../../../../../components/layout';
 
 const RouteComponent = () => {
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
   component: RouteComponent,
   notFoundComponent: RunNotFound,
   loader: async ({ params }) => {
-    const run = await trpcClient.jobs.getRun.query({ id: params.runId });
+    const run = await readByAddress(trpcClient.jobs.getRun.query({ id: params.runId }));
     if (!run) {
       throw notFound();
     }
