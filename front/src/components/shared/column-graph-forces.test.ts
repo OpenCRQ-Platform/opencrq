@@ -190,7 +190,7 @@ describe('clusterForce', () => {
   it('draws the members of a group towards their centroid by the gap, the strength and the cooling factor', () => {
     const left = grouped('a-1', 0, 0);
     const right = grouped('a-2', 100, 40);
-    const force = clusterForce(groupOf, 0.5, () => false);
+    const force = clusterForce(groupOf, 0.5);
     force.initialize([left, right]);
 
     force(0.5);
@@ -201,24 +201,12 @@ describe('clusterForce', () => {
     expect(right.vy).toBe(-5);
   });
 
-  it('pulls on the vertical axis alone when the columns hold the horizontal one', () => {
-    const top = grouped('a-1', 0, 0);
-    const bottom = grouped('a-2', 100, 40);
-    const force = clusterForce(groupOf, 0.5, () => true);
-    force.initialize([top, bottom]);
-
-    force(1);
-
-    expect(top.vx).toBe(0);
-    expect(top.vy).toBe(10);
-  });
-
   it('leaves a node alone in its group, one with no group and one the reader dropped', () => {
     const alone = grouped('a-1', 0, 0);
     const homeless = { ...node('free', 50, 50), group: undefined };
     const held = { ...node('b-1', 10, 10, true), group: 'b' };
     const mate = grouped('b-2', 200, 200);
-    const force = clusterForce(groupOf, 1, () => false);
+    const force = clusterForce(groupOf, 1);
     force.initialize([alone, homeless, held, mate]);
 
     force(1);

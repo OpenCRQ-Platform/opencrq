@@ -110,10 +110,9 @@ const halfExtents = (footprint: Footprint): { halfWidth: number, halfHeight: num
 /**
  * Draws each node of a group towards the centroid of its group by `strength` of the gap per tick,
  * scaled by the cooling factor, so a group reads as a cluster without a hull. A node with no group,
- * alone in its group or dropped by the reader is left alone. With `acrossOnly` the pull runs on the
- * vertical axis, for a layout whose columns already hold the horizontal one.
+ * alone in its group or dropped by the reader is left alone.
  */
-export const clusterForce = <N extends MovingNode>(groupOf: (node: N) => string | undefined, strength: number, acrossOnly: () => boolean): GraphForce<N> => {
+export const clusterForce = <N extends MovingNode>(groupOf: (node: N) => string | undefined, strength: number): GraphForce<N> => {
   let nodes: Array<N> = [];
   const force = (alpha: number): void => {
     const sums = new Map<string, { x: number, y: number, count: number }>();
@@ -125,16 +124,13 @@ export const clusterForce = <N extends MovingNode>(groupOf: (node: N) => string 
       }
     }
     const pull = strength * alpha;
-    const vertical = acrossOnly();
     for (const node of nodes) {
       const group = groupOf(node);
       const sum = group === undefined ? undefined : sums.get(group);
       if (sum === undefined || sum.count < 2 || isHeld(node)) {
         continue;
       }
-      if (!vertical) {
-        node.vx = (node.vx ?? 0) + (sum.x / sum.count - (node.x ?? 0)) * pull;
-      }
+      node.vx = (node.vx ?? 0) + (sum.x / sum.count - (node.x ?? 0)) * pull;
       node.vy = (node.vy ?? 0) + (sum.y / sum.count - (node.y ?? 0)) * pull;
     }
   };

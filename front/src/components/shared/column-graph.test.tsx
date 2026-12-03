@@ -1398,6 +1398,7 @@ describe('ColumnGraph toolbar', () => {
     isFullScreen?: boolean,
     onToggleFullScreen?: () => void,
     imageCaption?: () => never,
+    instanceKey?: string,
   }
 
   const renderToolbar = (props: ToolbarProps = {}) => render(
@@ -1424,6 +1425,7 @@ describe('ColumnGraph toolbar', () => {
       }}
       toolbar={{ layered: props.layered }}
       imageCaption={props.imageCaption}
+      instanceKey={props.instanceKey}
     />,
   );
 
@@ -1455,18 +1457,33 @@ describe('ColumnGraph toolbar', () => {
     expect(onChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('offers forces, columns and layers as one choice, each reachable from the others', () => {
+  it('offers forces and layers as one choice, each reachable from the other', () => {
     const onChange = vi.fn<(on: boolean) => void>();
     renderToolbar({ layout: 'layered', layered: { on: true, onChange } });
     const arrange = within(screen.getByRole('group', { name: 'Arrange' }));
 
     expect(arrange.getByRole('button', { name: 'Arrange in layers' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(arrange.getByRole('button', { name: 'Arrange in columns' }));
+    expect(arrange.queryByRole('button', { name: 'Arrange in columns' })).toBeNull();
+    fireEvent.click(arrange.getByRole('button', { name: 'Arrange by forces' }));
     expect(onChange).toHaveBeenLastCalledWith(false);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Undo: arrange in columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo: arrange by forces' }));
     expect(onChange).toHaveBeenLastCalledWith(true);
-    expect(arrange.getByRole('button', { name: 'Arrange by forces' })).toBeTruthy();
+  });
+
+  it('offers no arrangement on a graph the forces alone draw', () => {
+    renderToolbar();
+
+    expect(within(screen.getByRole('group', { name: 'Arrange' })).queryByRole('button', { name: 'Arrange by forces' })).toBeNull();
+  });
+
+  it('moves a reader who kept the graph in columns to the layers, once', () => {
+    localStorage.setItem('graph-left-to-right:kept-in-columns', 'true');
+    const onChange = vi.fn<(on: boolean) => void>();
+    renderToolbar({ layered: { on: false, onChange }, instanceKey: 'kept-in-columns' });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(localStorage.getItem('graph-left-to-right:kept-in-columns')).toBe('false');
   });
 
   it('selects what a counter counts when it is pressed', () => {

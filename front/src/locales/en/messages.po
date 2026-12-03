@@ -3310,12 +3310,6 @@ msgstr "arrange by forces"
 msgid "Arrange by forces"
 msgstr "Arrange by forces"
 
-msgid "arrange in columns"
-msgstr "arrange in columns"
-
-msgid "Arrange in columns"
-msgstr "Arrange in columns"
-
 msgid "arrange in layers"
 msgstr "arrange in layers"
 
@@ -15286,9 +15280,6 @@ msgstr "The return of the build work alone, across scopes: the loss it avoided m
 
 msgid "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
 msgstr "The return of the build work alone, not of the whole review: the run spending is left out, as its return is measured against removing every existing control."
-
-msgid "The rings around the centre place the nodes"
-msgstr "The rings around the centre place the nodes"
 
 msgid "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."
 msgstr "The risk scenarios targeting this primary asset, or a primary asset it depends on at any distance."
