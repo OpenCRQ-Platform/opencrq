@@ -13,7 +13,7 @@ interface ResourceLevelValueProps {
  */
 export const ResourceLevelValue: FunctionComponent<ResourceLevelValueProps> = ({ value }): ReactElement => {
   if (!value) {
-    return <span className="text-muted-foreground"><EmptyValue /></span>;
+    return <span className="text-default-secondary"><EmptyValue /></span>;
   }
-  return <Text as="span" variant="content-base" className="text-foreground capitalize">{value}</Text>;
+  return <Text as="span" variant="content-base" className="text-default-primary capitalize">{value}</Text>;
 };

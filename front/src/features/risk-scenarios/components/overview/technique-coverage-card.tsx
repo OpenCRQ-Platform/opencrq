@@ -15,7 +15,7 @@ type TechniqueCoverageCardProps = {
 
 const CoverageRow: FunctionComponent<{ label: ReactNode, value: number | null, pending: boolean }> = ({ label, value, pending }) => (
   <div className="flex items-center justify-between">
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
     {pending ? <Skeleton className="h-4 w-8" /> : <Text as="span" variant="content-compact-medium">{value ?? EMPTY_VALUE}</Text>}
   </div>
 );
@@ -32,7 +32,7 @@ export const TechniqueCoverageCard: FunctionComponent<TechniqueCoverageCardProps
       />
     </SkeletonGroup>
     {runDate && (
-      <Text as="p" variant="content-caption" className="mt-2 text-muted-foreground">
+      <Text as="p" variant="content-caption" className="mt-2 text-default-secondary">
         <Trans>Run date: {runDate}</Trans>
       </Text>
     )}

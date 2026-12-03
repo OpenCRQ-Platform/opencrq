@@ -163,7 +163,7 @@ export const ServiceAccountsDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem onClick={() => void navigate({
               from: '/$tenantId/{-$organizationId}',
               to: 'settings/security/service-accounts/$serviceAccountId',

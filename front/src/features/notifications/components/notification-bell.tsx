@@ -65,7 +65,7 @@ export const NotificationBell: FunctionComponent = () => {
             <Link
               to="/$tenantId/{-$organizationId}/notifications"
               params={{ tenantId: tenantContext.tenantId }}
-              className="text-muted-foreground hover:text-foreground"
+              className="text-default-secondary hover:text-default-primary"
               onClick={close}
             >
               <Text as="span" variant="content-compact"><Trans>View all notifications</Trans></Text>

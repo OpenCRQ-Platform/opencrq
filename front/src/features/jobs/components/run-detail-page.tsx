@@ -45,7 +45,7 @@ const AbsorbedAskMarker: FunctionComponent = () => (
 );
 
 const IdentitySection: FunctionComponent<{ run: RunDetail }> = ({ run }) => (
-  <SectionCard title={<Trans>Identity</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+  <SectionCard title={<Trans>Identity</Trans>} contentClassName="grid grid-cols-2">
     <CardField title={t`Kind`}>
       <Link
         from={RUN_ROUTE}
@@ -73,7 +73,7 @@ const ChronologySection: FunctionComponent<{ run: RunDetail }> = ({ run }) => {
   const timings = runTimings(run, now);
   const percent = runProgressPercent(run.processedTotal, run.expectedTotal);
   return (
-    <SectionCard title={<Trans>Chronology</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+    <SectionCard title={<Trans>Chronology</Trans>} contentClassName="grid grid-cols-2">
       {percent !== null && (
         <CardField title={t`Progress`} className="col-span-full">
           <ProgressBar value={percent} size="lg" tone={RUN_PROGRESS_TONE[run.status]} aria-label={t`Progress`} />
@@ -103,7 +103,7 @@ const TriggerSection: FunctionComponent<{ run: RunDetail, triggeredByRef: Resolv
   // It would only repeat "Service account", which "Triggered by" already reads.
   const hidesServiceAccount = triggeredByRef?.kind === 'serviceAccount' && triggeredByRef.nameHidden === true;
   return (
-    <SectionCard title={<Trans>Trigger</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+    <SectionCard title={<Trans>Trigger</Trans>} contentClassName="grid grid-cols-2">
       <InfoField title={t`Triggered by`} value={triggeredByLabel(run.triggeredBy)} />
       {triggeredByRef === null && <InfoField title={t`Triggered by id`} value={run.triggeredById} />}
       {triggeredByRef !== null && !hidesServiceAccount && (

@@ -34,12 +34,12 @@ export const ThreatRelevanceSettings: FunctionComponent = () => {
   };
 
   if (isLoading) {
-    return <p className="text-muted-foreground"><Trans>Loading settings...</Trans></p>;
+    return <p className="text-default-secondary"><Trans>Loading settings...</Trans></p>;
   }
 
   return (
     <DetailPageLayout title={t`Threat Relevance`}>
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Configure the parameters of the attacker mixture that weights MITRE ATT&amp;CK techniques for this tenant: which threat actors are relevant enough to admit, how fast the weight of one decays as its activity ages, and how a threat with no dated activity is scored in a scenario's threat ranking.</Trans>
       </Text>
 

@@ -144,7 +144,7 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
       ) : latest === undefined ? (
         // An empty series has two causes that look identical on screen, and only one of them is
         // good news. Say which it is.
-        <Text variant="content-compact" className={`py-16 text-center ${data.hasError ? 'text-destructive' : 'text-muted-foreground'}`}>
+        <Text variant="content-compact" className={`py-16 text-center ${data.hasError ? 'text-feedback-error-primary' : 'text-default-secondary'}`}>
           {data.hasError
             ? <Trans>Run history could not be loaded.</Trans>
             : <Trans>No simulation on file yet.</Trans>}
@@ -160,7 +160,7 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
                   <Text
                     as={Figure}
                     variant={figure.strong ? 'title-md' : 'content-compact-bold'}
-                    className={figure.strong ? 'font-semibold' : 'text-muted-foreground'}
+                    className={figure.strong ? 'font-semibold' : 'text-default-secondary'}
                   >
                     {figure.value}
                   </Text>
@@ -168,7 +168,7 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
               ))}
             </div>
 
-            <Text as="div" variant="content-compact" className="text-muted-foreground flex shrink-0 items-center gap-3 whitespace-nowrap">
+            <Text as="div" variant="content-compact" className="text-default-secondary flex shrink-0 items-center gap-3 whitespace-nowrap">
               <span className="flex items-center gap-1.5">
                 <span className="h-0.5 w-3.5 rounded-full" style={{ backgroundColor: seriesColor }} />
                 {seriesNames.line}
@@ -203,12 +203,12 @@ export const SlickTimelineWidget: FunctionComponent<SlickTimelineWidgetProps> = 
             />
           </Suspense>
 
-          <div className="text-muted-foreground flex flex-wrap items-center gap-2 border-t pt-2.5">
+          <div className="text-default-secondary flex flex-wrap items-center gap-2 border-t pt-2.5">
             <MetaChip>{isMoney ? t`USD` : t`events / year`}</MetaChip>
             {/* An errored history reduces to a portfolio with no runs, which draws exactly like a
                 portfolio that was never simulated. The failure has to be stated. */}
             {data.hasError && (
-              <Text as="span" variant="content-compact" className="text-destructive">
+              <Text as="span" variant="content-compact" className="text-feedback-error-primary">
                 <Trans>Run history could not be loaded, so this curve is incomplete.</Trans>
               </Text>
             )}

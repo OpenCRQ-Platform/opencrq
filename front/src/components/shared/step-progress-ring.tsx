@@ -14,7 +14,7 @@ export const StepProgressRing: FunctionComponent<{ fraction: number }> = ({ frac
       r={RADIUS}
       fill="none"
       strokeWidth="3"
-      className="stroke-[color:var(--fds-color-feedback-alert-secondary-transparency-30)]"
+      className="stroke-[color:var(--color-feedback-alert-secondary-transparency-30)]"
     />
     <circle
       cx="16"
@@ -24,7 +24,7 @@ export const StepProgressRing: FunctionComponent<{ fraction: number }> = ({ frac
       strokeWidth="3"
       pathLength="100"
       strokeDasharray={`${Math.round(Math.min(1, Math.max(0, fraction)) * 100)} 100`}
-      className="stroke-[color:var(--fds-color-feedback-alert-primary)]"
+      className="stroke-[color:var(--color-feedback-alert-primary)]"
     />
   </svg>
 );

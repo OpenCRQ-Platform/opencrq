@@ -51,7 +51,7 @@ export const ThreatsCitingCard: FunctionComponent<ThreatsCitingCardProps> = ({
           href={vulnerabilityLink}
           target="_blank"
           rel="noreferrer noopener"
-          className="flex items-center gap-1.5 font-content-compact text-content-compact text-primary underline-offset-4 hover:underline"
+          className="flex items-center gap-1.5 font-content-compact text-content-compact text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           <Icon name="external-link" size={16} className="shrink-0" />
           <Trans>Open {cveId} in OpenCTI</Trans>
@@ -70,13 +70,13 @@ export const ThreatsCitingCard: FunctionComponent<ThreatsCitingCardProps> = ({
             return (
               <li
                 key={analysis.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-3 last:border-b-0"
-                style={{ borderColor: 'var(--fds-border-elevation-subtle-soft)' }}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-3"
+                style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}
               >
                 <Link
                   to="/$tenantId/{-$organizationId}/threat-center/threats/$threatId"
                   params={{ tenantId, threatId: analysis.id }}
-                  className="font-content-base text-content-base text-primary underline-offset-4 hover:underline"
+                  className="font-content-base text-content-base text-filigran-brand-primary underline-offset-4 hover:underline"
                 >
                   {actorName}
                 </Link>

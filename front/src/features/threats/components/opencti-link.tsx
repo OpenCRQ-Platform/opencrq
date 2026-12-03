@@ -12,9 +12,9 @@ interface OpenCtiLinkProps {
 }
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-const ICON_ONLY_CLASS = 'flex items-center text-primary hover:underline';
+const ICON_ONLY_CLASS = 'flex items-center text-filigran-brand-primary hover:underline';
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-const FULL_CLASS = 'flex items-center gap-1.5 font-content-compact text-content-compact text-primary underline-offset-4 hover:underline';
+const FULL_CLASS = 'flex items-center gap-1.5 font-content-compact text-content-compact text-filigran-brand-primary underline-offset-4 hover:underline';
 
 /**
  * Deep link to a STIX object or relationship on the tenant's OpenCTI platform. Renders nothing

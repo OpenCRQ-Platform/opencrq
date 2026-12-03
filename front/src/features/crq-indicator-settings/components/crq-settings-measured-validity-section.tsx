@@ -13,7 +13,7 @@ interface CrqSettingsMeasuredValiditySectionProps {
 
 export const CrqSettingsMeasuredValiditySection: FunctionComponent<CrqSettingsMeasuredValiditySectionProps> = ({ control }) => (
   <SectionCard title={t`Validity of a test result`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>
         Control validation reads a control's test results where they exist, and what the control
         declarations claim where none does. This setting decides when a test result expires and

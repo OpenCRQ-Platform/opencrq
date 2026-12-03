@@ -48,7 +48,7 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
   return (
     <div
       className="flex items-center justify-between gap-4 py-3"
-      style={{ borderBottom: isLast ? undefined : '1px solid var(--fds-border-elevation-subtle-soft)' }}
+      style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}
     >
       <span className="flex min-w-0 items-center gap-2">
         {icon !== null && <img src={icon} alt="" className="h-5 w-5 shrink-0 rounded-full object-contain" />}
@@ -85,7 +85,7 @@ const AssetSourceRow: FunctionComponent<{ entry: AssetSourceEntry, connectorUrl:
           href={externalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex shrink-0 items-center gap-1 text-primary underline-offset-4 hover:underline"
+          className="flex shrink-0 items-center gap-1 text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           <Trans>Open in {name}</Trans>
           <Icon name="external-link" size={16} />
@@ -102,7 +102,7 @@ export const AssetSourcesCard: FunctionComponent<AssetSourcesCardProps> = ({ sou
   const urlBySource = new Map<string, string | null>((connectors ?? []).map((c) => [c.source, c.url]));
 
   if (sources.length === 0) {
-    return <Text variant="content-compact" className="text-muted-foreground">{t`This asset was created by hand.`}</Text>;
+    return <Text variant="content-compact" className="text-default-secondary">{t`This asset was created by hand.`}</Text>;
   }
 
   return (

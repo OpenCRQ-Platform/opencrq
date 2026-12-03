@@ -92,13 +92,13 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
           {secondaryFigures.map((figure) => (
             <div key={figure.key} className="flex flex-col gap-0.5">
               <Caption>{figure.caption}</Caption>
-              <Text as={Figure} variant="content-compact-bold" className="text-muted-foreground pt-2.5">{figure.value}</Text>
+              <Text as={Figure} variant="content-compact-bold" className="text-default-secondary pt-2.5">{figure.value}</Text>
             </div>
           ))}
           <div className="flex flex-col gap-0.5">
             <Caption>{t`Open findings`}</Caption>
             <span className="inline-flex items-center gap-2 pt-1.5">
-              <Text as={Figure} variant="content-compact-bold" className="text-muted-foreground">{formatNumber(total.openCount)}</Text>
+              <Text as={Figure} variant="content-compact-bold" className="text-default-secondary">{formatNumber(total.openCount)}</Text>
               {openChange !== null && openChange !== 0 && (
                 <TrendChangeChip
                   reading={{ change: openChange, direction: openChange > 0 ? 'up' : 'down' }}
@@ -110,7 +110,7 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
           </div>
           <div className="flex flex-col gap-0.5">
             <Caption>{t`Median time open`}</Caption>
-            <Text as={Figure} variant="content-compact-bold" className="text-muted-foreground pt-2.5">{formatDays(total.medianDaysOpen)}</Text>
+            <Text as={Figure} variant="content-compact-bold" className="text-default-secondary pt-2.5">{formatDays(total.medianDaysOpen)}</Text>
           </div>
         </div>
 
@@ -138,7 +138,7 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
                 <span role="cell"><OccupancyMeter figures={band} /></span>
                 <span role="cell">
                   {sparkline.every((value) => value === null) ? (
-                    <span className="text-muted-foreground">{EMPTY_VALUE}</span>
+                    <span className="text-default-secondary">{EMPTY_VALUE}</span>
                   ) : (
                     <Lifeline
                       values={sparkline}
@@ -152,7 +152,7 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
                   )}
                 </span>
                 <span role="cell" className="text-right font-medium tabular-nums">{formatNumber(band.openCount)}</span>
-                <span role="cell" className="text-muted-foreground text-right font-medium tabular-nums">{formatDays(band.medianDaysOpen)}</span>
+                <span role="cell" className="text-default-secondary text-right font-medium tabular-nums">{formatDays(band.medianDaysOpen)}</span>
               </div>
             );
           })}
@@ -164,7 +164,7 @@ const PaceBody: FunctionComponent<{ pace: RemediationPacePayload, detailsSearch:
           to="/$tenantId/{-$organizationId}/dashboards/$dashboardId"
           params={(prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, dashboardId: 'remediation-pace' })}
           search={detailsSearch}
-          className="text-primary hover:underline"
+          className="text-filigran-brand-primary hover:underline"
         >
           <Text as="span" variant="content-compact-medium"><Trans>View details</Trans></Text>
         </Link>

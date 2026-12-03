@@ -92,7 +92,7 @@ export const TagsDataTable: FunctionComponent = () => {
       size: TAG_COLUMN_SIZES.connectorNames,
       cell: ({ row }): ReactElement => {
         const names = row.original.connectorNames.map((entry) => entry.reportedName).join(', ');
-        return names === '' ? <EmptyValue /> : <span title={names} className="text-muted-foreground">{names}</span>;
+        return names === '' ? <EmptyValue /> : <span title={names} className="text-default-secondary">{names}</span>;
       },
     },
     {
@@ -115,7 +115,7 @@ export const TagsDataTable: FunctionComponent = () => {
       size: TAG_COLUMN_SIZES.mergedTags,
       cell: ({ row }): ReactElement => {
         const names = row.original.mergedTags.map((merged) => merged.name).join(', ');
-        return names === '' ? <EmptyValue /> : <span title={names} className="text-muted-foreground">{names}</span>;
+        return names === '' ? <EmptyValue /> : <span title={names} className="text-default-secondary">{names}</span>;
       },
     },
     {
@@ -133,7 +133,7 @@ export const TagsDataTable: FunctionComponent = () => {
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => setAction({ kind: 'rename', tagId: row.original.id })}>
               {t`Rename`}
             </IconActionsItem>

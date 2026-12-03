@@ -32,7 +32,7 @@ const TacticDetail = () => {
             <InfoField title={t`External ID`} value={tactic.externalId} />
             <CardField title={t`Reference`}>
               {tactic.url
-                ? <a href={tactic.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{tactic.url}</a>
+                ? <a href={tactic.url} target="_blank" rel="noopener noreferrer" className="text-filigran-brand-primary hover:underline break-all">{tactic.url}</a>
                 : <EmptyValue />}
             </CardField>
           </div>

@@ -42,7 +42,7 @@ export const ExplanationHero: FunctionComponent<ExplanationTone & {
     <div
       className="flex items-center gap-4 rounded-sm p-4"
       style={family === null
-        ? { border: '1px solid var(--fds-border-elevation-subtle)' }
+        ? { border: '1px solid var(--border-elevation-subtle)' }
         : { backgroundImage: feedbackWash(family), backgroundOrigin: 'border-box', border: `1px solid ${feedbackFillColor(family)}` }}
     >
       <span
@@ -54,7 +54,7 @@ export const ExplanationHero: FunctionComponent<ExplanationTone & {
       <span className="flex min-w-0 flex-col">
         <span
           className={cn(
-            'font-content-compact-bold text-content-compact-bold uppercase tracking-[var(--fds-tracking-relaxed)]',
+            'font-content-compact-bold text-content-compact-bold uppercase tracking-[var(--tracking-relaxed)]',
             family === null && 'text-default-secondary',
           )}
           style={family === null ? undefined : { color: feedbackFigureColor(family) }}
@@ -69,7 +69,7 @@ export const ExplanationHero: FunctionComponent<ExplanationTone & {
 
 export const ExplanationSection: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
   <div className="flex flex-col gap-2">
-    <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+    <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
       {label}
     </span>
     {children}
@@ -96,7 +96,7 @@ export interface CalcRow {
  * scrollable on its own, so a long product never widens the dialog.
  */
 export const ExplanationCalc: FunctionComponent<{ rows: Array<CalcRow> }> = ({ rows }) => (
-  <div className="shrink-0 overflow-x-auto rounded-sm border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-0)] p-4">
+  <div className="shrink-0 overflow-x-auto rounded-sm border border-elevation-subtle bg-[var(--bg-elevation-default-layer-0)] p-4">
     <div className="grid w-max grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-content-code text-content-code tabular-nums">
       {rows.map((row, index) => (
         <Fragment key={index}>
@@ -110,7 +110,7 @@ export const ExplanationCalc: FunctionComponent<{ rows: Array<CalcRow> }> = ({ r
 
 /** A term of a formula, coloured as what it came from rather than as what it is worth. */
 export const CalcSource: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  <span className="text-[color:var(--fds-color-feedback-info-tertiary)]">{children}</span>
+  <span className="text-[color:var(--color-feedback-info-tertiary)]">{children}</span>
 );
 
 export const CalcOperator: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
@@ -141,8 +141,8 @@ export const ExplanationTerms: FunctionComponent<{ terms: Array<ExplanationTerm>
           <td
             className={cn(
               'py-[6px] pr-3 align-top',
-              term.step === true && 'border-t border-dashed border-[var(--fds-border-elevation-subtle)]',
-              term.total === true && 'border-t border-[var(--fds-border-elevation-subtle)] font-bold',
+              term.step === true && 'border-t border-dashed border-elevation-subtle',
+              term.total === true && 'border-t border-elevation-subtle font-bold',
             )}
           >
             {term.label}
@@ -153,8 +153,8 @@ export const ExplanationTerms: FunctionComponent<{ terms: Array<ExplanationTerm>
           <td
             className={cn(
               'py-[6px] pl-3 text-right align-top tabular-nums font-medium whitespace-nowrap',
-              term.step === true && 'border-t border-dashed border-[var(--fds-border-elevation-subtle)]',
-              term.total === true && 'border-t border-[var(--fds-border-elevation-subtle)] font-bold',
+              term.step === true && 'border-t border-dashed border-elevation-subtle',
+              term.total === true && 'border-t border-elevation-subtle font-bold',
             )}
           >
             {term.value}
@@ -172,7 +172,7 @@ export const ExplanationTerms: FunctionComponent<{ terms: Array<ExplanationTerm>
  * be able to skip the whole block and still have read a complete explanation.
  */
 export const ExplanationDerivation: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
-  <div className="flex shrink-0 flex-col gap-2 rounded-sm border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] p-4">
+  <div className="flex shrink-0 flex-col gap-2 rounded-sm border border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)] p-4">
     <span className="font-content-compact-bold text-content-compact-bold">{label}</span>
     {children}
   </div>
@@ -180,7 +180,7 @@ export const ExplanationDerivation: FunctionComponent<{ label: string, children:
 
 /** What the figure does not say, which a reader is owed before they act on it. */
 export const ExplanationCaveat: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  <p className="rounded-sm border-l-[3px] border-[color:var(--fds-color-feedback-alert-primary)] bg-[var(--fds-bg-elevation-default-layer-2)] p-3 font-content-compact text-content-compact">
+  <p className="rounded-sm border-l-[3px] border-[color:var(--color-feedback-alert-primary)] bg-[var(--bg-elevation-default-layer-2)] p-3 font-content-compact text-content-compact">
     {children}
   </p>
 );
@@ -200,7 +200,7 @@ export const FactorBar: FunctionComponent<{ label: string, value: number, figure
           {formatFactor(value, i18n.locale || 'en')} → {figure} / 100
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-[var(--fds-bg-elevation-default-layer-3)]">
+      <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-elevation-default-layer-3)]">
         <div
           className="h-full rounded-full"
           style={{ width: `${figure}%`, backgroundColor: severityBandFillColor(band) }}
@@ -227,7 +227,7 @@ export const BandRow: FunctionComponent<{ band: SeverityBand, current: boolean, 
         <span className="min-w-[4.5rem] tabular-nums text-default-secondary">{severityBandRange(band)}</span>
         <span className="font-semibold">{severityBandLabel(band)}</span>
         {current && (
-          <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+          <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
             <Trans>current</Trans>
           </span>
         )}

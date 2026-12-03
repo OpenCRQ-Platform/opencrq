@@ -111,7 +111,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
           <span className="flex flex-col">
             <AssetName name={name} derivedName={derivedName} />
             {supportingAssetCategoryId != null && (
-              <Text as="span" variant="content-compact" className="text-muted-foreground">
+              <Text as="span" variant="content-compact" className="text-default-secondary">
                 {getAssetCategoryLabel(supportingAssetCategoryId)}
               </Text>
             )}
@@ -131,7 +131,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
       size: 170,
       cell: ({ row }): ReactElement => {
         if (row.original.source !== 'rule') {
-          return <span className="text-muted-foreground">{t`Manual`}</span>;
+          return <span className="text-default-secondary">{t`Manual`}</span>;
         }
         const ruleName = row.original.ruleName ?? t`deleted rule`;
         // Cut to the cell: the design system Chip shows a cut label whole in its own tooltip.
@@ -154,7 +154,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
         id: 'organization',
         header: t`Risk scope`,
         cell: ({ row }: { row: { original: LinkRow } }): ReactElement => (
-          <span className="text-muted-foreground">{row.original.organizationName ?? <EmptyValue />}</span>
+          <span className="text-default-secondary">{row.original.organizationName ?? <EmptyValue />}</span>
         ),
       }]
       : []),
@@ -167,7 +167,7 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem onClick={() => openEdit(row.original)}>
               {t`Edit`}
             </IconActionsItem>

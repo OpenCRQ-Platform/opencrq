@@ -172,7 +172,7 @@ export const CapabilityTechniquesMatrix = ({
               ? <Trans>This control does not prevent any technique.</Trans>
               : <Trans>This control does not detect any technique.</Trans>}
           </Text>
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             {isPrevention
               ? <Trans>The catalogue credits it with no prevention. If your deployment prevents something the catalogue does not credit, link it.</Trans>
               : <Trans>The catalogue credits it with no detection. If your deployment detects something the catalogue does not credit, link it.</Trans>}
@@ -252,8 +252,8 @@ export const CapabilityTechniquesMatrix = ({
       header: t`Technique`,
       size: 280,
       cell: ({ row }) => (
-        <span className={cn(isRemoved(row.original) && 'line-through text-muted-foreground')}>
-          <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.techniqueExternalId}</Text>
+        <span className={cn(isRemoved(row.original) && 'line-through text-default-secondary')}>
+          <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{row.original.techniqueExternalId}</Text>
           {' '}{row.original.techniqueName}
         </span>
       ),

@@ -59,7 +59,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
         const label = row.original.direction === 'provides' ? t`Provides` : t`Depends on`;
         return (
           <span className="flex items-center gap-1.5">
-            <Text as="span" variant="content-base" className="text-muted-foreground">{arrow}</Text>
+            <Text as="span" variant="content-base" className="text-default-secondary">{arrow}</Text>
             <span>{label}</span>
           </span>
         );
@@ -82,7 +82,7 @@ export const SupportToSupportLinksCard: FunctionComponent<SupportToSupportLinksC
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem onClick={() => confirmationDialog.requestConfirmation(row.original.id)}>
               {t`Delete`}
             </IconActionsItem>

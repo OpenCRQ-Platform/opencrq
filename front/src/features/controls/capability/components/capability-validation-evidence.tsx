@@ -106,7 +106,7 @@ export const CapabilityValidationEvidence = ({
       accessorKey: 'scenarioName',
       header: t`Scenario`,
       size: 240,
-      cell: ({ row }) => row.original.scenarioName ?? <span className="text-muted-foreground">{t`Unnamed scenario`}</span>,
+      cell: ({ row }) => row.original.scenarioName ?? <span className="text-default-secondary">{t`Unnamed scenario`}</span>,
     },
     {
       id: 'family',
@@ -157,7 +157,7 @@ export const CapabilityValidationEvidence = ({
           formatNumber(assetCounts.validated + assetCounts.contradicted),
           formatBoundedRate(heldShare(assetCounts)),
         );
-        return <Text as="span" variant={assetCounts.contradicted > 0 ? 'content-compact-medium' : 'content-compact'} className={cn(assetCounts.contradicted > 0 && 'text-destructive')}>{label}</Text>;
+        return <Text as="span" variant={assetCounts.contradicted > 0 ? 'content-compact-medium' : 'content-compact'} className={cn(assetCounts.contradicted > 0 && 'text-feedback-error-primary')}>{label}</Text>;
       },
     },
     {
@@ -198,7 +198,7 @@ export const CapabilityValidationEvidence = ({
   // A failed read must never wear the empty state: "no evidence" is a claim about the estate.
   if (isError) {
     return (
-      <Text variant="content-compact" role="alert" className="text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-default-secondary">
         <Trans>The validation evidence could not be read. Reload the page to try again.</Trans>
       </Text>
     );
@@ -270,7 +270,7 @@ export const CapabilityValidationEvidence = ({
       onServerPageChange={(pagination) => setPaging({ filterKey, pageIndex: pagination.pageIndex })}
       leftHeaderContent={filterBar}
       emptyState={(
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {/* The control-wide claim is only true when the unfiltered response is empty: a stale
               filter must not state an estate that has evidence as having none. */}
           {isFiltered(filters) && (data?.unfilteredTotal ?? 0) > 0

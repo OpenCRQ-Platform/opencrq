@@ -97,7 +97,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                   <Link
                     to="/$tenantId/{-$organizationId}/findings/cve/$cveId"
                     params={{ tenantId, cveId: finding.cveId }}
-                    className="font-mono text-primary underline-offset-4 hover:underline"
+                    className="font-mono text-filigran-brand-primary underline-offset-4 hover:underline"
                   >
                     {finding.cveId}
                   </Link>
@@ -107,7 +107,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                   <Link
                     to="/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId"
                     params={{ tenantId, techniqueExternalId }}
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="text-filigran-brand-primary underline-offset-4 hover:underline"
                   >
                     {techniqueExternalId}
                     {finding.mitreTechniqueName ? ` — ${finding.mitreTechniqueName}` : ''}
@@ -121,7 +121,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                 <Link
                   to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/overview"
                   params={{ tenantId, supportingAssetId: finding.supportingAssetId }}
-                  className="text-primary underline-offset-4 hover:underline"
+                  className="text-filigran-brand-primary underline-offset-4 hover:underline"
                 >
                   <AssetName name={finding.assetName} derivedName={finding.assetDerivedName} />
                 </Link>
@@ -160,7 +160,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         href={links.scenario}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline"
                       >
                         <Icon name="external-link" size={16} className="shrink-0" />
                         {finding.sourceScenarioId}
@@ -177,7 +177,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         href={links.simulation}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline"
                       >
                         <Icon name="external-link" size={16} className="shrink-0" />
                         {finding.sourceSimulationId}
@@ -194,7 +194,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         href={links.inject}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline"
                       >
                         <Icon name="external-link" size={16} className="shrink-0" />
                         {finding.sourceInjectId}
@@ -211,7 +211,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                         href={links.finding}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="flex items-center gap-1.5 text-primary underline-offset-4 hover:underline"
+                        className="flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline"
                       >
                         <Icon name="external-link" size={16} className="shrink-0" />
                         {primarySource.sourceFindingId}
@@ -230,23 +230,23 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                   ? <Chip label={dismissedStateLabel({ kind: 'technique', origin: latest?.origin, dismissalType: latest?.dismissalType })} />
                   : <Chip label={t`Applicable`} />}
                 {stateDuration !== null && (
-                  <Text as="span" variant="content-compact" className="text-muted-foreground">{stateDuration}</Text>
+                  <Text as="span" variant="content-compact" className="text-default-secondary">{stateDuration}</Text>
                 )}
                 {isManuallySet && (
-                  <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Set by user</Trans></Text>
+                  <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Set by user</Trans></Text>
                 )}
               </div>
             </CardField>
           </SectionCard>
 
           <SectionCard title={t`State evolution`}>
-            <Text variant="content-compact" className="text-muted-foreground">{t`Finding state over the last year`}</Text>
+            <Text variant="content-compact" className="text-default-secondary">{t`Finding state over the last year`}</Text>
             <FindingActivityChart history={finding.history} kind="technique" />
           </SectionCard>
 
           <SectionCard title={t`History`}>
             {finding.history.length === 0 ? (
-              <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>No history yet.</Trans></Text>
+              <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>No history yet.</Trans></Text>
             ) : (
               <ul className="divide-y">
                 {finding.history.map((entry, index) => {
@@ -254,17 +254,17 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
                   return (
                     <li
                       key={entry.id}
-                      className="flex items-center justify-between py-3 px-2 rounded-md cursor-pointer hover:bg-muted/50 transition-colors"
+                      className="flex items-center justify-between py-3 px-2 rounded-md cursor-pointer hover:bg-elevation-hover transition-colors"
                       onClick={() => setSelectedHistoryEntry(entry)}
                     >
                       <div className="flex gap-x-2 items-center">
                         <HistoryEntryIcon state={entry.state} isFirst={index === 0} />
                         <div className="flex flex-col">
                           <Text variant="content-compact">{title}</Text>
-                          <Text as="span" variant="content-compact" className="text-muted-foreground"><HistoryTestedOn testedAt={testedAt} /></Text>
+                          <Text as="span" variant="content-compact" className="text-default-secondary"><HistoryTestedOn testedAt={testedAt} /></Text>
                         </div>
                       </div>
-                      <Text variant="content-compact" className="text-muted-foreground">
+                      <Text variant="content-compact" className="text-default-secondary">
                         {formatDateTime(entry.stateChangedAt)}
                       </Text>
                     </li>
@@ -287,10 +287,10 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
             <div className="flex items-center justify-between">
               {selectedDescription?.actor ? <Avatar name={selectedDescription.actor} showName /> : null}
               <div className="flex flex-col">
-                <Text variant="content-compact" className="text-muted-foreground">
+                <Text variant="content-compact" className="text-default-secondary">
                   {formatDateTime(selectedHistoryEntry.stateChangedAt)}
                 </Text>
-                <Text as="span" variant="content-compact" className="text-muted-foreground"><HistoryTestedOn testedAt={selectedDescription?.testedAt ?? null} /></Text>
+                <Text as="span" variant="content-compact" className="text-default-secondary"><HistoryTestedOn testedAt={selectedDescription?.testedAt ?? null} /></Text>
               </div>
             </div>
             <div className="space-y-2">

@@ -13,7 +13,7 @@ import { ReferenceLink } from './reference-link';
  */
 export const ComponentFixCard: FunctionComponent<{ fix: ComponentFix }> = ({ fix }) => (
   <Paper elevation={1} className="flex flex-col gap-4 p-6">
-    <div className="font-content-title-sm text-content-title-sm">
+    <div className="font-content-title-sm">
       {fix.vendor !== null && fix.vendor !== fix.name && (
         <span className="font-content-base text-content-base text-default-secondary">{`${fix.vendor} `}</span>
       )}
@@ -22,10 +22,10 @@ export const ComponentFixCard: FunctionComponent<{ fix: ComponentFix }> = ({ fix
 
     {fix.targetVersion !== null && (
       <div className="flex flex-col gap-0.5">
-        <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+        <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
           <Trans>Move to</Trans>
         </span>
-        <span className="font-content-code text-content-code text-[length:var(--fds-text-4)] font-medium tabular-nums">
+        <span className="font-content-code text-content-code text-[length:var(--text-4)] font-medium tabular-nums">
           {fix.targetVersion}
         </span>
       </div>
@@ -34,7 +34,7 @@ export const ComponentFixCard: FunctionComponent<{ fix: ComponentFix }> = ({ fix
     {fix.vendorLines.length > 0 && (
       <div
         className="flex flex-col gap-1 border-l-2 pl-3 font-content-base text-content-base"
-        style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}
+        style={{ borderColor: 'var(--border-elevation-subtle)' }}
       >
         {fix.vendorLines.map((line) => <span key={line}>{line}</span>)}
       </div>

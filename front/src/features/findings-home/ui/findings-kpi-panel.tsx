@@ -38,10 +38,7 @@ const CARD_COUNT = 3 + SEVERITY_BANDS.length;
 const TOOLTIP_DELAY_MS = 150;
 
 const PanelGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  // `md:grid-cols-2` is shipped unlayered by `fds.css` since design system 1.0.0, so it beats the
-  // `xl` rule below and pins the row at two cards. The arbitrary form is a name the design system
-  // does not generate, so nothing competes for it.
-  <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-4">{children}</div>
+  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">{children}</div>
 );
 
 const PanelSkeleton: FunctionComponent = () => (

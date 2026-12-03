@@ -45,13 +45,13 @@ export const KevRequiredActionBanner: FunctionComponent<KevRequiredActionBannerP
 
   return (
     <div
-      className="flex flex-col gap-3 rounded-[var(--fds-radius-sm)] px-5 py-4"
-      style={{ background: 'var(--fds-color-feedback-error-secondary-transparency-30)' }}
+      className="flex flex-col gap-3 rounded-[var(--radius-sm)] px-5 py-4"
+      style={{ background: 'var(--color-feedback-error-secondary-transparency-30)' }}
     >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span
-          className="font-content-title-xs text-content-title-xs uppercase tracking-[var(--fds-tracking-relaxed)]"
-          style={{ color: 'var(--fds-color-feedback-error-primary)' }}
+          className="font-content-title-xs uppercase tracking-[var(--tracking-relaxed)]"
+          style={{ color: 'var(--color-feedback-error-primary)' }}
         >
           <Trans>Known exploited · CISA KEV catalog</Trans>
         </span>
@@ -70,9 +70,9 @@ export const KevRequiredActionBanner: FunctionComponent<KevRequiredActionBannerP
       {requiredAction !== null && (
         <blockquote
           className="flex flex-col gap-1 border-l-2 pl-3"
-          style={{ borderColor: 'var(--fds-color-feedback-error-primary)' }}
+          style={{ borderColor: 'var(--color-feedback-error-primary)' }}
         >
-          <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+          <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
             <Trans>Action CISA requires</Trans>
           </span>
           <p className="max-w-[70ch] font-content-base text-content-base">
@@ -85,7 +85,7 @@ export const KevRequiredActionBanner: FunctionComponent<KevRequiredActionBannerP
                     href={segment.value}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="break-all text-primary underline-offset-4 hover:underline"
+                    className="break-all text-filigran-brand-primary underline-offset-4 hover:underline"
                   >
                     {segment.value}
                   </a>
@@ -105,7 +105,7 @@ export const KevRequiredActionBanner: FunctionComponent<KevRequiredActionBannerP
           href={kevCatalogUrl(cveId)}
           target="_blank"
           rel="noreferrer noopener"
-          className="flex w-fit items-center gap-1.5 font-content-compact text-content-compact text-primary underline-offset-4 hover:underline"
+          className="flex w-fit items-center gap-1.5 font-content-compact text-content-compact text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           <Icon name="external-link" size={16} className="shrink-0" />
           <Trans>Read the entry in the CISA KEV catalog</Trans>

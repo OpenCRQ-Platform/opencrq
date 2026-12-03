@@ -61,7 +61,7 @@ export const DrataRequirementsTable: FunctionComponent<{ frameworkId: string }> 
       cell: ({ row }): ReactElement => (
         row.original.category === null
           ? <EmptyValue />
-          : <span className="text-muted-foreground">{row.original.category}</span>
+          : <span className="text-default-secondary">{row.original.category}</span>
       ),
     },
     {

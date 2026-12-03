@@ -8,7 +8,7 @@ import { ActivityHeatmapGrid } from './activity-heatmap-grid';
 // Red heat-color scale: light red → dark red based on intensity ratio
 const getHeatColor = (count: number, maxCount: number): string => {
   if (count === 0) {
-    return 'var(--color-muted-foreground)';
+    return 'var(--text-default-secondary)';
   }
   const ratio = count / maxCount;
   const lightness = Math.round(78 - ratio * 43); // 78% (light red) → 35% (dark red)
@@ -52,7 +52,7 @@ export const EvidenceCountActivityChart: FunctionComponent<EvidenceCountActivity
 
   const legend = (
     <>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Less`}</Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{t`Less`}</Text>
       <svg
         viewBox={`0 0 ${LEGEND_LEVELS.length * STEP - GAP} ${CELL_SIZE}`}
         style={{ width: LEGEND_LEVELS.length * STEP - GAP, height: CELL_SIZE }}
@@ -72,7 +72,7 @@ export const EvidenceCountActivityChart: FunctionComponent<EvidenceCountActivity
           />
         ))}
       </svg>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">{t`More`}</Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{t`More`}</Text>
     </>
   );
 

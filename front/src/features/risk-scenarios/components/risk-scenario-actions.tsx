@@ -42,7 +42,7 @@ interface RiskScenarioActionsProps {
 
 export const RiskScenarioActions: FunctionComponent<RiskScenarioActionsProps> = ({ riskScenario, edit, onEditChange }) => (
   <>
-    <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-primary" />} priority="secondary">
+    <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-filigran-brand-primary" />} priority="secondary">
       <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => onEditChange('name')}>
         <Trans>Edit</Trans>
       </IconActionsItem>
@@ -136,7 +136,7 @@ const RiskScenarioEditForm: FunctionComponent<{ riskScenario: RiskScenario, focu
       />
       <CardField title={t`Attack Outcome`}>
         <Text variant="content-compact">{riskScenario.attackOutcome?.name ?? EMPTY_VALUE}</Text>
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it.</Trans>
         </Text>
       </CardField>

@@ -31,7 +31,7 @@ export const TagUnmergeDialog: FunctionComponent<{
         <DialogTitle><Trans>Undo a merge into “{name}”</Trans></DialogTitle>
 
         <DialogBody>
-          <ul className="flex flex-col divide-y divide-border rounded border border-border">
+          <ul className="flex flex-col divide-y divide-[color:var(--border-elevation-subtle)] rounded border border-elevation-subtle">
             {mergedTags.map((merged) => {
               const mergedOn = merged.mergedAt === null ? '' : formatDate(merged.mergedAt);
               return (
@@ -41,7 +41,7 @@ export const TagUnmergeDialog: FunctionComponent<{
                       <AssetTagChip name={merged.name} color={merged.color} />
                       {sourceLabelsOf(merged).map((label) => <Chip key={label} label={label} />)}
                     </div>
-                    <span className="text-muted-foreground">
+                    <span className="text-default-secondary">
                       <Plural
                         value={merged.assetCount}
                         one={`# asset · merged on ${mergedOn}`}

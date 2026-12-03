@@ -43,7 +43,7 @@ const TokenRevealDialog: FunctionComponent<{
           </Trans>
         </DialogDescription>
 
-        <div className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-2">
+        <div className="flex items-center gap-2 rounded-md border border-elevation-subtle bg-elevation-highlight px-3 py-2">
           <Text as="code" variant="content-compact" className="flex-1 break-all font-mono">{token}</Text>
           <IconButton
             priority="tertiary"
@@ -51,7 +51,7 @@ const TokenRevealDialog: FunctionComponent<{
             className="shrink-0"
             aria-label={t`Copy token`}
             icon={copied
-              ? <Icon name="check" size={16} className="text-green-600" />
+              ? <Icon name="check" size={16} className="text-feedback-success-primary" />
               : <Icon name="copy" size={16} />}
             onClick={() => void copy(token)}
           />
@@ -207,7 +207,7 @@ const TokenRow: FunctionComponent<{
     <TableRow>
       <TableCell>
         <Text as="span" variant="content-compact-medium" className="block truncate">{token.name}</Text>
-        <Text as="span" variant="content-compact" className="text-muted-foreground font-mono">
+        <Text as="span" variant="content-compact" className="text-default-secondary font-mono">
           {SERVICE_ACCOUNT_TOKEN_PREFIX}{token.tokenId}…
         </Text>
       </TableCell>
@@ -220,7 +220,7 @@ const TokenRow: FunctionComponent<{
       </Text>
       <Text as={TableCell} variant="content-compact">{formatTokenDate(token.createdAt)}</Text>
       <TableCell onClick={(e) => e.stopPropagation()}>
-        <IconActions disabled={!isActive} icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+        <IconActions disabled={!isActive} icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
           {isActive && (
             <IconActionsItem
               onClick={() => onRotate(token.id)}
@@ -337,10 +337,10 @@ export const ServiceAccountTokens: FunctionComponent<{ serviceAccountId: string 
         }
       >
         {isLoading && (
-          <Text variant="content-compact" className="text-muted-foreground">{t`Loading tokens…`}</Text>
+          <Text variant="content-compact" className="text-default-secondary">{t`Loading tokens…`}</Text>
         )}
         {!isLoading && (!tokens || tokens.length === 0) && (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No tokens yet. Generate one to allow API access for this service account.</Trans>
           </Text>
         )}

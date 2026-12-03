@@ -41,7 +41,7 @@ const FacetGroup = <V extends string>({
 }: FacetGroupProps<V>): ReactNode => (
   <div className="flex flex-col gap-2">
     <span className="flex items-center gap-2">
-      <span className="text-[var(--fds-color-filigran-brand-primary)]" aria-hidden="true">{icon}</span>
+      <span className="text-filigran-brand-primary" aria-hidden="true">{icon}</span>
       <span className="font-title-xs text-title-xs">{title}</span>
     </span>
     {values.map((value) => {

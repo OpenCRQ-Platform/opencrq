@@ -244,7 +244,7 @@ const BandCard: FunctionComponent<{ band: RemediationPacePayload['bands'][number
           </div>
         ))}
       </dl>
-      <div className="flex flex-col gap-1.5 border-t border-[var(--fds-border-elevation-subtle)] pt-3.5">
+      <div className="flex flex-col gap-1.5 border-t border-elevation-subtle pt-3.5">
         <Caption>{t`Open findings at month end`}</Caption>
         <Text as="span" variant="content-caption" className={cn('min-h-[1.125rem] font-semibold tabular-nums', reading === null ? undefined : CHANGE_TONE_CLASS[reading.sign])}>
           {reading !== null && <Trans>{changeLabel} over 6 months</Trans>}

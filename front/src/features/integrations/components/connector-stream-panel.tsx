@@ -31,8 +31,8 @@ const CatchingUpNotice: FunctionComponent<{ shown: boolean }> = ({ shown }) => (
   <div role="status">
     {shown && (
       <div
-        className="flex items-center gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
-        style={{ background: 'var(--fds-color-feedback-warning-secondary-transparency-30)' }}
+        className="flex items-center gap-2.5 rounded-[var(--radius-sm)] px-5 py-3"
+        style={{ background: 'var(--color-feedback-warning-secondary-transparency-30)' }}
       >
         <Icon name="triangle-alert" size={20} className="text-feedback-warning-primary" />
         <span className="font-content-base text-content-base">
@@ -46,7 +46,7 @@ const CatchingUpNotice: FunctionComponent<{ shown: boolean }> = ({ shown }) => (
 const Figure: FunctionComponent<{ value: ReactNode, label: string }> = ({ value, label }) => (
   <div className="flex flex-col gap-0.5">
     <Text as="span" variant="title-md" className="font-bold tabular-nums">{value}</Text>
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
   </div>
 );
 
@@ -138,7 +138,7 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
   ));
   if (!isStream) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>This connector runs as a job, and its work is listed on its Works tab.</Trans>
       </Text>
     );
@@ -150,7 +150,7 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
 
   if (error || !stream) {
     return (
-      <Text variant="content-compact" role="alert" className="text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-default-secondary">
         <Trans>This stream's state could not be read.</Trans>
       </Text>
     );
@@ -174,7 +174,7 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
 
   if (stream.streamId === null) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         {hasManageSecurity
           ? <Trans>No Live Stream is bound to this tenant yet. Press Configure to choose one.</Trans>
           : <Trans>No Live Stream is bound to this tenant yet.</Trans>}
@@ -188,7 +188,7 @@ export const ConnectorStreamPanel: FunctionComponent<{ source: ConnectorSource }
   return (
     <div className="flex flex-col gap-6">
       <CatchingUpNotice shown={stream.connection === 'connected' && !stream.reachedLiveTail} />
-      <SectionCard title={<Trans>Stream state</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+      <SectionCard title={<Trans>Stream state</Trans>} contentClassName="grid grid-cols-2">
         <CardField title={t`Connection`}>
           <Chip
             severity={STREAM_CONNECTION_SEVERITY[stream.connection]}

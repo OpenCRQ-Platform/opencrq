@@ -17,7 +17,7 @@ export const createTechniqueColumn = <T extends TechniqueLike>(): ColumnDefWithO
   header: t`Technique`,
   cell: ({ row }) => (
     <span className="flex items-center gap-1.5">
-      <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.externalId}</Text>
+      <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{row.original.externalId}</Text>
       <span>{row.original.name}</span>
     </span>
   ),

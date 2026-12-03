@@ -37,14 +37,14 @@ export const RunChangesTiles: FunctionComponent<RunChangesTilesProps> = ({ tiles
               className={cn(
                 'relative flex min-h-19 cursor-pointer flex-col items-start gap-2 rounded-sm border p-[12px_14px] text-left focus-visible:outline-none focus-visible:ring-2 ring-focus',
                 isSelected
-                  ? 'border-primary bg-primary/10'
-                  : 'border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] hover:border-primary/60',
+                  ? 'border-filigran-brand-primary bg-filigran-brand-primary/10'
+                  : 'border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)] hover:border-filigran-brand-primary/60',
               )}
             >
-              {isSelected && <Icon name="check" size={16} aria-hidden className="absolute top-2 right-2 text-primary" />}
-              <Text as="span" variant="content-compact" className="text-muted-foreground">{CATEGORY_VIEWS[tile.key].label()}</Text>
+              {isSelected && <Icon name="check" size={16} aria-hidden className="absolute top-2 right-2 text-filigran-brand-primary" />}
+              <Text as="span" variant="content-compact" className="text-default-secondary">{CATEGORY_VIEWS[tile.key].label()}</Text>
               <span className="flex min-h-6 items-center gap-1.5">
-                {empty && <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>No change</Trans></Text>}
+                {empty && <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>No change</Trans></Text>}
                 {tile.up > 0 && <Chip label={`↑ ${tile.up}`} severity="critical" className="tabular-nums" />}
                 {tile.down > 0 && <Chip label={`↓ ${tile.down}`} severity="low" className="tabular-nums" />}
                 {tile.neutral > 0 && <Chip label={`${tile.neutral}`} severity="neutral" className="tabular-nums" />}

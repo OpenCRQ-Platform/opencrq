@@ -33,7 +33,7 @@ const accordionTriggerVariants = cva(
       variant: {
         default: '[&[data-state=open]>.accordion-arrow-icon]:rotate-180',
         colored:
-          'border-t border-elevation-background-layer-3 hover:cursor-pointer [&[data-state=open]_.accordion-arrow-icon]:rotate-180',
+          'border-t border-elevation-subtle hover:cursor-pointer [&[data-state=open]_.accordion-arrow-icon]:rotate-180',
       },
     },
     defaultVariants: {

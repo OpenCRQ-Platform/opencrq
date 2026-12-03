@@ -104,7 +104,7 @@ const AssetsCell: FunctionComponent<{ row: AttackClaimRow, coverage: AttackCover
               to="/$tenantId/{-$organizationId}/findings/cve/$cveId/assets"
               params={(prev) => ({ ...prev, tenantId: prev.tenantId!, cveId })}
               search={{ technique }}
-              className="text-primary underline-offset-4 hover:underline"
+              className="text-filigran-brand-primary underline-offset-4 hover:underline"
               onClick={(event) => event.stopPropagation()}
             >
               {share}
@@ -113,7 +113,7 @@ const AssetsCell: FunctionComponent<{ row: AttackClaimRow, coverage: AttackCover
       {held.setAside.map(({ categoryId, assetCount: setAsideCount }) => {
         const family = getAssetCategoryLabel(categoryId);
         return (
-          <span key={categoryId} className="text-muted-foreground">
+          <span key={categoryId} className="text-default-secondary">
             <Plural value={setAsideCount} one={`set aside on # ${family} asset`} other={`set aside on # ${family} assets`} />
           </span>
         );
@@ -157,7 +157,7 @@ export const AttackTechniquesTable: FunctionComponent<AttackTechniquesTableProps
       header: t`Tactics`,
       size: 200,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{row.original.tactics.join(' · ')}</span>
+        <span className="text-default-secondary">{row.original.tactics.join(' · ')}</span>
       ),
     },
     ...assetsColumn,
@@ -167,7 +167,7 @@ export const AttackTechniquesTable: FunctionComponent<AttackTechniquesTableProps
       header: t`Why`,
       size: 420,
       cell: ({ row }): ReactElement => (
-        <span className="block whitespace-normal leading-normal text-muted-foreground">
+        <span className="block whitespace-normal leading-normal text-default-secondary">
           <Justification
             justification={row.original.justification}
             assetExposure={exposure}

@@ -49,8 +49,7 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
   );
 
   return (
-    // gap-y is a longhand the design system's own unlayered `.gap-2` would override, so the row gap comes through the arbitrary shorthand.
-    <div className="flex flex-wrap items-center gap-[12px_8px]">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
       {steps.map((step, index) => {
         const syncing = syncingStepKeys?.includes(step.key) === true;
         const progress = isDone(step, index) || syncing ? undefined : stepProgress?.[step.key];
@@ -60,10 +59,10 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
               as="div"
               variant="content-compact-medium"
               className={`relative flex h-8 w-8 items-center justify-center rounded-full ${index === currentStep
-                ? 'bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background'
+                ? 'bg-filigran-brand-primary text-negative-primary ring-2 ring-filigran-brand-primary/30 ring-offset-2 ring-offset-focus'
                 : isDone(step, index)
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground'
+                  ? 'bg-filigran-brand-primary text-negative-primary'
+                  : 'bg-elevation-highlight text-default-secondary'
               }`}
             >
               {isDone(step, index) ? <Icon name="check" size={16} /> : index + 1}
@@ -72,14 +71,14 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
                 // The static ring still tells a reader who asked for no motion that a source imports.
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-[6px] rounded-full border-2 border-[color:var(--fds-color-feedback-info-secondary)] border-t-[color:var(--fds-color-feedback-info-primary)] motion-safe:animate-spin"
+                  className="pointer-events-none absolute -inset-[6px] rounded-full border-2 border-[color:var(--color-feedback-info-secondary)] border-t-[color:var(--color-feedback-info-primary)] motion-safe:animate-spin"
                 />
               )}
             </Text>
             <Text
               as="span"
               variant={isDone(step, index) || index === currentStep ? 'content-compact-medium' : 'content-compact'}
-              className={isDone(step, index) || index === currentStep ? 'text-foreground' : 'text-muted-foreground'}
+              className={isDone(step, index) || index === currentStep ? 'text-default-primary' : 'text-default-secondary'}
             >
               {step.label()}
             </Text>
@@ -99,7 +98,7 @@ export const WizardStepIndicator = <TStep extends WizardStepIndicatorStep>({
               })}
             {index < steps.length - 1 && (
               <div
-                className={`mx-2 h-px w-8 ${isDone(step, index) ? 'bg-primary' : 'bg-muted'
+                className={`mx-2 h-px w-8 ${isDone(step, index) ? 'bg-filigran-brand-primary' : 'bg-elevation-highlight'
                 }`}
               />
             )}

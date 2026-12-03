@@ -106,7 +106,7 @@ export const CapabilitiesDataTable: FunctionComponent = () => {
           renderHeader: (domain, count) => (
             <>
               <Text as="span" variant="title-xs">{controlDomainLabel(domain)}</Text>
-              <Text as="span" variant="content-compact" className="text-muted-foreground"> · {count}</Text>
+              <Text as="span" variant="content-compact" className="text-default-secondary"> · {count}</Text>
             </>
           ),
         }}
@@ -119,13 +119,13 @@ export const CapabilitiesDataTable: FunctionComponent = () => {
         }}
         emptyState={assessment === 'unassessed'
           ? (
-            <p className="py-8 text-center text-muted-foreground">
+            <p className="py-8 text-center text-default-secondary">
               <Trans>Every control carries a declaration.</Trans>
             </p>
           )
           : assessment === 'forced'
             ? (
-              <p className="py-8 text-center text-muted-foreground">
+              <p className="py-8 text-center text-default-secondary">
                 <Trans>No control is overridden on this scope.</Trans>
               </p>
             )

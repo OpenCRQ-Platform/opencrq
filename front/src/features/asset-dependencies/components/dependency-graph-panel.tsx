@@ -48,7 +48,7 @@ import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
 /** Past this many names a neighbour line stops listing and counts the rest. */
 const MAX_NAMED_NEIGHBOURS = 3;
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
+const SECTION_RULE = '1px solid var(--border-elevation-subtle-soft)';
 
 interface DependencyGraphPanelProps {
   node: DependencyGraphNode,
@@ -86,7 +86,7 @@ const LinkRolesHint: FunctionComponent<{ name: string, roles: ReadonlyArray<Supp
           <button
             type="button"
             aria-label={t`Roles of the link with ${name}: ${listed}`}
-            className="ml-1 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-[var(--fds-radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
+            className="ml-1 inline-flex size-5 shrink-0 cursor-help items-center justify-center rounded-[var(--radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
           >
             <Icon name="info" size={16} />
           </button>
@@ -123,7 +123,7 @@ const NeighbourList: FunctionComponent<{
             && ((link.source === neighbour.id && link.target === node.id) || (link.source === node.id && link.target === neighbour.id)));
           return (
             <Text as="li" variant="content-compact" key={neighbour.id} className="flex min-h-7 items-center text-default-primary">
-              <span aria-hidden className="mx-2 size-1 shrink-0 rounded-full bg-[color:var(--fds-text-default-secondary)]" />
+              <span aria-hidden className="mx-2 size-1 shrink-0 rounded-full bg-[color:var(--text-default-secondary)]" />
               <span title={name} className="min-w-0 truncate font-medium">{name}</span>
               {primaryLink !== undefined && primaryLink.roles !== null && <LinkRolesHint name={name} roles={primaryLink.roles} />}
               <span className="flex-1" />
@@ -198,7 +198,7 @@ const RelationList: FunctionComponent<{
         return (
           <li
             key={link.id}
-            className="flex items-center gap-2 rounded-[var(--fds-radius-sm)] px-2.5 py-2"
+            className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2"
             style={{ border: SECTION_RULE }}
           >
             <span className="flex min-w-0 flex-1 flex-col">
@@ -234,7 +234,7 @@ const PostureExplanationBody: FunctionComponent<{ tenantId: string, assetId: str
     return <Spinner size="md" />;
   }
   return posture === null
-    ? <Text variant="content-compact" className="m-0 text-default-secondary"><Trans>OpenCRQ Posture: no applicable finding to measure</Trans></Text>
+    ? <Text variant="content-compact" className="text-default-secondary"><Trans>OpenCRQ Posture: no applicable finding to measure</Trans></Text>
     : <CrqPostureExplanation tenantId={tenantId} posture={posture} />;
 };
 
@@ -332,7 +332,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
   return (
     <aside
       aria-label={t`Selected asset`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--bg-elevation-default-layer-1)] shadow-lg"
     >
       <div className="flex items-start gap-2.5 p-3.5">
         <DependencyGraphNodeBadge node={node} size="md" />
@@ -383,7 +383,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
 
       {node.kind !== 'primary' && asset === null && (
         <div className="flex flex-col gap-3 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
-          <Text variant="content-compact" className="m-0 text-default-secondary">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>
               Internet is not an inventoried asset. Every asset declared as internet-facing is drawn
               as depending on it, so the whole exposed surface of the chain reads at once.

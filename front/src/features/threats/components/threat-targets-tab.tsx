@@ -37,11 +37,11 @@ const ConcernsYouCell: FunctionComponent<{ concernsYou: boolean }> = ({ concerns
   const { effectiveTheme } = useTheme();
   return concernsYou
     ? <Chip className="w-fit border" style={concernsYouChipStyle(effectiveTheme)} label={t`Yes`} />
-    : <span className="text-muted-foreground">{EMPTY_VALUE}</span>;
+    : <span className="text-default-secondary">{EMPTY_VALUE}</span>;
 };
 
 const RecognitionCell: FunctionComponent<{ recognized: boolean }> = ({ recognized }) => (
-  <span className="text-muted-foreground">{recognized ? t`Recognized` : t`Not recognized`}</span>
+  <span className="text-default-secondary">{recognized ? t`Recognized` : t`Not recognized`}</span>
 );
 
 const ConcernFilter: FunctionComponent<{ concerningYouOnly: boolean, allLabel: string, onChange: (concerningYouOnly: boolean) => void }> = ({

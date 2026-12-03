@@ -75,7 +75,7 @@ const PENDING_MIN_DURATION_MS = 200;
 const PENDING_CLASS = 'opacity-40';
 
 const AxisEnds: FunctionComponent<{ axis: TimeAxis, className?: string }> = ({ axis, className }) => (
-  <Text as="div" variant="content-caption" className={cn('flex justify-between text-muted-foreground', className)}>
+  <Text as="div" variant="content-caption" className={cn('flex justify-between text-default-secondary', className)}>
     <span>{formatDate(axis.start)}</span>
     <span>{formatDate(axis.end)}</span>
   </Text>
@@ -129,7 +129,7 @@ interface FactorPaperProps {
 }
 
 const FactorPaper: FunctionComponent<FactorPaperProps> = ({ tab, explainChanges, title, displayValue, reading, axis, shownChange, changeLabel, ariaLabel, formatValue, pending }) => (
-  <ChangesEntry tab={tab} enabled={explainChanges} className="flex [&>*]:flex-1 [&>*]:hover:border-primary/60">
+  <ChangesEntry tab={tab} enabled={explainChanges} className="flex [&>*]:flex-1 [&>*]:hover:border-filigran-brand-primary/60">
     <Paper elevation={2} className="flex flex-col gap-2">
       <Text as="span" variant="title-xs">{title}</Text>
       <div className="flex items-baseline gap-2">
@@ -204,7 +204,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
               )}
             </div>
             {loss.p10 !== null && loss.p90 !== null && (
-              <Text variant="content-compact" className="text-muted-foreground">
+              <Text variant="content-compact" className="text-default-secondary">
                 {previousLossValueLabel !== null && previousLossDateLabel !== null
                   ? <Trans>per year on average · {lossP10Label} to {lossP90Label} · {previousLossValueLabel} on {previousLossDateLabel}</Trans>
                   : <Trans>per year on average · {lossP10Label} to {lossP90Label}</Trans>}
@@ -240,7 +240,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             formatValue={formatThreat}
             pending={showPending}
           />
-          <Text as="div" variant="title-md" className="flex items-center justify-center text-muted-foreground">×</Text>
+          <Text as="div" variant="title-md" className="flex items-center justify-center text-default-secondary">×</Text>
           <FactorPaper
             tab="susceptibility"
             explainChanges={opensChanges}
@@ -254,7 +254,7 @@ export const AleDecompositionCard: FunctionComponent<AleDecompositionCardProps> 
             formatValue={formatDefences}
             pending={showPending}
           />
-          <Text as="div" variant="title-md" className="flex items-center justify-center text-muted-foreground">×</Text>
+          <Text as="div" variant="title-md" className="flex items-center justify-center text-default-secondary">×</Text>
           <FactorPaper
             tab="magnitude"
             explainChanges={opensChanges}

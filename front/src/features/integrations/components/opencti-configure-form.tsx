@@ -33,7 +33,7 @@ const SelectedStreamDetail: FunctionComponent<{ stream: OpenctiStream }> = ({ st
     <OpenctiStreamVerdictNotice verdict={stream.verdict} missingRelationships={stream.missingRelationships} />
     {!stream.replaysHistory && <OpenctiStreamHistoryNotice />}
     <div className="flex flex-col gap-1">
-      <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">{t`Stream filter`}</Text>
+      <Text as="span" variant="content-compact" className="uppercase text-default-secondary">{t`Stream filter`}</Text>
       <OpenctiStreamFilter filterGroup={stream.filterGroup} rawFilter={stream.rawFilter} />
     </div>
   </div>

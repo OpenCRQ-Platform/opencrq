@@ -20,7 +20,7 @@ import { DependencyGraphNodeBadge } from './dependency-graph-node-badge';
 import { InheritedCriteriaLegend, InheritedCriteriaTiles } from './link-role-display';
 
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SECTION_RULE = '1px solid var(--fds-border-elevation-subtle-soft)';
+const SECTION_RULE = '1px solid var(--border-elevation-subtle-soft)';
 
 interface DependencyGraphLinkCardProps {
   edge: DrawnEdge,
@@ -118,8 +118,8 @@ const RelationSection: FunctionComponent<RelationSectionProps> = ({ link, byId, 
 
       {lift !== null && other.asset !== null && (
         <div
-          className="mx-3.5 mb-3 flex flex-col gap-1.5 rounded-[var(--fds-radius-sm)] p-2.5"
-          style={{ backgroundColor: 'color-mix(in srgb, var(--fds-color-feedback-neutral-secondary) 12%, transparent)' }}
+          className="mx-3.5 mb-3 flex flex-col gap-1.5 rounded-[var(--radius-sm)] p-2.5"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--color-feedback-neutral-secondary) 12%, transparent)' }}
         >
           <Text as="span" variant="content-compact" className="flex items-center justify-between gap-2">
             <span className="text-default-secondary">{t`Criticality given`}</span>
@@ -242,7 +242,7 @@ export const DependencyGraphLinkCard: FunctionComponent<DependencyGraphLinkCardP
   return (
     <aside
       aria-label={mutual ? t`Selected links` : t`Selected link`}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] shadow-lg"
+      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[300px] flex-col overflow-y-auto rounded-md border border-elevation-subtle-soft bg-[var(--bg-elevation-default-layer-1)] shadow-lg"
     >
       {edge.links.map((link, index) => (
         <div key={link.id} className="flex flex-col" style={index > 0 ? { borderTop: SECTION_RULE } : undefined}>

@@ -18,14 +18,14 @@ interface ScenarioAleCellProps {
 export const ScenarioAleCell: FunctionComponent<ScenarioAleCellProps> = ({ latestRun, noMappedAsset }) => {
   if (noMappedAsset) {
     return (
-      <Text as="span" variant="content-compact" className="text-muted-foreground whitespace-nowrap">
+      <Text as="span" variant="content-compact" className="text-default-secondary whitespace-nowrap">
         <Trans>Not priced</Trans>
       </Text>
     );
   }
   if (!latestRun) {
     return (
-      <Text as="span" variant="content-compact" className="text-muted-foreground whitespace-nowrap">
+      <Text as="span" variant="content-compact" className="text-default-secondary whitespace-nowrap">
         <Trans>Not simulated</Trans>
       </Text>
     );

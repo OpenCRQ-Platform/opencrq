@@ -71,8 +71,8 @@ export const RunErrorsDrawer: FunctionComponent<{
         <DisplayDrawer title={t`Errors`} open onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-4">
             <div
-              className="flex items-start gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
-              style={{ background: 'var(--fds-color-feedback-info-secondary-transparency-30)' }}
+              className="flex items-start gap-2.5 rounded-[var(--radius-sm)] px-5 py-3"
+              style={{ background: 'var(--color-feedback-info-secondary-transparency-30)' }}
             >
               <Icon name="triangle-alert" size={20} className="mt-0.5 text-feedback-info-primary" />
               <span className="font-content-base text-content-base">

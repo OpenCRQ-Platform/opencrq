@@ -11,10 +11,10 @@ import { niceTicks, PROBABILITY_TICK_STEP } from '../loss-exceedance-utils';
 
 const MIN_HEIGHT = 240;
 const MARGIN = { top: 16, right: 36, bottom: 44, left: 52 };
-const CURVE_COLOR = 'var(--fds-color-feedback-warning-primary)';
-const ALE_COLOR = 'var(--fds-color-filigran-brand-primary)';
-const OUTSIDE_COLOR = 'var(--fds-color-feedback-error-primary)';
-const WITHIN_COLOR = 'var(--fds-color-feedback-success-primary)';
+const CURVE_COLOR = 'var(--color-feedback-warning-primary)';
+const ALE_COLOR = 'var(--color-filigran-brand-primary)';
+const OUTSIDE_COLOR = 'var(--color-feedback-error-primary)';
+const WITHIN_COLOR = 'var(--color-feedback-success-primary)';
 const DIAMOND = 11;
 
 export interface LossExceedanceThreshold {
@@ -162,7 +162,7 @@ export const ToleranceReadingDot: FunctionComponent<{ scale: ExceedanceScale, to
     cy={scale.y(reading.probability)}
     r={5}
     fill={toleranceVerdictColor(outside)}
-    stroke="var(--fds-bg-elevation-default)"
+    stroke="var(--bg-elevation-default)"
     strokeWidth={2}
   />
 );
@@ -184,7 +184,7 @@ export const ToleranceTooltip: FunctionComponent<{ scale: ExceedanceScale, toler
       <button
         type="button"
         aria-label={t`Risk tolerance point`}
-        className="absolute size-6 -translate-x-1/2 -translate-y-1/2 cursor-help rounded-full bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute size-6 -translate-x-1/2 -translate-y-1/2 cursor-help rounded-full bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-focus"
         style={{ left: scale.x(tolerance.annualLoss), top: scale.y(tolerance.maxExceedanceProbability) }}
       />
     </TooltipTrigger>
@@ -221,7 +221,7 @@ export const ToleranceDiamond: FunctionComponent<{ scale: ExceedanceScale, toler
       transform={`rotate(45 ${cx} ${cy})`}
       className="text-default-primary"
       fill="currentColor"
-      stroke="var(--fds-bg-elevation-default)"
+      stroke="var(--bg-elevation-default)"
       strokeWidth={2}
     />
   );

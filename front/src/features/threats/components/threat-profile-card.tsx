@@ -9,7 +9,7 @@ import { sourceKindLabel } from './threat-list-utils';
 
 const StatedValues: FunctionComponent<{ values: Array<string> }> = ({ values }) => (
   values.length === 0
-    ? <span className="text-muted-foreground">{EMPTY_VALUE}</span>
+    ? <span className="text-default-secondary">{EMPTY_VALUE}</span>
     : (
       <div className="flex flex-wrap gap-2">
         {values.map((value) => <Chip key={value} label={value} />)}
@@ -37,7 +37,7 @@ export const ThreatProfileCard: FunctionComponent<ThreatProfileCardProps> = ({ d
   return (
     <SectionCard title={t`Profile`} className="h-full" cardClassName="flex-1">
       <div className="flex flex-col gap-3">
-        <Text variant="content-compact" className="text-muted-foreground">{t`Declared intent`}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{t`Declared intent`}</Text>
         {nothingDeclared ? <p>{t`No source describing this threat declared a motivation or a goal.`}</p> : (
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <CardField title={t`Primary motivation`}>
@@ -49,7 +49,7 @@ export const ThreatProfileCard: FunctionComponent<ThreatProfileCardProps> = ({ d
             {/* Plain text, never a chip: a goal is free text and a chip would truncate it. */}
             <CardField title={t`Goals`} className="col-span-2">
               {declaredIntent.goals.length === 0
-                ? <span className="text-muted-foreground">{EMPTY_VALUE}</span>
+                ? <span className="text-default-secondary">{EMPTY_VALUE}</span>
                 : (
                   <ul className="flex flex-col gap-1">
                     {declaredIntent.goals.map(({ value }) => <li key={value}>{value}</li>)}
@@ -59,7 +59,7 @@ export const ThreatProfileCard: FunctionComponent<ThreatProfileCardProps> = ({ d
           </div>
         )}
       </div>
-      <div className="border-t border-border-light" />
+      <div className="border-t border-elevation-subtle" />
       <div className="grid grid-cols-2 gap-x-6 gap-y-4">
         {analysis.entityType === 'threat-actor' && (
           <>
@@ -85,7 +85,7 @@ export const ThreatProfileCard: FunctionComponent<ThreatProfileCardProps> = ({ d
         <InfoField title={t`Original Creation Date`} value={optionalDate(analysis.stixCreated)} />
         {origin.kind === 'stix-import' && (
           <CardField title={t`STIX ID`} className="col-span-2">
-            <Text as="span" variant="content-compact" className="font-mono text-muted-foreground break-all">{origin.stixId}</Text>
+            <Text as="span" variant="content-compact" className="font-mono text-default-secondary break-all">{origin.stixId}</Text>
           </CardField>
         )}
       </div>

@@ -72,7 +72,7 @@ export const HiddenThreatsHint: FunctionComponent = () => {
           priority="tertiary"
           size="sm"
           aria-label={title}
-          icon={<Icon name="triangle-alert" size={16} className="text-[color:var(--fds-color-feedback-alert-primary)]" aria-hidden />}
+          icon={<Icon name="triangle-alert" size={16} className="text-[color:var(--color-feedback-alert-primary)]" aria-hidden />}
         />
       </TooltipHint>
     </TooltipHintProvider>

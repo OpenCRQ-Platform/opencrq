@@ -8,10 +8,10 @@ import { cn } from '../../utils';
 export type HighlightColor = 'red' | 'blue' | 'green' | 'orange';
 
 export const HIGHLIGHT_CLASSES: Record<HighlightColor, { bg: string, border: string, indicator: string, chevronHover: string, text: string }> = {
-  red: { bg: 'bg-red-500/15', border: 'border-red-500', indicator: 'bg-red-500', chevronHover: 'hover:bg-red-500/30', text: 'text-red-500' },
-  blue: { bg: 'bg-blue-500/15', border: 'border-blue-500', indicator: 'bg-blue-500', chevronHover: 'hover:bg-blue-500/30', text: 'text-blue-500' },
-  green: { bg: 'bg-green-500/15', border: 'border-green-500', indicator: 'bg-green-500', chevronHover: 'hover:bg-green-500/30', text: 'text-green-500' },
-  orange: { bg: 'bg-orange-500/15', border: 'border-orange-500', indicator: 'bg-orange-500', chevronHover: 'hover:bg-orange-500/30', text: 'text-orange-500' },
+  red: { bg: 'bg-feedback-error-primary/15', border: 'border-feedback-error-primary', indicator: 'bg-feedback-error-primary', chevronHover: 'hover:bg-feedback-error-primary/30', text: 'text-feedback-error-primary' },
+  blue: { bg: 'bg-feedback-info-primary/15', border: 'border-feedback-info-primary', indicator: 'bg-feedback-info-primary', chevronHover: 'hover:bg-feedback-info-primary/30', text: 'text-feedback-info-primary' },
+  green: { bg: 'bg-feedback-success-primary/15', border: 'border-feedback-success-primary', indicator: 'bg-feedback-success-primary', chevronHover: 'hover:bg-feedback-success-primary/30', text: 'text-feedback-success-primary' },
+  orange: { bg: 'bg-feedback-warning-primary/15', border: 'border-feedback-warning-primary', indicator: 'bg-feedback-warning-primary', chevronHover: 'hover:bg-feedback-warning-primary/30', text: 'text-feedback-warning-primary' },
 };
 
 /** Emphasis of a cell marker. Kept generic: the caller names its own meaning in the label. */
@@ -133,12 +133,12 @@ const CellTooltip = ({ highlight, externalId, name, children }: {
         </TooltipTrigger>
         <TooltipContent side="right" className="flex w-[17rem] flex-col gap-2 p-[10px_12px]">
           <span className="flex flex-col">
-            <Text variant="content-caption" className="font-mono text-muted-foreground">{externalId}</Text>
+            <Text variant="content-caption" className="font-mono text-default-secondary">{externalId}</Text>
             <span className="font-medium">{name}</span>
           </span>
           {highlight.tooltipContent}
           {highlight.tooltipHint !== undefined && (
-            <span className="border-t border-border pt-1.5 text-muted-foreground">{highlight.tooltipHint}</span>
+            <span className="border-t border-elevation-subtle pt-1.5 text-default-secondary">{highlight.tooltipHint}</span>
           )}
         </TooltipContent>
       </Tooltip>
@@ -158,25 +158,25 @@ const CellTooltip = ({ highlight, externalId, name, children }: {
             {entry.label}: {entry.value}
           </p>
         ))}
-        {highlight.tooltipHint !== undefined && <p className="mt-1 text-muted-foreground">{highlight.tooltipHint}</p>}
+        {highlight.tooltipHint !== undefined && <p className="mt-1 text-default-secondary">{highlight.tooltipHint}</p>}
       </TooltipContent>
     </Tooltip>
   );
 };
 
 const MARKER_CLASSES: Record<MarkerTone, string> = {
-  default: 'text-muted-foreground',
+  default: 'text-default-secondary',
   danger: HIGHLIGHT_CLASSES.red.text,
 };
 
 const FILL_CLASSES: Record<FillTone, string> = {
-  default: 'bg-muted-foreground',
-  positive: 'bg-secondary',
-  warning: 'bg-orange',
-  danger: 'bg-destructive',
+  default: 'bg-feedback-neutral-secondary-transparency-30',
+  positive: 'bg-filigran-tonic-primary',
+  warning: 'bg-feedback-warning-primary',
+  danger: 'bg-feedback-error-primary',
 };
 
-const BAR_TRACK_COLOR = 'var(--fds-color-feedback-neutral-secondary-transparency-30)';
+const BAR_TRACK_COLOR = 'var(--color-feedback-neutral-secondary-transparency-30)';
 
 /** The cell's bars, each with its icon and its figure, and its name when `named`. */
 export const CellBars: FunctionComponent<{ bars: Array<CellBar>, named?: boolean, className?: string }> = ({ bars, named, className }) => (
@@ -195,15 +195,15 @@ export const CellBars: FunctionComponent<{ bars: Array<CellBar>, named?: boolean
             bar.icon !== undefined && name !== undefined && 'grid-cols-[12px_5rem_minmax(0,1fr)_44px]',
           )}
         >
-          {bar.icon !== undefined && <span aria-hidden="true" className="flex text-muted-foreground">{bar.icon}</span>}
-          {name !== undefined && <Text as="span" variant="content-compact" aria-hidden="true" className="truncate text-muted-foreground">{name}</Text>}
+          {bar.icon !== undefined && <span aria-hidden="true" className="flex text-default-secondary">{bar.icon}</span>}
+          {name !== undefined && <Text as="span" variant="content-compact" aria-hidden="true" className="truncate text-default-secondary">{name}</Text>}
           <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full" style={{ backgroundColor: BAR_TRACK_COLOR }}>
             <span
               className="block h-full rounded-full"
               style={{ width: `${Math.min(100, Math.max(0, bar.ratio * 100))}%`, backgroundColor: bar.fillColor }}
             />
           </span>
-          <Text as="span" variant="content-compact-medium" aria-hidden="true" className="text-right leading-none tabular-nums" style={{ color: bar.figureColor }}>
+          <Text as="span" variant="content-compact-medium" aria-hidden="true" className="text-right tabular-nums" style={{ color: bar.figureColor }}>
             {bar.figure}
           </Text>
         </span>
@@ -217,7 +217,7 @@ export const CellReadings: FunctionComponent<{ readings: Array<CellReading>, cla
     {readings.map((reading, index) => (
       <span key={index} role="img" aria-label={reading.label} className="inline-flex items-center gap-[3px]" style={{ color: reading.color }}>
         <span aria-hidden="true" className="flex">{reading.icon}</span>
-        {reading.figure !== '' && <Text variant="content-caption" aria-hidden="true" className="font-semibold leading-none tabular-nums">{reading.figure}</Text>}
+        {reading.figure !== '' && <Text variant="content-caption" aria-hidden="true" className="font-semibold tabular-nums">{reading.figure}</Text>}
       </span>
     ))}
   </span>
@@ -266,11 +266,11 @@ const TechniqueLabel = ({ externalId, name, highlight }: {
       ? (
         <span className="flex items-start justify-between gap-2">
           <span className="flex min-w-0 flex-1 flex-col">
-            <Text variant="content-caption" className="font-mono text-muted-foreground">{externalId}</Text>
+            <Text variant="content-caption" className="font-mono text-default-secondary">{externalId}</Text>
             <Text
               as="span"
               variant="content-compact"
-              className={cn('line-clamp-2 min-h-8', highlight!.outlined === true && 'text-muted-foreground')}
+              className={cn('line-clamp-2 min-h-8', highlight!.outlined === true && 'text-default-secondary')}
             >
               {name}
             </Text>
@@ -285,8 +285,8 @@ const TechniqueLabel = ({ externalId, name, highlight }: {
               className={cn(
                 'shrink-0 font-medium',
                 highlight!.outlined === true
-                  ? 'max-w-[52%] text-right text-muted-foreground'
-                  : 'whitespace-nowrap leading-none',
+                  ? 'max-w-[52%] text-right text-default-secondary'
+                  : 'whitespace-nowrap',
               )}
               style={highlight!.markerColor === undefined ? undefined : { color: highlight!.markerColor }}
             >
@@ -297,7 +297,7 @@ const TechniqueLabel = ({ externalId, name, highlight }: {
       )
       : (
         <>
-          <Text variant="content-caption" className="font-mono text-muted-foreground">{externalId}</Text>
+          <Text variant="content-caption" className="font-mono text-default-secondary">{externalId}</Text>
           <br />
           <Text as="span" variant="content-compact">{name}</Text>
           {/* The category label below already speaks the marker's figure, so the visible mark stays
@@ -310,7 +310,7 @@ const TechniqueLabel = ({ externalId, name, highlight }: {
         </>
       )}
     {highlight?.fill !== undefined && (
-      <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-muted">
+      <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-elevation-highlight">
         <span
           className={cn('block h-full rounded-full', highlight.accent === undefined && FILL_CLASSES[highlight.fill.tone])}
           style={{
@@ -401,7 +401,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
     <div
       className={cn(
         'border',
-        hasBorder && !isAccented && subAccent === undefined && !isNeutralCell(highlight) ? styles.border : 'border-border',
+        hasBorder && !isAccented && subAccent === undefined && !isNeutralCell(highlight) ? styles.border : 'border-elevation-subtle',
         highlight?.outlined === true && 'border-dashed',
       )}
       style={frameAccent === undefined ? undefined : accentBorderStyle(frameAccent)}
@@ -422,7 +422,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
                 e.stopPropagation();
                 setExpanded(!expanded);
               }}
-              className={cn('mt-0.5 flex-shrink-0 rounded p-0.5', isHighlighted ? styles.chevronHover : 'hover:bg-muted')}
+              className={cn('mt-0.5 flex-shrink-0 rounded p-0.5', isHighlighted ? styles.chevronHover : 'hover:bg-elevation-highlight')}
             >
               {expanded
                 ? <Icon name="chevron-down" size={20} />
@@ -444,7 +444,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
               as="div"
               variant="content-caption"
               className={cn(
-                'absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 text-white',
+                'absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full px-1 py-0.5 text-negative-primary',
                 styles.indicator,
               )}
             >
@@ -454,7 +454,7 @@ export const TtpMatrixCell: FunctionComponent<TtpMatrixCellProps> = ({
         </div>
       </CellTooltip>
       {expanded && shownSubTechniques.length > 0 && (
-        <div className={cn('border-t pl-5', hasBorder && !isAccented ? styles.border : 'border-border')}>
+        <div className={cn('border-t pl-5', hasBorder && !isAccented ? styles.border : 'border-elevation-subtle')}>
           {shownSubTechniques.map((sub) => (
             <SubTechniqueRow
               key={sub.id}
@@ -486,10 +486,10 @@ const SubTechniqueRow: FunctionComponent<{
       <div
         className={cn(
           'border',
-          isHighlighted && accent === undefined && !isNeutralCell(highlight) ? styles.border : 'border-border',
+          isHighlighted && accent === undefined && !isNeutralCell(highlight) ? styles.border : 'border-elevation-subtle',
           highlight?.outlined === true && 'border-dashed',
           isHighlighted && highlight.outlined !== true && accent === undefined && !isNeutralCell(highlight) && styles.bg,
-          !isHighlighted && hasHighlights && 'text-muted-foreground',
+          !isHighlighted && hasHighlights && 'text-default-secondary',
         )}
         style={accent === undefined ? undefined : accentStyle(accent)}
       >

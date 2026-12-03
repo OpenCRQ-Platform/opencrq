@@ -57,7 +57,7 @@ export const LossDriversDataTable: FunctionComponent<LossDriversDataTableProps> 
     <>
       <div>
         <Text as="h1" variant="title-md">{t`Loss Drivers`}</Text>
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {t`Browse the reference catalog of loss drivers, grouped by loss category.`}
         </Text>
       </div>
@@ -66,14 +66,14 @@ export const LossDriversDataTable: FunctionComponent<LossDriversDataTableProps> 
         {isLoading && (
           <div className="space-y-2">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg border bg-muted" />
+              <div key={i} className="h-12 animate-pulse rounded-lg border bg-elevation-highlight" />
             ))}
           </div>
         )}
 
         {!isLoading && categories.length === 0 && (
           <div className="flex flex-col items-center gap-4 py-16 text-center">
-            <p className="text-muted-foreground">{t`No loss drivers yet.`}</p>
+            <p className="text-default-secondary">{t`No loss drivers yet.`}</p>
           </div>
         )}
 
@@ -127,7 +127,7 @@ export const LossDriversDataTable: FunctionComponent<LossDriversDataTableProps> 
                               {driver.name}
                             </button>
                           </TableCell>
-                          <TableCell className="overflow-hidden truncate text-muted-foreground">
+                          <TableCell className="overflow-hidden truncate text-default-secondary">
                             {truncateDescription(driver.description)}
                           </TableCell>
                           <TableCell className="overflow-hidden truncate">

@@ -130,7 +130,7 @@ export const ExplanationDialogButton: FunctionComponent<ExplanationDialogContent
             aria-label={triggerLabel}
             onClick={(event) => event.stopPropagation()}
             className={cn(
-              'inline-flex size-[18px] shrink-0 cursor-help items-center justify-center rounded-full border border-transparent text-default-secondary transition-colors hover:border-[color:var(--fds-border-elevation-subtle)] hover:text-[color:var(--fds-color-filigran-brand-primary)]',
+              'inline-flex size-[18px] shrink-0 cursor-help items-center justify-center rounded-full border border-transparent text-default-secondary transition-colors hover:border-[color:var(--border-elevation-subtle)] hover:text-[color:var(--color-filigran-brand-primary)]',
               className,
             )}
           >

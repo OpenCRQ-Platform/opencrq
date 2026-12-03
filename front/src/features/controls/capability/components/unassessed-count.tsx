@@ -53,8 +53,8 @@ export const UnassessedCount: FunctionComponent<UnassessedCountProps> = ({ count
 
   return (
     <>
-      <Text variant="content-compact" className="text-muted-foreground">
-        <strong className="text-foreground">{count}</strong>
+      <Text variant="content-compact" className="text-default-secondary">
+        <strong className="text-default-primary">{count}</strong>
         {' '}
         {t({ message: plural(count, { one: 'control not assessed', other: 'controls not assessed' }) })}
       </Text>

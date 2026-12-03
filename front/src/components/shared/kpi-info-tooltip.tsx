@@ -7,7 +7,7 @@ import type { FunctionComponent, ReactNode } from 'react';
  * trigger has to be an explicit button behind `asChild` carrying the design system's focus ring.
  */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-const TRIGGER_CLASSES = 'inline-flex shrink-0 items-center justify-center rounded-md p-2 text-[color:var(--fds-color-feedback-info-primary)] hover:bg-[var(--fds-bg-elevation-highlight)] focus-visible:outline-none focus-visible:ring-2 ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus';
+const TRIGGER_CLASSES = 'inline-flex shrink-0 items-center justify-center rounded-md p-2 text-[color:var(--color-feedback-info-primary)] hover:bg-elevation-highlight focus-visible:outline-none focus-visible:ring-2 ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus';
 
 interface KpiInfoTooltipProps {
   cardLabel: string,

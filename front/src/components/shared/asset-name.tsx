@@ -9,10 +9,8 @@ interface AssetNameProps extends AssetNameParts {
   className?: string,
 }
 
-// Inside a link the colour is the link's, so the name still reads as clickable. The arbitrary form
-// of the muted colour is what lets that variant win: `fds.css` ships `text-default-secondary`
-// unlayered, which beats any variant of ours.
-const mutedClassName = 'text-[color:var(--fds-text-default-secondary)] in-[a]:text-[color:inherit]';
+// Inside a link the colour is the link's, so the name still reads as clickable.
+const mutedClassName = 'text-default-secondary in-[a]:text-inherit';
 
 /** The one way to show an asset's name: the muted paint tells a deduced or missing name from a real one. */
 export const AssetName: FunctionComponent<AssetNameProps> = ({ name, derivedName, className }) => {

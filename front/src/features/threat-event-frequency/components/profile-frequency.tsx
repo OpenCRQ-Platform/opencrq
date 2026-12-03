@@ -16,14 +16,14 @@ import { countryNoteText, formatAttempts, formatRange, recurrenceText, sectorNot
 
 const RangeBar: FunctionComponent<TefRange> = ({ low, likely, high }) => (
   <span aria-hidden="true" className="flex flex-col gap-1">
-    <span className="relative block h-2.5 rounded-full bg-[var(--fds-bg-elevation-highlight)]">
+    <span className="relative block h-2.5 rounded-full bg-elevation-highlight">
       <span
-        className="absolute inset-y-0 rounded-full bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_35%,transparent)]"
+        className="absolute inset-y-0 rounded-full bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_35%,transparent)]"
         style={{ left: `${rangePercent(low)}%`, width: `${rangePercent(high) - rangePercent(low)}%` }}
       />
       <span className="absolute -inset-y-1 w-0.5 rounded-full bg-filigran-brand-primary" style={{ left: `${rangePercent(likely)}%` }} />
     </span>
-    <Text variant="content-caption" className="flex justify-between text-muted-foreground">
+    <Text variant="content-caption" className="flex justify-between text-default-secondary">
       {RANGE_SCALE_DECADES.map((decade) => <span key={decade}>{formatNumber(decade)}</span>)}
     </Text>
   </span>
@@ -46,7 +46,7 @@ export const ProfileChip: FunctionComponent<ProfileChipProps> = ({ label, note }
   }
   return (
     <TooltipHint hint={<><span className="block font-medium">{label}</span>{note}</>}>
-      <button type="button" aria-label={`${label}. ${note}`} onClick={(event) => event.stopPropagation()} className="inline-flex min-w-0 max-w-full cursor-help rounded-[var(--fds-radius-sm)] focus-visible:outline-none focus-visible:ring-2 ring-focus">
+      <button type="button" aria-label={`${label}. ${note}`} onClick={(event) => event.stopPropagation()} className="inline-flex min-w-0 max-w-full cursor-help rounded-[var(--radius-sm)] focus-visible:outline-none focus-visible:ring-2 ring-focus">
         <Chip severity="medium" label={label} startIcon={<Icon name="info" size={16} />} className="min-w-0 max-w-full" />
       </button>
     </TooltipHint>
@@ -78,7 +78,7 @@ const Panel: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
 );
 
 const PanelTitle: FunctionComponent<{ children: ReactNode, hint: string, hintLabel: string }> = ({ children, hint, hintLabel }) => (
-  <Text as="span" variant="content-compact" className="flex items-center gap-1 text-muted-foreground">
+  <Text as="span" variant="content-compact" className="flex items-center gap-1 text-default-secondary">
     {children}
     <InfoTooltip label={hintLabel}>{hint}</InfoTooltip>
   </Text>
@@ -86,7 +86,7 @@ const PanelTitle: FunctionComponent<{ children: ReactNode, hint: string, hintLab
 
 const ProfileField: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-2">
-    <Text as="span" variant="content-compact" className="flex min-h-7 items-center text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="flex min-h-7 items-center text-default-secondary">{label}</Text>
     <span className="flex min-h-7 flex-wrap items-center gap-1">{children}</span>
   </div>
 );
@@ -114,8 +114,8 @@ const ProfileCard: FunctionComponent<ProfileCardProps> = ({ total, labels, notes
             <PanelTitle hintLabel={t`How this number is built`} hint={t`The sum of the most likely values of the attack outcomes below.`}>
               {t`Attack attempts per year`}
             </PanelTitle>
-            <Text as="span" variant="title-jumbo" className="leading-none text-filigran-brand-primary">{attempts}</Text>
-            {totalRecurrence !== undefined && <span className="text-muted-foreground">{totalRecurrence}</span>}
+            <Text as="span" variant="title-jumbo" className="text-filigran-brand-primary">{attempts}</Text>
+            {totalRecurrence !== undefined && <span className="text-default-secondary">{totalRecurrence}</span>}
           </Panel>
           <Panel>
             <PanelTitle hintLabel={t`What the range covers`} hint={t`From the sum of the attack outcomes' minimums to the sum of their maximums.`}>
@@ -123,7 +123,7 @@ const ProfileCard: FunctionComponent<ProfileCardProps> = ({ total, labels, notes
             </PanelTitle>
             <span className="flex items-baseline gap-2">
               <Text as="span" variant="title-md" className="font-mono tabular-nums">{range}</Text>
-              <span className="text-muted-foreground">{t`per year`}</span>
+              <span className="text-default-secondary">{t`per year`}</span>
             </span>
             <span className="mt-1.5"><RangeBar {...total} /></span>
           </Panel>
@@ -171,7 +171,7 @@ const gapText = (scenario: ScopeScenarioTef & { likely: number }, gap: ScenarioT
 const ScenariosCell: FunctionComponent<{ row: OutcomeTableRow, scopeId: string }> = ({ row, scopeId }) => {
   const { scenarios, read } = row;
   if (scenarios.length === 0) {
-    return <span className="block truncate text-muted-foreground">{t`None`}</span>;
+    return <span className="block truncate text-default-secondary">{t`None`}</span>;
   }
   const gaps = scenarios.flatMap((scenario) => {
     const gap = scenarioTefGap(scenario, read);
@@ -251,7 +251,7 @@ const OutcomesSection: FunctionComponent<OutcomesSectionProps> = ({ reading, sco
       header: t`Range`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="block whitespace-nowrap text-right font-mono tabular-nums text-muted-foreground">
+        <span className="block whitespace-nowrap text-right font-mono tabular-nums text-default-secondary">
           {formatRange(row.original.read.low, row.original.read.high)}
         </span>
       ),
@@ -277,7 +277,7 @@ const OutcomesSection: FunctionComponent<OutcomesSectionProps> = ({ reading, sco
   return (
     <SectionCard title={t`Attack outcomes`}>
       {rows.length === 0
-        ? <Text variant="content-compact" className="text-muted-foreground"><Trans>No attack outcome to show.</Trans></Text>
+        ? <Text variant="content-compact" className="text-default-secondary"><Trans>No attack outcome to show.</Trans></Text>
         : (
           <div className="flex flex-col gap-4">
             <DataPageLayout
@@ -287,7 +287,7 @@ const OutcomesSection: FunctionComponent<OutcomesSectionProps> = ({ reading, sco
               search={{ placeholder: t`Search attack outcomes...`, texts: (outcome) => [outcome.name] }}
               initialSorting={[{ id: 'attempts', desc: true }]}
             />
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>An attempt is an attack carried out, whether it succeeds or not.</Trans>
             </Text>
           </div>

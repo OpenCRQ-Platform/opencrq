@@ -53,8 +53,8 @@ const UnpricedFigure: FunctionComponent<{ readiness: ScenarioReadiness, onManage
   return (
     <>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <Text as="span" variant="title-sm" className="text-muted-foreground"><Trans>Not priced</Trans></Text>
-        <Text as="span" variant="content-compact" className="truncate text-muted-foreground">
+        <Text as="span" variant="title-sm" className="text-default-secondary"><Trans>Not priced</Trans></Text>
+        <Text as="span" variant="content-compact" className="truncate text-default-secondary">
           {noMappedAsset ? t`No mapped asset` : readiness.missing.length > 0 ? t`Needs ${missingInputs}` : t`Ready to simulate`}
         </Text>
       </span>
@@ -63,7 +63,7 @@ const UnpricedFigure: FunctionComponent<{ readiness: ScenarioReadiness, onManage
           as="button"
           variant="content-compact"
           type="button"
-          className="whitespace-nowrap text-primary"
+          className="whitespace-nowrap text-filigran-brand-primary"
           // The card itself navigates to the scenario, and this affordance answers the scope.
           onClick={(event) => {
             event.stopPropagation();
@@ -73,7 +73,7 @@ const UnpricedFigure: FunctionComponent<{ readiness: ScenarioReadiness, onManage
           <Trans>Manage assets</Trans>
         </Text>
       ) : (
-        <Text as="span" variant="content-compact" className="whitespace-nowrap text-primary"><Trans>Simulate</Trans></Text>
+        <Text as="span" variant="content-compact" className="whitespace-nowrap text-filigran-brand-primary"><Trans>Simulate</Trans></Text>
       )}
     </>
   );
@@ -110,7 +110,7 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
     >
       <CardHeader
         action={(
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem onClick={() => onDelete(id)}>
               <Trans>Delete</Trans>
             </IconActionsItem>
@@ -133,7 +133,7 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
             // two, it runs out of a narrow card.
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <Text as="span" variant="title-sm" className="font-semibold tabular-nums text-foreground">
+                <Text as="span" variant="title-sm" className="font-semibold tabular-nums text-default-primary">
                   {formatDollar(pricedRun.aleMean)}
                 </Text>
                 {/* No period label: the words do not fit beside the figure at card width. */}
@@ -149,14 +149,14 @@ export const RiskScenarioCard: FunctionComponent<RiskScenarioCardProps> = ({
           )}
       </div>
       <ScenarioLifeline points={lifeline} />
-      <Text as="dl" variant="content-compact" className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
-        <dt className="text-muted-foreground"><Trans>Outcome</Trans></dt>
+      <Text as="dl" variant="content-compact" className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
+        <dt className="text-default-secondary"><Trans>Outcome</Trans></dt>
         <dd className="m-0 truncate">{attackOutcome.name}</dd>
-        <dt className="text-muted-foreground"><Trans>Targets</Trans></dt>
+        <dt className="text-default-secondary"><Trans>Targets</Trans></dt>
         <dd className="m-0 truncate">{targets === '' ? <EmptyValue /> : targets}</dd>
-        <dt className="text-muted-foreground"><Trans>Owner</Trans></dt>
+        <dt className="text-default-secondary"><Trans>Owner</Trans></dt>
         <dd className="m-0 truncate">{owner?.name ?? <EmptyValue />}</dd>
-        <dt className="text-muted-foreground"><Trans>Simulated</Trans></dt>
+        <dt className="text-default-secondary"><Trans>Simulated</Trans></dt>
         <dd className="m-0 flex min-w-0 items-center gap-1.5">
           <span className="truncate">
             {latestRun === null ? <Trans>Never</Trans> : formatRelativeTime(latestRun.createdAt)}

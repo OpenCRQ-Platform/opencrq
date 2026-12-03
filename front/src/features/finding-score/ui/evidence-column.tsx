@@ -26,14 +26,14 @@ interface EvidenceRowProps {
 
 export const EvidenceRow: FunctionComponent<EvidenceRowProps> = ({ label, children, absent }) => (
   <div className={`grid grid-cols-[1fr_auto] items-baseline gap-2 py-[0.15rem] ${absent === true ? 'opacity-50' : ''}`}>
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
     <Text as="span" variant="content-compact" className="text-right">{children}</Text>
   </div>
 );
 
 /** Heads a labelled sub-block of a panel, set apart from the rows above it. */
 export const EvidenceGroupDivider: FunctionComponent<{ label: string }> = ({ label }) => (
-  <span className="mt-2 mb-1 block border-t border-dashed border-[var(--fds-border-elevation-subtle)] pt-1 font-content-code text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-muted-foreground">
+  <span className="mt-2 mb-1 block border-t border-dashed border-elevation-subtle pt-1 font-content-code text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
     {label}
   </span>
 );
@@ -55,14 +55,14 @@ export const StrengthCells: FunctionComponent<{
       <span
         key={index}
         className={cn(
-          'block border border-[var(--fds-border-elevation-subtle)]',
+          'block border border-elevation-subtle',
           large === true ? 'h-[11px] w-[14px]' : 'h-[7px] w-[9px]',
         )}
         style={index < filled
           ? {
             backgroundColor: struckDown === true
-              ? 'var(--fds-border-elevation-subtle)'
-              : 'var(--fds-text-default-secondary)',
+              ? 'var(--border-elevation-subtle)'
+              : 'var(--text-default-secondary)',
           }
           : undefined}
       />
@@ -122,15 +122,15 @@ export const EvidenceColumn: FunctionComponent<EvidenceColumnProps> = ({ accent,
     >
       <span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-[0.05rem]">
         {/* The title is read whole, so a word wider than the tile breaks with a hyphen rather than being truncated. */}
-        <span className="col-span-2 flex items-center gap-1.5 hyphens-auto font-content-compact-bold text-content-compact-bold uppercase tracking-[var(--fds-tracking-relaxed)]">
+        <span className="col-span-2 flex items-center gap-1.5 hyphens-auto font-content-compact-bold text-content-compact-bold uppercase tracking-[var(--tracking-relaxed)]">
           {COLUMN_ICON[accent]}
           {name}
           {nameAdornment}
         </span>
-        <Text as="span" variant="content-compact" className="lowercase text-muted-foreground">{columnQuestion(accent)}</Text>
+        <Text as="span" variant="content-compact" className="lowercase text-default-secondary">{columnQuestion(accent)}</Text>
         <ScoreGaugeMark score={figure} band={band} label={gaugeLabel} />
       </span>
-      <span aria-hidden className="my-3 block h-px bg-[var(--fds-border-elevation-subtle)]" />
+      <span aria-hidden className="my-3 block h-px bg-[var(--border-elevation-subtle)]" />
       {children}
     </Paper>
   );

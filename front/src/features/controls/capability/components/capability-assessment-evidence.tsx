@@ -46,7 +46,7 @@ const buildColumns = (): Array<ColumnDefWithOptionsHeader<AssessmentEvidenceRow,
         from="/$tenantId/{-$organizationId}"
         to="compliance/assessments/$assessmentId"
         params={{ assessmentId: row.original.assessmentId }}
-        className="text-primary hover:underline"
+        className="text-filigran-brand-primary hover:underline"
       >
         {row.original.assessmentName}
       </Link>
@@ -86,7 +86,7 @@ export const CapabilityAssessmentEvidence: FunctionComponent<{ capabilityId: str
         storageKey="capability.assessmentEvidence"
         hideToolbar
         emptyState={(
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No published assessment answers a requirement linked to this control.</Trans>
           </Text>
         )}

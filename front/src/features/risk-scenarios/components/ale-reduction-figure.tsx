@@ -18,10 +18,10 @@ export const AleReductionFigure: FunctionComponent<AleReductionFigureProps> = ({
   const spread = low !== null && high !== null ? t`p10 ${low} to p90 ${high}` : t`Band not computed`;
   return (
     <div className="flex flex-col">
-      <span className="text-green-600">
+      <span className="text-feedback-success-primary">
         -{formatDollar(mean)}{share !== null && ` (${formatFractionAsPercent(share, 1)})`}
       </span>
-      <Text variant="content-caption" className="text-muted-foreground">{spread}</Text>
+      <Text variant="content-caption" className="text-default-secondary">{spread}</Text>
     </div>
   );
 };

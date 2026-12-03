@@ -60,7 +60,7 @@ export const ExpandableText = ({ text, className: classNameProp, lineClamp: line
             onClick={() => setIsExpanded(!isExpanded)}
             aria-expanded={isExpanded}
             aria-controls={textId}
-            className="text-foreground hover:underline"
+            className="text-default-primary hover:underline"
           >
             {isExpanded ? t`Read less` : t`Read more`}
           </Text>

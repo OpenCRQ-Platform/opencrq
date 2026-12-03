@@ -15,7 +15,7 @@ interface ThreatRelevanceUnknownActivitySectionProps {
 
 export const ThreatRelevanceUnknownActivitySection: FunctionComponent<ThreatRelevanceUnknownActivitySectionProps> = ({ control }) => (
   <SectionCard title={t`Threats Without a Dated Activity`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>A threat with no dated activity weighs in its score as if it had a single activity this many days old. Where it ranks also depends on its relevance and, for a dated threat, on all its observed activity days.</Trans>
     </Text>
     <Controller

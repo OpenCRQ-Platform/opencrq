@@ -117,17 +117,17 @@ const useScopeEventRows = (organizationId: string): { rows: Array<ScopeEventRow>
 
 const EventIcon: FunctionComponent<{ type: ScopeEventType }> = ({ type }) => {
   if (type === 'clear') {
-    return <div className="shrink-0 rounded-full border border-muted-foreground p-2"><Icon name="minus" size={16} /></div>;
+    return <div className="shrink-0 rounded-full border border-elevation-default p-2"><Icon name="minus" size={16} /></div>;
   }
   return (
-    <div className="shrink-0 rounded-full border border-green-500 p-2">
+    <div className="shrink-0 rounded-full border border-feedback-success-primary p-2">
       {type === 'set' ? <Icon name="plus" size={16} /> : <Icon name="pencil" size={16} />}
     </div>
   );
 };
 
 const EventAuthor: FunctionComponent<{ userName: string | null }> = ({ userName }) => (userName === null
-  ? <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Unknown user`}</Text>
+  ? <Text as="span" variant="content-compact" className="text-default-secondary">{t`Unknown user`}</Text>
   : <Avatar name={userName} showName />);
 
 const SourceChip: FunctionComponent<{ source: ScopeEventSource }> = ({ source }) => <Chip severity="info" label={scopeEventSourceLabel(source)} />;
@@ -138,7 +138,7 @@ const MovePill: FunctionComponent<{ move: ScopeEventMove }> = ({ move }) => {
   const { label, from, to } = move;
   return (
     <Text as="span" variant="content-compact" className={pillClassName}>
-      <span className="text-muted-foreground"><Trans>{label}: {from} → <strong>{to}</strong></Trans></span>
+      <span className="text-default-secondary"><Trans>{label}: {from} → <strong>{to}</strong></Trans></span>
     </Text>
   );
 };
@@ -148,7 +148,7 @@ const MoveDetail: FunctionComponent<{ move: ScopeEventMove }> = ({ move }) => (
     <Text variant="content-compact">{move.label}</Text>
     <div className="flex flex-wrap items-center gap-x-2">
       <Chip label={move.from} />
-      <Text as="span" variant="content-compact" className="text-muted-foreground">→</Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">→</Text>
       <Chip severity="info" label={move.to} />
     </div>
   </div>
@@ -169,7 +169,7 @@ const MappingDetail: FunctionComponent<{ eventId: string, mapping: { addedCount:
   const trpc = useTRPC();
   const { data: assets, isLoading } = useQuery(trpc.organizations.getAssetMappingEventAssets.queryOptions({ eventId }));
   if (isLoading || assets === undefined) {
-    return <p className="text-muted-foreground"><Trans>Loading assets…</Trans></p>;
+    return <p className="text-default-secondary"><Trans>Loading assets…</Trans></p>;
   }
   const ofChange = (change: AssetMappingChange) => assets.filter((asset) => asset.change === change);
   const deletedSince = deletedSinceCount(mapping, assets.length);
@@ -178,7 +178,7 @@ const MappingDetail: FunctionComponent<{ eventId: string, mapping: { addedCount:
       <AssetList title={t`Assets added`} assets={ofChange('added')} />
       <AssetList title={t`Assets removed`} assets={ofChange('removed')} />
       {deletedSince > 0 && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {plural(deletedSince, { one: '# asset deleted since is no longer listed.', other: '# assets deleted since are no longer listed.' })}
         </Text>
       )}
@@ -193,7 +193,7 @@ const EventDetail: FunctionComponent<{ event: ScopeEventRow }> = ({ event }) => 
         <EventAuthor userName={event.userName} />
         <SourceChip source={event.source} />
       </span>
-      <Text variant="content-compact" className="text-muted-foreground">{formatDateTime(event.createdAt)}</Text>
+      <Text variant="content-compact" className="text-default-secondary">{formatDateTime(event.createdAt)}</Text>
     </div>
     {event.moves.map((move) => <MoveDetail key={move.label} move={move} />)}
     {event.mapping !== null && <MappingDetail eventId={event.id} mapping={event.mapping} />}
@@ -231,7 +231,7 @@ export const ScopeEvents: FunctionComponent<{ organizationId: string }> = ({ org
       id: 'createdAt',
       cell: ({ row }) => (
         <div className="py-3">
-          <Text variant="content-compact" className="flex h-7 items-center justify-end whitespace-nowrap text-muted-foreground">
+          <Text variant="content-compact" className="flex h-7 items-center justify-end whitespace-nowrap text-default-secondary">
             {formatDateTime(row.original.createdAt)}
           </Text>
         </div>
@@ -240,11 +240,11 @@ export const ScopeEvents: FunctionComponent<{ organizationId: string }> = ({ org
   ];
 
   if (isLoading) {
-    return <p className="text-muted-foreground"><Trans>Loading history…</Trans></p>;
+    return <p className="text-default-secondary"><Trans>Loading history…</Trans></p>;
   }
 
   if (rows.length === 0) {
-    return <p className="text-muted-foreground"><Trans>No history yet. Changes will appear here after the first save.</Trans></p>;
+    return <p className="text-default-secondary"><Trans>No history yet. Changes will appear here after the first save.</Trans></p>;
   }
 
   return (

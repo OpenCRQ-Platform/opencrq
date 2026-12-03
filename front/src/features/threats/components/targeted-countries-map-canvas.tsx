@@ -203,7 +203,7 @@ interface LoadedMap {
 }
 
 const MapMessage: FunctionComponent<{ children: string }> = ({ children }) => (
-  <div className="absolute inset-0 flex items-center justify-center bg-[var(--fds-bg-elevation-default-layer-1)] p-4">
+  <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg-elevation-default-layer-1)] p-4">
     <Text variant="content-compact" className="text-default-secondary">{children}</Text>
   </div>
 );

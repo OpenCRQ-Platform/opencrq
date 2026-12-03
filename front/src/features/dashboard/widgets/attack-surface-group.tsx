@@ -14,9 +14,8 @@ import { DashboardWidgetCard } from '../components/dashboard-widget-card';
 import { AssetMixCard } from './asset-mix-card';
 
 /* eslint-disable lingui/no-unlocalized-strings -- Tailwind class lists, not copy */
-/** `fds.css` ships `md:grid-cols-2` unlayered, which would beat our `xl:` rule. */
-const TILE_GRID = 'grid grid-cols-1 gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]';
-const FINDING_GRID = `${TILE_GRID} xl:grid-cols-[repeat(5,minmax(0,1fr))]`;
+const TILE_GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2';
+const FINDING_GRID = `${TILE_GRID} xl:grid-cols-5`;
 /* eslint-enable lingui/no-unlocalized-strings */
 
 const TileSkeletons: FunctionComponent<{ count: number, className: string }> = ({ count, className }) => (

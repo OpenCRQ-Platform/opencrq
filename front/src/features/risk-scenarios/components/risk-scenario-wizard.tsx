@@ -48,8 +48,8 @@ interface ReviewSummaryCardProps {
 
 const ReviewSummaryCard: FunctionComponent<ReviewSummaryCardProps> = ({ label, name }) => (
   <div className="flex flex-col gap-1">
-    <Text as="span" variant="content-compact-medium" className="text-muted-foreground">{label}</Text>
-    <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+    <Text as="span" variant="content-compact-medium" className="text-default-secondary">{label}</Text>
+    <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
       <Text as="span" variant="content-compact-medium">{name}</Text>
     </div>
   </div>
@@ -199,7 +199,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
     <div className="flex flex-col gap-8">
       <div>
         <Text as="h1" variant="title-md" className="font-bold"><Trans>Create Risk Scenario</Trans></Text>
-        <Text variant="content-compact" className="mt-1 text-muted-foreground">
+        <Text variant="content-compact" className="mt-1 text-default-secondary">
           <Trans>Define a risk scenario by selecting an outcome and target assets.</Trans>
         </Text>
       </div>
@@ -210,7 +210,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
         {steps[currentStep]?.key === 'organization' && (
           <div className="flex flex-col gap-4">
             <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Select a risk scope</Trans></Text>
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>Which risk scope is this risk scenario about?</Trans>
             </Text>
             <WizardSelectionGrid
@@ -224,7 +224,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
         {steps[currentStep]?.key === 'outcome' && (
           <div className="flex flex-col gap-4">
             <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Select an Attack Outcome</Trans></Text>
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>What is the expected impact of this threat?</Trans>
             </Text>
             <WizardSelectionGrid
@@ -238,7 +238,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
         {steps[currentStep]?.key === 'asset' && (
           <div className="flex flex-col gap-4">
             <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Select Target Assets</Trans></Text>
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>Select the primary assets impacted by this risk scenario.</Trans>
             </Text>
             {suggestedAssets.length > 0 && (
@@ -254,7 +254,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
             {otherAssets.length > 0 && (
               <div className="flex flex-col gap-3">
                 {suggestedAssets.length > 0 && (
-                  <Text as="span" variant="title-xs" className="text-muted-foreground"><Trans>Other assets</Trans></Text>
+                  <Text as="span" variant="title-xs" className="text-default-secondary"><Trans>Other assets</Trans></Text>
                 )}
                 <WizardMultiSelectionGrid
                   items={otherAssets}
@@ -269,7 +269,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
         {steps[currentStep]?.key === 'review' && (
           <div className="flex flex-col gap-6">
             <Text as="h2" variant="title-sm" className="font-semibold"><Trans>Review & Create</Trans></Text>
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>Review your selections, adjust the name if needed, and create the scenario.</Trans>
             </Text>
 

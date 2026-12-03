@@ -56,7 +56,7 @@ export const RunHistoryPanel: FunctionComponent<{
 
   if (error || !data) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>These runs could not be read.</Trans>
       </Text>
     );
@@ -64,7 +64,7 @@ export const RunHistoryPanel: FunctionComponent<{
 
   if (data.inProgressCount === 0 && data.completedCount === 0) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         {neverRanLabel}
       </Text>
     );

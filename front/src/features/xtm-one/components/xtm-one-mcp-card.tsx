@@ -34,11 +34,11 @@ export const XtmOneMcpCard: FunctionComponent = () => {
   return (
     <SectionCard title={t`XTM One MCP server`}>
       <div className="flex flex-col gap-4">
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {t`This platform is connected to XTM One, which natively exposes an MCP (Model Context Protocol) server for OpenCRQ. AI clients such as Cursor or Claude Desktop can work with frameworks, controls, assessments and risk scenarios with your own permissions.`}
         </Text>
         <div className="flex items-center gap-2">
-          <Text as="code" variant="content-compact" className="flex-1 truncate rounded border bg-muted px-3 py-2 font-mono select-all">
+          <Text as="code" variant="content-compact" className="flex-1 truncate rounded border bg-elevation-highlight px-3 py-2 font-mono select-all">
             {mcpEndpointUrl}
           </Text>
           <TooltipHintProvider>
@@ -47,7 +47,7 @@ export const XtmOneMcpCard: FunctionComponent = () => {
                 priority="tertiary"
                 aria-label={t`Copy MCP endpoint URL`}
                 icon={copied
-                  ? <Icon name="check" size={16} className="text-green-600" />
+                  ? <Icon name="check" size={16} className="text-feedback-success-primary" />
                   : <Icon name="copy" size={16} />}
                 onClick={() => {
                   void copy(mcpEndpointUrl);
@@ -56,7 +56,7 @@ export const XtmOneMcpCard: FunctionComponent = () => {
             </TooltipHint>
           </TooltipHintProvider>
         </div>
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {t`Authenticate with a personal XTM One API key passed as a bearer token. Your endpoint, connection status and ready-to-copy client configuration are available in your XTM One profile.`}
         </Text>
         <div className="flex justify-end">

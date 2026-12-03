@@ -39,7 +39,7 @@ const FindingLink: FunctionComponent<{ evidenceId: string, className: string, ch
     from="/$tenantId/{-$organizationId}"
     to="findings/$evidenceId"
     params={{ evidenceId }}
-    className={cn('text-primary underline-offset-4 hover:underline', className)}
+    className={cn('text-filigran-brand-primary underline-offset-4 hover:underline', className)}
   >
     {children}
   </Link>
@@ -110,9 +110,9 @@ const VulnerabilitySection: FunctionComponent<{
 }> = ({ cell, findingsById }) => {
   const finding = holdingFindingOf(cell, findingsById);
   return (
-    <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
+    <section className="flex flex-col gap-3 rounded-sm border border-elevation-subtle p-4">
       <SectionHeading icon={<Icon name="bug" size={20} />}><Trans>Vulnerability</Trans></SectionHeading>
-      <div className="flex items-center gap-5 border-t border-[var(--fds-border-elevation-subtle)] pt-3">
+      <div className="flex items-center gap-5 border-t border-elevation-subtle pt-3">
         {cell === null
           ? <EmptyScoreGauge label={t`Score: no finding`} />
           : <ScoreGauge score={cell.score} band={resolveSeverityBand(cell.score)} label={gaugeLabel(t`Score`, cell.score)} />}
@@ -140,9 +140,9 @@ const SusceptibilitySection: FunctionComponent<{ cell: TechniqueScoreCell }> = (
   const isDeclared = cell.susceptibility?.declared === true && date !== null;
   const isExpired = cell.susceptibility?.expired === true && date !== null;
   return (
-    <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
+    <section className="flex flex-col gap-3 rounded-sm border border-elevation-subtle p-4">
       <SectionHeading icon={<GapIcon name="user-round" size={20} />}><Trans>Susceptibility</Trans></SectionHeading>
-      <div className="flex items-center gap-5 border-t border-[var(--fds-border-elevation-subtle)] pt-3">
+      <div className="flex items-center gap-5 border-t border-elevation-subtle pt-3">
         <ScoreGauge score={score} band={resolveSeverityBand(score)} label={gaugeLabel(t`Score`, score)} />
         <div className="flex min-w-0 flex-1 flex-col gap-2 font-content-compact text-content-compact">
           <p>
@@ -181,7 +181,7 @@ const TestSection: FunctionComponent<{
 }> = ({ type, data, supportingAssetId, techniqueExternalId }) => {
   const { here, fleet } = data;
   return (
-    <section className="flex flex-col gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-4">
+    <section className="flex flex-col gap-3 rounded-sm border border-elevation-subtle p-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <SectionHeading icon={type === 'prevention' ? <Icon name="shield" size={20} /> : <Icon name="eye" size={20} />}>{testTypeLabel(type)}</SectionHeading>
         <span className="flex flex-wrap items-center gap-2.5">
@@ -199,13 +199,13 @@ const TestSection: FunctionComponent<{
       </div>
       {here === null
         ? (
-          <span className="border-t border-[var(--fds-border-elevation-subtle)] pt-3 font-content-compact text-content-compact text-default-secondary">
+          <span className="border-t border-elevation-subtle pt-3 font-content-compact text-content-compact text-default-secondary">
             <Trans>Never tested here</Trans>
           </span>
         )
         : (
           <>
-            <div role="table" className="flex flex-col border-t border-[var(--fds-border-elevation-subtle)]">
+            <div role="table" className="flex flex-col border-t border-elevation-subtle">
               <div role="row" className="grid grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 py-2 font-content-caption text-content-caption uppercase text-default-secondary">
                 <span role="columnheader"><Trans>Security platform</Trans></span>
                 <span role="columnheader"><Trans>Status</Trans></span>
@@ -216,7 +216,7 @@ const TestSection: FunctionComponent<{
                 <div
                   key={platform.securityPlatformType ?? ''}
                   role="row"
-                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 border-t border-[var(--fds-border-elevation-subtle)] font-content-compact text-content-compact"
+                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 border-t border-elevation-subtle font-content-compact text-content-compact"
                 >
                   <span role="cell" className="truncate font-medium">{platform.securityPlatformType ?? t`Unknown platform`}</span>
                   <span role="cell"><Chip severity={heldSeverityBand(platform)} label={testStatusLabel(type, testStatus(platform))} /></span>
@@ -232,7 +232,7 @@ const TestSection: FunctionComponent<{
               to="assets/$supportingAssetId/findings"
               params={{ supportingAssetId }}
               search={{ state: 'all', technique: techniqueExternalId, expectation: type }}
-              className="self-start font-content-compact text-content-compact text-primary underline-offset-4 hover:underline"
+              className="self-start font-content-compact text-content-compact text-filigran-brand-primary underline-offset-4 hover:underline"
             >
               {viewResultsText(here.total)}
             </Link>
@@ -288,11 +288,11 @@ const StepCard: FunctionComponent<{
   const color = family === null ? undefined : feedbackFillColor(family);
   return (
     <div
-      className={cn('flex min-w-0 flex-col gap-1.5 rounded-sm border border-[var(--fds-border-elevation-subtle)] p-2.5', dashed === true && 'border-dashed')}
+      className={cn('flex min-w-0 flex-col gap-1.5 rounded-sm border border-elevation-subtle p-2.5', dashed === true && 'border-dashed')}
       style={color === undefined ? undefined : tintStyle(color)}
     >
       <span aria-hidden="true" className="flex text-default-secondary" style={color === undefined ? undefined : { color }}>{icon}</span>
-      <span className="font-content-caption text-content-caption font-semibold uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">{name}</span>
+      <span className="font-content-caption text-content-caption font-semibold uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">{name}</span>
       <span className="font-content-compact text-content-compact font-semibold">{value}</span>
     </div>
   );

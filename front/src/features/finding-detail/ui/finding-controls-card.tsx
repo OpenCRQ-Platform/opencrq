@@ -34,7 +34,7 @@ const LevelReading: FunctionComponent<{
   struckDown: boolean,
 }> = ({ label, filled, value, struckDown }) => (
   <span className="flex items-center gap-2">
-    <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+    <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
       {label}
     </span>
     <StrengthCells filled={filled} struckDown={struckDown} large />
@@ -63,7 +63,7 @@ const ControlCard: FunctionComponent<{
         <Link
           to="/$tenantId/{-$organizationId}/controls/$controlId/overview"
           params={{ tenantId, controlId: control.capabilityId }}
-          className="min-w-0 flex-1 font-content-base text-content-base text-primary underline-offset-4 hover:underline"
+          className="min-w-0 flex-1 font-content-base text-content-base text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           {control.name}
         </Link>
@@ -89,12 +89,12 @@ const ControlCard: FunctionComponent<{
       </div>
       {standsOn.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+          <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
             <Trans>Stands on</Trans>
           </span>
           <ul
             className="flex flex-col divide-y"
-            style={{ borderColor: 'var(--fds-border-elevation-subtle-soft)' }}
+            style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}
           >
             {standsOn.map((test) => (
               <TechniqueTestRow key={test.mitreTechniqueId} test={test} />

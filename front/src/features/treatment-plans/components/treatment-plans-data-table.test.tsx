@@ -181,6 +181,6 @@ describe('TreatmentPlansDataTable', () => {
     await showView('Lines view');
 
     await waitFor(() => expect(screen.getByText('-17.5%')).toBeTruthy());
-    expect(screen.getByText('-17.5%').className).toContain('text-red');
+    expect(screen.getByText('-17.5%').className).toContain('text-feedback-error-primary');
   });
 });

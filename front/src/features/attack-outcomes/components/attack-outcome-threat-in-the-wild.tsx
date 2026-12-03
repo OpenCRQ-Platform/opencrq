@@ -42,7 +42,7 @@ export const AttackOutcomeThreatInTheWild: FunctionComponent<AttackOutcomeThreat
   if (isError) {
     return (
       <SectionCard title={t`Threat in the wild`}>
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Matching threats could not be loaded.</Trans>
         </Text>
       </SectionCard>
@@ -53,7 +53,7 @@ export const AttackOutcomeThreatInTheWild: FunctionComponent<AttackOutcomeThreat
     return (
       <SectionCard title={t`Threat in the wild`}>
         <HiddenThreatsAlert />
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>No threat matches this outcome yet.</Trans>
         </Text>
       </SectionCard>

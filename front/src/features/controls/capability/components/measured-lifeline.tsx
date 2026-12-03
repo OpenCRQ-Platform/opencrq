@@ -66,7 +66,7 @@ const MarkTooltip: FunctionComponent<{ mark: ProvenPostureMark }> = ({ mark }) =
   const change = changeOf(mark);
   return (
     <>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDate(mark.at)}</Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{formatDate(mark.at)}</Text>
       <div className="flex items-baseline gap-2">
         <Text as="span" variant="title-sm" className="tabular-nums">{formatBoundedRate(mark.value)}</Text>
         {change !== null && mark.previous !== null && (
@@ -74,12 +74,12 @@ const MarkTooltip: FunctionComponent<{ mark: ProvenPostureMark }> = ({ mark }) =
             <Text as="span" variant="content-compact-medium" className={cn('tabular-nums', LIFELINE_TONE_CLASS.good[directionBetween(mark.previous, mark.value)])}>
               {change}
             </Text>
-            <Text as="span" variant="content-compact" className="text-muted-foreground">{previousLabel(formatBoundedRate(mark.previous))}</Text>
+            <Text as="span" variant="content-compact" className="text-default-secondary">{previousLabel(formatBoundedRate(mark.previous))}</Text>
           </>
         )}
       </div>
       <Text as="span" variant="content-compact">{heldLine(mark.payload.held, mark.payload.tested)}</Text>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">{coverageLine(mark.payload)}</Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{coverageLine(mark.payload)}</Text>
     </>
   );
 };
@@ -128,14 +128,14 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
   if (lines === undefined) {
     body = isError
       ? (
-        <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
+        <Text variant="content-compact" className={cn('flex items-center justify-center text-default-secondary', PLOT_HEIGHT)}>
           <Trans>The success rate history could not be loaded.</Trans>
         </Text>
       )
       : <SkeletonGroup label={t`Loading`} loading><Skeleton className={cn('w-full', PLOT_HEIGHT)} /></SkeletonGroup>;
   } else if (lifeline === null || oldestDate === null || latestDate === null) {
     body = (
-      <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
+      <Text variant="content-compact" className={cn('flex items-center justify-center text-default-secondary', PLOT_HEIGHT)}>
         <Trans>No success rate measured over this period.</Trans>
       </Text>
     );
@@ -166,7 +166,7 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
           guideAt={guide.guideAt === null ? null : guideFraction(guide.guideAt, lifeline.start, lifeline.end)}
           className={PLOT_HEIGHT}
         />
-        <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
+        <Text as="div" variant="content-caption" className="flex justify-between text-default-secondary">
           <span>{lifeline.single ? '' : oldestDate}</span>
           <span>{latestDate}</span>
         </Text>
@@ -180,17 +180,17 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">
+          <Text as="span" variant="content-compact" className="uppercase text-default-secondary">
             {isEmpty ? <Trans>Success rate over time</Trans> : <Trans>Evolution</Trans>}
           </Text>
           {lifeline !== null && (
             <>
-              <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-muted-foreground">
+              <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-default-secondary">
                 <Swatch className={rateTone} />
                 <Trans>Success rate</Trans>
               </Text>
-              <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-muted-foreground">
-                <Swatch className="text-primary" />
+              <Text as="span" variant="content-compact" className="flex items-center gap-1.5 text-default-secondary">
+                <Swatch className="text-filigran-brand-primary" />
                 <Trans>Proof coverage</Trans>
               </Text>
             </>
@@ -198,7 +198,7 @@ export const MeasuredLifeline: FunctionComponent<MeasuredLifelineProps> = ({
         </div>
         <div className="flex items-center gap-3">
           {lifeline !== null && lifeline.latest !== null && oldestValue !== null && oldestDate !== null && (
-            <Text as="span" variant="content-compact" className="text-muted-foreground tabular-nums">
+            <Text as="span" variant="content-compact" className="text-default-secondary tabular-nums">
               <span className={cn('font-medium', LIFELINE_TONE_CLASS.good[directionBetween(lifeline.oldest.value, lifeline.latest)])}>
                 {formatSignedPoints(toPoints(lifeline.latest) - toPoints(lifeline.oldest.value))}
               </span>

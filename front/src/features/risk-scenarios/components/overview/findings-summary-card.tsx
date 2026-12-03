@@ -43,11 +43,11 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
           ))}
         </SkeletonGroup>
       ) : isError ? (
-        <Text variant="content-compact" className="text-destructive">
+        <Text variant="content-compact" className="text-feedback-error-primary">
           <Trans>Findings could not be loaded, so this is not a clean scenario.</Trans>
         </Text>
       ) : total === 0 ? (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
         </Text>
       ) : (
@@ -65,13 +65,13 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
             </div>
             <Link
               {...findingsTabLink}
-              className="text-primary hover:underline"
+              className="text-filigran-brand-primary hover:underline"
             >
               <Text as="span" variant="content-compact"><Trans>View findings</Trans></Text>
             </Link>
           </div>
           {topFindings.length === 0 ? (
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>Every finding in this scenario's blast radius is set aside or no longer reported.</Trans>
             </Text>
           ) : (
@@ -83,7 +83,7 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
                   <li key={finding.id}>
                     <Link
                       {...findingsTabLink}
-                      className="flex items-center gap-3 py-2 hover:bg-muted/50 transition-colors rounded-md"
+                      className="flex items-center gap-3 py-2 hover:bg-elevation-hover transition-colors rounded-md"
                     >
                       <Chip
                         severity={severity ? severity.tone : 'neutral'}
@@ -91,10 +91,10 @@ export const FindingsSummaryCard: FunctionComponent<FindingsSummaryCardProps> = 
                         label={severity ? severity.label : EMPTY_VALUE}
                       />
                       <span className="font-mono font-medium shrink-0">{finding.cveId}</span>
-                      <AssetName name={finding.supportingAssetName} derivedName={finding.supportingAssetDerivedName} className="text-muted-foreground truncate" />
+                      <AssetName name={finding.supportingAssetName} derivedName={finding.supportingAssetDerivedName} className="text-default-secondary truncate" />
                       <span className="flex items-center gap-2 ml-auto shrink-0">
                         {firstThreat && (
-                          <Text as="span" variant="content-compact" className="text-muted-foreground">
+                          <Text as="span" variant="content-compact" className="text-default-secondary">
                             {firstThreat.name}
                             {finding.exploitedBy.length > 1 && ` +${finding.exploitedBy.length - 1}`}
                           </Text>

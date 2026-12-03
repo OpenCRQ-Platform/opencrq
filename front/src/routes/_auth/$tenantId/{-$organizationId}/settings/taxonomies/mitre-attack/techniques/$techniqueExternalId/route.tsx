@@ -55,9 +55,9 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     return (
       <DetailPageLayout title={technique.name}>
         {technique.revoked && (
-          <div className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-4">
-            <Icon name="triangle-alert" size={20} className="mt-0.5 shrink-0 text-destructive" />
-            <Text variant="content-compact" className="text-destructive">
+          <div className="flex items-start gap-3 rounded-lg border border-feedback-error-primary/50 bg-feedback-error-primary/10 p-4">
+            <Icon name="triangle-alert" size={20} className="mt-0.5 shrink-0 text-feedback-error-primary" />
+            <Text variant="content-compact" className="text-feedback-error-primary">
               {technique.replacedByTechniqueExternalId
                 ? (
                   <Trans>

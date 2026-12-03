@@ -127,7 +127,7 @@ describe('TreatmentPlanScenariosCard', () => {
       totalAleReduction: -50_000,
     }));
 
-    expect(screen.getByText('$50K').className).toContain('text-red');
+    expect(screen.getByText('$50K').className).toContain('text-feedback-error-primary');
     expect(screen.getByText('(6.1%)')).toBeTruthy();
   });
 

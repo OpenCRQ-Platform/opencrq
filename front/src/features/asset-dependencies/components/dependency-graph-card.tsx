@@ -47,9 +47,9 @@ const PAGE_BOTTOM_GAP = 24;
 const DEPTH_OPTIONS = Array.from({ length: DEPENDENCY_GRAPH_MAX_DEPTH }, (_, index) => index + 1);
 const FINDING_PILL_BANDS = ['critical', 'high'] as const;
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
+const SUBTLE_BORDER = '1px solid var(--border-elevation-subtle-soft)';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const CURRENT_ASSET_HALO_SHADOW = `0 0 0 2px var(--fds-bg-elevation-default-layer-1), 0 0 0 4px ${MARKED_HALO_INK}`;
+const CURRENT_ASSET_HALO_SHADOW = `0 0 0 2px var(--bg-elevation-default-layer-1), 0 0 0 4px ${MARKED_HALO_INK}`;
 
 interface DependencyGraphDepthSelectProps {
   depth: number,
@@ -197,7 +197,7 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
       </LegendCluster>
 
       <span className="flex items-center gap-1.5 text-content-caption text-default-secondary">
-        <GapIcon name="rss" size={16} className="text-[color:var(--fds-icon-default)]" />
+        <GapIcon name="rss" size={16} className="text-[color:var(--icon-default)]" />
         <Trans>Internet-facing</Trans>
       </span>
 
@@ -208,7 +208,7 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
               as="span"
               variant="content-caption"
               aria-hidden
-              className="inline-flex h-3.5 min-w-4 items-center justify-center rounded-full px-1 font-bold text-[color:var(--fds-text-negative-primary)]"
+              className="inline-flex h-3.5 min-w-4 items-center justify-center rounded-full px-1 font-bold text-[color:var(--text-negative-primary)]"
               style={{ backgroundColor: severityBandFillColor(band) }}
             >
               {band === 'critical' ? 1 : 3}
@@ -238,7 +238,7 @@ const DependencyGraphLegend: FunctionComponent<DependencyGraphLegendProps> = ({
         )}
         {hasUndeclaredLink && (
           <span className="flex items-center gap-2">
-            <LegendRule color="var(--fds-text-default-secondary)" dashed />
+            <LegendRule color="var(--text-default-secondary)" dashed />
             <Trans>not declared</Trans>
           </span>
         )}

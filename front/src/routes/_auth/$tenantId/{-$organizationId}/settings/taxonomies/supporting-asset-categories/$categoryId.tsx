@@ -49,7 +49,7 @@ const CategoryDetailPage = () => {
       accessorKey: 'name',
       header: t`Name`,
       cell: ({ row }): ReactElement => (
-        <span className={row.original.isSubtechnique ? 'pl-4 text-muted-foreground' : 'font-medium'}>
+        <span className={row.original.isSubtechnique ? 'pl-4 text-default-secondary' : 'font-medium'}>
           {row.original.name}
         </span>
       ),
@@ -68,7 +68,7 @@ const CategoryDetailPage = () => {
   return (
     <DetailPageLayout title={label}>
       <SectionCard title={t`Details`}>
-        <Text variant="content-compact" className="text-muted-foreground">{description}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{description}</Text>
       </SectionCard>
       <SectionCard title={t`Techniques`}>
         <DataPageLayout

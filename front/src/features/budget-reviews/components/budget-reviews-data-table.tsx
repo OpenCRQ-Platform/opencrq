@@ -136,7 +136,7 @@ export const BudgetReviewsDataTable: FunctionComponent<BudgetReviewsDataTablePro
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();

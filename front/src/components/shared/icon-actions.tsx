@@ -33,7 +33,7 @@ export const IconActions: FunctionComponent<IconActionsProps> = ({ children, lab
         setMenuOpen(open);
       }}
     >
-      <div className="flex items-center gap-s">
+      <div className="flex items-center gap-2">
         {label}
         <MenuTrigger asChild>
           <IconButton

@@ -80,12 +80,12 @@ interface ReadOnlyTefFieldProps {
   value: string | undefined,
 }
 
-// Mirrors TefNumberField's box (FormItem's `flex flex-col gap-s`, Input's `h-9 px-3 py-2`)
+// Mirrors TefNumberField's box (FormItem's `flex flex-col gap-2`, Input's `h-9 px-3 py-2`)
 // so the field's footprint is identical whether it holds an input or read-only text.
 const ReadOnlyTefField: FunctionComponent<ReadOnlyTefFieldProps> = ({ label, value }) => (
-  <div className="flex flex-col gap-s">
+  <div className="flex flex-col gap-2">
     <Text as="span" variant="content-compact-medium">{label}</Text>
-    <Text as="div" variant="content-base" className="flex h-9 w-full items-center rounded bg-input-bg-default px-3 py-2">
+    <Text as="div" variant="content-base" className="flex h-9 w-full items-center rounded bg-input-default px-3 py-2">
       {value ?? EMPTY_VALUE}
     </Text>
   </div>

@@ -136,7 +136,7 @@ const BasicInformationPanel: FunctionComponent<{ connector: ConnectorDetail }> =
   const configuredLabel = (configured: boolean): string => configured ? t`Configured` : t`Not configured`;
   const { serviceAccount } = connector;
   return (
-    <SectionCard title={<Trans>Basic information</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+    <SectionCard title={<Trans>Basic information</Trans>} contentClassName="grid grid-cols-2">
       <ChipField title={t`Domain`} labels={[connectorDomainLabel(connector.domain)]} />
       <ChipField title={t`Type`} labels={[connectorMechanismLabel(connector.mechanism)]} />
       <ChipField title={t`Scope`} labels={connector.scopeKinds.map(connectorScopeKindLabel)} />
@@ -212,7 +212,7 @@ const DetailsPanel: FunctionComponent<{ connector: ConnectorDetail }> = ({ conne
   const { lastRun } = connector;
   const lastRunAt = lastRun?.finishedAt ?? connector.lastReportedAt;
   return (
-    <SectionCard title={<Trans>Details</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+    <SectionCard title={<Trans>Details</Trans>} contentClassName="grid grid-cols-2">
       {connector.jobKind !== null && <ScheduleFields connector={connector} />}
       <StateField connector={connector} />
       <InfoField
@@ -236,12 +236,12 @@ const DatasetPanel: FunctionComponent = () => {
   const { groups, campaigns, loadedAt } = overview;
   const loadedOn = loadedAt === null ? null : formatDate(loadedAt);
   return (
-    <SectionCard title={<Trans>Dataset</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+    <SectionCard title={<Trans>Dataset</Trans>} contentClassName="grid grid-cols-2">
       <CardField title={t`File`} className="col-span-2">
         {overview.datasetFileUrl === null ? <EmptyValue /> : (
           <span className="flex flex-col gap-1">
             <Text as="span" variant="content-compact" className="break-all font-mono">{overview.datasetFileUrl}</Text>
-            <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Set in the platform configuration.</Trans></Text>
+            <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Set in the platform configuration.</Trans></Text>
           </span>
         )}
       </CardField>

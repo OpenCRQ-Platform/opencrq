@@ -51,7 +51,7 @@ const FindingsEmptyState = (): ReactElement => (
 );
 
 const NoFindingInStateEmptyState = ({ searched }: { searched: boolean }): ReactElement => (
-  <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+  <div className="flex flex-col items-center gap-2 py-12 text-center text-default-secondary">
     <p>{searched ? <Trans>No finding matches this search.</Trans> : <Trans>No finding stands in this state.</Trans>}</p>
   </div>
 );
@@ -143,7 +143,7 @@ const FindingsPage = () => {
               className="w-80"
             />
             {unscored > 0 && (
-              <Text as="span" variant="content-compact" className="text-muted-foreground">
+              <Text as="span" variant="content-compact" className="text-default-secondary">
                 {plural(unscored, { one: '# finding is still being scored.', other: '# findings are still being scored.' })}
               </Text>
             )}

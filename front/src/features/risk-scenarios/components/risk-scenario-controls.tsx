@@ -116,7 +116,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
   }
 
   if (scenarioTtpIds.length === 0) {
-    return <Text variant="content-compact" className="text-muted-foreground"><Trans>No TTPs associated with this scenario.</Trans></Text>;
+    return <Text variant="content-compact" className="text-default-secondary"><Trans>No TTPs associated with this scenario.</Trans></Text>;
   }
 
   const baselineAle = latestRun?.aleMean ?? null;
@@ -167,7 +167,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
         return (
           <span className="flex items-center gap-x-2">
             {showsDeclaredNotDeployed(isDeployed, isAssessed) && <Chip label={t`Not deployed`} />}
-            <span className={isDeployed ? '' : 'text-muted-foreground'}>{name}</span>
+            <span className={isDeployed ? '' : 'text-default-secondary'}>{name}</span>
           </span>
         );
       },
@@ -274,7 +274,7 @@ export const RiskScenarioControls: FunctionComponent<RiskScenarioControlsProps> 
       </div>
 
       {!hasWhatIfData && latestRun == null && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Run a CRQ simulation to see the impact of improving each control's strength or coverage.</Trans>
         </Text>
       )}

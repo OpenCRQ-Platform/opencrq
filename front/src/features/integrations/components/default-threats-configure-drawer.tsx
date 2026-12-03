@@ -48,7 +48,7 @@ export const DisableDefaultThreatsDialog: FunctionComponent<DisableDialogProps> 
             description={<Trans>Every risk scenario will be refused for lack of an admitted threat until you connect OpenCTI or upload a STIX bundle.</Trans>}
           />
         ) : (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>Past simulations keep the names of the threats they used. Enabling the connector again loads the threats back.</Trans>
           </Text>
         )}
@@ -83,7 +83,7 @@ const EnabledSwitch: FunctionComponent = () => {
         label={overview.enabled ? <Trans>Enabled</Trans> : <Trans>Disabled</Trans>}
       />
       {overview.enabled && ownThreats > 0 && (
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {plural(ownThreats, {
             one: 'Disabling removes its # threat from this tenant.',
             other: 'Disabling removes its # threats from this tenant.',

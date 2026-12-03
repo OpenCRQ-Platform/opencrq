@@ -11,7 +11,7 @@ interface StrengthChangeBadgesProps {
 export const StrengthChangeBadges: FunctionComponent<StrengthChangeBadgesProps> = ({ oldValue, newValue }) => (
   <div className="flex items-center gap-x-2">
     <StrengthBadge value={oldValue ?? 'L0'} />
-    <Text as="span" variant="content-compact" className="text-muted-foreground">→</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">→</Text>
     <StrengthBadge value={newValue ?? 'L0'} />
   </div>
 );

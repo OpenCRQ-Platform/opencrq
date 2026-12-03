@@ -43,7 +43,7 @@ export const SupportingAssetCategoriesDataTable = () => {
       id: 'description',
       accessorKey: 'description',
       header: t`Description`,
-      cell: ({ row }): ReactElement => <span className="text-muted-foreground">{row.original.description}</span>,
+      cell: ({ row }): ReactElement => <span className="text-default-secondary">{row.original.description}</span>,
     },
     {
       id: 'techniqueCount',

@@ -89,7 +89,7 @@ export const Lifeline: FunctionComponent<LifelineProps> = ({
       </svg>
       {endMarker !== false && endX !== null && endY !== null && (
         <span
-          className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2 ring-background"
+          className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2 ring-[var(--bg-elevation-default)]"
           style={{ left: `${endX * 100}%`, top: `${endY * 100}%` }}
         />
       )}

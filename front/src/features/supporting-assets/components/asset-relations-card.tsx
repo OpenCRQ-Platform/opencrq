@@ -40,18 +40,18 @@ const RelationRow: FunctionComponent<{ relation: AssetRelationEntry, isLast: boo
   return (
     <div
       className="flex items-center justify-between gap-4 py-3"
-      style={{ borderBottom: isLast ? undefined : '1px solid var(--fds-border-elevation-subtle-soft)' }}
+      style={{ borderBottom: isLast ? undefined : '1px solid var(--border-elevation-subtle-soft)' }}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <Link
           to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
           params={{ tenantId, supportingAssetId: otherAsset.id }}
-          className="break-words text-primary underline-offset-4 hover:underline"
+          className="break-words text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           <Text as="span" variant="content-base-medium"><AssetName name={otherAsset.name} derivedName={otherAsset.derivedName} /></Text>
         </Link>
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{family}</Text>
-        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{source}, last seen {lastSeen}</Trans></Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{family}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>{source}, last seen {lastSeen}</Trans></Text>
       </span>
       <span className="shrink-0">
         <AssetCriticalityChip criticality={otherAsset.criticality} />

@@ -27,11 +27,7 @@ const inkAt = (ink: string, percent: number): string => `color-mix(in srgb, ${in
 
 const DECLARED_INK_PERCENT = 20;
 
-/**
- * A short viewport (a 720 px laptop): the card shows its first rows whole and leaves the rest to the table.
- * Read in render, not as a responsive class: FDS ships `.grid`, `.hidden` and `.flex` unlayered, so a
- * layered `[@media(...)]:` variant on the same element never applies.
- */
+/** A short viewport (a 720 px laptop): the card shows its first rows whole and leaves the rest to the table. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a media query, not copy
 const SHORT_VIEWPORT_QUERY = '(max-height: 800px)';
 

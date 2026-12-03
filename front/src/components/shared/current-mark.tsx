@@ -14,5 +14,5 @@ interface CurrentMarkProps {
  * punches a hole in the card's click target.
  */
 export const CurrentMark: FunctionComponent<CurrentMarkProps> = ({ label }) => (
-  <Icon name="check" size={16} className="pointer-events-none text-primary" aria-label={label} />
+  <Icon name="check" size={16} className="pointer-events-none text-filigran-brand-primary" aria-label={label} />
 );

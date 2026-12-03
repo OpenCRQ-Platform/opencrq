@@ -20,12 +20,12 @@ import { Caption, Figure, Panel, RankedList, ShareBar } from '../components/slic
  * "fine".
  */
 const SEVERITY_BAR_CLASSES: Record<SeverityBucketKey, string> = {
-  critical: 'bg-red-600',
-  high: 'bg-orange-500',
-  medium: 'bg-amber-400',
-  low: 'bg-lime-500',
-  none: 'bg-muted-foreground/40',
-  unscored: 'bg-muted-foreground/25',
+  critical: 'bg-feedback-error-primary',
+  high: 'bg-feedback-warning-primary',
+  medium: 'bg-feedback-alert-primary',
+  low: 'bg-feedback-success-primary',
+  none: 'bg-feedback-neutral-primary/40',
+  unscored: 'bg-feedback-neutral-primary/25',
 };
 
 const bucketLabel = (bucket: SeverityBucketKey): string =>
@@ -72,7 +72,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
             <Chip severity="critical" label={t`KEV`} />
           )}
           {severity && <Chip severity={severity.tone} label={severity.label} />}
-          <Text as="span" variant="content-caption" className="min-w-0 truncate text-muted-foreground">
+          <Text as="span" variant="content-caption" className="min-w-0 truncate text-default-secondary">
             <AssetName name={finding.assetName} derivedName={finding.assetDerivedName} />
           </Text>
         </span>
@@ -127,7 +127,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
               <Text as={Figure} variant="title-md" className="font-semibold">{mix.total}</Text>
             </div>
             {kevCount > 0 && (
-              <Text as="span" variant="content-compact-medium" className="shrink-0 text-red-600 dark:text-red-400">
+              <Text as="span" variant="content-compact-medium" className="shrink-0 text-feedback-error-primary">
                 <Trans>{kevCount} known exploited</Trans>
               </Text>
             )}
@@ -143,7 +143,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
                   title: `${bucketLabel(segment.bucket)} · ${segment.count}`,
                 }))}
               />
-              <Text as="div" variant="content-caption" className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Text as="div" variant="content-caption" className="text-default-secondary flex flex-wrap items-center gap-x-3 gap-y-1">
                 {mix.segments.map((segment) => (
                   <span key={segment.bucket} className="flex items-center gap-1">
                     <span className={`h-2 w-2 shrink-0 rounded-sm ${SEVERITY_BAR_CLASSES[segment.bucket]}`} />
@@ -161,7 +161,7 @@ export const SlickTriageWidget: FunctionComponent<SlickTriageWidgetProps> = ({ o
         rows={rows}
         isLoading={data === undefined}
         empty={<Trans>No active finding.</Trans>}
-        barClassName="bg-red-600/60 dark:bg-red-400/60"
+        barClassName="bg-feedback-error-primary/60"
       />
     </Panel>
   );

@@ -17,7 +17,7 @@ export const ScenarioRecomputeNotice: FunctionComponent<ScenarioRecomputeNoticeP
   }
 
   return (
-    <div role="status" className="flex items-center gap-2 rounded-l-sm border-l-2 border-l-highlight bg-card px-4 py-3">
+    <div role="status" className="flex items-center gap-2 rounded-l-sm border-l-2 bg-[var(--bg-elevation-default-layer-1)] px-4 py-3">
       <Spinner size="sm" />
       <Text variant="content-compact">
         <Trans>Recomputing from the financial questionnaire. The amounts below are the previous ones until it finishes.</Trans>

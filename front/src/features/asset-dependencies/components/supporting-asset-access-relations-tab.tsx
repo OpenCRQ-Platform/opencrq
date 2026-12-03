@@ -74,12 +74,12 @@ export const SupportingAssetAccessRelationsTab: FunctionComponent<SupportingAsse
         ))}
       {view === 'graph' && isError && (
         <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-          <GapIcon name="server-off" size={24} className="text-muted-foreground" />
+          <GapIcon name="server-off" size={24} className="text-default-secondary" />
           <div className="text-center">
             <Text as="p" variant="title-sm" className="font-medium">
               <Trans>Failed to load the access relations</Trans>
             </Text>
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>An error occurred while reading the access relations. Please try again.</Trans>
             </Text>
           </div>

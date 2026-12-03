@@ -37,7 +37,7 @@ export const AttackOutcomesDataTable: FunctionComponent = () => {
       header: t`Description`,
       size: 300,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{truncateDescription(row.original.description)}</span>
+        <span className="text-default-secondary">{truncateDescription(row.original.description)}</span>
       ),
     },
   ];

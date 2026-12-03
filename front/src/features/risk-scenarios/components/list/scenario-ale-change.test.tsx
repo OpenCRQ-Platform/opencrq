@@ -68,7 +68,7 @@ describe('ScenarioAleChangeCell', () => {
     const { container } = renderCell(true, { delta: 400, deltaPct: 0.004 });
 
     expect(container.querySelector('.text-feedback-error-primary')).toBeNull();
-    expect(container.querySelector('.text-muted-foreground')).toBeTruthy();
+    expect(container.querySelector('.text-default-secondary')).toBeTruthy();
   });
 
   it('should state the period the figure covers', () => {

@@ -41,7 +41,6 @@ import { xtmOneLicenseSettingsUrl } from '../../edition/filigran-license-utils';
 import { useXtmOneSettings } from '../hooks/use-xtm-one-settings';
 import { toHttpUrl } from '../utils/to-http-url';
 import { useAskArianeLayout } from './ask-ariane-layout';
-import { designSystemTokens } from './ask-ariane-tokens';
 
 const CHAT_API_BASE = '/api/xtm-one/chat';
 
@@ -56,21 +55,17 @@ const AI_ACCENT = { dark: '#a47af0', light: '#651fe5' } as const;
 /*
  * The design system controls inside the panel (icon highlight, Button, Chip
  * focus ring) paint from the host's brand family, the OpenCRQ blue. On the
- * portal the family is pointed at the AI purple, in both namespaces: the
- * panel's own build reads the plain names, this app's FDS build the `--fds-`
- * ones. The dark hover step lightens (purple-200) to keep AA under the dark
- * label, as XTM One does.
+ * portal the family is pointed at the AI purple. The dark hover step lightens
+ * (purple-200) to keep AA under the dark label, as XTM One does.
  */
 const aiBrandFamily = (isDark: boolean): CSSProperties => {
   const accent = isDark ? AI_ACCENT.dark : AI_ACCENT.light;
-  const secondary = isDark ? '#e3d6fa' : '#3c108c';
-  const tertiary = isDark ? '#c3a8f5' : '#e3d6fa';
-  const family: Record<string, string> = Object.fromEntries(['--', '--fds-'].flatMap((prefix) => [
-    [`${prefix}color-filigran-brand-primary`, accent],
-    [`${prefix}color-filigran-brand-secondary`, secondary],
-    [`${prefix}color-filigran-brand-tertiary`, tertiary],
-    [`${prefix}icon-highlight`, accent],
-  ]));
+  const family: Record<string, string> = {
+    '--color-filigran-brand-primary': accent,
+    '--color-filigran-brand-secondary': 'var(--color-filigran-ia-secondary)',
+    '--color-filigran-brand-tertiary': isDark ? 'var(--purple-200)' : 'var(--purple-100)',
+    '--icon-highlight': accent,
+  };
   return family;
 };
 
@@ -104,7 +99,7 @@ const AskArianePanel: FunctionComponent<AskArianePanelProps> = ({
     <div
       id="ask-ariane-portal"
       className={effectiveTheme === 'dark' ? 'dark' : undefined}
-      style={{ ...designSystemTokens(), ...aiBrandFamily(effectiveTheme === 'dark') }}
+      style={aiBrandFamily(effectiveTheme === 'dark')}
     >
       <ChatPanel
         mode={mode}

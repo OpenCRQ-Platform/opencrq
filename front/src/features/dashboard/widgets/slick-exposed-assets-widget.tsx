@@ -42,7 +42,7 @@ export const SlickExposedAssetsWidget: FunctionComponent<SlickExposedAssetsWidge
       meta: (
         <span className="flex shrink-0 items-center gap-1">
           <Chip label={getAssetCriticalityLabel(asset.criticality)} />
-          <Text variant="content-caption" className="text-muted-foreground">
+          <Text variant="content-caption" className="text-default-secondary">
             <Trans>critical / high</Trans>
           </Text>
         </span>
@@ -87,7 +87,7 @@ export const SlickExposedAssetsWidget: FunctionComponent<SlickExposedAssetsWidge
         rows={rows}
         isLoading={data === undefined}
         empty={<Trans>No asset with active findings.</Trans>}
-        barClassName="bg-primary/60"
+        barClassName="bg-filigran-brand-primary/60"
       />
     </Panel>
   );

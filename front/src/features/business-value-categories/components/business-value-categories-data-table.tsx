@@ -37,7 +37,7 @@ export const BusinessValueCategoriesDataTable: FunctionComponent = () => {
       header: t`Description`,
       size: 400,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{truncateDescription(businessResourcePickerLine(row.original))}</span>
+        <span className="text-default-secondary">{truncateDescription(businessResourcePickerLine(row.original))}</span>
       ),
     },
   ];

@@ -30,7 +30,7 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
     return (
       <div className="flex items-center gap-x-2">
         <Chip label={t`Not deployed`} />
-        <Icon name="arrow-right" size={16} className="text-muted-foreground" />
+        <Icon name="arrow-right" size={16} className="text-default-secondary" />
         <StrengthBadge value={upgradedStrength} />
         <CoverageBadge value={upgradedCoverage} />
       </div>
@@ -41,7 +41,7 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
     return (
       <div className="flex items-center gap-x-2">
         <CoverageBadge value={currentCoverage} />
-        <Icon name="arrow-right" size={16} className="text-muted-foreground" />
+        <Icon name="arrow-right" size={16} className="text-default-secondary" />
         <CoverageBadge value={upgradedCoverage} />
       </div>
     );
@@ -50,7 +50,7 @@ export const ControlEvolutionBadges: FunctionComponent<ControlEvolutionBadgesPro
   return (
     <div className="flex items-center gap-x-2">
       <StrengthBadge value={currentStrength} />
-      <Icon name="arrow-right" size={16} className="text-muted-foreground" />
+      <Icon name="arrow-right" size={16} className="text-default-secondary" />
       <StrengthBadge value={upgradedStrength} />
     </div>
   );

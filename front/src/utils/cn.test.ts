@@ -4,7 +4,7 @@ import { cn } from './cn';
 describe('cn', () => {
   it('should keep a Named Style size when a colour class follows it', () => {
     expect(cn('text-title-md', 'text-feedback-error-primary')).toBe('text-title-md text-feedback-error-primary');
-    expect(cn('text-content-compact', 'text-muted-foreground')).toBe('text-content-compact text-muted-foreground');
+    expect(cn('text-content-compact', 'text-default-secondary')).toBe('text-content-compact text-default-secondary');
   });
 
   it('should keep a Named Style size when the colour comes first', () => {
@@ -18,7 +18,7 @@ describe('cn', () => {
 
   it('should let the last of two colours win, the design system semantic ones included', () => {
     expect(cn('text-default-secondary', 'text-default-primary')).toBe('text-default-primary');
-    expect(cn('text-muted-foreground', 'text-default-primary')).toBe('text-default-primary');
+    expect(cn('text-default-secondary', 'text-default-primary')).toBe('text-default-primary');
   });
 
   it('should still merge the plain utilities', () => {

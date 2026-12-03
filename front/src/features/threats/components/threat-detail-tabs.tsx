@@ -109,17 +109,17 @@ interface TabProps {
 }
 
 export const EmptyRow: FunctionComponent<{ children: string }> = ({ children }) => (
-  <Text variant="content-compact" className="text-muted-foreground">{children}</Text>
+  <Text variant="content-compact" className="text-default-secondary">{children}</Text>
 );
 
 const NoRecognizedTechniques: FunctionComponent = () => (
   <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-    <Icon name="shield" size={24} className="text-muted-foreground" />
+    <Icon name="shield" size={24} className="text-default-secondary" />
     <div className="text-center">
       <Text as="p" variant="title-sm">
         <Trans>No ATT&CK techniques recognized</Trans>
       </Text>
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>None of the techniques used by this threat matched the MITRE ATT&CK catalog.</Trans>
       </Text>
     </div>

@@ -85,7 +85,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
             <span className="flex items-baseline gap-2 min-w-0">
               <span className="font-mono font-medium shrink-0">{row.original.name}</span>
               {row.original.detail && (
-                <Text as="span" variant="content-compact" className="text-muted-foreground truncate">{row.original.detail}</Text>
+                <Text as="span" variant="content-compact" className="text-default-secondary truncate">{row.original.detail}</Text>
               )}
             </span>
           )
@@ -143,7 +143,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       cell: ({ row }): ReactElement => (
         row.original.lastEvaluatedAt === null
           ? <EmptyValue />
-          : <span className="text-muted-foreground">{formatDate(row.original.lastEvaluatedAt)}</span>
+          : <span className="text-default-secondary">{formatDate(row.original.lastEvaluatedAt)}</span>
       ),
     },
     {
@@ -158,7 +158,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
           return <EmptyValue />;
         }
         return (
-          <span className="text-muted-foreground">
+          <span className="text-default-secondary">
             {plural(days, { one: '# day', other: '# days' })}
           </span>
         );

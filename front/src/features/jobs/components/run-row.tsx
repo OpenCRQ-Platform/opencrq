@@ -47,7 +47,7 @@ const StatusNote: FunctionComponent<{ run: JobRunListItem, now: number, skewMs: 
     const seconds = pulse.secondsSinceHeartbeat;
     const stale = pulse.state === 'stale';
     return (
-      <Text as="span" variant="content-compact" className={cn('flex items-center gap-1.5', stale ? 'text-feedback-alert-primary' : 'text-default-secondary')}>
+      <Text as="span" variant="content-compact" className={cn('flex items-center gap-1.5', stale ? 'text-feedback-alert-tertiary dark:text-feedback-alert-primary' : 'text-default-secondary')}>
         <span aria-hidden="true" className={cn('size-2 rounded-full', stale ? 'bg-feedback-alert-primary' : 'bg-feedback-success-primary')} />
         {stale ? t`No sign of life for ${seconds} s` : t`Alive ${seconds} s ago`}
       </Text>

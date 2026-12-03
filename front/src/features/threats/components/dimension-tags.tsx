@@ -81,8 +81,8 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
               className={cn(
                 TAG_CLASS,
                 isMatched
-                  ? 'border-primary text-primary bg-[color-mix(in_srgb,hsl(var(--primary))_10%,transparent)]'
-                  : 'border-border-light text-muted-foreground',
+                  ? 'border-filigran-brand-primary text-filigran-brand-primary bg-filigran-brand-primary/10'
+                  : 'border-elevation-subtle text-default-secondary',
               )}
             >
               {isMatched
@@ -98,7 +98,7 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
         })}
       </span>
       {hiddenCount > 0 && (
-        <Text as="span" variant="content-compact" className="shrink-0 text-muted-foreground">+{hiddenCount}</Text>
+        <Text as="span" variant="content-compact" className="shrink-0 text-default-secondary">+{hiddenCount}</Text>
       )}
     </span>
   );

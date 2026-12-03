@@ -43,7 +43,7 @@ export const FinancialProfileTabContent: FunctionComponent<FinancialProfileTabCo
       </div>
 
       <SectionCard title={t`Risk scope`}>
-        <div className="grid grid-cols-2 gap-6 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-6">
           <InfoField title={t`Name`} value={organization.name} />
           <InfoField title={t`Sector`} value={organization.sector?.name ?? EMPTY_VALUE} />
           <InfoField title={t`Country`} value={organization.country?.name ?? EMPTY_VALUE} />

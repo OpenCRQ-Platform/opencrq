@@ -33,8 +33,8 @@ export const OpenctiStreamFilterPrecis: FunctionComponent<{ precis: StreamFilter
 
 const Clause: FunctionComponent<{ clause: StreamFilterClause }> = ({ clause }) => (
   <div className="flex flex-wrap items-center gap-1.5">
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{streamFilterKeyLabel(clause.key[0] ?? '')}</Text>
-    <Text as="span" variant="content-compact" className="italic text-muted-foreground">{streamFilterOperatorLabel(clause.operator)}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{streamFilterKeyLabel(clause.key[0] ?? '')}</Text>
+    <Text as="span" variant="content-compact" className="italic text-default-secondary">{streamFilterOperatorLabel(clause.operator)}</Text>
     {clause.values.map((value) => (
       <Chip key={value} severity="neutral" label={value} />
     ))}
@@ -46,7 +46,7 @@ const Group: FunctionComponent<{ group: StreamFilterGroup }> = ({ group }) => {
   return (
     <div className="flex flex-col gap-2">
       {parts > 1 && (
-        <Text as="span" variant="title-xs" className="text-muted-foreground">
+        <Text as="span" variant="title-xs" className="text-default-secondary">
           {group.mode === 'and' ? t`All of` : t`Any of`}
         </Text>
       )}
@@ -75,7 +75,7 @@ interface OpenctiStreamFilterProps {
 export const OpenctiStreamFilter: FunctionComponent<OpenctiStreamFilterProps> = ({ filterGroup, rawFilter }) => {
   if (rawFilter === null) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>This stream carries no filter. Everything its token can see passes through it.</Trans>
       </Text>
     );
@@ -86,7 +86,7 @@ export const OpenctiStreamFilter: FunctionComponent<OpenctiStreamFilterProps> = 
   if (filterGroup === null) {
     return (
       <div className="flex flex-col gap-2">
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>This filter could not be read. It is shown here as OpenCTI stores it.</Trans>
         </Text>
         {raw}

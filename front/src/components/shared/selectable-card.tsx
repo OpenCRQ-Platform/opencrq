@@ -22,9 +22,9 @@ export const SelectableCard: FunctionComponent<SelectableCardProps> = ({ selecte
     disabled={disabled}
     onClick={onToggle}
     className={cn(
-      'flex min-h-12 items-center justify-between gap-2 rounded-[var(--fds-radius-sm)] px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 ring-focus',
+      'flex min-h-12 items-center justify-between gap-2 rounded-[var(--radius-sm)] px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 ring-focus',
       disabled ? 'cursor-not-allowed border border-dashed border-elevation-default text-default-secondary' : 'hover:bg-elevation-hover',
-      !disabled && selected && 'border-2 border-[color:var(--fds-text-default-primary)] bg-elevation-highlight text-default-primary',
+      !disabled && selected && 'border-2 border-[color:var(--text-default-primary)] bg-elevation-highlight text-default-primary',
       !disabled && !selected && placeholder && 'border border-dashed border-elevation-default text-default-secondary',
       !disabled && !selected && !placeholder && 'border border-elevation-subtle',
       className,

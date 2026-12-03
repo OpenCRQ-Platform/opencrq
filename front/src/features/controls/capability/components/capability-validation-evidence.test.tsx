@@ -121,9 +121,9 @@ describe('CapabilityValidationEvidence', () => {
 
     const [prevented, detected] = (await screen.findAllByTestId('row')).map((row) => row.querySelector('[data-column="assets"] span'));
     expect(prevented?.textContent).toBe('120/120 prevented (100%)');
-    expect(prevented?.className).not.toContain('text-destructive');
+    expect(prevented?.className).not.toContain('text-feedback-error-primary');
     expect(detected?.textContent).toBe('3/4 detected (75%)');
-    expect(detected?.className).toContain('text-destructive');
+    expect(detected?.className).toContain('text-feedback-error-primary');
   });
 
   it('should name each line\'s technique beside its id', async () => {

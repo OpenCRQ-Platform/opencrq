@@ -106,7 +106,7 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
           {Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}
         </SkeletonGroup>
       ) : tiers.length === 0 ? (
-        <Text variant="content-compact" className="text-muted-foreground py-10 text-center">
+        <Text variant="content-compact" className="text-default-secondary py-10 text-center">
           <Trans>No control recommendation yet. Run simulations to compute what-if reductions.</Trans>
         </Text>
       ) : (
@@ -119,7 +119,7 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
                 <div className="flex items-baseline justify-between gap-2">
                   <Caption><Trans>Tier {tierNumber}</Trans></Caption>
                   {tier.moves.length > 1 && (
-                    <Text as="p" variant="content-caption" className="text-muted-foreground">
+                    <Text as="p" variant="content-caption" className="text-default-secondary">
                       <Trans>{spread}× spread · interchangeable</Trans>
                     </Text>
                   )}
@@ -131,8 +131,8 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
                       key={move.controlId}
                       type="button"
                       className={cn(
-                        'group hover:bg-muted/50 flex w-full flex-col gap-1 rounded-md px-2 py-1.5 text-left transition-colors',
-                        isProjected && 'bg-muted ring-1 ring-green-600/50 dark:ring-green-400/50',
+                        'group hover:bg-elevation-hover flex w-full flex-col gap-1 rounded-md px-2 py-1.5 text-left transition-colors',
+                        isProjected && 'bg-elevation-highlight ring-1 ring-feedback-success-primary/50',
                       )}
                       onMouseEnter={() => onProject(move)}
                       onMouseLeave={() => onProject(null)}
@@ -148,22 +148,22 @@ export const SlickMovesWidget: FunctionComponent<SlickMovesWidgetProps> = ({
                       <span className="flex w-full items-center gap-2">
                         <RankChip rank={rankByControl.get(move.controlId) ?? 0} />
                         <ControlIdPill externalId={move.externalId} size="compact" />
-                        <Text as="span" variant="content-base-medium" className="min-w-0 flex-1 truncate group-hover:underline">
+                        <Text as="span" variant="content-base-medium" className="min-w-0 flex-1 truncate">
                           {move.name}
                         </Text>
-                        <Text as={Figure} variant="content-base-bold" className="shrink-0 text-green-600 dark:text-green-400">
+                        <Text as={Figure} variant="content-base-bold" className="shrink-0 text-feedback-success-primary">
                           −{formatDollar(move.aleReduction)}
                         </Text>
                       </span>
                       <span className="flex w-full items-center gap-2 pl-7">
                         <MetaChip>{dimensionLabel(move.dimension)}</MetaChip>
-                        <Text variant="content-caption" className="text-muted-foreground shrink-0">
+                        <Text variant="content-caption" className="text-default-secondary shrink-0">
                           <Plural value={move.scenarioCount} one="# scenario" other="# scenarios" />
                         </Text>
                         <span className="min-w-0 flex-1">
                           <MagnitudeBar
                             ratio={peak > 0 ? move.aleReduction / peak : 0}
-                            className="bg-green-600/60 dark:bg-green-400/60"
+                            className="bg-feedback-success-primary/60"
                           />
                         </span>
                       </span>

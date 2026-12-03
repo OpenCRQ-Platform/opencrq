@@ -10,7 +10,6 @@ import {
   useAskArianeContentPush,
   useAskArianeLayout,
 } from './ask-ariane-layout';
-import { designSystemTokens } from './ask-ariane-tokens';
 
 afterEach(() => {
   cleanup();
@@ -77,14 +76,5 @@ describe('the page pushed by the docked panel', () => {
     render(createElement(Probe, { onLayout: seeLayout }));
     expect(layout).toBeNull();
     expect(probe().dataset.margin).toBe('0');
-  });
-});
-
-describe('the design system tokens the panel reads', () => {
-  it('should restate the composer edge and the disabled fill under their plain names', () => {
-    const tokens = new Map<string, unknown>(Object.entries(designSystemTokens()));
-    expect(tokens.get('--border-elevation-subtle')).toBe('var(--fds-border-elevation-subtle)');
-    expect(tokens.get('--bg-elevation-disabled')).toBe('var(--fds-bg-elevation-disabled)');
-    expect(tokens.get('--text-default-primary')).toBe('var(--fds-text-default-primary)');
   });
 });

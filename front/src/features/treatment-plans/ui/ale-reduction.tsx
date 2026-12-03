@@ -34,7 +34,7 @@ export const AleReduction: FunctionComponent<AleReductionProps> = ({ value, expi
   const falls = value > 0;
   const tone = expired === true
     ? 'text-default-secondary'
-    : falls ? 'text-green-600' : 'text-red';
+    : falls ? 'text-feedback-success-primary' : 'text-feedback-error-primary';
   return (
     <span className={cn('inline-flex items-center gap-1 whitespace-nowrap', tone, className)}>
       <Icon name={falls ? 'arrow-down' : 'arrow-up'} size={iconSize ?? DEFAULT_ICON_SIZE} />

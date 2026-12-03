@@ -113,8 +113,8 @@ export const CweDetailPage: FunctionComponent<CweDetailPageProps> = ({ cweId }) 
       header: t`Technique`,
       size: 280,
       cell: ({ row }): ReactElement => (
-        <span className={cn(row.original.state === 'removed' && 'line-through text-muted-foreground')}>
-          <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.externalId}</Text>
+        <span className={cn(row.original.state === 'removed' && 'line-through text-default-secondary')}>
+          <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{row.original.externalId}</Text>
           {' '}{row.original.name}
         </span>
       ),
@@ -125,7 +125,7 @@ export const CweDetailPage: FunctionComponent<CweDetailPageProps> = ({ cweId }) 
       size: 360,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
-        <div className={cn(row.original.state === 'removed' && 'text-muted-foreground')}>
+        <div className={cn(row.original.state === 'removed' && 'text-default-secondary')}>
           <Justifications technique={row.original} />
         </div>
       ),

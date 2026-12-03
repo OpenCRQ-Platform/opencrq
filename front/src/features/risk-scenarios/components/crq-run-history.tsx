@@ -54,7 +54,7 @@ export const CrqRunHistory: FunctionComponent<CrqRunHistoryProps> = ({ riskScena
       cell: ({ row }): ReactElement => (
         <div className="flex flex-col">
           <span className="font-medium">{formatFractionAsPercent(row.original.vulnerabilityP50, 1)}</span>
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             {formatFractionAsPercent(row.original.vulnerabilityP5, 1)} – {formatFractionAsPercent(row.original.vulnerabilityP95, 1)}
           </Text>
         </div>

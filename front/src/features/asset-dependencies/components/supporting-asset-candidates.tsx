@@ -189,7 +189,7 @@ const CandidateTable: FunctionComponent<CandidateTableProps> = ({
       pageIndex={pageIndex}
       enableSorting={false}
       onServerPageChange={(pagination) => onPageChange(pagination.pageIndex)}
-      leftHeaderContent={<Text as="span" variant="content-compact" className="text-muted-foreground">{leftHeader}</Text>}
+      leftHeaderContent={<Text as="span" variant="content-compact" className="text-default-secondary">{leftHeader}</Text>}
       emptyState={emptyState}
     />
   );
@@ -315,7 +315,7 @@ export const SupportingAssetCandidates: FunctionComponent<SupportingAssetCandida
       <div>
         <p>{sentence}</p>
         {withRoles && (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>Pick a role to link a supporting asset, and remove its last role to unlink it.</Trans>
           </Text>
         )}

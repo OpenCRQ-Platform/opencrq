@@ -14,7 +14,7 @@ export const CrqIndicatorsSettingsLink: FunctionComponent<CrqIndicatorsSettingsL
     return <span>{children}</span>;
   }
   return (
-    <Link from="/$tenantId/{-$organizationId}" to="settings/engine/crq-indicators" className="text-primary hover:underline" onClick={onClick}>
+    <Link from="/$tenantId/{-$organizationId}" to="settings/engine/crq-indicators" className="text-filigran-brand-primary hover:underline" onClick={onClick}>
       {children}
     </Link>
   );

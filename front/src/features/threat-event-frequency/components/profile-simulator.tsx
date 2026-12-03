@@ -128,7 +128,7 @@ export const ProfileSimulator: FunctionComponent<ProfileSimulatorProps> = ({ cat
           </Button>
         </div>
       </SectionCard>
-      {isError && <Text variant="content-compact" className="text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></Text>}
+      {isError && <Text variant="content-compact" className="text-default-secondary"><Trans>The frequencies could not be loaded.</Trans></Text>}
       {!isError && (reading === undefined
         ? <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-64 w-full" /></SkeletonGroup>
         : <ProfileFrequency reading={reading} labels={profileLabels(catalog, profile, filters.size !== undefined)} hasEmployeeCount={size !== 'unknown'} />)}

@@ -15,7 +15,7 @@ interface ThreatRelevanceHalfLivesSectionProps {
 
 export const ThreatRelevanceHalfLivesSection: FunctionComponent<ThreatRelevanceHalfLivesSectionProps> = ({ control }) => (
   <SectionCard title={t`Activity Half-Lives`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay.</Trans>
     </Text>
     <div className="grid grid-cols-2 gap-4">

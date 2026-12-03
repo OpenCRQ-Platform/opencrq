@@ -96,7 +96,7 @@ const FinishedPage: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wizard 
       <div className="flex flex-col gap-3">
         <Text as="h2" variant="title-sm">{t`What you can do now`}</Text>
         <Paper padding={16}>
-          <ul className="flex flex-col divide-y divide-[var(--fds-border-elevation-subtle)]">
+          <ul className="flex flex-col divide-y divide-[var(--border-elevation-subtle)]">
             {rows.map((row) => <li key={row.key}>{row.link}</li>)}
           </ul>
         </Paper>

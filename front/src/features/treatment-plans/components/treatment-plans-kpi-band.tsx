@@ -12,8 +12,7 @@ const KPI_COUNT = 4;
 const TOOLTIP_DELAY_MS = 150;
 
 const BandGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  // `md:grid-cols-2` is shipped unlayered by `fds.css`, hence the arbitrary form.
-  <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-4">{children}</div>
+  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">{children}</div>
 );
 
 interface TreatmentPlansKpiBandProps {

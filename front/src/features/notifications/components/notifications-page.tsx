@@ -84,7 +84,7 @@ export const NotificationsPage: FunctionComponent = () => {
       <div className="flex items-center justify-between">
         <Text as="h1" variant="title-md"><Trans>Notifications</Trans></Text>
         {total > 0 && (
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             {t({ message: plural(total, { one: '# notification', other: '# notifications' }) })}
           </Text>
         )}
@@ -109,7 +109,7 @@ export const NotificationsPage: FunctionComponent = () => {
               aria-label={t`Select all notifications`}
             />
           </div>
-          <Text variant="content-caption" className={`text-muted-foreground ${selected.size === 0 ? 'invisible' : ''}`}>
+          <Text variant="content-caption" className={`text-default-secondary ${selected.size === 0 ? 'invisible' : ''}`}>
             {t({ message: plural(selectedCount, { one: '# selected', other: '# selected' }) })}
           </Text>
           <Button
@@ -143,7 +143,7 @@ export const NotificationsPage: FunctionComponent = () => {
       )}
 
       {items.length === 0 && !isLoading ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-default-secondary">
           <Icon name="bell" size={24} className="opacity-20" />
           <Text variant="content-compact">
             {filters.status === 'unread'
@@ -159,7 +159,7 @@ export const NotificationsPage: FunctionComponent = () => {
                 key={notification.id}
                 className={cn(
                   'flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors',
-                  notification.read ? 'bg-card hover:bg-muted/50' : 'bg-primary/5 hover:bg-primary/10',
+                  notification.read ? 'bg-[var(--bg-elevation-default-layer-1)] hover:bg-elevation-hover' : 'bg-filigran-brand-primary/5 hover:bg-filigran-brand-primary/10',
                 )}
                 role="button"
                 tabIndex={0}

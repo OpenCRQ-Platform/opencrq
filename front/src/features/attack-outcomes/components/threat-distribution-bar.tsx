@@ -56,7 +56,7 @@ export const ThreatDistributionBar: FunctionComponent<ThreatDistributionBarProps
 
   return (
     <div>
-      <Text variant="content-compact" id={labelId} className="text-muted-foreground mb-1">{label}</Text>
+      <Text variant="content-compact" id={labelId} className="mb-1 text-default-secondary">{label}</Text>
       <SegmentBar
         ariaDescribedBy={legendId}
         ariaLabelledBy={labelId}
@@ -78,7 +78,7 @@ export const ThreatDistributionBar: FunctionComponent<ThreatDistributionBarProps
                     {bucket.value ?? t`Not stated`}
                   </span>
                 </TooltipHint>
-                <span className="text-muted-foreground">
+                <span className="text-default-secondary">
                   <Trans>{count} ({sharePercent}%)</Trans>
                 </span>
               </Text>

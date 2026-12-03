@@ -34,7 +34,7 @@ export const ThreatActionsMenu: FunctionComponent<ThreatActionsMenuProps> = ({ t
 
   return (
     <>
-      <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-primary" />} priority="secondary">
+      <IconActions className="h-9 w-9" icon={<Icon name="ellipsis-vertical" size={20} className="text-filigran-brand-primary" />} priority="secondary">
         <IconActionsItem
           startIcon={<Icon name="trash-2" size={16} />}
           onClick={() => deleteConfirmation.requestConfirmation(threatId)}

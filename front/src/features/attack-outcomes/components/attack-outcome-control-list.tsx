@@ -36,7 +36,7 @@ export const AttackOutcomeControlList: FunctionComponent<AttackOutcomeControlLis
   if (isError) {
     return (
       <SectionCard title={t`Controls that reduce this outcome`}>
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Controls could not be loaded.</Trans>
         </Text>
       </SectionCard>
@@ -47,7 +47,7 @@ export const AttackOutcomeControlList: FunctionComponent<AttackOutcomeControlLis
     <SectionCard title={t`Controls that reduce this outcome`}>
       {controls.length === 0
         ? (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No control has a simulated upgrade against this outcome yet.</Trans>
           </Text>
         )
@@ -60,7 +60,7 @@ export const AttackOutcomeControlList: FunctionComponent<AttackOutcomeControlLis
                     from="/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId"
                     to="/$tenantId/{-$organizationId}/controls/$controlId"
                     params={{ controlId: control.controlId }}
-                    className="flex items-center gap-2 font-content-base text-content-base text-primary underline-offset-4 hover:underline"
+                    className="flex items-center gap-2 font-content-base text-content-base text-filigran-brand-primary underline-offset-4 hover:underline"
                   >
                     <ControlIdPill externalId={control.externalId} />
                     {control.name}
