@@ -1445,7 +1445,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const focused = focus !== null && focus.data === graphData && focus.layoutName === layout ? focus : null;
   /** The centres of a focus a new drawing ended, until it starts again on them: the legend keeps sparing them meanwhile. */
   const [staleFocus, setStaleFocus] = useState<{ centreIds: ReadonlyArray<string>, hops: FocusHops, extraIds: ReadonlySet<string> } | null>(null);
-  if (focus !== null && focused === null && focus.data !== graphData && focus.layoutName === layout && staleFocus === null) {
+  if (focus !== null && focused === null && focus.data !== graphData && focus.layoutName === layout && staleFocus === null && focus.centreIds.some((id) => graphData.nodes.some((node) => node.id === id))) {
     setStaleFocus({ centreIds: focus.centreIds, hops: focus.hops, extraIds: focus.extraIds });
   }
   if (staleFocus !== null && (focused !== null || !staleFocus.centreIds.some((id) => graphData.nodes.some((node) => node.id === id)))) {

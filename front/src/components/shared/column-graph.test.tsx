@@ -2043,6 +2043,35 @@ describe('ColumnGraph focus', () => {
     });
   });
 
+  describe('a filter that removes the centre of a focus', () => {
+    const NODES = ['a', 'b', 'c'].map((id, level) => ({ id, level }));
+    const LINKS = [{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }];
+    const filtered = (nodes: typeof NODES, extra: Record<string, unknown> = {}) => cloneElement(focusGraph(), { nodes, links: nodes.length === 3 ? LINKS : [], signature: `n${nodes.length}`, ...extra });
+
+    it('leaves an empty drawing without looping when no node is left', () => {
+      const { rerender } = render(filtered(NODES));
+      pick('a');
+      press('c');
+      expect(centreChip()).toBe('a');
+
+      rerender(filtered([]));
+
+      expect(centreChip()).toBeNull();
+      expect(graph.drawn.nodes).toEqual([]);
+    });
+
+    it('draws the other nodes unfocused when only the centre is removed', () => {
+      const { rerender } = render(filtered(NODES));
+      pick('a');
+      press('c');
+
+      rerender(filtered(NODES.filter((node) => node.id !== 'a')));
+
+      expect(centreChip()).toBeNull();
+      expect(graph.drawn.nodes.map((node) => node.id).sort()).toEqual(['b', 'c']);
+    });
+  });
+
   describe('context menu sections', () => {
     const openMenuOn = (id: string): void => {
       const canvas = canvasOf().appendChild(document.createElement('canvas'));
