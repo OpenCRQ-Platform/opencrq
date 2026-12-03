@@ -38,6 +38,13 @@ describe('buildPgConnectionConfig', () => {
     expect(buildPgConnectionConfig().max).toBe(42);
   });
 
+  it('turns JIT off on the main and the control connections', async () => {
+    currentConfig = { postgres: { host: 'localhost', port: 5432, user: 'user', password: 'password', database: 'db' } };
+    const { buildPgConnectionConfig, buildPgControlConnectionConfig } = await import('./pg-connection');
+    expect(buildPgConnectionConfig().options).toBe('-c jit=off');
+    expect(buildPgControlConnectionConfig().options).toBe('-c jit=off');
+  });
+
   it('throws when postgres config is missing', async () => {
     currentConfig = {};
     const { buildPgConnectionConfig } = await import('./pg-connection');

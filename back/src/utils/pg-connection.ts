@@ -18,6 +18,14 @@ export const DB_DEFAULT_POOL_MAX = 20;
  */
 export const DB_CONTROL_POOL_MAX = 5;
 
+/**
+ * The security views inline a subquery per policy, so a read of a few thousand rows plans above
+ * PostgreSQL's JIT cost thresholds and then compiles hundreds of expressions before it runs:
+ * measured at 1.5 s of compilation for 0.1 s of execution on the dashboard's targeting read.
+ * No statement of this application runs long enough to earn that back.
+ */
+const JIT_OFF = '-c jit=off';
+
 export const buildPgConnectionConfig = () => {
   const cfg = config().postgres;
   if (!cfg) {
@@ -32,6 +40,7 @@ export const buildPgConnectionConfig = () => {
     connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
     max: cfg.pool_max ?? DB_DEFAULT_POOL_MAX,
     application_name: applicationNameFor(processRelease),
+    options: JIT_OFF,
   };
 };
 
