@@ -1,9 +1,9 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
-import { supportingAssets } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { assetEvidence, supportingAssets, TECHNIQUE_T1003 } from '@app/module';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { createTenantUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -75,5 +75,91 @@ describe('OpenCRQ clearance on connector-marked supporting assets', () => {
     const idMap = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([input('oaev-red', 'srv-red', [TLP_RED])]);
     await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([input('oaev-red', 'srv-red')]);
     expect(await markingsOf(idMap.get('oaev-red')!)).toEqual([]);
+  });
+});
+
+/**
+ * A finding follows its asset: a reader who cannot read the asset does not read its findings either,
+ * whoever reads it, while the super administrator, a job and a connector read every finding.
+ */
+describe('OpenCRQ clearance on the findings of a marked asset', () => {
+  let tenantId: string;
+  let adminOrigin: EventOrigin;
+  let connectorOrigin: EventOrigin;
+  let findings: { open: string, red: string };
+
+  const visibleFindings = async (origin: EventOrigin) => {
+    const scoped = services.withOrigin(origin);
+    const read = async (id: string) => (await scoped.supportingAssets.getEvidenceDetail(id)) !== null;
+    return { open: await read(findings.open), red: await read(findings.red) };
+  };
+
+  const clearedFor = async (definition: string): Promise<EventOrigin> => {
+    const { userId, origin } = await createTenantUser(services, db, adminOrigin);
+    const scoped = services.withOrigin(adminOrigin);
+    const marking = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!;
+    const groupId = uuidv7();
+    await scoped.groups.createGroup({ id: groupId, name: `Cleared for ${definition}` });
+    await scoped.markingDefinitions.addMarkingToGroup(groupId, marking.id);
+    await scoped.groups.addUserToGroup(groupId, userId);
+    return origin;
+  };
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    tenantId = setup.tenantId;
+    adminOrigin = setup.origin;
+    const scoped = services.withOrigin(adminOrigin);
+    const serviceAccountId = uuidv7();
+    await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await scoped.integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const connectorId = (await scoped.integrationSettings.getConnectorId('openaev'))!;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
+    const asset = (sourceAssetId: string, markingRefs: Array<string>): ConnectorAssetInput => ({
+      sourceAssetId,
+      categoryId: 'host',
+      connectorId,
+      source: 'openaev',
+      name: `srv-${sourceAssetId}`,
+      markingRefs,
+      properties: { family: 'machine', hostname: `${sourceAssetId}.corp.example` },
+    });
+    const assetIds = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([asset('open', []), asset('red', [TLP_RED])]);
+    findings = { open: uuidv7(), red: uuidv7() };
+    for (const key of ['open', 'red'] as const) {
+      await db.insert(assetEvidence).values({
+        id: findings[key], supportingAssetId: assetIds.get(key)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(),
+      });
+    }
+  });
+
+  it('should show both findings to a member cleared for the asset marking', async () => {
+    expect(await visibleFindings(await clearedFor('TLP:RED'))).toEqual({ open: true, red: true });
+  });
+
+  it('should show only the finding of the unmarked asset to a member with no clearance', async () => {
+    const { origin } = await createTenantUser(services, db, adminOrigin);
+
+    expect(await visibleFindings(origin)).toEqual({ open: true, red: false });
+  });
+
+  it('should show both findings to the super administrator, who is no member of the tenant', async () => {
+    const { userId } = await createUser(db);
+    await db.execute(sql`UPDATE users SET is_super_admin = true WHERE id = ${userId}`);
+
+    expect(await visibleFindings({ type: 'client', userId, tenantId })).toEqual({ open: true, red: true });
+  });
+
+  it('should show neither finding to a member of another tenant', async () => {
+    const other = await createTenantWithAdmin(services);
+
+    expect(await visibleFindings(other.origin)).toEqual({ open: false, red: false });
+    expect(await visibleFindings({ ...other.origin, tenantId })).toEqual({ open: false, red: false });
+  });
+
+  it('should show both findings to a job and to a connector', async () => {
+    expect(await visibleFindings({ type: 'job', tenantId, jobKind: 'finding-score', interactive: false })).toEqual({ open: true, red: true });
+    expect(await visibleFindings(connectorOrigin)).toEqual({ open: true, red: true });
   });
 });
