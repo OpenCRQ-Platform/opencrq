@@ -36,7 +36,8 @@
               "assets-critical",
               "assets-high",
               "assets-other",
-              "attack-frequency"
+              "attack-frequency",
+              "attacker-mixture"
             ]
           },
           "kind": {
