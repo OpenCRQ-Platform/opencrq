@@ -31,11 +31,11 @@ interface MarkedScenario {
 }
 
 /**
- * What a simulation computed for a scenario (its runs, their scores and loss distribution, its
- * frequency and loss inputs) follows the scenario's markings: an id alone never returns an annual
- * loss, and a clearance ranked above the marking reads it (TLP:AMBER reads TLP:GREEN, not TLP:RED).
+ * What a person set on a scenario (its frequency and loss inputs, its tolerance) follows the
+ * scenario's markings, with ranked clearance (TLP:AMBER reads TLP:GREEN, not TLP:RED). What a run
+ * computed from it carries no marking: a marking hides a record, not a figure computed from it.
  */
-describe('Simulation results follow the markings of their scenario', () => {
+describe('A scenario\'s inputs follow its markings, what its runs computed does not', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
   let adminUserId: string;
@@ -89,7 +89,17 @@ describe('Simulation results follow the markings of their scenario', () => {
     return { scenarioId, runId };
   };
 
-  const readResults = async (origin: EventOrigin, { scenarioId, runId }: MarkedScenario) => {
+  const readInputs = async (origin: EventOrigin, { scenarioId }: MarkedScenario) => {
+    const scoped = services.withOrigin(origin);
+    const { db: context, views } = repositoryContextOf(db, origin);
+    return {
+      tefInput: (await scoped.crqIndicators.getTefInput(scenarioId)) !== undefined,
+      lossEstimates: (await scoped.scenarioLossEstimates.getScenarioLossEstimates(scenarioId)).length,
+      tolerances: (await context.select().from(views.riskScenarioRiskTolerances).where(eq(views.riskScenarioRiskTolerances.riskScenarioId, scenarioId))).length,
+    };
+  };
+
+  const readComputed = async (origin: EventOrigin, { scenarioId, runId }: MarkedScenario) => {
     const scoped = services.withOrigin(origin);
     const context = repositoryContextOf(db, origin);
     return {
@@ -99,13 +109,15 @@ describe('Simulation results follow the markings of their scenario', () => {
       run: (await scoped.crqIndicators.getRunWithScores(runId)) !== undefined,
       groupScores: (await crqIndicatorsRepository.findGroupScoresByRunId(context, runId)).length,
       annualLoss: (await crqIndicatorsRepository.findAnnualLossByRunId(context, runId)) !== undefined,
-      tefInput: (await scoped.crqIndicators.getTefInput(scenarioId)) !== undefined,
-      lossEstimates: (await scoped.scenarioLossEstimates.getScenarioLossEstimates(scenarioId)).length,
+      reviewResults: (await context.db.select().from(context.views.crqBudgetReviewResults).where(eq(context.views.crqBudgetReviewResults.runId, runId))).length,
+      reviewAnnualLosses: (await context.db.select().from(context.views.crqBudgetReviewAnnualLosses).where(eq(context.views.crqBudgetReviewAnnualLosses.runId, runId))).length,
+      planResults: (await context.db.select().from(context.views.crqPlanWhatIfResults).where(eq(context.views.crqPlanWhatIfResults.runId, runId))).length,
     };
   };
 
-  const everything = { history: 1, timeline: 1, latest: true, run: true, groupScores: 1, annualLoss: true, tefInput: true, lossEstimates: 1 };
-  const nothing = { history: 0, timeline: 0, latest: false, run: false, groupScores: 0, annualLoss: false, tefInput: false, lossEstimates: 0 };
+  const allInputs = { tefInput: true, lossEstimates: 1, tolerances: 1 };
+  const noInput = { tefInput: false, lossEstimates: 0, tolerances: 0 };
+  const allComputed = { history: 1, timeline: 1, latest: true, run: true, groupScores: 1, annualLoss: true, reviewResults: 1, reviewAnnualLosses: 1, planResults: 1 };
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -118,81 +130,42 @@ describe('Simulation results follow the markings of their scenario', () => {
     red = await clearedFor('TLP:RED');
     green = await seedScenario('Green scenario', 'TLP:GREEN');
     marked = await seedScenario('Red scenario', 'TLP:RED');
+    const scoped = services.withOrigin(adminOrigin);
+    const organizationId = uuidv7();
+    await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Figures organization' }]);
+    const reviewId = await scoped.budgetReviews.createBudgetReview({ organizationId, name: 'Review', periodStart: '2026-01-01', ownerId: adminUserId, context: null });
+    const planId = await scoped.treatmentPlans.createTreatmentPlan({ organizationId, name: 'Plan' });
+    for (const { scenarioId, runId } of [green, marked]) {
+      await db.insert(crqBudgetReviewResults).values({ id: uuidv7(), runId, reviewId, reviewVersion: 1, basket: 'build', aleReductionMean: 1 });
+      await db.insert(crqBudgetReviewAnnualLosses).values({
+        id: uuidv7(), runId, reviewId, reviewVersion: 1, posture: 'reference', years: 1, mean: 1, lossYearShare: 1, lossEventYearShare: 1, probabilities: [0.5], losses: [1],
+      });
+      await db.insert(crqPlanWhatIfResults).values({ id: uuidv7(), runId, planId, planScopeVersion: 1, aleReductionMean: 1 });
+      await db.insert(riskScenarioRiskTolerances).values({ id: uuidv7(), riskScenarioId: scenarioId, annualLoss: 1_000_000, maxExceedanceProbability: 0.1 });
+    }
   });
 
-  it('should return the results of a marked scenario to a reader cleared for its marking', async () => {
-    expect(await readResults(red, marked)).toEqual(everything);
+  it('should return the inputs of a marked scenario to a reader cleared for its marking', async () => {
+    expect(await readInputs(red, marked)).toEqual(allInputs);
   });
 
-  it('should return no result of a marked scenario to a member with no clearance', async () => {
-    expect(await readResults(uncleared, marked)).toEqual(nothing);
+  it('should return no input of a marked scenario to a member with no clearance', async () => {
+    expect(await readInputs(uncleared, marked)).toEqual(noInput);
+    expect(await readInputs(uncleared, green)).toEqual(noInput);
   });
 
-  it('should return no result of a TLP:RED scenario to a member cleared for TLP:AMBER', async () => {
-    expect(await readResults(amber, marked)).toEqual(nothing);
+  it('should return no input of a TLP:RED scenario to a member cleared for TLP:AMBER, and those of a TLP:GREEN one, which it ranks above', async () => {
+    expect(await readInputs(amber, marked)).toEqual(noInput);
+    expect(await readInputs(amber, green)).toEqual(allInputs);
   });
 
-  it('should return the results of a TLP:GREEN scenario to a member cleared for TLP:AMBER, which ranks above it', async () => {
-    expect(await readResults(amber, green)).toEqual(everything);
-  });
-
-  it('should return no result of a TLP:GREEN scenario to a member with no clearance', async () => {
-    expect(await readResults(uncleared, green)).toEqual(nothing);
-  });
-
-  it('should leave a background job blending every scenario', async () => {
+  it('should leave a background job reading every input', async () => {
     const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
-    expect(await readResults(job, marked)).toEqual(everything);
+    expect(await readInputs(job, marked)).toEqual(allInputs);
   });
 
-  describe('what a review, a plan and a tolerance hold per run or scenario', () => {
-    const readByIds = async (origin: EventOrigin, { scenarioId, runId }: MarkedScenario) => {
-      const { db: context, views } = repositoryContextOf(db, origin);
-      return {
-        reviewResults: (await context.select().from(views.crqBudgetReviewResults).where(eq(views.crqBudgetReviewResults.runId, runId))).length,
-        reviewAnnualLosses: (await context.select().from(views.crqBudgetReviewAnnualLosses).where(eq(views.crqBudgetReviewAnnualLosses.runId, runId))).length,
-        planResults: (await context.select().from(views.crqPlanWhatIfResults).where(eq(views.crqPlanWhatIfResults.runId, runId))).length,
-        tolerances: (await context.select().from(views.riskScenarioRiskTolerances).where(eq(views.riskScenarioRiskTolerances.riskScenarioId, scenarioId))).length,
-      };
-    };
-
-    beforeEach(async () => {
-      const scoped = services.withOrigin(adminOrigin);
-      const organizationId = uuidv7();
-      await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Figures organization' }]);
-      const reviewId = await scoped.budgetReviews.createBudgetReview({ organizationId, name: 'Review', periodStart: '2026-01-01', ownerId: adminUserId, context: null });
-      const planId = await scoped.treatmentPlans.createTreatmentPlan({ organizationId, name: 'Plan' });
-      for (const { scenarioId, runId } of [green, marked]) {
-        await db.insert(crqBudgetReviewResults).values({ id: uuidv7(), runId, reviewId, reviewVersion: 1, basket: 'build', aleReductionMean: 1 });
-        await db.insert(crqBudgetReviewAnnualLosses).values({
-          id: uuidv7(), runId, reviewId, reviewVersion: 1, posture: 'reference', years: 1, mean: 1, lossYearShare: 1, lossEventYearShare: 1, probabilities: [0.5], losses: [1],
-        });
-        await db.insert(crqPlanWhatIfResults).values({ id: uuidv7(), runId, planId, planScopeVersion: 1, aleReductionMean: 1 });
-        await db.insert(riskScenarioRiskTolerances).values({ id: uuidv7(), riskScenarioId: scenarioId, annualLoss: 1_000_000, maxExceedanceProbability: 0.1 });
-      }
-    });
-
-    const all = { reviewResults: 1, reviewAnnualLosses: 1, planResults: 1, tolerances: 1 };
-    const none = { reviewResults: 0, reviewAnnualLosses: 0, planResults: 0, tolerances: 0 };
-
-    it('should return them for a marked scenario to a reader cleared for its marking', async () => {
-      expect(await readByIds(red, marked)).toEqual(all);
-    });
-
-    it('should return none of them for a TLP:RED scenario to a member cleared for TLP:AMBER, and the TLP:GREEN ones', async () => {
-      expect(await readByIds(amber, marked)).toEqual(none);
-      expect(await readByIds(amber, green)).toEqual(all);
-    });
-
-    it('should return none of them for a marked scenario to a member with no clearance', async () => {
-      expect(await readByIds(uncleared, marked)).toEqual(none);
-      expect(await readByIds(uncleared, green)).toEqual(none);
-    });
-
-    it('should leave a background job reading all of them', async () => {
-      const job: EventOrigin = { type: 'job', tenantId, jobKind: 'crq-simulation', interactive: false };
-      expect(await readByIds(job, marked)).toEqual(all);
-    });
+  it('should return what the runs of a marked scenario computed to a member with no clearance', async () => {
+    expect(await readComputed(uncleared, marked)).toEqual(allComputed);
   });
 
   describe('the frozen tolerances of a closed budget review', () => {

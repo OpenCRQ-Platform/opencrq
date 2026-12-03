@@ -679,8 +679,7 @@ export const supportingAssetsRepository = defineRepository({
       })
       .from(views.supportingAssetSources)
       .innerJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
-      // The sources carry no marking policy of their own: the join keeps an asset the reader cannot see out of the count.
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetSources.supportingAssetId))
+      // No join to views.supportingAssets: a marking hides an asset, not a count (domain-modules deep-dive).
       .where(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId))
       .groupBy(views.integrationSettings.source);
 
@@ -2324,7 +2323,6 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db
       .select({ tagId: views.supportingAssetTags.tagId, assetCount: countDistinct(views.supportingAssetTags.supportingAssetId) })
       .from(views.supportingAssetTags)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetTags.supportingAssetId))
       .groupBy(views.supportingAssetTags.tagId);
     return new Map(rows.map((row) => [row.tagId, row.assetCount]));
   },
@@ -2335,7 +2333,6 @@ export const supportingAssetsRepository = defineRepository({
     return db
       .selectDistinct({ tagId: views.supportingAssetTags.tagId, supportingAssetId: views.supportingAssetTags.supportingAssetId })
       .from(views.supportingAssetTags)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetTags.supportingAssetId))
       .where(inArray(views.supportingAssetTags.tagId, tagIds));
   },
   /**
@@ -2604,7 +2601,6 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db
       .select({ assetGroupId: views.assetGroupMembers.assetGroupId, assets: countDistinct(views.assetGroupMembers.supportingAssetId) })
       .from(views.assetGroupMembers)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetGroupMembers.supportingAssetId))
       .groupBy(views.assetGroupMembers.assetGroupId);
     return new Map(rows.map((row) => [row.assetGroupId, Number(row.assets)]));
   },

@@ -1091,7 +1091,6 @@ export const findingScoreRepository = defineRepository({
         low: history.lowCount,
       })
       .from(history)
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, history.supportingAssetId))
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.id, history.worstAssetEvidenceId))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .where(and(
@@ -1111,7 +1110,6 @@ export const findingScoreRepository = defineRepository({
     return db
       .select({ at: history.changedAt, score: history.score, band: history.band })
       .from(history)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
       .where(and(
         eq(history.assetEvidenceId, assetEvidenceId),
         gte(history.changedAt, sql`coalesce((${inForceAtSince}), ${since})`),

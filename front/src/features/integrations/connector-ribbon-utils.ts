@@ -4,6 +4,7 @@ export interface PipelineSnapshot {
   configuredConnectors: number,
   queuedRuns: number,
   runningNow: number,
+  recordsIngested: number,
   streamCatchupPercent: number | null,
   workerAnswering: boolean,
 }
@@ -73,12 +74,10 @@ const EMPTY_RIBBON_VALUES: RibbonValues = {
 /**
  * Counts render even at zero, a measured empty platform being a true reading. The two derived
  * nodes render empty until they can mean something: a rate needs two samples and a configured
- * source, the catch-up needs the stream's anchors. The records ingested come from a query of their
- * own, so they render empty until it answers.
+ * source, the catch-up needs the stream's anchors.
  */
 export const buildRibbonValues = (
   snapshot: PipelineSnapshot | undefined,
-  recordsIngested: number | undefined,
   ratePerSecond: number | null,
 ): RibbonValues => {
   if (snapshot === undefined) {
@@ -93,6 +92,6 @@ export const buildRibbonValues = (
     streamCatchup: flowing && snapshot.streamCatchupPercent !== null
       ? formatPointsAsPercent(snapshot.streamCatchupPercent, 0)
       : EMPTY_VALUE,
-    recordsIngested: recordsIngested === undefined ? EMPTY_VALUE : formatCompactCount(recordsIngested),
+    recordsIngested: formatCompactCount(snapshot.recordsIngested),
   };
 };

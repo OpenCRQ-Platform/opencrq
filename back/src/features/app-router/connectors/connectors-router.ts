@@ -105,6 +105,7 @@ const PipelineSnapshotSchema = z.object({
   configuredConnectors: z.number().int(),
   queuedRuns: z.number().int(),
   runningNow: z.number().int(),
+  recordsIngested: z.number().int(),
   streamCatchupPercent: z.number().nullable(),
   workerAnswering: z.boolean(),
 });
@@ -113,6 +114,7 @@ const EMPTY_PIPELINE_SNAPSHOT = {
   configuredConnectors: 0,
   queuedRuns: 0,
   runningNow: 0,
+  recordsIngested: 0,
   streamCatchupPercent: null,
   workerAnswering: true,
 };
@@ -206,11 +208,12 @@ export const connectorsRouter = (
       }
       const scoped = services.withOrigin(origin);
       const staleAfterSeconds = workerStaleAfterSeconds();
-      const [settings, openctiSettings, defaultThreats, activeCounts, workerAnswering] = await Promise.all([
+      const [settings, openctiSettings, defaultThreats, activeCounts, recordsIngested, workerAnswering] = await Promise.all([
         scoped.integrationSettings.getAllIntegrationSettings(),
         scoped.openctiConnector.getSettings(tenantId),
         scoped.defaultThreats.getSettings(tenantId),
         scoped.jobs.getActiveRunCounts(tenantId, JOB_BACKED_CONNECTOR_KINDS),
+        scoped.connectors.countIngestedRecords(tenantId),
         scoped.workers.isAnyWorkerAlive(staleAfterSeconds),
       ]);
       const configurations = resolveConnectorConfigurations(config().connectors, tenantId, settings, openctiSettings, defaultThreatsRunState(defaultThreats));
@@ -222,6 +225,7 @@ export const connectorsRouter = (
           .length,
         queuedRuns: activeCounts.queued,
         runningNow: activeCounts.running,
+        recordsIngested,
         workerAnswering,
         streamCatchupPercent: computeTimelineProgressPercent({
           historyStartAt: openctiSettings?.historyStartAt ?? null,
@@ -229,16 +233,6 @@ export const connectorsRouter = (
           currentEventAt: openctiSettings?.lastEventAt ?? null,
         }),
       };
-    }),
-  /**
-   * Apart from the snapshot, so it can be polled less often: for a member it reads the secured asset
-   * and finding views over the whole estate, several hundred milliseconds on a large one.
-   */
-  getRecordsIngested: procedure
-    .output(z.number().int())
-    .query(async ({ ctx: { services, origin } }) => {
-      const { tenantId } = origin;
-      return tenantId ? services.withOrigin(origin).connectors.countIngestedRecords(tenantId) : 0;
     }),
 
   // bounded-by: CONNECTOR_SOURCES, one card per connector

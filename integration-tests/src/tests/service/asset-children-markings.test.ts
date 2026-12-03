@@ -36,14 +36,15 @@ const services = createTestServices(db);
 
 /**
  * The tables keyed on a supporting asset or a finding carry the tenant policy only, so each member
- * read joins the asset or the finding view itself. A member cleared for nothing reads, through each
- * of those reads, nothing of the TLP:RED asset `srv-red` and its finding: no row, no id, no count.
- * The administrator, cleared for everything, reads them, which proves each fixture is there.
+ * read returning rows joins the asset or the finding view itself. A member cleared for nothing reads,
+ * through each of those reads, no row, id or name of the TLP:RED asset `srv-red` and its finding, while
+ * the counts and the figures computed from them count it: a marking hides a record, not a count. The
+ * administrator, cleared for everything, reads them, which proves each fixture is there.
  *
  * `srv-open` provides to `srv-red`, which provides to `srv-open-2`; `srv-red` and `srv-open-2` support
  * the primary asset directly, so `srv-open` reaches it at depth 1 through `srv-red` alone.
  */
-describe('Reads of the tables hanging off an asset or a finding follow its markings', () => {
+describe('Reads of the tables hanging off an asset or a finding follow its markings, counts do not', () => {
   let admin: EventOrigin;
   let adminId: string;
   let member: EventOrigin;
@@ -169,12 +170,6 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect(uncleared).toEqual([]);
     });
 
-    it('should count in a rule only the links of assets the reader sees', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).assetDependencies.listDependencyRules())[0].linkCount);
-
-      expect([cleared, uncleared]).toEqual([2, 1]);
-    });
-
     it('should hold no hidden asset among those a rule preview leaves out', async () => {
       const otherPrimaryAssetId = uuidv7();
       await services.withOrigin(admin).primaryAssets.createPrimaryAsset({
@@ -204,13 +199,6 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
   });
 
   describe('the graph walks past their depth', () => {
-    it('should count no hidden provider of a frontier asset', async () => {
-      const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.countProvidersOf(repo(origin), [openToo], []));
-
-      expect(cleared).toEqual([{ dependentAssetId: openToo, providerCount: 1 }]);
-      expect(uncleared).toEqual([]);
-    });
-
     it('should walk to no hidden provider', async () => {
       const { cleared, uncleared } = await asBoth((origin) => assetDependenciesRepository.findProviderIdsOf(repo(origin), [openToo]));
 
@@ -286,21 +274,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
   });
 
-  describe('the figures of an asset or a finding', () => {
-    it('should give no score history of a hidden finding', async () => {
-      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getFindingScoreHistory(redFinding));
-
-      expect(cleared).toHaveLength(1);
-      expect(uncleared).toEqual([]);
-    });
-
-    it('should give no posture history of a hidden asset', async () => {
-      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetPostureHistory(red));
-
-      expect(cleared).toHaveLength(1);
-      expect(uncleared).toEqual([]);
-    });
-
+  describe('the rows behind the figures of an asset or a finding', () => {
     it('should give no state change of a hidden finding behind a posture line', async () => {
       const { cleared, uncleared } = await asBoth((origin) => findingScoreRepository.findEvidenceStateChanges(repo(origin), [redFinding]));
 
@@ -323,15 +297,34 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
   });
 
-  describe('the counts of assets', () => {
-    it('should count only the visible assets a scope maps', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => {
-        const scoped = services.withOrigin(origin).organizations;
-        return [(await scoped.getOrganization(organizationId))!.mappedAssetCount, (await scoped.getOrganizations()).find((scope) => scope.id === organizationId)!.mappedAssetCount];
+  describe('the counts and the computed figures, which count a hidden asset', () => {
+    const same = <T>(both: { cleared: T, uncleared: T }) => expect(both.uncleared).toEqual(both.cleared);
+
+    it('should count a hidden asset among the links of a rule and the providers of a frontier asset', async () => {
+      same(await asBoth(async (origin) => (await services.withOrigin(origin).assetDependencies.listDependencyRules())[0].linkCount));
+      same(await asBoth((origin) => assetDependenciesRepository.countProvidersOf(repo(origin), [openToo], [])));
+    });
+
+    it('should count a hidden asset among those a scope maps, a group holds and a tag carries', async () => {
+      const counts = await asBoth(async (origin) => {
+        const scoped = services.withOrigin(origin);
+        return [
+          (await scoped.organizations.getOrganization(organizationId))!.mappedAssetCount,
+          (await scoped.organizations.getOrganizations()).find((scope) => scope.id === organizationId)!.mappedAssetCount,
+          (await scoped.supportingAssets.listAssetGroups())[0].assetCount,
+          ...(await scoped.supportingAssets.listManagedTags()).map((tag) => tag.assetCount),
+        ];
       });
 
-      expect(cleared).toEqual([2, 2]);
-      expect(uncleared).toEqual([1, 1]);
+      expect(counts.cleared).toEqual([2, 2, 1, 1, 1]);
+      same(counts);
+    });
+
+    it('should give the score history of a hidden finding and the posture history of a hidden asset', async () => {
+      same(await asBoth(async (origin) => [
+        (await services.withOrigin(origin).findingScore.getFindingScoreHistory(redFinding)).length,
+        (await services.withOrigin(origin).findingScore.getAssetPostureHistory(red)).length,
+      ]));
     });
 
     it('should leave a closed scope mapping only hidden assets with an estate to price, and one mapping nothing without', async () => {
@@ -352,20 +345,6 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
       expect(cleared).toEqual([[false, false], [true, true]]);
       expect(uncleared).toEqual([[false, false], [true, true]]);
-    });
-
-    it('should count no hidden member of an asset group', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).supportingAssets.listAssetGroups())[0].assetCount);
-
-      expect([cleared, uncleared]).toEqual([1, 0]);
-    });
-
-    it('should count no hidden asset under a tag, nor under the tag it is merged into', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).supportingAssets.listManagedTags())
-        .map((tag) => [tag.name, tag.assetCount]).toSorted());
-
-      expect(cleared).toEqual([['cardholder', 1], ['pci', 1]]);
-      expect(uncleared).toEqual([['cardholder', 0], ['pci', 0]]);
     });
   });
 });

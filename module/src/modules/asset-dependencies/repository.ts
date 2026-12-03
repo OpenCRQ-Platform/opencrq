@@ -181,7 +181,6 @@ export const assetDependenciesRepository = defineRepository({
   countRuleLinks: async ({ db, views }) => {
     const rows = await db.select({ ruleId: views.supportToPrimaryLinks.ruleId, linkCount: count() })
       .from(views.supportToPrimaryLinks)
-      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .where(isNotNull(views.supportToPrimaryLinks.ruleId))
       .groupBy(views.supportToPrimaryLinks.ruleId);
     return new Map(rows.map((row) => [row.ruleId!, row.linkCount]));
@@ -431,7 +430,6 @@ export const assetDependenciesRepository = defineRepository({
       dependentAssetId: views.supportToSupportLinks.dependentAssetId,
       providerCount: count(),
     }).from(views.supportToSupportLinks)
-      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
       .where(and(
         inUuids(views.supportToSupportLinks.dependentAssetId, assetIds),
         drawnProviderIds.length === 0

@@ -1054,8 +1054,7 @@ export const threatAnalysesRepository = defineRepository({
     const [[strong], [cves]] = await Promise.all([
       db.select({ total: sql<number>`count(*)::int` })
         .from(views.threatOutcomeScores)
-        // The scores carry no marking policy of their own: the join keeps a threat the reader cannot see out of the count.
-        .innerJoin(views.threatAnalyses, eq(views.threatAnalyses.id, views.threatOutcomeScores.analysisId))
+        // No join to views.threatAnalyses: a marking hides a threat, not a count (domain-modules deep-dive).
         .where(and(eq(views.threatOutcomeScores.isTop, true), gte(views.threatOutcomeScores.score, params.strongScore))),
       db.select({
         targeted: sql<number>`count(distinct ${views.threatAnalysisCves.cveId})::int`,

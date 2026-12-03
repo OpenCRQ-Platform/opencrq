@@ -14,7 +14,6 @@ import { cve } from '../cve/schema';
 import { mitreTechniques } from '../mitre-attack/schema';
 import {
   budgetReviewTenantIsolationPolicy,
-  crqIndicatorRunMarkingPolicy,
   crqIndicatorRunTenantIsolationPolicy,
   defineSecurityPolicies,
   riskScenarioMarkingPolicy,
@@ -199,7 +198,7 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
   index('crq_indicator_runs_risk_scenario_created_idx').on(table.riskScenarioId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);
 
-defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRuns, riskScenarioTenantIsolationPolicy);
 
 /**
  * One row per attacker the run simulated, with its share, its own vulnerability and the facts
@@ -236,7 +235,7 @@ export const crqIndicatorGroupScores = pgTable('crq_indicator_group_scores', {
   index('crq_indicator_group_scores_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorGroupScores, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorGroupScores, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * Which of the two reach gaps a pair fell into. `estate`: a playable pair the tenant's declared
@@ -255,7 +254,7 @@ export const crqIndicatorRunReachGaps = pgTable('crq_indicator_run_reach_gaps', 
   index('crq_indicator_run_reach_gaps_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRunReachGaps, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * One obstacle an attacker's repertoire could not play at all, per attacker. An attack run stops
@@ -271,7 +270,7 @@ export const crqIndicatorRunUnplayableObstacles = pgTable('crq_indicator_run_unp
   index('crq_indicator_run_unplayable_obstacles_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunUnplayableObstacles, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRunUnplayableObstacles, crqIndicatorRunTenantIsolationPolicy);
 
 export type CrqControlWhatIfKind = 'capability';
 
@@ -321,7 +320,7 @@ export const crqControlWhatIfResults = pgTable('crq_control_what_if_results', {
   index('crq_control_what_if_results_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqControlWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqControlWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 export const CRQ_PLAN_WHAT_IF_RUN_PLAN_UNIQUE = 'crq_plan_what_if_results_run_plan_uniq';
 
@@ -353,7 +352,7 @@ export const crqPlanWhatIfResults = pgTable('crq_plan_what_if_results', {
   index('crq_plan_what_if_results_plan_idx').on(table.planId),
 ]);
 
-defineSecurityPolicies(crqPlanWhatIfResults, treatmentPlanTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqPlanWhatIfResults, treatmentPlanTenantIsolationPolicy);
 
 /**
  * What one figure of a budget review is worth on one run: a paired difference between two postures
@@ -382,7 +381,7 @@ export const crqBudgetReviewResults = pgTable('crq_budget_review_results', {
   index('crq_budget_review_results_line_idx').on(table.lineId),
 ]);
 
-defineSecurityPolicies(crqBudgetReviewResults, budgetReviewTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqBudgetReviewResults, budgetReviewTenantIsolationPolicy);
 
 /**
  * The annual loss of one run at each posture a budget review's risk tolerance is read at, in the shape
@@ -407,7 +406,7 @@ export const crqBudgetReviewAnnualLosses = pgTable('crq_budget_review_annual_los
   check('crq_budget_review_annual_losses_posture_ck', sql`${table.posture} IN ('reference', 'without-build')`),
 ]);
 
-defineSecurityPolicies(crqBudgetReviewAnnualLosses, budgetReviewTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqBudgetReviewAnnualLosses, budgetReviewTenantIsolationPolicy);
 
 /**
  * What interdicting one technique is worth, one row per technique the run scored, summed over the
@@ -427,7 +426,7 @@ export const crqTechniqueWhatIfResults = pgTable('crq_technique_what_if_results'
   index('crq_technique_what_if_results_run_idx').on(table.runId),
 ]);
 
-defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * What fixing one flaw is worth, one row per CVE of the run's door whose threat rises above a
@@ -457,7 +456,7 @@ export const crqCveWhatIfResults = pgTable('crq_cve_what_if_results', {
   index('crq_cve_what_if_results_cve_idx').on(table.cveId),
 ]);
 
-defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy);
 
 /**
  * The distribution of one run's annual loss, one row per run, its `id` reusing the run's. The
@@ -481,7 +480,7 @@ export const crqIndicatorRunAnnualLosses = pgTable('crq_indicator_run_annual_los
   foreignKey({ name: 'crq_indicator_run_annual_losses_run_fk', columns: [table.runId], foreignColumns: [crqIndicatorRuns.id] }).onDelete('cascade'),
 ]);
 
-defineSecurityPolicies(crqIndicatorRunAnnualLosses, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+defineSecurityPolicies(crqIndicatorRunAnnualLosses, crqIndicatorRunTenantIsolationPolicy);
 
 export const crqIndicatorTefInputs = pgTable('crq_indicator_tef_inputs', {
   riskScenarioId: uuid('risk_scenario_id').primaryKey().references(() => riskScenarios.id, { onDelete: 'cascade' }),
@@ -542,4 +541,4 @@ export const tefEstimates = pgTable('tef_estimates', {
   )`),
 ]);
 
-defineSecurityPolicies(tefEstimates, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(tefEstimates, riskScenarioTenantIsolationPolicy);

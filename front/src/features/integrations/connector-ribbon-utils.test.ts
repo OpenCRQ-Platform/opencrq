@@ -14,6 +14,7 @@ const snapshot = (overrides: Partial<PipelineSnapshot> = {}): PipelineSnapshot =
   configuredConnectors: 3,
   queuedRuns: 12,
   runningNow: 2,
+  recordsIngested: 667_500,
   streamCatchupPercent: 82,
   workerAnswering: true,
   ...overrides,
@@ -90,12 +91,12 @@ describe('isRibbonFlowing', () => {
 
 describe('buildRibbonValues', () => {
   it('renders every node empty before the first snapshot', () => {
-    const values = buildRibbonValues(undefined, 667_500, null);
+    const values = buildRibbonValues(undefined, null);
     expect(Object.values(values)).toEqual(['-', '-', '-', '-', '-', '-']);
   });
 
   it('renders a populated pipeline with compact counts', () => {
-    const values = buildRibbonValues(snapshot(), 667_500, 184);
+    const values = buildRibbonValues(snapshot(), 184);
     expect(values).toEqual({
       configuredConnectors: '3',
       queuedRuns: '12',
@@ -108,8 +109,7 @@ describe('buildRibbonValues', () => {
 
   it('renders true zeros with empty derived nodes on an unconfigured tenant', () => {
     const values = buildRibbonValues(
-      snapshot({ configuredConnectors: 0, queuedRuns: 0, runningNow: 0, streamCatchupPercent: null }),
-      0,
+      snapshot({ configuredConnectors: 0, queuedRuns: 0, runningNow: 0, recordsIngested: 0, streamCatchupPercent: null }),
       0,
     );
     expect(values).toEqual({
@@ -122,16 +122,12 @@ describe('buildRibbonValues', () => {
     });
   });
 
-  it('keeps the records ingested empty until their own query answers', () => {
-    expect(buildRibbonValues(snapshot(), undefined, null).recordsIngested).toBe('-');
-  });
-
   it('keeps the rate empty until two samples exist', () => {
-    expect(buildRibbonValues(snapshot(), 667_500, null).ingestionRate).toBe('-');
+    expect(buildRibbonValues(snapshot(), null).ingestionRate).toBe('-');
   });
 
   it('keeps the catch-up empty when the stream has no anchors', () => {
-    expect(buildRibbonValues(snapshot({ streamCatchupPercent: null }), 667_500, 184).streamCatchup).toBe('-');
+    expect(buildRibbonValues(snapshot({ streamCatchupPercent: null }), 184).streamCatchup).toBe('-');
   });
 });
 

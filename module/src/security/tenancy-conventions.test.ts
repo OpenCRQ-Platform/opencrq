@@ -139,48 +139,62 @@ const PARENT_SCOPED_TABLES = [
 ];
 
 /**
- * Tables hanging off a risk scenario or one of its simulation runs that a reader out of the scenario's
- * markings may still read, each with the reason no marked figure or name is in it.
+ * Tables hanging off a risk scenario, directly or through one of its simulation runs, that a reader out of the scenario's
+ * markings may still read, each with the reason nothing of the scenario itself (its name, what a
+ * person set on it) is in it. What a run computes carries no marking (domain-modules deep-dive).
  */
 const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
+  crq_budget_review_annual_losses: 'Figures a run computes.',
+  crq_budget_review_results: 'Figures a run computes.',
+  crq_control_what_if_results: 'Figures a run computes.',
+  crq_cve_what_if_results: 'Figures a run computes.',
+  crq_indicator_group_scores: 'Figures a run computes.',
+  crq_indicator_run_annual_losses: 'Figures a run computes.',
+  crq_indicator_run_reach_gaps: 'Figures a run computes.',
+  crq_indicator_run_unplayable_obstacles: 'Figures a run computes.',
+  crq_indicator_runs: 'Figures a run computes, and the frequency range it ran with, which for a scenario priced by hand copies the one a person set: a range without the scenario\'s name.',
+  crq_plan_what_if_results: 'Figures a run computes.',
+  crq_technique_what_if_results: 'Figures a run computes.',
   risk_scenario_business_value_categories: 'Holds ids of shared categories, no figure.',
   risk_scenario_primary_assets: 'Holds ids of the assets a scenario targets, which the asset views filter on their own.',
+  tef_estimates: 'Frequencies resolveAutoTef computes from the tenant profile and the catalogue.',
 };
 
 /**
  * Tables hanging off a supporting asset or a finding that a reader out of its markings may still
- * read, each with the reason no hidden row reaches that reader. A read reachable only from a job or
- * a connector needs none, since those read every row whatever its markings.
+ * read, each with the reason no hidden row, id or name reaches that reader. A count and a figure
+ * computed from hidden records need none (domain-modules deep-dive), nor does a read reachable only
+ * from a job or a connector, since those read every row whatever its markings.
  * `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
  */
 const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   asset_enumerations: 'Read only by findEvidenceSourceVerdicts (supporting-assets repository), beside its inner join on views.assetEvidence.',
   asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
   asset_evidence_source_software: 'Its one member read, findEvidenceSoftwareByEvidenceIds, takes its finding id from findEvidenceById in getEvidenceDetail, which joins views.assetEvidence; the held rows writeEvidenceSourceSoftware reads are a connector\'s alone.',
-  asset_evidence_sources: 'Every member read joins views.assetEvidence or takes its ids from a read that did: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',
+  asset_evidence_sources: 'Every member read returning rows joins views.assetEvidence or takes its ids from a read that did, and countIngestedRecords counts every finding: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',
   asset_evidence_verdicts: 'Read only by latestVerdictsOf (latest-evidence-state.ts) and findValidationEvidenceTimeline (control-validation repository), each with an inner join on views.assetEvidence.',
-  asset_group_members: 'Every member read joins views.supportingAssets (buildAssetGroupFilter, countAssetsByGroup) or takes its asset ids from a read that did (findGroupsByAssetIds, from the asset page).',
-  asset_posture_history: 'findAssetPostureHistory joins views.supportingAssets and names the worst finding through views.assetEvidence alone; ale-change-explain\'s findEstatePostureLines joins views.supportingAssets too. Its score, worst exploitability and band counts carry the hidden findings of a visible asset, as asset_postures does.',
-  asset_postures: 'Member reads take their asset ids from views.supportingAssets: the asset list left-joins the postures on it, the dependency graphs read the postures of the assets they drew. Its score is stored by the recompute, which reads every finding under its job origin: a finding marked on its own, on an asset the reader sees, weighs on it, where the live getAssetPosture leaves it out.',
-  asset_technique_scores: 'findAssetTechniqueScores joins views.assetEvidence; findAssetTechniqueScoreKeyPage is the recompute\'s alone.',
+  asset_group_members: 'buildAssetGroupFilter only narrows a read of views.supportingAssets, findGroupsByAssetIds takes its asset ids from the asset page, and countAssetsByGroup counts every asset.',
+  asset_posture_history: 'Figures the recompute computes; findAssetPostureHistory names the worst finding through views.assetEvidence alone.',
+  asset_postures: 'Figures the recompute computes from every finding.',
+  asset_technique_scores: 'Figures the recompute computes; findAssetTechniqueScores, which names each score\'s finding, joins views.assetEvidence.',
   dependency_rule_suppressions: 'findRuleBlockedSupportingAssetIdsOf joins views.supportingAssets; findRuleSuppressions serves the apply job alone, which refuses any other origin.',
   entry_openings: 'findThreateningOpenings joins views.supportingAssets and views.assetEvidence; findEntryOpenings serves the attack run engine and findEntryOpeningKeyPage the recompute.',
-  finding_score_history: 'findFindingScoreHistory joins views.assetEvidence.',
-  finding_scores: 'Every member read starts from or inner-joins views.assetEvidence; the recompute alone reads it otherwise.',
-  openaev_scan_measurements: 'findLastScan joins views.supportingAssets. countScanCoverage counts every asset into the patch management assessment, the figure the capability derivation job stores for every reader.',
+  finding_score_history: 'Figures the recompute computes.',
+  finding_scores: 'Figures the recompute computes, every member read starting from or inner-joining views.assetEvidence.',
+  openaev_scan_measurements: 'findLastScan joins views.supportingAssets, and countScanCoverage counts every asset.',
   organization_asset_mapping_event_assets: 'Read only by findAssetMappingEventAssets, which joins views.supportingAssets.',
-  organization_assets: 'The counts count only the assets views.supportingAssets returns, and estateFilter only narrows a column of a secured view. Whether a closed scope maps anything at all (noMappedAssetOf, scopeMapsNoAsset, the noMappedAsset of getOrganization and getOrganizations) decides only whether its scenarios\' stored figures show, which those figures already tell.',
+  organization_assets: 'estateFilter only narrows a column of a secured view, and the mapped asset counts count every asset.',
   primary_asset_reach: 'Member reads join views.supportingAssets or views.assetEvidence (findXtmAssetExposure, scenarioFindings, the dashboard\'s inOrganizationReach) or take their ids from a read that did (findReachWaysIn, findPrimaryAssetsReaching). Its depths are the reach job\'s, walked through every asset.',
-  support_to_primary_links: 'Every member read joins views.supportingAssets or takes its asset ids from a read that did (the graph walks, the scenario\'s reach); findLinkPairsAmong only feeds the suppressions a removal writes.',
-  support_to_support_links: 'Every member read joins views.supportingAssets on the end it returns or counts, and on a typed scope asset (getSupportToSupportLinks, the dependency candidates); the reach recompute reads it whole.',
+  support_to_primary_links: 'Every member read returning rows joins views.supportingAssets or takes its asset ids from a read that did (the graph walks, the scenario\'s reach), and countRuleLinks counts every link; findLinkPairsAmong only feeds the suppressions a removal writes.',
+  support_to_support_links: 'Every member read returning rows joins views.supportingAssets on the end it returns, and on a typed scope asset (getSupportToSupportLinks, the dependency candidates), and countProvidersOf counts every provider; the reach recompute reads it whole.',
   supporting_asset_ai_target_properties: 'Every member read joins views.supportingAssets (selectAssetObservations) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); the candidate lookup of findCandidateAssetObservationsForIdentities is a connector\'s alone.',
   supporting_asset_criticality_lifts: 'The graph\'s findCriticalityLiftsOf joins views.supportingAssets on the identity, and findCriticalityLiftByAssetId takes the identity\'s id from that view; the lift job reads it whole.',
   supporting_asset_identity_properties: 'Every member read joins views.supportingAssets (selectAssetObservations, and enabledIdentitiesOf, left-joined on that view by each caller) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); the candidate lookup of findCandidateAssetObservationsForIdentities is a connector\'s alone.',
   supporting_asset_machine_properties: 'Every member read joins views.supportingAssets (selectAssetObservations, findByHostnames, the platforms of the findings page and of findUniqueTechniqueFinding, findEvidenceHealthInputs, the hostname conditions of the dependency rules) or takes its asset id from findSupportingAssetById (findSourcesByAssetIds in getSupportingAsset); findConnectorDeviceIdentifiers and the candidate lookup of findCandidateAssetObservationsForIdentities are a connector\'s alone.',
   supporting_asset_manual_values: 'Member reads take their asset ids from views.supportingAssets (getSupportingAsset, the drawn assets of a relation graph); the reprojection runs under connector and job origins.',
   supporting_asset_relations: 'Every member read joins views.supportingAssets on the end it returns (findRelationsByAssetId, findRelationsTouchingBatch, findRelatedIdsOf, findAttackPathHopsFrom); the lift and Graph sync jobs read it whole.',
-  supporting_asset_sources: 'Every member read joins views.supportingAssets or takes its ids from a read that did: a marking policy here made the asset reads 3.4 to 21 times slower on the large estate.',
-  supporting_asset_tags: 'Every member read joins views.supportingAssets (the tag counts, the rule conditions) or takes its asset ids from a read that did (the asset detail).',
+  supporting_asset_sources: 'Every member read returning rows joins views.supportingAssets or takes its ids from a read that did, and the counts per source count every asset: a marking policy here made the asset reads 3.4 to 21 times slower on the large estate.',
+  supporting_asset_tags: 'The rule conditions join views.supportingAssets, the asset detail takes its asset id from that view, and the tag counts count every asset.',
 };
 
 type Table = PgTableWithColumns<TableConfig>;
@@ -271,10 +285,10 @@ describe('tenancy conventions', () => {
     ).toEqual(sorted(PARENT_SCOPED_TABLES));
   });
 
-  it('should narrow every table hanging off a risk scenario or a run to the scenario\'s markings, but the ones named', () => {
+  it('should narrow every table hanging off a risk scenario to the scenario\'s markings, but the ones named', () => {
     expect(
-      sorted(childrenWithoutMarkings(['risk_scenarios', 'crq_indicator_runs'])),
-      'A table keyed on a scenario or a run gives its figures to a reader the scenario hides. Give it riskScenarioMarkingPolicy or crqIndicatorRunMarkingPolicy, or list it with the reason.',
+      sorted(childrenWithoutMarkings(['risk_scenarios'])),
+      'A table keyed on a scenario may hold what a person set on a scenario the reader cannot see. Give it riskScenarioMarkingPolicy, or list it with the reason.',
     ).toEqual(sorted(Object.keys(SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY)));
   });
 

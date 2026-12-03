@@ -15,8 +15,8 @@ export const connectorsRepository = defineRepository({
    * Tables with a manual write path only count connector-written rows; `cve` has no origin column
    * but no user write path either, so all rows are connector-written. The OpenCTI mirror keeps a
    * deleted object as a tombstone until the rebuild has folded it, and a tombstone is no longer a
-   * record the platform holds. The source tables name their asset or finding by id and carry no
-   * marking, so the joins to the secured views leave out what the reader may not see.
+   * record the platform holds. Assets and findings hidden from the reader by their markings are
+   * counted too: a marking hides a record, not a count (domain-modules deep-dive).
    */
   countIngestedRecords: async ({ db, views }, tenantId: string): Promise<number> => {
     const countByScopeKind: Record<ConnectorScopeKind, () => Promise<number>> = {
@@ -27,7 +27,6 @@ export const connectorsRepository = defineRepository({
       supporting_assets: () => totalOf(db
         .select({ total: sql<number>`count(distinct ${views.supportingAssetSources.supportingAssetId})` })
         .from(views.supportingAssetSources)
-        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.supportingAssetSources.supportingAssetId))
         .where(and(
           eq(views.supportingAssetSources.tenantId, tenantId),
           eq(views.supportingAssetSources.origin, 'connector'),
@@ -35,7 +34,6 @@ export const connectorsRepository = defineRepository({
       findings: () => totalOf(db
         .select({ total: sql<number>`count(distinct ${views.assetEvidenceSources.assetEvidenceId})` })
         .from(views.assetEvidenceSources)
-        .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
         .where(eq(views.assetEvidenceSources.tenantId, tenantId))),
       // A derived value also pools published assessments, so only one Drata fed counts as ingested.
       capability_assessments: () => totalOf(db

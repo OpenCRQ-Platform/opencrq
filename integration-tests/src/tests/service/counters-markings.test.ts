@@ -11,28 +11,14 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 /**
- * A counter counts what its reader may see: a threat or an asset out of the reader's clearance is in
- * no total, so a figure never reveals that a marked row exists. Ranked clearance applies, so TLP:AMBER
- * counts a TLP:GREEN row and not a TLP:RED one.
+ * A counter counts every record, the ones a reader's markings hide included: a marking hides a
+ * record, not a count, so a member cleared for nothing reads the same totals as the administrator.
  */
-describe('Counters follow the markings of what they count', () => {
+describe('Counters count the records hidden from their reader', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
   let uncleared: Awaited<ReturnType<typeof createTenantUser>>['origin'];
-  let amber: EventOrigin;
-  let red: EventOrigin;
   let stixIdOf: (definition: string) => Promise<string>;
-
-  const clearedFor = async (definition: string): Promise<EventOrigin> => {
-    const { userId, origin } = await createTenantUser(services, db, adminOrigin);
-    const scoped = services.withOrigin(adminOrigin);
-    const marking = (await scoped.markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!;
-    const groupId = uuidv7();
-    await scoped.groups.createGroup({ id: groupId, name: `Cleared for ${definition}` });
-    await scoped.markingDefinitions.addMarkingToGroup(groupId, marking.id);
-    await scoped.groups.addUserToGroup(groupId, userId);
-    return origin;
-  };
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -42,8 +28,6 @@ describe('Counters follow the markings of what they count', () => {
     stixIdOf = async (definition) =>
       (await services.withOrigin(adminOrigin).markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === definition)!.stixId;
     uncleared = (await createTenantUser(services, db, adminOrigin)).origin;
-    amber = await clearedFor('TLP:AMBER');
-    red = await clearedFor('TLP:RED');
   });
 
   describe('the strong outcome matches of the threat catalog', () => {
@@ -66,25 +50,16 @@ describe('Counters follow the markings of what they count', () => {
       await insertStrongThreat(outcomeId, 'stix-import', [await stixIdOf('TLP:RED')]);
     });
 
-    it('should count every threat for a reader cleared for all of them', async () => {
-      expect(await strongMatches(red)).toBe(3);
+    it('should count every threat for a member with no clearance', async () => {
+      expect(await strongMatches(uncleared)).toBe(3);
+      expect(await strongMatches(adminOrigin)).toBe(3);
     });
 
-    it('should leave a TLP:RED threat out for a member cleared for TLP:AMBER, which ranks above TLP:GREEN', async () => {
-      expect(await strongMatches(amber)).toBe(2);
-    });
-
-    it('should count only unmarked threats for a member with no clearance', async () => {
-      expect(await strongMatches(uncleared)).toBe(1);
-    });
-
-    it('should leave a mirrored threat out for a reader whose OpenCTI markings do not hold its own', async () => {
+    it('should count a mirrored threat for a reader whose OpenCTI markings do not hold its own', async () => {
       const outcomeId = (await db.select().from(attackOutcomes))[0].id;
       await insertStrongThreat(outcomeId, 'connector', [await stixIdOf('TLP:RED')]);
-      const asReader = (markings: Array<string>): EventOrigin => ({ ...uncleared, markings });
 
-      expect(await strongMatches(asReader([await stixIdOf('TLP:AMBER')]))).toBe(1);
-      expect(await strongMatches(asReader([await stixIdOf('TLP:RED')]))).toBe(2);
+      expect(await strongMatches({ ...uncleared, markings: [await stixIdOf('TLP:AMBER')] })).toBe(4);
     });
   });
 
@@ -114,16 +89,9 @@ describe('Counters follow the markings of what they count', () => {
       ]);
     });
 
-    it('should count every asset for a reader cleared for all of them', async () => {
-      expect(await countsOf(red)).toEqual({ openaev: 3 });
-    });
-
-    it('should leave a TLP:RED asset out for a member cleared for TLP:AMBER, which ranks above TLP:GREEN', async () => {
-      expect(await countsOf(amber)).toEqual({ openaev: 2 });
-    });
-
-    it('should count only unmarked assets for a member with no clearance', async () => {
-      expect(await countsOf(uncleared)).toEqual({ openaev: 1 });
+    it('should count every asset for a member with no clearance', async () => {
+      expect(await countsOf(uncleared)).toEqual({ openaev: 3 });
+      expect(await countsOf(adminOrigin)).toEqual({ openaev: 3 });
     });
   });
 
@@ -166,23 +134,15 @@ describe('Counters follow the markings of what they count', () => {
       expect(await db.select().from(supportingAssetSources).where(eq(supportingAssetSources.tenantId, tenantId))).toHaveLength(3);
     });
 
-    it('should count every asset and finding for a reader cleared for all of them', async () => {
-      expect(await recordsOf(red)).toBe(6);
+    it('should count every asset and finding for a member with no clearance', async () => {
+      expect(await recordsOf(uncleared)).toBe(6);
+      expect(await recordsOf(adminOrigin)).toBe(6);
     });
 
-    it('should leave out those of a TLP:RED asset for a member cleared for TLP:AMBER, which ranks above TLP:GREEN', async () => {
-      expect(await recordsOf(amber)).toBe(4);
-    });
-
-    it('should count only the unmarked asset and its finding for a member with no clearance', async () => {
-      expect(await recordsOf(uncleared)).toBe(2);
-    });
-
-    it('should leave out a finding marked on its own, on an asset the reader sees', async () => {
+    it('should count a finding marked on its own, on an asset the reader sees', async () => {
       await insertFinding('open', 'detection', [await stixIdOf('TLP:RED')]);
 
-      expect(await recordsOf(uncleared)).toBe(2);
-      expect(await recordsOf(red)).toBe(7);
+      expect(await recordsOf(uncleared)).toBe(7);
     });
   });
 });
