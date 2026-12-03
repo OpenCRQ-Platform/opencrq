@@ -1,9 +1,8 @@
-import { Button, Chip, IconButton, Paper, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, IconButton, Paper, Text } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Unlink } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -150,7 +149,7 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
           <IconButton
             priority="tertiary"
             size="sm"
-            icon={<Unlink className="size-4" />}
+            icon={<Icon name="unlink" size={16} />}
             aria-label={t`Unlink from this asset`}
             disabled={row.original.isLastTarget || unlink.isPending}
             onClick={(event) => {

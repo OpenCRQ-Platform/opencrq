@@ -1,6 +1,5 @@
-import { Text } from '@filigran/design-system';
+import { Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { List, Network } from 'lucide-react';
 import type { FunctionComponent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { createContext, use, useId, useRef, useState } from 'react';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
@@ -35,8 +34,8 @@ export const PrimaryAssetSection: FunctionComponent<PrimaryAssetSectionProps> = 
   const drag = useRef<{ pointerY: number, graphGrowth: number } | null>(null);
   const [graphGrowth, setGraphGrowth] = useState(0);
   const viewItems: Array<IconButtonGroupItem<SectionView>> = [
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
-    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} className="h-4 w-4" />, tooltip: t`Graph view` },
   ];
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {

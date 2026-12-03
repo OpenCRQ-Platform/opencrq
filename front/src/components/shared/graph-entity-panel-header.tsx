@@ -1,10 +1,10 @@
-import { Button, IconButton, Text } from '@filigran/design-system';
+import { Button, Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { GraphEntityNode, GraphFact } from './graph-entity-types';
 import type { GraphActionPlace } from './use-graph-action-context';
 import { useTheme } from '../../providers/theme-provider';
+import { AnyIcon } from '../ui/gap-icon';
 import { badgeColor, badgesOfNode } from './graph-badges';
 import { cssGraphColor } from './graph-entity-paint';
 import { GraphEntitySwatch } from './graph-entity-swatch';
@@ -45,7 +45,7 @@ export const GraphEntityPanelHeader: FunctionComponent<GraphEntityPanelHeaderPro
           <Text as="span" variant="content-compact" className="text-default-secondary">{entity.type.label()}</Text>
           <Text as="span" variant="title-sm" className="break-words text-default-primary">{entity.name}</Text>
         </span>
-        <IconButton priority="tertiary" className="shrink-0" aria-label={t`Close the panel`} icon={<X className="size-4" aria-hidden />} onClick={onClose} />
+        <IconButton priority="tertiary" className="shrink-0" aria-label={t`Close the panel`} icon={<Icon name="x" size={16} />} onClick={onClose} />
       </div>
       {allFacts.length > 0 && (
         <dl className="m-0 flex flex-col px-3.5 pb-3">
@@ -83,7 +83,7 @@ export const GraphEntityActions: FunctionComponent<Pick<GraphEntityPanelHeaderPr
   return (
     <div className="flex items-center gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
       <Button priority="primary" className="min-w-0 flex-1" disabled={firstReason !== undefined} title={firstReason} onClick={() => first.onSelect(node, context)}>
-        <first.icon className="size-3.5" aria-hidden />
+        <AnyIcon name={first.icon} size={16} className="size-3.5" />
         {first.label()}
       </Button>
       {others.map((action) => {
@@ -95,7 +95,7 @@ export const GraphEntityActions: FunctionComponent<Pick<GraphEntityPanelHeaderPr
             aria-label={action.label()}
             title={reason ?? action.label()}
             disabled={reason !== undefined}
-            icon={<action.icon className="size-4" aria-hidden />}
+            icon={<AnyIcon name={action.icon} size={16} />}
             onClick={() => action.onSelect(node, context)}
           />
         );

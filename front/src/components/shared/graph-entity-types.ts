@@ -1,6 +1,6 @@
-import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { GlyphPrimitive } from './column-graph-paint';
+import type { AnyIconName } from '../ui/gap-icon';
 
 /**
  * A colour a type, a ring or a scale is drawn in: a literal colour, a design token read from the
@@ -14,7 +14,7 @@ export type GraphNodeShape = 'disc' | 'square' | 'diamond';
 export interface GraphLook {
   shape: GraphNodeShape,
   /** In the DOM: the hover card, the legend, the panel. */
-  icon: LucideIcon,
+  icon: AnyIconName,
   /** The same glyph on the canvas, which cannot draw a React element. */
   glyph: ReadonlyArray<GlyphPrimitive>,
   color: GraphColor,

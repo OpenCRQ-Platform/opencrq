@@ -1,9 +1,8 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip } from '@filigran/design-system';
+import { Button, Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { inferRouterOutputs } from '@trpc/server';
-import { ShieldCheck } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import { CardField, DescriptionField, SectionCard } from '../../../components/shared';
@@ -60,7 +59,7 @@ export const RequirementPage: FunctionComponent<RequirementPageProps> = ({ requi
   return (
     <div className="flex flex-col gap-6">
       <DetailHero
-        icon={<ShieldCheck size={24} aria-hidden />}
+        icon={<Icon name="shield-check" size={24} />}
         kind={t`Requirement`}
         name={requirement.name}
         actions={<Button onClick={onEdit}><Trans>Edit</Trans></Button>}

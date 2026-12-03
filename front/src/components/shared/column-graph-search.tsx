@@ -1,6 +1,5 @@
-import { IconButton, SearchField, Text } from '@filigran/design-system';
+import { Icon, IconButton, SearchField, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
-import { Search } from 'lucide-react';
 import type { ReactElement, Ref } from 'react';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { SearchCandidate, SearchMatches } from './column-graph-search-utils';
@@ -169,7 +168,7 @@ export const ColumnGraphSearch = ({ collapsed, onEngagedChange, candidates, onSe
             active={hasText}
             aria-expanded={open}
             aria-label={t`Search the graph`}
-            icon={<Search className="size-6" aria-hidden />}
+            icon={<Icon name="search" size={24} />}
             onClick={() => setOpen((current) => !current)}
           />
         </ToolHint>

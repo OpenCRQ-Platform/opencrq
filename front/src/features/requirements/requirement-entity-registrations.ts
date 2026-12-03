@@ -1,5 +1,4 @@
 import { plural, t } from '@lingui/core/macro';
-import { ArrowUpRight, ExternalLink, ScrollText } from 'lucide-react';
 import type { GraphActionContext } from '../../components/shared/graph-node-actions';
 import type { GraphEntityNode, GraphFact } from '../../components/shared/graph-entity-types';
 import type { RequirementEntity } from './requirement-entity-type';
@@ -32,7 +31,7 @@ export const registerRequirementGraphTypes = (): void => {
     key: REQUIREMENT_TYPE,
     label: () => t`Requirement`,
     countLabel: (count) => plural(count, { one: '# requirement', other: '# requirements' }),
-    look: { shape: 'square', icon: ScrollText, glyph: GLYPHS[REQUIREMENT_GLYPH], color: REQUIREMENT_INK },
+    look: { shape: 'square', icon: 'scroll-text', glyph: GLYPHS[REQUIREMENT_GLYPH], color: REQUIREMENT_INK },
     text: (requirement) => ({ name: requirement.name }),
     facts: requirementFacts,
     facets: [{
@@ -70,7 +69,7 @@ export const registerRequirementGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-requirement',
     order: 10,
-    icon: ArrowUpRight,
+    icon: 'arrow-up-right',
     label: () => t`Open the requirement`,
     appliesTo,
     isAvailable,
@@ -80,7 +79,7 @@ export const registerRequirementGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-requirement-in-new-tab',
     order: 11,
-    icon: ExternalLink,
+    icon: 'external-link',
     label: () => t`Open in a new tab`,
     appliesTo,
     isAvailable,

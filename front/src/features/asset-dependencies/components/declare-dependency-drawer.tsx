@@ -1,10 +1,9 @@
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
-import { IconButton, Text } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowRightLeft } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -135,7 +134,7 @@ const DeclareDependencyForm: FunctionComponent<DeclareDependencyFormProps> = ({ 
           <IconButton
             priority="secondary"
             aria-label={t`Swap the direction`}
-            icon={<ArrowRightLeft className="size-4" aria-hidden />}
+            icon={<Icon name="arrow-right-left" size={16} />}
             onClick={() => setDependency(reversed)}
           />
         )}

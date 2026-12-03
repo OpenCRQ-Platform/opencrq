@@ -1,8 +1,7 @@
-import { Button, Text } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import type { GraphRequirement } from './scenario-graph-utils';
@@ -39,7 +38,7 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({ req
             params={{ tenantId, organizationId, requirementId: requirement.id }}
           >
             <Trans>Open the requirement</Trans>
-            <ChevronRight className="size-3.5" aria-hidden />
+            <Icon name="chevron-right" size={16} className="size-3.5" />
           </Link>
         </Button>
       </div>

@@ -1,10 +1,9 @@
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS, SECURITY_NEED_LEVELS } from '@app/module/client';
-import { Paper, Spinner, Text } from '@filigran/design-system';
+import { Icon, Paper, Spinner, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, EyeOff, Plus, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { RequirementCriterion } from '../../requirements/requirements-utils';
@@ -342,7 +341,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       actions: [{
         id: 'hide',
         label: isHidden ? t`Show` : t`Hide`,
-        icon: isHidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />,
+        icon: isHidden ? <Icon name="eye" size={24} /> : <Icon name="eye-off" size={24} />,
         pressed: isHidden,
         onSelect: () => toggleHiddenCategory(category),
       }],
@@ -397,7 +396,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
       {
         id: 'blast-radius',
         label: t`Show what falls if it fails (blast radius)`,
-        icon: <Zap className="size-4" />,
+        icon: <Icon name="zap" size={16} />,
         onSelect: () => {
           if (!inSection) {
             graphView.show([node.id], focusScope?.hops);
@@ -426,7 +425,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     return [{
       id: 'fail-selection',
       label: t`What falls if they fail`,
-      icon: <Zap className="size-4" />,
+      icon: <Icon name="zap" size={16} />,
       onSelect: () => (requirementFalls ? onShowRequirementBlastRadius(hops ?? 'all') : showFailing(failing, hops ?? undefined)),
       disabledReason: requirementFalls || block === null
         ? undefined
@@ -457,7 +456,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   );
   const addFailingAction: Array<ToolbarAction> = inSection
     ? []
-    : [{ id: 'add-failing', group: 'create', priority: 5, label: t`Add a failing asset`, icon: <Plus className="size-4" aria-hidden />, onSelect: () => setIsPickerOpen(true) }];
+    : [{ id: 'add-failing', group: 'create', priority: 5, label: t`Add a failing asset`, icon: <Icon name="plus" size={16} />, onSelect: () => setIsPickerOpen(true) }];
 
   const noType = t`No type`;
   const hiddenTypeNames = (options ?? []).filter((option) => hiddenResourceTypes.includes(option.value)).map((option) => option.name ?? noType);

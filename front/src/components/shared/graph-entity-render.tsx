@@ -1,6 +1,5 @@
 import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Shapes } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColumnGraphNodeAction } from './column-graph';
 import type { ColumnGraphLegendContent, ColumnGraphLegendSection } from './column-graph-legend';
@@ -9,6 +8,7 @@ import type { GraphColor, GraphEntityNode, GraphFact, ResolvedEntity } from './g
 import type { GraphTheme } from './graph-entity-paint';
 import type { GraphActionContext } from './graph-node-actions';
 import type { GraphNodeLook } from './graph-node-card';
+import { AnyIcon } from '../ui/gap-icon';
 import { TINT_ALPHA } from './column-graph-paint';
 import { badgeColor, badgesOfNode, drawnBadges } from './graph-badges';
 import { entityScaleStep, graphEntityType, resolveEntity } from './graph-entity-types';
@@ -96,7 +96,7 @@ export const createEntityPainter = (theme: GraphTheme, inks: PainterInks): Entit
   };
   const look = (node: GraphEntityNode): GraphNodeLook => {
     const resolved = entity(node);
-    return resolved === null ? { icon: Shapes, color: inks.neutral } : { icon: resolved.look.icon, color: ink(resolved.look.color) };
+    return resolved === null ? { icon: 'shapes', color: inks.neutral } : { icon: resolved.look.icon, color: ink(resolved.look.color) };
   };
   return {
     entity,
@@ -162,7 +162,7 @@ export const registeredNodeActions = (node: GraphEntityNode, context: GraphActio
   : graphNodeActionsFor(node, context).map((action) => ({
     id: action.id,
     label: action.label(),
-    icon: <action.icon className="size-4" />,
+    icon: <AnyIcon name={action.icon} size={16} />,
     onSelect: () => action.onSelect(node, context),
     disabledReason: action.disabledReason?.(node, context),
   })));
@@ -227,7 +227,7 @@ export const badgeLegendSwatch = (badge: LegendBadge): ReactNode => {
   if (badge.icon === undefined) {
     return <span aria-hidden className="mx-1 size-2 rounded-full" style={{ backgroundColor: badge.color }} />;
   }
-  return <badge.icon className="size-[13px]" strokeWidth={2.25} style={{ color: badge.color }} aria-hidden />;
+  return <span className="inline-flex" style={{ color: badge.color }}><AnyIcon name={badge.icon} size={16} className="size-[13px]" /></span>;
 };
 
 /** The legend's Badges section, each row selecting the nodes that carry it; none when no node carries a badge. */

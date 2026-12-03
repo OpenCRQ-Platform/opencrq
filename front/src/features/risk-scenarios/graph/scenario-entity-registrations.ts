@@ -1,5 +1,4 @@
 import { plural, t } from '@lingui/core/macro';
-import { ArrowUpRight, TriangleAlert } from 'lucide-react';
 import type { GraphRiskScenario } from './scenario-graph-utils';
 import { registerGraphEntityType } from '../../../components/shared/graph-entity-types';
 import { registerGraphLinkType } from '../../../components/shared/graph-link-types';
@@ -15,7 +14,7 @@ export const registerScenarioGraphTypes = (): void => {
     key: RISK_SCENARIO_TYPE,
     label: () => t`Risk scenario`,
     countLabel: (count) => plural(count, { one: '# risk scenario', other: '# risk scenarios' }),
-    look: { shape: 'diamond', icon: TriangleAlert, glyph: SCENARIO_GLYPH, color: { property: SCENARIO_INK_PROPERTY, fallback: '#e51e10' } },
+    look: { shape: 'diamond', icon: 'triangle-alert', glyph: SCENARIO_GLYPH, color: { property: SCENARIO_INK_PROPERTY, fallback: '#e51e10' } },
     text: (scenario) => ({ name: scenario.name }),
     facts: scenarioCardFacts,
     facets: [{
@@ -50,7 +49,7 @@ export const registerScenarioGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-risk-scenario',
     order: 10,
-    icon: ArrowUpRight,
+    icon: 'arrow-up-right',
     label: () => t`Open the risk scenario`,
     appliesTo: [RISK_SCENARIO_TYPE],
     isAvailable: (_node, context) => context.organizationId !== undefined,

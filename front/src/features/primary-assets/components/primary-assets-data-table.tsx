@@ -1,7 +1,6 @@
 import type { SecurityNeedLevel } from '@app/module/client';
 import { Icon, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import { List, Network } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
@@ -315,8 +314,8 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
   );
 
   const viewItems: Array<IconButtonGroupItem<'list' | 'graph'>> = [
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
-    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} className="h-4 w-4" />, tooltip: t`Graph view` },
   ];
   const { focus } = filters;
   // An address centred on an asset is a link to the graph, whichever view the reader last left.

@@ -1,7 +1,6 @@
-import { Checkbox, Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle, SearchField, Text } from '@filigran/design-system';
+import { Checkbox, Dialog, DialogBody, DialogContent, DialogDescription, DialogTitle, Icon, SearchField, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Building2, Server } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { FailingOption } from '../blast-scenario-utils';
@@ -61,8 +60,8 @@ const PickerBody: FunctionComponent<Omit<FailingAssetPickerProps, 'open' | 'onOp
                 >
                   <Checkbox presentational checked={isTicked} />
                   {option.kind === 'primary'
-                    ? <Building2 className="size-4 shrink-0 text-default-secondary" aria-label={t`Primary asset`} />
-                    : <Server className="size-4 shrink-0 text-default-secondary" aria-label={t`Supporting asset`} />}
+                    ? <Icon name="building-2" size={16} className="shrink-0 text-default-secondary" aria-label={t`Primary asset`} />
+                    : <Icon name="server" size={16} className="shrink-0 text-default-secondary" aria-label={t`Supporting asset`} />}
                   {option.kind === 'primary' && (
                     <span
                       className="size-2.5 shrink-0 rounded-[3px] border-2"

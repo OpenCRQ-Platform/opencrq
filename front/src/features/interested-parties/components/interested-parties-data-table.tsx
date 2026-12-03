@@ -5,11 +5,11 @@ import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { EllipsisVertical, List, Network } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
+import { Icon } from '@filigran/design-system';
 import { useToast } from '../../../lib/toast';
 import { DebouncedSearchField } from '../../../components/shared';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
@@ -88,7 +88,7 @@ export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: str
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="h-4 w-4 text-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();
@@ -121,8 +121,8 @@ export const InterestedPartiesDataTable: FunctionComponent<{ organizationId: str
     />
   );
   const viewItems: Array<IconButtonGroupItem<'list' | 'graph'>> = [
-    { value: 'list', icon: <List className="h-4 w-4" />, tooltip: t`List view` },
-    { value: 'graph', icon: <Network className="h-4 w-4" />, tooltip: t`Graph view` },
+    { value: 'list', icon: <Icon name="list" size={16} className="h-4 w-4" />, tooltip: t`List view` },
+    { value: 'graph', icon: <Icon name="network" size={16} className="h-4 w-4" />, tooltip: t`Graph view` },
   ];
   const viewToggle = <IconButtonGroup items={viewItems} value={view} onChange={setView} />;
 

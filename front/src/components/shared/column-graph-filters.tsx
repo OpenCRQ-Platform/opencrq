@@ -1,9 +1,9 @@
 import { Badge, Button, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
-import { ListFilter } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Fragment } from 'react';
 import type { ColumnGraphFilterOption, ColumnGraphFilters, ColumnGraphFilterSection } from './column-graph-filters-utils';
+import { GapIcon } from '../ui/gap-icon';
 import { activeFilterCount } from './column-graph-filters-utils';
 
 interface FilterRowProps {
@@ -54,7 +54,7 @@ export const ColumnGraphFiltersMenu = ({ filters }: { filters: ColumnGraphFilter
         <Button
           priority="tertiary"
           aria-label={label}
-          startIcon={<ListFilter className="size-4" aria-hidden />}
+          startIcon={<GapIcon name="list-filter" size={16} />}
           endIcon={active > 0 ? <Badge content={active} tone="brand" accessibleText={false} /> : undefined}
         >
           {t`Filters`}

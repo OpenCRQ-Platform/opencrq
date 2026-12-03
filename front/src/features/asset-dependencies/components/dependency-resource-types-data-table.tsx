@@ -1,10 +1,10 @@
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { EllipsisVertical, Pencil, Trash2 } from 'lucide-react';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { Icon } from '@filigran/design-system';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -65,13 +65,13 @@ export const DependencyResourceTypesDataTable: FunctionComponent = () => {
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
-          <IconActions icon={<EllipsisVertical className="h-4 w-4 text-primary" />}>
-            <IconActionsItem startIcon={<Pencil className="h-4 w-4" />} onClick={() => setDrawer({ kind: 'rename', typeId: row.original.id })}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="h-4 w-4 text-primary" />}>
+            <IconActionsItem startIcon={<Icon name="pencil" size={16} className="h-4 w-4" />} onClick={() => setDrawer({ kind: 'rename', typeId: row.original.id })}>
               {t`Rename`}
             </IconActionsItem>
             <IconActionsItem
               className="text-feedback-error-primary"
-              startIcon={<Trash2 className="h-4 w-4 text-feedback-error-primary" />}
+              startIcon={<Icon name="trash-2" size={16} className="h-4 w-4 text-feedback-error-primary" />}
               onClick={() => confirmationDialog.requestConfirmation(row.original.id)}
             >
               {t`Delete`}

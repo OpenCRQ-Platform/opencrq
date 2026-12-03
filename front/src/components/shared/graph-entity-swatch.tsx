@@ -2,6 +2,7 @@ import type { FunctionComponent } from 'react';
 import type { GraphLook } from './graph-entity-types';
 import { useTheme } from '../../providers/theme-provider';
 import { cn } from '../../utils';
+import { AnyIcon } from '../ui/gap-icon';
 import { TINT_ALPHA } from './column-graph-paint';
 import { cssGraphColor } from './graph-entity-paint';
 import { graphEntityType } from './graph-entity-types';
@@ -31,7 +32,7 @@ export const GraphEntitySwatch: FunctionComponent<GraphEntitySwatchProps> = ({ l
     return (
       <span aria-hidden className={cn('relative flex shrink-0 items-center justify-center', SIDE[size])}>
         <span className="absolute size-[68%] rotate-45 rounded-[4px] border-2" style={fill} />
-        <look.icon className={cn('relative', SMALL_ICON[size])} style={{ color: ink }} />
+        <span className="relative inline-flex" style={{ color: ink }}><AnyIcon name={look.icon} size={16} className={SMALL_ICON[size]} /></span>
       </span>
     );
   }
@@ -41,7 +42,7 @@ export const GraphEntitySwatch: FunctionComponent<GraphEntitySwatchProps> = ({ l
       className={cn('flex shrink-0 items-center justify-center', SIDE[size], OUTLINE[size], look.shape === 'square' ? 'rounded-[7px]' : 'rounded-full')}
       style={fill}
     >
-      <look.icon className={ICON[size]} style={{ color: ink }} />
+      <span className="inline-flex" style={{ color: ink }}><AnyIcon name={look.icon} size={16} className={ICON[size]} /></span>
     </span>
   );
 };

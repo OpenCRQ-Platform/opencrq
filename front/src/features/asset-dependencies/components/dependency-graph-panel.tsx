@@ -4,7 +4,6 @@ import { postureBandForScore, postureSeverityBand, resolveSeverityBand, wholePer
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { ExternalLink, Eye } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type {
@@ -56,6 +55,7 @@ import { resolveEntity } from '../../../components/shared/graph-entity-types';
 import { badgesOfNode } from '../../../components/shared/graph-badges';
 import { AGGREGATE_NODE, GROUP_NODE, INTERNET_NODE, isTechnicalNode } from '../../../components/shared/graph-technical-nodes';
 import { PRIMARY_ASSET_TYPE } from '../asset-entity-types';
+import { AnyIcon } from '../../../components/ui/gap-icon';
 import { OVER_CANVAS_PANEL_CLASS } from './graph-panel-placement';
 import { findingCountLabel, postureScoreLabel } from './asset-findings-labels';
 import { CriticalityBandPill } from './criticality-band-pill';
@@ -215,7 +215,7 @@ const PrimaryNeighbourList: FunctionComponent<{
                   priority="tertiary"
                   className="shrink-0"
                   aria-label={t`Show the link with ${name} in the graph`}
-                  icon={<Eye className="size-3.5" aria-hidden />}
+                  icon={<Icon name="eye" size={16} className="size-3.5" />}
                   onClick={() => onSelectEdge(edge.id)}
                 />
               )}
@@ -401,7 +401,6 @@ const EntitySection: FunctionComponent<{
       {actionContext !== undefined && actions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3.5 pt-1">
           {actions.map((action) => {
-            const ActionIcon = action.icon;
             const reason = action.disabledReason?.(typed, actionContext);
             return (
               <Button
@@ -411,7 +410,7 @@ const EntitySection: FunctionComponent<{
                 title={reason}
                 onClick={() => action.onSelect(typed, actionContext)}
               >
-                <ActionIcon className="size-3.5" aria-hidden />
+                <AnyIcon name={action.icon} size={16} className="size-3.5" />
                 {action.label()}
               </Button>
             );
@@ -513,7 +512,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
-              <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
+              <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<Icon name="external-link" size={16} />}>
                 <Link
                   to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
                   params={{ tenantId, organizationId: primaryScope, primaryAssetId: node.id }}
@@ -633,7 +632,7 @@ export const DependencyGraphPanel: FunctionComponent<DependencyGraphPanelProps> 
                   <Icon name="chevron-right" size={16} />
                 </Link>
               </Button>
-              <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<ExternalLink className="size-4" aria-hidden />}>
+              <IconButton asChild priority="secondary" aria-label={t`Open in a new tab`} icon={<Icon name="external-link" size={16} />}>
                 <Link
                   to="/$tenantId/{-$organizationId}/assets/$supportingAssetId"
                   params={{ tenantId, supportingAssetId: asset.id }}

@@ -1,9 +1,9 @@
 import { t } from '@lingui/core/macro';
-import { Redo2, Undo2 } from 'lucide-react';
 import { createContext, useContext, useRef, useState } from 'react';
 import type { FocusHops } from './column-graph-focus-hops-utils';
 import type { ToolbarAction } from './column-graph-toolbar';
 import type { GraphStack, GraphStep } from './graph-history-utils';
+import { GapIcon } from '../ui/gap-icon';
 import { afterBrowserBack, afterBrowserForward, EMPTY_GRAPH_STACK, joinSteps, nextRedo, nextUndo, withoutRedo, withStep } from './graph-history-utils';
 
 /** The undo and redo stack of one graph: a card's, or a page's when the graph's state is in the address. */
@@ -158,7 +158,7 @@ export const graphHistoryActions = (history: GraphHistory): Array<ToolbarAction>
       priority: 100,
       pinned: true,
       label: undoLabel === null ? t`Undo` : t`Undo: ${undoLabel}`,
-      icon: <Undo2 className="size-4" aria-hidden />,
+      icon: <GapIcon name="undo-2" size={16} />,
       shortcut: 'undo',
       disabledReason: undoLabel === null ? t`Nothing to undo` : undefined,
       onSelect: history.undo,
@@ -169,7 +169,7 @@ export const graphHistoryActions = (history: GraphHistory): Array<ToolbarAction>
       priority: 99,
       pinned: true,
       label: redoLabel === null ? t`Redo` : t`Redo: ${redoLabel}`,
-      icon: <Redo2 className="size-4" aria-hidden />,
+      icon: <GapIcon name="redo-2" size={16} />,
       shortcut: 'redo',
       disabledReason: redoLabel === null ? t`Nothing to redo` : undefined,
       onSelect: history.redo,

@@ -1,7 +1,6 @@
-import { Button, IconButton, Text } from '@filigran/design-system';
+import { Button, Icon, IconButton, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import type { DependencyGraphNode } from '../dependency-graph-utils';
@@ -55,7 +54,7 @@ export const DependencyGroupPanel: FunctionComponent<DependencyGroupPanelProps> 
             {fallen > 0 ? t`${fallen} of ${memberCount} fall` : t`Folded in this graph`}
           </Text>
         </span>
-        <IconButton priority="tertiary" aria-label={t`Close the panel`} icon={<X className="size-4" aria-hidden />} onClick={onClose} />
+        <IconButton priority="tertiary" aria-label={t`Close the panel`} icon={<Icon name="x" size={16} />} onClick={onClose} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-3.5 pb-3" style={{ borderTop: SECTION_RULE, paddingTop: 12 }}>
         <DebouncedSearchField

@@ -1,26 +1,4 @@
 import { plural, t } from '@lingui/core/macro';
-import type { LucideIcon } from 'lucide-react';
-import {
-  AppWindow,
-  ArrowUpRight,
-  Box,
-  Brain,
-  Building2,
-  Cloud,
-  Cpu,
-  Crown,
-  ExternalLink,
-  GitBranch,
-  Globe,
-  Network,
-  Rss,
-  Server,
-  Shapes,
-  Shield,
-  ShieldCheck,
-  Smartphone,
-  User,
-} from 'lucide-react';
 import type { AssetCriticality, AssetRelationKind, PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SeverityBand } from '@app/module/client';
 import { postureBandForScore, postureSeverityBand, resolveSeverityBand, wholePercent } from '@app/module/client';
 import type { GraphActionContext } from '../../components/shared/graph-node-actions';
@@ -28,6 +6,7 @@ import type { GraphColor, GraphEntityNode, GraphScale, GraphScaleStep } from '..
 import type { GraphBadgeTone } from '../../components/shared/graph-badges';
 import type { CategoryGlyph, DependencyGraphEdge } from './dependency-graph-utils';
 import type { PrimaryAssetEntity, SupportingAssetEntity } from './asset-entity-types';
+import type { AnyIconName } from '../../components/ui/gap-icon';
 import { registerGraphEntityType } from '../../components/shared/graph-entity-types';
 import { registerGraphLinkType } from '../../components/shared/graph-link-types';
 import { registerGraphBadgeProvider } from '../../components/shared/graph-badges';
@@ -45,20 +24,20 @@ import { criticalImportantLabel, getLinkStrengthLabel } from './link-strength-la
 import { getLinkRoleLabel } from './link-role-labels';
 import { findingCountLabel, postureScoreLabel } from './components/asset-findings-labels';
 
-export const CATEGORY_ICON: Record<CategoryGlyph, LucideIcon> = {
-  'server': Server,
-  'box': Box,
-  'cloud': Cloud,
-  'globe': Globe,
-  'network': Network,
-  'smartphone': Smartphone,
-  'cpu': Cpu,
-  'user': User,
-  'app-window': AppWindow,
-  'brain': Brain,
-  'git-branch': GitBranch,
-  'shield-check': ShieldCheck,
-  'shapes': Shapes,
+export const CATEGORY_ICON: Record<CategoryGlyph, AnyIconName> = {
+  'server': 'server',
+  'box': 'box',
+  'cloud': 'cloud',
+  'globe': 'globe',
+  'network': 'network',
+  'smartphone': 'smartphone',
+  'cpu': 'cpu',
+  'user': 'user',
+  'app-window': 'app-window',
+  'brain': 'brain',
+  'git-branch': 'git-branch',
+  'shield-check': 'shield-check',
+  'shapes': 'shapes',
 };
 
 const BRAND: GraphColor = { property: '--fds-color-filigran-brand-primary', fallback: '#0079a8' };
@@ -129,7 +108,7 @@ const registerPrimaryAsset = (): void => {
     key: PRIMARY_ASSET_TYPE,
     label: () => t`Primary asset`,
     countLabel: (count) => plural(count, { one: '# primary asset', other: '# primary assets' }),
-    look: { shape: 'square', icon: Building2, glyph: GLYPHS[PRIMARY_ASSET_GLYPH], color: BRAND },
+    look: { shape: 'square', icon: 'building-2', glyph: GLYPHS[PRIMARY_ASSET_GLYPH], color: BRAND },
     text: (asset) => ({ name: asset.name }),
     ring: { id: 'need-level', label: () => t`Overall level`, valueOf: (asset) => needLevelOf(asset.overallLevel), steps: needLevelSteps },
     facts: (asset) => [
@@ -160,7 +139,7 @@ const registerSupportingAsset = (): void => {
     key: SUPPORTING_ASSET_TYPE,
     label: () => t`Supporting asset`,
     countLabel: (count) => plural(count, { one: '# asset', other: '# assets' }),
-    look: { shape: 'disc', icon: Shapes, glyph: GLYPHS.shapes, color: assetDomainColor('to_classify') },
+    look: { shape: 'disc', icon: 'shapes', glyph: GLYPHS.shapes, color: assetDomainColor('to_classify') },
     subtype: (asset) => {
       const glyph = categoryGlyph(asset.categoryId);
       return {
@@ -226,7 +205,7 @@ const registerSupportingAssetBadges = (): void => {
         return [];
       }
       const bandLabel = severityBandLabel(band);
-      return [{ key: band, icon: Crown, glyph: GLYPHS[CROWN_GLYPH], tone: severityTone(band), color: severityColor(band), label: t`Impact if compromised: ${bandLabel}`, legendLabel: t`Impact if compromised` }];
+      return [{ key: band, icon: 'crown', glyph: GLYPHS[CROWN_GLYPH], tone: severityTone(band), color: severityColor(band), label: t`Impact if compromised: ${bandLabel}`, legendLabel: t`Impact if compromised` }];
     },
   });
   registerGraphBadgeProvider({
@@ -239,7 +218,7 @@ const registerSupportingAssetBadges = (): void => {
         return [];
       }
       const band = postureSeverityBand(postureBandForScore(score));
-      return [{ key: band, icon: Shield, glyph: GLYPHS[SHIELD_GLYPH], tone: severityTone(band), color: severityColor(band), label: postureScoreLabel(score), legendLabel: t`OpenCRQ Posture` }];
+      return [{ key: band, icon: 'shield', glyph: GLYPHS[SHIELD_GLYPH], tone: severityTone(band), color: severityColor(band), label: postureScoreLabel(score), legendLabel: t`OpenCRQ Posture` }];
     },
   });
   registerGraphBadgeProvider({
@@ -247,7 +226,7 @@ const registerSupportingAssetBadges = (): void => {
     order: 30,
     appliesTo,
     badgesFor: (node) => (supportingAsset(node)?.exposure === 'internet_facing'
-      ? [{ key: 'exposed', icon: Rss, glyph: GLYPHS[ANTENNA_GLYPH], tone: 'neutral', label: t`Internet-facing` }]
+      ? [{ key: 'exposed', icon: 'rss', glyph: GLYPHS[ANTENNA_GLYPH], tone: 'neutral', label: t`Internet-facing` }]
       : []),
   });
   for (const band of ['critical', 'high'] as const) {
@@ -335,7 +314,7 @@ const registerAssetActions = (): void => {
   registerGraphNodeAction({
     id: 'open-asset',
     order: 10,
-    icon: ArrowUpRight,
+    icon: 'arrow-up-right',
     label: () => t`Open the asset`,
     appliesTo,
     disabledReason: ownPageReason,
@@ -344,7 +323,7 @@ const registerAssetActions = (): void => {
   registerGraphNodeAction({
     id: 'open-asset-in-new-tab',
     order: 11,
-    icon: ExternalLink,
+    icon: 'external-link',
     label: () => t`Open in a new tab`,
     appliesTo,
     disabledReason: ownPageReason,

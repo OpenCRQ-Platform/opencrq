@@ -1,5 +1,4 @@
-import { IconButton } from '@filigran/design-system';
-import { Unlink } from 'lucide-react';
+import { Icon, IconButton } from '@filigran/design-system';
 import type { FunctionComponent } from 'react';
 import { TooltipHint } from '../../../components/shared';
 
@@ -19,7 +18,7 @@ export const UnlinkCell: FunctionComponent<UnlinkCellProps> = ({ label, blockedR
         <IconButton
           priority="tertiary"
           size="sm"
-          icon={<Unlink className="size-4" />}
+          icon={<Icon name="unlink" size={16} />}
           aria-label={label}
           disabled={blockedReason !== undefined || pending}
           onClick={(event) => {

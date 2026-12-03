@@ -1,6 +1,5 @@
-import { IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@filigran/design-system';
+import { Icon, IconButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { EllipsisVertical, Info } from 'lucide-react';
 import type { ReactElement, ReactNode, RefObject } from 'react';
 import { cloneElement, Fragment, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ColumnGraphFilters } from './column-graph-filters-utils';
@@ -220,7 +219,7 @@ const MoreActions = ({ actions }: { actions: ReadonlyArray<ToolbarAction> }): Re
     <Menu modal={false}>
       <ToolHint label={t`More actions`}>
         <MenuTrigger asChild>
-          <IconButton priority="tertiary" aria-label={t`More actions`} icon={<EllipsisVertical className={TOOLBAR_ICON} aria-hidden />} />
+          <IconButton priority="tertiary" aria-label={t`More actions`} icon={<Icon name="ellipsis-vertical" size={24} className={TOOLBAR_ICON} />} />
         </MenuTrigger>
       </ToolHint>
       <MenuContent side="top" align="end">
@@ -404,7 +403,7 @@ export const ColumnGraphToolbar = ({ actions, leading, counters: givenCounters, 
                   <IconButton
                     priority="tertiary"
                     aria-label={counters.map((counter) => counter.label).join(', ')}
-                    icon={<Info className={TOOLBAR_ICON} aria-hidden />}
+                    icon={<Icon name="info" size={24} className={TOOLBAR_ICON} />}
                   />
                 </TooltipHint>
               )}

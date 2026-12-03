@@ -1,11 +1,11 @@
 import { t } from '@lingui/core/macro';
-import { Palette } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ColumnGraphLegendRow, ColumnGraphLegendSection } from './column-graph-legend';
 import type { ToolbarAction, ToolbarMenuEntry } from './column-graph-toolbar';
 import type { GraphScaleStep } from './graph-entity-types';
 import type { GraphTheme } from './graph-entity-paint';
 import type { GraphReading } from './graph-reading';
+import { Icon } from '@filigran/design-system';
 import { SAME_AS_NODE_SIZE } from './graph-reading';
 import { graphEntityType } from './graph-entity-types';
 import { graphLinkType } from './graph-link-types';
@@ -55,7 +55,7 @@ export const readingToolbarAction = (
     group: 'view',
     priority: 1,
     label: t`Link colour and node size`,
-    icon: <Palette className="size-4" aria-hidden />,
+    icon: <Icon name="palette" size={16} />,
     menu: [
       ...(linkScales.length === 0 ? [] : [{
         id: 'link-colour',

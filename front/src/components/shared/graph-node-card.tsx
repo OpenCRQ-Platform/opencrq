@@ -1,6 +1,7 @@
 import { Text } from '@filigran/design-system';
-import type { LucideIcon } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { AnyIconName } from '../ui/gap-icon';
+import { AnyIcon } from '../ui/gap-icon';
 
 export interface GraphNodeCardFact {
   label: string,
@@ -9,7 +10,7 @@ export interface GraphNodeCardFact {
 
 /** The node's own glyph and colour, a resolved colour or a CSS variable, which the card header and the hover halo both wear. */
 export interface GraphNodeLook {
-  icon: LucideIcon,
+  icon: AnyIconName,
   color: string,
 }
 
@@ -33,7 +34,7 @@ export const GraphNodeCard: FunctionComponent<GraphNodeCardProps> = ({ title, su
           className="flex size-8 shrink-0 items-center justify-center rounded-full border-2"
           style={{ borderColor: look.color, backgroundColor: `color-mix(in srgb, ${look.color} ${CHIP_FILL_PERCENT}%, transparent)` }}
         >
-          <look.icon className="size-4" style={{ color: look.color }} />
+          <span className="inline-flex" style={{ color: look.color }}><AnyIcon name={look.icon} size={16} /></span>
         </span>
       )}
       <div className="flex min-w-0 flex-col">

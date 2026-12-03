@@ -1,5 +1,4 @@
 import { plural, t } from '@lingui/core/macro';
-import { ArrowUpRight, ExternalLink, Users } from 'lucide-react';
 import type { GlyphPrimitive } from '../../components/shared/column-graph-paint';
 import type { GraphActionContext } from '../../components/shared/graph-node-actions';
 import type { GraphEntityNode } from '../../components/shared/graph-entity-types';
@@ -29,7 +28,7 @@ export const registerInterestedPartyGraphType = (): void => {
     key: INTERESTED_PARTY_TYPE,
     label: () => t`Interested party`,
     countLabel: (count) => plural(count, { one: '# interested party', other: '# interested parties' }),
-    look: { shape: 'disc', icon: Users, glyph: PARTY_GLYPH, color: PARTY_INK },
+    look: { shape: 'disc', icon: 'users', glyph: PARTY_GLYPH, color: PARTY_INK },
     text: (party) => ({ name: party.name }),
     facts: () => [],
   });
@@ -39,7 +38,7 @@ export const registerInterestedPartyGraphType = (): void => {
   registerGraphNodeAction({
     id: 'open-interested-party',
     order: 10,
-    icon: ArrowUpRight,
+    icon: 'arrow-up-right',
     label: () => t`Open the interested party`,
     appliesTo: [INTERESTED_PARTY_TYPE],
     isAvailable,
@@ -48,7 +47,7 @@ export const registerInterestedPartyGraphType = (): void => {
   registerGraphNodeAction({
     id: 'open-interested-party-in-new-tab',
     order: 11,
-    icon: ExternalLink,
+    icon: 'external-link',
     label: () => t`Open in a new tab`,
     appliesTo: [INTERESTED_PARTY_TYPE],
     isAvailable,

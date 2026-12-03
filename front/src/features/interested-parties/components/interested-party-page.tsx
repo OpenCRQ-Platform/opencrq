@@ -1,7 +1,6 @@
-import { Button } from '@filigran/design-system';
+import { Button, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { Users } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { PrimaryAssetChain } from '../../asset-dependencies/use-primary-asset-chain';
 import type { StakeRow } from '../../requirements/requirement-page-utils';
@@ -83,7 +82,7 @@ export const InterestedPartyPage: FunctionComponent<InterestedPartyPageProps> = 
   return (
     <div className="flex flex-col gap-6">
       <DetailHero
-        icon={<Users size={24} aria-hidden />}
+        icon={<Icon name="users" size={24} />}
         kind={t`Interested party`}
         name={party.name}
         actions={<Button onClick={onEdit}><Trans>Edit</Trans></Button>}

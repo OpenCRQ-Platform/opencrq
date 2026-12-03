@@ -1,4 +1,4 @@
-import { Paper, Spinner, Text } from '@filigran/design-system';
+import { Icon, Paper, Spinner, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
@@ -9,7 +9,6 @@ import type { ToolbarAction } from '../../../components/shared/column-graph-tool
 import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
 import { PRIMARY_TO_PRIMARY_LINK_STRENGTHS } from '@app/module/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Circle, Plus, Repeat, Unplug, X, Zap } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { BlastRadiusHit, FailingAsset } from '../blast-radius-utils';
@@ -42,6 +41,7 @@ import { useGraphActionContext } from '../../../components/shared/use-graph-acti
 import { useTheme } from '../../../providers/theme-provider';
 import { PRIMARY_ASSET_TYPE, SUPPORTING_ASSET_TYPE } from '../asset-entity-types';
 import { REQUIREMENT_TYPE } from '../../requirements/requirement-entity-type';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { blastRadiusImageCaption, blastRadiusSummary } from './blast-radius-image-caption';
 import { BlastRadiusGraph, sourceRoom } from './blast-radius-graph';
 import { BlastScenarioLine } from './blast-scenario-line';
@@ -481,7 +481,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     const showFallout: ColumnGraphNodeAction = {
       id: 'blast-radius',
       label: t`Show what falls if it fails (blast radius)`,
-      icon: <Zap className="size-4" />,
+      icon: <Icon name="zap" size={16} />,
       onSelect: () => setFailing([node.id]),
       disabledReason: source !== undefined && chosen.length === 1 ? t`This blast radius is already shown` : undefined,
     };
@@ -491,7 +491,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         {
           id: 'fail-too',
           label: t`Make it fail too`,
-          icon: <Unplug className="size-4" />,
+          icon: <GapIcon name="unplug" size={16} />,
           onSelect: () => addFailing(node.id),
           disabledReason: canAddSource ? undefined : t`No more failing assets can be added`,
         },
@@ -502,7 +502,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
       {
         id: 'stop-failing',
         label: t`Stop its failure`,
-        icon: <X className="size-4" />,
+        icon: <Icon name="x" size={16} />,
         onSelect: () => setFailing(failingWithout(chosenIds, node.id)),
       },
     ];
@@ -514,7 +514,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     return [{
       id: 'fail-selection',
       label: t`What falls if they fail`,
-      icon: <Zap className="size-4" />,
+      icon: <Icon name="zap" size={16} />,
       onSelect: () => setFailing(picked),
       disabledReason: block === 'none' ? t`Select a primary asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
@@ -537,7 +537,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
         id: 'nodes',
         title: t`Nodes`,
         rows: [
-          { id: 'rings', label: t`Rings: links away from the failing asset`, swatch: <Circle className="size-3 text-default-secondary" aria-hidden /> },
+          { id: 'rings', label: t`Rings: links away from the failing asset`, swatch: <Icon name="circle" size={16} className="size-3 text-default-secondary" /> },
           ...(isMulti
             ? [{
               id: 'dots',
@@ -555,7 +555,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
             ? [{
               id: 'loop',
               label: t`a loop: a failing asset, or an asset on its path, also needs it`,
-              swatch: <Repeat className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" aria-hidden />,
+              swatch: <Icon name="repeat" size={16} className="size-3 text-[color:var(--fds-color-feedback-warning-primary)]" />,
             }]
             : []),
         ],
@@ -601,7 +601,7 @@ export const BlastRadiusCard: FunctionComponent<BlastRadiusCardProps> = ({
     group: 'create',
     priority: 5,
     label: t`Add a failing asset`,
-    icon: <Plus className="size-4" aria-hidden />,
+    icon: <Icon name="plus" size={16} />,
     onSelect: () => setIsPickerOpen(true),
   };
 

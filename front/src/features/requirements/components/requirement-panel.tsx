@@ -1,8 +1,7 @@
-import { Button, Chip, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
 import { useState } from 'react';
@@ -142,7 +141,7 @@ export const RequirementPanel: FunctionComponent<RequirementPanelProps> = ({
       </Section>
       <div className="flex flex-col gap-2 px-3.5 py-3" style={{ borderTop: SECTION_RULE }}>
         <Button priority="secondary" className="w-full" onClick={() => setIsEditing(true)}>
-          <Pencil className="size-3.5" aria-hidden />
+          <Icon name="pencil" size={16} className="size-3.5" />
           <Trans>Edit</Trans>
         </Button>
       </div>

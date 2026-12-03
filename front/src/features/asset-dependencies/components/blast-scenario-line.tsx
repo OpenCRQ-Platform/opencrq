@@ -1,7 +1,6 @@
-import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Text } from '@filigran/design-system';
+import { Button, Icon, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { ArrowLeft, Plus, X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useEffect, useRef } from 'react';
 import { columnGraphPanel } from '../../../components/shared/column-graph';
@@ -89,7 +88,7 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
               className="flex size-5 items-center justify-center rounded-full border-0 bg-transparent text-default-secondary hover:bg-hover"
               onClick={() => onRemove(chip.id)}
             >
-              <X className="size-3" aria-hidden />
+              <Icon name="x" size={16} className="size-3" />
             </button>
           </Text>
         ))}
@@ -111,7 +110,7 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
               {more.map((chip) => (
                 <MenuItem
                   key={chip.id}
-                  endIcon={<X className="size-3.5" aria-hidden />}
+                  endIcon={<Icon name="x" size={16} className="size-3.5" />}
                   aria-label={removeLabel(chip.name)}
                   onSelect={(event) => {
                     event.preventDefault();
@@ -124,14 +123,14 @@ export const BlastScenarioLine: FunctionComponent<BlastScenarioLineProps> = ({
             </MenuContent>
           </Menu>
         )}
-        <Button priority="tertiary" size="sm" startIcon={<Plus className="size-3.5" aria-hidden />} onClick={onAdd}>
+        <Button priority="tertiary" size="sm" startIcon={<Icon name="plus" size={16} className="size-3.5" />} onClick={onAdd}>
           <Trans>Add</Trans>
         </Button>
         <Button priority="tertiary" size="sm" onClick={onClearAll}>
           <Trans>Clear all</Trans>
         </Button>
         {backLabel !== undefined && (
-          <Button priority="secondary" size="sm" startIcon={<ArrowLeft className="size-3.5" aria-hidden />} onClick={onClearAll}>
+          <Button priority="secondary" size="sm" startIcon={<Icon name="arrow-left" size={16} className="size-3.5" />} onClick={onClearAll}>
             <Trans>Back to {backLabel}</Trans>
           </Button>
         )}

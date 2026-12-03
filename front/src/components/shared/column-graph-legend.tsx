@@ -1,6 +1,5 @@
-import { IconButton, Switch } from '@filigran/design-system';
+import { Icon, IconButton, Switch } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cloneElement, isValidElement } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { LEGEND_EDGE_OFFSET_PX } from './column-graph-legend-utils';
@@ -164,7 +163,6 @@ export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ c
   >
     {content.sections.map((section) => {
       const isFolded = section.title !== undefined && folded.includes(section.id);
-      const Chevron = isFolded ? ChevronRight : ChevronDown;
       return (
         <section key={section.id} className="flex flex-col gap-0.5">
           {section.title !== undefined && (
@@ -175,7 +173,7 @@ export const ColumnGraphLegend: FunctionComponent<ColumnGraphLegendProps> = ({ c
                 onClick={() => onToggleSection(section.id)}
                 className="flex w-full items-center gap-1 rounded-sm border-0 bg-transparent px-1 pt-1 text-left text-content-caption text-default-secondary hover:bg-hover"
               >
-                <Chevron className="size-3.5 shrink-0" aria-hidden />
+                <Icon name={isFolded ? 'chevron-right' : 'chevron-down'} size={16} className="size-3.5" />
                 {section.title}
               </button>
             </h3>

@@ -1,6 +1,5 @@
-import { IconButton, Text } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { X } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { GraphEntityNode } from './graph-entity-types';
 import { LINK_INK } from './column-graph-paint';
@@ -63,7 +62,7 @@ export const GraphLinkPanelHeader: FunctionComponent<GraphLinkPanelHeaderProps> 
           <Text as="span" variant="content-compact" className="text-default-secondary">{t({ message: 'Link', context: 'the kind of element a details panel shows' })}</Text>
           <Text as="span" variant="title-sm" className="break-words text-default-primary">{linkType?.label() ?? fallbackLabel ?? type}</Text>
         </span>
-        <IconButton priority="tertiary" className="shrink-0" aria-label={t`Close the panel`} icon={<X className="size-4" aria-hidden />} onClick={onClose} />
+        <IconButton priority="tertiary" className="shrink-0" aria-label={t`Close the panel`} icon={<Icon name="x" size={16} />} onClick={onClose} />
       </div>
       {sentence !== undefined && <Text variant="content-compact" className="m-0 px-3.5 pb-2 text-default-primary">{sentence}</Text>}
       <dl className="m-0 flex flex-col px-3.5 pb-3">

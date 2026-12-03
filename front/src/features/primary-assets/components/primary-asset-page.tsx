@@ -1,12 +1,11 @@
 import { SECURITY_NEED_CRITERIA } from '@app/module/client';
 import type { SecurityNeedLevel } from '@app/module/client';
-import { Button, Paper, Spinner } from '@filigran/design-system';
+import { Button, Icon, Paper, Spinner } from '@filigran/design-system';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
-import { Pencil } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import type { FocusHops } from '../../../components/shared/column-graph-focus-hops-utils';
@@ -54,7 +53,7 @@ const ChainPending: FunctionComponent<{ title: string }> = ({ title }) => (
 );
 
 const EditCardButton: FunctionComponent<{ onClick: () => void }> = ({ onClick }) => (
-  <Button priority="tertiary" size="sm" startIcon={<Pencil className="size-4" aria-hidden />} onClick={onClick}><Trans>Edit</Trans></Button>
+  <Button priority="tertiary" size="sm" startIcon={<Icon name="pencil" size={16} />} onClick={onClick}><Trans>Edit</Trans></Button>
 );
 
 type PageAsset = NonNullable<inferRouterOutputs<TRPCRouter>['primaryAssets']['getPrimaryAsset']>;

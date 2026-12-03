@@ -1,10 +1,9 @@
-import { Button, Text } from '@filigran/design-system';
+import { Button, Icon, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { i18n } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowLeft, Plus } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -61,7 +60,7 @@ const LinkRequirementsForm: FunctionComponent<LinkRequirementsFormProps> = ({ pr
       />
       <div className="flex flex-wrap items-center gap-x-1">
         <Text variant="content-compact" className="whitespace-nowrap text-muted-foreground"><Trans>The requirement does not exist yet?</Trans></Text>
-        <Button type="button" priority="tertiary" size="sm" startIcon={<Plus className="size-4" aria-hidden />} onClick={onCreate}>
+        <Button type="button" priority="tertiary" size="sm" startIcon={<Icon name="plus" size={16} />} onClick={onCreate}>
           <Trans>Create a requirement</Trans>
         </Button>
       </div>
@@ -107,7 +106,7 @@ export const LinkRequirementsDrawer: FunctionComponent<LinkRequirementsDrawerPro
           primaryAssetIds={[primaryAssetId]}
           lead={(
             <div>
-              <Button type="button" priority="tertiary" size="sm" startIcon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => setMode('link')}>
+              <Button type="button" priority="tertiary" size="sm" startIcon={<Icon name="arrow-left" size={16} />} onClick={() => setMode('link')}>
                 <Trans>Link an existing requirement</Trans>
               </Button>
             </div>

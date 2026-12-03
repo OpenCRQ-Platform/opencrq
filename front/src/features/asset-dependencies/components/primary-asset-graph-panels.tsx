@@ -1,8 +1,7 @@
 import { SECURITY_NEED_CRITERIA } from '@app/module/client';
-import { IconButton, Text } from '@filigran/design-system';
+import { Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { X } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useContext } from 'react';
 import type { SelectionPreviewProps } from '../../../components/shared/selection-preview';
@@ -72,7 +71,7 @@ export const CloseButton: FunctionComponent<{ onClose: () => void }> = ({ onClos
     priority="tertiary"
     className="shrink-0"
     aria-label={t`Close the panel`}
-    icon={<X className="size-4" aria-hidden />}
+    icon={<Icon name="x" size={16} />}
     onClick={onClose}
   />
 );

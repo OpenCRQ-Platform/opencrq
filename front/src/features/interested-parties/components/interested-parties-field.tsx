@@ -1,7 +1,6 @@
-import { Button, Input } from '@filigran/design-system';
+import { Button, Icon, Input } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
 import type { FunctionComponent, Ref } from 'react';
 import { useState } from 'react';
 import { uuidv7 } from 'uuidv7';
@@ -87,7 +86,7 @@ export const InterestedPartiesField: FunctionComponent<InterestedPartiesFieldPro
         )
         : (
           <div>
-            <Button type="button" priority="tertiary" size="sm" startIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>
+            <Button type="button" priority="tertiary" size="sm" startIcon={<Icon name="plus" size={16} className="size-3.5" />} onClick={() => setCreating(true)}>
               {t`Create an interested party`}
             </Button>
           </div>

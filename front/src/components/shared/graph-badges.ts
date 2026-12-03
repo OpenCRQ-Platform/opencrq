@@ -1,6 +1,6 @@
-import type { LucideIcon } from 'lucide-react';
 import type { GlyphPrimitive } from './column-graph-paint';
 import type { GraphColor, GraphEntityNode } from './graph-entity-types';
+import type { AnyIconName } from '../ui/gap-icon';
 
 /** Resolved from the theme by the painter, so a badge reads in both themes. */
 export type GraphBadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'error' | 'accent';
@@ -9,7 +9,7 @@ export interface GraphBadge {
   /** Stable among the badges of its provider; `badgesOfNode` prefixes it with the provider id. */
   key: string,
   /** In the DOM: the hover card and the legend. */
-  icon?: LucideIcon,
+  icon?: AnyIconName,
   /** The same glyph on the canvas; a badge with neither glyph nor value is drawn as a dot. */
   glyph?: ReadonlyArray<GlyphPrimitive>,
   tone: GraphBadgeTone,

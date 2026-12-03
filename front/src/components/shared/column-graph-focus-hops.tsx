@@ -1,6 +1,5 @@
-import { Button, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '@filigran/design-system';
+import { Button, Icon, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
-import { ChevronDown, Waypoints } from 'lucide-react';
 import type { ReactElement } from 'react';
 import type { FocusHops, FocusHopsOption } from './column-graph-focus-hops-utils';
 import { TooltipHint } from './tooltip-hint';
@@ -50,8 +49,8 @@ export const ColumnGraphFocusHops = ({ options, value, beyond, onChange }: Colum
           <Button
             priority="tertiary"
             aria-label={t`${title}: ${currentLabel}`}
-            startIcon={<Waypoints className="size-4" aria-hidden />}
-            endIcon={<ChevronDown className="size-3.5" aria-hidden />}
+            startIcon={<Icon name="waypoints" size={16} />}
+            endIcon={<Icon name="chevron-down" size={16} className="size-3.5" />}
           >
             {current.short}
           </Button>

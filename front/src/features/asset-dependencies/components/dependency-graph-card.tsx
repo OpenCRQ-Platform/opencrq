@@ -1,4 +1,4 @@
-import { Button, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
+import { Button, Icon, Paper, Skeleton, SkeletonGroup, Spinner, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ColumnGraphFilters, ColumnGraphFilterSection } from '../../../components/shared/column-graph-filters-utils';
@@ -6,7 +6,6 @@ import type { ColumnGraphFailure } from '../../../components/shared/column-graph
 import type { ColumnGraphToolbarSlots, ToolbarAction } from '../../../components/shared/column-graph-toolbar';
 import type { GraphRequirement, GraphRiskScenario } from '../../risk-scenarios/graph/scenario-graph-utils';
 import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
-import { ChevronsDownUp, ChevronsUpDown, Link2, TextSearch, Trash2, UnfoldHorizontal, UnfoldVertical, Zap } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -69,6 +68,7 @@ import { canDrawDependencyAt, isDependencyDrawn, planDrawnDependency } from '../
 import { failSelectionBlock, pickedPrimaryAssets } from '../blast-radius-utils';
 import { GraphHistoryContext, useGraphHistory } from '../../../components/shared/graph-history';
 import { previewedNodeId } from '../../../components/shared/column-graph-selection-utils';
+import { GapIcon } from '../../../components/ui/gap-icon';
 import { PrimaryAssetPanel } from './primary-asset-graph-panels';
 import { DeclareDependencyDrawer } from './declare-dependency-drawer';
 import { DependencyGraph } from './dependency-graph';
@@ -426,7 +426,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     return {
       id: `delete-${link.id}`,
       label: edge.links.length > 1 ? t`Delete the link: ${from} supports ${to}` : t`Delete this link`,
-      icon: <Trash2 className="size-4" />,
+      icon: <Icon name="trash-2" size={16} />,
       onSelect: () => setPendingDelete(link),
     };
   });
@@ -489,19 +489,19 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
   const nodeActions = (node: DependencyGraphNode): Array<ColumnGraphNodeAction> => {
     if (node.type === GROUP_NODE) {
       if (isTypeGroupId(node.id)) {
-        return [{ id: 'expand-group', label: t`Unfold this group`, icon: <ChevronsUpDown className="size-4" />, onSelect: () => expandGroupAt(node.id) }];
+        return [{ id: 'expand-group', label: t`Unfold this group`, icon: <Icon name="chevrons-up-down" size={16} />, onSelect: () => expandGroupAt(node.id) }];
       }
       const size = nextPageSize(node.hiddenProviderCount);
       return [
-        { id: 'expand-page', label: t`Draw the next ${size}`, icon: <ChevronsUpDown className="size-4" />, onSelect: () => expandGroupAt(node.id) },
-        { id: 'search-group', label: t`Find an asset in this group…`, icon: <TextSearch className="size-4" />, onSelect: () => setSelection({ kind: 'node', id: node.id }) },
+        { id: 'expand-page', label: t`Draw the next ${size}`, icon: <Icon name="chevrons-up-down" size={16} />, onSelect: () => expandGroupAt(node.id) },
+        { id: 'search-group', label: t`Find an asset in this group…`, icon: <Icon name="text-search" size={16} />, onSelect: () => setSelection({ kind: 'node', id: node.id }) },
       ];
     }
     if (node.type === AGGREGATE_NODE) {
       const deeper = {
         id: 'deeper',
         label: t`Show one level deeper`,
-        icon: <UnfoldHorizontal className="size-4" />,
+        icon: <GapIcon name="unfold-horizontal" size={16} />,
         onSelect: () => expansion.deepen(Math.min(depth + 1, DEPENDENCY_GRAPH_MAX_DEPTH)),
       };
       if (node.foldedBy === 'width') {
@@ -519,26 +519,26 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       {
         id: 'expand',
         label: t`Choose what to expand…`,
-        icon: <UnfoldVertical className="size-4" />,
+        icon: <GapIcon name="unfold-vertical" size={16} />,
         onSelect: () => expansion.openExpand(node.id),
         disabledReason: hidden === 0 ? t`Every neighbour is drawn` : undefined,
       },
       {
         id: 'blast-radius',
         label: t`Show what falls if it fails (blast radius)`,
-        icon: <Zap className="size-4" />,
+        icon: <Icon name="zap" size={16} />,
         onSelect: () => (blastRadius === undefined ? pages.showBlastRadius(kind, node.id) : blastRadius.show([node.id], 'all')),
       },
       {
         id: 'manage',
         label: t`Manage its dependencies`,
-        icon: <Link2 className="size-4" />,
+        icon: <Icon name="link-2" size={16} />,
         onSelect: () => setManaged({ kind, id: node.id, name: node.label }),
       },
       ...(regroupId === undefined ? [] : [{
         id: 'regroup',
         label: t`Group these assets again`,
-        icon: <ChevronsDownUp className="size-4" />,
+        icon: <Icon name="chevrons-down-up" size={16} />,
         onSelect: () => expansion.regroup(regroupId),
       }]),
     ];
@@ -551,7 +551,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     return [{
       id: 'fail-selection',
       label: t`What falls if they fail`,
-      icon: <Zap className="size-4" />,
+      icon: <Icon name="zap" size={16} />,
       onSelect: () => blastRadius?.show(picked, hops ?? 'all'),
       disabledReason: block === 'none' ? t`Select an asset first` : (block === 'too-many' ? t`Select at most five assets` : undefined),
     }];
@@ -576,7 +576,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
     return [{
       id: 'declare-dependency',
       label: t`Declare a dependency`,
-      icon: <Link2 className="size-4" />,
+      icon: <Icon name="link-2" size={16} />,
       toolbarGroup: 'create',
       onSelect: () => {
         if (declares) {
@@ -726,7 +726,7 @@ export const DependencyGraphCard: FunctionComponent<DependencyGraphCardProps> = 
       group: 'arrange',
       priority: 0,
       label: t`Group the assets again`,
-      icon: <ChevronsDownUp className="size-4" aria-hidden />,
+      icon: <Icon name="chevrons-down-up" size={16} />,
       disabledReason: expansion.canRegroup ? undefined : t`No group is expanded`,
       onSelect: expansion.regroupAll,
     }];

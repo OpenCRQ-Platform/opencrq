@@ -1,4 +1,3 @@
-import { ExternalLink } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GraphActionContext, GraphNodeAction } from './graph-node-actions';
 import { graphNodeActionsFor, registerGraphNodeAction } from './graph-node-actions';
@@ -9,7 +8,7 @@ const node = { id: 'n1', type: 'test-machine', data: {} };
 
 const action = (id: string, overrides: Partial<GraphNodeAction> = {}): GraphNodeAction => ({
   id,
-  icon: ExternalLink,
+  icon: 'external-link',
   label: () => id,
   appliesTo: ['test-machine'],
   onSelect: vi.fn(),

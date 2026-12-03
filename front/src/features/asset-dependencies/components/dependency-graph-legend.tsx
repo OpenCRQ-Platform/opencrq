@@ -1,9 +1,9 @@
 import { t } from '@lingui/core/macro';
-import { ArrowRightLeft, ChevronsDownUp, ChevronsUpDown, Earth, Eye, EyeOff } from 'lucide-react';
 import type { FunctionComponent } from 'react';
 import type { ColumnGraphLegendContent, ColumnGraphLegendRow, ColumnGraphLegendSection } from '../../../components/shared/column-graph-legend';
 import type { LegendBadge } from '../../../components/shared/graph-entity-render';
 import type { LegendType, LinkKindCount, LinkKindKey, NodeTypeKey } from '../dependency-graph-legend-utils';
+import { Icon } from '@filigran/design-system';
 import { badgesLegendSections } from '../../../components/shared/graph-entity-render';
 import { linkKindKeyId } from '../dependency-graph-legend-utils';
 import { LINK_INK, MARKED_HALO_INK } from '../../../components/shared/column-graph-paint';
@@ -17,7 +17,7 @@ import { getLinkStrengthLabel } from '../link-strength-labels';
 const UNDECLARED_INK = 'var(--fds-text-default-secondary)';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
 const CURRENT_ASSET_HALO_SHADOW = `0 0 0 2px var(--fds-bg-elevation-default-layer-1), 0 0 0 4px ${MARKED_HALO_INK}`;
-const INTERNET_LOOK = { shape: 'disc', icon: Earth, color: UNDECLARED_INK } as const;
+const INTERNET_LOOK = { shape: 'disc', icon: 'earth', color: UNDECLARED_INK } as const;
 
 interface LineSampleProps {
   color: string,
@@ -90,7 +90,7 @@ const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGra
         ? [{
           id: 'group',
           label: grouped ? t`Ungroup` : t`Group by type`,
-          icon: grouped ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />,
+          icon: grouped ? <Icon name="chevrons-up-down" size={24} /> : <Icon name="chevrons-down-up" size={24} />,
           pressed: grouped,
           onSelect: () => input.onToggleGrouped(type.key),
         }]
@@ -98,7 +98,7 @@ const typeRow = (type: LegendType, input: DependencyGraphLegendInput): ColumnGra
       {
         id: 'hide',
         label: hidden ? t`Show` : t`Hide`,
-        icon: hidden ? <Eye aria-hidden /> : <EyeOff aria-hidden />,
+        icon: hidden ? <Icon name="eye" size={24} /> : <Icon name="eye-off" size={24} />,
         pressed: hidden,
         onSelect: () => input.onToggleHidden(type.key),
       },
@@ -147,7 +147,7 @@ export const dependencyGraphLegend = (input: DependencyGraphLegendInput): Column
     title: t`Line styles`,
     rows: [
       ...(input.hasMutualLink
-        ? [{ id: 'mutual', label: t`support each other`, swatch: <ArrowRightLeft className="size-3.5" aria-hidden /> }]
+        ? [{ id: 'mutual', label: t`support each other`, swatch: <Icon name="arrow-right-left" size={16} className="size-3.5" /> }]
         : []),
       { id: 'dashed', label: t`dashed: not declared, or closing a loop`, swatch: <LineSample color={UNDECLARED_INK} dashed /> },
     ],

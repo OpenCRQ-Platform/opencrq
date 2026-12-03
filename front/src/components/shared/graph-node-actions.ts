@@ -1,6 +1,6 @@
 import type { NavigateOptions } from '@tanstack/react-router';
-import type { LucideIcon } from 'lucide-react';
 import type { GraphEntityNode } from './graph-entity-types';
+import type { AnyIconName } from '../ui/gap-icon';
 
 /** What the page showing a graph lends the actions of its nodes, so no action reaches into a page it does not know. */
 export interface GraphActionContext {
@@ -19,7 +19,7 @@ export interface GraphNodeAction {
   id: string,
   /** Lower comes first, before the actions the page adds. */
   order?: number,
-  icon: LucideIcon,
+  icon: AnyIconName,
   label: () => string,
   /** The entity types it applies to. */
   appliesTo: ReadonlyArray<string>,

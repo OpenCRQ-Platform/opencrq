@@ -1,4 +1,3 @@
-import { Box, Server } from 'lucide-react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GraphEntityType } from './graph-entity-types';
 import { entityScaleStep, entityWeight, graphEntityType, registerGraphEntityType, resolveEntity, stepWeight } from './graph-entity-types';
@@ -16,8 +15,8 @@ const machineType = (overrides: Partial<GraphEntityType<Machine>> = {}): GraphEn
   key: 'test-machine',
   label: () => 'Machine',
   countLabel: (count) => `${count} machines`,
-  look: { shape: 'disc', icon: Box, glyph: [], color: '#111111' },
-  subtype: (data) => (data.kind === 'server' ? { key: 'server', label: 'Server', look: { icon: Server, color: '#222222' } } : { key: 'other', label: 'Other machine', look: {} }),
+  look: { shape: 'disc', icon: 'box', glyph: [], color: '#111111' },
+  subtype: (data) => (data.kind === 'server' ? { key: 'server', label: 'Server', look: { icon: 'server', color: '#222222' } } : { key: 'other', label: 'Other machine', look: {} }),
   text: (data) => ({ name: data.name }),
   ring: { id: 'level', label: () => 'Level', valueOf: (data) => data.level, steps: () => STEPS },
   facts: () => [],
@@ -65,7 +64,7 @@ describe('resolveEntity', () => {
   it('lays the subtype look over the type look and names the node by its subtype', () => {
     register(machineType());
     const resolved = resolveEntity(machine({ kind: 'server' }));
-    expect(resolved?.look).toMatchObject({ shape: 'disc', icon: Server, color: '#222222' });
+    expect(resolved?.look).toMatchObject({ shape: 'disc', icon: 'server', color: '#222222' });
     expect(resolved?.name).toBe('web-01');
     expect(resolved?.subtitle).toBe('Server');
   });

@@ -1,5 +1,4 @@
 import { plural, t } from '@lingui/core/macro';
-import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import type { ThreatEntityType } from '@app/module/client';
 import type { GraphActionContext } from '../../components/shared/graph-node-actions';
 import type { GraphEntityNode } from '../../components/shared/graph-entity-types';
@@ -54,7 +53,7 @@ export const registerThreatGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-threat',
     order: 10,
-    icon: ArrowUpRight,
+    icon: 'arrow-up-right',
     label: () => t`Open the threat`,
     appliesTo: THREAT_TYPES,
     disabledReason: ownPageReason,
@@ -63,7 +62,7 @@ export const registerThreatGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-threat-in-new-tab',
     order: 11,
-    icon: ExternalLink,
+    icon: 'external-link',
     label: () => t`Open in a new tab`,
     appliesTo: THREAT_TYPES,
     disabledReason: ownPageReason,

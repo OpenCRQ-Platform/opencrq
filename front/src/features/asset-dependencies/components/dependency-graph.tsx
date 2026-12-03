@@ -1,5 +1,4 @@
 import { plural, t } from '@lingui/core/macro';
-import { Earth, Layers, Shapes } from 'lucide-react';
 import type { ColumnGraphStatus } from '../../../components/shared/column-graph-notice';
 import type { ColumnGraphToolbarSlots } from '../../../components/shared/column-graph-toolbar';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -81,6 +80,7 @@ import { formatNumber } from '../../../utils/format-number';
 import { assetRelationGroupLine, assetRelationSentence } from '../../supporting-assets/asset-relation-labels';
 import { hiddenCountLabel } from '../graph-expand-utils';
 import { fallenMemberCount, isFoldGroupId, isMoreNode, nextPageSize } from '../supporting-asset-folds-utils';
+import { AnyIcon } from '../../../components/ui/gap-icon';
 import { groupNodeName } from './node-group-labels';
 
 /** A name is painted only where it overlaps nothing, so the fit may go under the shared `MIN_ZOOM` to show a large estate whole. */
@@ -859,14 +859,14 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
   /** The node's own glyph and colour, as its canvas drawing wears them. */
   const lookOf = (node: DependencyGraphNode): GraphNodeLook & { corner: number | null } => {
     if (node.type === INTERNET_NODE) {
-      return { icon: Earth, color: palette.glyph, corner: null };
+      return { icon: 'earth', color: palette.glyph, corner: null };
     }
     if (node.type === AGGREGATE_NODE) {
-      return { icon: Layers, color: palette.glyph, corner: null };
+      return { icon: 'layers', color: palette.glyph, corner: null };
     }
     const resolved = entity(node);
     return resolved === null
-      ? { icon: Shapes, color: palette.glyph, corner: null }
+      ? { icon: 'shapes', color: palette.glyph, corner: null }
       : { icon: resolved.look.icon, color: ink(resolved.look.color), corner: cornerOf(node) };
   };
 
@@ -937,7 +937,7 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
       : graphNodeActionsFor({ id: node.id, type: node.type, data: node.data }, actionContext).map((action): ColumnGraphNodeAction => ({
         id: action.id,
         label: action.label(),
-        icon: <action.icon className="size-4" />,
+        icon: <AnyIcon name={action.icon} size={16} />,
         onSelect: () => action.onSelect({ id: node.id, type: node.type, data: node.data }, actionContext),
         disabledReason: action.disabledReason?.({ id: node.id, type: node.type, data: node.data }, actionContext),
       }));

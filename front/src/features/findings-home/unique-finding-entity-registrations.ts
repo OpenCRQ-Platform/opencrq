@@ -1,7 +1,6 @@
 import { plural, t } from '@lingui/core/macro';
 import type { SeverityBand, UniqueFindingNodeData } from '@app/module/client';
 import { AFFECTS_LINK_TYPE, SEVERITY_BANDS, UNIQUE_FINDING_NODE_TYPE } from '@app/module/client';
-import { ArrowUpRight, Bug, ExternalLink } from 'lucide-react';
 import type { GlyphPrimitive } from '../../components/shared/column-graph-paint';
 import type { GraphColor, GraphEntityNode } from '../../components/shared/graph-entity-types';
 import type { GraphActionContext } from '../../components/shared/graph-node-actions';
@@ -71,7 +70,7 @@ export const registerUniqueFindingGraphTypes = (): void => {
     key: UNIQUE_FINDING_NODE_TYPE,
     label: () => t`Unique finding`,
     countLabel: (count) => plural(count, { one: '# unique finding', other: '# unique findings' }),
-    look: { shape: 'diamond', icon: Bug, glyph: BUG_GLYPH, color: ARSENAL },
+    look: { shape: 'diamond', icon: 'bug', glyph: BUG_GLYPH, color: ARSENAL },
     text: (finding) => ({ name: finding.name, ...(finding.title === null ? {} : { subtitle: finding.title }) }),
     ring: {
       id: 'severity',
@@ -115,7 +114,7 @@ export const registerUniqueFindingGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-unique-finding',
     order: 10,
-    icon: ArrowUpRight,
+    icon: 'arrow-up-right',
     label: () => t`Open the finding`,
     appliesTo: [UNIQUE_FINDING_NODE_TYPE],
     onSelect: (node, context) => openFinding(node, context, false),
@@ -123,7 +122,7 @@ export const registerUniqueFindingGraphTypes = (): void => {
   registerGraphNodeAction({
     id: 'open-unique-finding-in-new-tab',
     order: 11,
-    icon: ExternalLink,
+    icon: 'external-link',
     label: () => t`Open in a new tab`,
     appliesTo: [UNIQUE_FINDING_NODE_TYPE],
     onSelect: (node, context) => openFinding(node, context, true),

@@ -1,6 +1,5 @@
-import { Chip, Hero, HeroHeader, Text, Thumbnail } from '@filigran/design-system';
+import { Chip, Hero, HeroHeader, Icon, Text, Thumbnail } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import { Building2 } from 'lucide-react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useId } from 'react';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
@@ -21,7 +20,7 @@ export const PrimaryAssetHero: FunctionComponent<PrimaryAssetHeroProps> = ({ nam
       <HeroHeader
         icon={(
           <Thumbnail elevation={2}>
-            <Building2 size={24} aria-hidden />
+            <Icon name="building-2" size={24} />
           </Thumbnail>
         )}
         action={actions}
