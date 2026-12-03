@@ -2,7 +2,6 @@ import type { PrimaryToPrimaryLinkStrength, SecurityNeedLevel } from '@app/modul
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from './primary-asset-graph-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 import { resilienceSummary } from './resilience-summary-utils';
 
 const asset = (id: string, availability: SecurityNeedLevel): PrimaryGraphAsset => ({
@@ -38,7 +37,7 @@ const requirements = [requirement('sla', 'onboarding'), requirement('reports', '
 const model = buildPrimaryAssetGraph(
   assets,
   links,
-  { keptIds: new Set(assets.map((candidate) => candidate.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
+  { keptIds: new Set(assets.map((candidate) => candidate.id)), hiddenStrengths: new Set(), hiddenResourceTypes: [] },
   { requirements, brokenIds: new Set(['sla']), hiddenCriteria: new Set() },
 );
 const supports = [
@@ -94,7 +93,7 @@ describe('resilienceSummary', () => {
 
   it('finds nothing in a scope without links', () => {
     const empty = resilienceSummary(assets, [], [], buildPrimaryAssetGraph(assets, [], {
-      keptIds: new Set(), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE,
+      keptIds: new Set(), hiddenStrengths: new Set(), hiddenResourceTypes: [],
     }), new Set(), (id) => id);
 
     expect(empty.primaryPoints).toEqual([]);

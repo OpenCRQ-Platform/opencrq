@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink } from '../asset-dependencies/primary-asset-graph-utils';
 import { buildPrimaryAssetGraph } from '../asset-dependencies/primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE } from '../asset-dependencies/primary-to-primary-links-utils';
 import { assetsPuttingAtStake, requirementTargets, upstreamWithin } from './requirement-reach-utils';
 
 const asset = (id: string, resourceIds: Array<string> = []): PrimaryGraphAsset => ({
@@ -37,7 +36,7 @@ const CHAIN = [link('support', 'saas', 'critical'), link('saas', 'hosting', 'min
 const modelOf = (links: Array<PrimaryGraphLink>, target: GraphRequirement) => buildPrimaryAssetGraph(
   ASSETS,
   links,
-  { keptIds: new Set(ASSETS.map((candidate) => candidate.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
+  { keptIds: new Set(ASSETS.map((candidate) => candidate.id)), hiddenStrengths: new Set(), hiddenResourceTypes: [] },
   { requirements: [target], brokenIds: new Set(), hiddenCriteria: new Set() },
 );
 

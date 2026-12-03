@@ -9,7 +9,7 @@ import { overallSecurityNeed } from '../primary-assets/primary-asset-fields-util
 import { protectedCriteria } from '../requirements/requirements-utils';
 import { scenarioBreakLinkId, scenarioHitLinkId, scenariosToDraw } from '../risk-scenarios/graph/scenario-graph-utils';
 import { layoutColumns } from './dependency-graph-utils';
-import { filterLinksByResourceType } from './primary-to-primary-links-utils';
+import { dropHiddenResourceTypes } from './primary-to-primary-links-utils';
 
 export interface GraphBusinessResource {
   id: string,
@@ -131,7 +131,7 @@ export interface PrimaryGraphFilters {
   /** The assets the list's own filters keep. */
   keptIds: ReadonlySet<string>,
   hiddenStrengths: ReadonlySet<PrimaryToPrimaryLinkStrength>,
-  resourceType: string,
+  hiddenResourceTypes: ReadonlyArray<string>,
   /** Draws exactly the links it accepts, in place of every link touching a kept asset. */
   keepsLink?: (link: PrimaryGraphLink) => boolean,
 }
@@ -262,7 +262,7 @@ export const buildPrimaryAssetGraph = (
   const linkedIds = new Set(links.flatMap((link) => [link.dependentAssetId, link.providerAssetId]));
 
   // The two lists come from two queries, which a refresh can briefly leave out of step.
-  const drawn = filterLinksByResourceType(linksOfKeptAssets(links, filters.keptIds, filters.keepsLink), filters.resourceType)
+  const drawn = dropHiddenResourceTypes(linksOfKeptAssets(links, filters.keptIds, filters.keepsLink), filters.hiddenResourceTypes)
     .filter((link) => !filters.hiddenStrengths.has(link.strength)
       && assetIds.has(link.dependentAssetId) && assetIds.has(link.providerAssetId));
   const dependencyDrawnIds = new Set(drawn.flatMap((link) => [link.dependentAssetId, link.providerAssetId]));

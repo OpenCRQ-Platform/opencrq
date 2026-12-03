@@ -1090,6 +1090,9 @@ msgstr "{holder}, mène à {other} sur un chemin d'attaque, qui lui donne {band}
 msgid "{holder}, leads to {other} on an attack path."
 msgstr "{holder}, mène à {other} sur un chemin d'attaque."
 
+msgid "{hopsTitle}: {hopsCurrentLabel}"
+msgstr "{hopsTitle} : {hopsCurrentLabel}"
+
 msgid "{hours}h {remainingMinutes}m"
 msgstr "{hours}h {remainingMinutes}m"
 
@@ -3953,12 +3956,6 @@ msgstr "Relie des équipements IoT ou OT à un réseau"
 msgid "bring back {rowLabel}"
 msgstr "réafficher {rowLabel}"
 
-msgid "Bring the selection to the centre"
-msgstr "Mettre la sélection au centre"
-
-msgid "Bring the selection to the centre, or leave the centred view"
-msgstr "Mettre la sélection au centre, ou quitter la vue centrée"
-
 msgid "Bring to the centre"
 msgstr "Mettre au centre"
 
@@ -4236,9 +4233,6 @@ msgstr "Centrer sur cette menace"
 
 msgid "Centre on what this page is about"
 msgstr "Centrer sur ce dont parle cette page"
-
-msgid "Centred on {centreText}"
-msgstr "Centré sur {centreText}"
 
 msgid "certificate services"
 msgstr "services de certificats"
@@ -7056,6 +7050,9 @@ msgstr "Parc : bloqué {held}/{total}"
 
 msgid "Focus on the selection"
 msgstr "Centrer sur la sélection"
+
+msgid "Focus on the selection, or leave the centred view"
+msgstr "Centrer sur la sélection, ou quitter la vue centrée"
 
 msgid "fold every group again"
 msgstr "replier tous les groupes"
@@ -12428,6 +12425,9 @@ msgstr "Type de ressource supprimé avec succès."
 msgid "Resource type renamed successfully."
 msgstr "Type de ressource renommé avec succès."
 
+msgid "Resource types hidden: {resourceTypes}"
+msgstr "Types de ressource masqués : {resourceTypes}"
+
 msgid "Resources limited to the average individual; the threat acts independently."
 msgstr "Ressources limitées à celles d'un individu moyen ; la menace agit de manière indépendante."
 
@@ -12797,9 +12797,6 @@ msgstr "Exécutions"
 
 msgid "Runs through"
 msgstr "Passe par"
-
-msgid "Runs through {resourceTypeName}"
-msgstr "Passe par {resourceTypeName}"
 
 msgid "SaaS application"
 msgstr "Application SaaS"
@@ -13645,6 +13642,12 @@ msgstr "Définir le seuil du périmètre"
 
 msgid "Settings"
 msgstr "Paramètres"
+
+msgid "Several business functions"
+msgstr "Plusieurs fonctions métier"
+
+msgid "Several levels"
+msgstr "Plusieurs niveaux"
 
 msgid "Several, a common point of failure"
 msgstr "Plusieurs, un point de défaillance commun"

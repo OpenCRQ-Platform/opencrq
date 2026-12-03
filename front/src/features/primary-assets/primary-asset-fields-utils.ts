@@ -53,17 +53,17 @@ export const businessFunctionSuggestions = (rows: ReadonlyArray<{ businessFuncti
   return [...byFolded.values()].sort(compareText);
 };
 
-/**
- * The suggestion a filter value names, compared as the suggestions are grouped: the value kept while
- * the options load, `''` once no function of that spelling family remains.
- */
-export const resolveBusinessFunctionFilter = (value: string, options: ReadonlyArray<string> | undefined): string => {
-  if (value === '' || options === undefined) {
-    return value;
-  }
-  const folded = foldText(value.trim());
-  return options.find((option) => foldText(option) === folded) ?? '';
-};
+/** The option standing for the assets with no business function, a value no function takes. */
+export const NO_BUSINESS_FUNCTION = '__no_business_function__';
+
+/** What a filter compares a business function by: case, accents and spaces ignored. */
+export const businessFunctionKey = (value: string): string => (value === NO_BUSINESS_FUNCTION ? value : foldText(value.trim()));
+
+/** The suggestions, then the option for the assets with none when one has none. */
+export const businessFunctionOptions = (rows: ReadonlyArray<{ businessFunction: string | null }>): Array<string> => [
+  ...businessFunctionSuggestions(rows),
+  ...(rows.some((row) => !row.businessFunction?.trim()) ? [NO_BUSINESS_FUNCTION] : []),
+];
 
 /** Compared as the server stores it: trimmed, case kept. */
 export const isReferenceTaken = (
@@ -75,19 +75,35 @@ export const isReferenceTaken = (
   return !!trimmed && rows.some((row) => row.id !== ownId && row.reference === trimmed);
 };
 
-export type OverallLevelFilter = 'all' | 'not_set' | SecurityNeedLevel;
+export type OverallLevelId = 'not_set' | SecurityNeedLevel;
 
-/** `''` is every business function, compared like the suggestions are: case and accents ignored. */
-export const filterByNativeFields = <T extends Record<SecurityNeedCriterion, SecurityNeedLevel | null> & { businessFunction: string | null }>(
+/** From the highest level, the unset ones last. */
+export const OVERALL_LEVEL_IDS: ReadonlyArray<OverallLevelId> = [...[...SECURITY_NEED_LEVELS].reverse(), 'not_set'];
+
+type NativeFieldsRow = Record<SecurityNeedCriterion, SecurityNeedLevel | null> & { businessFunction: string | null };
+
+const businessFunctionKeyOf = (row: NativeFieldsRow): string => businessFunctionKey(row.businessFunction?.trim() || NO_BUSINESS_FUNCTION);
+
+const levelIdOf = (row: NativeFieldsRow): OverallLevelId => overallSecurityNeed(row) ?? 'not_set';
+
+/** Drops the rows whose business function or overall level is hidden. */
+export const filterByNativeFields = <T extends NativeFieldsRow>(
   rows: ReadonlyArray<T>,
-  { businessFunction, level }: { businessFunction: string, level: OverallLevelFilter },
-): Array<T> => rows.filter((row) => {
-  if (businessFunction !== '' && foldText(row.businessFunction?.trim() ?? '') !== foldText(businessFunction.trim())) {
-    return false;
+  { hiddenFunctions, hiddenLevels }: { hiddenFunctions: ReadonlyArray<string>, hiddenLevels: ReadonlyArray<OverallLevelId> },
+): Array<T> => {
+  const hiddenKeys = new Set(hiddenFunctions.map(businessFunctionKey));
+  return rows.filter((row) => !hiddenKeys.has(businessFunctionKeyOf(row)) && !hiddenLevels.includes(levelIdOf(row)));
+};
+
+/** How many rows each business function (by `businessFunctionKey`) and each overall level holds. */
+export const nativeFieldCounts = (rows: ReadonlyArray<NativeFieldsRow>): { functions: Map<string, number>, levels: Map<OverallLevelId, number> } => {
+  const functions = new Map<string, number>();
+  const levels = new Map<OverallLevelId, number>();
+  for (const row of rows) {
+    const functionKey = businessFunctionKeyOf(row);
+    const level = levelIdOf(row);
+    functions.set(functionKey, (functions.get(functionKey) ?? 0) + 1);
+    levels.set(level, (levels.get(level) ?? 0) + 1);
   }
-  if (level === 'all') {
-    return true;
-  }
-  const overall = overallSecurityNeed(row);
-  return level === 'not_set' ? overall === null : overall === level;
-});
+  return { functions, levels };
+};

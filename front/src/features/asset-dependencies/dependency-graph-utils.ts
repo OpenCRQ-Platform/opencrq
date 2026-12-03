@@ -617,9 +617,11 @@ const keepLinks = (model: DependencyGraphModel, anchorId: string, keeps: (link: 
   };
 };
 
-/** The anchor's own links to its supporting assets narrowed to those carrying `role`, and what the dropped ones alone held on the canvas. */
-export const keepRole = (model: DependencyGraphModel, anchorId: string, role: SupportToPrimaryLinkRole): DependencyGraphModel =>
-  keepLinks(model, anchorId, (link) => link.source !== anchorId || link.roles === null || link.roles.includes(role));
+/** The anchor's own links to its supporting assets, less those whose every role is hidden, and what the dropped ones alone held on the canvas. */
+export const keepRoles = (model: DependencyGraphModel, anchorId: string, hidden: ReadonlySet<SupportToPrimaryLinkRole>): DependencyGraphModel =>
+  (hidden.size === 0
+    ? model
+    : keepLinks(model, anchorId, (link) => link.source !== anchorId || link.roles === null || link.roles.some((role) => !hidden.has(role))));
 
 /** The links between primary assets narrowed to the strengths shown, and what the dropped ones alone held on the canvas. */
 export const keepStrengths = (model: DependencyGraphModel, anchorId: string, hidden: ReadonlySet<PrimaryToPrimaryLinkStrength>): DependencyGraphModel =>

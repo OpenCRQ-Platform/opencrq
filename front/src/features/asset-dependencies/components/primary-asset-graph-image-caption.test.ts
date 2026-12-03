@@ -10,19 +10,19 @@ beforeAll(() => {
 });
 
 const empty: PrimaryGraphModel = { nodes: [], edges: [], requirements: [], requirementLinks: [], scenarios: [], scenarioLinks: [], unlinkedCount: 0 };
-const unfiltered = { hiddenStrengths: [], resourceTypeName: null, hiddenCriteria: [] };
+const unfiltered = { hiddenStrengths: [], hiddenResourceTypeNames: [], hiddenCriteria: [] };
 
 describe('primaryAssetGraphFilterLines', () => {
   it('should say nothing of a graph nothing narrows', () => {
     expect(primaryAssetGraphFilterLines(unfiltered)).toEqual([]);
   });
 
-  it('should say the strengths hidden, the resource type and the criteria left', () => {
-    const lines = primaryAssetGraphFilterLines({ hiddenStrengths: ['unknown'], resourceTypeName: 'Personal data', hiddenCriteria: ['availability'] });
+  it('should say the strengths and resource types hidden and the criteria left', () => {
+    const lines = primaryAssetGraphFilterLines({ hiddenStrengths: ['unknown'], hiddenResourceTypeNames: ['Personal data', 'No type'], hiddenCriteria: ['availability'] });
 
     expect(lines).toEqual([
       expect.stringMatching(/^Strengths faded: .+/),
-      'Runs through Personal data',
+      'Resource types hidden: Personal data, No type',
       'Requirements protecting: Confidentiality, Integrity',
     ]);
   });

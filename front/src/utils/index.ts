@@ -24,6 +24,7 @@ export * from './format-currency';
 export * from './format-list';
 export * from './format-number';
 export * from './format-revenue-band';
+export * from './hidden-options-utils';
 export * from './is-current-entry';
 export * from './option-filter-utils';
 export * from './pert';

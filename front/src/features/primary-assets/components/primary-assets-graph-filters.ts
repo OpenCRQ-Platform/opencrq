@@ -1,41 +1,47 @@
-import { SECURITY_NEED_LEVELS } from '@app/module/client';
 import { t } from '@lingui/core/macro';
-import type { ColumnGraphSingleFilter } from '../../../components/shared/column-graph-filters-utils';
-import type { OverallLevelFilter } from '../primary-asset-fields-utils';
+import type { ColumnGraphMultiFilter } from '../../../components/shared/column-graph-filters-utils';
+import type { OverallLevelId } from '../primary-asset-fields-utils';
 import { securityNeedLabel } from '../primary-asset-fields-labels';
+import { businessFunctionKey, NO_BUSINESS_FUNCTION, OVERALL_LEVEL_IDS } from '../primary-asset-fields-utils';
 
-/** A business function is free text, so the "every function" option needs a value no function takes. */
+/** A business function is free text, so the list's "every function" item needs a value no function takes. */
 export const ALL_BUSINESS_FUNCTIONS = '__all_business_functions__';
 
-export const OVERALL_LEVEL_FILTERS: ReadonlyArray<OverallLevelFilter> = ['all', 'not_set', ...SECURITY_NEED_LEVELS];
+/** The list's item standing for a set that is neither everything nor one option. */
+export const SEVERAL_VALUE = '__several__';
+
+export const businessFunctionLabel = (option: string): string => (option === NO_BUSINESS_FUNCTION ? t`No business function` : option);
 
 export const businessFunctionFilter = (
   options: ReadonlyArray<string>,
-  value: string,
-  onChange: (businessFunction: string) => void,
-): ColumnGraphSingleFilter => ({
-  kind: 'single',
+  hidden: ReadonlyArray<string>,
+  counts: ReadonlyMap<string, number>,
+  onToggle: (businessFunction: string) => void,
+): ColumnGraphMultiFilter => ({
+  kind: 'multi',
   id: 'business-function',
   title: t`Business function`,
-  options: [{ id: ALL_BUSINESS_FUNCTIONS, label: t`All business functions` }, ...options.map((option) => ({ id: option, label: option }))],
-  value: value === '' ? ALL_BUSINESS_FUNCTIONS : value,
-  neutral: ALL_BUSINESS_FUNCTIONS,
-  onChange: (optionId) => onChange(optionId === ALL_BUSINESS_FUNCTIONS ? '' : optionId),
+  options: options.map((option) => ({ id: option, label: businessFunctionLabel(option), count: counts.get(businessFunctionKey(option)) ?? 0 })),
+  checked: options.filter((option) => !hidden.includes(option)),
+  onToggle,
 });
 
+export const overallLevelLabel = (level: OverallLevelId): string => (level === 'not_set' ? t`Not set` : securityNeedLabel(level));
+
 export const overallLevelFilter = (
-  value: OverallLevelFilter,
-  onChange: (level: OverallLevelFilter) => void,
-): ColumnGraphSingleFilter => ({
-  kind: 'single',
+  hidden: ReadonlyArray<OverallLevelId>,
+  counts: ReadonlyMap<OverallLevelId, number>,
+  onToggle: (level: OverallLevelId) => void,
+): ColumnGraphMultiFilter => ({
+  kind: 'multi',
   id: 'overall-level',
   title: t`Overall level`,
-  options: [
-    { id: 'all', label: t`All levels` },
-    ...[...SECURITY_NEED_LEVELS].reverse().map((level) => ({ id: level, label: securityNeedLabel(level) })),
-    { id: 'not_set', label: t`Not set` },
-  ],
-  value,
-  neutral: 'all',
-  onChange: (optionId) => onChange(OVERALL_LEVEL_FILTERS.find((level) => level === optionId) ?? 'all'),
+  options: OVERALL_LEVEL_IDS.map((level) => ({ id: level, label: overallLevelLabel(level), count: counts.get(level) ?? 0 })),
+  checked: OVERALL_LEVEL_IDS.filter((level) => !hidden.includes(level)),
+  onToggle: (optionId) => {
+    const level = OVERALL_LEVEL_IDS.find((candidate) => candidate === optionId);
+    if (level !== undefined) {
+      onToggle(level);
+    }
+  },
 });

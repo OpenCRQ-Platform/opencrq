@@ -21,7 +21,6 @@ import { useTRPC } from '../../../lib';
 import { useTenant } from '../../../providers/tenant-provider';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { criteriaText } from '../../asset-dependencies/requirement-layer-labels';
-import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { interestedPartiesText } from '../../interested-parties/interested-parties-utils';
 import { securityCriterionLabel } from '../primary-asset-fields-labels';
 import { alongRequirementPaths, directRequirementIds, reachedAssetIds } from '../primary-asset-page-utils';
@@ -70,7 +69,7 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
   const [linkOpen, setLinkOpen] = useState(false);
   const [hiddenStrengths, setHiddenStrengths] = useState<Array<PrimaryToPrimaryLinkStrength>>([]);
   const [hiddenCriteria, setHiddenCriteria] = useState<Array<RequirementCriterion>>([]);
-  const [resourceType, setResourceType] = useState(ANY_RESOURCE_TYPE);
+  const [hiddenResourceTypes, setHiddenResourceTypes] = useState<Array<string>>([]);
   const [hops, setHops] = useState<FocusHops>('all');
   const unlink = useMutation(trpc.requirements.unlinkPrimaryAsset.mutationOptions({
     meta: { successMessage: msg`Requirement unlinked successfully.` },
@@ -221,8 +220,8 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
               keepsViewInAddress={false}
               hiddenStrengths={hiddenStrengths}
               onHiddenStrengthsChange={setHiddenStrengths}
-              resourceType={resourceType}
-              onResourceTypeChange={setResourceType}
+              hiddenResourceTypes={hiddenResourceTypes}
+              onHiddenResourceTypesChange={setHiddenResourceTypes}
               requirementsLayer
               onRequirementsLayerChange={() => undefined}
               hiddenCriteria={hiddenCriteria}
@@ -234,7 +233,7 @@ export const PrimaryAssetRequirementsSection: FunctionComponent<PrimaryAssetRequ
               onClearFilters={() => {
                 setHiddenStrengths([]);
                 setHiddenCriteria([]);
-                setResourceType(ANY_RESOURCE_TYPE);
+                setHiddenResourceTypes([]);
                 setHops('all');
               }}
             />

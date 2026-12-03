@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphFilters, PrimaryGraphLink, RequirementLayer } from './primary-asset-graph-utils';
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import { buildPrimaryAssetGraph, captionRank, categoryCounts, categoryFadedIds, categoryHiddenIds, concentrationStep, coveringRequirements, criterionCounts, edgeStrength, fadedIdsOfPrimary, isPinnedCaption, levelCategory, linkKindFadedIds, linksOfKeptAssets, packColumns, primaryLinkKindCounts, requirementsAtStake, strengthCounts, withoutFaded } from './primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE, NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
+import { NO_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const asset = (
   id: string,
@@ -51,7 +51,7 @@ const links = [
 const everything = (overrides: Partial<PrimaryGraphFilters> = {}): PrimaryGraphFilters => ({
   keptIds: new Set(assets.map((candidate) => candidate.id)),
   hiddenStrengths: new Set(),
-  resourceType: ANY_RESOURCE_TYPE,
+  hiddenResourceTypes: [],
   ...overrides,
 });
 
@@ -96,8 +96,8 @@ describe('buildPrimaryAssetGraph', () => {
   });
 
   it('should keep only the links of the picked resource type, or those without one', () => {
-    expect(buildPrimaryAssetGraph(assets, links, everything({ resourceType: 'people' })).edges.map((edge) => edge.id)).toEqual(['l1', 'l3']);
-    expect(buildPrimaryAssetGraph(assets, links, everything({ resourceType: NO_RESOURCE_TYPE })).edges.map((edge) => edge.id)).toEqual(['l2', 'l4']);
+    expect(buildPrimaryAssetGraph(assets, links, everything({ hiddenResourceTypes: [NO_RESOURCE_TYPE] })).edges.map((edge) => edge.id)).toEqual(['l1', 'l3']);
+    expect(buildPrimaryAssetGraph(assets, links, everything({ hiddenResourceTypes: ['people'] })).edges.map((edge) => edge.id)).toEqual(['l2', 'l4']);
   });
 
   it('should count among the kept assets only those without any link', () => {
@@ -365,7 +365,7 @@ describe('packColumns', () => {
   const ROW_GAP = 130;
   const COLUMN_WIDTH = 260;
   const graphOf = (graphAssets: Array<PrimaryGraphAsset>, graphLinks: Array<PrimaryGraphLink>) => packColumns(
-    buildPrimaryAssetGraph(graphAssets, graphLinks, { keptIds: new Set(graphAssets.map((candidate) => candidate.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE }),
+    buildPrimaryAssetGraph(graphAssets, graphLinks, { keptIds: new Set(graphAssets.map((candidate) => candidate.id)), hiddenStrengths: new Set(), hiddenResourceTypes: [] }),
     ROW_GAP,
     COLUMN_WIDTH,
     2,

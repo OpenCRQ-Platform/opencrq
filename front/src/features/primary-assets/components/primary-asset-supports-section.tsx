@@ -1,4 +1,4 @@
-import { DEPENDENCY_GRAPH_MAX_DEPTH } from '@app/module/client';
+import { DEPENDENCY_GRAPH_MAX_DEPTH, SUPPORT_TO_PRIMARY_LINK_ROLES } from '@app/module/client';
 import { Button } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -10,11 +10,11 @@ import type { SectionView } from '../primary-asset-page-list-search';
 import { hopsFromDepth } from '../../../components/shared/column-graph-focus-hops-utils';
 import { useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { resolveOptionFilter } from '../../../utils';
+import { resolveHidden, toggleHidden } from '../../../utils';
 import { DependencyGraphCard } from '../../asset-dependencies/components/dependency-graph-card';
 import { roleFilter } from '../../asset-dependencies/components/graph-filter-sections';
 import { SupportToPrimaryLinksCard } from '../../asset-dependencies/components/support-to-primary-links-card';
-import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepRole } from '../../asset-dependencies/dependency-graph-utils';
+import { anchorColumns, anchorLinkRoles, buildDependencyGraph, keepRoles } from '../../asset-dependencies/dependency-graph-utils';
 import { ANY_LINK_ROLE, linkRolesPresent } from '../../asset-dependencies/link-roles-utils';
 import { useGraphArrangement } from '../../asset-dependencies/use-graph-arrangement';
 import { PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS, primaryAssetPageListSearchSchema } from '../primary-asset-page-list-search';
@@ -61,12 +61,17 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
     [data, primaryAssetId, primaryAssetName, unnamedAsset, internet, levels],
   );
   const roleOptions = built === null ? undefined : linkRolesPresent(anchorLinkRoles(built, primaryAssetId));
-  const role = resolveOptionFilter(filters.role, roleOptions, ANY_LINK_ROLE);
-  const roleSections = (roleOptions?.length ?? 0) > 0 ? [roleFilter(roleOptions ?? [], role, (next) => setFilters({ role: next }))] : [];
+  const hiddenRoles = resolveHidden(filters.hiddenRoles, filters.role === ANY_LINK_ROLE ? undefined : filters.role, roleOptions);
+  const hiddenRolesKey = hiddenRoles.join(',');
+  const roleSections = (roleOptions?.length ?? 0) > 0
+    ? [roleFilter(roleOptions ?? [], hiddenRoles, (next) => setFilters({ hiddenRoles: toggleHidden(hiddenRoles, roleOptions ?? [], next), role: ANY_LINK_ROLE }))]
+    : [];
   // eslint-disable-next-line no-restricted-syntax -- the graph card needs the model's identity kept across renders.
   const model = useMemo(
-    () => (built === null ? null : anchorColumns(role === ANY_LINK_ROLE ? built : keepRole(built, primaryAssetId, role), primaryAssetId, 'both')),
-    [built, primaryAssetId, role],
+    () => (built === null
+      ? null
+      : anchorColumns(keepRoles(built, primaryAssetId, new Set(SUPPORT_TO_PRIMARY_LINK_ROLES.filter((role) => hiddenRolesKey.split(',').includes(role)))), primaryAssetId, 'both')),
+    [built, primaryAssetId, hiddenRolesKey],
   );
 
   return (
@@ -106,7 +111,7 @@ export const PrimaryAssetSupportsSection: FunctionComponent<PrimaryAssetSupports
               keepsStateAs={`supports:${primaryAssetId}`}
               filters={{
                 sections: roleSections,
-                onClear: () => setFilters({ hops: PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE }),
+                onClear: () => setFilters({ hops: PRIMARY_ASSET_PAGE_LIST_SEARCH_DEFAULTS.hops, role: ANY_LINK_ROLE, hiddenRoles: [] }),
               }}
               emptyState={(
                 <>

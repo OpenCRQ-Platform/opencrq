@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { GraphRequirement, PrimaryGraphAsset, PrimaryGraphLink, RequirementAtStake } from './primary-asset-graph-utils';
 import { chainRequirements, chainStrength, closingLinks, compareHits, downstreamImpact, flagLoops, leadingClosingLinks, outageReachCounts, pathLabel, requirementsAtStakeThrough } from './downstream-impact-utils';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 const link = (id: string, dependentAssetId: string, providerAssetId: string, strength: PrimaryGraphLink['strength']): PrimaryGraphLink => ({
   id, dependentAssetId, providerAssetId, strength, dependencyResourceTypeId: null, dependencyResourceTypeName: null,
@@ -174,7 +173,7 @@ describe('requirementsAtStakeThrough', () => {
     const model = buildPrimaryAssetGraph(
       assets,
       [link('l1', 'billing', 'hosting', 'critical'), link('l2', 'hosting', 'billing', 'minor')],
-      { keptIds: new Set(['hosting', 'billing']), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
+      { keptIds: new Set(['hosting', 'billing']), hiddenStrengths: new Set(), hiddenResourceTypes: [] },
       { requirements: [requirementOn('invoicing', 'billing')], brokenIds: new Set(), hiddenCriteria: new Set() },
     );
 

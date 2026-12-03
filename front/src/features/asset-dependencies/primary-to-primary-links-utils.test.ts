@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ANY_RESOURCE_TYPE,
+  dropHiddenResourceTypes,
   filterLinksByResourceType,
   isResourceTypeNameTaken,
   NO_RESOURCE_TYPE,
@@ -41,6 +42,20 @@ describe('filterLinksByResourceType', () => {
 
   it('should keep only the links without a type', () => {
     expect(filterLinksByResourceType(links, NO_RESOURCE_TYPE).map((row) => row.id)).toEqual(['d']);
+  });
+});
+
+describe('dropHiddenResourceTypes', () => {
+  it('should keep every link while no type is hidden', () => {
+    expect(dropHiddenResourceTypes(links, []).map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('should drop the links of a hidden type', () => {
+    expect(dropHiddenResourceTypes(links, ['type-supplier']).map((row) => row.id)).toEqual(['b', 'd']);
+  });
+
+  it('should drop the links without a type when their option is hidden', () => {
+    expect(dropHiddenResourceTypes(links, [NO_RESOURCE_TYPE, 'type-it']).map((row) => row.id)).toEqual(['a', 'c']);
   });
 });
 

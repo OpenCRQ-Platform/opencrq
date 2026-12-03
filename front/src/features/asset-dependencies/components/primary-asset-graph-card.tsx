@@ -25,7 +25,7 @@ import { GraphHistoryContext } from '../../../components/shared/graph-history';
 import { usePersistedView } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { useTheme } from '../../../providers/theme-provider';
-import { cn, resolveOptionFilter } from '../../../utils';
+import { cn, resolveHidden, toggleHidden } from '../../../utils';
 import { overallSecurityNeed } from '../../primary-assets/primary-asset-fields-utils';
 import { RequirementPanel } from '../../requirements/components/requirement-panel';
 import { scenariosLayerFilter } from '../../risk-scenarios/graph/scenario-layer-filter';
@@ -45,7 +45,7 @@ import { useScopeScenarios } from '../../risk-scenarios/graph/use-scope-scenario
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
 import { buildPrimaryAssetGraph, categoryCounts, categoryFadedIds, categoryHiddenIds, criterionCounts, fadedIdsOfPrimary, levelCategory, linkKindFadedIds, linksOfKeptAssets, primaryLinkKindCounts, requirementsAtStake, strengthCounts } from '../primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
+import { ANY_RESOURCE_TYPE, dropHiddenResourceTypes, filterLinksByResourceType, resourceTypeOptions } from '../primary-to-primary-links-utils';
 import { useBlastThreshold } from '../blast-radius-threshold';
 import { failSelectionBlock, fallingCounts, pickedPrimaryAssets } from '../blast-radius-utils';
 import { useAssetPages } from '../hooks/use-asset-pages';
@@ -77,8 +77,10 @@ interface PrimaryAssetGraphCardProps {
   keepsLink?: (link: PrimaryGraphLink) => boolean,
   hiddenStrengths: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
   onHiddenStrengthsChange: (hiddenStrengths: Array<PrimaryToPrimaryLinkStrength>) => void,
-  resourceType: string,
-  onResourceTypeChange: (resourceType: string) => void,
+  hiddenResourceTypes: ReadonlyArray<string>,
+  onHiddenResourceTypesChange: (hiddenResourceTypes: Array<string>) => void,
+  /** The one type an older address kept alone, which stands for every other type hidden until `hiddenResourceTypes` is written. */
+  legacyResourceType?: string,
   requirementsLayer: boolean,
   onRequirementsLayerChange: (requirementsLayer: boolean) => void,
   hiddenCriteria: ReadonlyArray<RequirementCriterion>,
@@ -151,8 +153,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   keepsLink,
   hiddenStrengths,
   onHiddenStrengthsChange,
-  resourceType: resourceTypeFilter,
-  onResourceTypeChange,
+  hiddenResourceTypes: givenHiddenResourceTypes,
+  onHiddenResourceTypesChange,
+  legacyResourceType,
   requirementsLayer,
   onRequirementsLayerChange,
   hiddenCriteria,
@@ -284,8 +287,9 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
 
   const keptLinks = linksOfKeptAssets(links ?? [], keptIds, keepsLink);
   const options = links === undefined ? undefined : resourceTypeOptions(keptLinks);
-  const resourceType = resolveOptionFilter(resourceTypeFilter, options?.map((option) => option.value), ANY_RESOURCE_TYPE);
-  const counts = strengthCounts(filterLinksByResourceType(keptLinks, resourceType));
+  const resourceTypeIds = options?.map((option) => option.value);
+  const hiddenResourceTypes = resolveHidden(givenHiddenResourceTypes, legacyResourceType === ANY_RESOURCE_TYPE ? undefined : legacyResourceType, resourceTypeIds);
+  const counts = strengthCounts(dropHiddenResourceTypes(keptLinks, hiddenResourceTypes));
   const hidden = new Set(hiddenStrengths);
   const hiddenCriterionSet = new Set(hiddenCriteria);
   const brokenBy = new Map((broken ?? []).map((row) => [row.requirementId, row.riskScenarios]));
@@ -293,11 +297,11 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
   const scenarioLayer = scenariosShown
     ? { scenarios: scopeScenarios ?? [], onlyBreaking: focusRequirementId === undefined ? undefined : new Set([focusRequirementId]) }
     : undefined;
-  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, keepsLink, hiddenStrengths: hidden, resourceType }, layer, scenarioLayer);
+  const model = buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, keepsLink, hiddenStrengths: hidden, hiddenResourceTypes }, layer, scenarioLayer);
   // Laid out with every strength so that a chip fades its links where they are rather than moving the drawing.
   const drawnModel = hidden.size === 0
     ? model
-    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, keepsLink, hiddenStrengths: new Set(), resourceType }, layer, scenarioLayer);
+    : buildPrimaryAssetGraph(assets ?? [], links ?? [], { keptIds, keepsLink, hiddenStrengths: new Set(), hiddenResourceTypes }, layer, scenarioLayer);
   const strengthFadedIds = hidden.size === 0 ? undefined : fadedIdsOfPrimary(drawnModel, model);
   const centres = new Set(focusScope?.centreIds ?? []);
   const categoryFaded = fadedCategories.size === 0 ? undefined : categoryFadedIds(drawnModel, fadedCategories, centres);
@@ -456,7 +460,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
     : [{ id: 'add-failing', group: 'create', priority: 5, label: t`Add a failing asset`, icon: <Plus className="size-4" aria-hidden />, onSelect: () => setIsPickerOpen(true) }];
 
   const noType = t`No type`;
-  const pickedName = options?.find((option) => option.value === resourceType)?.name ?? null;
+  const hiddenTypeNames = (options ?? []).filter((option) => hiddenResourceTypes.includes(option.value)).map((option) => option.name ?? noType);
   const requirementInk = useEntityTypeInk(REQUIREMENT_TYPE);
   const scenarioInk = useEntityTypeInk(RISK_SCENARIO_TYPE);
   const drawnTypes = [
@@ -487,7 +491,14 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
         shown: PRIMARY_TO_PRIMARY_LINK_STRENGTHS.filter((strength) => !hidden.has(strength)),
         onToggle: toggleStrength,
       }),
-      ...((options ?? []).length === 0 ? [] : [resourceTypeSection(options ?? [], resourceType, onResourceTypeChange)]),
+      ...((options ?? []).length === 0
+        ? []
+        : [resourceTypeSection(
+          options ?? [],
+          hiddenResourceTypes,
+          (value) => filterLinksByResourceType(keptLinks, value).length,
+          (value) => onHiddenResourceTypesChange(toggleHidden(hiddenResourceTypes, resourceTypeIds ?? [], value)),
+        )]),
       ...(focusRequirementId === undefined
         ? [requirementsLayerFilter(requirements?.length ?? 0, requirementsLayer, requirementInk, () => onRequirementsLayerChange(!requirementsLayer))]
         : []),
@@ -638,7 +649,7 @@ export const PrimaryAssetGraphCard: FunctionComponent<PrimaryAssetGraphCardProps
               ...(appliedFilters ?? []),
               ...primaryAssetGraphFilterLines({
                 hiddenStrengths,
-                resourceTypeName: resourceType === ANY_RESOURCE_TYPE ? null : (pickedName ?? noType),
+                hiddenResourceTypeNames: hiddenTypeNames,
                 hiddenCriteria: requirementsLayer && focusRequirementId === undefined ? hiddenCriteria : [],
               }),
             ],

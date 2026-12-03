@@ -9,7 +9,6 @@ import type { PrimaryAssetChain } from '../../asset-dependencies/use-primary-ass
 import type { SectionView } from '../primary-asset-page-list-search';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
 import { PrimaryToPrimaryLinksCard } from '../../asset-dependencies/components/primary-to-primary-links-card';
-import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { chainDistances, stepsAwayFrom } from '../primary-asset-page-utils';
 import { PrimaryAssetSection, SectionGraphGrowth } from './primary-asset-section';
 
@@ -34,7 +33,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
   onShowBlastRadius,
 }) => {
   const [hiddenStrengths, setHiddenStrengths] = useState<Array<PrimaryToPrimaryLinkStrength>>([]);
-  const [resourceType, setResourceType] = useState(ANY_RESOURCE_TYPE);
+  const [hiddenResourceTypes, setHiddenResourceTypes] = useState<Array<string>>([]);
   const [hops, setHops] = useState<FocusHops>(1);
   const distances = chainDistances(chain.links, primaryAssetId);
 
@@ -60,8 +59,8 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
               keepsViewInAddress={false}
               hiddenStrengths={hiddenStrengths}
               onHiddenStrengthsChange={setHiddenStrengths}
-              resourceType={resourceType}
-              onResourceTypeChange={setResourceType}
+              hiddenResourceTypes={hiddenResourceTypes}
+              onHiddenResourceTypesChange={setHiddenResourceTypes}
               requirementsLayer={false}
               onRequirementsLayerChange={() => undefined}
               hiddenCriteria={[]}
@@ -72,7 +71,7 @@ export const PrimaryAssetPrimariesSection: FunctionComponent<PrimaryAssetPrimari
               focusOn={[primaryAssetId]}
               onClearFilters={() => {
                 setHiddenStrengths([]);
-                setResourceType(ANY_RESOURCE_TYPE);
+                setHiddenResourceTypes([]);
                 setHops(1);
               }}
             />

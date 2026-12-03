@@ -1090,6 +1090,9 @@ msgstr "{holder}, leads to {other} on an attack path, which gives it {band}."
 msgid "{holder}, leads to {other} on an attack path."
 msgstr "{holder}, leads to {other} on an attack path."
 
+msgid "{hopsTitle}: {hopsCurrentLabel}"
+msgstr "{hopsTitle}: {hopsCurrentLabel}"
+
 msgid "{hours}h {remainingMinutes}m"
 msgstr "{hours}h {remainingMinutes}m"
 
@@ -3953,12 +3956,6 @@ msgstr "Bridges IoT or OT devices to a network"
 msgid "bring back {rowLabel}"
 msgstr "bring back {rowLabel}"
 
-msgid "Bring the selection to the centre"
-msgstr "Bring the selection to the centre"
-
-msgid "Bring the selection to the centre, or leave the centred view"
-msgstr "Bring the selection to the centre, or leave the centred view"
-
 msgid "Bring to the centre"
 msgstr "Bring to the centre"
 
@@ -4236,9 +4233,6 @@ msgstr "Centre on this threat"
 
 msgid "Centre on what this page is about"
 msgstr "Centre on what this page is about"
-
-msgid "Centred on {centreText}"
-msgstr "Centred on {centreText}"
 
 msgid "certificate services"
 msgstr "certificate services"
@@ -7056,6 +7050,9 @@ msgstr "Fleet: prevented {held}/{total}"
 
 msgid "Focus on the selection"
 msgstr "Focus on the selection"
+
+msgid "Focus on the selection, or leave the centred view"
+msgstr "Focus on the selection, or leave the centred view"
 
 msgid "fold every group again"
 msgstr "fold every group again"
@@ -12428,6 +12425,9 @@ msgstr "Resource type deleted successfully."
 msgid "Resource type renamed successfully."
 msgstr "Resource type renamed successfully."
 
+msgid "Resource types hidden: {resourceTypes}"
+msgstr "Resource types hidden: {resourceTypes}"
+
 msgid "Resources limited to the average individual; the threat acts independently."
 msgstr "Resources limited to the average individual; the threat acts independently."
 
@@ -12797,9 +12797,6 @@ msgstr "Runs"
 
 msgid "Runs through"
 msgstr "Runs through"
-
-msgid "Runs through {resourceTypeName}"
-msgstr "Runs through {resourceTypeName}"
 
 msgid "SaaS application"
 msgstr "SaaS application"
@@ -13645,6 +13642,12 @@ msgstr "Set the risk scope threshold"
 
 msgid "Settings"
 msgstr "Settings"
+
+msgid "Several business functions"
+msgstr "Several business functions"
+
+msgid "Several levels"
+msgstr "Several levels"
 
 msgid "Several, a common point of failure"
 msgstr "Several, a common point of failure"

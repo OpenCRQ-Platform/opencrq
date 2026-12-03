@@ -9,9 +9,7 @@ import { useTheme } from '../../../providers/theme-provider';
 import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 import { REQUIREMENT_CRITERIA } from '../../requirements/requirements-utils';
 import { getLinkRoleLabel } from '../link-role-labels';
-import { ANY_LINK_ROLE } from '../link-roles-utils';
 import { getLinkStrengthLabel } from '../link-strength-labels';
-import { ANY_RESOURCE_TYPE } from '../primary-to-primary-links-utils';
 import { criterionInitial } from '../requirement-layer-labels';
 import { linkStrengthSteps } from '../asset-entity-registrations';
 
@@ -70,16 +68,20 @@ export const strengthTitle = (): string => t`Link strength`;
 
 export const roleFilter = (
   roles: ReadonlyArray<SupportToPrimaryLinkRole>,
-  role: SupportToPrimaryLinkRole | typeof ANY_LINK_ROLE,
-  onChange: (role: SupportToPrimaryLinkRole | typeof ANY_LINK_ROLE) => void,
-): ColumnGraphSingleFilter => ({
-  kind: 'single',
+  hidden: ReadonlyArray<SupportToPrimaryLinkRole>,
+  onToggle: (role: SupportToPrimaryLinkRole) => void,
+): ColumnGraphMultiFilter => ({
+  kind: 'multi',
   id: 'role',
   title: t`Role`,
-  options: [{ id: ANY_LINK_ROLE, label: t`All roles` }, ...roles.map((option) => ({ id: option, label: getLinkRoleLabel(option) }))],
-  value: role,
-  neutral: ANY_LINK_ROLE,
-  onChange: (optionId) => onChange(roles.find((candidate) => candidate === optionId) ?? ANY_LINK_ROLE),
+  options: roles.map((option) => ({ id: option, label: getLinkRoleLabel(option) })),
+  checked: roles.filter((role) => !hidden.includes(role)),
+  onToggle: (optionId) => {
+    const role = roles.find((candidate) => candidate === optionId);
+    if (role !== undefined) {
+      onToggle(role);
+    }
+  },
 });
 
 interface ResourceTypeChoice {
@@ -89,19 +91,16 @@ interface ResourceTypeChoice {
 
 export const resourceTypeFilter = (
   options: ReadonlyArray<ResourceTypeChoice>,
-  value: string,
-  onChange: (resourceType: string) => void,
-): ColumnGraphSingleFilter => ({
-  kind: 'single',
+  hidden: ReadonlyArray<string>,
+  countOf: (resourceType: string) => number,
+  onToggle: (resourceType: string) => void,
+): ColumnGraphMultiFilter => ({
+  kind: 'multi',
   id: 'resource-type',
   title: t`Runs through`,
-  options: [
-    { id: ANY_RESOURCE_TYPE, label: t`All resource types` },
-    ...options.map((option) => ({ id: option.value, label: option.name ?? t`No type` })),
-  ],
-  value,
-  neutral: ANY_RESOURCE_TYPE,
-  onChange,
+  options: options.map((option) => ({ id: option.value, label: option.name ?? t`No type`, count: countOf(option.value) })),
+  checked: options.map((option) => option.value).filter((value) => !hidden.includes(value)),
+  onToggle,
 });
 
 export const depthFilter = (

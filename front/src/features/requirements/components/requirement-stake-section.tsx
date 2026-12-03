@@ -16,7 +16,6 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTenant } from '../../../providers/tenant-provider';
 import { PrimaryAssetGraphCard } from '../../asset-dependencies/components/primary-asset-graph-card';
-import { ANY_RESOURCE_TYPE } from '../../asset-dependencies/primary-to-primary-links-utils';
 import { weakestText } from '../../asset-dependencies/requirement-layer-labels';
 import { weakestLinkSortKey } from '../../asset-dependencies/stake-table-utils';
 import { PrimaryAssetSection, SectionGraphGrowth } from '../../primary-assets/components/primary-asset-section';
@@ -128,7 +127,7 @@ interface RequirementStakeSectionProps {
 /** Every primary asset whose outage puts the requirement at stake: its targets and what they depend on. */
 export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionProps> = ({ requirementId, organizationId, chain, rows, view, onViewChange }) => {
   const [hiddenStrengths, setHiddenStrengths] = useState<Array<PrimaryToPrimaryLinkStrength>>([]);
-  const [resourceType, setResourceType] = useState(ANY_RESOURCE_TYPE);
+  const [hiddenResourceTypes, setHiddenResourceTypes] = useState<Array<string>>([]);
   const [hops, setHops] = useState<FocusHops>('all');
   const names = new Map(chain.assets.map((asset) => [asset.id, asset.name]));
   const nameOf = (assetId: string): string => names.get(assetId) ?? '';
@@ -154,8 +153,8 @@ export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionP
               keptIds={keptIds}
               hiddenStrengths={hiddenStrengths}
               onHiddenStrengthsChange={setHiddenStrengths}
-              resourceType={resourceType}
-              onResourceTypeChange={setResourceType}
+              hiddenResourceTypes={hiddenResourceTypes}
+              onHiddenResourceTypesChange={setHiddenResourceTypes}
               requirementsLayer
               onRequirementsLayerChange={() => undefined}
               hiddenCriteria={[]}
@@ -167,7 +166,7 @@ export const RequirementStakeSection: FunctionComponent<RequirementStakeSectionP
               keepsViewInAddress={false}
               onClearFilters={() => {
                 setHiddenStrengths([]);
-                setResourceType(ANY_RESOURCE_TYPE);
+                setHiddenResourceTypes([]);
                 setHops('all');
               }}
             />

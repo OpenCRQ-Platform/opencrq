@@ -3,7 +3,6 @@ import type { BreakingScenario, GraphRequirement as RequirementRow } from '../re
 import type { PrimaryGraphAsset, PrimaryGraphLink, PrimaryGraphModel } from './primary-asset-graph-utils';
 import { useTRPC } from '../../lib';
 import { buildPrimaryAssetGraph } from './primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE } from './primary-to-primary-links-utils';
 
 export interface PrimaryAssetChain {
   assets: ReadonlyArray<PrimaryGraphAsset>,
@@ -48,7 +47,7 @@ export const usePrimaryAssetChainState = (organizationId: string): PrimaryAssetC
   const model = buildPrimaryAssetGraph(
     assets,
     links,
-    { keptIds: new Set(assets.map((asset) => asset.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
+    { keptIds: new Set(assets.map((asset) => asset.id)), hiddenStrengths: new Set(), hiddenResourceTypes: [] },
     { requirements, brokenIds: new Set(broken.map((row) => row.requirementId)), hiddenCriteria: new Set() },
   );
   return { chain: { assets, links, model, requirements, brokenBy: new Map(broken.map((row) => [row.requirementId, row.riskScenarios])) }, failed: false, retry: () => undefined };

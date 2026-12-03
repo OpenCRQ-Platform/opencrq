@@ -13,18 +13,19 @@ import { overallLevelColorProperty, overallLevelLabel } from './primary-asset-gr
 
 export interface PrimaryAssetGraphFilters {
   hiddenStrengths: ReadonlyArray<PrimaryToPrimaryLinkStrength>,
-  /** Said as the filter pill says it: a type's name, or "No type"; null for every type. */
-  resourceTypeName: string | null,
+  /** Each type's name, or "No type", as the filter says it. */
+  hiddenResourceTypeNames: ReadonlyArray<string>,
   hiddenCriteria: ReadonlyArray<RequirementCriterion>,
 }
 
 /** The filters that narrow the graph, each in words, none for a graph nothing narrows. */
-export const primaryAssetGraphFilterLines = ({ hiddenStrengths, resourceTypeName, hiddenCriteria }: PrimaryAssetGraphFilters): Array<string> => {
+export const primaryAssetGraphFilterLines = ({ hiddenStrengths, hiddenResourceTypeNames, hiddenCriteria }: PrimaryAssetGraphFilters): Array<string> => {
   const strengths = hiddenStrengths.map(getLinkStrengthLabel).join(', ');
+  const resourceTypes = hiddenResourceTypeNames.join(', ');
   const criteria = REQUIREMENT_CRITERIA.filter((criterion) => !hiddenCriteria.includes(criterion)).map(securityCriterionLabel).join(', ');
   return [
     ...(hiddenStrengths.length > 0 ? [t`Strengths faded: ${strengths}`] : []),
-    ...(resourceTypeName === null ? [] : [t`Runs through ${resourceTypeName}`]),
+    ...(hiddenResourceTypeNames.length > 0 ? [t`Resource types hidden: ${resourceTypes}`] : []),
     ...(hiddenCriteria.length > 0 ? [t`Requirements protecting: ${criteria}`] : []),
   ];
 };

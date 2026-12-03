@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  businessFunctionKey,
+  businessFunctionOptions,
   businessFunctionSuggestions,
   durationMinutes,
   filterByNativeFields,
   isReferenceTaken,
   isRtoAboveMtpd,
+  nativeFieldCounts,
+  NO_BUSINESS_FUNCTION,
   overallSecurityNeed,
-  resolveBusinessFunctionFilter,
   securityNeedRank,
   splitDuration,
 } from './primary-asset-fields-utils';
@@ -129,6 +132,13 @@ describe('isReferenceTaken', () => {
   });
 });
 
+describe('businessFunctionOptions', () => {
+  it('should end with the option for the assets with no function when one has none', () => {
+    expect(businessFunctionOptions([{ businessFunction: 'Finance' }, { businessFunction: ' ' }])).toEqual(['Finance', NO_BUSINESS_FUNCTION]);
+    expect(businessFunctionOptions([{ businessFunction: 'Finance' }])).toEqual(['Finance']);
+  });
+});
+
 describe('filterByNativeFields', () => {
   const unset = { availability: null, integrity: null, confidentiality: null, traceability: null };
   const rows = [
@@ -140,46 +150,34 @@ describe('filterByNativeFields', () => {
   ];
   const ids = (filtered: Array<{ id: string }>) => filtered.map((row) => row.id);
 
-  it('should keep every row with no filter', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'all' }))).toEqual(['billing', 'payroll', 'deploy', 'blank', 'pricelist']);
+  it('should keep every row while nothing is hidden', () => {
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: [], hiddenLevels: [] }))).toEqual(['billing', 'payroll', 'deploy', 'blank', 'pricelist']);
   });
 
-  it('should match a business function whatever its case and spaces', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: 'Finance', level: 'all' }))).toEqual(['billing', 'payroll']);
+  it('should drop a business function whatever its case and spaces', () => {
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: ['Finance'], hiddenLevels: [] }))).toEqual(['deploy', 'blank', 'pricelist']);
   });
 
-  it('should match the overall level', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'high' }))).toEqual(['billing']);
+  it('should drop the rows with no business function when their option is hidden', () => {
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: [NO_BUSINESS_FUNCTION], hiddenLevels: [] }))).toEqual(['billing', 'payroll', 'deploy', 'pricelist']);
   });
 
-  it('should keep the rows with no level set for not_set', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'not_set' }))).toEqual(['deploy', 'blank']);
+  it('should drop an overall level, the unset rows apart from the not applicable ones', () => {
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: [], hiddenLevels: ['high'] }))).toEqual(['payroll', 'deploy', 'blank', 'pricelist']);
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: [], hiddenLevels: ['not_set'] }))).toEqual(['billing', 'payroll', 'pricelist']);
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: [], hiddenLevels: ['not_applicable'] }))).toEqual(['billing', 'payroll', 'deploy', 'blank']);
   });
 
-  it('should keep the rows rated not applicable apart from the unset ones', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'not_applicable' }))).toEqual(['pricelist']);
+  it('should combine both hidden sets', () => {
+    expect(ids(filterByNativeFields(rows, { hiddenFunctions: ['finance'], hiddenLevels: ['not_set'] }))).toEqual(['pricelist']);
   });
 
-  it('should combine both filters', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: 'finance', level: 'medium' }))).toEqual(['payroll']);
-  });
-});
+  it('should count the rows of each function and level', () => {
+    const { functions, levels } = nativeFieldCounts(rows);
 
-describe('resolveBusinessFunctionFilter', () => {
-  it('should keep the value while the options load', () => {
-    expect(resolveBusinessFunctionFilter('Finance', undefined)).toBe('Finance');
-  });
-
-  it('should return the surviving spelling of the same function', () => {
-    expect(resolveBusinessFunctionFilter('Finance', ['finance', 'Lending'])).toBe('finance');
-    expect(resolveBusinessFunctionFilter('ingenierie', ['Ingénierie'])).toBe('Ingénierie');
-  });
-
-  it('should drop a function no asset holds any more', () => {
-    expect(resolveBusinessFunctionFilter('Finance', ['Lending'])).toBe('');
-  });
-
-  it('should leave no filter as no filter', () => {
-    expect(resolveBusinessFunctionFilter('', ['Lending'])).toBe('');
+    expect(functions.get(businessFunctionKey('Finance'))).toBe(2);
+    expect(functions.get(NO_BUSINESS_FUNCTION)).toBe(1);
+    expect(levels.get('not_set')).toBe(2);
+    expect(levels.get('high')).toBe(1);
   });
 });

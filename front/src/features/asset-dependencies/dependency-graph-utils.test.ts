@@ -24,7 +24,7 @@ import {
   isSelectableEdge,
   isUnknownStrengthEdge,
   keepDirection,
-  keepRole,
+  keepRoles,
   keepStrengths,
   mostCriticalMembers,
   nodeNeighbours,
@@ -988,10 +988,21 @@ describe('a graph drawn around one primary asset', () => {
       links: [{ id: 'p1', dependentId: 'dependent', providerId: 'primary', strength: 'critical' }],
     }));
 
-    const kept = keepRole(model, 'primary', 'processes');
+    const kept = keepRoles(model, 'primary', new Set(['stores']));
 
     expect(kept.nodes.map((node) => node.id).sort()).toEqual(['app', 'dependent', 'primary']);
     expect(kept.links.map((link) => link.id).sort()).toEqual(['l1', 'p1']);
+  });
+
+  it('keeps a supporting asset while one of its link roles is shown, and every link while no role is hidden', () => {
+    const model = buildDependencyGraph([PRIMARY], payload({
+      assets: [asset('app')],
+      links: [{ id: 'l1', dependentId: 'primary', providerId: 'app', kind: 'depends_on', roles: ['processes', 'stores'] }],
+    }), LABELS, 'dependencies', primaryLinks({ primaryAssets: [], links: [] }));
+
+    expect(keepRoles(model, 'primary', new Set(['stores'])).links.map((link) => link.id)).toEqual(['l1']);
+    expect(keepRoles(model, 'primary', new Set(['stores', 'processes'])).links).toEqual([]);
+    expect(keepRoles(model, 'primary', new Set())).toBe(model);
   });
 
   it('keeps the asset in the first column when nothing depends on it', () => {

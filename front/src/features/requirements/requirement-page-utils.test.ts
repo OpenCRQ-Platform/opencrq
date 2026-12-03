@@ -3,7 +3,6 @@ import type { PrimaryGraphAsset, PrimaryGraphLink } from '../asset-dependencies/
 import type { GraphRiskScenario } from '../risk-scenarios/graph/scenario-graph-utils';
 import type { GraphRequirement, GraphRequirementAsset } from './requirements-graph-utils';
 import { buildPrimaryAssetGraph } from '../asset-dependencies/primary-asset-graph-utils';
-import { ANY_RESOURCE_TYPE } from '../asset-dependencies/primary-to-primary-links-utils';
 import { breakingScenarioRows, buildStakeGraph, stakeRows, withParties } from './requirement-page-utils';
 
 const asset = (id: string): GraphRequirementAsset & PrimaryGraphAsset => ({
@@ -43,7 +42,7 @@ const PRIVACY = requirement('privacy', ['saas']);
 const modelOf = (requirements: Array<GraphRequirement>) => buildPrimaryAssetGraph(
   ASSETS,
   LINKS,
-  { keptIds: new Set(ASSETS.map((candidate) => candidate.id)), hiddenStrengths: new Set(), resourceType: ANY_RESOURCE_TYPE },
+  { keptIds: new Set(ASSETS.map((candidate) => candidate.id)), hiddenStrengths: new Set(), hiddenResourceTypes: [] },
   { requirements, brokenIds: new Set(), hiddenCriteria: new Set() },
 );
 

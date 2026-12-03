@@ -38,6 +38,10 @@ export const filterLinksByResourceType = <Link extends ResourceTypedLink>(links:
   return links.filter((link) => (filter === NO_RESOURCE_TYPE ? link.dependencyResourceTypeId === null : link.dependencyResourceTypeId === filter));
 };
 
+/** The links whose resource type is not hidden: `NO_RESOURCE_TYPE` stands for the links with none. */
+export const dropHiddenResourceTypes = <Link extends ResourceTypedLink>(links: ReadonlyArray<Link>, hidden: ReadonlyArray<string>): Array<Link> =>
+  (hidden.length === 0 ? [...links] : links.filter((link) => !hidden.includes(link.dependencyResourceTypeId ?? NO_RESOURCE_TYPE)));
+
 /** Whether another type already holds the name, compared as the server compares it: case and accents aside. */
 export const isResourceTypeNameTaken = (
   types: ReadonlyArray<{ id: string, name: string }>,

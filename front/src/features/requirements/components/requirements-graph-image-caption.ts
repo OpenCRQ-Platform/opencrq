@@ -33,7 +33,7 @@ export const requirementsGraphImageCaption = (model: RequirementsGraphModel, { h
   const term = search.trim();
   const filters = [
     ...(term === '' ? [] : [t`Search: ${term}`]),
-    ...primaryAssetGraphFilterLines({ hiddenStrengths: [], resourceTypeName: null, hiddenCriteria }),
+    ...primaryAssetGraphFilterLines({ hiddenStrengths: [], hiddenResourceTypeNames: [], hiddenCriteria }),
   ];
 
   const requirementInk = readCanvasColor(REQUIREMENT_INK_PROPERTY, '#6600f5');
