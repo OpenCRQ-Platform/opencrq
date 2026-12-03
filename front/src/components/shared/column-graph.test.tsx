@@ -2113,6 +2113,31 @@ describe('ColumnGraph focus', () => {
     });
   });
 
+  describe('a focus the address holds, whose centre a filter removes and lifts', () => {
+    const FIVE = ['a', 'b', 'c', 'd', 'e'].map((id, level) => ({ id, level }));
+    const CHAIN_FIVE = [['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e']].map(([source, target]) => ({ id: `${source}${target}`, source, target }));
+
+    it('puts the focus back on the addressed centre once the node set returns', async () => {
+      vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0));
+      try {
+        const onFocusChange = vi.fn();
+        const withNodes = (nodes: typeof FIVE, links: typeof CHAIN_FIVE) =>
+          cloneElement(focusGraph(), { nodes, links, signature: `n${nodes.length}`, focusHops: { value: 1, centres: ['a'], onFocusChange } });
+        const { rerender } = render(withNodes(FIVE, CHAIN_FIVE));
+        await waitFor(() => expect(graph.drawn.nodes.map((node) => node.id).sort()).toEqual(['a', 'b']));
+
+        rerender(withNodes(FIVE.filter((node) => node.id !== 'a'), CHAIN_FIVE.filter((link) => link.id !== 'ab')));
+        await waitFor(() => expect(graph.drawn.nodes.map((node) => node.id).sort()).toEqual(['b', 'c', 'd', 'e']));
+
+        rerender(withNodes(FIVE, CHAIN_FIVE));
+        await waitFor(() => expect(graph.drawn.nodes.map((node) => node.id).sort()).toEqual(['a', 'b']));
+        expect(onFocusChange).toHaveBeenLastCalledWith({ centreIds: ['a'], hops: 1 }, expect.anything());
+      } finally {
+        vi.stubGlobal('requestAnimationFrame', () => 0);
+      }
+    });
+  });
+
   describe('context menu sections', () => {
     const openMenuOn = (id: string): void => {
       const canvas = canvasOf().appendChild(document.createElement('canvas'));

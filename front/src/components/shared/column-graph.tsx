@@ -1461,6 +1461,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
   const leftFocusOnRef = useRef<string | null>(null);
   /** The drawing as it was before the focus, which leaving it puts back exactly. */
   const focusMemoryRef = useRef<FocusMemory | null>(null);
+  const followedKeyRef = useRef<string | null>(null);
   const focusMoveRef = useRef<{ frame: number, finish: () => void } | null>(null);
   /** Nodes are dragged in a focus whatever the layout, since the focus pins every one of them. */
   const canDrag = draggable || focused !== null;
@@ -1477,6 +1478,7 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
       return;
     }
     focusMemoryRef.current = null;
+    followedKeyRef.current = null;
     if (focusMoveRef.current !== null) {
       cancelAnimationFrame(focusMoveRef.current.frame);
       focusMoveRef.current = null;
@@ -2302,7 +2304,6 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
     return () => keepGraphState(keepsStateAs, keptNowRef.current);
   }, [keepsStateAs]);
   const addressedKey = addressedCentres?.join('\n') ?? null;
-  const followedKeyRef = useRef<string | null>(null);
   useEffect(() => {
     const followKey = `${addressedKey}|${layout}`;
     if (addressedCentres === undefined || !isRevealed || followedKeyRef.current === followKey) {
