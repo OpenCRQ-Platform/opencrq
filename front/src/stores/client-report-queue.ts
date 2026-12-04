@@ -4,7 +4,6 @@ import { getCommittedTenantId } from '../lib/tenant-accessor';
 import { logClientErrorToConsole } from '../utils';
 import {
   buildReportSignature,
-  isChunkLoadError,
   isReportableError,
   projectNavigationHistory,
   resolveErrorKind,
@@ -22,7 +21,7 @@ const FLUSH_DEBOUNCE_MS = 10_000;
 let reports: Array<ClientErrorReport> = [];
 let isFlushing = false;
 let flushHandle: ReturnType<typeof setTimeout> | null = null;
-let reloadingForMissingChunk = false;
+let unloading = false;
 
 // Callers type the error as `Error`, but React and TanStack Router forward whatever was thrown
 // without validating it — an unguarded property read here would throw inside an error handler.
@@ -151,7 +150,7 @@ const flush = async (options?: { keepalive?: boolean }): Promise<void> => {
  */
 const reportClientError = (error: Error, pathKind: ClientErrorKind, componentStack?: string | null): void => {
   const reportableError = asReportableError(error);
-  if (!reportableError || (reloadingForMissingChunk && isChunkLoadError(reportableError))) {
+  if (!reportableError || unloading) {
     return;
   }
   const logs = navStore.getLogs();
@@ -160,17 +159,17 @@ const reportClientError = (error: Error, pathKind: ClientErrorKind, componentSta
 };
 
 /**
- * The page is reloading onto the new version: a chunk failure reported before it unloads is one the
- * reload recovers from, and the backend logs every chunk report as an error, which would alert on
- * each redeploy once per open tab. A chunk still missing after the reload is reported by that page.
+ * The page is reloading: what fails from now on is the reload's doing, the requests it aborts
+ * (`Failed to fetch`) or a missing chunk it recovers from, and the backend logs those reports as
+ * errors. Reports already queued still leave on `pagehide`.
  */
-const ignoreChunkErrorsUntilReload = (): void => {
-  reloadingForMissingChunk = true;
+const ignoreReportsUntilUnload = (): void => {
+  unloading = true;
 };
 
 const reset = (): void => {
   reports = [];
-  reloadingForMissingChunk = false;
+  unloading = false;
   isFlushing = false;
   if (flushHandle !== null) {
     clearTimeout(flushHandle);
@@ -180,7 +179,7 @@ const reset = (): void => {
 
 export const clientReportQueue = {
   reportClientError,
-  ignoreChunkErrorsUntilReload,
+  ignoreReportsUntilUnload,
   flush,
   reset,
 };
