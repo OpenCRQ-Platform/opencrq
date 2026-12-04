@@ -550,7 +550,7 @@ defineSecurityPolicies(supportingAssetCriticalityLifts, tenantIsolationPolicy);
 
 export const assetEvidence = pgTable('asset_evidence', {
   id: uuid('id').primaryKey(),
-  supportingAssetId: uuid('supporting_asset_id').notNull().references(() => supportingAssets.id, { onDelete: 'cascade' }),
+  supportingAssetId: uuid('supporting_asset_id').notNull(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   // Exactly one of cveId or mitreTechniqueId must be non-null (enforced by check constraint below)
   cveId: uuid('cve_id'),
@@ -620,6 +620,11 @@ export const assetEvidence = pgTable('asset_evidence', {
   index('asset_evidence_technique_changed_idx').on(table.mitreTechniqueId, table.tenantId, table.currentStateChangedAt, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_id_tenant_id_uq').on(table.id, table.tenantId),
+  foreignKey({
+    name: 'asset_evidence_asset_tenant_fk',
+    columns: [table.supportingAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
+  }).onDelete('cascade'),
   foreignKey({
     name: 'asset_evidence_cve_tenant_fk',
     columns: [table.cveId, table.tenantId],
