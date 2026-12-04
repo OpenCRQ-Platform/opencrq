@@ -9,6 +9,7 @@ export * from './score-journal';
 export * from './repository';
 export * from './service';
 export * from './technique-scores';
+export * from './technique-verdict';
 export * from './trend-window';
 export * from './unique-attack';
 export * from './unique-finding-events';

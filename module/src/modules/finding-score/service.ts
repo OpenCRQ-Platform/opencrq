@@ -28,6 +28,7 @@ import type { OpenFindingFigures, TechniqueTestPosture } from './estate-figures'
 import type { CapabilityStateInput, ResistanceEdgeIndex, ScenarioNodeInput, SusceptibilityOptions, TechniqueResistanceTerms } from '../controls/capability/susceptibility-engine';
 import type { CvssTerms } from '../cve/cvss-vector';
 import type { EntryAsset } from '../attack-surfaces/entry-applicability';
+import type { HiddenTechniqueVerdict } from './technique-verdict';
 import type { EntryOpeningKey, EntryOpeningRow, HeldOpening, HeldOpenings, SusceptibilityCell, TechniqueScoreCellKey, TechniqueScoreSource } from './technique-scores';
 import { defineService } from '../../registry';
 import { requireTenantId } from '../../security';
@@ -61,6 +62,7 @@ import { foldUniqueFindingsPanel } from './unique-findings-panel';
 import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHANGE_DAYS } from './estate-figures';
 import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
+import { hiddenTechniqueVerdicts, withCarriedParents } from './technique-verdict';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
 
@@ -289,6 +291,8 @@ export interface AssetTechniqueScore {
 export interface AssetTechniqueScores {
   techniques: Array<AssetTechniqueScore>,
   findings: Array<TechniqueScoreHolder>,
+  /** One per cell whose finding the reader's markings hide, which `techniques` leaves out. */
+  hidden: Array<HiddenTechniqueVerdict>,
 }
 
 export interface FindingsPanelCounts {
@@ -1270,6 +1274,51 @@ const sumTallies = (tallies: Array<TestTally | null>): TestTally | null => {
   };
 };
 
+/** The per-technique tallies the asset's TTP tab reads, summed over each test's platform. */
+const assetTechniqueTestsOf = (
+  rows: Array<{ mitreTechniqueId: string, expectationType: ExpectationType | null, held: number, total: number }>,
+): AssetTechniqueTests => {
+  const tallyOfType = (techniqueRows: typeof rows, expectationType: ExpectationType) => sumTallies(techniqueRows
+    .filter((row) => row.expectationType === expectationType)
+    .map((row) => ({ held: row.held, total: row.total })));
+  const techniqueIds = [...new Set(rows.map((row) => row.mitreTechniqueId))];
+  return {
+    prevention: tallyOfType(rows, 'prevention'),
+    detection: tallyOfType(rows, 'detection'),
+    techniques: techniqueIds.map((mitreTechniqueId) => {
+      const own = rows.filter((row) => row.mitreTechniqueId === mitreTechniqueId);
+      return { mitreTechniqueId, prevention: tallyOfType(own, 'prevention'), detection: tallyOfType(own, 'detection') };
+    }),
+  };
+};
+
+/**
+ * The verdicts of the cells the reader's markings hide, each with the one the reader's row shows in
+ * its place, read from what the reader's TTP tab reads: the category, the open findings' techniques
+ * and the tests. No technique id leaves: which technique a hidden finding opens is the finding's own.
+ */
+const hiddenCellVerdicts = async (
+  { repo, deps }: { repo: Repo, deps: Deps },
+  supportingAssetId: string,
+  categoryId: AssetCategory,
+  hiddenTechniqueIds: Array<string>,
+): Promise<Array<HiddenTechniqueVerdict>> => {
+  const [category, listed, testRows] = await Promise.all([
+    deps.attackSurfaces.getApplicableTechniques(categoryId),
+    repo.findAssetFindingTechniqueIds(supportingAssetId),
+    repo.findAssetTechniqueTestRecords(supportingAssetId),
+  ]);
+  const categoryIds = new Set(category.map(({ id }) => id));
+  const carriedIds = withCarriedParents(categoryIds, await repo.findTechniqueParents([...categoryIds]));
+  const testsById = new Map(assetTechniqueTestsOf(testRows).techniques.map((tests) => [tests.mitreTechniqueId, tests]));
+  return hiddenTechniqueVerdicts(hiddenTechniqueIds, {
+    categoryId,
+    carriedIds,
+    listedIds: new Set(listed.map(({ id }) => id)),
+    testsOf: (id) => testsById.get(id) ?? { prevention: null, detection: null },
+  });
+};
+
 /** What a run said about the techniques in reach, on this asset. Null when none was ever run here. */
 const buildValidation = (records: Array<TechniqueTestRecord>): FindingScoreColumns['validation'] => {
   const tested = records.filter((record) => record.here.lastRunAt !== null);
@@ -2101,20 +2150,25 @@ export const findingScoreService = defineService(
     };
   },
 
-  /** Null when no applicable finding of the asset has been scored: that is no data, never a safe asset. */
-  getAssetPosture: async ({ repo }, supportingAssetId: string): Promise<AssetPosture | null> => {
-    const worst = await repo.findAssetPostureInputs(supportingAssetId);
+  /**
+   * Null when no applicable finding of the asset has been scored: that is no data, never a safe asset.
+   * The figures count the findings the reader's markings hide, and the worst finding is named only
+   * when the reader may see it.
+   */
+  getAssetPosture: async ({ repo, eventOrigin }, supportingAssetId: string): Promise<AssetPosture | null> => {
+    const worst = await repo.findAssetPostureInputs(requireTenantId(eventOrigin), supportingAssetId);
     if (worst === null || worst.exploitability === null || worst.score === null) {
       return null;
     }
+    const name = await repo.findReadableFindingName(worst.evidenceId);
     const countsByBand = { critical: worst.critical, high: worst.high, medium: worst.medium, low: worst.low };
     const exploitability = partFigure(worst.exploitability);
     const { score, composition } = explainAssetPosture(exploitability, countsByBand);
     return {
       score,
       worstFinding: {
-        evidenceId: worst.evidenceId,
-        name: worst.name,
+        evidenceId: name === undefined ? null : worst.evidenceId,
+        name: name ?? null,
         exploitability,
         impact: partFigure(worst.impact ?? 0),
         score: worst.score,
@@ -2160,7 +2214,12 @@ export const findingScoreService = defineService(
     ]);
     const personCell = profile === undefined ? null : susceptibilityCell(profile, settings, new Date());
     const phishing = personCell === null ? undefined : phishingTechnique;
-    const rows = phishing === undefined ? stored : stored.filter((row) => row.mitreTechniqueId !== phishing.id);
+    const cells = phishing === undefined ? stored : stored.filter((row) => row.mitreTechniqueId !== phishing.id);
+    const rows = cells.filter((row) => row.readable);
+    const hiddenTechniqueIds = cells.flatMap((row) => (row.readable ? [] : [row.mitreTechniqueId]));
+    const hidden = profile === undefined || hiddenTechniqueIds.length === 0
+      ? []
+      : await hiddenCellVerdicts({ repo, deps }, supportingAssetId, profile.categoryId, hiddenTechniqueIds);
     const susceptibilityTechnique = personCell === null || phishing === undefined
       ? []
       : [{
@@ -2174,7 +2233,7 @@ export const findingScoreService = defineService(
         susceptibility: { rate: personCell.rate, declared: personCell.declared, expired: personCell.expired, measuredOn: personCell.measuredOn },
       }];
     if (rows.length === 0) {
-      return { techniques: susceptibilityTechnique, findings: [] };
+      return { techniques: susceptibilityTechnique, findings: [], hidden };
     }
     const holderRows = await repo.findTechniqueScoreHolders([...new Set(rows.map((row) => row.evidenceId))]);
     const claimsFor = attackClaimsReader(await deps.techniqueMapping.getTechniqueClaims(holderRows.map((holder) => holder.cveRowId)));
@@ -2207,25 +2266,13 @@ export const findingScoreService = defineService(
       source: 'finding',
       lane: exploitationLaneOf(claimsByEvidence.get(row.evidenceId) ?? [], row.mitreTechniqueId),
     }));
-    return { techniques: [...techniques, ...susceptibilityTechnique], findings };
+    return { techniques: [...techniques, ...susceptibilityTechnique], findings, hidden };
   },
 
   /** The raw connector verdicts, never the finding scores built on them. */
   getAssetTechniqueTests: async ({ repo, eventOrigin }, supportingAssetId: string): Promise<AssetTechniqueTests> => {
     requireTenantId(eventOrigin);
-    const rows = await repo.findAssetTechniqueTestRecords(supportingAssetId);
-    const tallyOfType = (techniqueRows: typeof rows, expectationType: ExpectationType) => sumTallies(techniqueRows
-      .filter((row) => row.expectationType === expectationType)
-      .map((row) => ({ held: row.held, total: row.total })));
-    const techniqueIds = [...new Set(rows.map((row) => row.mitreTechniqueId))];
-    return {
-      prevention: tallyOfType(rows, 'prevention'),
-      detection: tallyOfType(rows, 'detection'),
-      techniques: techniqueIds.map((mitreTechniqueId) => {
-        const own = rows.filter((row) => row.mitreTechniqueId === mitreTechniqueId);
-        return { mitreTechniqueId, prevention: tallyOfType(own, 'prevention'), detection: tallyOfType(own, 'detection') };
-      }),
-    };
+    return assetTechniqueTestsOf(await repo.findAssetTechniqueTestRecords(supportingAssetId));
   },
 
   getAssetTechniqueTestDetail: async (

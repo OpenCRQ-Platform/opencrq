@@ -1,5 +1,7 @@
 import type { SQL } from 'drizzle-orm';
-import { and, asc, count, eq, exists, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, asc, count, eq, exists, gte, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from '../finding-score/bands';
 import type { SupportToPrimaryLinkRole } from './link-roles';
@@ -9,32 +11,40 @@ import type { ReachRow } from './reach';
 import { inUuids, notInUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { assetReadable } from '../supporting-assets/asset-readable';
+import { supportingAssets } from '../supporting-assets/schema';
 import { namePatternRegex } from './rule-matching';
 import { dependencyRules, dependencyRuleSuppressions, primaryAssetReach, primaryToPrimaryLinks, supportToPrimaryLinks, supportToSupportLinks } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
 const dbNow = () => sql`now()` as unknown as Date;
 
+/** The asset columns a rule reads: a view's, or the table's for a count past the reader's markings. */
+type RuleMatchedAssets = Record<'id' | 'categoryId' | 'subcategoryId' | 'displayName', AnyPgColumn>;
+
 /**
  * What a supporting asset has to hold for a rule to match it: every condition the rule sets. The
  * pattern reads the display name and each hostname a source reports; a tag reads its merges too.
  */
-const ruleMatchConditions = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, conditions: DependencyRuleConditions): Array<SQL> => {
+const ruleMatchConditions = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  assets: RuleMatchedAssets,
+  conditions: DependencyRuleConditions,
+): Array<SQL> => {
   const where: Array<SQL> = [];
   if (conditions.categoryId !== null) {
-    where.push(sql`${views.supportingAssets.categoryId} = ${conditions.categoryId}`);
+    where.push(sql`${assets.categoryId} = ${conditions.categoryId}`);
   }
   if (conditions.subcategoryId !== null) {
-    where.push(sql`${views.supportingAssets.subcategoryId} = ${conditions.subcategoryId}`);
+    where.push(sql`${assets.subcategoryId} = ${conditions.subcategoryId}`);
   }
   const regex = namePatternRegex(conditions.namePattern, conditions.namePatternKind);
   if (regex !== null) {
     where.push(or(
-      sql`${views.supportingAssets.displayName} ~* ${regex}`,
+      sql`${assets.displayName} ~* ${regex}`,
       exists(db.select({ matched: sql`1` }).from(views.supportingAssetSources)
         .innerJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, views.supportingAssetSources.id))
         .where(and(
-          eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id),
+          eq(views.supportingAssetSources.supportingAssetId, assets.id),
           sql`${views.supportingAssetMachineProperties.hostname} ~* ${regex}`,
         ))),
     )!);
@@ -43,7 +53,7 @@ const ruleMatchConditions = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
     where.push(exists(db.select({ matched: sql`1` }).from(views.supportingAssetTags)
       .innerJoin(views.tags, eq(views.tags.id, views.supportingAssetTags.tagId))
       .where(and(
-        eq(views.supportingAssetTags.supportingAssetId, views.supportingAssets.id),
+        eq(views.supportingAssetTags.supportingAssetId, assets.id),
         or(eq(views.tags.id, conditions.tagId), eq(views.tags.mergedIntoTagId, conditions.tagId)),
       ))));
   }
@@ -51,12 +61,27 @@ const ruleMatchConditions = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
     where.push(exists(db.select({ matched: sql`1` }).from(views.supportingAssetSources)
       .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.supportingAssetSources.connectorId))
       .where(and(
-        eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id),
+        eq(views.supportingAssetSources.supportingAssetId, assets.id),
         sql`${views.integrationSettings.source} = ${conditions.source}`,
       ))));
   }
   return where;
 };
+
+/** A person linked the asset to the primary asset: no rule holds that pair. */
+const manuallyLinked = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, assetId: AnyPgColumn, primaryAssetId: string): SQL =>
+  exists(db.select({ linked: sql`1` }).from(views.supportToPrimaryLinks).where(and(
+    eq(views.supportToPrimaryLinks.supportingAssetId, assetId),
+    eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId),
+    isNull(views.supportToPrimaryLinks.ruleId),
+  )));
+
+/** A person unlinked the asset from the primary asset: no rule links that pair again. */
+const ruleSuppressed = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, assetId: AnyPgColumn, primaryAssetId: string): SQL =>
+  exists(db.select({ suppressed: sql`1` }).from(views.dependencyRuleSuppressions).where(and(
+    eq(views.dependencyRuleSuppressions.supportingAssetId, assetId),
+    eq(views.dependencyRuleSuppressions.primaryAssetId, primaryAssetId),
+  )));
 
 export const assetDependenciesRepository = defineRepository({
   /** The ids among `ids` of the primary assets the caller can see. */
@@ -199,39 +224,57 @@ export const assetDependenciesRepository = defineRepository({
     await db.delete(dependencyRules).where(inUuids(dependencyRules.id, ids));
   },
 
-  /** The supporting assets among `ids`, by display name, for a preview's list. */
-  findPreviewAssets: async ({ db, views }, ids: ReadonlyArray<string>, limit: number) => {
-    if (ids.length === 0) {
-      return [];
-    }
+  /**
+   * How many supporting assets a rule's conditions match, hidden ones included, split as a preview
+   * shows them: the ones it would link, and the ones a person linked or unlinked to `primaryAssetId`.
+   * Each count says how many of them the reader's markings hide.
+   */
+  countDependencyRuleMatches: async (ctx, tenantId: string, conditions: DependencyRuleConditions, primaryAssetId: string) => {
+    const { db, rawDb } = ctx;
+    const asset = alias(supportingAssets, 'matched_asset');
+    // eslint-disable-next-line no-restricted-syntax -- a marking hides an asset, never a count: every match of the tenant is counted, the hidden flag telling apart the ones the reader cannot see
+    const matches = rawDb().select({
+      hidden: sql<boolean>`not ${assetReadable(ctx, asset.id)}`.as('hidden'),
+      manual: sql<boolean>`${manuallyLinked(ctx, asset.id, primaryAssetId)}`.as('manual'),
+      suppressed: sql<boolean>`${ruleSuppressed(ctx, asset.id, primaryAssetId)}`.as('suppressed'),
+    }).from(asset)
+      .where(and(eq(asset.tenantId, tenantId), ...ruleMatchConditions(ctx, asset, conditions)))
+      .as('matches');
+    const counted = (where: SQL) => sql<number>`(count(*) filter (where ${where}))::int`;
+    const linkable = sql`not ${matches.manual} and not ${matches.suppressed}`;
+    const [row] = await db.select({
+      total: counted(linkable),
+      totalHidden: counted(sql`${linkable} and ${matches.hidden}`),
+      alreadyManual: counted(sql`${matches.manual}`),
+      alreadyManualHidden: counted(sql`${matches.manual} and ${matches.hidden}`),
+      suppressed: counted(sql`${matches.suppressed}`),
+      suppressedHidden: counted(sql`${matches.suppressed} and ${matches.hidden}`),
+    }).from(matches);
+    return row;
+  },
+  /** The first supporting assets by display name a rule would link to `primaryAssetId`, among those the reader sees. */
+  findDependencyRulePreviewAssets: async (ctx, conditions: DependencyRuleConditions, primaryAssetId: string, limit: number) => {
+    const { db, views } = ctx;
     return db.select({
       id: views.supportingAssets.id,
       name: views.supportingAssets.name,
       derivedName: views.supportingAssets.derivedName,
       categoryId: views.supportingAssets.categoryId,
       subcategoryId: views.supportingAssets.subcategoryId,
-    }).from(views.supportingAssets).where(inUuids(views.supportingAssets.id, ids))
+    }).from(views.supportingAssets)
+      .where(and(
+        ...ruleMatchConditions(ctx, views.supportingAssets, conditions),
+        not(manuallyLinked(ctx, views.supportingAssets.id, primaryAssetId)),
+        not(ruleSuppressed(ctx, views.supportingAssets.id, primaryAssetId)),
+      ))
       .orderBy(asc(views.supportingAssets.displayNameFolded), asc(views.supportingAssets.id))
       .limit(limit);
-  },
-  /** The supporting assets no rule may link to `primaryAssetId`: a person linked or unlinked the pair. */
-  findRuleBlockedSupportingAssetIdsOf: async ({ db, views }, primaryAssetId: string) => {
-    const manual = await db.select({ id: views.supportToPrimaryLinks.supportingAssetId }).from(views.supportToPrimaryLinks)
-      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
-      .where(and(eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId), isNull(views.supportToPrimaryLinks.ruleId)));
-    const suppressed = await db.select({ id: views.dependencyRuleSuppressions.supportingAssetId }).from(views.dependencyRuleSuppressions)
-      .innerJoin(views.supportingAssets, eq(views.dependencyRuleSuppressions.supportingAssetId, views.supportingAssets.id))
-      .where(eq(views.dependencyRuleSuppressions.primaryAssetId, primaryAssetId));
-    return {
-      manual: new Set(manual.map((row) => row.id)),
-      suppressed: new Set(suppressed.map((row) => row.id)),
-    };
   },
   /** Every supporting asset a rule's conditions match, for the apply pass. */
   findDependencyRuleMatchIds: async (ctx, conditions: DependencyRuleConditions) => {
     const { db, views } = ctx;
     const rows = await db.select({ id: views.supportingAssets.id }).from(views.supportingAssets)
-      .where(and(...ruleMatchConditions(ctx, conditions)));
+      .where(and(...ruleMatchConditions(ctx, views.supportingAssets, conditions)));
     return rows.map((row) => row.id);
   },
   findEnabledDependencyRules: ({ db, views }) =>

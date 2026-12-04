@@ -17,6 +17,32 @@ interface DependencyRulePreviewProps {
   conditions: DependencyRuleConditionsDraft,
 }
 
+interface PreviewCounts {
+  total: number,
+  alreadyManual: number,
+  suppressed: number,
+  hidden: { total: number, alreadyManual: number, suppressed: number },
+}
+
+/** One sentence per count, each saying how many of its assets the reader's markings hide. */
+const previewSummary = ({ total, alreadyManual, suppressed, hidden }: PreviewCounts): string => {
+  const { total: hiddenTotal, alreadyManual: hiddenManual, suppressed: hiddenSuppressed } = hidden;
+  const sentences = [hiddenTotal > 0
+    ? t`Links ${plural(total, { one: '# supporting asset', other: '# supporting assets' })}, ${plural(hiddenTotal, { one: '# hidden by your clearance', other: '# hidden by your clearance' })}.`
+    : plural(total, { one: 'Links # supporting asset.', other: 'Links # supporting assets.' })];
+  if (alreadyManual > 0) {
+    sentences.push(hiddenManual > 0
+      ? t`${plural(alreadyManual, { one: '# more already linked by hand is left as it is', other: '# more already linked by hand are left as they are' })}, ${plural(hiddenManual, { one: '# hidden', other: '# hidden' })}.`
+      : plural(alreadyManual, { one: '# more already linked by hand is left as it is.', other: '# more already linked by hand are left as they are.' }));
+  }
+  if (suppressed > 0) {
+    sentences.push(hiddenSuppressed > 0
+      ? t`${plural(suppressed, { one: '# more a person unlinked is never linked again', other: '# more a person unlinked are never linked again' })}, ${plural(hiddenSuppressed, { one: '# hidden', other: '# hidden' })}.`
+      : plural(suppressed, { one: '# more a person unlinked is never linked again.', other: '# more a person unlinked are never linked again.' }));
+  }
+  return sentences.join(' ');
+};
+
 /** What the rule would link if saved now, re-read as its conditions change. */
 export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps> = ({ primaryAssetId, conditions }) => {
   const trpc = useTRPC();
@@ -41,14 +67,11 @@ export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps
   } else if (preview.data === undefined) {
     body = <Spinner label={t`Reading the matching assets`} />;
   } else {
-    const { total, alreadyManual, suppressed, assets } = preview.data;
+    const { assets } = preview.data;
+    const listable = preview.data.total - preview.data.hidden.total;
     body = (
       <div className="flex flex-col gap-3">
-        <Text variant="content-compact">
-          {plural(total, { one: 'Links # supporting asset.', other: 'Links # supporting assets.' })}
-          {alreadyManual > 0 && ` ${plural(alreadyManual, { one: '# more already linked by hand is left as it is.', other: '# more already linked by hand are left as they are.' })}`}
-          {suppressed > 0 && ` ${plural(suppressed, { one: '# more a person unlinked is never linked again.', other: '# more a person unlinked are never linked again.' })}`}
-        </Text>
+        <Text variant="content-compact">{previewSummary(preview.data)}</Text>
         {assets.length > 0 && (
           <ul aria-label={t`Matching assets`} className="flex flex-col divide-y divide-border rounded border border-border">
             {assets.map((asset) => (
@@ -59,7 +82,7 @@ export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps
             ))}
           </ul>
         )}
-        {total > assets.length && (
+        {listable > assets.length && (
           <Text variant="content-compact" className="text-muted-foreground">
             {plural(assets.length, { one: 'The first # is shown.', other: 'The first # are shown.' })}
           </Text>

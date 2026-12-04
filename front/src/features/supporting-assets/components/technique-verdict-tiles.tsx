@@ -1,10 +1,11 @@
 import { Icon, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { CSSProperties, FunctionComponent } from 'react';
-import type { TechniqueVerdict, TileVerdict } from './technique-verdict-utils';
+import type { TechniqueVerdict } from '@app/module/client';
+import type { TileVerdict } from './technique-verdict-utils';
 import { cn } from '../../../utils';
 import { feedbackFigureColor, feedbackFillColor } from '../../finding-score';
-import { notAssessedLegendLabel, tileSubtitle, verdictFamily, verdictLabel } from './technique-verdict-labels';
+import { hiddenByClearanceLabel, notAssessedLegendLabel, tileSubtitle, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TILE_VERDICTS, VERDICT_ORDER } from './technique-verdict-utils';
 
 const LEGEND_ICON_SIZE = 16;
@@ -34,11 +35,13 @@ const Swatch: FunctionComponent<{ verdict: TechniqueVerdict, className?: string 
 
 interface TechniqueVerdictTilesProps {
   counts: Record<TechniqueVerdict, number>,
+  /** Counted in `counts`: the cells of each verdict the reader's markings hide. */
+  hiddenCounts: Record<TechniqueVerdict, number>,
   active: TileVerdict | null,
   onToggle: (verdict: TileVerdict) => void,
 }
 
-export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps> = ({ counts, active, onToggle }) => (
+export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps> = ({ counts, hiddenCounts, active, onToggle }) => (
   <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-3">
     {TILE_VERDICTS.map((verdict) => {
       const family = verdictFamily(verdict);
@@ -65,7 +68,10 @@ export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps
           >
             {counts[verdict]}
           </span>
-          <span className="font-content-caption text-content-caption text-default-secondary">{tileSubtitle(verdict)}</span>
+          <span className="font-content-caption text-content-caption text-default-secondary">
+            {tileSubtitle(verdict)}
+            {hiddenCounts[verdict] > 0 && <> · {hiddenByClearanceLabel(hiddenCounts[verdict])}</>}
+          </span>
         </button>
       );
     })}

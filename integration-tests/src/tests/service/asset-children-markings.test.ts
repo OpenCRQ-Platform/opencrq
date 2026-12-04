@@ -13,6 +13,7 @@ import {
   dependencyRuleSuppressions,
   findingScoreHistory,
   findingScoreRepository,
+  findingScores,
   mitreTechniques,
   openaevScanMeasurements,
   organizationAssets,
@@ -171,20 +172,28 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect(uncleared).toEqual([]);
     });
 
-    it('should hold no hidden asset among those a rule preview leaves out', async () => {
+    it('should count a hidden asset in a rule preview without listing it', async () => {
       const otherPrimaryAssetId = uuidv7();
       await services.withOrigin(admin).primaryAssets.createPrimaryAsset({
         id: otherPrimaryAssetId, organizationId, name: 'Payroll', description: null, ownerId: null, businessValueCategoryIds: [],
       });
       await db.insert(supportToPrimaryLinks).values({ id: uuidv7(), tenantId, supportingAssetId: red, primaryAssetId: otherPrimaryAssetId });
       await db.insert(dependencyRuleSuppressions).values({ tenantId, supportingAssetId: red, primaryAssetId: otherPrimaryAssetId });
+      const conditions = { categoryId: null, subcategoryId: null, namePattern: 'srv-*', namePatternKind: 'glob' as const, tagId: null, source: null };
       const { cleared, uncleared } = await asBoth(async (origin) => {
-        const blocked = await assetDependenciesRepository.findRuleBlockedSupportingAssetIdsOf(repo(origin), otherPrimaryAssetId);
-        return [[...blocked.manual], [...blocked.suppressed]];
+        const preview = (target: string) => services.withOrigin(origin).assetDependencies.previewDependencyRule({ ...conditions, primaryAssetId: target });
+        return [await preview(primaryAssetId), await preview(otherPrimaryAssetId)]
+          .map(({ assets, ...counts }) => ({ ...counts, assets: assets.map((asset) => asset.id) }));
       });
 
-      expect(cleared).toEqual([[red], [red]]);
-      expect(uncleared).toEqual([[], []]);
+      expect(cleared).toEqual([
+        { total: 3, alreadyManual: 0, suppressed: 0, hidden: { total: 0, alreadyManual: 0, suppressed: 0 }, assets: [open, openToo, red] },
+        { total: 2, alreadyManual: 1, suppressed: 1, hidden: { total: 0, alreadyManual: 0, suppressed: 0 }, assets: [open, openToo] },
+      ]);
+      expect(uncleared).toEqual([
+        { total: 3, alreadyManual: 0, suppressed: 0, hidden: { total: 1, alreadyManual: 0, suppressed: 0 }, assets: [open, openToo] },
+        { total: 2, alreadyManual: 1, suppressed: 1, hidden: { total: 0, alreadyManual: 1, suppressed: 1 }, assets: [open, openToo] },
+      ]);
     });
 
     it('should offer no link of a hidden asset as a dependency candidate', async () => {
@@ -282,11 +291,11 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect((await findingScoreRepository.findAssetPostureHistory(repo(member), open, new Date(0))).map((line) => line.worstEvidenceId)).toEqual([null]);
     });
 
-    it('should give no technique score of a hidden asset', async () => {
-      const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetTechniqueScores(red)).techniques);
+    it('should give no technique score of a hidden asset, nor a hidden cell to count', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetTechniqueScores(red));
 
-      expect(cleared.map((technique) => technique.evidenceId)).toEqual([redFinding]);
-      expect(uncleared).toEqual([]);
+      expect(cleared.techniques.map((technique) => technique.evidenceId)).toEqual([redFinding]);
+      expect(uncleared).toEqual({ techniques: [], findings: [], hidden: [] });
     });
 
     it('should give no last scan of a hidden asset', async () => {
@@ -294,6 +303,57 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
       expect(cleared?.scenarioName).toBe('Weekly scan');
       expect(uncleared).toBeNull();
+    });
+  });
+
+  describe('the figures of a visible asset drawn from a hidden finding', () => {
+    let markedFinding: string;
+
+    beforeEach(async () => {
+      const [cveRow] = await db.select({ id: cve.id }).from(cve);
+      const otherCveRowId = uuidv7();
+      await db.insert(cve).values({ id: otherCveRowId, tenantId, cveId: 'CVE-2026-0002' });
+      const visibleFinding = uuidv7();
+      markedFinding = uuidv7();
+      await db.insert(assetEvidence).values([
+        { id: visibleFinding, supportingAssetId: open, tenantId, cveId: otherCveRowId, userId: adminId },
+        { id: markedFinding, supportingAssetId: open, tenantId, cveId: cveRow.id, userId: adminId, markingRefs: [redMarking] },
+      ]);
+      await db.insert(findingScores).values([
+        { assetEvidenceId: visibleFinding, tenantId, score: 0.3, band: 'low', exploitability: 0.3, impact: 1 },
+        { assetEvidenceId: markedFinding, tenantId, score: 0.7, band: 'high', exploitability: 0.8, impact: 0.9 },
+      ]);
+    });
+
+    it('should compute the posture over every finding, naming the worst only to a reader cleared for it', async () => {
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetPosture(open));
+
+      expect(cleared?.worstFinding).toMatchObject({ evidenceId: markedFinding, name: 'CVE-2026-0001', exploitability: 80 });
+      expect(uncleared).toEqual({ ...cleared, worstFinding: { ...cleared?.worstFinding, evidenceId: null, name: null } });
+    });
+
+    it('should give no posture of a hidden asset', async () => {
+      const [cveRow] = await db.select({ id: cve.id }).from(cve).where(eq(cve.cveId, 'CVE-2026-0002'));
+      const applicableRedFinding = uuidv7();
+      await db.insert(assetEvidence).values({ id: applicableRedFinding, supportingAssetId: red, tenantId, cveId: cveRow.id, userId: adminId });
+      await db.insert(findingScores).values({ assetEvidenceId: applicableRedFinding, tenantId, score: 0.5, band: 'medium', exploitability: 0.5, impact: 1 });
+
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetPosture(red));
+
+      expect(cleared?.worstFinding.evidenceId).toBe(applicableRedFinding);
+      expect(uncleared).toBeNull();
+    });
+
+    it('should give the verdict of a cell a hidden finding holds, and the one its row reads without it', async () => {
+      const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, 'T1190'));
+      await db.insert(assetTechniqueScores).values({ tenantId, supportingAssetId: open, mitreTechniqueId: technique.id, score: 70, assetEvidenceId: markedFinding });
+
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetTechniqueScores(open));
+
+      expect(cleared.techniques.map((cell) => cell.evidenceId)).toEqual([markedFinding]);
+      expect(cleared.hidden).toEqual([]);
+      expect(uncleared.techniques).toEqual([]);
+      expect(uncleared.hidden).toEqual([{ verdict: 'open_untested', shownAs: 'not_assessed' }]);
     });
   });
 

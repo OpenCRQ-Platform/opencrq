@@ -1,5 +1,5 @@
 import type { AssetCriticality, EventOrigin, EvidenceState, SeverityBand } from '@app/module';
-import { assetEvidenceHistory, assetPostures, cve, DEPENDENCY_GRAPH_PROVIDERS_PER_ASSET, findingScores, PrimaryAssetNotFoundError, supportingAssets } from '@app/module';
+import { assetEvidenceHistory, assetPostures, cve, DEPENDENCY_GRAPH_PROVIDERS_PER_ASSET, findingScores, PrimaryAssetNotFoundError, SupportingAssetNotFoundError, supportingAssets } from '@app/module';
 import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -491,7 +491,7 @@ describe('Asset Dependencies Service', () => {
 
         await expect(
           services.withOrigin(otherTenantOrigin).assetDependencies.getSupportingAssetDependencyGraph(supportingAssetId, 3),
-        ).rejects.toThrow();
+        ).rejects.toThrow(SupportingAssetNotFoundError);
       });
     });
   });

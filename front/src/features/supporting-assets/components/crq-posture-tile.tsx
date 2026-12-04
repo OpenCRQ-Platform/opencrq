@@ -1,3 +1,4 @@
+import { Icon } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
@@ -5,10 +6,12 @@ import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent } from 'react';
 import { postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { KpiTile } from '../../../components/shared';
+import { TooltipHint, TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ExplanationDialogButton, ScoreGaugeMark } from '../../finding-score';
 import { CrqPostureExplanation } from './crq-posture-explanation';
 import { postureBandWord } from './posture-band-word';
+import { worstHiddenLabel } from './posture-reading';
 
 export type CrqPosture = NonNullable<inferRouterOutputs<TRPCRouter>['findingScore']['getAssetPosture']>;
 
@@ -55,9 +58,20 @@ export const CrqPostureTile: FunctionComponent<CrqPostureTileProps> = ({ tenantI
       caption={caption}
       captionClassName="max-w-[7ch]"
       captionAdornment={(
-        <ExplanationDialogButton triggerLabel={t`How the OpenCRQ Posture is computed`} title={caption}>
-          <CrqPostureExplanation tenantId={tenantId} posture={posture} />
-        </ExplanationDialogButton>
+        <>
+          <ExplanationDialogButton triggerLabel={t`How the OpenCRQ Posture is computed`} title={caption}>
+            <CrqPostureExplanation tenantId={tenantId} posture={posture} />
+          </ExplanationDialogButton>
+          {posture.worstFinding.name === null && (
+            <TooltipHintProvider>
+              <TooltipHint hint={worstHiddenLabel()}>
+                <span role="img" aria-label={worstHiddenLabel()} tabIndex={0} className="inline-flex text-default-secondary">
+                  <Icon name="eye-off" size={16} />
+                </span>
+              </TooltipHint>
+            </TooltipHintProvider>
+          )}
+        </>
       )}
       isLast={isLast}
     />

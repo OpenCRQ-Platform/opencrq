@@ -171,6 +171,19 @@ describe('dependency rules', () => {
       expect(preview.assets.map((asset) => asset.id)).toEqual([free]);
     });
 
+    it('counts no asset of another tenant', async () => {
+      const own = await createAsset('db-own');
+      const other = await createTenantWithAdmin(services);
+      await as(other.origin).supportingAssets.createSupportingAsset({
+        id: uuidv7(), name: 'db-other', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
+      });
+
+      const preview = await admin().previewDependencyRule({ ...NO_CONDITION, namePattern: 'db-*', namePatternKind: 'glob', primaryAssetId });
+
+      expect(preview).toMatchObject({ total: 1, hidden: { total: 0 } });
+      expect(preview.assets.map((asset) => asset.id)).toEqual([own]);
+    });
+
     it('refuses an invalid regular expression', async () => {
       await expect(admin().previewDependencyRule({ ...NO_CONDITION, namePattern: '([', namePatternKind: 'regex', primaryAssetId }))
         .rejects.toThrow(DependencyRuleRefusedError);

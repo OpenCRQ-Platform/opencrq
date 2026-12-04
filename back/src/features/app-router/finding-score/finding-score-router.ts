@@ -17,6 +17,7 @@ import {
   STRENGTH_RUNGS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
   TECHNIQUE_EXTERNAL_ID_PATTERN,
+  TECHNIQUE_VERDICTS,
   UNIQUE_FINDING_PAGE_SORT_KEYS,
   UNKNOWN_EXPOSURE_COUNTS_AS_VALUES,
 } from '@app/module';
@@ -228,6 +229,7 @@ const AssetTechniqueScoresSchema = z.object({
     threat: z.number(),
     impact: z.number(),
   })),
+  hidden: z.array(z.object({ verdict: z.enum(TECHNIQUE_VERDICTS), shownAs: z.enum(TECHNIQUE_VERDICTS).nullable() })),
 });
 
 const PostureCountsByBandSchema = z.object({
@@ -240,8 +242,8 @@ const PostureCountsByBandSchema = z.object({
 const AssetPostureSchema = z.object({
   score: z.number().int(),
   worstFinding: z.object({
-    evidenceId: z.uuid(),
-    name: z.string(),
+    evidenceId: z.uuid().nullable(),
+    name: z.string().nullable(),
     exploitability: z.number().int(),
     impact: z.number().int(),
     score: z.number(),

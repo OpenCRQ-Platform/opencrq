@@ -206,6 +206,20 @@ from a job or a connector origin needs neither, since those read every row whate
 another table, that carries no marking policy, with the reason it may, and
 `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
 
+A figure computed over findings counts the hidden ones, and names one only to a reader cleared for
+it. An asset's posture (`findAssetPostureInputs`) is read past the finding view through `rawDb()`,
+gated on the asset view, and its worst finding's id and CVE are null when the reader's markings hide
+it. A cell held by one finding is that finding's content, not a figure: which technique a flaw
+opens on an asset is what the finding says. The TTP tab therefore leaves such a cell out of its list
+and its matrix, and the server sends its verdict alone, with no technique id, so the tiles still
+count it (`getAssetTechniqueScores`, `hidden`).
+
+A count announcing what a write will do counts what the write reaches, which a reader's markings do
+not narrow. A dependency rule links every asset its conditions match, so its preview counts them
+past the asset view, through `rawDb()` and the tenant filter, says how many of each count the
+reader's markings hide, and lists only the assets the reader sees (`countDependencyRuleMatches`,
+`findDependencyRulePreviewAssets`).
+
 Risk scenario markings are outside this rule: a scenario's markings hide the scenario row alone, and
 every table hanging off it, its inputs and its runs included, carries the tenant policy only.
 
