@@ -188,6 +188,8 @@ export const riskScenariosRepository = defineRepository({
         ownerId: views.riskScenarios.ownerId,
         attackOutcomeId: views.riskScenarios.attackOutcomeId,
         tefMode: views.riskScenarios.tefMode,
+        sensitivityLifetimeYears: views.riskScenarios.sensitivityLifetimeYears,
+        decryptionHorizonYears: views.riskScenarios.decryptionHorizonYears,
         organization: {
           id: views.organizations.id,
           name: views.organizations.name,
@@ -931,6 +933,8 @@ export const riskScenariosRepository = defineRepository({
       organizationId: views.riskScenarios.organizationId,
       attackOutcomeId: views.riskScenarios.attackOutcomeId,
       tefMode: views.riskScenarios.tefMode,
+      sensitivityLifetimeYears: views.riskScenarios.sensitivityLifetimeYears,
+      decryptionHorizonYears: views.riskScenarios.decryptionHorizonYears,
     })
     .from(views.riskScenarios)
     .where(eq(views.riskScenarios.id, riskScenarioId))
