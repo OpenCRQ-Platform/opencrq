@@ -94,6 +94,35 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
     return { open: await read(findings.open), red: await read(findings.red) };
   };
 
+  /** The reads that join a finding's asset, each as a list of the finding keys it returns or counts. */
+  const findingsThroughReads = async (origin: EventOrigin) => {
+    const scoped = services.withOrigin(origin);
+    const keyOf = new Map([[findings.open, 'open'], [findings.red, 'red']]);
+    const keys = (ids: Array<string>) => ids.map((id) => keyOf.get(id)).sort();
+    const list = await scoped.findingScore.listScoredFindings({
+      page: 1, limit: 50, state: null, source: null, mappedToOrganizationId: null, sortBy: 'assetName', sortDesc: false,
+    });
+    const affected = await scoped.supportingAssets.listAffectedAssets({
+      flaw: { mitreTechniqueId: TECHNIQUE_T1003 }, page: 1, limit: 50, sortBy: 'assetName', sortDesc: false,
+    });
+    const [top] = await scoped.findingScore.getTopVulnerabilities(null, 5);
+    return {
+      list: keys(list.items.map((item) => item.evidenceId)),
+      affected: keys(affected.items.map((item) => item.evidenceId)),
+      affectedTotal: affected.total,
+      topVulnerabilityAssets: top?.impactedAssetCount ?? 0,
+      openFindings: (await scoped.findingScore.getOpenFindingFigures(null)).open,
+    };
+  };
+
+  const throughReads = (visible: Array<'open' | 'red'>) => ({
+    list: visible,
+    affected: visible,
+    affectedTotal: visible.length,
+    topVulnerabilityAssets: visible.length,
+    openFindings: visible.length,
+  });
+
   const clearedFor = async (definition: string): Promise<EventOrigin> => {
     const { userId, origin } = await createTenantUser(services, db, adminOrigin);
     const scoped = services.withOrigin(adminOrigin);
@@ -135,13 +164,17 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
   });
 
   it('should show both findings to a member cleared for the asset marking', async () => {
-    expect(await visibleFindings(await clearedFor('TLP:RED'))).toEqual({ open: true, red: true });
+    const origin = await clearedFor('TLP:RED');
+
+    expect(await visibleFindings(origin)).toEqual({ open: true, red: true });
+    expect(await findingsThroughReads(origin)).toEqual(throughReads(['open', 'red']));
   });
 
   it('should show only the finding of the unmarked asset to a member with no clearance', async () => {
     const { origin } = await createTenantUser(services, db, adminOrigin);
 
     expect(await visibleFindings(origin)).toEqual({ open: true, red: false });
+    expect(await findingsThroughReads(origin)).toEqual(throughReads(['open']));
   });
 
   it('should show both findings to the super administrator, who is no member of the tenant', async () => {
@@ -149,6 +182,7 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
     await db.execute(sql`UPDATE users SET is_super_admin = true WHERE id = ${userId}`);
 
     expect(await visibleFindings({ type: 'client', userId, tenantId })).toEqual({ open: true, red: true });
+    expect(await findingsThroughReads({ type: 'client', userId, tenantId })).toEqual(throughReads(['open', 'red']));
   });
 
   it('should show neither finding to a member of another tenant', async () => {
@@ -156,10 +190,13 @@ describe('OpenCRQ clearance on the findings of a marked asset', () => {
 
     expect(await visibleFindings(other.origin)).toEqual({ open: false, red: false });
     expect(await visibleFindings({ ...other.origin, tenantId })).toEqual({ open: false, red: false });
+    expect(await findingsThroughReads({ ...other.origin, tenantId })).toEqual(throughReads([]));
   });
 
   it('should show both findings to a job and to a connector', async () => {
     expect(await visibleFindings({ type: 'job', tenantId, jobKind: 'finding-score', interactive: false })).toEqual({ open: true, red: true });
     expect(await visibleFindings(connectorOrigin)).toEqual({ open: true, red: true });
+    expect(await findingsThroughReads({ type: 'job', tenantId, jobKind: 'finding-score', interactive: false })).toEqual(throughReads(['open', 'red']));
+    expect(await findingsThroughReads(connectorOrigin)).toEqual(throughReads(['open', 'red']));
   });
 });

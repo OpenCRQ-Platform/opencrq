@@ -69,7 +69,7 @@ export const nativeMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings> = 
   },
 };
 
-type TableWithSupportingAssetId = PgTableWithColumns<any> & { supportingAssetId: PgUUID<any> };
+type TableWithSupportingAssetId = PgTableWithColumns<any> & { supportingAssetId: PgUUID<any>, tenantId: PgUUID<any> };
 
 /**
  * A row hanging off a supporting asset (a finding) follows its asset: a person who cannot read the
@@ -78,18 +78,20 @@ type TableWithSupportingAssetId = PgTableWithColumns<any> & { supportingAssetId:
  * as `threatAnalysisMarkingPolicy` names its threat, since the asset schema imports this module.
  * `update` and `delete` fall back to `read`; jobs and connectors are not narrowed.
  *
- * The asset is looked up in the set of the tenant's assets the reader may read: a correlated `exists`
- * ORed beside the bypass runs as one hashed set but is priced as one probe per finding, which plans a
- * tenant-wide read past the JIT thresholds, while this `in`, ANDed with the row's other conditions, is
- * a semi-join priced as it runs. The bypass sits inside the set, since an `in` under an `or` cannot
- * become a semi-join.
+ * The row's asset and tenant are looked up in the set of the assets the reader may read: a correlated
+ * `exists` ORed beside the bypass runs as one hashed set but is priced as one probe per finding, which
+ * plans a tenant-wide read past the JIT thresholds, while this `in`, ANDed with the row's other
+ * conditions, is a semi-join priced as it runs. The bypass sits inside the set, since an `in` under an
+ * `or` cannot become a semi-join. The set names no tenant: the row's own tenant, which its tenant
+ * policy already fixes, keeps the asset in it, and a tenant written in the set as well would be
+ * priced as a second, independent cut of the rows.
  */
 export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportingAssetId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where marked_asset.tenant_id = ${reader.tenantId} and (${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`(${table.supportingAssetId}, ${table.tenantId}) in (select marked_asset.id, marked_asset.tenant_id from supporting_assets as marked_asset where ${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
   },
 };
 
