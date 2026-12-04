@@ -61,7 +61,7 @@ describe('supportingAssetMarkingPolicy.read', () => {
   it('should keep a finding only when its supporting asset is in the reader\'s clearance or the reader is super administrator', () => {
     const { sql, params } = render(supportingAssetMarkingPolicy.read?.(client, assetEvidence));
 
-    expect(sql).toContain('"asset_evidence"."supporting_asset_id" in (select marked_asset.id from supporting_assets as marked_asset where marked_asset.tenant_id = $');
+    expect(sql).toContain('("asset_evidence"."supporting_asset_id", "asset_evidence"."tenant_id") in (select marked_asset.id, marked_asset.tenant_id from supporting_assets as marked_asset where ');
     expect(sql).toContain('or marked_asset.marking_refs <@ array(select cleared.stix_id');
     expect(sql).toContain('is_super_admin');
     expect(params).toContain(userId);
