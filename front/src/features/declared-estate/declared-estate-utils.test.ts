@@ -13,6 +13,8 @@ import {
   EMPTY_DRAFT,
   eventMovesOf,
   eventTypeOf,
+  exposureMissing,
+  hasDraftErrors,
   hasUnsavedDrafts,
   pickChoice,
   pickMode,
@@ -62,6 +64,15 @@ describe('declared estate drafts', () => {
     expect(asksExposure('servers', { ...EMPTY_DRAFT, choice: '1_10' })).toBe(true);
     expect(asksExposure('servers', { ...EMPTY_DRAFT, choice: 'none' })).toBe(false);
     expect(asksExposure('people', { ...EMPTY_DRAFT, choice: '1_10' })).toBe(false);
+  });
+
+  it('should require the exposure of a kind that asks it, before the answer saves', () => {
+    expect(exposureMissing('network_devices', { ...EMPTY_DRAFT, choice: '11_50' })).toBe(true);
+    expect(exposureMissing('network_devices', { ...EMPTY_DRAFT, choice: '11_50', internetFacing: false })).toBe(false);
+    expect(exposureMissing('network_devices', { ...EMPTY_DRAFT, choice: 'none' })).toBe(false);
+    expect(exposureMissing('people', { ...EMPTY_DRAFT, choice: '11_50' })).toBe(false);
+    expect(hasDraftErrors({ network_devices: { ...EMPTY_DRAFT, choice: '11_50' } })).toBe(true);
+    expect(hasDraftErrors({ network_devices: { ...EMPTY_DRAFT, choice: '11_50', internetFacing: true } })).toBe(false);
   });
 
   it('should drop an exposure the question no longer asks', () => {

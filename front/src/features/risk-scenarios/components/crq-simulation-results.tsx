@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useOpenScopeDrawer } from '../../organizations';
 import { useTRPC } from '../../../lib';
+import { isRansomwareEngineRun } from '../ransomware-engine-utils';
+import { CrqEntryTechniqueCard } from './crq-entry-technique-card';
 import { CrqActorsCard, CrqFrequencyCard, CrqLossCard, CrqOutcomeCard, CrqProvenanceCard, CrqReachCard } from './crq-run-cards';
 import { CrqTechniqueBreakdown } from './crq-technique-breakdown';
 
@@ -21,6 +23,18 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
     { runId: latestRun?.id ?? '' },
     { enabled: latestRun != null },
   ));
+
+  const { data: skipReason } = useQuery(trpc.crqIndicators.getRunSkipReason.queryOptions({ riskScenarioId }));
+  const declaredEstateNotice = skipReason === 'no-declared-estate' && (
+    <Paper className="flex flex-col items-center gap-3 p-[32px_24px] text-center">
+      <Text variant="content-compact" className="text-default-secondary">
+        <Trans>Not priced: no declared estate. The ransomware engine prices the estate the risk scope declares, and this scope declares none, so the last run attempt was skipped. Answer the declared estate questionnaire to price this scenario.</Trans>
+      </Text>
+      <Button priority="secondary" onClick={() => openScopeDrawer(organizationId, 'declare-estate')}>
+        <Trans>Declare the estate</Trans>
+      </Button>
+    </Paper>
+  );
 
   // A closed scope holding nothing retires whatever figure is on file: the estate it was priced
   // over is gone, and the next run waits on assets being mapped or the estate being declared.
@@ -43,6 +57,9 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
   }
 
   if (latestRun == null) {
+    if (declaredEstateNotice) {
+      return declaredEstateNotice;
+    }
     return (
       <Paper className="text-center p-[32px_24px]">
         <Text variant="content-compact" className="text-default-secondary">
@@ -54,13 +71,15 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
 
   return (
     <div className="flex flex-col gap-4">
+      {declaredEstateNotice}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <CrqOutcomeCard run={latestRun} />
         <CrqFrequencyCard run={latestRun} />
         <CrqLossCard run={latestRun} />
         <CrqProvenanceCard run={latestRun} />
       </div>
-      {detail != null && (
+      {isRansomwareEngineRun(latestRun) && <CrqEntryTechniqueCard runId={latestRun.id} />}
+      {detail != null && !isRansomwareEngineRun(latestRun) && (
         <>
           <CrqActorsCard detail={detail} />
           <CrqReachCard detail={detail} />

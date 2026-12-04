@@ -3,6 +3,7 @@ import { allServiceDefinitions, createServices } from '@app/module';
 import { newError } from '@app/utils';
 import { createLogger } from '../../utils/logger';
 import { imageVersion } from '../../utils/platform-version';
+import { isFeatureEnabled } from '../feature-flags/feature-flags';
 
 const { logTrace } = createLogger({ feature: 'crq-simulation' });
 
@@ -83,6 +84,7 @@ export const crqPriceRecomputeHandler: JobHandler<Record<string, unknown>, CrqPr
     .withOrigin({ type: 'job', tenantId: ctx.tenantId, jobKind: ctx.kind, interactive: ctx.interactive });
   const pass = await services.crqIndicators.priceAllScenarios(ctx.tenantId, ctx.signal, ctx.jobId, {
     appVersion: imageVersion(),
+    engine: isFeatureEnabled('crq-ransomware-engine') ? 'ransomware-v4' : 'attack-run',
     after: ctx.state?.after,
     budgetMs: CRQ_PRICE_PASS_BUDGET_MS,
     // The chain's figures: what the runs before this one walked counts in both.

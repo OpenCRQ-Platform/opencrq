@@ -12,6 +12,7 @@ written. Claude Code, the development assistant, loads it through the `@AGENTS.m
 > - [FDS host setup](.github/instructions/fds-migration.instructions.md) — before touching the styles, the theme provider or the vendored legacy library
 > - [Domain Modules & Security](.github/instructions/domain-modules.instructions.md) — before working on `module`
 > - [CRQ attack run engine](.github/instructions/crq-attack-run.instructions.md) — before changing the engine, its initial access door, its constants or its calibration
+> - [CRQ ransomware engine](.github/instructions/feature-crq-ransomware-engine.instructions.md) — before changing the ransomware-only engine behind the `crq-ransomware-engine` flag, its wiring next to the attack run engine or its configurations
 > - [Get started onboarding wizard](.github/instructions/feature-onboarding.instructions.md) — before changing the onboarding wizard, its tenant provisioning, its status rules or its landing redirect
 > - [Drizzle Schema Conventions](.github/instructions/drizzle-schema.instructions.md) — before adding/modifying schema files (forbidden column types, FK rules, migrations)
 > - [Internationalisation (i18n)](.github/instructions/i18n.instructions.md) — before working with translations / Lingui

@@ -97,8 +97,15 @@ export const changedAnswers = (
   return sameAnswer(answer, before) ? [] : [answer];
 });
 
+/** An exposure left unanswered reads as none, which shuts the remote entry techniques without a word. */
+export const exposureMissing = (kind: DeclaredEstateKind, draft: DeclaredEstateDraft): boolean =>
+  asksExposure(kind, draft) && draft.internetFacing === null;
+
 export const hasDraftErrors = (drafts: Partial<Record<DeclaredEstateKind, DeclaredEstateDraft>>): boolean =>
-  Object.values(drafts).some((draft) => draft !== undefined && draftError(draft) !== null);
+  DECLARED_ESTATE_KIND_VALUES.some((kind) => {
+    const draft = drafts[kind];
+    return draft !== undefined && (draftError(draft) !== null || exposureMissing(kind, draft));
+  });
 
 /** An answer still being typed saves nothing yet, but closing the form would lose it. */
 export const hasUnsavedDrafts = (

@@ -27,6 +27,7 @@ import {
   crqCveWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
+  crqIndicatorRunEntryTechniques,
   crqIndicatorRunReachGaps,
   crqIndicatorRuns,
   crqIndicatorRunUnplayableObstacles,
@@ -1114,6 +1115,50 @@ export const crqIndicatorsRepository = defineRepository({
     return db.insert(crqTechniqueWhatIfResults).values(values);
   },
 
+  insertEntryTechniques: ({ db }, values: Array<typeof crqIndicatorRunEntryTechniques.$inferInsert>) => {
+    if (values.length === 0) {
+      return Promise.resolve();
+    }
+    return db.insert(crqIndicatorRunEntryTechniques).values(values);
+  },
+
+  /** The initial access techniques of a ransomware engine run, the costliest first, named when ATT&CK knows the id (the grouped line has none). */
+  findEntryTechniquesByRunId: async ({ db, views }, runId: string) =>
+    db
+      .select({
+        id: views.crqIndicatorRunEntryTechniques.id,
+        techniqueExternalId: views.crqIndicatorRunEntryTechniques.techniqueExternalId,
+        name: views.mitreTechniques.name,
+        attemptsMean: views.crqIndicatorRunEntryTechniques.attemptsMean,
+        enterMean: views.crqIndicatorRunEntryTechniques.enterMean,
+        rightsPassMean: views.crqIndicatorRunEntryTechniques.rightsPassMean,
+        reachPassMean: views.crqIndicatorRunEntryTechniques.reachPassMean,
+        encryptPassMean: views.crqIndicatorRunEntryTechniques.encryptPassMean,
+        containmentMean: views.crqIndicatorRunEntryTechniques.containmentMean,
+        aleMean: views.crqIndicatorRunEntryTechniques.aleMean,
+        successfulEntryShare: views.crqIndicatorRunEntryTechniques.successfulEntryShare,
+      })
+      .from(views.crqIndicatorRunEntryTechniques)
+      .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, views.crqIndicatorRunEntryTechniques.techniqueExternalId))
+      .where(eq(views.crqIndicatorRunEntryTechniques.runId, runId))
+      .orderBy(
+        sql`${views.crqIndicatorRunEntryTechniques.aleMean} desc nulls last`,
+        asc(views.crqIndicatorRunEntryTechniques.techniqueExternalId),
+      ),
+
+  /** The tactics (external ids) of each technique, for the techniques asked. */
+  findTacticExternalIdsByTechniqueExternalIds: async ({ db, views }, techniqueExternalIds: Array<string>) => {
+    if (techniqueExternalIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({ techniqueExternalId: views.mitreTechniques.externalId, tacticExternalId: views.mitreTactics.externalId })
+      .from(views.mitreTechniqueTactics)
+      .innerJoin(views.mitreTechniques, eq(views.mitreTechniqueTactics.techniqueId, views.mitreTechniques.id))
+      .innerJoin(views.mitreTactics, eq(views.mitreTechniqueTactics.tacticId, views.mitreTactics.id))
+      .where(inArray(views.mitreTechniques.externalId, techniqueExternalIds));
+  },
+
   /**
    * The techniques ranked by what interdicting them is worth, the two levers together, most valuable
    * first. `nulls last` is explicit: a run without TEF or loss estimates carries no euro value at
@@ -1159,6 +1204,8 @@ export const crqIndicatorsRepository = defineRepository({
       .where(and(
         sql`${runs.riskScenarioId} = (${db.select({ riskScenarioId: runs.riskScenarioId }).from(runs).where(eq(runs.id, runId))})`,
         sql`'techniques' = any(${runs.profile})`,
+        // Another engine's technique values never stand beside this run's headline.
+        sql`${runs.engine} = (${db.select({ engine: runs.engine }).from(runs).where(eq(runs.id, runId))})`,
         sql`(${runs.createdAt}, ${runs.id}) <= (${db.select({ createdAt: runs.createdAt, id: runs.id }).from(runs).where(eq(runs.id, runId))})`,
       ))
       .orderBy(desc(runs.createdAt), desc(runs.id))

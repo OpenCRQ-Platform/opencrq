@@ -4,6 +4,7 @@ import type { ActorClass } from '../threat-analyses/actor-classes';
 import type { ThreatEntityType } from '../threat-analyses/entity-types';
 import type { AssetCategory } from '../supporting-assets/constants';
 import type { EstateMode } from '../organizations/constants';
+import type { CrqRunEngine } from './run-engine';
 import type { TefNotMeasured, TefSizeSource } from '../tef-catalog/catalogue-constants';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { BudgetReviewStoredBasket, BudgetReviewTolerancePosture } from '../budget-reviews/constants';
@@ -193,6 +194,12 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
    * from the latest run that computed it, never from the latest run.
    */
   profile: text('profile').array().notNull().default(sql`'{techniques,levers,plans}'::text[]`),
+  /**
+   * The engine that computed the run. A run stored before the column existed was the attack run
+   * engine's, which is the default; the readers of a figure family keep the runs of the engine of
+   * the scenario's latest run, so that no screen mixes the two.
+   */
+  engine: text('engine').notNull().default('attack-run').$type<CrqRunEngine>(),
 }, (table) => [
   // Serves the scenario list's per-scenario probes: the latest run and the last quantified ones.
   // NULLS FIRST matches `order by … desc`: `.desc()` alone emits NULLS LAST, which the planner cannot walk for it.
@@ -428,6 +435,31 @@ export const crqTechniqueWhatIfResults = pgTable('crq_technique_what_if_results'
 ]);
 
 defineSecurityPolicies(crqTechniqueWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
+ * How one initial access technique fared in a run of the ransomware engine, one row per technique
+ * with attempts: the chances are means per attempt over the run's worlds, `ale_mean` the euros the
+ * technique adds to the run's own `ale_mean`, so the rows add up to it, and `successful_entry_share`
+ * its share of the entries that landed.
+ */
+export const crqIndicatorRunEntryTechniques = pgTable('crq_indicator_run_entry_techniques', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  /** The technique, or `T1190+T1133` when the configuration plays both as one line; no foreign key for that reason. */
+  techniqueExternalId: text('technique_external_id').notNull(),
+  attemptsMean: doublePrecision('attempts_mean').notNull(),
+  enterMean: doublePrecision('enter_mean').notNull(),
+  rightsPassMean: doublePrecision('rights_pass_mean').notNull(),
+  reachPassMean: doublePrecision('reach_pass_mean').notNull(),
+  encryptPassMean: doublePrecision('encrypt_pass_mean').notNull(),
+  containmentMean: doublePrecision('containment_mean').notNull(),
+  aleMean: doublePrecision('ale_mean'),
+  successfulEntryShare: doublePrecision('successful_entry_share').notNull(),
+}, (table) => [
+  index('crq_indicator_run_entry_techniques_run_idx').on(table.runId),
+]);
+
+defineSecurityPolicies(crqIndicatorRunEntryTechniques, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * What fixing one flaw is worth, one row per CVE of the run's door whose threat rises above a

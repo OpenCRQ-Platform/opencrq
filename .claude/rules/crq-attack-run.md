@@ -19,6 +19,9 @@ against the declared controls, and what each stop costs. It is a closed-form law
 stratified worlds, with no simulation of individual attackers. This is the reference for whoever
 changes it; read the sections your change touches, and section 7 whatever it touches.
 
+Behind the `crq-ransomware-engine` flag, the ransomware scenario runs another engine instead: see
+the [ransomware engine](.github/instructions/feature-crq-ransomware-engine.instructions.md).
+
 ## 1. What the engine computes
 
 Per world `w`, per attacker `a` (one per actor class present in the scenario):

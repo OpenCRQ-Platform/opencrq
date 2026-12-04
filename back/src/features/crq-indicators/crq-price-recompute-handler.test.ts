@@ -2,10 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JobContext, ProgressUpdate, ScenarioPricingPass, ScenarioPricingPassOptions } from '@app/module';
 
 const mockPriceAllScenarios = vi.fn();
+const mockIsFeatureEnabled = vi.fn().mockReturnValue(false);
 
 vi.mock('@app/module', () => ({
   allServiceDefinitions: [],
   createServices: vi.fn().mockReturnValue({ withOrigin: () => ({ crqIndicators: { priceAllScenarios: mockPriceAllScenarios } }) }),
+}));
+
+vi.mock('../feature-flags/feature-flags', () => ({
+  isFeatureEnabled: mockIsFeatureEnabled,
 }));
 
 vi.mock('../../utils/logger', () => ({
@@ -74,6 +79,16 @@ describe('crqPriceRecomputeHandler', () => {
     await crqPriceRecomputeHandler(makeCtx().ctx);
 
     expect(mockPriceAllScenarios.mock.calls.map(([, , , options]) => options.appVersion)).toEqual(['0.261112.0-dev.0fed327', undefined]);
+  });
+
+  it('prices with the engine the ransomware flag selects', async () => {
+    mockPriceAllScenarios.mockResolvedValue(null);
+
+    await crqPriceRecomputeHandler(makeCtx().ctx);
+    mockIsFeatureEnabled.mockReturnValueOnce(true);
+    await crqPriceRecomputeHandler(makeCtx().ctx);
+
+    expect(mockPriceAllScenarios.mock.calls.map(([, , , options]) => options.engine)).toEqual(['attack-run', 'ransomware-v4']);
   });
 
   it('reports the scenarios walked and names the one whose price moved', async () => {

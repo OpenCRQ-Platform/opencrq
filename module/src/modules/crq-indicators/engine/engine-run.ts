@@ -392,7 +392,7 @@ export const spreadOf = (values: Float64Array): AttackRunSpread => {
   };
 };
 
-const stratifiedPert = (range: PertRange | null, worlds: number, seed: number): Float64Array => {
+export const stratifiedPert = (range: PertRange | null, worlds: number, seed: number): Float64Array => {
   const column = new Float64Array(worlds);
   if (range === null) {
     return column;

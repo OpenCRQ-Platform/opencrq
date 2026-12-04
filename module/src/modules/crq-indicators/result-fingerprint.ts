@@ -5,6 +5,7 @@ import type {
   crqCveWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
+  crqIndicatorRunEntryTechniques,
   crqIndicatorRunReachGaps,
   crqIndicatorRuns,
   crqIndicatorRunUnplayableObstacles,
@@ -28,6 +29,8 @@ export interface EngineRunRows {
   readonly controlWhatIfs: ReadonlyArray<typeof crqControlWhatIfResults.$inferInsert>,
   readonly cveWhatIfs: ReadonlyArray<typeof crqCveWhatIfResults.$inferInsert>,
   readonly techniqueWhatIfs: ReadonlyArray<typeof crqTechniqueWhatIfResults.$inferInsert>,
+  /** Written by the ransomware engine alone. */
+  readonly entryTechniques?: ReadonlyArray<typeof crqIndicatorRunEntryTechniques.$inferInsert>,
 }
 
 /** What says when and why the run was computed, never what it answered. */
@@ -62,6 +65,12 @@ export const resultFingerprintOf = (rows: EngineRunRows, appVersion: string | nu
     groupScores: rows.groupScores.map((row) => without(row, [...ROW_IDENTITY, 'groupKey'])),
     unplayableObstacles: rows.unplayableObstacles.map((row) => ({ ...without(row, [...ROW_IDENTITY, 'groupKey']), attacker: attackerOf.get(row.groupKey) })),
     reachGaps: rows.reachGaps.map(plain),
+    // The ransomware engine computes its levers and plans on every run, so they are part of its answer.
+    ...(rows.entryTechniques === undefined ? {} : {
+      entryTechniques: rows.entryTechniques.map(plain),
+      planWhatIfs: rows.planWhatIfs.map(plain),
+      controlWhatIfs: rows.controlWhatIfs.map(plain),
+    }),
     ...(rows.priced ? {} : {
       planWhatIfs: rows.planWhatIfs.map(plain),
       controlWhatIfs: rows.controlWhatIfs.map(plain),

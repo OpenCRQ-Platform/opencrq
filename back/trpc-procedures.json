@@ -3413,6 +3413,23 @@
       }
     },
     {
+      "path": "crqIndicators.getEntryTechniqueBreakdown",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "runId"
+        ]
+      }
+    },
+    {
       "path": "crqIndicators.getFigureFamilyDates",
       "type": "query",
       "input": {
@@ -3465,6 +3482,23 @@
     },
     {
       "path": "crqIndicators.getRunHistory",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "riskScenarioId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "riskScenarioId"
+        ]
+      }
+    },
+    {
+      "path": "crqIndicators.getRunSkipReason",
       "type": "query",
       "input": {
         "type": "object",
