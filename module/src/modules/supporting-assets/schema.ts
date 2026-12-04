@@ -159,6 +159,7 @@ export const supportingAssetSources = pgTable('supporting_asset_sources', {
   check('supporting_asset_sources_criticality_rule_ck', sql`${table.reportedCriticalityRule} IN (${literals(ASSET_CRITICALITY_RULE_VALUES)})`),
 ]);
 
+// No marking policy: a read joins views.supportingAssets instead, a policy here measured far slower (domain-modules deep-dive).
 defineSecurityPolicies(supportingAssetSources, tenantIsolationPolicy);
 
 /**
@@ -681,6 +682,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   }).onDelete('cascade'),
 ]);
 
+// No marking policy: a read joins views.assetEvidence instead, a policy here measured far slower (domain-modules deep-dive).
 defineSecurityPolicies(assetEvidenceSources, tenantIsolationPolicy);
 
 /** One row per product version a source names as carrying its finding. A source naming no software has none. */

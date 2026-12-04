@@ -1,5 +1,7 @@
 import type { SQL } from 'drizzle-orm';
-import { and, asc, count, eq, exists, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, asc, count, eq, exists, gte, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from '../finding-score/bands';
 import type { SupportToPrimaryLinkRole } from './link-roles';
@@ -8,32 +10,41 @@ import type { PrimaryToPrimaryLinkStrength } from './link-strengths';
 import type { ReachRow } from './reach';
 import { inUuids, notInUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
+import { assetReadable } from '../supporting-assets/asset-readable';
+import { supportingAssets } from '../supporting-assets/schema';
 import { namePatternRegex } from './rule-matching';
 import { dependencyRules, dependencyRuleSuppressions, primaryAssetReach, primaryToPrimaryLinks, supportToPrimaryLinks, supportToSupportLinks } from './schema';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
 const dbNow = () => sql`now()` as unknown as Date;
 
+/** The asset columns a rule reads: a view's, or the table's for a count past the reader's markings. */
+type RuleMatchedAssets = Record<'id' | 'categoryId' | 'subcategoryId' | 'displayName', AnyPgColumn>;
+
 /**
  * What a supporting asset has to hold for a rule to match it: every condition the rule sets. The
  * pattern reads the display name and each hostname a source reports; a tag reads its merges too.
  */
-const ruleMatchConditions = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, conditions: DependencyRuleConditions): Array<SQL> => {
+const ruleMatchConditions = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  assets: RuleMatchedAssets,
+  conditions: DependencyRuleConditions,
+): Array<SQL> => {
   const where: Array<SQL> = [];
   if (conditions.categoryId !== null) {
-    where.push(sql`${views.supportingAssets.categoryId} = ${conditions.categoryId}`);
+    where.push(sql`${assets.categoryId} = ${conditions.categoryId}`);
   }
   if (conditions.subcategoryId !== null) {
-    where.push(sql`${views.supportingAssets.subcategoryId} = ${conditions.subcategoryId}`);
+    where.push(sql`${assets.subcategoryId} = ${conditions.subcategoryId}`);
   }
   const regex = namePatternRegex(conditions.namePattern, conditions.namePatternKind);
   if (regex !== null) {
     where.push(or(
-      sql`${views.supportingAssets.displayName} ~* ${regex}`,
+      sql`${assets.displayName} ~* ${regex}`,
       exists(db.select({ matched: sql`1` }).from(views.supportingAssetSources)
         .innerJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, views.supportingAssetSources.id))
         .where(and(
-          eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id),
+          eq(views.supportingAssetSources.supportingAssetId, assets.id),
           sql`${views.supportingAssetMachineProperties.hostname} ~* ${regex}`,
         ))),
     )!);
@@ -42,7 +53,7 @@ const ruleMatchConditions = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
     where.push(exists(db.select({ matched: sql`1` }).from(views.supportingAssetTags)
       .innerJoin(views.tags, eq(views.tags.id, views.supportingAssetTags.tagId))
       .where(and(
-        eq(views.supportingAssetTags.supportingAssetId, views.supportingAssets.id),
+        eq(views.supportingAssetTags.supportingAssetId, assets.id),
         or(eq(views.tags.id, conditions.tagId), eq(views.tags.mergedIntoTagId, conditions.tagId)),
       ))));
   }
@@ -50,12 +61,27 @@ const ruleMatchConditions = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
     where.push(exists(db.select({ matched: sql`1` }).from(views.supportingAssetSources)
       .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.supportingAssetSources.connectorId))
       .where(and(
-        eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id),
+        eq(views.supportingAssetSources.supportingAssetId, assets.id),
         sql`${views.integrationSettings.source} = ${conditions.source}`,
       ))));
   }
   return where;
 };
+
+/** A person linked the asset to the primary asset: no rule holds that pair. */
+const manuallyLinked = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, assetId: AnyPgColumn, primaryAssetId: string): SQL =>
+  exists(db.select({ linked: sql`1` }).from(views.supportToPrimaryLinks).where(and(
+    eq(views.supportToPrimaryLinks.supportingAssetId, assetId),
+    eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId),
+    isNull(views.supportToPrimaryLinks.ruleId),
+  )));
+
+/** A person unlinked the asset from the primary asset: no rule links that pair again. */
+const ruleSuppressed = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, assetId: AnyPgColumn, primaryAssetId: string): SQL =>
+  exists(db.select({ suppressed: sql`1` }).from(views.dependencyRuleSuppressions).where(and(
+    eq(views.dependencyRuleSuppressions.supportingAssetId, assetId),
+    eq(views.dependencyRuleSuppressions.primaryAssetId, primaryAssetId),
+  )));
 
 export const assetDependenciesRepository = defineRepository({
   /** The ids among `ids` of the primary assets the caller can see. */
@@ -105,6 +131,7 @@ export const assetDependenciesRepository = defineRepository({
       primaryAssetName: views.primaryAssets.name,
       organizationName: views.organizations.name,
     }).from(views.supportToPrimaryLinks)
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .leftJoin(views.primaryAssets, eq(views.supportToPrimaryLinks.primaryAssetId, views.primaryAssets.id))
       .leftJoin(views.organizations, eq(views.primaryAssets.organizationId, views.organizations.id))
       .leftJoin(views.dependencyRules, eq(views.supportToPrimaryLinks.ruleId, views.dependencyRules.id))
@@ -121,7 +148,7 @@ export const assetDependenciesRepository = defineRepository({
       supportingAssetDerivedName: views.supportingAssets.derivedName,
       supportingAssetCategoryId: views.supportingAssets.categoryId,
     }).from(views.supportToPrimaryLinks)
-      .leftJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
+      .innerJoin(views.supportingAssets, eq(views.supportToPrimaryLinks.supportingAssetId, views.supportingAssets.id))
       .leftJoin(views.dependencyRules, eq(views.supportToPrimaryLinks.ruleId, views.dependencyRules.id))
       .where(eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId)),
 
@@ -197,37 +224,60 @@ export const assetDependenciesRepository = defineRepository({
     await db.delete(dependencyRules).where(inUuids(dependencyRules.id, ids));
   },
 
-  /** The supporting assets among `ids`, by display name, for a preview's list. */
-  findPreviewAssets: async ({ db, views }, ids: ReadonlyArray<string>, limit: number) => {
-    if (ids.length === 0) {
-      return [];
-    }
+  /**
+   * How many supporting assets a rule's conditions match, hidden ones included, split as a preview
+   * shows them: the ones it would link, and the ones a person linked or unlinked to `primaryAssetId`.
+   * Each count says how many of them the reader's markings hide.
+   */
+  countDependencyRuleMatches: async (ctx, tenantId: string, conditions: DependencyRuleConditions, primaryAssetId: string) => {
+    const { rawDb, views } = ctx;
+    const asset = alias(supportingAssets, 'matched_asset');
+    const { supportingAssets: visible, supportToPrimaryLinks: links, dependencyRuleSuppressions: suppressions } = views;
+    // Joined, each on at most one row (the pair is unique), never read as flags of a subquery:
+    // Postgres inlines a subquery's columns into every aggregate reading them, one lookup per aggregate.
+    const hidden = sql`${visible.id} is null`;
+    const manual = sql`${links.id} is not null`;
+    const suppressed = sql`${suppressions.supportingAssetId} is not null`;
+    const linkable = sql`${links.id} is null and ${suppressions.supportingAssetId} is null`;
+    const counted = (where: SQL) => sql<number>`(count(*) filter (where ${where}))::int`;
+    // eslint-disable-next-line no-restricted-syntax -- a marking hides an asset, never a count: every match of the tenant is counted, the missing visible row telling apart the ones the reader cannot see
+    const [row] = await rawDb().select({
+      total: counted(linkable),
+      totalHidden: counted(sql`${linkable} and ${hidden}`),
+      alreadyManual: counted(manual),
+      alreadyManualHidden: counted(sql`${manual} and ${hidden}`),
+      suppressed: counted(suppressed),
+      suppressedHidden: counted(sql`${suppressed} and ${hidden}`),
+    }).from(asset)
+      .leftJoin(visible, eq(visible.id, asset.id))
+      .leftJoin(links, and(eq(links.supportingAssetId, asset.id), eq(links.primaryAssetId, primaryAssetId), isNull(links.ruleId)))
+      .leftJoin(suppressions, and(eq(suppressions.supportingAssetId, asset.id), eq(suppressions.primaryAssetId, primaryAssetId)))
+      .where(and(eq(asset.tenantId, tenantId), ...ruleMatchConditions(ctx, asset, conditions)));
+    return row;
+  },
+  /** The first supporting assets by display name a rule would link to `primaryAssetId`, among those the reader sees. */
+  findDependencyRulePreviewAssets: async (ctx, conditions: DependencyRuleConditions, primaryAssetId: string, limit: number) => {
+    const { db, views } = ctx;
     return db.select({
       id: views.supportingAssets.id,
       name: views.supportingAssets.name,
       derivedName: views.supportingAssets.derivedName,
       categoryId: views.supportingAssets.categoryId,
       subcategoryId: views.supportingAssets.subcategoryId,
-    }).from(views.supportingAssets).where(inUuids(views.supportingAssets.id, ids))
+    }).from(views.supportingAssets)
+      .where(and(
+        ...ruleMatchConditions(ctx, views.supportingAssets, conditions),
+        not(manuallyLinked(ctx, views.supportingAssets.id, primaryAssetId)),
+        not(ruleSuppressed(ctx, views.supportingAssets.id, primaryAssetId)),
+      ))
       .orderBy(asc(views.supportingAssets.displayNameFolded), asc(views.supportingAssets.id))
       .limit(limit);
-  },
-  /** The supporting assets no rule may link to `primaryAssetId`: a person linked or unlinked the pair. */
-  findRuleBlockedSupportingAssetIdsOf: async ({ db, views }, primaryAssetId: string) => {
-    const manual = await db.select({ id: views.supportToPrimaryLinks.supportingAssetId }).from(views.supportToPrimaryLinks)
-      .where(and(eq(views.supportToPrimaryLinks.primaryAssetId, primaryAssetId), isNull(views.supportToPrimaryLinks.ruleId)));
-    const suppressed = await db.select({ id: views.dependencyRuleSuppressions.supportingAssetId }).from(views.dependencyRuleSuppressions)
-      .where(eq(views.dependencyRuleSuppressions.primaryAssetId, primaryAssetId));
-    return {
-      manual: new Set(manual.map((row) => row.id)),
-      suppressed: new Set(suppressed.map((row) => row.id)),
-    };
   },
   /** Every supporting asset a rule's conditions match, for the apply pass. */
   findDependencyRuleMatchIds: async (ctx, conditions: DependencyRuleConditions) => {
     const { db, views } = ctx;
     const rows = await db.select({ id: views.supportingAssets.id }).from(views.supportingAssets)
-      .where(and(...ruleMatchConditions(ctx, conditions)));
+      .where(and(...ruleMatchConditions(ctx, views.supportingAssets, conditions)));
     return rows.map((row) => row.id);
   },
   findEnabledDependencyRules: ({ db, views }) =>
@@ -434,7 +484,7 @@ export const assetDependenciesRepository = defineRepository({
       ))
       .groupBy(views.supportToSupportLinks.dependentAssetId);
   },
-  /** Ids only: the part of the chain past the depth is counted, never drawn. */
+  /** Ids only, hidden assets included: the part of the chain past the depth is counted, never drawn. */
   findProviderIdsOf: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return [];
@@ -485,7 +535,7 @@ export const assetDependenciesRepository = defineRepository({
     const [outgoing, incoming] = await Promise.all([read('from'), read('to')]);
     return [...outgoing, ...incoming];
   },
-  /** Ids only, from both ends: the relations past the depth are counted, never drawn. */
+  /** Ids only, from both ends, hidden assets included: the relations past the depth are counted, never drawn. */
   findRelatedIdsOf: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return [];
@@ -500,7 +550,7 @@ export const assetDependenciesRepository = defineRepository({
     ]);
     return [...outgoing, ...incoming];
   },
-  /** The lifts of `assetIds` whose identity is still in the inventory, with what decides whether each gives the band. */
+  /** The lifts of `assetIds` whose identity is still in the inventory and readable, with what decides whether each gives the band. */
   findCriticalityLiftsOf: async ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return { lifts: [], connectorReadings: [], setByHand: [] };
@@ -509,12 +559,10 @@ export const assetDependenciesRepository = defineRepository({
       db.select({
         supportingAssetId: views.supportingAssetCriticalityLifts.supportingAssetId,
         criticality: views.supportingAssetCriticalityLifts.criticality,
-        fromAssetId: views.supportingAssetCriticalityLifts.fromAssetId,
+        fromAssetId: views.supportingAssets.id,
       }).from(views.supportingAssetCriticalityLifts)
-        .where(and(
-          inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds),
-          isNotNull(views.supportingAssetCriticalityLifts.fromAssetId),
-        )),
+        .innerJoin(views.supportingAssets, eq(views.supportingAssetCriticalityLifts.fromAssetId, views.supportingAssets.id))
+        .where(inArray(views.supportingAssetCriticalityLifts.supportingAssetId, assetIds)),
       db.select({
         supportingAssetId: views.supportingAssetSources.supportingAssetId,
         criticality: views.supportingAssetSources.reportedCriticality,
@@ -546,8 +594,8 @@ export const assetDependenciesRepository = defineRepository({
       dependentAssetName: views.supportingAssets.name,
       dependentAssetDerivedName: views.supportingAssets.derivedName,
     }).from(views.supportToSupportLinks)
-      .leftJoin(views.supportingAssets, eq(views.supportToSupportLinks.dependentAssetId, views.supportingAssets.id))
-      .where(eq(views.supportToSupportLinks.providerAssetId, assetId)),
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.dependentAssetId, views.supportingAssets.id))
+      .where(and(eq(views.supportToSupportLinks.providerAssetId, assetId), assetReadable({ db, views }, assetId))),
   findSupportToSupportLinksAsDependent: async ({ db, views }, assetId: string) =>
     db.select({
       id: views.supportToSupportLinks.id,
@@ -556,8 +604,8 @@ export const assetDependenciesRepository = defineRepository({
       providerAssetName: views.supportingAssets.name,
       providerAssetDerivedName: views.supportingAssets.derivedName,
     }).from(views.supportToSupportLinks)
-      .leftJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
-      .where(eq(views.supportToSupportLinks.dependentAssetId, assetId)),
+      .innerJoin(views.supportingAssets, eq(views.supportToSupportLinks.providerAssetId, views.supportingAssets.id))
+      .where(and(eq(views.supportToSupportLinks.dependentAssetId, assetId), assetReadable({ db, views }, assetId))),
 
   /** The ids of the rows inserted: a row whose pair is already linked is left out, the stored link kept. */
   insertPrimaryToPrimaryLinks: async ({ db }, values: Array<typeof primaryToPrimaryLinks.$inferInsert>) =>
@@ -628,6 +676,7 @@ export const assetDependenciesRepository = defineRepository({
       evidenceRef: views.supportingAssetRelations.evidenceRef,
       lastReportedAt: views.supportingAssetRelations.lastReportedAt,
     }).from(views.supportingAssetRelations)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssetRelations.fromAssetId, views.supportingAssets.id))
       .where(and(
         eq(views.supportingAssetRelations.kind, 'reachable_from'),
         inUuids(views.supportingAssetRelations.toAssetId, assetIds),

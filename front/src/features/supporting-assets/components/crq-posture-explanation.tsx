@@ -1,3 +1,4 @@
+import { Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -19,7 +20,7 @@ import {
 } from '../../finding-score';
 import { formatPosturePoints } from './crq-posture-utils';
 import { postureBandLabel } from './posture-band-word';
-import { PostureReading } from './posture-reading';
+import { PostureReading, worstHiddenLabel } from './posture-reading';
 
 /** What a posture band says about the worst finding, which is what places an asset in it. */
 const postureBandReading = (band: PostureBand): string => {
@@ -84,13 +85,17 @@ const FindingsSection: FunctionComponent<{ tenantId: string, posture: CrqPosture
           <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
             <Trans>The worst</Trans>
           </span>
-          <Link
-            to="/$tenantId/{-$organizationId}/findings/$evidenceId"
-            params={{ tenantId, evidenceId: worstFinding.evidenceId }}
-            className="truncate font-content-base-bold text-content-base-bold text-filigran-brand-primary underline-offset-4 hover:underline"
-          >
-            {worstFinding.name}
-          </Link>
+          {worstFinding.evidenceId === null || worstFinding.name === null
+            ? <Text as="span" variant="content-base-bold" className="text-default-secondary">{worstHiddenLabel()}</Text>
+            : (
+              <Link
+                to="/$tenantId/{-$organizationId}/findings/$evidenceId"
+                params={{ tenantId, evidenceId: worstFinding.evidenceId }}
+                className="truncate font-content-base-bold text-content-base-bold text-filigran-brand-primary underline-offset-4 hover:underline"
+              >
+                {worstFinding.name}
+              </Link>
+            )}
         </span>
         <span className="flex shrink-0 items-baseline gap-3.5 font-content-compact text-content-compact text-default-secondary">
           <span>

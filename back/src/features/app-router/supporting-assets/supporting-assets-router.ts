@@ -269,15 +269,15 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
   // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One's CTEM cases read it through their OpenCRQ tool, by name
   getAttackPathReach: procedure
     .input(z.object({ supportingAssetId: z.uuid() }))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
-      .assetDependencies.getAttackPathReach(input.supportingAssetId)),
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => services.withOrigin(origin)
+      .assetDependencies.getAttackPathReach(input.supportingAssetId))),
   getSupportingAssetRelationGraph: procedure
     .input(z.object({
       supportingAssetId: z.uuid(),
       depth: z.number().int().min(1).max(DEPENDENCY_GRAPH_MAX_DEPTH).default(1),
     }))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
-      .assetDependencies.getSupportingAssetRelationGraph(input.supportingAssetId, input.depth)),
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => services.withOrigin(origin)
+      .assetDependencies.getSupportingAssetRelationGraph(input.supportingAssetId, input.depth))),
 
   /** Server-paged, searched and source-filtered — the contract `findingScore.listScoredFindings` already uses. */
   listSupportingAssets: procedure

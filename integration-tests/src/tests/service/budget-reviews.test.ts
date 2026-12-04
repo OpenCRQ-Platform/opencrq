@@ -341,7 +341,6 @@ describe('Budget Reviews Service', () => {
       expect(await scoped().budgetReviews.getBudgetReview(id)).toMatchObject({ periodStart: THIS_YEAR_START });
     });
 
-    // A scenario deleted afterwards leaves its row, which keeps hiding it from a reader not cleared for the markings it carried.
     it('should freeze the markings of each scenario on its tolerance row', async () => {
       const id = await createReview();
       await scoped().budgetReviews.createBudgetReviewLine(id, { name: 'Licences', nature: 'run', amountSpent: 1, capabilityIds: [capabilityIds[0]] });

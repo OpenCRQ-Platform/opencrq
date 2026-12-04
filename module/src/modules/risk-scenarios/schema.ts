@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { defineSecurityPolicies, nativeMarkingPolicy, riskScenarioMarkingPolicy, riskScenarioTenantIsolationPolicy, tenantIsolationPolicy } from '../../security';
+import { defineSecurityPolicies, nativeMarkingPolicy, riskScenarioTenantIsolationPolicy, tenantIsolationPolicy } from '../../security';
 import { attackOutcomes } from '../attack-outcomes/schema';
 import { businessValueCategories } from '../business-value-categories/schema';
 import { organizations } from '../organizations/schema';
@@ -99,4 +99,4 @@ export const riskScenarioRiskTolerances = pgTable('risk_scenario_risk_tolerances
   check('risk_scenario_risk_tolerances_probability_ck', sql`${table.maxExceedanceProbability} BETWEEN 0.001 AND 1`),
 ]);
 
-defineSecurityPolicies(riskScenarioRiskTolerances, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(riskScenarioRiskTolerances, riskScenarioTenantIsolationPolicy);

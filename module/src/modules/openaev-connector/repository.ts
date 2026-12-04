@@ -445,6 +445,7 @@ export const openaevConnectorRepository = defineRepository({
         platformTypes: scans.platformTypes,
       })
       .from(scans)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, scans.supportingAssetId))
       .where(eq(scans.supportingAssetId, supportingAssetId))
       .orderBy(sql`${scans.evaluatedAt} desc`, asc(scans.scenarioId))
       .limit(1);

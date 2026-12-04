@@ -17,6 +17,9 @@ import { entryOpenings } from '../entry-openings/schema';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
+import { assetReadable } from '../supporting-assets/asset-readable';
+import { DEFAULT_EVIDENCE_STATE } from '../supporting-assets/constants';
+import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
@@ -50,18 +53,21 @@ export const FINDING_SORT_KEYS = [
 
 export type FindingSortKey = (typeof FINDING_SORT_KEYS)[number];
 
+/** The findings and their scores, read through the secured views or, for a posture, the raw tables. */
+type ScoredFindingTables = Pick<RepositoryContext['views'], 'assetEvidence' | 'findingScores'> | { assetEvidence: typeof assetEvidence, findingScores: typeof findingScores };
+
 /** A row no recompute has filled carries no exploitability, and is left out rather than read as zero. */
-const applicableWithExploitability = (views: RepositoryContext['views']) => and(
-  eq(views.assetEvidence.currentState, 'applicable'),
-  isNotNull(views.findingScores.exploitability),
+const applicableWithExploitability = (tables: ScoredFindingTables) => and(
+  eq(tables.assetEvidence.currentState, 'applicable'),
+  isNotNull(tables.findingScores.exploitability),
 );
 
 /**
  * The band of the exploitability's 0 to 100 figure. The minimums are whole numbers, so comparing
  * the untruncated figure places a row exactly where `partFigure` would.
  */
-const exploitabilityBandConditions = (views: RepositoryContext['views']): Record<SeverityBand, SQL> => {
-  const figure = sql`(100 * ${views.findingScores.exploitability})`;
+const exploitabilityBandConditions = (tables: ScoredFindingTables): Record<SeverityBand, SQL> => {
+  const figure = sql`(100 * ${tables.findingScores.exploitability})`;
   return {
     critical: sql`${figure} >= ${SEVERITY_BAND_MINIMUMS.critical}`,
     high: sql`${figure} >= ${SEVERITY_BAND_MINIMUMS.high} and ${figure} < ${SEVERITY_BAND_MINIMUMS.critical}`,
@@ -863,37 +869,54 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.findingScores.band),
 
   /**
-   * The worst applicable finding and the applicable findings counted by band. The counts are window
-   * aggregates taken before the `limit`, so both come from one snapshot: a recompute committing
-   * between two statements could otherwise pair an old worst finding with new counts.
+   * The worst applicable finding and the applicable findings counted by band, over every finding of
+   * the asset whatever the reader's clearance: a marking hides a finding, never the posture computed
+   * from it, and the asset view still gates the read. The counts are window aggregates taken before
+   * the `limit`, so both come from one snapshot: a recompute committing between two statements could
+   * otherwise pair an old worst finding with new counts.
    */
-  findAssetPostureInputs: async ({ db, views }, supportingAssetId: string) => {
-    const bands = exploitabilityBandConditions(views);
+  findAssetPostureInputs: async ({ db, views, rawDb }, tenantId: string, supportingAssetId: string) => {
+    const tables = { assetEvidence, findingScores };
+    const bands = exploitabilityBandConditions(tables);
     const inBand = (condition: SQL) => sql<number>`(count(case when ${condition} then 1 end) over ())::int`;
-    const rows = await db
+    // eslint-disable-next-line no-restricted-syntax -- the finding view would drop the findings the reader's markings hide, which the posture counts; the tenant is named on the finding, which keys its score
+    const rows = await rawDb()
       .select({
         critical: inBand(bands.critical),
         high: inBand(bands.high),
         medium: inBand(bands.medium),
         low: inBand(bands.low),
-        evidenceId: views.findingScores.assetEvidenceId,
-        exploitability: views.findingScores.exploitability,
-        impact: views.findingScores.impact,
-        score: views.findingScores.score,
-        name: views.cve.cveId,
+        evidenceId: findingScores.assetEvidenceId,
+        exploitability: findingScores.exploitability,
+        impact: findingScores.impact,
+        score: findingScores.score,
       })
-      .from(views.findingScores)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.findingScores.assetEvidenceId))
-      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-      .innerJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
-      .where(and(eq(views.assetEvidence.supportingAssetId, supportingAssetId), applicableWithExploitability(views)))
+      .from(findingScores)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, findingScores.assetEvidenceId))
+      .where(and(
+        eq(assetEvidence.tenantId, tenantId),
+        eq(assetEvidence.supportingAssetId, supportingAssetId),
+        isNotNull(assetEvidence.cveId),
+        applicableWithExploitability(tables),
+        assetReadable({ db, views }, supportingAssetId),
+      ))
       .orderBy(
-        desc(views.findingScores.exploitability),
-        desc(views.findingScores.score),
-        asc(views.findingScores.assetEvidenceId),
+        desc(findingScores.exploitability),
+        desc(findingScores.score),
+        asc(findingScores.assetEvidenceId),
       )
       .limit(1);
     return rows.at(0) ?? null;
+  },
+
+  /** The CVE a finding names, undefined when the reader's markings hide the finding. */
+  findReadableFindingName: async ({ db, views }, evidenceId: string) => {
+    const [row] = await db
+      .select({ name: views.cve.cveId })
+      .from(views.assetEvidence)
+      .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
+      .where(eq(views.assetEvidence.id, evidenceId));
+    return row?.name;
   },
 
   /** The worst finding is picked in `findAssetPostureInputs`' order, so the journal names the one the dialog names. */
@@ -1082,7 +1105,7 @@ export const findingScoreRepository = defineRepository({
       .select({
         at: history.changedAt,
         score: history.score,
-        worstEvidenceId: history.worstAssetEvidenceId,
+        worstEvidenceId: views.assetEvidence.id,
         worstName: views.cve.cveId,
         worstExploitability: history.worstExploitability,
         critical: history.criticalCount,
@@ -1091,6 +1114,7 @@ export const findingScoreRepository = defineRepository({
         low: history.lowCount,
       })
       .from(history)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, history.supportingAssetId))
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.id, history.worstAssetEvidenceId))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .where(and(
@@ -1110,6 +1134,7 @@ export const findingScoreRepository = defineRepository({
     return db
       .select({ at: history.changedAt, score: history.score, band: history.band })
       .from(history)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
       .where(and(
         eq(history.assetEvidenceId, assetEvidenceId),
         gte(history.changedAt, sql`coalesce((${inForceAtSince}), ${since})`),
@@ -1128,6 +1153,7 @@ export const findingScoreRepository = defineRepository({
         at: views.assetEvidenceHistory.stateChangedAt,
       })
       .from(views.assetEvidenceHistory)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceHistory.assetEvidenceId))
       .where(inArray(views.assetEvidenceHistory.assetEvidenceId, evidenceIds))
       .orderBy(asc(views.assetEvidenceHistory.stateChangedAt), asc(views.assetEvidenceHistory.id));
   },
@@ -1239,6 +1265,7 @@ export const findingScoreRepository = defineRepository({
     ));
   },
 
+  /** Every cell of a readable asset, `readable: false` on one whose finding the reader's markings hide. */
   findAssetTechniqueScores: async ({ db, views }, supportingAssetId: string) => db
     .select({
       mitreTechniqueId: views.assetTechniqueScores.mitreTechniqueId,
@@ -1246,10 +1273,25 @@ export const findingScoreRepository = defineRepository({
       name: views.mitreTechniques.name,
       score: views.assetTechniqueScores.score,
       evidenceId: views.assetTechniqueScores.assetEvidenceId,
+      readable: sql<boolean>`${views.assetEvidence.id} is not null`,
     })
     .from(views.assetTechniqueScores)
+    .leftJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetTechniqueScores.assetEvidenceId))
     .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.assetTechniqueScores.mitreTechniqueId))
-    .where(eq(views.assetTechniqueScores.supportingAssetId, supportingAssetId)),
+    .where(and(
+      eq(views.assetTechniqueScores.supportingAssetId, supportingAssetId),
+      assetReadable({ db, views }, supportingAssetId),
+    )),
+
+  /** The techniques the asset's open findings name, as the TTP tab lists them. */
+  findAssetFindingTechniqueIds: async ({ db, views }, supportingAssetId: string) => db
+    .selectDistinct({ id: sql<string>`${views.assetEvidence.mitreTechniqueId}` })
+    .from(views.assetEvidence)
+    .where(and(
+      eq(views.assetEvidence.supportingAssetId, supportingAssetId),
+      eq(views.assetEvidence.currentState, DEFAULT_EVIDENCE_STATE),
+      isNotNull(views.assetEvidence.mitreTechniqueId),
+    )),
 
   /** What the door's applicability rule reads of an asset, its enabled state read as the door reads it. */
   findAssetEntryProfile: async ({ db, views }, supportingAssetId: string) => {

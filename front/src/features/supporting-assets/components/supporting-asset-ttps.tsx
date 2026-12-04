@@ -2,7 +2,7 @@ import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, ExpectationType } from '@app/module/client';
-import { DEFAULT_PHISHING_SUSCEPTIBILITY, resolveSeverityBand } from '@app/module/client';
+import { DEFAULT_PHISHING_SUSCEPTIBILITY, isCarriedByCategory, listedTechniqueIds, resolveSeverityBand, techniqueVerdict, withCarriedParents } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +28,7 @@ import { tallyHereLabel, tallyText, testTypeLabel } from './technique-test-label
 import { heldSeverityBand, heldShare } from './technique-tests-utils';
 import { categoryCarriesLabel, VERDICT_CHIP_SEVERITY, verdictFamily, verdictLabel } from './technique-verdict-labels';
 import { TechniqueVerdictLegend, TechniqueVerdictTiles } from './technique-verdict-tiles';
-import { countVerdicts, isCarriedByCategory, techniqueVerdict, verdictRank, withCarriedParents } from './technique-verdict-utils';
+import { countVerdicts, countWithHidden, verdictRank } from './technique-verdict-utils';
 
 interface SupportingAssetTtpsProps {
   categoryId: AssetCategory,
@@ -185,7 +185,12 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
   for (const technique of [...(matrix?.techniques ?? []), ...(applicableData ?? []), ...categoryTechniques, ...scoredTechniques]) {
     named.set('mitreTechniqueId' in technique ? technique.mitreTechniqueId : technique.id, { externalId: technique.externalId, name: technique.name });
   }
-  const shownIds = new Set([...categoryIds, ...(applicableData ?? []).map(({ id }) => id), ...scoresById.keys(), ...testsById.keys()]);
+  const shownIds = listedTechniqueIds({
+    carriedIds: categoryIds,
+    findingTechniqueIds: [...(applicableData ?? []).map(({ id }) => id), ...scoresById.keys()],
+    testedIds: testsById.keys(),
+    matrixIds: new Set((matrix?.techniques ?? []).map(({ id }) => id)),
+  });
 
   const techniques = [...shownIds].flatMap((id): Array<DrawerTechnique> => {
     const label = named.get(id);
@@ -205,7 +210,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       verdict: techniqueVerdict({ inCategory, vulnerable: scores !== null, prevention: tests.prevention, detection: tests.detection }),
     }];
   });
-  const counts = countVerdicts(techniques.map((technique) => technique.verdict));
+  const { counts, hiddenCounts } = countWithHidden(countVerdicts(techniques.map((technique) => technique.verdict)), scoresData?.hidden ?? []);
   const shown = verdictFilter === undefined ? techniques : techniques.filter((technique) => technique.verdict === verdictFilter);
   const drawerTechnique = drawer === null ? null : techniques.find((technique) => technique.id === drawer.id) ?? null;
   const openDrawer = (id: string) => setDrawer({ id, open: true });
@@ -249,7 +254,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
     );
   }
 
-  if (techniques.length === 0 && !isLoading) {
+  if (techniques.length === 0 && (scoresData?.hidden ?? []).length === 0 && !isLoading) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
         <Icon name="shield" size={24} className="text-default-secondary" />
@@ -270,6 +275,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       {!isLoading && (
         <TechniqueVerdictTiles
           counts={counts}
+          hiddenCounts={hiddenCounts}
           active={verdictFilter ?? null}
           onToggle={(verdict) => setFilters({ verdict: verdictFilter === verdict ? undefined : verdict })}
         />

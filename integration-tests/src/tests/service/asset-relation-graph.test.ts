@@ -1,5 +1,5 @@
 import type { AssetCriticality, ConnectorAssetInput, EventOrigin } from '@app/module';
-import { supportingAssetRelations } from '@app/module';
+import { SupportingAssetNotFoundError, supportingAssetRelations } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
@@ -156,7 +156,7 @@ describe('access relation graph', () => {
     const otherTenantId = await createTenant(services, adminUserId);
     const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
 
-    await expect(services.withOrigin(otherOrigin).assetDependencies.getSupportingAssetRelationGraph(laptop, 1)).rejects.toThrow('Access Denied');
+    await expect(services.withOrigin(otherOrigin).assetDependencies.getSupportingAssetRelationGraph(laptop, 1)).rejects.toThrow(SupportingAssetNotFoundError);
   });
 
   const configureOpenAev = async () => {

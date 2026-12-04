@@ -1,6 +1,6 @@
 import { newError } from '@app/utils';
 import type { SQL } from 'drizzle-orm';
-import { and, asc, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { CvssSeverityBucket } from '../cve/severity';
 import type { SeverityBand } from '../finding-score/bands';
 import type { RiskTolerance } from '../organizations/constants';
@@ -464,6 +464,8 @@ export const riskScenariosRepository = defineRepository({
    * What the evidence health of `supportingAssetIds` reads, in four passes the tenant's views bound:
    * each asset's category, its sources (connector, origin, last seen), whether one of its machine
    * sources reports an operating system version, and the newest test verdict over its findings.
+   * The source passes join the asset view, so an asset out of the reader's clearance has no row in
+   * any of them.
    */
   findEvidenceHealthInputs: async ({ db, views }, supportingAssetIds: Array<string>) => {
     if (supportingAssetIds.length === 0) {
@@ -477,9 +479,11 @@ export const riskScenariosRepository = defineRepository({
       // bounded-by: the sources of the scenario's reached assets
       db.select({ supportingAssetId: sources.supportingAssetId, connectorId: sources.connectorId, origin: sources.origin, lastSeenAt: sources.lastSeenAt })
         .from(sources)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, sources.supportingAssetId))
         .where(inUuids(sources.supportingAssetId, supportingAssetIds)),
       db.selectDistinct({ supportingAssetId: sources.supportingAssetId })
         .from(sources)
+        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, sources.supportingAssetId))
         .innerJoin(views.supportingAssetMachineProperties, eq(views.supportingAssetMachineProperties.supportingAssetSourceId, sources.id))
         .where(and(
           inUuids(sources.supportingAssetId, supportingAssetIds),
@@ -529,7 +533,8 @@ export const riskScenariosRepository = defineRepository({
   /**
    * What `placeFindingRows` needs for the assets a page of findings sits on, read from the reach of
    * `primaryAssetIds`, and the names of the assets and of their first way in. A provider comes back
-   * as one row however many assets depend on it, so the reads stay bounded by the page.
+   * as one row however many assets depend on it, so the reads stay bounded by the page. Its count of
+   * ways counts the dependents hidden from the reader, and its first way in is one the reader sees.
    */
   findReachWaysIn: async ({ db, views }, primaryAssetIds: Array<string>, assetIds: Array<string>) => {
     if (primaryAssetIds.length === 0 || assetIds.length === 0) {
@@ -562,9 +567,10 @@ export const riskScenariosRepository = defineRepository({
           providerAssetId: links.providerAssetId,
           count: sql<number>`count(distinct ${links.dependentAssetId})::int`,
           // Postgres has no `min(uuid)`; the uuid order is the order of their canonical text.
-          firstDependentAssetId: sql<string>`(array_agg(${links.dependentAssetId} order by ${links.dependentAssetId}))[1]`,
+          firstDependentAssetId: sql<string | null>`(array_agg(${links.dependentAssetId} order by ${links.dependentAssetId}) filter (where ${isNotNull(views.supportingAssets.id)}))[1]`,
         })
           .from(links)
+          .leftJoin(views.supportingAssets, eq(views.supportingAssets.id, links.dependentAssetId))
           .innerJoin(reach, and(eq(reach.supportingAssetId, links.dependentAssetId), inUuids(reach.primaryAssetId, primaryAssetIds)))
           .where(or(...reachedAbove))
           .groupBy(links.providerAssetId),
@@ -573,7 +579,7 @@ export const riskScenariosRepository = defineRepository({
     const names = await db
       .select({ id: views.supportingAssets.id, name: views.supportingAssets.name, derivedName: views.supportingAssets.derivedName })
       .from(views.supportingAssets)
-      .where(inUuids(views.supportingAssets.id, [...assetIds, ...dependentWays.map((ways) => ways.firstDependentAssetId)]));
+      .where(inUuids(views.supportingAssets.id, [...assetIds, ...dependentWays.flatMap((ways) => (ways.firstDependentAssetId === null ? [] : [ways.firstDependentAssetId]))]));
 
     return { waysIn: { depths, directLinks, dependentWays } satisfies ReachWaysIn, names };
   },

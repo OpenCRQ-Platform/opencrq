@@ -273,7 +273,6 @@ describe('a run', () => {
       controls: [control],
       actors: [{
         key: 'ransomware',
-        name: null,
         actorClass: 'ransomware_operator',
         knobs: { capability: 0.7, stealth: 0.4, patience: 0.2, attackRunDays: 5 },
         share: 1,

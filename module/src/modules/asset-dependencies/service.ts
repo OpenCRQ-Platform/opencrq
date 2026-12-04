@@ -24,7 +24,7 @@ import { requireTenantId } from '../../security';
 import { ASSET_CRITICALITY_SEVERITY, ATTACK_PATH_STALE_AFTER_DAYS } from '../supporting-assets/constants';
 import { primaryAssetsService } from '../primary-assets/service';
 import { liftGivesBand } from '../supporting-assets/criticality-lift';
-import { supportingAssetsService } from '../supporting-assets/service';
+import { SupportingAssetNotFoundError, supportingAssetsService } from '../supporting-assets/service';
 import { attackPathFreshSince, attackPathHops, primaryAssetsBehind, walkAttackPath } from './attack-path-reach';
 import { DEPENDENCY_GRAPH_MAX_ASSETS, DEPENDENCY_GRAPH_PROVIDERS_PER_ASSET } from './constants';
 import { canonicalLinkRoles, isStorableLinkRoleSet, UNKNOWN_LINK_ROLE } from './link-roles';
@@ -113,10 +113,10 @@ const conditionsOf = (rule: DependencyRuleConditions): DependencyRuleConditions 
   source: rule.source,
 });
 
-/** The ids a rule matches, a pattern the database refuses reported as the input's fault. */
-const matchIdsOf = async (repo: Repo, conditions: DependencyRuleConditions): Promise<Array<string>> => {
+/** A read of a rule's matches, a pattern the database refuses reported as the input's fault. */
+const readingMatches = async <T>(read: () => Promise<T>): Promise<T> => {
   try {
-    return await repo.findDependencyRuleMatchIds(conditions);
+    return await read();
   } catch (error) {
     if (isInvalidRegularExpression(error)) {
       throw new DependencyRuleRefusedError('The name pattern is not a valid regular expression');
@@ -124,6 +124,9 @@ const matchIdsOf = async (repo: Repo, conditions: DependencyRuleConditions): Pro
     throw error;
   }
 };
+
+const matchIdsOf = (repo: Repo, conditions: DependencyRuleConditions): Promise<Array<string>> =>
+  readingMatches(() => repo.findDependencyRuleMatchIds(conditions));
 
 const checkRuleInput = async (repo: Repo, input: DependencyRuleInput) => {
   if (!hasCondition(input)) {
@@ -562,7 +565,7 @@ const walkRelationsAround = async (repo: Repo, asset: DependencyGraphAsset, dept
   const liftOf = new Map<string, AccessRelationGraphAsset['criticalityLift']>();
   for (const row of liftReads.lifts) {
     const lifted = assets.get(row.supportingAssetId);
-    if (row.fromAssetId !== null && lifted !== undefined && liftGivesBand({
+    if (lifted !== undefined && liftGivesBand({
       lift: row.criticality,
       bandInEffect: lifted.criticality,
       connectorReadings: readingsOf.get(row.supportingAssetId) ?? [],
@@ -665,23 +668,24 @@ export const assetDependenciesService = defineService(
   /**
    * What a rule would hold if applied now: every supporting asset its conditions match, the ones a
    * person linked or unlinked to its primary asset left out, as the apply pass leaves them out. The
-   * count covers them all, the list the first by display name.
+   * counts cover them all, those the reader's markings hide included, the list the first the reader
+   * sees by display name.
    */
-  previewDependencyRule: async ({ repo }, input: DependencyRuleConditions & { primaryAssetId: string }, limit: number = DEPENDENCY_RULE_PREVIEW_LIMIT) => {
+  previewDependencyRule: async ({ repo, eventOrigin }, input: DependencyRuleConditions & { primaryAssetId: string }, limit: number = DEPENDENCY_RULE_PREVIEW_LIMIT) => {
     if (!hasCondition(input)) {
       throw new DependencyRuleRefusedError('A rule needs at least one condition');
     }
     if (!(await repo.findVisiblePrimaryAssetIds([input.primaryAssetId])).has(input.primaryAssetId)) {
       throw new PrimaryAssetNotFoundError();
     }
-    const matched = await matchIdsOf(repo, conditionsOf(input));
-    const blocked = await repo.findRuleBlockedSupportingAssetIdsOf(input.primaryAssetId);
-    const linkable = matched.filter((id) => !blocked.manual.has(id) && !blocked.suppressed.has(id));
+    const conditions = conditionsOf(input);
+    const counts = await readingMatches(() => repo.countDependencyRuleMatches(requireTenantId(eventOrigin), conditions, input.primaryAssetId));
     return {
-      total: linkable.length,
-      alreadyManual: matched.filter((id) => blocked.manual.has(id)).length,
-      suppressed: matched.filter((id) => blocked.suppressed.has(id)).length,
-      assets: await repo.findPreviewAssets(linkable, limit),
+      total: counts.total,
+      alreadyManual: counts.alreadyManual,
+      suppressed: counts.suppressed,
+      hidden: { total: counts.totalHidden, alreadyManual: counts.alreadyManualHidden, suppressed: counts.suppressedHidden },
+      assets: await repo.findDependencyRulePreviewAssets(conditions, input.primaryAssetId, limit),
     };
   },
   createDependencyRule: async ({ atomic, eventOrigin }, input: DependencyRuleInput & { id?: string }) => {
@@ -789,14 +793,14 @@ export const assetDependenciesService = defineService(
   getSupportingAssetDependencyGraph: async ({ repo }, supportingAssetId: string, depth: number): Promise<SupportingAssetDependencyGraph> => {
     const [asset] = await repo.findSupportingAssetsForGraph([supportingAssetId]);
     if (asset === undefined) {
-      throw newError('Access Denied');
+      throw new SupportingAssetNotFoundError();
     }
     return walkAroundSupportingAsset(repo, asset, depth);
   },
   getSupportingAssetRelationGraph: async ({ repo }, supportingAssetId: string, depth: number): Promise<AccessRelationGraph> => {
     const [asset] = await repo.findSupportingAssetsForGraph([supportingAssetId]);
     if (asset === undefined) {
-      throw newError('Access Denied');
+      throw new SupportingAssetNotFoundError();
     }
     return walkRelationsAround(repo, asset, depth);
   },
@@ -937,12 +941,12 @@ export const assetDependenciesService = defineService(
    * on an asset nothing depends on still counts towards the primary assets it opens the way to.
    * Each hop says whether an OpenAEV execution proved it or it is inferred, and which simulation
    * showed it; the assets carry the name, exposure and criticality the caller may read. An asset the
-   * caller cannot read stops the walk there and is never named (the origin too: Access Denied).
+   * caller cannot read stops the walk there and is never named, and an origin it cannot read is not found.
    */
   getAttackPathReach: async ({ repo }, supportingAssetId: string, now: Date = new Date()) => {
     const [origin] = await repo.findSupportingAssetsForGraph([supportingAssetId]);
     if (origin === undefined) {
-      throw newError('Access Denied');
+      throw new SupportingAssetNotFoundError();
     }
     const freshSince = attackPathFreshSince(now);
     const rows: Array<AttackPathHopRow> = [];
@@ -955,9 +959,8 @@ export const assetDependenciesService = defineService(
         assets.set(asset.id, asset);
         visible.add(asset.id);
       }
-      const kept = hops.filter((hop) => visible.has(hop.fromAssetId));
-      rows.push(...kept);
-      return kept;
+      rows.push(...hops);
+      return hops;
     });
     const hops = attackPathHops(depthOf, rows, visible);
     const reached = [...depthOf].filter(([, depth]) => depth > 0).map(([assetId, depth]) => {

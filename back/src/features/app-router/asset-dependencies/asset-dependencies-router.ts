@@ -19,6 +19,7 @@ import {
   PrimaryToPrimaryLinkRefusedError,
   SUPPORT_TO_PRIMARY_LINK_ROLES,
   SUPPORT_TO_PRIMARY_LINK_SOURCES,
+  SupportingAssetNotFoundError,
 } from '@app/module';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -88,6 +89,12 @@ const DEPENDENCY_RULE_PREVIEW_SCHEMA = z.object({
   alreadyManual: z.number().int(),
   /** Matched, but a person unlinked them from the primary asset: the rule never links them again. */
   suppressed: z.number().int(),
+  /** How many of each count the reader's markings hide: counted, never listed. */
+  hidden: z.object({
+    total: z.number().int(),
+    alreadyManual: z.number().int(),
+    suppressed: z.number().int(),
+  }),
   assets: z.array(z.object({
     id: z.uuid(),
     name: z.string().nullable(),
@@ -253,8 +260,8 @@ export const assetDependenciesRouter = (procedure: TenantProcedure) => router({
       supportingAssetId: z.uuid(),
       depth: z.number().int().min(1).max(DEPENDENCY_GRAPH_MAX_DEPTH).default(DEPENDENCY_GRAPH_DEFAULT_DEPTH),
     }))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
-      .assetDependencies.getSupportingAssetDependencyGraph(input.supportingAssetId, input.depth)),
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(SupportingAssetNotFoundError, () => services.withOrigin(origin)
+      .assetDependencies.getSupportingAssetDependencyGraph(input.supportingAssetId, input.depth))),
 
   createSupportToSupportLinks: procedure
     .input(z.array(z.object({

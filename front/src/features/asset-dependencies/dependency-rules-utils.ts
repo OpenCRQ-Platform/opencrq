@@ -1,6 +1,7 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { AssetCategory, AssetSubcategory, DependencyRuleNamePatternKind, IntegrationSource } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
+import { plural, t } from '@lingui/core/macro';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type DependencyRule = RouterOutputs['assetDependencies']['listDependencyRules'][number];
@@ -75,3 +76,29 @@ export const conditionSummaries = (rule: DependencyRule, labels: DependencyRuleC
   ...(rule.tagId === null ? [] : [labels.tag(rule.tagName ?? rule.tagId)]),
   ...(rule.source === null ? [] : [labels.source(rule.source)]),
 ];
+
+export interface DependencyRulePreviewCounts {
+  total: number,
+  alreadyManual: number,
+  suppressed: number,
+  hidden: { total: number, alreadyManual: number, suppressed: number },
+}
+
+/** One sentence per count, each saying how many of its assets the reader's markings hide. */
+export const previewSummary = ({ total, alreadyManual, suppressed, hidden }: DependencyRulePreviewCounts): string => {
+  const { total: hiddenTotal, alreadyManual: hiddenManual, suppressed: hiddenSuppressed } = hidden;
+  const sentences = [hiddenTotal > 0
+    ? t`Links ${plural(total, { one: '# supporting asset', other: '# supporting assets' })}, ${plural(hiddenTotal, { one: '# hidden by your clearance', other: '# hidden by your clearance' })}.`
+    : plural(total, { one: 'Links # supporting asset.', other: 'Links # supporting assets.' })];
+  if (alreadyManual > 0) {
+    sentences.push(hiddenManual > 0
+      ? t`${plural(alreadyManual, { one: '# more already linked by hand is left as it is', other: '# more already linked by hand are left as they are' })}, ${plural(hiddenManual, { one: '# hidden', other: '# hidden' })}.`
+      : plural(alreadyManual, { one: '# more already linked by hand is left as it is.', other: '# more already linked by hand are left as they are.' }));
+  }
+  if (suppressed > 0) {
+    sentences.push(hiddenSuppressed > 0
+      ? t`${plural(suppressed, { one: '# more a person unlinked is never linked again', other: '# more a person unlinked are never linked again' })}, ${plural(hiddenSuppressed, { one: '# hidden', other: '# hidden' })}.`
+      : plural(suppressed, { one: '# more a person unlinked is never linked again.', other: '# more a person unlinked are never linked again.' }));
+  }
+  return sentences.join(' ');
+};
