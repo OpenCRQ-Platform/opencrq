@@ -25,7 +25,7 @@ export const ConnectorWorksPanel: FunctionComponent<{ source: ConnectorSource }>
 
   if (!producesRuns) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>This connector ingests continuously and produces no runs.</Trans>
       </Text>
     );

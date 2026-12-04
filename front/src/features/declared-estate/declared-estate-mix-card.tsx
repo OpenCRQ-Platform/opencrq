@@ -39,7 +39,7 @@ const CategoryRow: FunctionComponent<{ category: DeclaredEstateMixCategory, larg
       </span>
       <span className="flex h-7 [grid-area:bar]">
         {category.size > 0 && (
-          <span className="flex h-full gap-0.5 overflow-hidden rounded-[var(--fds-radius-sm)]" style={{ width: `${(category.size / largest) * 100}%` }}>
+          <span className="flex h-full gap-0.5 overflow-hidden rounded-[var(--radius-sm)]" style={{ width: `${(category.size / largest) * 100}%` }}>
             {category.kinds.map((entry, index) => {
               const { subcategory } = declaredEstateKindNames(entry.kind);
               const answer = declaredEstateRangeLabel(entry.bounds.low, entry.bounds.high);

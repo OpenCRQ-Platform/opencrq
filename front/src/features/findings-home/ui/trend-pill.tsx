@@ -8,15 +8,15 @@ import { formatNumber } from '../../../utils/format-number';
 import { formatSignedDelta, resolveTrendDirection } from '../findings-panel-utils';
 
 export const MARK_TONE_CLASSES: Record<TrendDirection, string> = {
-  worse: 'text-[color:var(--fds-color-feedback-error-primary)]',
-  better: 'text-[color:var(--fds-color-feedback-success-primary)]',
-  flat: 'text-[color:var(--fds-text-default-secondary)]',
+  worse: 'text-[color:var(--color-feedback-error-primary)]',
+  better: 'text-[color:var(--color-feedback-success-primary)]',
+  flat: 'text-[color:var(--text-default-secondary)]',
 };
 
 export const PILL_GROUND_CLASSES: Record<TrendDirection, string> = {
-  worse: 'bg-[var(--fds-color-feedback-error-secondary-transparency-30)]',
-  better: 'bg-[var(--fds-color-feedback-success-secondary-transparency-30)]',
-  flat: 'bg-[var(--fds-bg-elevation-highlight-layer-0)]',
+  worse: 'bg-feedback-error-secondary-transparency-30',
+  better: 'bg-feedback-success-secondary-transparency-30',
+  flat: 'bg-[var(--bg-elevation-highlight-layer-0)]',
 };
 
 const MARK_ICON: Record<TrendDirection, IconName> = {

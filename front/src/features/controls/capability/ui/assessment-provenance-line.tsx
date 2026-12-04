@@ -21,14 +21,14 @@ export const AssessmentProvenanceLine: FunctionComponent<AssessmentProvenanceLin
     const author = by?.name ?? null;
     if (derivedFrom.length === 0) {
       return (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {author === null ? <Trans>Derived {when}</Trans> : <Trans>Adopted {when} by {author}</Trans>}
         </Text>
       );
     }
     const connectorName = joinSourceNames(derivedFrom);
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         {author === null
           ? <Trans>Derived from {connectorName} {when}</Trans>
           : <Trans>Adopted from {connectorName} {when} by {author}</Trans>}
@@ -37,21 +37,21 @@ export const AssessmentProvenanceLine: FunctionComponent<AssessmentProvenanceLin
   }
   if (by === null) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Declared {when} by a deleted user</Trans>
       </Text>
     );
   }
   if (by.name === null) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Declared {when}</Trans>
       </Text>
     );
   }
   const author = by.name;
   return (
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>Declared {when} by {author}</Trans>
     </Text>
   );

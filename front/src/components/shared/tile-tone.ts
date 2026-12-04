@@ -30,14 +30,14 @@ interface TilePaint {
 
 export const tileTonePaint = (tone: TileTone): TilePaint => {
   if (tone === 'brand') {
-    const brand = 'var(--fds-color-filigran-brand-primary)';
-    return { fill: 'var(--fds-color-filigran-brand-primary-transparency-10)', glyph: brand, text: brand };
+    const brand = 'var(--color-filigran-brand-primary)';
+    return { fill: 'var(--color-filigran-brand-primary-transparency-10)', glyph: brand, text: brand };
   }
   const family = TONE_FAMILY[tone];
   return {
-    fill: `var(--fds-color-feedback-${family}-secondary-transparency-30)`,
-    glyph: `var(--fds-color-feedback-${family}-primary)`,
-    text: `var(--fds-color-feedback-${family}-tertiary)`,
+    fill: `var(--color-feedback-${family}-secondary-transparency-30)`,
+    glyph: `var(--color-feedback-${family}-primary)`,
+    text: `var(--color-feedback-${family}-tertiary)`,
   };
 };
 

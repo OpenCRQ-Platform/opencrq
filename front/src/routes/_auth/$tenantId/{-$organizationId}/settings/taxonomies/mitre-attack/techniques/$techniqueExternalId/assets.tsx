@@ -80,7 +80,7 @@ const TechniqueAssets = () => {
       header: t`Category`,
       size: 140,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.assetCategoryId ? getAssetCategoryLabel(row.original.assetCategoryId) : <EmptyValue />}
         </span>
       ),
@@ -91,7 +91,7 @@ const TechniqueAssets = () => {
       header: t`Criticality`,
       size: 110,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.assetCriticality ? getAssetCriticalityLabel(row.original.assetCriticality) : <EmptyValue />}
         </span>
       ),
@@ -144,7 +144,7 @@ const TechniqueAssets = () => {
         if (!dateValue) {
           return <EmptyValue />;
         }
-        return <span className="text-muted-foreground">{formatDate(dateValue)}</span>;
+        return <span className="text-default-secondary">{formatDate(dateValue)}</span>;
       },
     },
   ];
@@ -152,7 +152,7 @@ const TechniqueAssets = () => {
   return (
     <div className="flex flex-col gap-6">
       <SectionCard title={t`Impacted assets activity`}>
-        <Text variant="content-compact" className="text-muted-foreground">{t`Applicable assets over the last year`}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{t`Applicable assets over the last year`}</Text>
         <TechniqueAssetsActivityChart mitreTechniqueId={technique.id} />
       </SectionCard>
       <SectionCard title={t`Affected assets`}>

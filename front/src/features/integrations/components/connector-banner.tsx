@@ -20,8 +20,8 @@ export const ConnectorBanner: FunctionComponent<{
   children: ReactNode,
 }> = ({ severity, title, children }) => (
   <div
-    className="flex items-start gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
-    style={{ background: `var(--fds-color-feedback-${severity}-secondary-transparency-30)` }}
+    className="flex items-start gap-2.5 rounded-[var(--radius-sm)] px-5 py-3"
+    style={{ background: `var(--color-feedback-${severity}-secondary-transparency-30)` }}
   >
     <Icon name="triangle-alert" size={20} className={cn('mt-0.5', ICON_COLOR[severity])} />
     <div className="font-content-base text-content-base">

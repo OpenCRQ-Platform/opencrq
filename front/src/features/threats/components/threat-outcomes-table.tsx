@@ -57,7 +57,7 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
               to="/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId"
               params={{ attackOutcomeId: id }}
               title={name}
-              className="block max-w-full truncate whitespace-nowrap rounded font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="block max-w-full truncate whitespace-nowrap rounded font-medium hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               {name}
             </Link>
@@ -93,7 +93,7 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
   return (
     <SectionCard title={t`Attack outcomes`} className="h-full" cardClassName="flex-1">
       <div className="flex flex-col gap-2">
-        {judgedOnLabel !== null && <Text variant="content-compact" className="text-muted-foreground">{t`Judged by OpenCRQ on ${judgedOnLabel}`}</Text>}
+        {judgedOnLabel !== null && <Text variant="content-compact" className="text-default-secondary">{t`Judged by OpenCRQ on ${judgedOnLabel}`}</Text>}
         <DataPageLayout
           data={tableRows}
           columns={columns}
@@ -116,7 +116,7 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
               className="w-64"
             />
           )}
-          emptyState={<Text variant="content-compact" className="text-muted-foreground">{emptyMessage()}</Text>}
+          emptyState={<Text variant="content-compact" className="text-default-secondary">{emptyMessage()}</Text>}
         />
         {unmatchedCount > 0 && (
           <Text

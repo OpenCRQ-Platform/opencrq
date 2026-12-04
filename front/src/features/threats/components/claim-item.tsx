@@ -80,10 +80,10 @@ const activityWindowSentence = (claim: ProofClaim): string => {
  * end without scrolling sideways. Nothing here truncates.
  */
 export const ClaimItem: FunctionComponent<ClaimItemProps> = ({ claim, statement, caption, unstatedConfidence, href }): ReactElement => (
-  <li className="flex flex-col gap-xs">
+  <li className="flex flex-col gap-1">
     <Text variant="content-base">{statement}</Text>
-    {caption && <Text variant="content-compact" className="text-muted-foreground">{caption}</Text>}
-    <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-2 text-muted-foreground">
+    {caption && <Text variant="content-compact" className="text-default-secondary">{caption}</Text>}
+    <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-2 text-default-secondary">
       <span>{recordedSentence(claim)}</span>
       <span>{confidenceSentence(claim, unstatedConfidence)}</span>
       <span>{activityWindowSentence(claim)}</span>

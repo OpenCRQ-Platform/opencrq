@@ -22,10 +22,10 @@ export const ControlGapPane: FunctionComponent<ControlGapPaneProps> = ({ techniq
   const categoryLabel = getAssetCategoryLabel(categoryId);
   return (
     <div
-      className="flex flex-col gap-3 rounded-[var(--fds-radius-sm)] border border-dashed p-4"
-      style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}
+      className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-dashed p-4"
+      style={{ borderColor: 'var(--border-elevation-subtle)' }}
     >
-      <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+      <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
         <Trans>Nothing stands on these</Trans>
       </span>
       <ul className="flex flex-col gap-1">
@@ -39,7 +39,7 @@ export const ControlGapPane: FunctionComponent<ControlGapPaneProps> = ({ techniq
       <Link
         to="/$tenantId/{-$organizationId}/settings/taxonomies/supporting-asset-categories/$categoryId"
         params={{ tenantId, categoryId }}
-        className="font-content-base text-content-base text-primary underline-offset-4 hover:underline"
+        className="font-content-base text-content-base text-filigran-brand-primary underline-offset-4 hover:underline"
       >
         {t`Declare a control on the ${categoryLabel} family`}
       </Link>

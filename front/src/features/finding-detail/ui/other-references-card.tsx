@@ -26,8 +26,8 @@ export const OtherReferencesCard: FunctionComponent<{ references: Array<Remediat
         {references.map((reference) => (
           <li
             key={reference.url}
-            className="border-b py-3 last:border-b-0"
-            style={{ borderColor: 'var(--fds-border-elevation-subtle-soft)' }}
+            className="border-b py-3"
+            style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}
           >
             <ReferenceLink reference={reference} />
           </li>

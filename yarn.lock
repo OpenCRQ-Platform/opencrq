@@ -116,7 +116,6 @@ __metadata:
     maplibre-gl: "npm:6.20.0"
     nconf: "npm:0.13.0"
     pmtiles: "npm:4.5.0"
-    postcss: "npm:8.5.34"
     react: "npm:19.3.1"
     react-apexcharts: "npm:1.7.0"
     react-day-picker: "npm:10.0.2"
@@ -12240,7 +12239,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"postcss@npm:8.5.34, postcss@npm:^8.5.33":
+"postcss@npm:^8.5.33":
   version: 8.5.34
   resolution: "postcss@npm:8.5.34"
   dependencies:

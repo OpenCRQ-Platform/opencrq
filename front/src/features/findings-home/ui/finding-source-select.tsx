@@ -33,7 +33,7 @@ export const FindingSourceSelect: FunctionComponent<FindingSourceSelectProps> = 
               {source === NO_SOURCE && <GapIcon name="user-round" size={16} />}
               {icon !== null && <img src={icon} alt="" className="h-3.5 w-3.5 rounded-full object-contain" />}
               {sourceFilterLabel(source)}
-              <span className="text-muted-foreground">({findingCount})</span>
+              <span className="text-default-secondary">({findingCount})</span>
             </span>
           </SelectItem>
         );

@@ -76,7 +76,7 @@ const MarkerOverlay: FunctionComponent<MarkerOverlayProps> = ({ marker, points, 
       {y !== null && (
         <span
           aria-hidden
-          className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current text-default-primary ring-2 ring-background"
+          className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current text-default-primary ring-2 ring-[var(--bg-elevation-default)]"
           style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
         />
       )}
@@ -182,7 +182,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
   return (
     <div className="flex flex-col gap-1" style={{ paddingTop: between(20, 0, collapse) }}>
       <div className="flex w-full gap-2" style={{ height: between(224, 64, collapse) }}>
-        <Text as="div" variant="content-caption" aria-hidden className="relative shrink-0 overflow-hidden text-muted-foreground" style={{ opacity: fade, maxWidth: (1 - collapse) * 120 }}>
+        <Text as="div" variant="content-caption" aria-hidden className="relative shrink-0 overflow-hidden text-default-secondary" style={{ opacity: fade, maxWidth: (1 - collapse) * 120 }}>
           <span className="invisible block whitespace-nowrap">{formatValue(domain.max)}</span>
           <span className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${whole.maxY * 100}%` }}>
             {formatValue(domain.max)}
@@ -194,7 +194,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
           )}
         </Text>
         <div
-          className="relative h-full min-w-0 flex-1 cursor-crosshair touch-none select-none text-primary"
+          className="relative h-full min-w-0 flex-1 cursor-crosshair touch-none select-none text-filigran-brand-primary"
           onPointerDown={(event) => {
             // The gesture starts from the runs on screen: the router may not have handed back the
             // range just committed yet.
@@ -235,7 +235,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
           <div className="absolute inset-0" style={zoom > 0 ? { clipPath: 'inset(-24px 0)' } : undefined}>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 bg-primary/5"
+              className="pointer-events-none absolute inset-y-0 bg-filigran-brand-primary/5"
               style={{ left: `${inView(xs[shown[0]]) * 100}%`, width: `${(inView(xs[shown[1]]) - inView(xs[shown[0]])) * 100}%` }}
             />
             <svg
@@ -290,7 +290,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
             {hoveredPoint !== null && (
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-0 border-l border-dashed border-muted-foreground/50"
+                className="pointer-events-none absolute inset-y-0 border-l border-dashed border-elevation-default"
                 style={{ left: `${hoveredPoint.x * 100}%` }}
               />
             )}
@@ -321,13 +321,13 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
                     className="group absolute inset-y-0 z-10 flex w-3.5 -translate-x-1/2 cursor-ew-resize justify-center focus-visible:outline-none"
                     style={{ left: `${inView(xs[index]) * 100}%` }}
                   >
-                    <span className="h-full w-[1.5px] bg-primary" />
-                    <span className="absolute top-1/2 h-6 w-2 -translate-y-1/2 rounded-sm bg-primary ring-focus group-focus-visible:ring-2" />
+                    <span className="h-full w-[1.5px] bg-filigran-brand-primary" />
+                    <span className="absolute top-1/2 h-6 w-2 -translate-y-1/2 rounded-sm bg-filigran-brand-primary ring-focus group-focus-visible:ring-2" />
                   </span>
                   {point !== null && point !== undefined && (
                     <span
                       aria-hidden
-                      className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-background"
+                      className="pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-filigran-brand-primary ring-2 ring-[var(--bg-elevation-default)]"
                       style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
                     />
                   )}
@@ -337,7 +337,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
             {hoveredPoint !== null && hovered?.value !== null && hovered?.value !== undefined && (
               <span
                 aria-hidden
-                className="pointer-events-none absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current text-default-primary ring-2 ring-background"
+                className="pointer-events-none absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current text-default-primary ring-2 ring-[var(--bg-elevation-default)]"
                 style={{ left: `${hoveredPoint.x * 100}%`, top: `${hoveredPoint.y * 100}%` }}
               />
             )}
@@ -347,16 +347,16 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
               {collapse > 0.5
                 ? (
                   <span className="flex items-baseline gap-2 whitespace-nowrap">
-                    <Text as="span" variant="content-compact" className="text-muted-foreground">{hoverDate}</Text>
+                    <Text as="span" variant="content-compact" className="text-default-secondary">{hoverDate}</Text>
                     <Text as="span" variant="content-base-bold">{formatValue(hovered.value)}</Text>
                   </span>
                 )
                 : (
                   <>
-                    <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Run of {hoverDate}</Trans></Text>
+                    <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Run of {hoverDate}</Trans></Text>
                     <Text as="span" variant="content-base-bold">{formatValue(hovered.value)}</Text>
                     {hoverChange !== null && (
-                      <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{hoverChange} since the previous run</Trans></Text>
+                      <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>{hoverChange} since the previous run</Trans></Text>
                     )}
                   </>
                 )}
@@ -364,7 +364,7 @@ export const RunChangesCurve: FunctionComponent<RunChangesCurveProps> = ({ point
           )}
         </div>
       </div>
-      <Text as="div" variant="content-caption" aria-hidden className="flex justify-between overflow-hidden text-muted-foreground" style={{ opacity: fade, maxHeight: (1 - collapse) * 24 }}>
+      <Text as="div" variant="content-caption" aria-hidden className="flex justify-between overflow-hidden text-default-secondary" style={{ opacity: fade, maxHeight: (1 - collapse) * 24 }}>
         <span>{formatDate(timeAtX(points, view.from))}</span>
         <span>{formatDate(timeAtX(points, view.to))}</span>
       </Text>

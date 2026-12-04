@@ -40,7 +40,7 @@ export const CapabilityAssessmentSection: FunctionComponent<CapabilityAssessment
               provenanceAction={(
                 <Link
                   {...linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'events' })}
-                  className="text-primary hover:underline"
+                  className="text-filigran-brand-primary hover:underline"
                 >
                   <Text as="span" variant="content-compact"><Trans>View events</Trans></Text>
                 </Link>

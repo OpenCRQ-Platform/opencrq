@@ -14,7 +14,7 @@ export const OpenctiStreamOption: FunctionComponent<{ stream: OpenctiStream }> =
   <div className="flex w-full min-w-0 items-start gap-3">
     <span className="flex min-w-0 flex-col">
       <span className="truncate">{stream.name}</span>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         <OpenctiStreamFilterPrecis precis={streamFilterPrecis(stream.filterGroup, stream.rawFilter, stream.verdict)} />
       </Text>
     </span>

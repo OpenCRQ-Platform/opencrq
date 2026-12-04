@@ -21,7 +21,7 @@ const KIND_TONE: Record<ScoreEventKind, string> = {
   rise: 'text-feedback-error-primary',
   fall: 'text-feedback-success-primary',
   first: 'text-feedback-info-primary',
-  held: 'text-muted-foreground',
+  held: 'text-default-secondary',
 };
 
 /** The same reading as KIND_TONE, on the design-system chip: its fill and hairline in the tone's own colour. */
@@ -86,7 +86,7 @@ const EventRow: FunctionComponent<{ event: ScoreEvent }> = ({ event }) => {
           {eventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {detail !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{detail}</Text>}
+        {detail !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{detail}</Text>}
       </span>
     </div>
   );
@@ -101,20 +101,20 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
 
   if (lines === undefined) {
     return isError
-      ? <p className="text-muted-foreground"><Trans>The score history could not be loaded.</Trans></p>
-      : <p className="text-muted-foreground"><Trans>Loading history…</Trans></p>;
+      ? <p className="text-default-secondary"><Trans>The score history could not be loaded.</Trans></p>
+      : <p className="text-default-secondary"><Trans>Loading history…</Trans></p>;
   }
 
   const events = buildScoreEvents(lines, now);
   if (events.length === 0) {
-    return <p className="text-muted-foreground"><Trans>No history yet.</Trans></p>;
+    return <p className="text-default-secondary"><Trans>No history yet.</Trans></p>;
   }
 
   const columns: Array<ColumnDefWithOptionsHeader<ScoreEvent, unknown>> = [
     { id: 'event', cell: ({ row }) => <EventRow event={row.original} /> },
     {
       id: 'at',
-      cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-muted-foreground">{formatDateMinute(row.original.at)}</Text>,
+      cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-default-secondary">{formatDateMinute(row.original.at)}</Text>,
     },
   ];
 
@@ -124,7 +124,7 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
       columns={columns}
       title={<Trans>Events</Trans>}
       headerActions={(
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {plural(events.length, { one: '# event', other: '# events' })}
         </Text>
       )}

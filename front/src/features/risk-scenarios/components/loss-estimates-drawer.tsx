@@ -96,7 +96,7 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
   ];
 
   return (
-    <div id={lossEstimateRowDomId(row.lossDriverId)} className="flex scroll-mt-4 flex-col border-b border-border/40 py-2">
+    <div id={lossEstimateRowDomId(row.lossDriverId)} className="flex scroll-mt-4 flex-col border-b border-elevation-subtle py-2">
       <div className={ROW_GRID_CLASSNAME}>
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate">{catalogRow.lossDriverName}</span>
@@ -105,7 +105,7 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
         </div>
         <IconButtonGroup items={sourceItems} value={row.source} onChange={onSourceChange} />
         {isPosture ? (
-          <p className="col-span-3 text-right italic text-muted-foreground"><Trans>declared zero</Trans></p>
+          <p className="col-span-3 text-right italic text-default-secondary"><Trans>declared zero</Trans></p>
         ) : isAuto ? (
           <>
             <span className="text-right tabular-nums">{formatEstimate(effective.minValue)}</span>
@@ -131,7 +131,7 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
             />
           </>
         )}
-        <span className="text-right font-medium tabular-nums text-primary">
+        <span className="text-right font-medium tabular-nums text-filigran-brand-primary">
           {pert === null ? <EmptyValue /> : formatDollar(pert)}
         </span>
         {onRemove ? (
@@ -139,7 +139,7 @@ const EstimateRowEditor: FunctionComponent<EstimateRowEditorProps> = ({
         ) : <span />}
       </div>
       {errorCode && (
-        <Text variant="content-compact" className="text-right text-destructive">{VALIDATION_ERROR_MESSAGES[errorCode]()}</Text>
+        <Text variant="content-compact" className="text-right text-feedback-error-primary">{VALIDATION_ERROR_MESSAGES[errorCode]()}</Text>
       )}
       {savedMeanwhile && !sameDraftRow(row, savedMeanwhile) && (
         <div className="mt-2">
@@ -329,14 +329,14 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
 
   return (
     <DrawerFormBody onSubmit={form.handleSubmit((values) => void save(values).catch(() => undefined))}>
-      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 rounded-sm bg-muted/40 px-4 py-3">
+      <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 rounded-sm bg-elevation-highlight px-4 py-3">
         <TotalTile label={t`Min`} value={totals.min} />
         <TotalTile label={t`Most Likely`} value={totals.likely} />
         <TotalTile label={t`Max`} value={totals.max} />
         <TotalTile label={t`PERT Expected`} value={totals.pert} emphasized />
       </div>
 
-      <Text as="div" variant="content-compact" className={`${ROW_GRID_CLASSNAME} uppercase border-b border-border pb-2 text-muted-foreground`}>
+      <Text as="div" variant="content-compact" className={`${ROW_GRID_CLASSNAME} uppercase border-b border-elevation-subtle pb-2 text-default-secondary`}>
         <span><Trans>Loss Driver</Trans></span>
         <span><Trans>Source</Trans></span>
         <span className="text-right"><Trans>Min ($)</Trans></span>
@@ -350,7 +350,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
         {renderGroup(recommendedGroups, false)}
 
         <div className="flex items-center gap-2 pt-6 pb-1">
-          <Text as="span" variant="title-xs" className="text-orange"><Trans>Not recommended for this scenario</Trans></Text>
+          <Text as="span" variant="title-xs" className="text-feedback-warning-primary"><Trans>Not recommended for this scenario</Trans></Text>
           <InfoTooltip label={t`Not recommended for this scenario`}>
             <p><Trans>The loss model does not recommend these drivers for this attack outcome and this scenario's business resources. Their amounts are kept and counted.</Trans></p>
           </InfoTooltip>
@@ -375,7 +375,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
                 <span className="flex flex-col py-1">
                   <span>{option.lossDriverName}</span>
                   {option.lossDriverDescription && (
-                    <Text as="span" variant="content-compact" className="line-clamp-1 text-muted-foreground">{option.lossDriverDescription}</Text>
+                    <Text as="span" variant="content-compact" className="line-clamp-1 text-default-secondary">{option.lossDriverDescription}</Text>
                   )}
                 </span>
               )}
@@ -394,7 +394,7 @@ const LossEstimatesForm: FunctionComponent<LossEstimatesFormProps> = ({
       </div>
 
       {changedCount > 0 && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {plural(changedCount, { one: '# driver changed', other: '# drivers changed' })}
         </Text>
       )}
@@ -420,8 +420,8 @@ interface TotalTileProps {
 
 const TotalTile: FunctionComponent<TotalTileProps> = ({ label, value, emphasized }) => (
   <div className="flex flex-col">
-    <Text as="span" variant="content-compact" className={`${emphasized ? 'text-primary' : 'text-muted-foreground'}`}>{label}</Text>
-    <Text as="span" variant="title-sm" className={`tabular-nums ${emphasized ? 'text-primary' : ''}`}>{formatDollar(value)}</Text>
+    <Text as="span" variant="content-compact" className={`${emphasized ? 'text-filigran-brand-primary' : 'text-default-secondary'}`}>{label}</Text>
+    <Text as="span" variant="title-sm" className={`tabular-nums ${emphasized ? 'text-filigran-brand-primary' : ''}`}>{formatDollar(value)}</Text>
   </div>
 );
 

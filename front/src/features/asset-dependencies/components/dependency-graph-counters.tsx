@@ -37,7 +37,7 @@ const AssetChip: FunctionComponent<AssetChipProps> = ({ asset, selected, onSelec
     onClick={() => onSelect(selected ? null : asset.id)}
     className={cn(
       'flex h-6 items-center gap-1.5 rounded-full border px-2.5',
-      selected ? 'border-primary bg-primary/20 text-primary' : 'border-elevation-subtle-soft hover:bg-hover',
+      selected ? 'border-filigran-brand-primary bg-filigran-brand-primary/20 text-filigran-brand-primary' : 'border-elevation-subtle-soft hover:bg-elevation-hover',
     )}
   >
     <span
@@ -87,7 +87,7 @@ export const DependencyGraphCounters: FunctionComponent<DependencyGraphCountersP
               onClick={() => setOpenKey(isOpen ? null : counter.key)}
               className={cn(
                 'flex items-center gap-1.5 rounded-md px-2 py-1',
-                isOpen ? 'bg-hover' : 'hover:bg-hover',
+                isOpen ? 'bg-elevation-hover' : 'hover:bg-elevation-hover',
               )}
             >
               {isOpen

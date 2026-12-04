@@ -42,12 +42,12 @@ provoke: real data and neighbours expose shifts, token quirks and competing moti
   component, or judging in different sessions or by different people; say so.
 - No `/lint`, `/check-ts`, `/test`, `i18n:extract` or comment polish: it only has to run.
 - **FDS first, non-compliance flagged.** Build the prototype (not its control panel) from
-  `@filigran/design-system` components and `--fds-*` tokens. Read contracts and values from
+  `@filigran/design-system` components and tokens. Read contracts and values from
   `node_modules/@filigran/design-system/dist/` (`meta.mjs`, `tokens/theme.css`), never from
   memory. Compliance is recommended, not required: any deviation is allowed, listed with its
   reason in the report (§4), so keep that list as you build. Reasons that count: a non-FDS
-  component already on the host page, a component missing from FDS, a component only in FDS
-  `main` (version gap), or a collision workaround.
+  component already on the host page, a component missing from FDS, or a component only in FDS
+  `main` (version gap).
 - Shared-component edits limited to what prototypes need, so what would survive stays visible.
 - Stop at the prototypes: making one real is the user's call, with conventions back in force.
   Never commit or push unless asked.
@@ -77,14 +77,11 @@ Switch in place by default. Copies laid out next to each other only for still, v
 (spacing, colour, badge style): only one copy can be operated, animated copies compete, and some
 behaviours exist once per page.
 
-Colours come from FDS tokens by name (`--fds-*`) and text from `Text`:
-`bg-[var(--fds-bg-elevation-heading)]`, `border-[color:var(--fds-border-elevation-default)]`. Never
-Tailwind's default palette or `text-sm`-style sizes. `tokens/theme.css` lists the names unprefixed
-(`--bg-elevation-heading`); the app serves each as `--fds-<name>` from the generated
-`front/src/styles/fds.css` (minified: grep it, never read it whole). Only the prefixed names paint:
-the unprefixed ones (`--bg-elevation-*`) are raw HSL triples that paint nothing inside `var()`.
-Spacing has no token per size, only the base `--fds-spacing` (0.25rem, like Tailwind's `--spacing`):
-use the Tailwind scale (`p-4`, `gap-2`). If a class on an FDS element looks ignored, see
+Colours come from FDS tokens and text from `Text`: the FDS utilities (`bg-elevation-heading`,
+`border-elevation-default`, `text-default-secondary`), or `bg-[var(--bg-elevation-heading)]` for a
+token with no utility. Never Tailwind's default palette, which the FDS theme removes, or
+`text-sm`-style sizes. `tokens/theme.css` lists every name. Spacing has no token per size: use the
+Tailwind scale (`p-4`, `gap-2`). If a colour class looks ignored, see "Colours" in
 `design-system.instructions.md`.
 
 ## 3. Conditions the dev machine hides
@@ -116,8 +113,7 @@ use the Tailwind scale (`p-4`, `gap-2`). If a class on an FDS element looks igno
 
 Per prototype (and toggle where it matters): how it felt, what went wrong (shift, flicker, lag,
 moving target, state that reads as a bug), whether it earns its place. Then the **non-FDS deviations**, if any
-(one short list): each with its reason (non-FDS host component / gap / version gap / collision
-workaround) and what adopting the real change would take. Then a recommendation and what to try
+(one short list): each with its reason (non-FDS host component / gap / version gap) and what adopting the real change would take. Then a recommendation and what to try
 next, and wait. When the user picks one, list what the real change keeps (a generic
 hook, a shared prop, the settled values) and drops (panel, other prototypes, conditions, the
 delay link).

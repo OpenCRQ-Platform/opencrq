@@ -13,7 +13,7 @@ interface DossierFieldProps {
 
 export const DossierField: FunctionComponent<DossierFieldProps> = ({ label, children, freshness, info, className }) => (
   <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-    <span className="flex items-center gap-1.5 font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+    <span className="flex items-center gap-1.5 font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
       {label}
       {info}
     </span>

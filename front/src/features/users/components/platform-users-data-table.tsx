@@ -50,13 +50,13 @@ export const PlatformUsersDataTable: FunctionComponent = () => {
       size: 300,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-elevation-highlight text-xs font-medium">
             {getInitials(row.original.name, row.original.email)}
           </div>
           <div className="flex flex-col">
             <span className="font-medium">{row.original.name ?? row.original.email}</span>
             {row.original.name && (
-              <span className="text-xs text-muted-foreground">{row.original.email}</span>
+              <span className="text-xs text-default-secondary">{row.original.email}</span>
             )}
           </div>
         </div>
@@ -93,7 +93,7 @@ export const PlatformUsersDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem
               onClick={() => void navigate({ href: userHref(row.original.id) })}
             >

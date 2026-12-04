@@ -34,7 +34,7 @@ interface FigureRowProps {
 const FigureRow: FunctionComponent<FigureRowProps> = ({ label, children }) => (
   <div className="flex items-baseline justify-between gap-2">
     <Text as="dt" variant="content-compact" className="truncate text-default-secondary">{label}</Text>
-    <Text as="dd" variant="content-compact" className="m-0 shrink-0 tabular-nums">{children}</Text>
+    <Text as="dd" variant="content-compact" className="shrink-0 tabular-nums">{children}</Text>
   </div>
 );
 
@@ -52,7 +52,7 @@ export const TreatmentPlanCard: FunctionComponent<TreatmentPlanCardProps> = ({ p
     <Card gap={16} padding={16} className={`h-full ${CARD_CONTENT_FILLS}`} data-testid="treatment-plan-card" onClick={() => onNavigate(plan.id)}>
       <CardHeader
         action={(
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem onClick={() => onDelete(plan.id)}>
               <Trans>Delete</Trans>
             </IconActionsItem>
@@ -83,7 +83,7 @@ export const TreatmentPlanCard: FunctionComponent<TreatmentPlanCardProps> = ({ p
           </FigureRow>
         </dl>
       </div>
-      <div className="flex flex-col gap-1.5 border-t border-[color:var(--fds-border-elevation-subtle-soft)] pt-2.5">
+      <div className="flex flex-col gap-1.5 border-t border-[color:var(--border-elevation-subtle-soft)] pt-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5">
             <Text as="span" variant="content-caption" className="truncate text-default-secondary">
@@ -94,7 +94,7 @@ export const TreatmentPlanCard: FunctionComponent<TreatmentPlanCardProps> = ({ p
           <Text
             as="span"
             variant="content-caption"
-            className={overdue ? 'shrink-0 text-[color:var(--fds-color-feedback-error-tertiary)]' : 'shrink-0 text-default-secondary'}
+            className={overdue ? 'shrink-0 text-[color:var(--color-feedback-error-tertiary)]' : 'shrink-0 text-default-secondary'}
           >
             {due === null ? <Trans>No due date</Trans> : <Trans>Due {due}</Trans>}
           </Text>

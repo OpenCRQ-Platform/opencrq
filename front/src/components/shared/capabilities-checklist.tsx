@@ -70,7 +70,7 @@ export const CapabilitiesChecklist: FunctionComponent<CapabilitiesChecklistProps
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <Text as="span" variant="content-compact" className="font-normal">{title}</Text>
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           <Trans>{assignedCount} of {totalCount} assigned</Trans>
         </Text>
       </div>
@@ -96,7 +96,7 @@ export const CapabilitiesChecklist: FunctionComponent<CapabilitiesChecklistProps
                             <TooltipHintProvider>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Icon name="info" size={16} className="text-muted-foreground" />
+                                  <Icon name="info" size={16} className="text-default-secondary" />
                                 </TooltipTrigger>
                                 <TooltipContent>{i18n._(capabilityInfo.description)}</TooltipContent>
                               </Tooltip>

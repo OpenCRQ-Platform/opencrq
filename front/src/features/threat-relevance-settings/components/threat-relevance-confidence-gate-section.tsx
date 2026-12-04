@@ -16,7 +16,7 @@ interface ThreatRelevanceConfidenceGateSectionProps {
 
 export const ThreatRelevanceConfidenceGateSection: FunctionComponent<ThreatRelevanceConfidenceGateSectionProps> = ({ control }) => (
   <SectionCard title={t`Confidence gate`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>A claim from a producer is read only when the source confidence it carries reaches this level. Claims below it are stored, not read: nothing is discarded, and lowering the gate brings them back without re-importing anything. The attack outcome probabilities OpenCRQ's internal model gives each threat do not depend on this gate. A new level applies the next time a list is read.</Trans>
     </Text>
     <Controller

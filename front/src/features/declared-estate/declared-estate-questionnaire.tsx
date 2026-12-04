@@ -61,7 +61,7 @@ const KindRow: FunctionComponent<KindRowProps> = ({ kind, draft, onChange, measu
   const error = draftError(draft);
 
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-x-6 gap-y-2 border-t border-elevation-subtle-soft py-3 first:border-t-0">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-x-6 gap-y-2 border-t border-elevation-subtle-soft py-3">
       <div className="flex min-w-0 flex-[1_1_200px] flex-col pt-2 sm:max-w-[240px]">
         <Text as="span" variant="content-compact-bold">{category}</Text>
         {subcategory !== null && <Text as="span" variant="content-caption" className="text-default-secondary">{subcategory}</Text>}

@@ -23,7 +23,7 @@ describe('SegmentBar', () => {
 
     expect(bandsOf(container).map((band) => band.className.includes('border-l-2'))).toEqual([false, true, true]);
     // The hatched band's own dark border variant would otherwise paint over the gap.
-    expect(bandsOf(container)[2].className).toContain('dark:border-l-[hsl(var(--card))]');
+    expect(bandsOf(container)[2].className).toContain('dark:border-l-[var(--bg-elevation-default-layer-1)]');
     expect(bandsOf(container).every((band) => band.className.includes('min-w-2'))).toBe(true);
   });
 

@@ -10,6 +10,11 @@ import { useTRPC } from '../../../lib';
 import { formatFractionAsPercent, getCvssSeverity } from '../../../utils';
 import { Panel, RankedList } from '../components/slick-primitives';
 
+/** The design system ships no data-visualisation palette, and its theme removes Tailwind's: the bar keeps
+ *  Tailwind's amber-600 and amber-400, written out. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
+const LEVERAGE_BAR = 'bg-[oklch(66.6%_0.179_58.318)]/60 dark:bg-[oklch(82.8%_0.189_84.429)]/60';
+
 interface SlickLeverageWidgetProps {
   organizationId?: string,
 }
@@ -50,7 +55,7 @@ export const SlickLeverageWidget: FunctionComponent<SlickLeverageWidgetProps> = 
           )}
           {severity && <Chip severity={severity.tone} label={severity.label} />}
           {epss !== null && (
-            <Text variant="content-caption" className="text-muted-foreground">
+            <Text variant="content-caption" className="text-default-secondary">
               <Trans>EPSS {epss}</Trans>
             </Text>
           )}
@@ -97,10 +102,10 @@ export const SlickLeverageWidget: FunctionComponent<SlickLeverageWidgetProps> = 
         rows={rows}
         isLoading={data === undefined}
         empty={<Trans>No active finding.</Trans>}
-        barClassName="bg-amber-600/60 dark:bg-amber-400/60"
+        barClassName={LEVERAGE_BAR}
       />
       {cves.length > 0 && (
-        <Text variant="content-compact" className="text-muted-foreground border-t pt-2.5">
+        <Text variant="content-compact" className="text-default-secondary border-t pt-2.5">
           <Plural
             value={cleared}
             one="These fixes would close # finding across the estate."

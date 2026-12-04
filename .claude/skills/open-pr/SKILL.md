@@ -12,7 +12,7 @@ branch name. The evidence folder is the `evidence` path of
 ## 1. Pre-flight, and stop on any red
 
 - `git status` clean of anything you did not mean to commit, and `git diff main...HEAD --stat`
-  read line by line for a stray file: a generated `fds.css`, a `development.local.json`, a
+  read line by line for a stray file: a `development.local.json`, a
   screenshot that wandered inside the repository.
 - Exactly **one** new migration versus `origin/main`:
   `git diff --name-only origin/main...HEAD -- module/src/db/migrations/*.sql`. More than one is

@@ -47,7 +47,7 @@ type CreatedScenario = Pick<RiskScenarioRow, 'id' | 'name' | 'noMappedAsset' | '
 const ReadinessLink: FunctionComponent<{ stepKey: OnboardingStepKey }> = ({ stepKey }) => {
   const label = ONBOARDING_STEPS.find((step) => step.key === stepKey)?.label() ?? '';
   return (
-    <Link {...getStepLink(stepKey)} className="text-primary underline-offset-4 hover:underline">
+    <Link {...getStepLink(stepKey)} className="text-filigran-brand-primary underline-offset-4 hover:underline">
       <Text as="span" variant="content-compact">{t`Complete ${label}`}</Text>
     </Link>
   );
@@ -88,7 +88,7 @@ const ScenarioOutcomeBody: FunctionComponent<{ scenario: CreatedScenario }> = ({
 /** A scenario targets primary assets, so a scope with none sends the reader to Protect. */
 export const NoPrimaryAssetNotice: FunctionComponent = () => (
   <Text as="p" variant="content-compact" role="status">
-    <Trans>Scenarios need a primary asset. Add one in the <Link {...getStepLink('protect')} className="text-primary underline-offset-4 hover:underline">Protect step</Link>.</Trans>
+    <Trans>Scenarios need a primary asset. Add one in the <Link {...getStepLink('protect')} className="text-filigran-brand-primary underline-offset-4 hover:underline">Protect step</Link>.</Trans>
   </Text>
 );
 

@@ -34,7 +34,7 @@ export interface HistoryRowDescription {
 }
 
 export const HistoryEntryIcon: FunctionComponent<{ state: string, isFirst: boolean }> = ({ state, isFirst }) => {
-  const borderColor = state === 'applicable' ? 'border-green-500' : 'border-destructive';
+  const borderColor = state === 'applicable' ? 'border-feedback-success-primary' : 'border-feedback-error-primary';
   const glyph = isFirst ? <Icon name="plus" size={16} /> : <Icon name="pencil" size={16} />;
   return <div className={`p-2 rounded-full border ${borderColor}`}>{glyph}</div>;
 };

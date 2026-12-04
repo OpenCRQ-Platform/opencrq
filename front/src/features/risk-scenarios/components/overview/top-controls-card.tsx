@@ -38,7 +38,7 @@ const ControlRow: FunctionComponent<{ control: TopControlToImprove }> = ({ contr
         currentCoverage={control.currentCoverage}
         upgradedCoverage={control.upgradedCoverage}
       />
-      <Text as="span" variant="content-compact" className="whitespace-nowrap text-green-600">
+      <Text as="span" variant="content-compact" className="whitespace-nowrap text-feedback-success-primary">
         -{formatDollar(control.aleReduction)}
       </Text>
     </div>

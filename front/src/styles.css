@@ -1,35 +1,46 @@
-/*
- * `fds.css` is a full Tailwind build whose class names (rounded-md, text-sm, ring-2, ...)
- * collide with over 200 of ours. It is imported unlayered on purpose: unlayered rules beat
- * layered ones, so every shared name resolves to the design system's value, which is the
- * system the app is migrating onto. Our own build still supplies the utilities the design
- * system does not ship, roughly 80% of what we use.
- *
- * Do not move it into a cascade layer to reverse that. A layer hands the shared names back
- * to the app, and its position cannot be stated once: the dev server honours an `@layer`
- * statement that the production build drops in favour of import order, so the two disagree.
- */
 @import '@fontsource-variable/geologica';
 @import '@fontsource-variable/ibm-plex-sans';
 /* IBM Plex Mono ships no variable face; the console reads at 400 and its run headers at 500. */
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 
-@import './components/legacy-ui/theme.css';
 @import 'tw-animate-css';
 @import 'tailwindcss';
-@import './styles/fds.css';
+/* The design system's host setup for a Tailwind 4 app: its tokens and utilities join our own build,
+   which scans its components (`dist/index.mjs` only re-exports them) for the classes they carry. `motion.css` holds the keyframes of
+   its drawer, snackbar and skeleton. */
+@import '@filigran/design-system/tokens/theme.css';
+@import '@filigran/design-system/styles/gradient-helpers.css';
+@import '@filigran/design-system/styles/motion.css';
 @import './styles/fds-patches.css';
 
-@variant dark (.dark &);
+@source '../../node_modules/@filigran/design-system/dist/**/*.mjs';
 
-/*
- * Plain rule (unlayered) so it beats the layered `w-72` utility from
- * PopoverContent's base classes. 
- */
-.popover-content-width-same-as-its-trigger {
-  width: var(--radix-popover-trigger-width);
-  max-height: var(--radix-popover-content-available-height);
+@custom-variant dark (&:is(.dark *), &:is(.dark));
+@custom-variant light (&:is(.light *), &:is(.light));
+
+/* Used by the vendored accordion only, and leaves with it. */
+@theme {
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+}
+
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height, 0px);
+  }
+}
+
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height, 0px);
+  }
+  to {
+    height: 0;
+  }
 }
 
 /*
@@ -41,27 +52,39 @@
   z-index: 2;
 }
 
+::-webkit-scrollbar {
+  width: 0.4rem;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 100vh;
+  border: 0.1rem solid var(--bg-elevation-default-layer-0);
+  background: var(--bg-elevation-default-layer-3);
+}
+
 /*
  * Discreet thin scrollbar for scrollable widget bodies (dashboard tables/lists).
- * scrollbar-width/color override the global ::-webkit-scrollbar theming from
- * the legacy theme on these elements (Chromium 121+ and Firefox).
+ * scrollbar-width/color override the global ::-webkit-scrollbar theming above
+ * on these elements (Chromium 121+ and Firefox).
  */
 .scrollbar-discreet {
   scrollbar-width: thin;
-  scrollbar-color: hsl(var(--border)) transparent;
+  scrollbar-color: var(--border-elevation-subtle) transparent;
 }
 
 :root {
-  --font-ibm-plex-sans: 'IBM Plex Sans Variable', 'IBM Plex Sans';
-  --font-geologica: 'Geologica Variable', 'Geologica';
-
   /*
    * @filigran/design-system names the font families it expects but ships no
    * @font-face, so its tokens must point at the variable families loaded above.
    */
-  --fds-font-sans-geologica: 'Geologica Variable', Geologica, sans-serif;
-  --fds-font-sans-plex: 'IBM Plex Sans Variable', 'IBM Plex Sans', sans-serif;
-  --fds-font-mono-plex: 'IBM Plex Mono', monospace;
+  --font-sans-geologica: 'Geologica Variable', Geologica, sans-serif;
+  --font-sans-plex: 'IBM Plex Sans Variable', 'IBM Plex Sans', sans-serif;
+  --font-mono-plex: 'IBM Plex Mono', monospace;
 
   /*
    * Design system flyouts and tooltips portal with z-[var(--fds-z-overlay,50)].
@@ -79,7 +102,7 @@
   }
 
   * {
-    @apply border-border;
+    @apply border-elevation-subtle;
   }
 
   /* TW4 removed cursor:pointer from Preflight for buttons — restore it */
@@ -91,12 +114,12 @@
   /* The Named Style of `Text variant="content-base"`, read from its tokens: whatever carries no
      `Text` of its own inherits it. */
   body {
-    @apply bg-background text-foreground;
-    font-family: var(--fds-font-content-base);
-    font-size: var(--fds-text-content-base);
-    font-weight: var(--fds-font-weight-content-base);
-    line-height: var(--fds-leading-content-base);
-    letter-spacing: var(--fds-tracking-content-base);
+    @apply bg-elevation-default text-default-primary;
+    font-family: var(--font-content-base);
+    font-size: var(--text-content-base);
+    font-weight: var(--font-weight-content-base);
+    line-height: var(--leading-content-base);
+    letter-spacing: var(--tracking-content-base);
     min-width: 900px;
     overflow-x: auto;
     overflow-y: hidden;
@@ -150,10 +173,11 @@
 
 /*
  * ApexCharts 4 appends its own stylesheet to <head> after ours, hence the `.apexcharts-canvas`
- * ancestor to outrank it. Its dark tooltip is translucent, which shows the curve through the text.
+ * ancestor to outrank it. Its dark tooltip is translucent, which shows the curve through the text,
+ * so it takes the surface of the design system's tooltip (its `bg-tooltip` utility).
  */
 .apexcharts-canvas .apexcharts-tooltip.apexcharts-theme-dark {
-  background: rgb(30, 30, 30);
+  background: var(--border-elevation-subtle);
 }
 
 /* ApexCharts 4 sets a bolder weight, as an SVG attribute, on each month or year boundary of a time axis. */

@@ -8,7 +8,7 @@ import type { FunctionComponent } from 'react';
  * missing is how much each threat weighs, not the threats themselves, which other cards already list.
  */
 export const ScenarioMixturePendingNotice: FunctionComponent = () => (
-  <div className="flex items-center gap-2 rounded-l-sm border-l-2 border-l-highlight bg-card px-4 py-3">
+  <div className="flex items-center gap-2 rounded-l-sm border-l-2 bg-[var(--bg-elevation-default-layer-1)] px-4 py-3">
     <Spinner size="sm" />
     <Text variant="content-compact">
       <Trans>Weighing the threats for this scenario. This page updates on its own once it is done.</Trans>
@@ -21,7 +21,7 @@ export const ScenarioMixturePendingNotice: FunctionComponent = () => (
  * wraps rather than inherit a truncating cell's ellipsis, which would cut it with no hover text.
  */
 export const ScenarioMixturePendingLabel: FunctionComponent = () => (
-  <Text as="span" variant="content-compact" className="flex items-center gap-2 whitespace-normal text-muted-foreground">
+  <Text as="span" variant="content-compact" className="flex items-center gap-2 whitespace-normal text-default-secondary">
     <Spinner size="sm" />
     <span><Trans>Threats being weighed</Trans></span>
   </Text>

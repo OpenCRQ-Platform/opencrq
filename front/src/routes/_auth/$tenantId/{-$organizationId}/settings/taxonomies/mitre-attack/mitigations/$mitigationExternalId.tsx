@@ -32,7 +32,7 @@ const MitigationDetail = () => {
             <InfoField title={t`External ID`} value={mitigation.externalId} />
             <CardField title={t`Reference`}>
               {mitigation.url
-                ? <a href={mitigation.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{mitigation.url}</a>
+                ? <a href={mitigation.url} target="_blank" rel="noopener noreferrer" className="text-filigran-brand-primary hover:underline break-all">{mitigation.url}</a>
                 : <EmptyValue />}
             </CardField>
           </div>

@@ -8,7 +8,7 @@ import { formatFractionAsPercent } from '../../../utils/format-number';
 import { useTheme } from '../../../providers';
 import { actorClassLabel } from '../../threats';
 
-const RESIDUAL_VAR = 'hsl(var(--muted-foreground))';
+const RESIDUAL_VAR = 'var(--text-default-secondary)';
 
 /**
  * Column hue reuses the two chart series colours the dashboard already gives ApexCharts,
@@ -21,7 +21,7 @@ const nodeColor = (node: PositionedNode, index: number, count: number, series: A
   const base = node.column === 'actor' ? series[1] : series[0];
   const ramp = 92 - (index / Math.max(count - 1, 1)) * 40;
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS colour expression, not copy
-  return `color-mix(in srgb, ${base} ${Math.round(ramp)}%, hsl(var(--card)))`;
+  return `color-mix(in srgb, ${base} ${Math.round(ramp)}%, var(--bg-elevation-default-layer-1))`;
 };
 
 /**
@@ -188,7 +188,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
             key={title}
             x={geometry.columnX[index] + 1}
             y={12}
-            fill="hsl(var(--muted-foreground))"
+            fill="var(--text-default-secondary)"
             style={{
               fontSize: COLUMN_FONT,
               textTransform: 'uppercase',
@@ -202,7 +202,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
           x={geometry.width - 1}
           y={12}
           textAnchor="end"
-          fill="hsl(var(--muted-foreground))"
+          fill="var(--text-default-secondary)"
           style={{
             fontSize: COLUMN_FONT,
             textTransform: 'uppercase',
@@ -255,7 +255,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
                 width={node.width}
                 height={node.height}
                 rx={4}
-                fill={`color-mix(in srgb, ${color} 18%, hsl(var(--card)))`}
+                fill={`color-mix(in srgb, ${color} 18%, var(--bg-elevation-default-layer-1))`}
                 stroke={color}
                 strokeWidth={1}
               />
@@ -264,7 +264,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
               <text
                 x={node.x + PADDING}
                 y={twoRow ? centerY - 3 : centerY + 4}
-                fill="hsl(var(--foreground))"
+                fill="var(--text-default-primary)"
                 style={{ fontSize: LABEL_FONT }}
                 // Underlines only inside an anchor: a chip with no destination has no `group`
                 // ancestor, so the variant never matches.
@@ -294,7 +294,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
                     <text
                       x={node.x + PADDING + valueWidth + META_GAP}
                       y={centerY + 9}
-                      fill="hsl(var(--muted-foreground))"
+                      fill="var(--text-default-secondary)"
                       style={{ fontSize: META_FONT }}
                     >
                       {clip(meta, metaAvailable, META_FONT)}
@@ -304,7 +304,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
                     x={node.x + node.width - PADDING}
                     y={centerY + 9}
                     textAnchor="end"
-                    fill="hsl(var(--muted-foreground))"
+                    fill="var(--text-default-secondary)"
                     style={{ fontSize: META_FONT }}
                   >
                     {share}
@@ -352,7 +352,7 @@ export const SankeyFlow: FunctionComponent<SankeyFlowProps> = ({ flow, formatVal
               href={link.href}
               aria-label={`${label}, ${valueText}`}
               tabIndex={0}
-              className="group cursor-pointer transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="group cursor-pointer transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               onClick={activate(link)}
               {...isolation}
             >

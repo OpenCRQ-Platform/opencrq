@@ -23,7 +23,7 @@ export const ConnectorUnavailableBody: FunctionComponent<ConnectorUnavailableBod
             href={documentationUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-primary underline-offset-4 hover:underline"
+            className="text-filigran-brand-primary underline-offset-4 hover:underline"
           >
             <Text as="span" variant="content-compact">{t`See the documentation`}</Text>
           </a>

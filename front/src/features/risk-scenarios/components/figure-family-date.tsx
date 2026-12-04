@@ -34,7 +34,7 @@ export const FigureFamilyDate: FunctionComponent<FigureFamilyDateProps> = ({ ris
 
   return (
     <div className="flex items-center gap-2">
-      <Text as="span" variant="content-compact" className="text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         <Trans>Computed on {computedAt}, before the current ALE.</Trans>
       </Text>
       <Button

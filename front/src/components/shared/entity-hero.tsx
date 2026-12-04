@@ -27,8 +27,8 @@ export const EntityHero: FunctionComponent<EntityHeroProps> = ({ kindIcon, overl
       action={actions}
     >
       <div className="flex min-w-0 flex-col gap-0.5">
-        <Text as="span" variant="content-caption" className="font-semibold uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">{overline}</Text>
-        <Text as="h1" variant="title-md" className="m-0 min-w-0 truncate">{title}</Text>
+        <Text as="span" variant="content-caption" className="font-semibold uppercase text-default-secondary">{overline}</Text>
+        <Text as="h1" variant="title-md" className="min-w-0 truncate">{title}</Text>
         {subtitle !== undefined && subtitle !== null && <div className="min-w-0 truncate">{subtitle}</div>}
       </div>
     </HeroHeader>

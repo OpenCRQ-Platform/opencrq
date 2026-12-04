@@ -171,7 +171,7 @@ const DataTableSelectColumnVisibility = () => {
           size="icon"
           className="h-9 w-9 rounded-none shrink-0"
           aria-label={t_i18n('Manage columns visibility')}>
-          <TableTuneIcon className="h-[1.125rem] w-[1.125rem] text-primary" />
+          <TableTuneIcon className="h-[1.125rem] w-[1.125rem] text-filigran-brand-primary" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -229,9 +229,9 @@ const DataTableSelectColumnVisibility = () => {
 const SortIcon = ({ sortState }: { sortState: SortDirection | false }) => {
   const iconMapping = {
     desc: (
-      <KeyboardArrowDownIcon className="ml-s size-3 text-text-secondary" />
+      <KeyboardArrowDownIcon className="ml-2 size-3 text-default-secondary" />
     ),
-    asc: <KeyboardArrowUpIcon className="ml-s size-3 text-text-secondary" />,
+    asc: <KeyboardArrowUpIcon className="ml-2 size-3 text-default-secondary" />,
     default: null,
   }
 
@@ -263,7 +263,7 @@ const DataTableOptionsHeader = <TData extends RowData, TValue>({
           <Button
             variant="ghost"
             size="icon"
-            className="w-6 text-muted-foreground">
+            className="w-6 text-default-secondary">
             <MoreVertIcon className="size-4"/>
           </Button>
         </DropdownMenuTrigger>
@@ -271,11 +271,11 @@ const DataTableOptionsHeader = <TData extends RowData, TValue>({
           {column.getCanSort() && (
             <>
               <DropdownMenuItem onClick={() => column.toggleSorting(false)}>
-                <KeyboardArrowUpIcon className="mr-2 size-3 text-text-secondary" />
+                <KeyboardArrowUpIcon className="mr-2 size-3 text-default-secondary" />
                 {t_i18n('Asc')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => column.toggleSorting(true)}>
-                <KeyboardArrowDownIcon className="mr-2 size-3 text-text-secondary" />
+                <KeyboardArrowDownIcon className="mr-2 size-3 text-default-secondary" />
                 {t_i18n('Desc')}
               </DropdownMenuItem>
             </>
@@ -286,7 +286,7 @@ const DataTableOptionsHeader = <TData extends RowData, TValue>({
 
           {column.getCanHide() && (
             <DropdownMenuItem onClick={() => column.toggleVisibility(false)}>
-              <VisibilityOffIcon className="mr-2 h-4 w-4 text-text-secondary" />
+              <VisibilityOffIcon className="mr-2 h-4 w-4 text-default-secondary" />
               {t_i18n('Hide')}
             </DropdownMenuItem>
           )}
@@ -328,8 +328,8 @@ const DraggableTableHeader = <TData extends RowData, TValue>({
       key={header.id}
       colSpan={header.colSpan}
       className={cn(
-        'transition-width truncate group z-10 whitespace-nowrap opacity-100 transition-transform duration-200 ease-in-out top-0 bg-background normal-case',
-        isDragging && 'z-10 bg-text-secondary/50 opacity-80',
+        'transition-width truncate group z-10 whitespace-nowrap opacity-100 transition-transform duration-200 ease-in-out top-0 bg-elevation-heading normal-case',
+        isDragging && 'z-10 bg-elevation-highlight opacity-80',
         sticky && 'sticky',
       )}
       ref={setNodeRef}
@@ -337,7 +337,7 @@ const DraggableTableHeader = <TData extends RowData, TValue>({
       {!header.column.getIsPinned() && (
         <button
           className={cn(
-            'cursor-grab opacity-0 focus:opacity-100 group-hover:opacity-100 absolute left-0 top-0 bottom-0 w-4 text-muted-foreground',
+            'cursor-grab opacity-0 focus:opacity-100 group-hover:opacity-100 absolute left-0 top-0 bottom-0 w-4 text-default-secondary',
             isDragging && 'cursor-grabbing',
           )}
           {...attributes}
@@ -380,12 +380,12 @@ const DraggableTableHeader = <TData extends RowData, TValue>({
           onMouseDown={header.getResizeHandler()}
           onTouchStart={header.getResizeHandler()}
           className={cn(
-            'absolute right-0 top-0 bottom-0 flex justify-center w-s cursor-col-resize select-none opacity-0',
+            'absolute right-0 top-0 bottom-0 flex justify-center w-2 cursor-col-resize select-none opacity-0',
             header.column.getIsResizing() && 'opacity-100',
             !isDragging && 'group-hover:opacity-100',
           )}
         >
-          <span className="w-[0.125rem] h-full bg-primary"/>
+          <span className="w-[0.125rem] h-full bg-filigran-brand-primary"/>
         </div>
       )}
     </TableHead>
@@ -426,7 +426,7 @@ const DataTableHeadBarOptions = () => {
   const pageSize = table.getState().pagination.pageSize
   return (
     <>
-      <div className="shrink-0 box-border inline-flex h-9 items-center rounded border border-elevation-border-strong-layer-2">
+      <div className="shrink-0 box-border inline-flex h-9 items-center rounded border border-elevation-default">
         <Button
           variant="ghost"
           size="icon"
@@ -434,10 +434,10 @@ const DataTableHeadBarOptions = () => {
           onClick={() => table.previousPage()}
           disabled={!table.getCanPreviousPage()}
           aria-label={t_i18n('Go to previous page')}>
-          <ArrowPreviousIcon className="size-3 text-primary" />
+          <ArrowPreviousIcon className="size-3 text-filigran-brand-primary" />
         </Button>
-        <Text as="div" variant="content-compact" className="px-s leading-none text-text-secondary">
-          <span className="text-foreground">
+        <Text as="div" variant="content-compact" className="px-2 text-default-secondary">
+          <span className="text-default-primary">
             {table.getRowCount() > 0 ? pageIndex * pageSize + 1 : 0}
             {' - '}
             {Math.min((pageIndex + 1) * pageSize, table.getRowCount())}
@@ -451,7 +451,7 @@ const DataTableHeadBarOptions = () => {
           onClick={() => table.nextPage()}
           disabled={!table.getCanNextPage()}
           aria-label={t_i18n('Go to next page')}>
-          <ArrowNextIcon className="size-3 text-primary" />
+          <ArrowNextIcon className="size-3 text-filigran-brand-primary" />
         </Button>
 
         <DataTableSelectColumnVisibility />
@@ -483,7 +483,7 @@ const LoadingRow = <TData extends RowData,>({ table }: { table: TableType<TData>
         key={headerGroup.id}>
         {headerGroup.headers.map((_, index) => (
           <TableCell key={index}>
-            <Skeleton className="h-l w-full" />
+            <Skeleton className="h-4 w-full" />
           </TableCell>
         ))}
       </TableRow>
@@ -630,7 +630,7 @@ const DefaultSelectionHeader =
         'flex justify-between items-center w-full pl-4',
         'transition-all duration-200 ease-in-out',
         selectedCount > 0
-          ? 'bg-[hsl(var(--bg-elevation-hover-layer-0)/.5)] py-3 h-12 mt-4 mb-s'
+          ? 'bg-elevation-hover py-3 h-12 mt-4 mb-2'
           : 'h-0 overflow-hidden',
       )}>
       <div>
@@ -650,7 +650,7 @@ const DefaultSelectionHeader =
       </div>
       { actions &&
       <div className="pr-0">
-        <div className="flex items-center justify-end gap-1 px-l">
+        <div className="flex items-center justify-end gap-1 px-4">
           {actions({
             selectionState,
           })}
@@ -671,7 +671,7 @@ export function createDefaultSelectionColumn<TData extends RowData>(
       }
       return (
         <Checkbox
-          className="flex bg-background"
+          className="flex bg-elevation-heading"
           checked={
             selectionHandlers.isAllSelected(table)
               ? true
@@ -691,7 +691,7 @@ export function createDefaultSelectionColumn<TData extends RowData>(
       }
       return (
         <Checkbox
-          className="flex bg-background"
+          className="flex bg-elevation-heading"
           checked={selectionHandlers.isRowSelected(row)}
           onClick={(e) => e.stopPropagation()}
           onCheckedChange={() => selectionHandlers.toggleRow(row)}
@@ -837,7 +837,7 @@ function GenericDataTable<TData extends RowData & { id: string }, TValue>(
         onDragEnd={handleDragEnd}
         sensors={sensors}>
         {/* do not remove twp, the class is used to isolate preflight style */}
-        <div className="twp mt-m sm:mt-l">
+        <div className="twp mt-3 sm:mt-4">
           {selectionOptions && (selectionOptions.selectionHeader?.custom ? <>{selectionOptions.selectionHeader.custom}</> : <>{defaultSelectionHeader}</>)}
           <Table
             style={{ width: table.getCenterTotalSize() }}
@@ -868,10 +868,10 @@ function GenericDataTable<TData extends RowData & { id: string }, TValue>(
                 <TableRow
                   key={row.id}
                   className={cn(
-                    row.getCanSelect() && 'hover:bg-[hsl(var(--bg-elevation-hover-layer-0)/.5)]',
+                    row.getCanSelect() && 'hover:bg-elevation-hover',
                     onClickRow ? 'cursor-pointer' : '',
                     !row.getCanSelect() &&
-                      'bg-text-foreground/30 cursor-auto opacity-50',
+                      'cursor-auto opacity-50',
                   )}
                   onClick={() =>
                     onClickRow && row.getCanSelect() ? onClickRow(row) : null

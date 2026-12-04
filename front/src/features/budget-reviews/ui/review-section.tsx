@@ -15,7 +15,7 @@ export const ReviewSection: FunctionComponent<ReviewSectionProps> = ({ number, t
   <SectionCard
     titleVariant="heading"
     titlePrefix={(
-      <Text as="span" variant="content-compact-medium" aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[var(--fds-color-filigran-brand-primary-transparency-55)] text-primary">
+      <Text as="span" variant="content-compact-medium" aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-filigran-brand-primary-transparency-55 text-filigran-brand-primary">
         {number}
       </Text>
     )}

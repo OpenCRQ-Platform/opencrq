@@ -40,7 +40,7 @@ export const FileStorageDataTable: FunctionComponent = () => {
     cell: ({ row }): ReactElement => (
       <a
         href={`/api/file-storage/${row.original.id}/download?tenantId=${tenantId ?? ''}`}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="inline-flex items-center justify-center rounded-md p-1.5 text-default-secondary hover:bg-elevation-highlight hover:text-default-primary"
         aria-label={t`Download`}
       >
         <Icon name="download" size={16} />
@@ -61,7 +61,7 @@ export const FileStorageDataTable: FunctionComponent = () => {
       header: t`Type`,
       size: 180,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{row.original.mimeType}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{row.original.mimeType}</Text>
       ),
     },
     {
@@ -82,7 +82,7 @@ export const FileStorageDataTable: FunctionComponent = () => {
           createdByServiceAccountId === null ? null : { id: createdByServiceAccountId, name: createdByServiceAccountName },
         );
         return (
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             {actor === null ? <EmptyValue /> : <ActorName actor={actor} />}
           </Text>
         );
@@ -94,7 +94,7 @@ export const FileStorageDataTable: FunctionComponent = () => {
       header: t`Uploaded At`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {formatDateTime(row.original.createdAt)}
         </Text>
       ),

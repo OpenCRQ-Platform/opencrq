@@ -32,7 +32,7 @@ export const VerdictChip: FunctionComponent<{ reading: VerdictReading }> = ({ re
 );
 
 export const NotAssessedText: FunctionComponent = () => (
-  <span className="text-muted-foreground">{t`Not assessed`}</span>
+  <span className="text-default-secondary">{t`Not assessed`}</span>
 );
 
 const LevelCell: FunctionComponent<{
@@ -45,7 +45,7 @@ const LevelCell: FunctionComponent<{
       <StrengthCells filled={filled} large />
       <span>{value}</span>
     </span>
-    {note !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{note}</Text>}
+    {note !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{note}</Text>}
   </span>
 );
 
@@ -95,7 +95,7 @@ export const EffectivenessCell: FunctionComponent<{ control: ProtectingControl }
   }
   const { band, score } = computeSoloEffectiveness(control);
   if (!isScoredBand(band)) {
-    return <span className="text-muted-foreground">{effectivenessLabel(band)}</span>;
+    return <span className="text-default-secondary">{effectivenessLabel(band)}</span>;
   }
   return (
     <span className={cn('flex items-baseline gap-1.5', effectivenessTextClass(band))}>
@@ -107,11 +107,11 @@ export const EffectivenessCell: FunctionComponent<{ control: ProtectingControl }
 
 export const TestedOnAssetCell: FunctionComponent<{ control: ProtectingControl, namesTechniques: boolean }> = ({ control, namesTechniques }) => {
   if (!control.testable) {
-    return <span className="text-muted-foreground">{t`Not testable by OpenAEV`}</span>;
+    return <span className="text-default-secondary">{t`Not testable by OpenAEV`}</span>;
   }
   const tested = control.testedHere;
   if (tested === null) {
-    return <span className="text-muted-foreground">{t`Never tested here`}</span>;
+    return <span className="text-default-secondary">{t`Never tested here`}</span>;
   }
   const date = tested.lastRunAt === null ? null : formatDate(tested.lastRunAt);
   const techniques = namesTechniques ? testedTechniqueIds(control).join(', ') : null;
@@ -122,7 +122,7 @@ export const TestedOnAssetCell: FunctionComponent<{ control: ProtectingControl, 
         {tested.prevention !== null && <span>{preventionText(tested.prevention)}</span>}
         {tested.detection !== null && <span>{detectionText(tested.detection)}</span>}
       </span>
-      {caption !== '' && <Text as="span" variant="content-compact" className="text-muted-foreground">{caption}</Text>}
+      {caption !== '' && <Text as="span" variant="content-compact" className="text-default-secondary">{caption}</Text>}
     </span>
   );
 };

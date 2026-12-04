@@ -131,7 +131,7 @@ export const DependencyRulesDataTable: FunctionComponent = () => {
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem startIcon={<Icon name="pencil" size={16} />} onClick={() => setEditor({ rule: row.original })}>
               {t`Edit`}
             </IconActionsItem>
@@ -159,7 +159,7 @@ export const DependencyRulesDataTable: FunctionComponent = () => {
 
   return (
     <DetailPageLayout title={t`Dependency Rules`}>
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>A rule links the supporting assets that match its conditions to a primary asset, now and at every sync. A link made or removed by hand always wins.</Trans>
       </Text>
       <TooltipHintProvider>

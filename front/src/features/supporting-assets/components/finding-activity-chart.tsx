@@ -8,13 +8,13 @@ import { addDays, buildChartDateRange, CELL_SIZE, DAYS_PER_WEEK, toDateKey, WEEK
 import { ActivityHeatmapGrid } from '../../../components/shared/activity-heatmap-grid';
 import { dismissedStateFilterLabel, dismissedStateLabel } from '../../finding-detail/dismissal-vocabulary';
 
-const APPLICABLE_COLOR = 'var(--fds-color-feedback-error-primary)';
+const APPLICABLE_COLOR = 'var(--color-feedback-error-primary)';
 /**
  * A finding someone set aside is never painted green: it is a decision on record, not a good
  * outcome, so it takes the neutral weight and the reader reads intervention, not resolution.
  */
-const DISMISSED_COLOR = 'var(--fds-color-feedback-neutral-primary)';
-const NO_DATA_COLOR = 'var(--fds-color-feedback-neutral-secondary-transparency-30)';
+const DISMISSED_COLOR = 'var(--color-feedback-neutral-primary)';
+const NO_DATA_COLOR = 'var(--color-feedback-neutral-secondary-transparency-30)';
 
 const getCellFill = (state: string | null): string => {
   if (state === 'applicable') {
@@ -75,13 +75,13 @@ export const FindingActivityChart: FunctionComponent<FindingActivityChartProps> 
         <svg viewBox={`0 0 ${CELL_SIZE} ${CELL_SIZE}`} style={{ width: CELL_SIZE, height: CELL_SIZE }}>
           <rect x={0} y={0} width={CELL_SIZE} height={CELL_SIZE} rx={2} style={{ fill: APPLICABLE_COLOR }} />
         </svg>
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Applicable`}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{t`Applicable`}</Text>
       </div>
       <div className="flex items-center gap-1.5">
         <svg viewBox={`0 0 ${CELL_SIZE} ${CELL_SIZE}`} style={{ width: CELL_SIZE, height: CELL_SIZE }}>
           <rect x={0} y={0} width={CELL_SIZE} height={CELL_SIZE} rx={2} style={{ fill: DISMISSED_COLOR }} />
         </svg>
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{dismissedStateFilterLabel(kind)}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{dismissedStateFilterLabel(kind)}</Text>
       </div>
     </div>
   );

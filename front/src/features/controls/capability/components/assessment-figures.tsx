@@ -30,7 +30,7 @@ type ShownPosture = {
 
 const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null }> = ({ assessment }) => (
   <div aria-hidden className="grid grid-cols-[auto_auto] justify-self-start gap-1.5">
-    <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
+    <div className="flex flex-col items-center justify-center gap-1 text-default-secondary">
       <Icon name="arrow-up" size={16} />
       <Text variant="content-caption" className="uppercase [writing-mode:vertical-rl] rotate-180"><Trans>Strength</Trans></Text>
     </div>
@@ -44,8 +44,8 @@ const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null
                 'size-[22px] rounded-[3px]',
                 effectivenessWashClass(cell.band),
                 assessment?.strengthRung === cell.strengthRung && assessment.coverageBucket === cell.coverageBucket
-                  ? 'border-2 border-primary'
-                  : 'border border-border',
+                  ? 'border-2 border-filigran-brand-primary'
+                  : 'border border-elevation-subtle',
               )}
             />
           ))}
@@ -53,7 +53,7 @@ const EffectivenessMiniGrid: FunctionComponent<{ assessment: ShownPosture | null
       ))}
     </div>
     <div />
-    <div className="flex items-center justify-center gap-1 text-muted-foreground">
+    <div className="flex items-center justify-center gap-1 text-default-secondary">
       <Text variant="content-caption" className="uppercase"><Trans>Coverage</Trans></Text>
       <Icon name="arrow-right" size={16} />
     </div>
@@ -85,14 +85,14 @@ const AxisValue: FunctionComponent<AxisValueProps> = ({ label, value, scope, not
   const tenantValue = scope?.tenantValue;
   return (
     <div className="flex flex-col gap-0.5">
-      <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">{label}</Text>
+      <Text as="span" variant="content-compact" className="uppercase text-default-secondary">{label}</Text>
       <span className="font-medium">{value}</span>
-      {note !== undefined && <Text as="span" variant="content-compact" className="text-muted-foreground">{note}</Text>}
+      {note !== undefined && <Text as="span" variant="content-compact" className="text-default-secondary">{note}</Text>}
       {scope?.source === 'tenant' && (
-        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Inherited from the tenant</Trans></Text>
       )}
       {scope?.source === 'scope' && (
-        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>tenant: {tenantValue}</Trans></Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>tenant: {tenantValue}</Trans></Text>
       )}
     </div>
   );
@@ -158,7 +158,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
   const coverageNote = unfedCoverage ? unfedNote : assumed ? assumedNote : undefined;
 
   if (isAwaitingScope) {
-    return <p className="text-muted-foreground"><Trans>Loading...</Trans></p>;
+    return <p className="text-default-secondary"><Trans>Loading...</Trans></p>;
   }
   return (
     <div className="@container flex flex-col gap-5">
@@ -166,7 +166,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @[27rem]:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex flex-col gap-4">
           {effectiveness === null && (
-            <Text as="span" variant="title-md" className="font-bold text-muted-foreground"><Trans>Not assessed</Trans></Text>
+            <Text as="span" variant="title-md" className="font-bold text-default-secondary"><Trans>Not assessed</Trans></Text>
           )}
           {effectiveness !== null && isScoredBand(effectiveness.band) && (
             <div className="flex items-baseline gap-3">
@@ -177,7 +177,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
             </div>
           )}
           {effectiveness !== null && !isScoredBand(effectiveness.band) && (
-            <Text as="span" variant="title-md" className="font-bold text-muted-foreground">{effectivenessLabel(effectiveness.band)}</Text>
+            <Text as="span" variant="title-md" className="font-bold text-default-secondary">{effectivenessLabel(effectiveness.band)}</Text>
           )}
           {shown !== null && (
             <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -186,7 +186,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
             </div>
           )}
           {testedWhileAbsent && (
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>OpenAEV tests exercise this control although it is declared not deployed: they are not taken into account.</Trans>
             </Text>
           )}
@@ -194,7 +194,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
         <EffectivenessMiniGrid assessment={shown} />
       </div>
       {(provenance.at !== null || provenanceAction !== undefined) && (
-        <div className="flex items-center gap-1.5 border-t border-border pt-3">
+        <div className="flex items-center gap-1.5 border-t border-elevation-subtle pt-3">
           {provenance.at !== null && (
             <>
               <AssessmentProvenanceLine at={provenance.at} by={provenance.by} derivedFrom={provenance.derivedFrom} />

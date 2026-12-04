@@ -40,7 +40,7 @@ export interface ThreatListRow {
 // (see `ThreatListRow`) — distinct from `EmptyValue`, which marks a value the data genuinely
 // has none of.
 const PendingValue: FunctionComponent = () => (
-  <Text as="span" variant="content-compact" className="text-muted-foreground italic">{t`Calculating…`}</Text>
+  <Text as="span" variant="content-compact" className="text-default-secondary italic">{t`Calculating…`}</Text>
 );
 
 const DateCell: FunctionComponent<{ date: Date | string, title?: string }> = ({ date, title }) => (
@@ -234,7 +234,7 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
       header: t`MITRE ID`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{row.original.mitreGroupId ?? <EmptyValue />}</span>
+        <span className="text-default-secondary">{row.original.mitreGroupId ?? <EmptyValue />}</span>
       ),
     },
     {
@@ -272,7 +272,7 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
       header: t`Original Creation Date`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {row.original.stixCreated ? formatDate(row.original.stixCreated) : <EmptyValue />}
         </Text>
       ),
@@ -283,7 +283,7 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
       header: t`Last Updated`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {formatDate(row.original.updatedAt)}
         </Text>
       ),

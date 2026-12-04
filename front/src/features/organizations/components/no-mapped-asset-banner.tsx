@@ -11,7 +11,7 @@ export const NoMappedAssetBanner: FunctionComponent<NoMappedAssetBannerProps> = 
   const openScopeDrawer = useOpenScopeDrawer();
 
   return (
-    <div className="flex items-center justify-between gap-4 rounded-l-sm border-l-2 border-l-orange bg-card p-4">
+    <div className="flex items-center justify-between gap-4 rounded-l-sm border-l-2 border-l-feedback-warning-primary bg-[var(--bg-elevation-default-layer-1)] p-4">
       <Text as="p" variant="content-compact">
         <Trans>This scope maps no asset and declares no estate: nothing is measured over it until an asset is mapped or its estate is declared.</Trans>
       </Text>

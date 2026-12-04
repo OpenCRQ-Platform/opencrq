@@ -21,14 +21,14 @@ export const BudgetReviewIdentityCard: FunctionComponent<{ review: IdentityRevie
       title={<Trans>Identity</Trans>}
       className="h-full"
       cardClassName="h-full"
-      contentClassName="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-5 gap-y-4"
+      contentClassName="grid grid-cols-[repeat(2,minmax(0,1fr))]"
     >
       <CardField title={t`Risk scope`}>
         <Link
           from="/$tenantId/{-$organizationId}"
           to="."
           params={(previous) => ({ ...previous, organizationId: review.organizationId })}
-          className="text-primary underline-offset-4 hover:underline"
+          className="text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           {review.organization.name}
         </Link>

@@ -24,7 +24,7 @@ export const DashboardGroup: FunctionComponent<DashboardGroupProps> = ({ id, ico
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--fds-radius-sm)]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)]"
           style={{ background: paint.fill, color: paint.glyph }}
         >
           <Icon name={icon} size={20} />

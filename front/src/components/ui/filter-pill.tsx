@@ -65,7 +65,7 @@ export const FilterClearAll: FunctionComponent<FilterClearAllProps> = ({ count, 
     : (
       <span className="flex shrink-0 items-center gap-2">
         {/* The foreground token: muted-foreground reads 3.79:1 on the light surface, under WCAG AA's 4.5:1. */}
-        <Text as="span" variant="content-compact" className="text-foreground" data-testid="filter-clear-all-count">
+        <Text as="span" variant="content-compact" className="text-default-primary" data-testid="filter-clear-all-count">
           {plural(count, { one: '# active filter', other: '# active filters' })}
         </Text>
         <Button type="button" priority="tertiary" onClick={onClearAll}>

@@ -58,7 +58,7 @@ const ControlLine: FunctionComponent<{ line: OtherControlLine }> = ({ line }) =>
       <span className="font-mono">{line.capabilityExternalId}</span>
       {' '}{line.capabilityName}
     </span>
-    <span className="shrink-0 text-muted-foreground">{statusText(line.status, line.efficacy)}</span>
+    <span className="shrink-0 text-default-secondary">{statusText(line.status, line.efficacy)}</span>
   </Text>
 );
 
@@ -72,15 +72,15 @@ interface ControlLines {
 const OtherControls: FunctionComponent<ControlLines & { note: string | null }> = ({ heading, lines, note }) => {
   const hidden = lines.length - OTHER_CONTROLS_SHOWN;
   return (
-    <span className="flex flex-col gap-1 border-t border-border pt-1.5">
-      {lines.length > 0 && <Text as="span" variant="content-compact" className="text-muted-foreground">{heading}</Text>}
+    <span className="flex flex-col gap-1 border-t border-elevation-subtle pt-1.5">
+      {lines.length > 0 && <Text as="span" variant="content-compact" className="text-default-secondary">{heading}</Text>}
       {lines.slice(0, OTHER_CONTROLS_SHOWN).map((line) => <ControlLine key={line.capabilityId} line={line} />)}
       {hidden > 0 && (
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           {plural(hidden, { one: '# more control', other: '# more controls' })}
         </Text>
       )}
-      {note !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{note}</Text>}
+      {note !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{note}</Text>}
     </span>
   );
 };
@@ -280,7 +280,7 @@ export const CoverageControlCell: FunctionComponent<{ coverage: TechniqueFunctio
   }
   return (
     <span className="flex min-w-0 flex-col">
-      <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{reading.capabilityExternalId}</Text>
+      <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{reading.capabilityExternalId}</Text>
       <span className="truncate" title={reading.capabilityName}>{reading.capabilityName}</span>
     </span>
   );

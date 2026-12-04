@@ -25,8 +25,8 @@ const SectorTile: FunctionComponent<{ sector: OverviewSector }> = ({ sector }) =
       className={cn(
         tileClassName,
         sector.matchesOrganization
-          ? 'border-[color:var(--fds-yellow-200)] bg-[color-mix(in_srgb,var(--fds-yellow-200)_8%,transparent)]'
-          : 'border-[color:var(--fds-border-elevation-subtle-layer-1)]',
+          ? 'border-[color:var(--yellow-200)] bg-[color-mix(in_srgb,var(--yellow-200)_8%,transparent)]'
+          : 'border-[color:var(--border-elevation-subtle-layer-1)]',
       )}
       title={name}
     >
@@ -69,14 +69,14 @@ export const ThreatConcernsYouCard: FunctionComponent<ThreatConcernsYouCardProps
       {hasKnownCountry
         ? <TargetedCountriesMap locations={locations} height={MAP_HEIGHT} />
         : (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             {locations.length === 0 ? t`No location targeted.` : t`None of the locations this threat targets is a known country.`}
           </Text>
         )}
       <div className="flex flex-col gap-2">
-        <Text variant="content-compact" className="text-muted-foreground">{t`Sectors`}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{t`Sectors`}</Text>
         {sectors.length === 0
-          ? <Text variant="content-compact" className="text-muted-foreground">{t`No sector targeted.`}</Text>
+          ? <Text variant="content-compact" className="text-default-secondary">{t`No sector targeted.`}</Text>
           : (
             <ul aria-label={t`Targeted sectors`} className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2">
               {shown.map((sector) => <SectorTile key={sector.id} sector={sector} />)}
@@ -85,7 +85,7 @@ export const ThreatConcernsYouCard: FunctionComponent<ThreatConcernsYouCardProps
                   <Link
                     from="/$tenantId/{-$organizationId}/threat-center/threats/$threatId"
                     to="locations-sectors"
-                    className={cn(tileClassName, 'w-full justify-center border-dashed border-[color:var(--fds-border-elevation-subtle-layer-1)] text-filigran-brand-primary hover:underline')}
+                    className={cn(tileClassName, 'w-full justify-center border-dashed border-[color:var(--border-elevation-subtle-layer-1)] text-filigran-brand-primary hover:underline')}
                   >
                     <Text as="span" variant="content-compact">{plural(hiddenCount, { one: '# more sector', other: '# more sectors' })}</Text>
                   </Link>

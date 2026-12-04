@@ -22,8 +22,8 @@ export const ScenarioPlausibilityNotice: FunctionComponent<ScenarioPlausibilityN
   }
 
   return (
-    <div className="rounded-l-sm border-l-2 border-l-orange bg-card px-4 py-3">
-      <Text as="p" variant="title-sm" className="text-orange">{t`Worth a second look`}</Text>
+    <div className="rounded-l-sm border-l-2 border-l-feedback-warning-primary bg-[var(--bg-elevation-default-layer-1)] px-4 py-3">
+      <Text as="p" variant="title-sm" className="text-feedback-warning-primary">{t`Worth a second look`}</Text>
       <ul className="mt-2 flex flex-col gap-1">
         {warnings.map((warning) => {
           const total = formatDollar(warning.expectedTotalUsd);

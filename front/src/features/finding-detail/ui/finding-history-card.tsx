@@ -32,8 +32,8 @@ export const FindingHistoryCard: FunctionComponent<FindingHistoryCardProps> = ({
             {[...stream].reverse().map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-center gap-3 border-b py-3 last:border-b-0"
-                style={{ borderColor: 'var(--fds-border-elevation-subtle-soft)' }}
+                className="flex items-center gap-3 border-b py-3"
+                style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}
               >
                 <HistoryAvatar name={entry.actorName ?? t`Unknown source`} icon={entry.icon} />
                 <span className="flex min-w-0 flex-1 flex-col">

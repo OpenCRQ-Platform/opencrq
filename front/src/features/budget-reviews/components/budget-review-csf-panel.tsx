@@ -62,7 +62,7 @@ const GaugeRow: FunctionComponent<GaugeRowProps> = ({ entry, total, active, dimm
   const width = (amount: number) => (total > 0 ? `${(amount / total) * 100}%` : '0%');
   return (
     <li
-      className={cn('flex flex-col gap-2 rounded-[var(--fds-radius-sm)] px-2.5 py-1.5 transition-opacity', active && 'bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)]')}
+      className={cn('flex flex-col gap-2 rounded-[var(--radius-sm)] px-2.5 py-1.5 transition-opacity', active && 'bg-[var(--bg-elevation-default-layer-0-transparency-70)]')}
       style={{ opacity: dimmed ? DIMMED_OPACITY : 1 }}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
@@ -79,7 +79,7 @@ const GaugeRow: FunctionComponent<GaugeRowProps> = ({ entry, total, active, dimm
           <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: color }} />
           {csfFunctionLabel(entry.csfFunction)}
         </Text>
-        <span className="flex h-2 overflow-hidden rounded-[2px] bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)]">
+        <span className="flex h-2 overflow-hidden rounded-[2px] bg-[var(--bg-elevation-default-layer-0-transparency-70)]">
           <span className="h-full" style={{ width: width(entry.build), backgroundColor: color }} />
           <span className="h-full" style={{ width: width(entry.run), backgroundColor: color, opacity: RUN_OPACITY }} />
         </span>
@@ -143,7 +143,7 @@ const CsfWheel: FunctionComponent<CsfWheelProps> = ({ lines, size }) => {
       <Text
         as="text"
         variant="content-compact-bold"
-        className={cn('tracking-wider', !spent && 'fill-current text-default-secondary')}
+        className={cn(!spent && 'fill-current text-default-secondary')}
         style={{ fontSize: fontSize(WHEEL_TEXT.label) }}
         fill={spent ? WHEEL_INK : undefined}
       >
@@ -192,7 +192,7 @@ const CsfWheel: FunctionComponent<CsfWheelProps> = ({ lines, size }) => {
             variant="content-compact-bold"
             x={centre}
             y={centre - fontSize(14)}
-            className="fill-current uppercase tracking-wider text-default-secondary"
+            className="fill-current uppercase text-default-secondary"
             style={{ fontSize: fontSize(WHEEL_TEXT.caption) }}
           >
             {centreEntry === null ? t`Spent` : csfFunctionLabel(centreEntry.csfFunction)}

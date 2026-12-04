@@ -16,7 +16,7 @@ interface CardFieldProps extends BaseFieldProps {
 
 export const CardField: FunctionComponent<CardFieldProps> = ({ title, children, className }) => (
   <div className={className}>
-    <Text variant="content-compact" className="text-muted-foreground">{title}</Text>
+    <Text variant="content-compact" className="text-default-secondary">{title}</Text>
     <div className="mt-1">
       {children}
     </div>

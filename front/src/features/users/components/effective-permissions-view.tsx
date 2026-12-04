@@ -113,7 +113,7 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
   })();
 
   if (allCapabilities.length === 0) {
-    return <span className="text-sm text-muted-foreground">{t`No capabilities defined.`}</span>;
+    return <span className="text-sm text-default-secondary">{t`No capabilities defined.`}</span>;
   }
 
   const grantedCount = summary.grantedCount;
@@ -123,7 +123,7 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
 
   return (
     <div className="flex flex-col gap-4">
-      <span className="text-sm text-muted-foreground">
+      <span className="text-sm text-default-secondary">
         {summary.superAdministrator
           ? <Trans>{grantedCount} of {totalCount} capabilities granted as super administrator (XTM One) and via {groupCount} groups, {roleCount} roles</Trans>
           : <Trans>{grantedCount} of {totalCount} capabilities granted via {groupCount} groups, {roleCount} roles</Trans>}
@@ -152,7 +152,7 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
             <AccordionTrigger className="px-4 py-3 hover:no-underline">
               <div className="flex flex-1 items-center justify-between pr-4">
                 <span className="font-semibold">{category.categoryLabel}</span>
-                <span className="text-sm text-muted-foreground">
+                <span className="text-sm text-default-secondary">
                   {category.grantedCount}/{category.totalCount}
                 </span>
               </div>
@@ -163,18 +163,18 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
                   <div key={cap.id}>
                     <div className="flex items-start gap-3 px-4 py-3">
                       {cap.granted
-                        ? <Icon name="check" size={16} className="mt-0.5 shrink-0 text-green-600" />
-                        : <Icon name="x" size={16} className="mt-0.5 shrink-0 text-muted-foreground" />}
+                        ? <Icon name="check" size={16} className="mt-0.5 shrink-0 text-feedback-success-primary" />
+                        : <Icon name="x" size={16} className="mt-0.5 shrink-0 text-default-secondary" />}
                       <div className="flex flex-1 flex-col gap-1">
                         <div className="flex items-center gap-2">
-                          <span className={cap.granted ? 'text-sm font-semibold' : 'text-sm text-muted-foreground'}>
+                          <span className={cap.granted ? 'text-sm font-semibold' : 'text-sm text-default-secondary'}>
                             {cap.displayName}
                           </span>
                           {cap.description && (
                             <TooltipHintProvider>
                               <Tooltip>
                                 <TooltipTrigger>
-                                  <Icon name="info" size={16} className="text-muted-foreground" />
+                                  <Icon name="info" size={16} className="text-default-secondary" />
                                 </TooltipTrigger>
                                 <TooltipContent side="top">{cap.description}</TooltipContent>
                               </Tooltip>
@@ -185,19 +185,19 @@ export const EffectivePermissionsView: FunctionComponent<EffectivePermissionsVie
                           <div className="flex flex-col gap-0.5">
                             {cap.provenance.map((p) => (p.kind === 'super_administrator'
                               ? (
-                                <span key={provenanceKey(p)} className="text-xs text-muted-foreground">
-                                  <Trans>via <span className="font-medium text-foreground">Super administrator (XTM One)</span></Trans>
+                                <span key={provenanceKey(p)} className="text-xs text-default-secondary">
+                                  <Trans>via <span className="font-medium text-default-primary">Super administrator (XTM One)</span></Trans>
                                 </span>
                               )
                               : (
-                                <span key={provenanceKey(p)} className="text-xs text-muted-foreground">
+                                <span key={provenanceKey(p)} className="text-xs text-default-secondary">
                                   {t`via`}{' '}
-                                  <span className="font-medium text-foreground">{p.groupName}</span>
+                                  <span className="font-medium text-default-primary">{p.groupName}</span>
                                   {' → '}
                                   <button
                                     type="button"
                                     onClick={() => setEditRoleId(p.roleId)}
-                                    className="font-medium text-primary underline hover:no-underline"
+                                    className="font-medium text-filigran-brand-primary underline hover:no-underline"
                                   >
                                     {p.roleName}
                                   </button>

@@ -18,7 +18,7 @@ interface ChartSwatchProps {
 export const ChartSwatch: FunctionComponent<ChartSwatchProps> = ({ color }) => (
   <span
     aria-hidden
-    className={`inline-block size-2.5 shrink-0 rounded-full ${color === undefined ? 'border border-muted-foreground/40' : ''}`}
+    className={`inline-block size-2.5 shrink-0 rounded-full ${color === undefined ? 'border border-elevation-default' : ''}`}
     style={color === undefined ? undefined : { backgroundColor: color }}
   />
 );

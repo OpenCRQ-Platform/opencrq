@@ -253,13 +253,13 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
         // One query stands behind the whole diagram, so its failure is total. An empty Sankey
         // beside a zero total reads as "nothing is exposed", which is the opposite of what is
         // known here: nothing is known at all.
-        <Text variant="content-compact" className="text-destructive py-16 text-center">
+        <Text variant="content-compact" className="text-feedback-error-primary py-16 text-center">
           <Trans>Exposure data could not be loaded, so the flow cannot be drawn.</Trans>
         </Text>
       ) : flow.total === 0 ? (
         <div className="py-6">
           {data.scenarioCount === 0 ? (
-            <Text variant="content-compact" className="text-muted-foreground text-center">
+            <Text variant="content-compact" className="text-default-secondary text-center">
               <Trans>No risk scenario in scope yet.</Trans>
             </Text>
           ) : (
@@ -281,7 +281,7 @@ export const ExposureFlowWidget: FunctionComponent<ExposureFlowWidgetProps> = ({
 
           {attentionItems.length > 0 && (
             <div>
-              <Text variant="content-compact" className="text-muted-foreground pb-2">
+              <Text variant="content-compact" className="text-default-secondary pb-2">
                 <Plural
                   value={attentionItems.length}
                   one="# scenario is excluded from the flow above."

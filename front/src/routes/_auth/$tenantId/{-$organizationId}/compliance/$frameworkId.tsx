@@ -91,7 +91,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/compli
                 {readiness?.percent == null ? <EmptyValue /> : formatPointsAsPercent(readiness.percent, 0)}
               </span>
               {readiness && readiness.percent !== null && (
-                <Text as="span" variant="content-compact" className="text-muted-foreground">
+                <Text as="span" variant="content-compact" className="text-default-secondary">
                   {t({
                     message: plural(inScopeCount, {
                       one: `${readyCount} of # in-scope requirement ready`,

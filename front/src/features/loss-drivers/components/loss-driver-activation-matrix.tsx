@@ -10,11 +10,11 @@ import { businessResourceName } from '../../business-value-categories';
 import { buildActivationGrid } from '../loss-driver-activation-grid';
 
 const CELL_CLASS: Record<ActivationCellState, string> = {
-  applies: 'bg-primary',
-  compatible: 'bg-muted',
+  applies: 'bg-filigran-brand-primary',
+  compatible: 'bg-elevation-highlight',
   // An outline rather than a fill: the pairing itself is not part of the model.
   // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-  incompatible: 'bg-transparent border border-dashed border-border',
+  incompatible: 'bg-transparent border border-dashed border-elevation-subtle',
 };
 
 const CELL_LABEL: Record<ActivationCellState, () => string> = {
@@ -49,9 +49,9 @@ export const LossDriverActivationMatrix: FunctionComponent<LossDriverActivationM
         <Text as="table" variant="content-compact">
           <thead>
             <tr>
-              <th className="p-1 text-left font-normal text-muted-foreground" />
+              <th className="p-1 text-left font-normal text-default-secondary" />
               {categories.map((category) => (
-                <th key={category.id} className="max-w-24 p-1 text-left align-bottom font-normal text-muted-foreground">
+                <th key={category.id} className="max-w-24 p-1 text-left align-bottom font-normal text-default-secondary">
                   {businessResourceName(category)}
                 </th>
               ))}
@@ -80,7 +80,7 @@ export const LossDriverActivationMatrix: FunctionComponent<LossDriverActivationM
         </Text>
       </div>
 
-      <Text as="div" variant="content-compact" className="mt-3 flex flex-wrap items-center gap-4 text-muted-foreground">
+      <Text as="div" variant="content-compact" className="mt-3 flex flex-wrap items-center gap-4 text-default-secondary">
         <span className="flex items-center gap-2">
           <span className={`h-3 w-6 rounded-sm ${CELL_CLASS.applies}`} />
           <Trans>Applies</Trans>

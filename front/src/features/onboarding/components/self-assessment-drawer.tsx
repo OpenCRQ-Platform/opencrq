@@ -91,7 +91,7 @@ const CapabilityRow: FunctionComponent<{ capability: Capabilities[number] }> = (
   };
 
   return (
-    <li className="flex flex-col gap-3 border-b border-[var(--fds-border-elevation-subtle)] py-4 last:border-b-0">
+    <li className="flex flex-col gap-3 border-b border-elevation-subtle py-4">
       <div className="flex items-center gap-2">
         <ControlIdPill externalId={capability.externalId} size="compact" />
         <Text as="span" variant="content-base-medium" className="min-w-0">{capability.name}</Text>

@@ -36,7 +36,7 @@ export const ScenarioLifeline: FunctionComponent<ScenarioLifelineProps> = ({ poi
   if (points.length === 0) {
     return (
       <div
-        className="pointer-events-none relative h-12 w-full text-muted-foreground/60"
+        className="pointer-events-none relative h-12 w-full text-default-disabled"
         role="img"
         aria-label={t`No quantified simulation history`}
       >

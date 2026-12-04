@@ -39,7 +39,7 @@ export const OnboardingStepLayout: FunctionComponent<OnboardingStepLayoutProps> 
               {titleAdornment}
             </div>
             <Paper elevation={2} padding={16} className="flex items-start gap-3">
-              <Icon name="lightbulb" size={20} className="mt-0.5 shrink-0 text-[var(--fds-icon-info)]" />
+              <Icon name="lightbulb" size={20} className="mt-0.5 shrink-0 text-icon-info" />
               <div className="flex flex-col gap-1">
                 <Text as="h3" variant="content-compact-bold">{t`Why this step?`}</Text>
                 <Text as="p" variant="content-compact">{why}</Text>

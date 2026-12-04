@@ -63,7 +63,7 @@ export const useCapabilityColumns = (
     header: t`Last declared`,
     size: 140,
     cell: ({ row }) => (
-      <span className="text-muted-foreground">
+      <span className="text-default-secondary">
         {row.original.lastAssessedAt === null ? t`Never` : formatDate(row.original.lastAssessedAt)}
       </span>
     ),
@@ -78,7 +78,7 @@ export const useCapabilityColumns = (
         className="flex justify-end"
         data-row-action={row.original.id}
       >
-        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
           <IconActionsItem onClick={(e) => openDrawer(row.original, e)}>
             {t`Edit`}
           </IconActionsItem>

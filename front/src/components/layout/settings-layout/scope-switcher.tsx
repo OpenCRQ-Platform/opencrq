@@ -48,12 +48,12 @@ const ScopeToggle: FunctionComponent<ScopeToggleProps> = ({ active, linkOption, 
     {...scopeLinkProps(linkOption)}
     selected={active}
     className={cn(
-      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[var(--fds-radius-sm)] border border-elevation-subtle-soft px-3 py-3.5',
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-elevation-subtle-soft px-3 py-3.5',
       'text-center text-[11px] font-semibold leading-[1.2] tracking-[normal] whitespace-nowrap transition-colors',
       'focus-visible:outline-none focus-visible:ring-2 ring-focus',
       active
-        ? 'bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_16%,transparent)] text-filigran-brand-primary hover:bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_22%,transparent)]'
-        : 'text-default-secondary hover:bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_15%,transparent)]',
+        ? 'bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_16%,transparent)] text-filigran-brand-primary hover:bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_22%,transparent)]'
+        : 'text-default-secondary hover:bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_15%,transparent)]',
     )}
   >
     <Icon name={icon} size={20} aria-hidden />

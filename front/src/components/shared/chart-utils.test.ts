@@ -7,7 +7,7 @@ const yFormatter = (value: number) => `$${value}`;
 describe('buildAreaChartOptions', () => {
   it('should use the dark primary color and dark grid in dark mode', () => {
     const options = buildAreaChartOptions({ mode: 'dark', yFormatter });
-    expect(options.colors).toEqual(['#0FBCFF']);
+    expect(options.colors).toEqual(['#42CAFF']);
     expect(options.grid?.borderColor).toBe('rgba(255, 255, 255, .1)');
     expect(options.tooltip?.theme).toBe('dark');
     expect(options.theme?.mode).toBe('dark');

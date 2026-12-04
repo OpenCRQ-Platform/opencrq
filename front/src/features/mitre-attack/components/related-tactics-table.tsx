@@ -37,7 +37,7 @@ export const RelatedTacticsTable: FunctionComponent<RelatedTacticsTableProps> = 
       header: t`ID`,
       size: compact === true ? 110 : 140,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">{row.original.externalId}</Text>
+        <Text as="span" variant="content-compact" className="font-mono text-default-secondary">{row.original.externalId}</Text>
       ),
     },
     {

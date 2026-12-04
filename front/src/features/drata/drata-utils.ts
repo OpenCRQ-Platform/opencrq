@@ -63,6 +63,6 @@ export const computeControlReadiness = (rows: Array<ControlReadinessInput>): Con
 export const READY_SEVERITY = 'low';
 export const NOT_READY_SEVERITY = 'critical';
 
-/** SegmentBar and ChartSwatch take a colour, not a severity, hence the two hexes beside the severities above. */
-export const READY_COLOR = '#22C55E';
-export const NOT_READY_COLOR = '#F43F5E';
+/** SegmentBar and ChartSwatch take a colour, not a severity, hence the two colours beside the severities above. */
+export const READY_COLOR = 'var(--color-feedback-success-primary)';
+export const NOT_READY_COLOR = 'var(--color-feedback-error-primary)';

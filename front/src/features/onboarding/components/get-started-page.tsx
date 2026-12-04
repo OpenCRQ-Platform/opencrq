@@ -114,7 +114,7 @@ const GetStartedSteps: FunctionComponent<{ wizard: OnboardingWizard }> = ({ wiza
             {stepsDoneLabel(progress)}
           </Text>
         )}
-        <ol className="flex flex-col divide-y divide-[var(--fds-border-elevation-subtle)]">
+        <ol className="flex flex-col divide-y divide-[var(--border-elevation-subtle)]">
           {ONBOARDING_STEPS.map((step, index) => (
             <StepRow key={step.key} step={step} index={index} status={getStepStatus(step, wizard)} sync={stepSync(step.key, syncReads)} progress={counts[step.key]} />
           ))}

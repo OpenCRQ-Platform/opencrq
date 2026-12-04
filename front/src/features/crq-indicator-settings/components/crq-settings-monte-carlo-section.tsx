@@ -13,7 +13,7 @@ interface CrqSettingsMonteCarloSectionProps {
 
 export const CrqSettingsMonteCarloSection: FunctionComponent<CrqSettingsMonteCarloSectionProps> = ({ control }) => (
   <SectionCard title={t`Monte Carlo`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>Number of iterations run per simulation. Higher values increase accuracy but slow down computation.</Trans>
     </Text>
     <Controller

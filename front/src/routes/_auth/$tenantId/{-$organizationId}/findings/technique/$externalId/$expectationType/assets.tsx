@@ -66,7 +66,7 @@ const UniqueTechniqueFindingAssets = () => {
         serverSorted
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
         emptyState={(
-          <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 py-12 text-center text-default-secondary">
             <p><Trans>No finding stands in this state.</Trans></p>
           </div>
         )}

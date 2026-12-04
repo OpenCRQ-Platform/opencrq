@@ -16,13 +16,13 @@ import { Route as PrimaryAssetRoute } from '../$primaryAssetId';
 
 const LevelValue: FunctionComponent<{ level: SecurityNeedLevel | null }> = ({ level }) => (
   level === null
-    ? <p className="text-muted-foreground">{t`Not set`}</p>
+    ? <p className="text-default-secondary">{t`Not set`}</p>
     : <SecurityNeedChip level={level} />
 );
 
 const DurationValue: FunctionComponent<{ minutes: number | null }> = ({ minutes }) => (
   minutes === null
-    ? <p className="text-muted-foreground">{t`Not set`}</p>
+    ? <p className="text-default-secondary">{t`Not set`}</p>
     : <p>{formatDuration(minutes)}</p>
 );
 

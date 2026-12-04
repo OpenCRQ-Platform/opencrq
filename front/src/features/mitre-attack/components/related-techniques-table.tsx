@@ -72,7 +72,7 @@ export const RelatedTechniquesTable: FunctionComponent<RelatedTechniquesTablePro
         header: t`Grain`,
         size: 150,
         cell: ({ row }): ReactElement => (
-          <span className="text-muted-foreground">
+          <span className="text-default-secondary">
             {row.original.isSubtechnique === true ? <Trans>Sub-technique</Trans> : <Trans>Technique</Trans>}
           </span>
         ),

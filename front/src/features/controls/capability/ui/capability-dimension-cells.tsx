@@ -19,7 +19,7 @@ interface DimensionCellProps {
 }
 
 const NotAssessed = (): ReactElement => (
-  <span className="text-muted-foreground">{t`Not assessed`}</span>
+  <span className="text-default-secondary">{t`Not assessed`}</span>
 );
 
 export const StrengthCell: FunctionComponent<DimensionCellProps> = ({ reading }) =>
@@ -34,7 +34,7 @@ export const EffectivenessCell: FunctionComponent<DimensionCellProps> = ({ readi
   }
   const { band, score } = computeSoloEffectiveness(reading);
   if (!isScoredBand(band)) {
-    return <span className="text-muted-foreground">{effectivenessLabel(band)}</span>;
+    return <span className="text-default-secondary">{effectivenessLabel(band)}</span>;
   }
   return (
     <span className={cn('flex items-baseline gap-1.5', effectivenessTextClass(band))}>

@@ -417,7 +417,7 @@ typed: no demo values, and no pre-filling.
 Every step page renders inside `OnboardingStepLayout`
 (`features/onboarding/components/onboarding-step-layout.tsx`): the "Get started" title, the
 `OnboardingStepper` with the step's position and the done steps, then a `Paper` with the step's
-label, a "Why this step?" `Paper` (elevation 2, a `Lightbulb` in `--fds-icon-info`) and the step's
+label, a "Why this step?" `Paper` (elevation 2, a `Lightbulb` in `--icon-info`) and the step's
 content. A Back / Next footer closes the page. A step passes its key, its "why" text and its
 content. `title` replaces the step's label as the card's title and
 `titleAdornment` sits right of it (the Tolerance step's info tooltip). Next is always a link,
@@ -432,13 +432,13 @@ started ones and the syncing ones itself:
   focus ring, `aria-current="step"` on the step on screen, which the router's own `page` replaces on the
   active route). The stepper links to `getStepLink(step.key)`.
 - `syncingStepKeys` draws a ring around the circle of the listed steps: an arc in
-  `--fds-color-feedback-info-primary` over a track in `--fds-color-feedback-info-secondary`, which spins
+  `--color-feedback-info-primary` over a track in `--color-feedback-info-secondary`, which spins
   under `motion-safe:` only, so a reader who asked for no motion sees a static ring. A visually hidden
   "Syncing" follows the label. The keys come from `stepSync` over `useStepSyncReads`, the rule of the
   overview's row.
 - `stepProgress` maps the key of a step under way to `{ fraction, label }`: the step is not checked, it keeps
   its number inside a static ring (`StepProgressRing`, an SVG drawn over the circle, an arc in
-  `--fds-color-feedback-alert-primary` over a track in `--fds-color-feedback-alert-secondary-transparency-30`,
+  `--color-feedback-alert-primary` over a track in `--color-feedback-alert-secondary-transparency-30`,
   the colours of the "Started" chip, no animation) filled to `fraction`, and a visually hidden `label`
   ("Started, 20 of 21") follows the step's name. A done step never shows it and a syncing step shows its
   spinning ring instead. The overview's rows draw the same ring.

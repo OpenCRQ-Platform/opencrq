@@ -246,7 +246,7 @@ export const RiskTreatmentScenarioCard: FunctionComponent<RiskTreatmentScenarioC
       <div className="flex flex-wrap items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--fds-radius-sm)]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)]"
           style={{ background: paint.fill, color: paint.glyph }}
         >
           <GapIcon name="shield-alert" size={20} />

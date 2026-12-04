@@ -44,17 +44,17 @@ export const GenericNotificationItem: FunctionComponent<GenericNotificationItemP
   const { title, message } = displayedText(notification);
   return (
     <div className="flex gap-3">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-elevation-highlight text-default-secondary">
         <Icon name="bell" size={16} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className={`text-sm leading-tight ${notification.read ? 'font-normal' : 'font-semibold'}`}>
           {title}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
+        <span className="truncate text-xs text-default-secondary">
           {message}
         </span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-default-secondary">
           {formatTimestamp(notification.createdAt)}
         </span>
       </div>

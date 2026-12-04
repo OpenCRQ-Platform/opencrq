@@ -44,7 +44,7 @@ export const MatchingOutcomeTable: FunctionComponent<MatchingOutcomeTableProps> 
     <div>
       {heading && (
         <div className="flex items-center gap-1.5 mb-2">
-          <Text variant="content-compact" id={labelId} className="text-muted-foreground">
+          <Text variant="content-compact" id={labelId} className="text-default-secondary">
             {heading}
           </Text>
           {headingInfo}
@@ -53,10 +53,10 @@ export const MatchingOutcomeTable: FunctionComponent<MatchingOutcomeTableProps> 
       <table className="w-full" aria-labelledby={heading ? labelId : undefined} aria-label={heading ? undefined : ariaLabel}>
         <thead>
           <tr>
-            <Text as="th" variant="content-compact" scope="col" className="text-muted-foreground text-left">
+            <Text as="th" variant="content-compact" scope="col" className="text-default-secondary text-left">
               {entityColumnLabel}
             </Text>
-            <Text as="th" variant="content-compact" scope="col" className="text-muted-foreground text-left">
+            <Text as="th" variant="content-compact" scope="col" className="text-default-secondary text-left">
               <Trans>Probability</Trans>
             </Text>
           </tr>

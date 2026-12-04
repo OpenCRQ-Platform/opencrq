@@ -29,13 +29,13 @@ export const ImportProgressIndicator: FunctionComponent<ImportProgressIndicatorP
           tabIndex={detail ? 0 : undefined}
         >
           <span className="relative flex size-2.5 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-filigran-brand-primary opacity-75" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-filigran-brand-primary" />
           </span>
-          <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+          <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
           {progressPercent !== undefined && (
-            <span className="absolute inset-x-0 bottom-0 h-1 bg-muted">
-              <span className="block h-full bg-primary transition-[width]" style={{ width: `${progressPercent ?? 0}%` }} />
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-elevation-highlight">
+              <span className="block h-full bg-filigran-brand-primary transition-[width]" style={{ width: `${progressPercent ?? 0}%` }} />
             </span>
           )}
         </div>

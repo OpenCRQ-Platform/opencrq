@@ -59,7 +59,7 @@ export const AnswerStrip: FunctionComponent<AnswerStripProps> = ({
         </span>
       </span>
       {aside !== undefined && (
-        <div className="min-w-0 flex-[1.4_1_27.5rem] border-l border-[var(--fds-border-elevation-subtle)] pl-8">
+        <div className="min-w-0 flex-[1.4_1_27.5rem] border-l border-elevation-subtle pl-8">
           {aside}
         </div>
       )}

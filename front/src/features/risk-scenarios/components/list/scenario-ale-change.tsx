@@ -46,7 +46,7 @@ export const ScenarioChangeSpan: FunctionComponent<{ spanDays: number | undefine
     return null;
   }
   return (
-    <span className="text-muted-foreground">
+    <span className="text-default-secondary">
       {plural(spanDays, { one: 'in # day', other: 'in # days' })}
     </span>
   );

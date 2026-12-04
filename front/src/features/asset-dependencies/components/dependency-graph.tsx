@@ -300,21 +300,21 @@ export const DependencyGraph: FunctionComponent<DependencyGraphProps> = ({
 
   /** Canvas takes resolved colours, and the feedback families repoint between the two themes. */
   const palette = {
-    surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
-    glyph: readCanvasColor('--fds-text-default-secondary', '#52514e'),
-    label: readCanvasColor('--fds-text-default-primary', '#0b0b0b'),
-    link: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
-    accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
+    surface: readCanvasColor('--bg-elevation-default-layer-1', '#ffffff'),
+    glyph: readCanvasColor('--text-default-secondary', '#52514e'),
+    label: readCanvasColor('--text-default-primary', '#0b0b0b'),
+    link: readCanvasColor('--border-elevation-subtle-soft', '#cfcdc5'),
+    accent: readCanvasColor('--color-filigran-brand-primary', '#0079a8'),
     edge: readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8'),
     /** The neutral chip's own wash, laid over the surface like the tint. */
-    pill: readCanvasColor('--fds-color-feedback-neutral-secondary', '#62636a'),
-    icon: readCanvasColor('--fds-icon-default', '#0b0b0b'),
-    pillInk: readCanvasColor('--fds-text-negative-primary', '#18191b'),
+    pill: readCanvasColor('--color-feedback-neutral-secondary', '#62636a'),
+    icon: readCanvasColor('--icon-default', '#0b0b0b'),
+    pillInk: readCanvasColor('--text-negative-primary', '#18191b'),
     severity: {
-      critical: readCanvasColor('--fds-color-feedback-error-primary', '#e51e10'),
-      high: readCanvasColor('--fds-color-feedback-warning-primary', '#e6700f'),
-      medium: readCanvasColor('--fds-color-feedback-alert-primary', '#b8870a'),
-      low: readCanvasColor('--fds-color-feedback-success-primary', '#17ab1f'),
+      critical: readCanvasColor('--color-feedback-error-primary', '#e51e10'),
+      high: readCanvasColor('--color-feedback-warning-primary', '#e6700f'),
+      medium: readCanvasColor('--color-feedback-alert-primary', '#b8870a'),
+      low: readCanvasColor('--color-feedback-success-primary', '#17ab1f'),
     } satisfies Record<SeverityBand, string>,
     criticality: {
       very_high: readCanvasColor(criticalityRingProperty('very_high'), '#e51e10'),

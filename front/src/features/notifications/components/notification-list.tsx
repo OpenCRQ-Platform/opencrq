@@ -31,7 +31,7 @@ export const NotificationList: FunctionComponent<NotificationListProps> = ({ not
 
   if (notifications.length === 0) {
     return (
-      <div className="p-6 text-center text-sm text-muted-foreground">
+      <div className="p-6 text-center text-sm text-default-secondary">
         <Trans>No new notifications</Trans>
       </div>
     );
@@ -49,7 +49,7 @@ export const NotificationList: FunctionComponent<NotificationListProps> = ({ not
       {notifications.map((notification) => {
         const genericContent = (
           <div
-            className={`border-b px-4 py-3 last:border-b-0 ${notification.read ? '' : 'bg-primary/5'}`}
+            className={`border-b px-4 py-3 ${notification.read ? '' : 'bg-filigran-brand-primary/5'}`}
           >
             <GenericNotificationItem notification={notification} />
           </div>
@@ -62,7 +62,7 @@ export const NotificationList: FunctionComponent<NotificationListProps> = ({ not
               key={notification.id}
               to="/$tenantId/{-$organizationId}"
               params={{ tenantId: added.tenantId }}
-              className="block transition-colors hover:bg-muted/50"
+              className="block transition-colors hover:bg-elevation-hover"
               onClick={() => handleClick(notification)}
             >
               {genericContent}
@@ -76,7 +76,7 @@ export const NotificationList: FunctionComponent<NotificationListProps> = ({ not
               key={notification.id}
               to="/$tenantId/{-$organizationId}/notifications"
               params={{ tenantId }}
-              className="block transition-colors hover:bg-muted/50"
+              className="block transition-colors hover:bg-elevation-hover"
               onClick={() => handleClick(notification)}
             >
               {genericContent}

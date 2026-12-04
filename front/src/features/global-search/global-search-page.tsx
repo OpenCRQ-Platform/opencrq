@@ -94,10 +94,10 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
             title={t`Risk Scenarios`}
             page={data.riskScenarios}
             render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId" params={{ tenantId, riskScenarioId: hit.id }} className="text-primary hover:underline">{hit.name}</Link>
+              <Link to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId" params={{ tenantId, riskScenarioId: hit.id }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
             )}
             viewAll={(
-              <Link to="/$tenantId/{-$organizationId}/risk-scenarios" params={{ tenantId }} className="text-primary hover:underline">{t`View all`}</Link>
+              <Link to="/$tenantId/{-$organizationId}/risk-scenarios" params={{ tenantId }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}
           />
         )}
@@ -106,10 +106,10 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
             title={t`Primary Assets`}
             page={data.primaryAssets}
             render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId" params={{ tenantId, primaryAssetId: hit.id }} className="text-primary hover:underline">{hit.name}</Link>
+              <Link to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId" params={{ tenantId, primaryAssetId: hit.id }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
             )}
             viewAll={(
-              <Link to="/$tenantId/{-$organizationId}/primary-assets" params={{ tenantId }} search={{ search }} className="text-primary hover:underline">{t`View all`}</Link>
+              <Link to="/$tenantId/{-$organizationId}/primary-assets" params={{ tenantId }} search={{ search }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}
           />
         )}
@@ -118,10 +118,10 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
             title={t`Assets`}
             page={data.supportingAssets}
             render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId" params={{ tenantId, supportingAssetId: hit.id }} className="text-primary hover:underline">{hit.name}</Link>
+              <Link to="/$tenantId/{-$organizationId}/assets/$supportingAssetId" params={{ tenantId, supportingAssetId: hit.id }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
             )}
             viewAll={(
-              <Link to="/$tenantId/{-$organizationId}/assets" params={{ tenantId }} search={{ search }} className="text-primary hover:underline">{t`View all`}</Link>
+              <Link to="/$tenantId/{-$organizationId}/assets" params={{ tenantId }} search={{ search }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}
           />
         )}
@@ -130,10 +130,10 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
             title={t`Threats`}
             page={data.threats}
             render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}/threat-center/threats/$threatId" params={{ tenantId, threatId: hit.id }} className="text-primary hover:underline">{hit.name}</Link>
+              <Link to="/$tenantId/{-$organizationId}/threat-center/threats/$threatId" params={{ tenantId, threatId: hit.id }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
             )}
             viewAll={(
-              <Link to="/$tenantId/{-$organizationId}/threat-center" params={{ tenantId }} search={{ search }} className="text-primary hover:underline">{t`View all`}</Link>
+              <Link to="/$tenantId/{-$organizationId}/threat-center" params={{ tenantId }} search={{ search }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}
           />
         )}
@@ -142,10 +142,10 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
             title={t`Risk scopes`}
             page={data.organizations}
             render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}" params={{ tenantId, organizationId: hit.id }} className="text-primary hover:underline">{hit.name}</Link>
+              <Link to="/$tenantId/{-$organizationId}" params={{ tenantId, organizationId: hit.id }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
             )}
             viewAll={(
-              <Link to="/$tenantId/{-$organizationId}/risk-scopes" params={{ tenantId }} className="text-primary hover:underline">{t`View all`}</Link>
+              <Link to="/$tenantId/{-$organizationId}/risk-scopes" params={{ tenantId }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}
           />
         )}
@@ -154,10 +154,10 @@ export const GlobalSearchPage: FunctionComponent<{ tenantId: string, search: str
             title={t`Controls`}
             page={data.controls}
             render={(hit) => (
-              <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search: hit.name ?? '' }} className="text-primary hover:underline">{hit.name}</Link>
+              <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search: hit.name ?? '' }} className="text-filigran-brand-primary hover:underline">{hit.name}</Link>
             )}
             viewAll={(
-              <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search }} className="text-primary hover:underline">{t`View all`}</Link>
+              <Link to="/$tenantId/{-$organizationId}/controls" params={{ tenantId }} search={{ search }} className="text-filigran-brand-primary hover:underline">{t`View all`}</Link>
             )}
           />
         )}

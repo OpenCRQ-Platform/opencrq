@@ -56,9 +56,9 @@ export interface MapPalette {
   focus: string,
 }
 
-export const TARGETED_COLOR_TOKEN = '--fds-color-entities-all-threats';
+export const TARGETED_COLOR_TOKEN = '--color-entities-all-threats';
 /** What marks a target that concerns the tenant, on the map and wherever the page lists it. */
-export const CONCERNS_YOU_COLOR_TOKEN = '--fds-yellow-200';
+export const CONCERNS_YOU_COLOR_TOKEN = '--yellow-200';
 
 /**
  * The design system custom properties each map colour reads, per theme. Targeted and concerning
@@ -66,22 +66,22 @@ export const CONCERNS_YOU_COLOR_TOKEN = '--fds-yellow-200';
  */
 export const MAP_PALETTE_TOKENS: Record<'light' | 'dark', Record<keyof MapPalette, string>> = {
   dark: {
-    water: '--fds-grayblue-1000',
-    land: '--fds-grayblue-700',
-    border: '--fds-grayblue-500',
+    water: '--grayblue-1000',
+    land: '--grayblue-700',
+    border: '--grayblue-500',
     targeted: TARGETED_COLOR_TOKEN,
     concernsYou: CONCERNS_YOU_COLOR_TOKEN,
-    outline: '--fds-grayblue-1000',
-    focus: '--fds-text-default-primary',
+    outline: '--grayblue-1000',
+    focus: '--text-default-primary',
   },
   light: {
-    water: '--fds-grayblue-100',
-    land: '--fds-white-1000',
-    border: '--fds-gray-300',
+    water: '--grayblue-100',
+    land: '--white-1000',
+    border: '--gray-300',
     targeted: TARGETED_COLOR_TOKEN,
     concernsYou: CONCERNS_YOU_COLOR_TOKEN,
     outline: TARGETED_COLOR_TOKEN,
-    focus: '--fds-text-default-primary',
+    focus: '--text-default-primary',
   },
 };
 

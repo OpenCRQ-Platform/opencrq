@@ -51,18 +51,18 @@ export const AxisMovePill: FunctionComponent<AxisMovePillProps> = ({ move, inSco
   const fromModeName = fromMode === null ? '' : modeName(fromMode);
   const modeLabel = fromMode === null ? toModeName : t`${fromModeName} → ${toModeName}`;
   return (
-    <Text as="span" variant="content-compact" className="inline-flex flex-wrap items-center gap-2 rounded border border-border bg-muted/40 px-2.5 py-1">
-      <span className="text-muted-foreground">{axisName(axis)}</span>
+    <Text as="span" variant="content-compact" className="inline-flex flex-wrap items-center gap-2 rounded border border-elevation-subtle bg-elevation-highlight px-2.5 py-1">
+      <span className="text-default-secondary">{axisName(axis)}</span>
       {hasBefore && from !== to && (
         <>
-          <span className="text-muted-foreground">{fromText}</span>
-          <span className="text-muted-foreground" aria-hidden>→</span>
+          <span className="text-default-secondary">{fromText}</span>
+          <span className="text-default-secondary" aria-hidden>→</span>
         </>
       )}
       <span className="font-semibold">{toText}</span>
-      {hasBefore && from === to && <span className="text-muted-foreground">{t`unchanged`}</span>}
+      {hasBefore && from === to && <span className="text-default-secondary">{t`unchanged`}</span>}
       {toMode !== null && (
-        <span className="inline-flex items-center gap-1 border-l border-border pl-2 text-primary" role="img" aria-label={modeLabel} title={modeLabel}>
+        <span className="inline-flex items-center gap-1 border-l border-elevation-subtle pl-2 text-filigran-brand-primary" role="img" aria-label={modeLabel} title={modeLabel}>
           {fromMode !== null && (
             <>
               <ModeIcon mode={fromMode} />

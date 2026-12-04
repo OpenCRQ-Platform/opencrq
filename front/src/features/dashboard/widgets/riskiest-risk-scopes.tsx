@@ -48,7 +48,7 @@ const RankBadge: FunctionComponent<{ rank: number }> = ({ rank }) => {
   const paint = tileTonePaint(rank === 1 ? 'high' : 'neutral');
   return (
     <span
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--fds-radius-sm)] font-content-compact text-content-compact font-semibold tabular-nums"
+      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] font-content-compact text-content-compact font-semibold tabular-nums"
       style={{ background: paint.fill, color: paint.text }}
     >
       {rank}

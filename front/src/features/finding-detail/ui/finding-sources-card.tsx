@@ -49,11 +49,11 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
     <table className="w-full">
       <thead>
         <tr>
-          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Source</Trans></Text>
-          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>First seen</Trans></Text>
-          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Last seen</Trans></Text>
-          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Severity reported</Trans></Text>
-          <Text as="th" variant="content-compact" scope="col" className="uppercase text-muted-foreground text-left"><Trans>Source finding</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Source</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>First seen</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Last seen</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Severity reported</Trans></Text>
+          <Text as="th" variant="content-compact" scope="col" className="uppercase text-default-secondary text-left"><Trans>Source finding</Trans></Text>
         </tr>
       </thead>
       <tbody>
@@ -63,7 +63,7 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
           return (
             <tr
               key={`${entry.connectorId ?? 'none'}-${index}`}
-              style={{ borderTop: '1px solid var(--fds-border-elevation-subtle-soft)' }}
+              style={{ borderTop: '1px solid var(--border-elevation-subtle-soft)' }}
             >
               <td className="py-3">
                 <span className="flex items-center gap-2">
@@ -87,7 +87,7 @@ export const FindingSourcesCard: FunctionComponent<FindingSourcesCardProps> = ({
                         href={entry.sourceFindingUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-w-0 items-center gap-1 truncate font-content-code text-content-code text-primary underline-offset-4 hover:underline"
+                        className="inline-flex min-w-0 items-center gap-1 truncate font-content-code text-content-code text-filigran-brand-primary underline-offset-4 hover:underline"
                       >
                         <span className="truncate">{entry.sourceFindingId}</span>
                         <Icon name="external-link" size={16} className="shrink-0" />

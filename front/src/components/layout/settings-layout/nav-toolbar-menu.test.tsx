@@ -44,7 +44,7 @@ describe('NavToolbarMenu', () => {
   it('washes a hovered row with the hover token of the layer the rail sits on', async () => {
     renderInRouter(<NavToolbarMenu entries={[{ linkOption: { href: '/b' }, label: 'Groups' }]} />);
     const row = await screen.findByRole('link', { name: 'Groups' });
-    expect(row.getAttribute('class')).toContain('hover:bg-[var(--fds-bg-elevation-hover-layer-1)]');
+    expect(row.getAttribute('class')).toContain('hover:bg-[var(--bg-elevation-hover-layer-1)]');
     expect(row.getAttribute('class')).not.toMatch(/hover:bg-elevation-hover\b/);
   });
 
@@ -76,7 +76,7 @@ describe('NavToolbarMenu', () => {
     const { container } = renderInRouter(<NavToolbarMenu entries={[]} header={<div>scope</div>} />);
     expect(await screen.findByText('scope')).toBeTruthy();
     const aside = container.querySelector('aside');
-    expect(aside?.getAttribute('class')).toContain('bg-[var(--fds-bg-elevation-default-layer-1)]');
+    expect(aside?.getAttribute('class')).toContain('bg-[var(--bg-elevation-default-layer-1)]');
     expect(aside?.getAttribute('class')).toContain('border-elevation-subtle-soft');
   });
 });

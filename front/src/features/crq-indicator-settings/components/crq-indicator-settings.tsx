@@ -52,12 +52,12 @@ export const CrqIndicatorSettings: FunctionComponent = () => {
   };
 
   if (isLoading) {
-    return <p className="text-muted-foreground"><Trans>Loading settings...</Trans></p>;
+    return <p className="text-default-secondary"><Trans>Loading settings...</Trans></p>;
   }
 
   return (
     <DetailPageLayout title={t`CRQ Indicators`}>
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Configure the Monte Carlo simulation parameters used for Cyber Risk Quantification.</Trans>
       </Text>
 

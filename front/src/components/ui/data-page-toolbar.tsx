@@ -27,7 +27,7 @@ export const DataPageToolbar: FunctionComponent<DataPageToolbarProps> = ({
     {leftHeaderContent && <div className="flex flex-wrap items-center gap-2">{leftHeaderContent}</div>}
     <div className="ml-auto flex items-center gap-2">
       {dataLength !== undefined && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <strong>
             {totalLength === undefined
               ? t({ message: plural(dataLength, { one: '# entity', other: '# entities' }) })

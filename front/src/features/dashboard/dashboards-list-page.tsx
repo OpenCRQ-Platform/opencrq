@@ -41,7 +41,7 @@ export const DashboardsListPage: FunctionComponent = () => {
       accessorKey: 'description',
       header: t`Description`,
       size: 480,
-      cell: ({ row }): ReactElement => <span className="text-muted-foreground">{row.original.description}</span>,
+      cell: ({ row }): ReactElement => <span className="text-default-secondary">{row.original.description}</span>,
     },
     {
       id: 'home',

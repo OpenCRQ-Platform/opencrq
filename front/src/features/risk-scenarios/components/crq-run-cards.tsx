@@ -18,14 +18,14 @@ export type CrqRunDetail = NonNullable<RouterOutputs['crqIndicators']['getRunWit
 
 const Row: FunctionComponent<{ label: ReactNode, value: ReactNode }> = ({ label, value }) => (
   <div className="flex items-center justify-between gap-4">
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
     <Text as="span" variant="content-compact-medium" className="text-right">{value}</Text>
   </div>
 );
 
 const MeanWithBand: FunctionComponent<{ p10: number | null, mean: number, p90: number | null, format: (value: number) => string }> = ({ p10, mean, p90, format }) => (p10 === null || p90 === null ? (
   <div className="flex flex-col items-center gap-0.5 text-center">
-    <Text variant="content-compact" className="text-muted-foreground">{t`Mean`}</Text>
+    <Text variant="content-compact" className="text-default-secondary">{t`Mean`}</Text>
     <p className="font-bold">{format(mean)}</p>
     <ScenarioBand p10={null} p90={null} format={format} />
   </div>
@@ -37,7 +37,7 @@ const MeanWithBand: FunctionComponent<{ p10: number | null, mean: number, p90: n
       { key: 'p90', label: t`p90`, value: p90, strong: false },
     ].map(({ key, label, value, strong }) => (
       <div key={key}>
-        <Text variant="content-compact" className="text-muted-foreground">{label}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{label}</Text>
         <p className={strong ? 'font-bold' : 'font-medium'}>{format(value)}</p>
       </div>
     ))}
@@ -66,7 +66,7 @@ export const CrqOutcomeCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
         value={run.outcomeImpactUndetected !== null ? formatFractionAsPercent(run.outcomeImpactUndetected, 1) : <EmptyValue />}
       />
     </div>
-    <Text as="p" variant="content-caption" className="text-muted-foreground">
+    <Text as="p" variant="content-caption" className="text-default-secondary">
       <Trans>Share of attacks, weighted over the scenario's actors. The four outcomes sum to one.</Trans>
     </Text>
   </SectionCard>
@@ -89,13 +89,13 @@ export const CrqFrequencyCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =>
       {run.lefMean !== null ? (
         <>
           <MeanWithBand p10={run.lefP10} mean={run.lefMean} p90={run.lefP90} format={formatFrequency} />
-          <Text variant="content-compact" className="text-muted-foreground text-center"><Trans>loss events per year</Trans></Text>
+          <Text variant="content-compact" className="text-default-secondary text-center"><Trans>loss events per year</Trans></Text>
         </>
       ) : (
-        <Text variant="content-compact" className="text-muted-foreground"><Trans>No frequency: the scenario declares no threat event frequency.</Trans></Text>
+        <Text variant="content-compact" className="text-default-secondary"><Trans>No frequency: the scenario declares no threat event frequency.</Trans></Text>
       )}
       {hasTef && (
-        <Text variant="content-compact" className="text-muted-foreground text-center">
+        <Text variant="content-compact" className="text-default-secondary text-center">
           <Trans>TEF input: {tefMin} - {tefLikely} - {tefMax} events/year</Trans>
         </Text>
       )}
@@ -133,7 +133,7 @@ export const CrqLossCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
     {run.aleMean !== null ? (
       <>
         <MeanWithBand p10={run.aleP10} mean={run.aleMean} p90={run.aleP90} format={formatDollar} />
-        <Text variant="content-compact" className="text-muted-foreground flex items-center justify-center gap-1">
+        <Text variant="content-compact" className="text-default-secondary flex items-center justify-center gap-1">
           <Trans>per year</Trans>
           <MetricInfo
             title={t`Annualized Loss Expectancy`}
@@ -144,7 +144,7 @@ export const CrqLossCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
         </Text>
       </>
     ) : (
-      <Text variant="content-compact" className="text-muted-foreground"><Trans>No price: the scenario declares no frequency or no loss estimate.</Trans></Text>
+      <Text variant="content-compact" className="text-default-secondary"><Trans>No price: the scenario declares no frequency or no loss estimate.</Trans></Text>
     )}
     <div className="flex flex-col gap-1 border-t pt-2">
       <Row
@@ -169,7 +169,7 @@ const familyLabel = (family: string): string => family.replaceAll('_', ' ');
 
 const PairList: FunctionComponent<{ pairs: CrqRunDetail['reachGaps'] }> = ({ pairs }) => (
   pairs.length === 0
-    ? <Text variant="content-compact" className="text-muted-foreground"><Trans>None.</Trans></Text>
+    ? <Text variant="content-compact" className="text-default-secondary"><Trans>None.</Trans></Text>
     : (
       <Text as="ul" variant="content-compact" className="max-h-48 overflow-y-auto">
         {pairs.map((pair) => (
@@ -177,7 +177,7 @@ const PairList: FunctionComponent<{ pairs: CrqRunDetail['reachGaps'] }> = ({ pai
             <span className="min-w-0 truncate">
               <span className="font-medium">{pair.externalId}</span> {pair.name}
             </span>
-            <span className="shrink-0 text-muted-foreground">{familyLabel(pair.family)}</span>
+            <span className="shrink-0 text-default-secondary">{familyLabel(pair.family)}</span>
           </li>
         ))}
       </Text>
@@ -242,7 +242,7 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
     <SectionCard title={t`Actors`}>
       <div className="flex flex-col gap-3">
         {unplayablePaths.length > 0 && (
-          <Text variant="content-compact" className="text-amber-700">
+          <Text variant="content-compact" className="text-feedback-warning-primary">
             {unplayablePaths.includes('outside_perimeter')
               ? <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access. A denial of service needs an internet-facing asset, and an asset of unknown exposure counts as the tenant setting says.</Trans>
               : <Trans>Attack path not played ({pathNames}): no asset of this scope can be attacked without initial access.</Trans>}
@@ -255,7 +255,7 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
           const exceededPct = formatFractionAsPercent(exceeded, 1);
           const attackRunDays = actor.attackRunDays ?? 0;
           return (
-            <div key={actor.id} className="flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0">
+            <div key={actor.id} className="flex flex-col gap-1 border-b pb-2">
               <div className="flex items-center justify-between gap-2">
                 <Text as="span" variant="content-compact-medium" className="min-w-0 truncate">{actor.groupName ?? actorClassLabel(actor.actorClass)}</Text>
                 <span className="flex shrink-0 items-center gap-2">
@@ -264,17 +264,17 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
                 </span>
               </div>
               <Text as="div" variant="content-compact" className="grid grid-cols-3 gap-2">
-                <span className="text-muted-foreground"><Trans>Share</Trans> <span className="font-medium text-foreground">{formatFractionAsPercent(actor.share, 1)}</span></span>
-                <span className="text-muted-foreground"><Trans>Lands an impact</Trans> <span className="font-medium text-foreground">{formatFractionAsPercent(actor.vulnerabilityMean, 1)}</span></span>
-                <span className="text-muted-foreground"><Trans>ALE</Trans> <span className="font-medium text-foreground">{actor.aleMean !== null ? formatDollar(actor.aleMean) : <EmptyValue />}</span></span>
+                <span className="text-default-secondary"><Trans>Share</Trans> <span className="font-medium text-default-primary">{formatFractionAsPercent(actor.share, 1)}</span></span>
+                <span className="text-default-secondary"><Trans>Lands an impact</Trans> <span className="font-medium text-default-primary">{formatFractionAsPercent(actor.vulnerabilityMean, 1)}</span></span>
+                <span className="text-default-secondary"><Trans>ALE</Trans> <span className="font-medium text-default-primary">{actor.aleMean !== null ? formatDollar(actor.aleMean) : <EmptyValue />}</span></span>
               </Text>
               {obstacles.length > 0 && (
-                <Text variant="content-compact" className="text-amber-700">
+                <Text variant="content-compact" className="text-feedback-warning-primary">
                   <Trans>Cannot play: {obstacleList}. Its repertoire holds no technique for these steps, so its attack runs stop there.</Trans>
                 </Text>
               )}
               {exceeded > 0 && (
-                <Text variant="content-compact" className="text-amber-700">
+                <Text variant="content-compact" className="text-feedback-warning-primary">
                   {exceeded >= 1
                     ? <Trans>Your declared reaction time matches or exceeds every response window left after a detection in this actor's attack run ({attackRunDays} days): no detection control can evict it, whatever it detects.</Trans>
                     : <Trans>Your declared reaction time matches or exceeds every response window left after a detection in this actor's attack run ({attackRunDays} days) in {exceededPct} of its attack runs: in those no detection control can evict it, whatever it detects.</Trans>}
@@ -370,7 +370,7 @@ export const CrqProvenanceCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =
               caveat={<Trans>The figure above is a corner reading, not a calibrated point, along each of these axes.</Trans>}
             />
           </Text>
-          <Text as="ul" variant="content-compact" className="text-muted-foreground list-disc pl-4">
+          <Text as="ul" variant="content-compact" className="text-default-secondary list-disc pl-4">
             {run.cornerConstants.map((corner) => <li key={corner}>{corner}</li>)}
           </Text>
         </div>

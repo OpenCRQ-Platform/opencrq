@@ -40,15 +40,15 @@ export const RouteErrorComponent = ({ error }: ErrorComponentProps) => {
 
   return (
     <ErrorPage>
-      <div className="relative mb-m mx-auto w-fit">
-        <div className="absolute inset-0 rounded-full blur-xl bg-red/15" />
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-red/10">
-          <GapIcon name="server-off" size={24} className="text-red/80" />
+      <div className="relative mb-3 mx-auto w-fit">
+        <div className="absolute inset-0 rounded-full blur-xl bg-feedback-error-secondary-transparency-20" />
+        <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-feedback-error-secondary-transparency-20">
+          <GapIcon name="server-off" size={24} className="text-feedback-error-primary" />
         </div>
       </div>
-      <Text as="h1" variant="title-md" className="mb-s">{title}</Text>
-      <Text variant="content-compact" className="text-muted-foreground">{description}</Text>
-      <div className="mt-l flex justify-center gap-s">
+      <Text as="h1" variant="title-md">{title}</Text>
+      <Text variant="content-compact" className="text-default-secondary">{description}</Text>
+      <div className="mt-4 flex justify-center gap-2">
         {canGoBack ? (
           <Button priority="secondary" onClick={() => router.history.back()}><Trans>Go Back</Trans></Button>
         ) : null}

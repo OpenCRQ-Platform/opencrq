@@ -45,13 +45,13 @@ export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-elevation-highlight text-lg font-semibold">
           {getInitials(user.name, user.email)}
         </div>
         <div className="flex flex-col gap-1">
           <Text as="h1" variant="title-lg" className="font-bold">{user.name ?? user.email}</Text>
-          {user.title && <span className="text-sm text-muted-foreground">{user.title}</span>}
-          <span className="text-sm text-muted-foreground">{user.email}</span>
+          {user.title && <span className="text-sm text-default-secondary">{user.title}</span>}
+          <span className="text-sm text-default-secondary">{user.email}</span>
         </div>
         <div className="ml-auto self-start">
           <EditUser

@@ -65,7 +65,7 @@ interface LineControlsProps {
 const LineControls: FunctionComponent<LineControlsProps> = ({ line, controls, onOpenBuildLine }) => {
   const moving = line.nature === 'build';
   return (
-    <Text as="div" variant="content-compact" role="table" className="@container rounded-[var(--fds-radius-sm)] bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)] px-4 py-1">
+    <Text as="div" variant="content-compact" role="table" className="@container rounded-[var(--radius-sm)] bg-[var(--bg-elevation-default-layer-0-transparency-70)] px-4 py-1">
       <ControlsRow className="py-2 uppercase text-default-secondary">
         <span role="columnheader" className="@max-[48rem]:sr-only">{t`Control`}</span>
         <span role="columnheader">{t`Strength`}</span>
@@ -82,11 +82,11 @@ const LineControls: FunctionComponent<LineControlsProps> = ({ line, controls, on
                 <span>{control.name}</span>
               </span>
               {!moving && buildLineId !== undefined && (onOpenBuildLine === undefined
-                ? <span className="mt-1 block text-primary"><Trans>Progress counted in “{buildLineName}”</Trans></span>
+                ? <span className="mt-1 block text-filigran-brand-primary"><Trans>Progress counted in “{buildLineName}”</Trans></span>
                 : (
                   <button
                     type="button"
-                    className="mt-1 block text-primary underline-offset-4 hover:underline"
+                    className="mt-1 block text-filigran-brand-primary underline-offset-4 hover:underline"
                     onClick={() => onOpenBuildLine(buildLineId)}
                   >
                     <Trans>Progress counted in “{buildLineName}”</Trans>
@@ -176,7 +176,7 @@ export const BudgetReviewLineCard: FunctionComponent<BudgetReviewLineCardProps> 
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => setOpen((current) => !current)}
-          className="inline-flex items-center gap-1.5 self-start text-primary"
+          className="inline-flex items-center gap-1.5 self-start text-filigran-brand-primary"
         >
           <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
           {open

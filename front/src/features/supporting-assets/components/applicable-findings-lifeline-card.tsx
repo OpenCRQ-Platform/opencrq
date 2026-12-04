@@ -42,14 +42,14 @@ const markAnnouncement = ({ day, count, previous }: CountMark): string => {
 
 const MarkTooltip: FunctionComponent<{ mark: CountMark }> = ({ mark }) => (
   <>
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDate(mark.day)}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{formatDate(mark.day)}</Text>
     <div className="flex items-baseline gap-2">
       <Text as="span" variant="content-compact-bold">{applicableFindingsLabel(mark.count)}</Text>
       <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.bad[countDirection(mark.count - mark.previous)])}>
         {formatSignedPoints(mark.count - mark.previous)}
       </Text>
     </div>
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{previousCountLabel(mark.previous)}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{previousCountLabel(mark.previous)}</Text>
   </>
 );
 
@@ -83,7 +83,7 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
     }
     return (
       <Card className={className}>
-        <Text variant="content-compact" className="flex h-24 items-center justify-center text-muted-foreground">
+        <Text variant="content-compact" className="flex h-24 items-center justify-center text-default-secondary">
           <Trans>The applicable findings trend could not be loaded.</Trans>
         </Text>
       </Card>
@@ -104,7 +104,7 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
             <Text as="span" variant="title-md" className="font-bold">{latest.count}</Text>
             <Text as="span" variant="content-compact-medium" className={cn(changeTone)}>{formatSignedPoints(change)}</Text>
           </div>
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>applicable findings · {oldestCount} on {oldestDate}</Trans>
           </Text>
         </div>
@@ -131,7 +131,7 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
           rise="bad"
           className="h-24"
         />
-        <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
+        <Text as="div" variant="content-caption" className="flex justify-between text-default-secondary">
           <span>{oldestDate}</span>
           <span>{latestDate}</span>
         </Text>

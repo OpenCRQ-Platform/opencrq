@@ -27,7 +27,7 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
   if (scope?.noMappedAsset === true) {
     return (
       <Paper className="flex flex-col items-center gap-3 p-[32px_24px] text-center">
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate.</Trans>
         </Text>
         <div className="flex gap-2">
@@ -45,7 +45,7 @@ export const CrqSimulationResults: FunctionComponent<CrqSimulationResultsProps> 
   if (latestRun == null) {
     return (
       <Paper className="text-center p-[32px_24px]">
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>No simulation has been run yet. Click "Run Simulation" to compute CRQ indicators.</Trans>
         </Text>
       </Paper>

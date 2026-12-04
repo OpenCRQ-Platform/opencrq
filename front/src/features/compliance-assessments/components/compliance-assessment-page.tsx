@@ -185,7 +185,7 @@ export const ComplianceAssessmentPage: FunctionComponent<{ assessment: Complianc
             from="/$tenantId/{-$organizationId}"
             to="compliance/assessments"
             aria-label={t`Back to the assessments`}
-            className="inline-flex h-8 w-8 items-center justify-center text-primary"
+            className="inline-flex h-8 w-8 items-center justify-center text-filigran-brand-primary"
           >
             <Icon name="arrow-left" size={16} />
           </Link>

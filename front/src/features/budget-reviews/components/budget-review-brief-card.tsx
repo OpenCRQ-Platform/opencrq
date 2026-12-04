@@ -40,16 +40,16 @@ const BuildSentence: FunctionComponent<SentenceProps> = ({ clauses, buildSpent, 
     case 'none': return null;
     case 'unpriced': return <Trans>The build work cost <strong>{buildSpent}</strong>. What it removes awaits a new simulation.</Trans>;
     case 'unchanged': return <Trans>The build work, <strong>{buildSpent}</strong>, leaves the annual loss unchanged.</Trans>;
-    case 'raises': return <Trans>The build work, <strong>{buildSpent}</strong>, raises the annual loss by <strong className="text-red">{buildLoss}</strong>.</Trans>;
+    case 'raises': return <Trans>The build work, <strong>{buildSpent}</strong>, raises the annual loss by <strong className="text-feedback-error-primary">{buildLoss}</strong>.</Trans>;
     case 'removes': return clauses.tolerance
       ? (
         <Trans>
-          The build work, <strong>{buildSpent}</strong>, removes <strong className="text-green-600">{buildLoss}</strong> of annual loss and
+          The build work, <strong>{buildSpent}</strong>, removes <strong className="text-feedback-success-primary">{buildLoss}</strong> of annual loss and
           brings <strong>{broughtBack} of <Plural value={assessed} one="# scenario" other="# scenarios" /></strong> back within{' '}
           <Plural value={assessed} one="its" other="their" /> risk tolerance.
         </Trans>
       )
-      : <Trans>The build work, <strong>{buildSpent}</strong>, removes <strong className="text-green-600">{buildLoss}</strong> of annual loss.</Trans>;
+      : <Trans>The build work, <strong>{buildSpent}</strong>, removes <strong className="text-feedback-success-primary">{buildLoss}</strong> of annual loss.</Trans>;
   }
 };
 

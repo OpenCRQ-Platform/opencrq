@@ -1,7 +1,7 @@
 /** The settings pane at a 1080 px screen, where the rules table must not scroll sideways. */
 export const RULES_TABLE_PANE_WIDTH_AT_1080 = 652;
 
-/** The horizontal padding of a design system table cell (`px-l` on both sides). */
+/** The horizontal padding of a design system table cell (`px-4` on both sides). */
 export const RULES_TABLE_CELL_PADDING = 32;
 
 /**

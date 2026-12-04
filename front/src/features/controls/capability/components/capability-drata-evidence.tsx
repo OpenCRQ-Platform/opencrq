@@ -120,13 +120,13 @@ export const CapabilityDrataEvidence: FunctionComponent<{ capability: Capability
   return (
     <SectionCard title={title}>
       {data.derived === null && supportCount > 0 && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>None of these Drata controls attests this control's base level, L1, so Drata gives it no level.</Trans>
         </Text>
       )}
       {supportCount === 0
         ? (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>No Drata control of your account is mapped to this control.</Trans>
           </Text>
         )

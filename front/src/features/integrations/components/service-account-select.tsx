@@ -44,7 +44,7 @@ export const ServiceAccountSelect: FunctionComponent<ServiceAccountSelectProps> 
     return (
       <div>
         {label !== undefined && <SelectLabel required={required}>{label}</SelectLabel>}
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>No service account is available on this tenant.</Trans>
         </Text>
       </div>

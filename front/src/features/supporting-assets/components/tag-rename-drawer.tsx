@@ -78,7 +78,7 @@ const RenameForm: FunctionComponent<{ tag: TagRow, tags: ReadonlyArray<ManagedTa
           const connector = getConnectorNameBySource(entry.source) ?? entry.source;
           return (
             <div key={entry.source} className="flex flex-col gap-1.5">
-              <span className="text-muted-foreground"><Trans>Name in {connector}</Trans></span>
+              <span className="text-default-secondary"><Trans>Name in {connector}</Trans></span>
               <span>{entry.reportedName}</span>
             </div>
           );

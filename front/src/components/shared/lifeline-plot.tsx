@@ -53,7 +53,7 @@ export const TooltipFrame: FunctionComponent<TooltipFrameProps> = ({ x, y, child
     <div
       aria-hidden
       className={cn(
-        'pointer-events-none absolute z-10 flex w-62 flex-col gap-1 rounded-sm text-default-primary border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] px-3 py-2.5 shadow-lg',
+        'pointer-events-none absolute z-10 flex w-62 flex-col gap-1 rounded-sm text-default-primary border border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)] px-3 py-2.5 shadow-lg',
         shift,
       )}
       style={{
@@ -117,7 +117,7 @@ export const LifelinePlot: FunctionComponent<LifelinePlotProps> = ({
   return (
     <div className={cn('flex w-full gap-2', className ?? 'h-24')}>
       {axisLabels !== undefined && geometry !== null && (
-        <Text as="div" variant="content-caption" aria-hidden className="relative shrink-0 text-muted-foreground">
+        <Text as="div" variant="content-caption" aria-hidden className="relative shrink-0 text-default-secondary">
           <span className="invisible block whitespace-nowrap">{axisLabels.max.length >= axisLabels.min.length ? axisLabels.max : axisLabels.min}</span>
           <span className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${geometry.maxY * 100}%` }}>
             {axisLabels.max}
@@ -157,7 +157,7 @@ export const LifelinePlot: FunctionComponent<LifelinePlotProps> = ({
               domain={domain}
               endMarker={false}
               filled={false}
-              toneClassName="text-primary"
+              toneClassName="text-filigran-brand-primary"
               rise={rise}
               ariaLabel=""
               className="h-full"
@@ -177,18 +177,18 @@ export const LifelinePlot: FunctionComponent<LifelinePlotProps> = ({
         {active === null && guideAt !== undefined && guideAt !== null && (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 border-l border-dashed border-muted-foreground/50"
+            className="pointer-events-none absolute inset-y-0 border-l border-dashed border-elevation-default"
             style={{ left: `${guideAt * 100}%` }}
           />
         )}
         {active !== null && activePoint !== null && (
           <>
             <span
-              className="pointer-events-none absolute inset-y-0 border-l border-dashed border-muted-foreground/50"
+              className="pointer-events-none absolute inset-y-0 border-l border-dashed border-elevation-default"
               style={{ left: `${activePoint.x * 100}%` }}
             />
             <span
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2 ring-background"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2 ring-[var(--bg-elevation-default)]"
               style={{ left: `${activePoint.x * 100}%`, top: `${activePoint.y * 100}%` }}
             />
             <TooltipFrame x={activePoint.x} y={activePoint.y}>{renderTooltip(active)}</TooltipFrame>

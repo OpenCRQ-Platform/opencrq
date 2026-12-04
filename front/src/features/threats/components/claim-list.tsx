@@ -60,15 +60,15 @@ export const ClaimList = <T extends ProofClaim>({
 
   if (total === 0) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>No claim was read here.</Trans>
       </Text>
     );
   }
 
   return (
-    <div className="flex flex-col gap-m">
-      <ul className="flex flex-col gap-m">
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3">
         {visible.map((claim) => (
           <ClaimItem
             key={claim.stixRelationId}
@@ -81,7 +81,7 @@ export const ClaimList = <T extends ProofClaim>({
         ))}
       </ul>
       {page.hasControl && (
-        <div className="flex flex-wrap items-center gap-s">
+        <div className="flex flex-wrap items-center gap-2">
           {/* `aria-disabled` rather than `disabled`: moving focus onto a disabled element is how a
               keyboard reader gets stranded inside a dialog. */}
           <IconButton
@@ -98,7 +98,7 @@ export const ClaimList = <T extends ProofClaim>({
             icon={<Icon name="chevron-right" size={16} />}
             onClick={() => !isLastPage && goToPage(page.pageIndex + 1)}
           />
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             <Trans>Claims {from} to {to} of {total}</Trans>
           </Text>
           <Select value={String(pageSize)} onValueChange={(value) => changePageSize(Number(value))}>

@@ -15,7 +15,7 @@ export const HistoryAvatar: FunctionComponent<{ name: string, icon?: string | nu
       aria-label={name}
       tabIndex={0}
       className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full font-content-caption text-content-caption uppercase"
-      style={{ background: icon ? undefined : 'var(--fds-bg-elevation-default-layer-2)' }}
+      style={{ background: icon ? undefined : 'var(--bg-elevation-default-layer-2)' }}
     >
       {icon ? <img src={icon} alt="" className="h-full w-full rounded-full object-contain" /> : name.slice(0, 2)}
     </span>

@@ -59,7 +59,7 @@ export interface RelevantThreatRow {
 
 const EmptyStatePanel: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
   <div className="flex flex-col items-center gap-4 py-12">
-    <GapIcon name="shield-alert" size={24} className="text-muted-foreground" />
+    <GapIcon name="shield-alert" size={24} className="text-default-secondary" />
     {children}
   </div>
 );
@@ -101,7 +101,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
                 ? <Trans>No threats imported yet</Trans>
                 : <Trans>No relevant threats found</Trans>}
             </Text>
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               {emptyState === 'no-analyses'
                 ? <Trans>Upload a STIX bundle to start analyzing threats.</Trans>
                 : <WeighingRuleSentence />}
@@ -110,7 +110,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
           <Link
             from="/$tenantId/{-$organizationId}"
             to="threat-center"
-            className="text-primary hover:underline"
+            className="text-filigran-brand-primary hover:underline"
           >
             <Text as="span" variant="content-compact" className="inline-flex items-center gap-1.5">
               <Icon name="upload" size={16} />
@@ -130,7 +130,7 @@ export const RiskScenarioRelevantThreats: FunctionComponent<RiskScenarioRelevant
       size: 180,
       cell: ({ row }): ReactElement => (
         <span className="inline-flex items-center gap-2">
-          <Text as="span" variant="content-base-medium" className="text-foreground">{row.original.name}</Text>
+          <Text as="span" variant="content-base-medium" className="text-default-primary">{row.original.name}</Text>
           <XtmRowMarks counterparts={counterparts.filter((c) => c.key === row.original.stixId.toLowerCase())} />
         </span>
       ),

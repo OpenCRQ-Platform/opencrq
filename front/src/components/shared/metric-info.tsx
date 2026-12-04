@@ -84,7 +84,7 @@ export const MetricInfo: FunctionComponent<MetricInfoProps> = ({ title, what, ho
           onMouseLeave={scheduleClose}
           onClick={(event) => event.stopPropagation()}
           className={cn(
-            'text-muted-foreground/50 hover:text-primary inline-flex shrink-0 cursor-help items-center justify-center transition-colors',
+            'text-default-disabled hover:text-filigran-brand-primary inline-flex shrink-0 cursor-help items-center justify-center transition-colors',
             className,
           )}
         >
@@ -97,7 +97,7 @@ export const MetricInfo: FunctionComponent<MetricInfoProps> = ({ title, what, ho
         align="start"
         sideOffset={6}
         style={{ width: POPOVER_WIDTH }}
-        className="bg-card z-50 flex flex-col gap-1.5 rounded-lg border p-3 shadow-xl"
+        className="bg-[var(--bg-elevation-default-layer-1)] z-50 flex flex-col gap-1.5 rounded-lg border p-3 shadow-xl"
         onOpenAutoFocus={(event) => {
           if (openedByPointer.current) {
             event.preventDefault();
@@ -109,7 +109,7 @@ export const MetricInfo: FunctionComponent<MetricInfoProps> = ({ title, what, ho
       >
         <Text variant="content-compact-bold">{title}</Text>
         <Text variant="content-compact">{what}</Text>
-        <Text variant="content-compact" className="text-muted-foreground">{how}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{how}</Text>
         {caveat !== undefined && (
           <Text variant="content-compact-medium" className="border-t pt-1.5">{caveat}</Text>
         )}

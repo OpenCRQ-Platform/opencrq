@@ -169,7 +169,7 @@ export const AttackTechniquesCard: FunctionComponent<AttackTechniquesCardProps> 
         <div className="flex flex-col gap-5">
           {grouped.map(({ group, rows }) => (
             <section key={group} className="flex flex-col" aria-label={attackGroupLabel(group)}>
-              <div className="flex items-center gap-2.5 border-b pb-2" style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}>
+              <div className="flex items-center gap-2.5 border-b pb-2" style={{ borderColor: 'var(--border-elevation-subtle)' }}>
                 <AttackGroupSwatch group={group} />
                 <span className="font-content-base text-content-base font-medium">{attackGroupLabel(group)}</span>
                 <span className="font-content-compact text-content-compact text-default-secondary">{rows.length}</span>
@@ -186,11 +186,11 @@ export const AttackTechniquesCard: FunctionComponent<AttackTechniquesCardProps> 
         </div>
       )}
       {setAside.length > 0 && (!isResolved || view === 'list') && (
-        <div className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}>
+        <div className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: 'var(--border-elevation-subtle)' }}>
           <button
             type="button"
             aria-expanded={setAsideShown}
-            className="self-start font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary underline-offset-4 hover:underline"
+            className="self-start font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary underline-offset-4 hover:underline"
             onClick={() => setSetAsideShown(!setAsideShown)}
           >
             {coverage === undefined

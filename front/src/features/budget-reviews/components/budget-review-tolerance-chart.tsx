@@ -31,7 +31,7 @@ const WITHOUT_BUILD_DASH = '6 4';
 const LABEL_CHAR_WIDTH = 7;
 const LABEL_GAP = 10;
 /** Painted under each reading's label, so it stays legible where it crosses a curve, a guide or the diamond. */
-const LABEL_HALO = 'var(--fds-bg-elevation-default)';
+const LABEL_HALO = 'var(--bg-elevation-default)';
 
 const readLabel = (key: ToleranceCurveKey, reference: ToleranceReference, reading: ExceedanceReading): string => {
   const probability = formatExceedance(reading);

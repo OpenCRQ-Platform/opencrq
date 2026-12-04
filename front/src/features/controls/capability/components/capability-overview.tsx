@@ -46,7 +46,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
               to a finding on: a control earns nothing on an asset outside this list. */}
           <CardField title={t`Protected asset families`}>
             {capability.protectedFamilies.length === 0
-              ? <span className="text-muted-foreground">{t`None`}</span>
+              ? <span className="text-default-secondary">{t`None`}</span>
               : (
                 <div className="flex flex-wrap gap-2">
                   {capability.protectedFamilies.map((family) => (
@@ -59,7 +59,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
               it is the join ingested platform instances will resolve on. */}
           <CardField title={t`Security platform families`}>
             {capability.securityPlatformFamilies.length === 0
-              ? <span className="text-muted-foreground">{t`None`}</span>
+              ? <span className="text-default-secondary">{t`None`}</span>
               : (
                 <div className="flex flex-wrap gap-2">
                   {capability.securityPlatformFamilies.map((family) => (
@@ -87,7 +87,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
           notDeployedOnScope={notDeployedOnScope}
           guide={guideFor('prevent')}
           action={(
-            <Link {...preventionLink} className="text-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open prevention</Trans></Text></Link>
+            <Link {...preventionLink} className="text-filigran-brand-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open prevention</Trans></Text></Link>
           )}
         />
         <CapabilityFunctionSection
@@ -97,7 +97,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
           notDeployedOnScope={notDeployedOnScope}
           guide={guideFor('detect')}
           action={(
-            <Link {...detectionLink} className="text-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open detection</Trans></Text></Link>
+            <Link {...detectionLink} className="text-filigran-brand-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open detection</Trans></Text></Link>
           )}
         />
       </div>

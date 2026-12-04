@@ -236,10 +236,10 @@ const OpenAevPostureCard: FunctionComponent<{ organizationId?: string }> = ({ or
 
 /** The rung colours `StrengthBadge` gives each rung, so a rung reads the same here as in the controls list. */
 const RUNG_FILL: Record<StrengthRung, string> = {
-  L0: 'bg-[var(--fds-color-feedback-neutral-primary)]',
-  L1: 'bg-[var(--fds-color-feedback-error-primary)]',
-  L2: 'bg-[var(--fds-color-feedback-warning-primary)]',
-  L3: 'bg-[var(--fds-color-feedback-success-primary)]',
+  L0: 'bg-feedback-neutral-primary',
+  L1: 'bg-feedback-error-primary',
+  L2: 'bg-feedback-warning-primary',
+  L3: 'bg-feedback-success-primary',
 };
 
 const CountTile: FunctionComponent<{ label: string, count: number }> = ({ label, count }) => (
@@ -273,7 +273,7 @@ const ControlsCard: FunctionComponent<{ organizationId?: string }> = ({ organiza
             <CountTile label={t`Not assessed`} count={counts.notAssessed} />
             <Paper elevation={3} padding={16} className="flex min-w-64 flex-1 flex-col gap-3.5">
               <Text as="h4" variant="title-sm"><Trans>Strength</Trans></Text>
-              <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-[var(--fds-bg-elevation-highlight-layer-0)]" aria-hidden="true">
+              <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-[var(--bg-elevation-highlight-layer-0)]" aria-hidden="true">
                 {STRENGTH_RUNGS.map((rung) => (counts.byRung[rung] === 0 ? null : (
                   <span key={rung} className={RUNG_FILL[rung]} style={{ width: `${(counts.byRung[rung] / Math.max(assessed, 1)) * 100}%` }} />
                 )))}

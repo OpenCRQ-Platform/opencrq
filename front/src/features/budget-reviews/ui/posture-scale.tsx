@@ -4,10 +4,10 @@ import { cn } from '../../../utils';
 import { scaleSteps } from '../budget-review-utils';
 
 const STEP_CLASS: Record<ScaleStep, string> = {
-  kept: 'bg-[var(--fds-text-default-secondary)]',
-  gained: 'bg-[var(--fds-color-filigran-brand-primary)]',
-  lost: 'bg-[var(--fds-color-feedback-error-primary)]',
-  empty: cn('bg-[var(--fds-text-default-secondary)]', 'opacity-25'),
+  kept: 'bg-[var(--text-default-secondary)]',
+  gained: 'bg-filigran-brand-primary',
+  lost: 'bg-feedback-error-primary',
+  empty: cn('bg-[var(--text-default-secondary)]', 'opacity-25'),
 };
 
 interface PostureScaleProps<T extends string> {

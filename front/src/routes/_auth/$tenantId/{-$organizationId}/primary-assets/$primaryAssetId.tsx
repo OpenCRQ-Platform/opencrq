@@ -56,7 +56,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/primar
         <DetailPageLayout
           title={primaryAsset.name}
           titleLeading={primaryAsset.reference !== null && (
-            <Text as="span" variant="title-md" className="shrink-0 text-muted-foreground">{primaryAsset.reference}</Text>
+            <Text as="span" variant="title-md" className="shrink-0 text-default-secondary">{primaryAsset.reference}</Text>
           )}
           actions={<Button onClick={() => setShowUpdateSheet(true)}><Trans>Edit</Trans></Button>}
         >

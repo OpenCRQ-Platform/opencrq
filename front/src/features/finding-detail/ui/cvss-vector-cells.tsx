@@ -18,8 +18,8 @@ export const CvssVectorCells: FunctionComponent<CvssVectorCellsProps> = ({ metri
           <TooltipHint key={metric} hint={metricLabel}>
             <span
               aria-label={`${metricLabel}: ${valueLabel}`}
-              className="flex items-center gap-1.5 rounded-[var(--fds-radius-sm)] border px-2 py-1 font-content-code text-content-code"
-              style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}
+              className="flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-1 font-content-code text-content-code"
+              style={{ borderColor: 'var(--border-elevation-subtle)' }}
             >
               <span aria-hidden="true" className="text-default-secondary">{metric}</span>
               <b aria-hidden="true" className="font-medium">{valueLabel}</b>

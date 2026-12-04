@@ -172,8 +172,8 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
         <div className="flex items-center gap-4 -mt-2">
           <Avatar name={displayName} size="lg" aria-hidden />
           <div className="flex flex-col">
-            {effectiveTitle && <Text as="span" variant="content-compact" className="text-muted-foreground">{effectiveTitle}</Text>}
-            <Text as="span" variant="content-compact" className="text-muted-foreground">{data.email}</Text>
+            {effectiveTitle && <Text as="span" variant="content-compact" className="text-default-secondary">{effectiveTitle}</Text>}
+            <Text as="span" variant="content-compact" className="text-default-secondary">{data.email}</Text>
           </div>
         </div>
 
@@ -184,7 +184,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
             <div className="flex items-center gap-3">
               <Chip label={t`Managed in XTM One`} />
               {xtmOneProfileUrl && (
-                <a href={xtmOneProfileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                <a href={xtmOneProfileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-filigran-brand-primary hover:underline">
                   {t`Edit in XTM One`}
                   <Icon name="external-link" size={16} />
                 </a>

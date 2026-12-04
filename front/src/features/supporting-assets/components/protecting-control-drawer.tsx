@@ -11,10 +11,10 @@ import { cn, EMPTY_VALUE, formatDate } from '../../../utils';
 import { fleetTotal, isTestedScope, splitByTesting, tallyLetThrough, testedTechniqueIds } from '../protected-by-utils';
 import { CoverageCell, EffectivenessCell, StrengthCell, VerdictChip, verdictReadings } from './protecting-control-cells';
 
-const BORDER = 'border-[color:var(--fds-border-elevation-subtle-soft)]';
+const BORDER = 'border-[color:var(--border-elevation-subtle-soft)]';
 
 const Caption: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+  <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
     {children}
   </span>
 );
@@ -41,7 +41,7 @@ const PostureTiles: FunctionComponent<{ control: ProtectingControl, scopeSelecte
         <PostureTile label={t`Effectiveness`}><EffectivenessCell control={control} /></PostureTile>
       </div>
       {scopeSelected && control.assessed && inherited && (
-        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Inherited from the tenant</Trans></Text>
       )}
     </div>
   );
@@ -56,7 +56,7 @@ const ProofTile: FunctionComponent<{
   <Paper elevation={1} className="flex flex-col gap-2.5 p-4">
     <Caption>{label}</Caption>
     {verdicts === null ? (
-      <span className="text-muted-foreground">{neverTestedLabel}</span>
+      <span className="text-default-secondary">{neverTestedLabel}</span>
     ) : (
       <>
         {verdictReadings(verdicts).map((reading) => (
@@ -65,7 +65,7 @@ const ProofTile: FunctionComponent<{
             <ProofMeter ratio={reading.tally.held / reading.tally.total} tone={tallyLetThrough(reading.tally) ? 'warning' : 'positive'} />
           </div>
         ))}
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{caption}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{caption}</Text>
       </>
     )}
   </Paper>
@@ -99,14 +99,14 @@ const TechniqueName: FunctionComponent<{ technique: ProtectingTechnique }> = ({ 
 
 const ReadingCell: FunctionComponent<{ verdicts: Verdicts, caption: string | null }> = ({ verdicts, caption }) => {
   if (!isTestedScope(verdicts)) {
-    return <span className="text-muted-foreground">{EMPTY_VALUE}</span>;
+    return <span className="text-default-secondary">{EMPTY_VALUE}</span>;
   }
   return (
     <span className="flex flex-col items-start gap-1">
       <span className="flex flex-wrap gap-1">
         {verdictReadings(verdicts).map((reading) => <VerdictChip key={reading.key} reading={reading} />)}
       </span>
-      {caption !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{caption}</Text>}
+      {caption !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{caption}</Text>}
     </span>
   );
 };
@@ -170,7 +170,7 @@ const CoveredTechniques: FunctionComponent<{ techniques: Array<ProtectingTechniq
       <span className="flex h-8 items-center"><Caption><Trans>Techniques ({techniqueCount})</Trans></Caption></span>
       <ul className={cn('flex flex-col border-y', BORDER)}>
         {techniques.map((technique) => (
-          <li key={technique.mitreTechniqueId} className={cn('flex min-h-11 items-center border-t first:border-t-0', BORDER)}>
+          <li key={technique.mitreTechniqueId} className={cn('flex min-h-11 items-center border-t', BORDER)}>
             <TechniqueName technique={technique} />
           </li>
         ))}
@@ -180,7 +180,7 @@ const CoveredTechniques: FunctionComponent<{ techniques: Array<ProtectingTechniq
 };
 
 const OpenAevResults: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  <section className={cn('flex flex-col gap-4 rounded-[var(--fds-radius-sm)] border p-[16px_20px_20px]', BORDER)}>
+  <section className={cn('flex flex-col gap-4 rounded-[var(--radius-sm)] border p-[16px_20px_20px]', BORDER)}>
     <h3 className="flex items-center gap-2.5">
       <img src="/img/icon-openaev.png" alt="" className="size-5" />
       <Text as="span" variant="title-xs"><Trans>OpenAEV results</Trans></Text>
@@ -190,7 +190,7 @@ const OpenAevResults: FunctionComponent<{ children: ReactNode }> = ({ children }
             <button
               type="button"
               aria-label={t`About the OpenAEV results`}
-              className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-[var(--fds-radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
+              className="inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-[var(--radius-sm)] border-0 bg-transparent p-0 text-default-secondary hover:text-default-primary"
             >
               <Icon name="info" size={16} />
             </button>
@@ -238,7 +238,7 @@ export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerP
         <Link
           to="/$tenantId/{-$organizationId}/controls/$controlId/overview"
           params={{ tenantId, controlId: control.capabilityId }}
-          className="w-fit text-primary underline-offset-4 hover:underline"
+          className="w-fit text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           <Trans>Open the control</Trans>
         </Link>
@@ -252,7 +252,7 @@ export const ProtectingControlDrawer: FunctionComponent<ProtectingControlDrawerP
         ) : (
           <>
             <OpenAevResults>
-              <span className="text-muted-foreground"><Trans>Not testable by OpenAEV</Trans></span>
+              <span className="text-default-secondary"><Trans>Not testable by OpenAEV</Trans></span>
             </OpenAevResults>
             <CoveredTechniques techniques={control.standsOn} />
           </>

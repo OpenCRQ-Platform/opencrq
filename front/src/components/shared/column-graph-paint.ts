@@ -40,13 +40,13 @@ export const LINK_WIDTH = 1.6;
 export const TINT_ALPHA = { light: 0.09, dark: 0.22 };
 
 /** At a reduced opacity, so a link reads under the nodes it joins, which carry the brand colour at full strength. */
-export const LINK_COLOR_PROPERTY = '--fds-color-filigran-brand-primary';
+export const LINK_COLOR_PROPERTY = '--color-filigran-brand-primary';
 export const LINK_INK_ALPHA = 0.7;
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 export const LINK_INK = `color-mix(in srgb, var(${LINK_COLOR_PROPERTY}) ${LINK_INK_ALPHA * 100}%, transparent)`;
 
 /** The page's own node is haloed in the label colour, never the accent, which is the selection's. */
-const MARKED_HALO_PROPERTY = '--fds-text-default-primary';
+const MARKED_HALO_PROPERTY = '--text-default-primary';
 export const MARKED_HALO_ALPHA = 0.55;
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy
 export const MARKED_HALO_INK = `color-mix(in srgb, var(${MARKED_HALO_PROPERTY}) ${MARKED_HALO_ALPHA * 100}%, transparent)`;

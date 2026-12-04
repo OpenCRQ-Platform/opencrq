@@ -23,14 +23,14 @@ export const OpenctiConfiguredStream: FunctionComponent<{ streamId: string }> = 
   }
   if (isError) {
     return (
-      <Text as="span" variant="content-compact" className="text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         <Trans>OpenCTI did not answer, so the filter of the stream in use could not be read.</Trans>
       </Text>
     );
   }
   if (stream === null) {
     return (
-      <Text as="span" variant="content-compact" className="text-muted-foreground">
+      <Text as="span" variant="content-compact" className="text-default-secondary">
         <Trans>This stream is no longer among those the deployment's token can see in OpenCTI.</Trans>
       </Text>
     );
@@ -39,7 +39,7 @@ export const OpenctiConfiguredStream: FunctionComponent<{ streamId: string }> = 
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <OpenctiStreamVerdictChip verdict={stream.verdict} />
-      <span className="text-muted-foreground">
+      <span className="text-default-secondary">
         <OpenctiStreamFilterPrecis precis={streamFilterPrecis(stream.filterGroup, stream.rawFilter, stream.verdict)} />
       </span>
       <Dialog>

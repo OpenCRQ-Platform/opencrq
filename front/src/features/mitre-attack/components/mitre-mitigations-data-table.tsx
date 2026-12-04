@@ -50,7 +50,7 @@ export const MitreMitigationsDataTable: FunctionComponent = () => {
       header: t`Description`,
       size: 400,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{truncateDescription(row.original.description)}</span>
+        <span className="text-default-secondary">{truncateDescription(row.original.description)}</span>
       ),
     },
   ];

@@ -7,7 +7,7 @@ import { cn } from '../../../../utils';
 const MARK: Record<ChangeDirection, { symbol: string, className: string, label: () => string }> = {
   up: { symbol: '↑', className: 'bg-feedback-error-secondary-transparency-30 text-feedback-error-primary', label: () => t`Raises the loss` },
   down: { symbol: '↓', className: 'bg-feedback-success-secondary-transparency-30 text-feedback-success-primary', label: () => t`Lowers the loss` },
-  none: { symbol: '·', className: 'bg-feedback-neutral-secondary-transparency-30 text-muted-foreground', label: () => t`Moves no risk` },
+  none: { symbol: '·', className: 'bg-feedback-neutral-secondary-transparency-30 text-default-secondary', label: () => t`Moves no risk` },
 };
 
 export const EffectMark: FunctionComponent<{ direction: ChangeDirection }> = ({ direction }) => {

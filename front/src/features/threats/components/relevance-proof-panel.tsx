@@ -118,10 +118,10 @@ const MatchSummary: FunctionComponent<{ matched: boolean, children: ReactNode }>
       name={matched ? 'circle-check' : 'circle-x'}
       size={16}
       aria-hidden
-      className={matched ? 'shrink-0 text-[color:var(--fds-color-feedback-success-primary)]' : 'shrink-0 text-muted-foreground'}
+      className={matched ? 'shrink-0 text-[color:var(--color-feedback-success-primary)]' : 'shrink-0 text-default-secondary'}
     />
     <span className="sr-only">{matched ? t`Matched:` : t`Not matched:`}</span>
-    <span className={matched ? 'font-medium text-foreground' : 'text-muted-foreground'}>{children}</span>
+    <span className={matched ? 'font-medium text-default-primary' : 'text-default-secondary'}>{children}</span>
   </span>
 );
 
@@ -136,7 +136,7 @@ const RelevanceSeverityChip: FunctionComponent<{ relevance: number }> = ({ relev
 };
 
 const FieldLabel: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  <p className="font-content-caption text-content-caption text-muted-foreground uppercase tracking-[var(--fds-tracking-relaxed)]">
+  <p className="font-content-caption text-content-caption text-default-secondary uppercase tracking-[var(--tracking-relaxed)]">
     {children}
   </p>
 );
@@ -188,15 +188,15 @@ const OutcomeAssessmentBlock: FunctionComponent<OutcomeAssessmentBlockProps> = (
       </Text>
       <div className="flex flex-col gap-2">
         <FieldLabel><Trans>Probability</Trans></FieldLabel>
-        <Text as="span" variant="content-base-medium" className="text-foreground">
+        <Text as="span" variant="content-base-medium" className="text-default-primary">
           {probability === null || !evidenceSufficient ? EMPTY_VALUE : formatOutcomeProbability(probability)}
         </Text>
       </div>
       {!evidenceSufficient && (
-        <Text variant="content-compact" className="text-muted-foreground"><Trans>Not enough data on this threat to weigh it.</Trans></Text>
+        <Text variant="content-compact" className="text-default-secondary"><Trans>Not enough data on this threat to weigh it.</Trans></Text>
       )}
       {evidenceSufficient && !weighsOnOutcome({ probability, evidenceSufficient }) && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>At {thresholdLabel} or below, a threat does not weigh on the outcome.</Trans>
         </Text>
       )}
@@ -223,7 +223,7 @@ const RelevanceProofBody: FunctionComponent<{
 
   if (isPending) {
     return (
-      <Text variant="content-compact" role="status" aria-live="polite" className="p-6 text-muted-foreground">
+      <Text variant="content-compact" role="status" aria-live="polite" className="p-6 text-default-secondary">
         <Trans>Reading the claims behind this threat's relevance…</Trans>
       </Text>
     );
@@ -299,14 +299,14 @@ const RelevanceProofBody: FunctionComponent<{
           <Icon name="custom/intrusion-set" size={20} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-title-md text-title-md leading-title-md truncate font-medium text-foreground">{threatName}</h2>
+          <h2 className="font-title-md text-title-md leading-title-md truncate font-medium text-default-primary">{threatName}</h2>
           <p className="mt-1 flex flex-wrap items-center gap-4">
             <ThreatTypeBadge entityType={proof.origin.entityType} />
             <Link
               from="/$tenantId/{-$organizationId}"
               to="threat-center/threats/$threatId"
               params={{ threatId: target.analysisId }}
-              className="text-primary hover:underline"
+              className="text-filigran-brand-primary hover:underline"
             >
               <Text as="span" variant="content-compact"><Trans>Open the threat page</Trans></Text>
             </Link>
@@ -319,7 +319,7 @@ const RelevanceProofBody: FunctionComponent<{
       </Paper>
 
       <section className="flex flex-col gap-2">
-        <Text as="h3" variant="content-base-medium" className="flex items-center gap-1 text-foreground">
+        <Text as="h3" variant="content-base-medium" className="flex items-center gap-1 text-default-primary">
           <Trans>Score</Trans>
           <ThreatScoreInfoButton
             combinedRelevance={combinedRelevance}
@@ -338,16 +338,16 @@ const RelevanceProofBody: FunctionComponent<{
         </Text>
         <Paper elevation={1} className="flex items-center gap-6 p-6">
           <ScoreGauge score={score} band={band} label={t`Threat score: ${score} out of 100, ${bandWord} band`} />
-          <div className="grid min-w-0 flex-1 grid-cols-2 content-center gap-6 self-stretch border-l border-[color:var(--fds-border-elevation-subtle)] pl-6">
+          <div className="grid min-w-0 flex-1 grid-cols-2 content-center gap-6 self-stretch border-l border-[color:var(--border-elevation-subtle)] pl-6">
             <div className="flex flex-col gap-2">
               <FieldLabel><Trans>Relevance</Trans></FieldLabel>
               <div className="flex flex-wrap items-center gap-2">
                 <RelevanceSeverityChip relevance={combinedRelevance} />
                 {matchedDimensionNames.length > 0 && (
-                  <Text as="span" variant="content-compact" className="text-muted-foreground first-letter:uppercase">{joinDimensions(matchedDimensionNames)}</Text>
+                  <Text as="span" variant="content-compact" className="text-default-secondary first-letter:uppercase">{joinDimensions(matchedDimensionNames)}</Text>
                 )}
                 {missingDimensionNames.length > 0 && (
-                  <Text as="span" variant="content-compact" className="basis-full text-muted-foreground">
+                  <Text as="span" variant="content-compact" className="basis-full text-default-secondary">
                     <MissingDimensionsNote dimensions={missingDimensionNames} />
                   </Text>
                 )}
@@ -358,7 +358,7 @@ const RelevanceProofBody: FunctionComponent<{
               <div className="flex flex-wrap items-center gap-2">
                 <ActivityGradeBadge lastObservedAt={proof.lastObservedAt} />
                 {proof.lastObservedVia !== null && (
-                  <Text as="span" variant="content-compact" className="text-muted-foreground">
+                  <Text as="span" variant="content-compact" className="text-default-secondary">
                     <LastObservedVia via={proof.lastObservedVia} />
                   </Text>
                 )}
@@ -369,7 +369,7 @@ const RelevanceProofBody: FunctionComponent<{
       </section>
 
       <section className="flex flex-col gap-2">
-        <Text as="h3" variant="content-base-medium" className="text-foreground"><Trans>Overview</Trans></Text>
+        <Text as="h3" variant="content-base-medium" className="text-default-primary"><Trans>Overview</Trans></Text>
         <Paper elevation={1} className="p-6">
           <div className="grid grid-cols-2 gap-6">
             <div className="col-span-2 flex flex-col gap-2">
@@ -389,7 +389,7 @@ const RelevanceProofBody: FunctionComponent<{
       </section>
 
       <section className="flex flex-col gap-2">
-        <Text as="h3" variant="content-base-medium" className="flex flex-wrap items-center gap-2 text-foreground">
+        <Text as="h3" variant="content-base-medium" className="flex flex-wrap items-center gap-2 text-default-primary">
           <span><Trans>Why the relevance is</Trans></span>
           <RelevanceSeverityChip relevance={combinedRelevance} />
         </Text>

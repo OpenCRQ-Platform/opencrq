@@ -114,7 +114,7 @@ const LevelPicker: FunctionComponent<{
 const FedControls: FunctionComponent<{ controls: ReadonlyArray<AssessmentControlLink> }> = ({ controls }) => {
   const count = controls.length;
   return (
-    <section className="flex flex-col gap-2 border-t border-[var(--fds-border-elevation-subtle-soft)] pt-4">
+    <section className="flex flex-col gap-2 border-t border-elevation-subtle-soft pt-4">
       <Text as="h3" variant="content-compact" className="uppercase text-default-secondary"><Trans>Controls fed · {count}</Trans></Text>
       {count === 0
         ? <Text variant="content-compact" className="text-default-secondary"><Trans>This requirement feeds no OpenCRQ control.</Trans></Text>
@@ -126,11 +126,11 @@ const FedControls: FunctionComponent<{ controls: ReadonlyArray<AssessmentControl
                   from="/$tenantId/{-$organizationId}"
                   to="controls/$controlId"
                   params={{ controlId: control.capabilityId }}
-                  className="flex items-center gap-3 rounded border border-[var(--fds-border-elevation-subtle-soft)] px-3 py-2 hover:bg-elevation-hover"
+                  className="flex items-center gap-3 rounded border border-elevation-subtle-soft px-3 py-2 hover:bg-elevation-hover"
                 >
                   <ControlIdPill externalId={control.externalId} />
-                  <Text as="span" variant="content-base" className="min-w-0 flex-1 truncate text-primary">{control.name}</Text>
-                  <Icon name="chevron-right" size={16} className="text-primary" />
+                  <Text as="span" variant="content-base" className="min-w-0 flex-1 truncate text-filigran-brand-primary">{control.name}</Text>
+                  <Icon name="chevron-right" size={16} className="text-filigran-brand-primary" />
                 </Link>
               </li>
             ))}

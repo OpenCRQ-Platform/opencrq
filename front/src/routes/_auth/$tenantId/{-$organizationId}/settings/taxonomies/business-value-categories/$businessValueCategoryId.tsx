@@ -27,7 +27,7 @@ const BusinessValueCategoryDetail = () => {
         <DescriptionField title={t`Description`} value={businessResourcePickerLine(businessValueCategory)} />
       </SectionCard>
 
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Business resources are platform reference data and cannot be edited.</Trans>
       </Text>
     </DetailPageLayout>

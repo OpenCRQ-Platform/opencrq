@@ -23,11 +23,11 @@ export const ThreatSignalBanner: FunctionComponent<ThreatSignalBannerProps> = ({
 
   return (
     <div
-      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[var(--fds-radius-sm)] px-4 py-3"
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[var(--radius-sm)] px-4 py-3"
       style={{
         background: activeCount > 0
-          ? 'var(--fds-color-feedback-warning-secondary-transparency-30)'
-          : 'var(--fds-color-feedback-neutral-secondary-transparency-30)',
+          ? 'var(--color-feedback-warning-secondary-transparency-30)'
+          : 'var(--color-feedback-neutral-secondary-transparency-30)',
       }}
     >
       {citingCount === 0 ? (
@@ -36,7 +36,7 @@ export const ThreatSignalBanner: FunctionComponent<ThreatSignalBannerProps> = ({
         </span>
       ) : (
         <>
-          <span className="font-content-title-xs text-content-title-xs">
+          <span className="font-content-title-xs">
             <Plural
               value={citingCount}
               one="# threat cites this CVE"

@@ -174,7 +174,7 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
     <div className="flex flex-col gap-3">
       <div>
         <p>{sentence}</p>
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Pick a role to link a primary asset, and remove its last role to unlink it.</Trans>
         </Text>
       </div>
@@ -246,7 +246,7 @@ export const PrimaryAssetCandidates: FunctionComponent<PrimaryAssetCandidatesPro
             pageIndex={currentPage - 1}
             enableSorting={false}
             onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
-            leftHeaderContent={<Text as="span" variant="content-compact" className="text-muted-foreground">{leftHeader}</Text>}
+            leftHeaderContent={<Text as="span" variant="content-compact" className="text-default-secondary">{leftHeader}</Text>}
             emptyState={show === 'pending' ? <Trans>No pending change.</Trans> : <Trans>No primary asset matches.</Trans>}
           />
         </LinkRoleChipWidths>

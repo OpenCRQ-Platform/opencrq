@@ -54,7 +54,7 @@ export const gainShade = (value: number, largest: number): number | null => {
 /** The hue the scenario TTP tab paints a technique's value with. */
 export const shadeColor = (opacity: number): string =>
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS colour expression, not copy
-  `color-mix(in srgb, var(--fds-color-feedback-warning-primary) ${Math.round(opacity * 100)}%, transparent)`;
+  `color-mix(in srgb, var(--color-feedback-warning-primary) ${Math.round(opacity * 100)}%, transparent)`;
 
 /** Past this opacity the negative ink contrasts with the shade better than the default one does. */
 export const STRONG_SHADE = 0.7;

@@ -181,7 +181,7 @@ const CRITICALITY_FEEDBACK_FAMILY: Record<AssetCriticality, string> = {
 };
 
 export const criticalityRingProperty = (criticality: AssetCriticality): string =>
-  `--fds-color-feedback-${CRITICALITY_FEEDBACK_FAMILY[criticality]}-primary`;
+  `--color-feedback-${CRITICALITY_FEEDBACK_FAMILY[criticality]}-primary`;
 
 /** Which side of the selected asset something sits on: what it depends on, or what depends on it. */
 export type DependencyDirection = 'provider' | 'dependent';

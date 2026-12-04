@@ -37,7 +37,7 @@ const OneLineHeader: FunctionComponent<{ label: string, title?: string }> = ({ l
 const ProfileCell: FunctionComponent<{ part: keyof ProfileLabels, value: string | null, note: string | null }> = ({ part, value, note }) => {
   const text = value ?? unsetPartText(part);
   if (note === null) {
-    return <OneLine className="text-muted-foreground"><span title={text}>{text}</span></OneLine>;
+    return <OneLine className="text-default-secondary"><span title={text}>{text}</span></OneLine>;
   }
   return <span className="flex min-w-0"><ProfileChip label={text} note={note} /></span>;
 };
@@ -53,7 +53,7 @@ export const AllScopesFrequency: FunctionComponent<AllScopesFrequencyProps> = ({
   const { filters, setFilters } = useUrlListFilters(threatEventFrequencyScopesListSearchSchema);
   const { data: readings, isError } = useQuery(trpc.crqIndicators.getTefCatalogScopeReadings.queryOptions());
   if (isError) {
-    return <Text variant="content-compact" className="text-muted-foreground"><Trans>The frequencies could not be loaded.</Trans></Text>;
+    return <Text variant="content-compact" className="text-default-secondary"><Trans>The frequencies could not be loaded.</Trans></Text>;
   }
   if (readings === undefined) {
     return <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-96 w-full" /></SkeletonGroup>;
@@ -123,7 +123,7 @@ export const AllScopesFrequency: FunctionComponent<AllScopesFrequencyProps> = ({
       size: 130,
       cell: ({ row }): ReactElement => {
         const { low, high } = row.original.reading.total;
-        return <span className="block whitespace-nowrap text-right font-mono tabular-nums text-muted-foreground">{formatRange(low, high)}</span>;
+        return <span className="block whitespace-nowrap text-right font-mono tabular-nums text-default-secondary">{formatRange(low, high)}</span>;
       },
     },
     ...outcomes.map(({ id, name }): ColumnDefWithOptionsHeader<ScopeTableRow, unknown> => ({

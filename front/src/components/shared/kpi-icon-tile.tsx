@@ -8,11 +8,11 @@ export type KpiTileTone = 'info' | 'success' | 'error' | 'warning' | 'neutral';
 
 /* eslint-disable lingui/no-unlocalized-strings -- Tailwind class lists, not copy */
 const TILE_TONE_CLASSES: Record<KpiTileTone, string> = {
-  info: 'bg-[var(--fds-color-feedback-info-secondary-transparency-30)] text-[color:var(--fds-color-feedback-info-primary)]',
-  success: 'bg-[var(--fds-color-feedback-success-secondary-transparency-30)] text-[color:var(--fds-color-feedback-success-primary)]',
-  error: 'bg-[var(--fds-color-feedback-error-secondary-transparency-30)] text-[color:var(--fds-color-feedback-error-primary)]',
-  warning: 'bg-[var(--fds-color-feedback-warning-secondary-transparency-30)] text-[color:var(--fds-color-feedback-warning-primary)]',
-  neutral: 'bg-[var(--fds-bg-elevation-highlight-layer-0)] text-[color:var(--fds-text-default-primary)]',
+  info: 'bg-feedback-info-secondary-transparency-30 text-[color:var(--color-feedback-info-primary)]',
+  success: 'bg-feedback-success-secondary-transparency-30 text-[color:var(--color-feedback-success-primary)]',
+  error: 'bg-feedback-error-secondary-transparency-30 text-[color:var(--color-feedback-error-primary)]',
+  warning: 'bg-feedback-warning-secondary-transparency-30 text-[color:var(--color-feedback-warning-primary)]',
+  neutral: 'bg-[var(--bg-elevation-highlight-layer-0)] text-[color:var(--text-default-primary)]',
 };
 /* eslint-enable lingui/no-unlocalized-strings */
 

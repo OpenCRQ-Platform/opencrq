@@ -34,7 +34,7 @@ export const SegmentedCounts = ({ segments, value, onChange, ariaLabel }: Segmen
           onClick={() => onChange(segment.key)}
           className={cn(
             'flex items-center gap-1.5 rounded-md px-2 py-1',
-            isActive ? 'bg-primary/20 text-primary' : 'hover:bg-hover',
+            isActive ? 'bg-filigran-brand-primary/20 text-filigran-brand-primary' : 'hover:bg-elevation-hover',
           )}
         >
           <span>{segment.label}</span>

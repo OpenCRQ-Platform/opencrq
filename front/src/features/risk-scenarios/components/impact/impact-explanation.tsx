@@ -83,10 +83,10 @@ export const CriteriaCrossedTable: FunctionComponent<{
           );
         })}
         <tr className="font-bold">
-          <td className={`${cellClassName} pl-0 border-t border-[var(--fds-border-elevation-subtle)]`}>{t`Total`}</td>
-          <td className={`${cellClassName} border-t border-[var(--fds-border-elevation-subtle)] tabular-nums`}>{formatGrade(outcomeTotal)}</td>
-          <td className={`${cellClassName} border-t border-[var(--fds-border-elevation-subtle)]`} />
-          <td className={`${cellClassName} pr-0 text-right border-t border-[var(--fds-border-elevation-subtle)] tabular-nums`}>{formatGrade(transmittedTotal)}</td>
+          <td className={`${cellClassName} pl-0 border-t border-elevation-subtle`}>{t`Total`}</td>
+          <td className={`${cellClassName} border-t border-elevation-subtle tabular-nums`}>{formatGrade(outcomeTotal)}</td>
+          <td className={`${cellClassName} border-t border-elevation-subtle`} />
+          <td className={`${cellClassName} pr-0 text-right border-t border-elevation-subtle tabular-nums`}>{formatGrade(transmittedTotal)}</td>
         </tr>
       </tbody>
     </table>

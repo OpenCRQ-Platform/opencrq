@@ -25,8 +25,8 @@ export const VendorPublishedSection: FunctionComponent<VendorPublishedSectionPro
     <SectionLabel>{t`What the vendor published`}</SectionLabel>
     {components.length === 0 && unassignedLines.length === 0 ? (
       <div
-        className="rounded-[var(--fds-radius-sm)] border border-dashed p-6 font-content-base text-content-base text-default-secondary"
-        style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}
+        className="rounded-[var(--radius-sm)] border border-dashed p-6 font-content-base text-content-base text-default-secondary"
+        style={{ borderColor: 'var(--border-elevation-subtle)' }}
       >
         <Trans>No version range has been published for this CVE.</Trans>
       </div>
@@ -35,8 +35,8 @@ export const VendorPublishedSection: FunctionComponent<VendorPublishedSectionPro
         {components.map((fix) => <ComponentFixCard key={fix.key} fix={fix} />)}
         {unassignedLines.length > 0 && (
           <div
-            className="flex flex-col gap-2 rounded-[var(--fds-radius-sm)] border p-4"
-            style={{ borderColor: 'var(--fds-border-elevation-subtle)' }}
+            className="flex flex-col gap-2 rounded-[var(--radius-sm)] border p-4"
+            style={{ borderColor: 'var(--border-elevation-subtle)' }}
           >
             <span className="font-content-caption text-content-caption text-default-secondary">
               <Trans>Stated by the vendor, naming no component this CVE lists</Trans>

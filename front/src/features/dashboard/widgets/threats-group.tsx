@@ -234,8 +234,8 @@ const TechniqueCell: FunctionComponent<{ technique: TechniqueGain, reading: Gain
           values: { externalId, name, prevention, detection, total },
         })}
         className={cn(
-          'flex min-h-[58px] flex-col justify-between gap-1 rounded-[var(--fds-radius-sm)] border px-2 py-1.5 no-underline hover:brightness-110',
-          shade === null && 'border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-1)] text-default-secondary',
+          'flex min-h-[58px] flex-col justify-between gap-1 rounded-[var(--radius-sm)] border px-2 py-1.5 no-underline hover:brightness-110',
+          shade === null && 'border-elevation-subtle bg-[var(--bg-elevation-default-layer-1)] text-default-secondary',
           strong && 'text-negative-primary',
         )}
         style={shade === null ? undefined : { background: shadeColor(shade), borderColor: shadeColor(0.35) }}
@@ -262,7 +262,7 @@ const TacticColumn: FunctionComponent<TacticColumnProps> = ({ tactic, reading, l
   const sorted = sortTechniques(tactic.techniques, reading);
   return (
     <div className="flex w-[132px] shrink-0 flex-col gap-1.5">
-      <div className="flex h-11 flex-col justify-center rounded-[var(--fds-radius-sm)] bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1.5">
+      <div className="flex h-11 flex-col justify-center rounded-[var(--radius-sm)] bg-[var(--bg-elevation-default-layer-1)] px-2 py-1.5">
         <span className="truncate font-content-caption text-content-caption font-medium">{tactic.name}</span>
         <span className="font-content-caption text-content-caption text-default-secondary">
           <Trans>{gaining} / {listed} techniques</Trans>

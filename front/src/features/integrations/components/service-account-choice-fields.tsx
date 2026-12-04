@@ -73,7 +73,7 @@ export const ServiceAccountChoiceFields = <T extends FieldValues & ServiceAccoun
         />
       )}
       {!canReuse && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           {t`A new service account is created with the integration, in the Connectors group.`}
         </Text>
       )}

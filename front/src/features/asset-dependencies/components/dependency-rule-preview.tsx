@@ -50,17 +50,17 @@ export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps
           {suppressed > 0 && ` ${plural(suppressed, { one: '# more a person unlinked is never linked again.', other: '# more a person unlinked are never linked again.' })}`}
         </Text>
         {assets.length > 0 && (
-          <ul aria-label={t`Matching assets`} className="flex flex-col divide-y divide-border rounded border border-border">
+          <ul aria-label={t`Matching assets`} className="flex flex-col divide-y divide-[color:var(--border-elevation-subtle)] rounded border border-elevation-subtle">
             {assets.map((asset) => (
               <li key={asset.id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <Text as="span" variant="content-compact"><AssetName name={asset.name} derivedName={asset.derivedName} /></Text>
-                <Text as="span" variant="content-compact" className="text-muted-foreground">{getAssetCategoryLabel(asset.categoryId)}</Text>
+                <Text as="span" variant="content-compact" className="text-default-secondary">{getAssetCategoryLabel(asset.categoryId)}</Text>
               </li>
             ))}
           </ul>
         )}
         {total > assets.length && (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             {plural(assets.length, { one: 'The first # is shown.', other: 'The first # are shown.' })}
           </Text>
         )}
