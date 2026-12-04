@@ -1,9 +1,8 @@
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
-import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { MainLayout, OrganizationNotFound, RouteNotFoundComponent } from '../../../../components/layout';
-import { trpcClient, useTRPC } from '../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../lib';
 
 /** Tells the two errors this boundary catches apart: a scope that does not resolve, versus a surface that does not exist. */
 const ORGANIZATION_NOT_FOUND = 'organization-not-found';
@@ -41,12 +40,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}')({
     if (params.organizationId === undefined) {
       return { organization: undefined, crumb: undefined };
     }
-    // The segment is whatever the address bar held, and getOrganization only accepts a uuid, so an
-    // unparseable one has to be answered here or it surfaces as a query error instead of the scope page.
-    if (!z.uuid().safeParse(params.organizationId).success) {
-      throw notFound({ data: ORGANIZATION_NOT_FOUND });
-    }
-    const organization = await trpcClient.organizations.getOrganization.query({ id: params.organizationId });
+    const organization = await readByAddress(trpcClient.organizations.getOrganization.query({ id: params.organizationId }));
     if (!organization) {
       throw notFound({ data: ORGANIZATION_NOT_FOUND });
     }

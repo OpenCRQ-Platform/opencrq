@@ -3,8 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useEffect } from 'react';
-import { z } from 'zod';
-import { toast, trpcClient, useTRPC } from '../../../lib';
+import { looksLikeTenantId, readByAddress, toast, trpcClient, useTRPC } from '../../../lib';
 import { useRefetchTenantsOnEditionChange } from '../../../features/edition';
 import { TenantProvider } from '../../../providers';
 
@@ -34,11 +33,10 @@ const RouteComponent: FunctionComponent = () => {
 
 export const Route = createFileRoute('/_auth/$tenantId')({
   loader: async ({ params, preload }) => {
-    // getTenant only accepts a uuid: anything else the address bar held would surface as a query error.
-    if (!z.uuid().safeParse(params.tenantId).success) {
+    if (!looksLikeTenantId(params.tenantId)) {
       throw notFound();
     }
-    const tenant = await trpcClient.tenants.getTenant.query({ id: params.tenantId });
+    const tenant = await readByAddress(trpcClient.tenants.getTenant.query({ id: params.tenantId }));
     // A tenant the reader cannot open and one that does not exist answer alike, so that no address
     // tells a signed-in user whether a tenant stands behind an id: both send them where they land.
     if (!tenant) {

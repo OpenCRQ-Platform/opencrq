@@ -5,7 +5,7 @@ import { Icon, Text } from '@filigran/design-system';
 import { EntityUnavailable } from '../../../../../../../../../components/layout';
 import { DetailPageLayout, RouteTabs } from '../../../../../../../../../components/shared';
 import { canonicalExternalIdHref } from '../../../../../../../../../features/mitre-attack/external-id-path-utils';
-import { trpcClient } from '../../../../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../../../../lib';
 
 const TechniqueNotFound = () => (
   <EntityUnavailable
@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     }
   },
   loader: async ({ params }) => {
-    const technique = await trpcClient.mitreAttack.getTechniqueByExternalId.query({ externalId: params.techniqueExternalId });
+    const technique = await readByAddress(trpcClient.mitreAttack.getTechniqueByExternalId.query({ externalId: params.techniqueExternalId }));
     if (!technique) {
       throw notFound();
     }

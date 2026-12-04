@@ -16,7 +16,7 @@ import {
   useMissingDataItems,
   useScenarioControlRows,
 } from '../../../../../features/risk-scenarios';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 
 const RiskScenarioNotFound = () => (
   <EntityUnavailable
@@ -29,7 +29,7 @@ const RiskScenarioNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId')({
   loader: async ({ params, location }) => {
-    const riskScenario = await trpcClient.riskScenarios.getRiskScenario.query({ id: params.riskScenarioId });
+    const riskScenario = await readByAddress(trpcClient.riskScenarios.getRiskScenario.query({ id: params.riskScenarioId }));
     if (!riskScenario) {
       throw notFound();
     }

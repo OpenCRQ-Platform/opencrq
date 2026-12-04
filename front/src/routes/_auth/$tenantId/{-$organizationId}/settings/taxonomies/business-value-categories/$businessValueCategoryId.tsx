@@ -4,7 +4,7 @@ import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Text } from '@filigran/design-system';
 import { DescriptionField, DetailPageLayout, SectionCard } from '../../../../../../../components/shared';
-import { trpcClient, useTRPC } from '../../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../../lib';
 import { businessResourceName, businessResourcePickerLine } from '../../../../../../../features/business-value-categories';
 import { EntityUnavailable } from '../../../../../../../components/layout';
 
@@ -45,9 +45,9 @@ const BusinessValueCategoryNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/taxonomies/business-value-categories/$businessValueCategoryId')({
   loader: async ({ params }) => {
-    const businessValueCategory = await trpcClient.businessValueCategories.getBusinessValueCategory.query({
+    const businessValueCategory = await readByAddress(trpcClient.businessValueCategories.getBusinessValueCategory.query({
       id: params.businessValueCategoryId,
-    });
+    }));
     if (!businessValueCategory) {
       throw notFound();
     }

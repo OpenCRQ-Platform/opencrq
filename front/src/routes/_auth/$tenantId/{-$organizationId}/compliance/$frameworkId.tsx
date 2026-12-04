@@ -8,7 +8,7 @@ import { scopePath } from '../../../../../utils/scope-path-utils';
 import { CardField, DetailPageLayout, InfoField, RouteTabs, SectionCard } from '../../../../../components/shared';
 import { EmptyValue } from '../../../../../components/ui/empty-value';
 import { NOT_READY_SEVERITY, ReadinessBar, READY_SEVERITY, useFrameworkReadiness } from '../../../../../features/drata';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { formatDateTime } from '../../../../../utils/date-utils';
 import { formatPointsAsPercent } from '../../../../../utils/format-number';
 
@@ -23,7 +23,7 @@ const FrameworkNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/compliance/$frameworkId')({
   loader: async ({ params }) => {
-    const framework = await trpcClient.drata.getFramework.query({ id: params.frameworkId });
+    const framework = await readByAddress(trpcClient.drata.getFramework.query({ id: params.frameworkId }));
     if (!framework) {
       throw notFound();
     }
