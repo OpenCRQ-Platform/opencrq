@@ -68,7 +68,7 @@ describe('CRQ run payload (HTTP/tRPC)', () => {
     expect(run.threatEvidenceMode).toBe('attacker-mixture');
     expect(run.admittedActorCount).toBe(3);
     expect(run.tefLikely).toBe(1.5);
-    expect(run).not.toHaveProperty('engine');
+    expect(run.engine).toBe('attack-run');
     expect(run).not.toHaveProperty('sleP50');
     expect(run).not.toHaveProperty('aleP50');
     expect(run.aleP10).toBeLessThan(run.aleP90);

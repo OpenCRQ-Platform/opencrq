@@ -27,11 +27,20 @@ export const familyRunsQuery = ({ db, views }: ReadContext, family: CrqRunFamily
     .limit(1)
     .as('whole_run');
 
+  const latestRun = db
+    .select({ engine: runs.engine })
+    .from(runs)
+    .where(eq(runs.riskScenarioId, scenario.id))
+    .orderBy(desc(runs.createdAt), desc(runs.id))
+    .limit(1)
+    .as('latest_run');
+
   const familyRuns = db
     .select({
       runId: runs.id,
       riskScenarioId: runs.riskScenarioId,
       profile: runs.profile,
+      engine: runs.engine,
       rank: sql<number>`(row_number() over (order by ${runs.createdAt} desc, ${runs.id} desc))::int`.as('rank'),
     })
     .from(runs)
@@ -54,8 +63,11 @@ export const familyRunsQuery = ({ db, views }: ReadContext, family: CrqRunFamily
       riskScenarioId: familyRuns.riskScenarioId,
       rank: familyRuns.rank,
       profile: familyRuns.profile,
+      engine: familyRuns.engine,
+      latestEngine: latestRun.engine,
     })
     .from(scenario)
+    .innerJoinLateral(latestRun, LATERAL_ON)
     .leftJoinLateral(wholeRun, LATERAL_ON)
     .innerJoinLateral(familyRuns, LATERAL_ON)
     .where(where);

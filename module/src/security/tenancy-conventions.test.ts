@@ -127,7 +127,7 @@ const PARENT_SCOPED_TABLES = [
   'budget_review_closed_figures', 'budget_review_closed_postures', 'budget_review_closed_tolerances', 'budget_review_line_controls',
   'budget_review_lines', 'budget_reviews', 'control_capability_scope_overrides', 'crq_budget_review_annual_losses',
   'crq_budget_review_results', 'crq_control_what_if_results', 'crq_cve_what_if_results', 'crq_indicator_group_scores',
-  'crq_indicator_run_annual_losses', 'crq_indicator_run_reach_gaps', 'crq_indicator_run_unplayable_obstacles', 'crq_indicator_runs',
+  'crq_indicator_run_annual_losses', 'crq_indicator_run_entry_techniques', 'crq_indicator_run_reach_gaps', 'crq_indicator_run_unplayable_obstacles', 'crq_indicator_runs',
   'crq_indicator_tef_inputs', 'crq_plan_what_if_results', 'crq_technique_what_if_results', 'drata_requirement_controls',
   'group_roles', 'group_users', 'job_errors',
   'loss_driver_activations', 'organization_risk_tolerances', 'primary_asset_business_value_categories',

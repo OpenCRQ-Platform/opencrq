@@ -216,6 +216,13 @@
       "when": 1796395652885,
       "tag": "0030_risk_scenario_data_sensitivity",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796401519257,
+      "tag": "0031_smiling_mysterio",
+      "breakpoints": true
     }
   ],
   "version": "7",

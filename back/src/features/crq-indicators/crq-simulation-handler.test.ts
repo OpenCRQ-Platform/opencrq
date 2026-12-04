@@ -3,10 +3,11 @@ import type { JobContext } from '@app/module';
 import type { CrqBaselinePayload } from './crq-simulation-origin';
 
 const mockRunAttackRunEngine = vi.fn();
+const mockIsFeatureEnabled = vi.fn().mockReturnValue(false);
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   crqIndicators: {
-    runAttackRunEngine: mockRunAttackRunEngine,
+    runScenarioEngine: mockRunAttackRunEngine,
   },
 });
 
@@ -17,6 +18,10 @@ vi.mock('@app/module', () => ({
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),
   bookedRunProfile: (payload: { profile?: unknown }) => payload.profile ?? FULL_RUN_PROFILE,
   isRequestedCrqSimulation: (payload: object) => 'userId' in payload || 'serviceAccountId' in payload || 'requested' in payload,
+}));
+
+vi.mock('../feature-flags/feature-flags', () => ({
+  isFeatureEnabled: mockIsFeatureEnabled,
 }));
 
 vi.mock('../../engines/db', () => ({
@@ -68,7 +73,17 @@ describe('crqSimulationHandler', () => {
     await crqSimulationHandler(ctx);
 
     expect(mockRunAttackRunEngine).toHaveBeenCalledOnce();
-    expect(mockRunAttackRunEngine).toHaveBeenCalledWith(SCENARIO_ID, TENANT_ID, ctx.signal, FULL_RUN_PROFILE, 'job-1', { priceBudgetReviews: true, skipAnswered: false });
+    expect(mockRunAttackRunEngine).toHaveBeenCalledWith(SCENARIO_ID, TENANT_ID, ctx.signal, FULL_RUN_PROFILE, 'job-1', { priceBudgetReviews: true, engine: 'attack-run', skipAnswered: false });
+  });
+
+  it('asks for the ransomware engine when its flag is on', async () => {
+    mockRunAttackRunEngine.mockResolvedValueOnce(undefined);
+    mockIsFeatureEnabled.mockReturnValueOnce(true);
+
+    await crqSimulationHandler(makeCtx());
+
+    expect(mockIsFeatureEnabled).toHaveBeenCalledWith('crq-ransomware-engine');
+    expect(mockRunAttackRunEngine.mock.calls.at(-1)?.[5]).toMatchObject({ engine: 'ransomware-v4' });
   });
 
   it('runs the profile the booking carries', async () => {
@@ -77,7 +92,7 @@ describe('crqSimulationHandler', () => {
 
     await crqSimulationHandler(makeCtx({ payload: { riskScenarioId: SCENARIO_ID, profile } }));
 
-    expect(mockRunAttackRunEngine).toHaveBeenLastCalledWith(SCENARIO_ID, TENANT_ID, expect.anything(), profile, 'job-1', { priceBudgetReviews: true, skipAnswered: true });
+    expect(mockRunAttackRunEngine).toHaveBeenLastCalledWith(SCENARIO_ID, TENANT_ID, expect.anything(), profile, 'job-1', { priceBudgetReviews: true, engine: 'attack-run', skipAnswered: true });
   });
 
   it('lets a run someone asked for run over unchanged inputs, and skips an event booking the latest run answers', async () => {

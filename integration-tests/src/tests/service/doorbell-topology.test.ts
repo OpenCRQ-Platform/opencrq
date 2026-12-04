@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 
 /** The literal is here so a new tenant-through-parent trigger shows up as a reviewed diff. */
-const DOORBELL_PARENT_COUNT = 48;
+const DOORBELL_PARENT_COUNT = 49;
 
 describe('doorbell topology', () => {
   it('should map every tenant-through-parent child to the parent its trigger names', async () => {
@@ -19,6 +19,7 @@ describe('doorbell topology', () => {
     expect(byChild.get('treatment_plans')).toBe('organizations');
     expect(byChild.get('crq_indicator_group_scores')).toBe('crq_indicator_runs');
     expect(byChild.get('crq_cve_what_if_results')).toBe('crq_indicator_runs');
+    expect(byChild.get('crq_indicator_run_entry_techniques')).toBe('crq_indicator_runs');
     expect(byChild.get('control_capability_scope_overrides')).toBe('organizations');
     expect(byChild.get('organization_risk_tolerances')).toBe('organizations');
     expect(byChild.get('risk_scenario_risk_tolerances')).toBe('risk_scenarios');
