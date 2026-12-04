@@ -111,6 +111,12 @@ Adds React, JSX, and Lingui rules on top of the root config:
 1. Create `<workspace>/local.eslint.config.ts` with `export default defineConfig([...])`
 2. The root config auto-discovers it — no other changes needed
 
+## Memory
+
+Each workspace is linted in its own process by `scripts/ci/lint.sh`, which prints that process's resident peak and, in CI, warns within 1.5 GB of its heap limit. The peak compared is the resident one, larger than the V8 heap that runs out (3.2 GB live for the front) and growing with the limit, so the margin is a cautious one. The front's and module's lints are the largest, 4.2 to 5 GB resident under the job's 6.5 GB heap, and trade places from run to run. The front's is made of its TypeScript program (~1.4 GB, back and module included through the tRPC router type), the types reached through that router (~1.1 GB, most of it the front's own typing of the data it reads, ~250 MB the `services` object of the procedures' context) and `@typescript-eslint/no-deprecated` (~0.7 GB, it resolves nearly every expression). Two levers were measured and do not help: explicit return types on the tRPC resolvers (~40 MB) and a front reading back and module as emitted declarations (163 MB of them, the lint's memory more than doubles).
+
+A new type-aware rule that resolves every expression costs about as much as `no-deprecated`: compare the front's `peak memory of front` line before and after adding one.
+
 ## Commands
 
 ```bash

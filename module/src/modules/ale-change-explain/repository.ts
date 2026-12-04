@@ -2,6 +2,8 @@ import type { SQLWrapper } from 'drizzle-orm';
 import type { SeverityBand } from '../finding-score/bands';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import { and, asc, between, countDistinct, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
+import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope, OPEN_ESTATE } from '../organizations/estate-filter';
 import { SYNC_ORIGINS } from '../supporting-assets/constants';
@@ -174,29 +176,49 @@ export const aleChangeExplainRepository = defineRepository({
    * The estate's CVE unique findings whose presence or band differs between `from` and `to`, read
    * from their journal: a group is present at an instant when the line in force then has an asset
    * count. With `touched`, only those holding a line in that span: a change is dated on one of its lines.
+   * A CVE with no line after `from` holds the same line at both instants, so only the CVEs with one are
+   * read, from their line in force at `from`.
    */
   findUniqueFindingChanges: async ({ db, views }, estate: ResolvedEstate, at: { from: Date, to: Date }, touched?: { from: Date, to: Date }) => {
     const { from, to } = at;
     const journal = views.uniqueFindingScoreHistory;
-    const chronological = sql`partition by ${journal.cveId} order by ${journal.changedAt}, ${journal.id}`;
+    const estateLines = estate.mode === 'closed' ? eq(journal.organizationId, estate.organizationId) : isNull(journal.organizationId);
+    const inWindow = and(
+      gt(journal.changedAt, from),
+      lte(journal.changedAt, to),
+      estateLines,
+      touched === undefined
+        ? undefined
+        : inArray(journal.cveId, db.select({ cveId: journal.cveId }).from(journal).where(between(journal.changedAt, touched.from, touched.to))),
+    );
+    const line = { cveId: journal.cveId, id: journal.id, changedAt: journal.changedAt, band: journal.band, assets: journal.affectedAssetCount };
+    const moved = db.selectDistinct({ cveId: journal.cveId }).from(journal).where(inWindow).as('moved_cve');
+    const inForce = db
+      .select(line)
+      .from(journal)
+      .where(and(eq(journal.cveId, moved.cveId), estateLines, lte(journal.changedAt, from)))
+      .orderBy(desc(journal.changedAt), desc(journal.id))
+      .limit(1)
+      .as('in_force_at_from');
+    const read = unionAll(
+      db.select(line).from(journal).where(inWindow),
+      db
+        .select({ cveId: inForce.cveId, id: inForce.id, changedAt: inForce.changedAt, band: inForce.band, assets: inForce.assets })
+        .from(moved)
+        .innerJoinLateral(inForce, LATERAL_ON),
+    ).as('unique_finding_read');
+    const chronological = sql`partition by ${read.cveId} order by ${read.changedAt}, ${read.id}`;
     const lines = db
       .select({
-        cveRowId: sql<string>`${journal.cveId}`.as('line_cve_id'),
-        lineId: sql<string>`${journal.id}`.as('line_id'),
-        changedAt: sql<Date>`${journal.changedAt}`.as('line_changed_at'),
-        band: sql<SeverityBand | null>`${journal.band}`.as('line_band'),
-        assets: sql<number | null>`${journal.affectedAssetCount}`.as('line_assets'),
-        previousBand: sql<SeverityBand | null>`lag(${journal.band}) over (${chronological})`.as('line_previous_band'),
-        previousAssets: sql<number | null>`lag(${journal.affectedAssetCount}) over (${chronological})`.as('line_previous_assets'),
+        cveRowId: sql<string>`${read.cveId}`.as('line_cve_id'),
+        lineId: sql<string>`${read.id}`.as('line_id'),
+        changedAt: sql<Date>`${read.changedAt}`.as('line_changed_at'),
+        band: sql<SeverityBand | null>`${read.band}`.as('line_band'),
+        assets: sql<number | null>`${read.assets}`.as('line_assets'),
+        previousBand: sql<SeverityBand | null>`lag(${read.band}) over (${chronological})`.as('line_previous_band'),
+        previousAssets: sql<number | null>`lag(${read.assets}) over (${chronological})`.as('line_previous_assets'),
       })
-      .from(journal)
-      .where(and(
-        lte(journal.changedAt, to),
-        estate.mode === 'closed' ? eq(journal.organizationId, estate.organizationId) : isNull(journal.organizationId),
-        touched === undefined
-          ? undefined
-          : inArray(journal.cveId, db.select({ cveId: journal.cveId }).from(journal).where(between(journal.changedAt, touched.from, touched.to))),
-      ))
+      .from(read)
       .as('unique_finding_lines');
 
     const latestFirst = sql`order by ${lines.changedAt} desc, ${lines.lineId} desc`;
