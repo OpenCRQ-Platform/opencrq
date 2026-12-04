@@ -157,7 +157,7 @@ export const controlWorldSpec = (
 };
 
 /** The `N` stratification cell centres read through one shuffled permutation, seeded by a stable identity. */
-const uniformColumn = (size: number, seed: number): Float64Array => {
+export const uniformColumn = (size: number, seed: number): Float64Array => {
   const cells = new Int32Array(size);
   for (let index = 0; index < size; index += 1) {
     cells[index] = index;

@@ -65,6 +65,9 @@ const baseRun: ComparedRunRow = {
   aleAtMemorylessDetection: null,
   decryptedWhileSensitiveShare: null,
   profile: ['techniques', 'levers', 'plans'],
+  engine: 'attack-run',
+  patchOperatingEffectiveness: null,
+  patchObservedCves: null,
   groupScores: [
     { actorClass: 'ransomware_operator', share: 0.41 },
     { actorClass: 'state_sponsored', share: 0.22 },

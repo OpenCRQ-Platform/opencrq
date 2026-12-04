@@ -9,6 +9,7 @@ import { MetricInfo, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { actorClassLabel, ThreatTypeBadge } from '../../threats';
 import { splitUnplayableObstacles } from '../attack-paths-utils';
+import { isRansomwareEngineRun } from '../ransomware-engine-utils';
 import { attackPathNames } from './attack-path-names';
 import { ScenarioBand } from './list';
 
@@ -44,8 +45,25 @@ const MeanWithBand: FunctionComponent<{ p10: number | null, mean: number, p90: n
   </div>
 ));
 
+/**
+ * The ransomware engine's three outcomes. It stores an encryption as an unnoticed impact, priced in
+ * full, but an encryption is always noticed, so it is never read as the attack run's lower bound.
+ */
+const RansomwareOutcomeCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
+  <SectionCard title={t`Ransomware attack outcomes`}>
+    <div className="flex flex-col gap-1">
+      <Row label={<Trans>Stopped before encryption</Trans>} value={run.outcomeBlocked !== null ? formatFractionAsPercent(run.outcomeBlocked, 1) : <EmptyValue />} />
+      <Row label={<Trans>Contained in time</Trans>} value={run.outcomeEvicted !== null ? formatFractionAsPercent(run.outcomeEvicted, 1) : <EmptyValue />} />
+      <Row label={<Trans>Encrypted</Trans>} value={run.outcomeImpactUndetected !== null ? formatFractionAsPercent(run.outcomeImpactUndetected, 1) : <EmptyValue />} />
+    </div>
+    <Text as="p" variant="content-caption" className="text-default-secondary">
+      <Trans>Share of attacks, weighted over the scenario's actors. The three outcomes sum to one.</Trans>
+    </Text>
+  </SectionCard>
+);
+
 /** The four outcomes of an attack run. The unnoticed share is a lower bound, and the card says so. */
-export const CrqOutcomeCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
+export const CrqOutcomeCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (isRansomwareEngineRun(run) ? <RansomwareOutcomeCard run={run} /> : (
   <SectionCard title={t`Attack run outcomes`}>
     <div className="flex flex-col gap-1">
       <Row label={<Trans>Blocked before the objective</Trans>} value={run.outcomeBlocked !== null ? formatFractionAsPercent(run.outcomeBlocked, 1) : <EmptyValue />} />
@@ -70,7 +88,7 @@ export const CrqOutcomeCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
       <Trans>Share of attacks, weighted over the scenario's actors. The four outcomes sum to one.</Trans>
     </Text>
   </SectionCard>
-);
+));
 
 const formatFrequency = (value: number): string => formatFixed(value, 3);
 
@@ -135,33 +153,44 @@ export const CrqLossCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => (
         <MeanWithBand p10={run.aleP10} mean={run.aleMean} p90={run.aleP90} format={formatDollar} />
         <Text variant="content-compact" className="text-default-secondary flex items-center justify-center gap-1">
           <Trans>per year</Trans>
-          <MetricInfo
-            title={t`Annualized Loss Expectancy`}
-            what={<Trans>The mean annual loss over the simulated worlds, priced from the four outcomes, with the p10 to p90 band: the range the expected annual loss takes in eight worlds in ten as the uncertain inputs vary. It is not the range of a single year's loss.</Trans>}
-            how={<Trans>Frequency times the outcome split times the loss magnitude, per world: an eviction costs the response, a noticed impact a fraction of the magnitude, an unnoticed one all of it.</Trans>}
-            caveat={<Trans>The p90 is a lower bound: it rests on the unnoticed share, which is itself a lower bound. The mean is the figure that adds up across scenarios, the band is not.</Trans>}
-          />
+          {isRansomwareEngineRun(run) ? (
+            <MetricInfo
+              title={t`Annualized Loss Expectancy`}
+              what={<Trans>The mean annual loss over the simulated worlds, with the p10 to p90 band: the range the expected annual loss takes in eight worlds in ten as the uncertain inputs vary. It is not the range of a single year's loss.</Trans>}
+              how={<Trans>Per entry technique, attempts times the chance to enter times the chance to reach encryption, times the cost of one encryption; a contained attack costs a fraction of it.</Trans>}
+              caveat={<Trans>The mean is the figure that adds up across scenarios, the band is not.</Trans>}
+            />
+          ) : (
+            <MetricInfo
+              title={t`Annualized Loss Expectancy`}
+              what={<Trans>The mean annual loss over the simulated worlds, priced from the four outcomes, with the p10 to p90 band: the range the expected annual loss takes in eight worlds in ten as the uncertain inputs vary. It is not the range of a single year's loss.</Trans>}
+              how={<Trans>Frequency times the outcome split times the loss magnitude, per world: an eviction costs the response, a noticed impact a fraction of the magnitude, an unnoticed one all of it.</Trans>}
+              caveat={<Trans>The p90 is a lower bound: it rests on the unnoticed share, which is itself a lower bound. The mean is the figure that adds up across scenarios, the band is not.</Trans>}
+            />
+          )}
         </Text>
       </>
     ) : (
       <Text variant="content-compact" className="text-default-secondary"><Trans>No price: the scenario declares no frequency or no loss estimate.</Trans></Text>
     )}
-    <div className="flex flex-col gap-1 border-t pt-2">
-      <Row
-        label={(
-          <span className="flex items-center gap-1">
-            <Trans>With the detection accumulator off</Trans>
-            <MetricInfo
-              title={t`Detection accumulator sensitivity`}
-              what={<Trans>What this run would have answered with the detection accumulator switched off, on the same worlds.</Trans>}
-              how={<Trans>The accumulator's gain is a chosen constant, not a fitted one, and zero gain is its exact road back. The run re-evaluates the scenario at zero gain so the choice is measured against something.</Trans>}
-              caveat={<Trans>The distance between the two figures is what the chosen gain is worth. A large distance means the answer rests on a judgment call.</Trans>}
-            />
-          </span>
-        )}
-        value={run.aleAtMemorylessDetection !== null ? formatDollar(run.aleAtMemorylessDetection) : <EmptyValue />}
-      />
-    </div>
+    {!isRansomwareEngineRun(run) && (
+      <div className="flex flex-col gap-1 border-t pt-2">
+        <Row
+          label={(
+            <span className="flex items-center gap-1">
+              <Trans>With the detection accumulator off</Trans>
+              <MetricInfo
+                title={t`Detection accumulator sensitivity`}
+                what={<Trans>What this run would have answered with the detection accumulator switched off, on the same worlds.</Trans>}
+                how={<Trans>The accumulator's gain is a chosen constant, not a fitted one, and zero gain is its exact road back. The run re-evaluates the scenario at zero gain so the choice is measured against something.</Trans>}
+                caveat={<Trans>The distance between the two figures is what the chosen gain is worth. A large distance means the answer rests on a judgment call.</Trans>}
+              />
+            </span>
+          )}
+          value={run.aleAtMemorylessDetection !== null ? formatDollar(run.aleAtMemorylessDetection) : <EmptyValue />}
+        />
+      </div>
+    )}
   </SectionCard>
 );
 
@@ -292,16 +321,21 @@ export const CrqActorsCard: FunctionComponent<{ detail: CrqRunDetail }> = ({ det
 export const CrqProvenanceCard: FunctionComponent<{ run: CrqRun }> = ({ run }) => {
   const runDate = formatDateTime(run.createdAt);
   const assetsWalked = run.estateAssetCount ?? 0;
-  const estateWalked = run.estateMode === null
-    ? null
-    : run.estateMode === 'closed'
-      ? plural(assetsWalked, { one: 'Mapped assets only (# asset)', other: 'Mapped assets only (# assets)' })
-      : plural(assetsWalked, { one: 'Whole estate (# asset)', other: 'Whole estate (# assets)' });
+  const ransomware = isRansomwareEngineRun(run);
+  // The ransomware engine prices the declared estate whatever the scope's mode, so its count is not "mapped" nor "whole".
+  const estateWalked = ransomware
+    ? plural(assetsWalked, { one: 'Declared estate (# asset)', other: 'Declared estate (# assets)' })
+    : run.estateMode === null
+      ? null
+      : run.estateMode === 'closed'
+        ? plural(assetsWalked, { one: 'Mapped assets only (# asset)', other: 'Mapped assets only (# assets)' })
+        : plural(assetsWalked, { one: 'Whole estate (# asset)', other: 'Whole estate (# assets)' });
   return (
     <SectionCard title={t`What this run rests on`}>
       <div className="flex flex-col gap-1">
         <Row label={<Trans>Run date</Trans>} value={runDate} />
         <Row label={<Trans>Worlds drawn</Trans>} value={run.iterations} />
+        <Row label={<Trans>Engine</Trans>} value={isRansomwareEngineRun(run) ? t`Ransomware engine` : t`Attack run engine`} />
         <Row
           label={(
             <span className="flex items-center gap-1">
@@ -315,19 +349,21 @@ export const CrqProvenanceCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =
           )}
           value={run.calibrationVintage ?? <EmptyValue />}
         />
-        <Row
-          label={(
-            <span className="flex items-center gap-1">
-              <Trans>Control catalogue</Trans>
-              <MetricInfo
-                title={t`Control catalogue`}
-                what={<Trans>The ATT&CK release and the shape of the control catalogue the reach was computed against.</Trans>}
-                how={<Trans>An ALE move between two runs with different catalogues is a catalogue release, not a posture change.</Trans>}
-              />
-            </span>
-          )}
-          value={run.catalogueVintage ?? <EmptyValue />}
-        />
+        {!ransomware && (
+          <Row
+            label={(
+              <span className="flex items-center gap-1">
+                <Trans>Control catalogue</Trans>
+                <MetricInfo
+                  title={t`Control catalogue`}
+                  what={<Trans>The ATT&CK release and the shape of the control catalogue the reach was computed against.</Trans>}
+                  how={<Trans>An ALE move between two runs with different catalogues is a catalogue release, not a posture change.</Trans>}
+                />
+              </span>
+            )}
+            value={run.catalogueVintage ?? <EmptyValue />}
+          />
+        )}
         <Row label={<Trans>Threat relevance</Trans>} value={run.threatEvidenceMode ?? <EmptyValue />} />
         <Row label={<Trans>Admitted actors</Trans>} value={run.admittedActorCount ?? <EmptyValue />} />
         <Row
@@ -344,20 +380,22 @@ export const CrqProvenanceCard: FunctionComponent<{ run: CrqRun }> = ({ run }) =
           )}
           value={estateWalked ?? <EmptyValue />}
         />
-        <Row
-          label={(
-            <span className="flex items-center gap-1">
-              <Trans>Target boost</Trans>
-              <MetricInfo
-                title={t`Target boost`}
-                what={<Trans>The extra weight the assets behind the scenario's primary assets carried when an attack reached for what the scenario destroys.</Trans>}
-                how={<Trans>The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there.</Trans>}
-                caveat={<Trans>It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked.</Trans>}
-              />
-            </span>
-          )}
-          value={run.boostApplied === null ? <EmptyValue /> : run.boostApplied > 1 ? `x${run.boostApplied}` : t`None`}
-        />
+        {!ransomware && (
+          <Row
+            label={(
+              <span className="flex items-center gap-1">
+                <Trans>Target boost</Trans>
+                <MetricInfo
+                  title={t`Target boost`}
+                  what={<Trans>The extra weight the assets behind the scenario's primary assets carried when an attack reached for what the scenario destroys.</Trans>}
+                  how={<Trans>The constant the run recorded. What it is worth to a given draw depends on the mix of assets the obstacle can be reached on, since the weight is normalised there.</Trans>}
+                  caveat={<Trans>It reads as none whenever the boost separated nothing: no primary asset, every asset walked already behind one, or none of the target's supporting assets inside the estate walked.</Trans>}
+                />
+              </span>
+            )}
+            value={run.boostApplied === null ? <EmptyValue /> : run.boostApplied > 1 ? `x${run.boostApplied}` : t`None`}
+          />
+        )}
       </div>
       {run.cornerConstants !== null && run.cornerConstants.length > 0 && (
         <div className="border-t pt-2">

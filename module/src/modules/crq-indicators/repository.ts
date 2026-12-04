@@ -1,5 +1,5 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, min, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { AssetCategory, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
@@ -9,6 +9,7 @@ import type { RepositoryContext } from '../../registry';
 import type { RunSampling } from '../risk-scenarios/run-samples';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import type { MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
+import type { CriticalCveRemediationRow } from './ransomware-engine/patch-delays-from-findings';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
@@ -16,6 +17,7 @@ import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { SILENT_FLAW_THREAT } from '../cve/silent-flaw-threat';
 import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
+import { latestEvidenceState } from '../supporting-assets/latest-evidence-state';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
 import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
@@ -36,6 +38,8 @@ import {
   crqFailingFixWhatIfResults,
   crqIndicatorGroupScores,
   crqIndicatorRunAnnualLosses,
+  crqIndicatorRunEntryControls,
+  crqIndicatorRunEntryTechniques,
   crqIndicatorRunReachGaps,
   crqIndicatorRuns,
   crqIndicatorRunUnplayableObstacles,
@@ -1562,6 +1566,50 @@ export const crqIndicatorsRepository = defineRepository({
    * figure is wanted, and a draft is exactly the state where the figure is needed: that is when
    * someone is deciding whether to commit to it.
    */
+  /**
+   * The tenant's connector-reported findings on critical CVEs (CISA-flagged or CVSS 9 and above), still
+   * open or fixed since `fixedSince`: a fix is a finding the connector stopped reporting, never one a
+   * person dismissed. Tenant-wide, not narrowed to a scope. The start is the earliest a connector saw
+   * it, else the finding's creation.
+   */
+  findCriticalCveRemediationRows: async ({ db, views }, fixedSince: Date): Promise<Array<CriticalCveRemediationRow>> => {
+    const connectorSources = db
+      .select({ firstSeenAt: min(views.assetEvidenceSources.firstSeenAt).as('first_seen_at'), sources: count().as('sources') })
+      .from(views.assetEvidenceSources)
+      .where(and(
+        eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id),
+        isNotNull(views.assetEvidenceSources.connectorId),
+      ))
+      .as('connector_sources');
+    const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
+    const rows = await db
+      .select({
+        startedAt: sql<Date>`coalesce(${connectorSources.firstSeenAt}, ${views.assetEvidence.createdAt})`.mapWith(views.assetEvidence.createdAt),
+        state: views.assetEvidence.currentState,
+        closedAt: views.assetEvidence.currentStateSince,
+      })
+      .from(views.assetEvidence)
+      .innerJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
+      .innerJoinLateral(connectorSources, LATERAL_ON)
+      .leftJoinLateral(latest, LATERAL_ON)
+      .where(and(
+        gt(connectorSources.sources, 0),
+        or(eq(views.cve.kev, true), gte(views.cve.cvss, 9)),
+        or(
+          eq(views.assetEvidence.currentState, 'applicable'),
+          and(
+            eq(views.assetEvidence.currentState, 'dismissed'),
+            eq(latest.origin, 'no_longer_reported'),
+            gte(views.assetEvidence.currentStateSince, fixedSince),
+          ),
+        ),
+      ));
+    return rows.map((row) => ({
+      startedAt: row.startedAt,
+      state: row.state === 'applicable' ? 'applicable' : 'dismissed',
+      closedAt: row.state === 'applicable' ? null : row.closedAt,
+    }));
+  },
   findTreatmentPlanTargets: async ({ db, views }, organizationId: string) => {
     const plans = await db
       .select({ id: views.treatmentPlans.id, scopeVersion: views.treatmentPlans.scopeVersion })
@@ -1784,6 +1832,79 @@ export const crqIndicatorsRepository = defineRepository({
     return db.insert(crqTechniqueWhatIfResults).values(values);
   },
 
+  insertEntryTechniques: ({ db }, values: Array<typeof crqIndicatorRunEntryTechniques.$inferInsert>) => {
+    if (values.length === 0) {
+      return Promise.resolve();
+    }
+    return db.insert(crqIndicatorRunEntryTechniques).values(values);
+  },
+
+  /** The initial access techniques of a ransomware engine run, the costliest first, named when ATT&CK knows the id (the grouped line has none). */
+  findEntryTechniquesByRunId: async ({ db, views }, runId: string) =>
+    db
+      .select({
+        id: views.crqIndicatorRunEntryTechniques.id,
+        techniqueExternalId: views.crqIndicatorRunEntryTechniques.techniqueExternalId,
+        name: views.mitreTechniques.name,
+        attemptsMean: views.crqIndicatorRunEntryTechniques.attemptsMean,
+        enterMean: views.crqIndicatorRunEntryTechniques.enterMean,
+        rightsPassMean: views.crqIndicatorRunEntryTechniques.rightsPassMean,
+        reachPassMean: views.crqIndicatorRunEntryTechniques.reachPassMean,
+        encryptPassMean: views.crqIndicatorRunEntryTechniques.encryptPassMean,
+        containmentMean: views.crqIndicatorRunEntryTechniques.containmentMean,
+        aleMean: views.crqIndicatorRunEntryTechniques.aleMean,
+        successfulEntryShare: views.crqIndicatorRunEntryTechniques.successfulEntryShare,
+      })
+      .from(views.crqIndicatorRunEntryTechniques)
+      .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, views.crqIndicatorRunEntryTechniques.techniqueExternalId))
+      .where(eq(views.crqIndicatorRunEntryTechniques.runId, runId))
+      .orderBy(
+        sql`${views.crqIndicatorRunEntryTechniques.aleMean} desc nulls last`,
+        asc(views.crqIndicatorRunEntryTechniques.techniqueExternalId),
+      ),
+
+  insertEntryControls: ({ db }, values: Array<typeof crqIndicatorRunEntryControls.$inferInsert>) => {
+    if (values.length === 0) {
+      return Promise.resolve();
+    }
+    return db.insert(crqIndicatorRunEntryControls).values(values);
+  },
+
+  // bounded-by: one row per entry line and control of one run, at most a few dozen
+  /** What each control takes off each entry line of a ransomware engine run, the largest share first. */
+  findEntryControlsByRunId: async ({ db, views }, runId: string) =>
+    db
+      .select({
+        id: views.crqIndicatorRunEntryControls.id,
+        techniqueExternalId: views.crqIndicatorRunEntryControls.techniqueExternalId,
+        controlExternalId: views.crqIndicatorRunEntryControls.controlExternalId,
+        share: views.crqIndicatorRunEntryControls.share,
+        before: views.crqIndicatorRunEntryControls.before,
+        after: views.crqIndicatorRunEntryControls.after,
+        sourceKey: views.crqIndicatorRunEntryControls.sourceKey,
+        kind: views.crqIndicatorRunEntryControls.kind,
+      })
+      .from(views.crqIndicatorRunEntryControls)
+      .where(eq(views.crqIndicatorRunEntryControls.runId, runId))
+      .orderBy(
+        asc(views.crqIndicatorRunEntryControls.techniqueExternalId),
+        desc(views.crqIndicatorRunEntryControls.share),
+        asc(views.crqIndicatorRunEntryControls.controlExternalId),
+      ),
+
+  /** The tactics (external ids) of each technique, for the techniques asked. */
+  findTacticExternalIdsByTechniqueExternalIds: async ({ db, views }, techniqueExternalIds: Array<string>) => {
+    if (techniqueExternalIds.length === 0) {
+      return [];
+    }
+    return db
+      .select({ techniqueExternalId: views.mitreTechniques.externalId, tacticExternalId: views.mitreTactics.externalId })
+      .from(views.mitreTechniqueTactics)
+      .innerJoin(views.mitreTechniques, eq(views.mitreTechniqueTactics.techniqueId, views.mitreTechniques.id))
+      .innerJoin(views.mitreTactics, eq(views.mitreTechniqueTactics.tacticId, views.mitreTactics.id))
+      .where(inArray(views.mitreTechniques.externalId, techniqueExternalIds));
+  },
+
   /**
    * The techniques ranked by what interdicting them is worth, the two levers together, most valuable
    * first. `nulls last` is explicit: a run without TEF or loss estimates carries no euro value at
@@ -1829,6 +1950,8 @@ export const crqIndicatorsRepository = defineRepository({
       .where(and(
         sql`${runs.riskScenarioId} = (${db.select({ riskScenarioId: runs.riskScenarioId }).from(runs).where(eq(runs.id, runId))})`,
         sql`'techniques' = any(${runs.profile})`,
+        // Another engine's technique values never stand beside this run's headline.
+        sql`${runs.engine} = (${db.select({ engine: runs.engine }).from(runs).where(eq(runs.id, runId))})`,
         sql`(${runs.createdAt}, ${runs.id}) <= (${db.select({ createdAt: runs.createdAt, id: runs.id }).from(runs).where(eq(runs.id, runId))})`,
       ))
       .orderBy(desc(runs.createdAt), desc(runs.id))

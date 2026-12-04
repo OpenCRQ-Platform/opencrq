@@ -10,7 +10,7 @@ import { NullableNumberInput } from '../../components/shared';
 import { formatNumber } from '../../utils/format-number';
 import { BandSelect, YesNoGate } from '../financial-profiles/financial-profile-controls';
 import { declaredEstateBandLabel, declaredEstateKindLabel, declaredEstateKindNames } from './declared-estate-labels';
-import { asksExposure, DECLARED_ESTATE_KINDS_IN_ASSET_ORDER, draftError, EMPTY_DRAFT, pickChoice, pickMode } from './declared-estate-utils';
+import { asksExposure, DECLARED_ESTATE_KINDS_IN_ASSET_ORDER, draftError, EMPTY_DRAFT, exposureMissing, pickChoice, pickMode } from './declared-estate-utils';
 
 interface DeclaredEstateQuestionnaireProps {
   drafts: ReadonlyMap<DeclaredEstateKind, DeclaredEstateDraft>,
@@ -109,10 +109,17 @@ const KindRow: FunctionComponent<KindRowProps> = ({ kind, draft, onChange, measu
         {asksExposure(kind, draft) && (
           <div className="flex flex-wrap items-center gap-2">
             <Text as="span" variant="content-caption" className="text-default-secondary">
-              <Trans>At least one reachable from the Internet?</Trans>
+              {kind === 'network_devices'
+                ? <Trans>At least one reachable from the Internet, such as a VPN gateway or a firewall?</Trans>
+                : <Trans>At least one reachable from the Internet?</Trans>}
             </Text>
             <YesNoGate value={draft.internetFacing} onChange={(internetFacing) => onChange({ ...draft, internetFacing })} />
           </div>
+        )}
+        {exposureMissing(kind, draft) && (
+          <Text as="p" variant="content-caption" className="text-feedback-error-primary" role="alert">
+            <Trans>Answer whether one is reachable from the Internet.</Trans>
+          </Text>
         )}
       </div>
     </div>

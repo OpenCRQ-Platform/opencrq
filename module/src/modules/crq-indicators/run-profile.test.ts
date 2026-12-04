@@ -13,8 +13,14 @@ import {
   runProfileTokens,
 } from './run-profile';
 
-const run = (runId: string, rank: number, profile: ReadonlyArray<string>, riskScenarioId = 'scenario-1'): FamilyRun =>
-  ({ runId, riskScenarioId, rank, profile });
+const run = (
+  runId: string,
+  rank: number,
+  profile: ReadonlyArray<string>,
+  riskScenarioId = 'scenario-1',
+  engine: FamilyRun['engine'] = 'attack-run',
+  latestEngine: FamilyRun['engine'] = 'attack-run',
+): FamilyRun => ({ runId, riskScenarioId, rank, profile, engine, latestEngine });
 
 describe('mergeRunProfiles', () => {
   it('folds any profile into a full run', () => {
@@ -165,5 +171,40 @@ describe('runProfileCovers', () => {
     expect(runProfileCovers(['levers:c'], { ...PRICE_RUN_PROFILE, levers: 'all' })).toBe(false);
     expect(runProfileCovers(['levers:c'], { ...PRICE_RUN_PROFILE, levers: ['d'] })).toBe(false);
     expect(runProfileCovers(['techniques', 'levers', 'plans'], FULL_RUN_PROFILE)).toBe(false);
+  });
+});
+
+describe('familyRunOwnership across engines', () => {
+  it('reads only the runs of the engine of the scenario\'s latest run', () => {
+    const runs = [
+      run('v4', 1, ['levers'], 'scenario-1', 'ransomware-v4', 'ransomware-v4'),
+      run('old', 2, ['levers'], 'scenario-1', 'attack-run', 'ransomware-v4'),
+    ];
+    const { owns, runIds } = familyRunOwnership(runs, 'levers');
+    expect(runIds).toEqual(['v4']);
+    expect(owns('old', 'control')).toBe(false);
+  });
+
+  it('reads nothing of an engine that did not compute the family, so that the screen says it is not computed', () => {
+    const runs = [run('old', 2, ['levers'], 'scenario-1', 'attack-run', 'ransomware-v4')];
+    expect(familyRunOwnership(runs, 'levers').runIds).toEqual([]);
+  });
+
+  it('goes back through runs of the same engine past one of another', () => {
+    const runs = [
+      run('v4-new', 1, ['levers:a'], 'scenario-1', 'ransomware-v4', 'ransomware-v4'),
+      run('v4-old', 2, ['levers'], 'scenario-1', 'ransomware-v4', 'ransomware-v4'),
+      run('legacy', 3, ['levers'], 'scenario-1', 'attack-run', 'ransomware-v4'),
+    ];
+    expect(familyRunOwnership(runs, 'levers').runIds).toEqual(['v4-new', 'v4-old']);
+  });
+
+  it('answers each scenario on its own latest engine', () => {
+    const runs = [
+      run('a-v4', 1, ['levers'], 'a', 'ransomware-v4', 'ransomware-v4'),
+      run('a-old', 2, ['levers'], 'a', 'attack-run', 'ransomware-v4'),
+      run('b-old', 1, ['levers'], 'b', 'attack-run', 'attack-run'),
+    ];
+    expect(familyRunOwnership(runs, 'levers').runIds.toSorted()).toEqual(['a-v4', 'b-old']);
   });
 });

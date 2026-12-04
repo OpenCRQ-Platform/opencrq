@@ -12,6 +12,8 @@ export const FEATURE_FLAGS = [
   FEATURE_FLAG_ALL,
   /** The technique and asset family pairs entering or leaving the reach gaps, listed among a scenario's changes between two runs. */
   'technique-coverage-changes',
+  /** The ransomware scenario priced by the new engine instead of the attack run engine. */
+  'crq-ransomware-engine',
 ] as const;
 
 /** Every value the configuration accepts, the wildcard included. */

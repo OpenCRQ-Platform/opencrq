@@ -27,6 +27,8 @@ import type { FailingFixLever, FixAssetGain } from './failing-fix-lever';
 import type { TopRungLever } from './top-rung-lever';
 import type { CrqRunProfile } from './run-profile';
 import type { EngineRunRows } from './result-fingerprint';
+import type { CrqRunEngine } from './run-engine';
+import type { RansomwareEngineResult } from './ransomware-engine/types';
 import type { AnnualLossDistribution } from './engine/annual-loss';
 import type { EstateMode, RevenueBand } from '../organizations/constants';
 import type { PertRange } from './engine/attack-run-worlds';
@@ -50,6 +52,8 @@ import { ATTACK_OUTCOMES, attackOutcomesService, borrowedFrequencyOf, frequencyC
 import { attackSurfacesService } from '../attack-surfaces/service';
 import { riskScenariosService } from '../risk-scenarios';
 import { scenarioLossEstimatesService } from '../scenario-loss-estimates';
+import * as lossIds from '../loss-drivers/data/loss-drivers-ids';
+import { resolveCatalogueLossDriverId } from '../loss-drivers/tenant-loss-driver-id-utils';
 import { crqIndicatorSettingsService, freshPhishingFailureRate, MAX_CRQ_ITERATIONS } from '../crq-indicator-settings';
 import { cweService } from '../cwe/service';
 import { DEFAULT_ACTOR_CLASS, resolveEffectiveActorClass } from '../threat-analyses/actor-classes';
@@ -64,6 +68,14 @@ import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { crossingRepricesScope } from '../controls/capability/scope-posture';
 import { coverageCoefficient } from '../controls/capability/constants';
 import { countMeasuredCarriers, MEASURED_CONTROLS, measuredCheckOf, measuredCoverage, measuredStrengthRung, untestedAssets } from '../controls/capability/measured-coverage';
+import { engineFor } from './run-engine';
+import { declaredAssetCount, techniqueCoverage } from './ransomware-engine/run-estate';
+import { ransomwareRunRows } from './ransomware-engine/run-rows';
+import { runRansomwareEngine } from './ransomware-engine/run';
+import { ransomwareInputsFromTenant, ransomwarePlanUpgradesOf } from './ransomware-engine/inputs-from-tenant';
+import { POC_CONFIG } from './ransomware-engine/constants';
+import { PATCH_DELAY_FIX_WINDOW_DAYS, patchDelaysFromFindings } from './ransomware-engine/patch-delays-from-findings';
+import { annualLossColumns } from './annual-loss-columns';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -253,6 +265,9 @@ const cveIdsPricedAtTheDoor = (
   .map((opening) => opening.cveId))];
 
 const DAY_MS = 86_400_000;
+
+/** The loss drivers the questionnaire prices assuming intact backups, which the ransomware engine's Backup control scales. */
+const DOWNTIME_LOSS_DRIVERS: ReadonlySet<string> = new Set([lossIds.LossDriver_LostMarginFromDowntime, lossIds.LossDriver_IncrementalOperatingCost]);
 
 /** One a day over the widest period the Overview offers. */
 const RUN_TIMELINE_SAMPLES = 365;
@@ -706,7 +721,7 @@ export interface AttackRunEngineRun {
 
 /** A scenario the engine deliberately did not price, and the answer a surface owes for it. */
 export interface AttackRunEngineSkip {
-  skipped: 'no-mapped-asset' | 'no-scenario' | 'unchanged' | 'same-result',
+  skipped: 'no-mapped-asset' | 'no-declared-estate' | 'no-scenario' | 'unchanged' | 'same-result',
 }
 
 /**
@@ -734,15 +749,6 @@ const annualLossFromRow = (row: typeof crqIndicatorRunAnnualLosses.$inferSelect 
     lossEventYearShare: row.lossEventYearShare,
     quantiles: row.probabilities.map((probability, index) => ({ probability, loss: row.losses[index] })),
   };
-
-const annualLossColumns = (distribution: AnnualLossDistribution) => ({
-  years: distribution.years,
-  mean: distribution.mean,
-  lossYearShare: distribution.lossYearShare,
-  lossEventYearShare: distribution.lossEventYearShare,
-  probabilities: distribution.quantiles.map((quantile) => quantile.probability),
-  losses: distribution.quantiles.map((quantile) => quantile.loss),
-});
 
 const withoutInitialAccessOf = (catalogOutcomeId: string | undefined) => {
   const path = catalogOutcomeId === undefined ? undefined : PATHS_WITHOUT_INITIAL_ACCESS[catalogOutcomeId];
@@ -1045,6 +1051,8 @@ const storeEngineRun = async (repo: CrqRepo, rows: EngineRunRows, resultFingerpr
   await repo.insertRetentionWhatIfResults([...rows.retentionWhatIfs]);
   await repo.insertCveWhatIfResults([...rows.cveWhatIfs]);
   await repo.insertTechniqueWhatIfResults([...rows.techniqueWhatIfs]);
+  await repo.insertEntryTechniques([...(rows.entryTechniques ?? [])]);
+  await repo.insertEntryControls([...(rows.entryControls ?? [])]);
 };
 
 export interface ScenarioMeasuredLevers {
@@ -1447,6 +1455,8 @@ export interface RunPurgeLimits {
 export interface ScenarioPricingPassOptions {
   priceBudgetReviews?: boolean,
   appVersion?: string,
+  /** The engine the ransomware scenario is priced by; the module never reads the flag that picks it. */
+  engine?: CrqRunEngine,
   after?: string,
   budgetMs?: number,
   /**
@@ -1476,6 +1486,181 @@ const latestRunAnswers = async (
 };
 
 /**
+ * Stores a computed run unless it answers what the scenario's latest run already did, read in the
+ * transaction that stores, so a run stored while the engine turned is the one compared. Null says
+ * the latest run stands, and takes this one's inputs fingerprint.
+ */
+const storeComputedRun = async (
+  { atomic }: Pick<ServiceContext<CrqRepo, EngineDeps>, 'atomic'>,
+  rows: EngineRunRows,
+  { inputsFingerprint, riskScenarioId, appVersion, skipUnchanged }: { inputsFingerprint: string, riskScenarioId: string, appVersion: string | null, skipUnchanged: boolean },
+): Promise<{ aleBefore: number | null } | null> => {
+  const resultFingerprint = resultFingerprintOf(rows, appVersion);
+  return atomic(async ({ repo: atomicRepo }) => {
+    const latest = skipUnchanged ? await atomicRepo.findLatestRunByScenarioId(riskScenarioId) : undefined;
+    // A latest run holding figure families dates them current. A priced run's digest leaves its
+    // families out, so it stands for this pass only once a price run already dates them older.
+    if (latest !== undefined && latest.resultFingerprint === resultFingerprint && (!rows.priced || latest.profile.length === 0)) {
+      await atomicRepo.updateRunInputsFingerprint(latest.id, inputsFingerprint);
+      return null;
+    }
+    await storeEngineRun(atomicRepo, rows, resultFingerprint);
+    return { aleBefore: latest?.aleMean ?? null };
+  });
+};
+
+/** A run of the ransomware engine that stored its figures. */
+export interface RansomwareEngineRun {
+  runId: string,
+  result: RansomwareEngineResult,
+  aleBefore: number | null,
+  aleAfter: number | null,
+}
+
+interface RansomwareScenarioSubject {
+  organizationId: string,
+  tefMode: TefMode,
+}
+
+/**
+ * Prices a ransomware scenario with the ransomware engine, from the reads the attack run engine
+ * already makes. It computes its levers and plans on every run, so it ignores the profile, and it
+ * prices no budget review. The world loop is synchronous: 2000 worlds are far below a lease, and
+ * the event loop is handed back before and after it.
+ */
+const runRansomwareEngineOnScenario = async (
+  { repo, deps, atomic }: Pick<ServiceContext<CrqRepo, EngineDeps>, 'repo' | 'deps' | 'atomic'>,
+  scenario: RansomwareScenarioSubject,
+  riskScenarioId: string,
+  tenantId: string,
+  context: {
+    readAt: Date,
+    signal: AbortSignal | undefined,
+    jobId: string | undefined,
+    appVersion: string | undefined,
+    skipUnchanged: boolean,
+    skipAnswered: boolean,
+    estateMode: EstateMode,
+    declaredEstate: Awaited<ReturnType<EngineDeps['declaredEstate']['getDeclaredEstateRows']>>,
+    outcomeTechniques: OutcomeTechniques,
+    iterations: number,
+  },
+): Promise<RansomwareEngineRun | AttackRunEngineSkip | null> => {
+  const { outcomeTechniques, declaredEstate } = context;
+  const analysisIds = outcomeTechniques.mixtureGroups.map((group) => group.groupKey);
+  const [actorClasses, actorTechniques, tef, lossEstimates] = await Promise.all([
+    repo.findActorClassesByAnalysisIds(analysisIds),
+    repo.findActorTechniqueExternalIds(analysisIds),
+    buildTefInputForSimulation(repo, deps, riskScenarioId, scenario.tefMode, tenantId),
+    deps.scenarioLossEstimates.getScenarioLossEstimates(riskScenarioId, true),
+  ]);
+  const classByAnalysisId = new Map(actorClasses.map((row) => [row.analysisId, resolveEffectiveActorClass(row)]));
+  const repertoireByAnalysisId = new Map<string, Set<string>>();
+  for (const row of actorTechniques) {
+    const held = repertoireByAnalysisId.get(row.analysisId) ?? new Set<string>();
+    held.add(foldToParentTechnique(row.techniqueExternalId));
+    repertoireByAnalysisId.set(row.analysisId, held);
+  }
+  const repertoireRows = await repertoireTechniquesOf(repo, actorTechniques);
+  const [controls, tacticRows, planTargets, remediationRows] = await Promise.all([
+    repo.findAttackRunControlInputs(repertoireRows.map((row) => row.id), tenantId, scenario.organizationId),
+    repo.findTacticExternalIdsByTechniqueExternalIds(repertoireRows.map((row) => row.externalId)),
+    repo.findTreatmentPlanTargets(scenario.organizationId),
+    repo.findCriticalCveRemediationRows(new Date(context.readAt.getTime() - PATCH_DELAY_FIX_WINDOW_DAYS * 86_400_000)),
+  ]);
+  const patchDelays = patchDelaysFromFindings(remediationRows, context.readAt);
+  const tacticsByTechnique = new Map<string, Array<string>>();
+  for (const row of tacticRows) {
+    tacticsByTechnique.set(row.techniqueExternalId, [...(tacticsByTechnique.get(row.techniqueExternalId) ?? []), row.tacticExternalId]);
+  }
+  const tenantControls = controls.map((control) => ({
+    controlId: control.controlId,
+    capabilityExternalId: control.capabilityExternalId,
+    strengthRung: control.strengthRung,
+    coverageBucket: control.coverageBucket,
+    preventTechniqueExternalIds: control.preventTechniqueExternalIds,
+  }));
+  const baseInputs = ransomwareInputsFromTenant({
+    tef,
+    lossDrivers: lossEstimates.map((lossEstimate) => ({
+      min: lossEstimate.minValue!,
+      likely: lossEstimate.likelyValue!,
+      max: lossEstimate.maxValue!,
+      downtime: DOWNTIME_LOSS_DRIVERS.has(resolveCatalogueLossDriverId(tenantId, lossEstimate.lossDriverId) ?? ''),
+    })),
+    declaredEstate,
+    controls: tenantControls,
+    mixtureGroups: outcomeTechniques.mixtureGroups.map((group) => ({
+      share: group.share,
+      actorClass: classByAnalysisId.get(group.groupKey) ?? DEFAULT_ACTOR_CLASS,
+      techniqueExternalIds: [...(repertoireByAnalysisId.get(group.groupKey) ?? new Set<string>())],
+    })),
+    tacticsByTechnique,
+  });
+  if ('skipped' in baseInputs) {
+    return baseInputs;
+  }
+  const inputs = patchDelays === undefined ? baseInputs : { ...baseInputs, patchDelays };
+
+  const plans = planTargets.map((plan) => ({ planId: plan.planId, upgrades: ransomwarePlanUpgradesOf(plan.moves, tenantControls) }));
+  const planScopeVersionById = new Map(planTargets.map((plan) => [plan.planId, plan.scopeVersion]));
+  const config = POC_CONFIG;
+  const provenance = { estateMode: context.estateMode, boostApplied: 1 };
+  const inputsFingerprint = fingerprintOf({
+    appVersion: context.appVersion ?? null,
+    engine: 'ransomware-v4',
+    vintage: config.vintage,
+    inputs,
+    worlds: context.iterations,
+    lossDriverCount: lossEstimates.length,
+    evidenceMode: outcomeTechniques.evidenceMode,
+    provenance,
+    plans,
+    planScopeVersionById,
+  });
+  const latest = context.skipUnchanged || context.skipAnswered ? await repo.findLatestRunByScenarioId(riskScenarioId) : undefined;
+  if (latest !== undefined && latest.inputsFingerprint === inputsFingerprint && latest.engine === 'ransomware-v4') {
+    return { skipped: 'unchanged' };
+  }
+
+  const abandoned = (): boolean => context.signal?.aborted === true;
+  if (abandoned()) {
+    return null;
+  }
+  await yieldToEventLoop();
+  const result = runRansomwareEngine(inputs, config, { worlds: context.iterations, seed: riskScenarioId, plans });
+  await yieldToEventLoop();
+  if (abandoned()) {
+    return null;
+  }
+
+  const runId = uuidv7();
+  const rows = ransomwareRunRows(result, {
+    runId,
+    jobId: context.jobId ?? null,
+    readAt: context.readAt,
+    inputsFingerprint,
+    riskScenarioId,
+    config,
+    tef,
+    lossDriverCount: lossEstimates.length,
+    controlIdByExternalId: new Map(tenantControls.map((control) => [control.capabilityExternalId, control.controlId])),
+    planScopeVersionById,
+    threatEvidence: { evidenceMode: outcomeTechniques.evidenceMode },
+    provenance,
+    admittedActorCount: outcomeTechniques.mixtureGroups.length,
+    estate: { assetCount: declaredAssetCount(declaredEstate), ...techniqueCoverage(inputs) },
+  });
+  const stored = await storeComputedRun({ atomic }, rows, {
+    inputsFingerprint,
+    riskScenarioId,
+    appVersion: context.appVersion ?? null,
+    skipUnchanged: context.skipUnchanged,
+  });
+  return stored ? { runId, result, ...stored, aleAfter: rows.run.aleMean ?? null } : { skipped: 'same-result' };
+};
+
+/**
  * The attack run engine on a real tenant's scenario: it resolves the inputs, evaluates the law over
  * the drawn worlds and answers.
  *
@@ -1497,6 +1682,9 @@ const latestRunAnswers = async (
  *
  * `priceBudgetReviews` adds the scope's open budget reviews to the run.
  *
+ * `engine` set to `ransomware-v4` moves the ransomware scenario, and only it, to the ransomware
+ * engine: it ignores `profile` (levers and plans are always computed) and prices no budget review.
+ *
  * `appVersion` enters the run's fingerprint, so a release reprices what its code may price
  * differently. `skipUnchanged` answers `unchanged`, writing nothing, when the scenario's latest run
  * carries the fingerprint this one would. Past the engine, it answers `same-result` and stores no
@@ -1508,7 +1696,7 @@ const latestRunAnswers = async (
  * scenario's latest run was computed from the same inputs and covers every family this one asks
  * for, so sequential event asks over unchanged inputs store no duplicate run.
  */
-const runAttackRunEngine = async (
+const runScenarioEngine = async (
   { repo, deps, atomic }: ServiceContext<CrqRepo, EngineDeps>,
   riskScenarioId: string,
   tenantId: string,
@@ -1520,8 +1708,9 @@ const runAttackRunEngine = async (
     appVersion,
     skipUnchanged = false,
     skipAnswered = false,
-  }: { priceBudgetReviews?: boolean, appVersion?: string, skipUnchanged?: boolean, skipAnswered?: boolean } = {},
-): Promise<AttackRunEngineRun | AttackRunEngineSkip | null> => {
+    engine,
+  }: { priceBudgetReviews?: boolean, appVersion?: string, skipUnchanged?: boolean, skipAnswered?: boolean, engine?: CrqRunEngine } = {},
+): Promise<AttackRunEngineRun | RansomwareEngineRun | AttackRunEngineSkip | null> => {
   const readAt = new Date();
   const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
   // A scenario deleted while its run sat in the queue is not a failure to retry or to
@@ -1539,6 +1728,11 @@ const runAttackRunEngine = async (
     throw new NonRetryableError('Cannot run the attack run engine: the scenario names no risk scope');
   }
   const declaredEstate = await deps.declaredEstate.getDeclaredEstateRows(scenario.organizationId);
+  const ransomware = engineFor(outcomeCatalogId(tenantId, scenario.attackOutcomeId), engine ?? 'attack-run') === 'ransomware-v4';
+  // The ransomware engine prices the declared estate alone: mapped assets do not stand in for it.
+  if (ransomware && declaredEstate.length === 0) {
+    return { skipped: 'no-declared-estate' };
+  }
   // A closed scope holding nothing and declaring nothing has no estate to price, and a run over zero
   // assets would read as a measured absence of risk rather than as an unanswered question.
   if (estate.mode === 'closed' && declaredEstate.length === 0 && !await deps.organizations.hasMappedAsset(estate.organizationId)) {
@@ -1561,6 +1755,20 @@ const runAttackRunEngine = async (
     throw new NonRetryableError('Cannot run the attack run engine: no actor was admitted, or none uses a technique this outcome can be described with');
   }
   const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+  if (ransomware) {
+    return await runRansomwareEngineOnScenario({ repo, deps, atomic }, scenario, riskScenarioId, tenantId, {
+      readAt,
+      signal,
+      jobId,
+      appVersion,
+      skipUnchanged,
+      skipAnswered,
+      estateMode: estate.mode,
+      declaredEstate,
+      outcomeTechniques,
+      iterations: Math.min(settings.iterations, MAX_CRQ_ITERATIONS),
+    });
+  }
 
   /*
    * The universe is the actors' whole observed repertoires, not the outcome's curated set. The
@@ -1767,20 +1975,25 @@ const runAttackRunEngine = async (
     provenance,
     noTarget,
   });
-  const resultFingerprint = resultFingerprintOf(rows, appVersion ?? null);
-  const stored = await atomic(async ({ repo: atomicRepo }) => {
-    // Read in the transaction that stores, so a run stored while the engine turned is the one compared.
-    const latest = skipUnchanged ? await atomicRepo.findLatestRunByScenarioId(riskScenarioId) : undefined;
-    // A latest run holding figure families dates them current. A priced run's digest leaves its
-    // families out, so it stands for this pass only once a price run already dates them older.
-    if (latest !== undefined && latest.resultFingerprint === resultFingerprint && (!rows.priced || latest.profile.length === 0)) {
-      await atomicRepo.updateRunInputsFingerprint(latest.id, inputsFingerprint);
-      return null;
-    }
-    await storeEngineRun(atomicRepo, rows, resultFingerprint);
-    return { aleBefore: latest?.aleMean ?? null };
-  });
+  const stored = await storeComputedRun({ atomic }, rows, { inputsFingerprint, riskScenarioId, appVersion: appVersion ?? null, skipUnchanged });
   return stored ? { runId, result, reach, ...stored, aleAfter: rows.run.aleMean ?? null } : { skipped: 'same-result' };
+};
+
+/** The attack run engine alone, for the callers that have no flag to read (seeds, tests): the figures of its run are those of its own engine. */
+const runAttackRunEngine = async (
+  context: ServiceContext<CrqRepo, EngineDeps>,
+  riskScenarioId: string,
+  tenantId: string,
+  signal?: AbortSignal,
+  profile?: CrqRunProfile,
+  jobId?: string,
+  options: { priceBudgetReviews?: boolean, appVersion?: string, skipUnchanged?: boolean, skipAnswered?: boolean } = {},
+): Promise<AttackRunEngineRun | AttackRunEngineSkip | null> => {
+  const outcome = await runScenarioEngine(context, riskScenarioId, tenantId, signal, profile, jobId, { ...options, engine: 'attack-run' });
+  if (outcome !== null && !('skipped' in outcome) && !('reach' in outcome)) {
+    throw newError('The attack run engine stored a run of another engine', { riskScenarioId });
+  }
+  return outcome;
 };
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -2173,6 +2386,9 @@ export const crqIndicatorsService = defineService(
 
   runAttackRunEngine,
 
+  /** The engine the caller asks for: the ransomware scenario moves to the ransomware engine under `engine: 'ransomware-v4'`, every other one stays on the attack run engine. */
+  runScenarioEngine,
+
   /**
    * The price profile on every scenario of the tenant, one after the other. A scenario the engine
    * refuses for a state of its inputs (no risk scope, no admitted actor) is passed over: the write
@@ -2210,7 +2426,7 @@ export const crqIndicatorsService = defineService(
         await onProgress?.({ walked: pass.walked, total: pass.total });
       }
       try {
-        const outcome = await runAttackRunEngine(
+        const outcome = await runScenarioEngine(
           context,
           riskScenarioId,
           tenantId,
@@ -2271,6 +2487,19 @@ export const crqIndicatorsService = defineService(
 
   getLatestRun: async ({ repo }, riskScenarioId: string) =>
     await repo.findLatestRunByScenarioId(riskScenarioId),
+
+  /**
+   * Why a run asked now would be skipped for a state the user can fix, or null. A skip leaves no
+   * trace on the job, so the scenario's page reads it from the state that causes it: the ransomware
+   * engine prices the declared estate alone, and a scope declaring none gets no run.
+   */
+  getRunSkipReason: async ({ deps }, riskScenarioId: string, tenantId: string, engine: CrqRunEngine): Promise<'no-declared-estate' | null> => {
+    const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
+    if (!scenario || engineFor(outcomeCatalogId(tenantId, scenario.attackOutcomeId), engine) !== 'ransomware-v4') {
+      return null;
+    }
+    return (await deps.declaredEstate.getDeclaredEstateRows(scenario.organizationId)).length === 0 ? 'no-declared-estate' : null;
+  },
 
   /**
    * Levers read from several runs are dated by the oldest that still supplies one of the rows
@@ -2510,6 +2739,12 @@ export const crqIndicatorsService = defineService(
       annualLoss: annualLossFromRow(annualLoss),
     };
   },
+
+  /** The initial access techniques of one run, the costliest first; empty for a run of the attack run engine. */
+  getEntryTechniqueBreakdown: async ({ repo }, runId: string) => await repo.findEntryTechniquesByRunId(runId),
+
+  /** What each control takes off each entry line of one run; empty for a run of the attack run engine. */
+  getEntryControlBreakdown: async ({ repo }, runId: string) => await repo.findEntryControlsByRunId(runId),
 
   getTefInput: async ({ repo }, riskScenarioId: string) =>
     await repo.findTefInput(riskScenarioId),

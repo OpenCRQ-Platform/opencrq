@@ -46,6 +46,8 @@ export interface AnnualLossStream {
   readonly pricedFraction: number,
   /** Whether the LEF counts it: an attack stopped in time costs its response without being a loss event. */
   readonly lossEvent: boolean,
+  /** One magnitude per world for this stream's events, in place of the shared ones. */
+  readonly magnitudes?: Float64Array,
 }
 
 export interface AnnualLossInputs {
@@ -118,22 +120,26 @@ export const sampleAnnualLosses = (inputs: AnnualLossInputs): AnnualLossDistribu
   if (years === 0) {
     return EMPTY;
   }
-  let magnitudeTotal = 0;
-  let magnitudeSquares = 0;
-  for (const magnitude of magnitudes) {
-    magnitudeTotal += magnitude;
-    magnitudeSquares += magnitude * magnitude;
-  }
-  const magnitudeMean = magnitudeTotal / magnitudes.length;
-  const magnitudeVariance = Math.max(0, magnitudeSquares / magnitudes.length - magnitudeMean * magnitudeMean);
+  const poolOf = (pool: Float64Array): { readonly magnitudes: Float64Array, readonly mean: number, readonly variance: number } => {
+    let total = 0;
+    let squares = 0;
+    for (const magnitude of pool) {
+      total += magnitude;
+      squares += magnitude * magnitude;
+    }
+    const mean = total / pool.length;
+    return { magnitudes: pool, mean, variance: Math.max(0, squares / pool.length - mean * mean) };
+  };
+  const shared = poolOf(magnitudes);
+  const pools = streams.map((stream) => (stream.magnitudes === undefined || stream.magnitudes === magnitudes ? shared : poolOf(stream.magnitudes)));
 
-  const summedMagnitudes = (events: number, random: () => number): number => {
+  const summedMagnitudes = (pool: ReturnType<typeof poolOf>, events: number, random: () => number): number => {
     if (events > EXACT_EVENT_LIMIT) {
-      return Math.max(0, events * magnitudeMean + Math.sqrt(events * magnitudeVariance) * normalDraw(random));
+      return Math.max(0, events * pool.mean + Math.sqrt(events * pool.variance) * normalDraw(random));
     }
     let summed = 0;
     for (let event = 0; event < events; event += 1) {
-      summed += magnitudes[Math.floor(random() * magnitudes.length)];
+      summed += pool.magnitudes[Math.floor(random() * pool.magnitudes.length)];
     }
     return summed;
   };
@@ -150,7 +156,7 @@ export const sampleAnnualLosses = (inputs: AnnualLossInputs): AnnualLossDistribu
       let lossEvents = 0;
       for (const [index, stream] of streams.entries()) {
         const events = poissonDraw(stream.rates[world], randoms[index]);
-        loss += summedMagnitudes(events, randoms[index]) * stream.pricedFraction;
+        loss += summedMagnitudes(pools[index], events, randoms[index]) * stream.pricedFraction;
         lossEvents += stream.lossEvent ? events : 0;
       }
       losses[year] = loss;
