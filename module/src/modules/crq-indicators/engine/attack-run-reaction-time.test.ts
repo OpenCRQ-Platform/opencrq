@@ -105,7 +105,6 @@ describe('the probability of reacting in time', () => {
       controls,
       actors: [{
         key: 'opportunistic',
-        name: null,
         actorClass: 'opportunistic_crime',
         knobs: actorClassKnobs('opportunistic_crime'),
         share: 1,

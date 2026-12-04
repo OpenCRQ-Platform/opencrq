@@ -53,11 +53,10 @@ const CVE_WHAT_IF_EXACT_BAND = 1e-12;
  * renewal and stall every HTTP request in the same process meanwhile.
  */
 
-/** One attacker of the mixture: a single actor, or an actor class standing for several. */
+/** One attacker of the mixture: an actor class standing for its admitted actors. */
 export interface EngineRunActor {
   /** Unique within the run. */
   readonly key: string,
-  readonly name: string | null,
   readonly actorClass: ActorClass,
   readonly knobs: AttackRunActorClass,
   /** The share of the declared TEF this attacker carries. */
@@ -261,7 +260,6 @@ export interface AttackRunTechniqueValue {
 
 export interface AttackRunActorResult {
   readonly key: string,
-  readonly name: string | null,
   readonly actorClass: ActorClass,
   readonly share: number,
   readonly outcomes: AttackRunOutcomes,
@@ -890,7 +888,6 @@ export const createEngineRun = (inputs: EngineRunInputs): EngineRun => {
       annualLoss: annualLossOf(),
       actors: actors.map((actor) => ({
         key: actor.input.key,
-        name: actor.input.name,
         actorClass: actor.input.actorClass,
         share: actor.input.share,
         outcomes: {

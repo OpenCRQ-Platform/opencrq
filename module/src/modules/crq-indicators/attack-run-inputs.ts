@@ -402,7 +402,7 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
       ...pathTechniqueIds.map((externalId) => pathTechniqueOf(externalId, Math.min(1, pathHeldShare(externalId) / share))),
     ].sort((first, second) => compareCodePoints(first.externalId, second.externalId));
     pending.push({
-      actor: { key: actorClass, name: null, actorClass, knobs: actorClassKnobs(actorClass), share, repertoire },
+      actor: { key: actorClass, actorClass, knobs: actorClassKnobs(actorClass), share, repertoire },
       members,
     });
   }
