@@ -144,6 +144,15 @@ describe('prod.dockerfile', () => {
       assert.ok(declared > lastCopy, `${variable} is declared after the last COPY`);
     });
   }
+
+  it('builds the frontend with the image version, declared after every other step of the builder', () => {
+    const builder = stages().builder;
+    const declared = builder.findIndex(({ keyword, args }) => keyword === 'ARG' && args.join(' ') === 'APP_VERSION');
+    const frontBuild = builder.findIndex(({ keyword, args }) => keyword === 'RUN' && args.join(' ').includes('@app/front build'));
+    assert.equal(declared, builder.length - 2, 'APP_VERSION is declared right before the last step');
+    assert.equal(frontBuild, builder.length - 1, 'the frontend build is the last step');
+    assert.match(builder[frontBuild].args.join(' '), /VITE_APP_VERSION=\$APP_VERSION/);
+  });
 });
 
 describe('.dockerignore', () => {

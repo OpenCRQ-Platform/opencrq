@@ -25,9 +25,12 @@ COPY front ./front
 COPY module ./module
 COPY utils ./utils
 
-RUN yarn workspace @app/front build
-
 RUN yarn workspace @app/back build
+
+# The bundle compares it with the server's to tell a tab it runs a previous version. Last in this
+# stage, as in the final one: the version changes on every commit.
+ARG APP_VERSION
+RUN VITE_APP_VERSION=$APP_VERSION yarn workspace @app/front build
 
 # Stage 2: Prepare production dependencies
 FROM node:26-alpine AS deps

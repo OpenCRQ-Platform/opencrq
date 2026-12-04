@@ -21,17 +21,28 @@ export const NEVER = Symbol();
 
 const LISTENERS = Symbol();
 
+interface TrpcTestStreamListener {
+  next: (data: unknown) => void,
+  end: () => void,
+}
+
 /** What `createTrpcTestStream` returns: an answer for a subscription, and the way to push to it. */
 export interface TrpcTestStream {
-  [LISTENERS]: Set<(data: unknown) => void>,
+  [LISTENERS]: Set<TrpcTestStreamListener>,
   /** Sends `data` to every open subscription answered by this stream. */
   push: (data: unknown) => void,
+  /** Ends every open subscription answered by this stream, as a server does on shutdown. */
+  end: () => void,
 }
 
 /** An answer for a subscription path: it starts when subscribed, stays open, and emits what the test pushes. */
 export const createTrpcTestStream = (): TrpcTestStream => {
-  const listeners = new Set<(data: unknown) => void>();
-  return { [LISTENERS]: listeners, push: (data) => listeners.forEach((listener) => listener(data)) };
+  const listeners = new Set<TrpcTestStreamListener>();
+  return {
+    [LISTENERS]: listeners,
+    push: (data) => listeners.forEach((listener) => listener.next(data)),
+    end: () => [...listeners].forEach((listener) => listener.end()),
+  };
 };
 
 const isTestStream = (answer: unknown): answer is TrpcTestStream => typeof answer === 'object' && answer !== null && LISTENERS in answer;
@@ -94,7 +105,13 @@ export const createTrpcTestClient = (answers: TrpcAnswers = {}) => {
         };
         const answer = answers[op.path];
         if (isTestStream(answer)) {
-          const listener = (data: unknown) => observer.next({ result: { type: 'data', data } });
+          const listener: TrpcTestStreamListener = {
+            next: (data) => observer.next({ result: { type: 'data', data } }),
+            end: () => {
+              answer[LISTENERS].delete(listener);
+              observer.complete();
+            },
+          };
           answer[LISTENERS].add(listener);
           observer.next({ result: { type: 'started' } });
           return () => {

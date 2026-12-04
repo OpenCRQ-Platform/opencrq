@@ -2,6 +2,7 @@ import { Button, Text } from '@filigran/design-system';
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { t } from '@lingui/core/macro';
+import { reloadPage } from '../../lib';
 import { clientReportQueue } from '../../stores';
 import { ErrorPage } from './error-page';
 
@@ -32,7 +33,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <ErrorPage>
           <Text as="h1" variant="title-md" className="mb-m">{t`Something went wrong`}</Text>
           <p>{t`A critical error occurred. Please reload the page.`}</p>
-          <Button priority="secondary" className="mt-l" onClick={() => window.location.reload()}>
+          <Button priority="secondary" className="mt-l" onClick={reloadPage}>
             {t`Reload`}
           </Button>
         </ErrorPage>
