@@ -261,7 +261,8 @@ The router context carries the `queryClient` and the tRPC options proxy (`trpc`)
 component of `app.tsx` injects. A loader or a `beforeLoad` that needs data before its route renders
 reads it with `context.queryClient.query(context.trpc.<path>.queryOptions(...))`, so that the
 components' queries find the answer in the cache; a `trpcClient` call fills no cache entry, and the
-component asks again. The `_auth` loader fills what the header renders this way
+component asks again. A read of what the address names is the exception: it goes through
+`readByAddress(trpcClient.…)` (see *Detail page composition*). The `_auth` loader fills what the header renders this way
 (`prefetchHeaderData`), with every failure tolerated, so a failed read never holds the page back. A
 loader runs before its route commits its tenant: a query it fills under a tenant page must be in the
 `tenantIndependentPaths`, or the component reads another partition. Only the `_auth` route has a
