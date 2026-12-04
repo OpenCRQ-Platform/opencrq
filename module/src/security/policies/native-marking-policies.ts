@@ -77,13 +77,19 @@ type TableWithSupportingAssetId = PgTableWithColumns<any> & { supportingAssetId:
  * technique page never reveals a hidden asset through its findings. The asset is named in raw SQL,
  * as `threatAnalysisMarkingPolicy` names its threat, since the asset schema imports this module.
  * `update` and `delete` fall back to `read`; jobs and connectors are not narrowed.
+ *
+ * The asset is looked up in the set of the tenant's assets the reader may read: a correlated `exists`
+ * ORed beside the bypass runs as one hashed set but is priced as one probe per finding, which plans a
+ * tenant-wide read past the JIT thresholds, while this `in`, ANDed with the row's other conditions, is
+ * a semi-join priced as it runs. The bypass sits inside the set, since an `in` under an `or` cannot
+ * become a semi-join.
  */
 export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportingAssetId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from supporting_assets as marked_asset where marked_asset.id = ${table.supportingAssetId} and marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where marked_asset.tenant_id = ${reader.tenantId} and (${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
   },
 };
 
