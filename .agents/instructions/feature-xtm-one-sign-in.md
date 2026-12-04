@@ -108,7 +108,10 @@ super administrator the policies let in.
 `userIsSuperAdmin(userId)` (`super-admin-policies.ts`) is an `exists` on the caller's own row,
 naming no column of the row being filtered, so Postgres evaluates it once per statement. It is
 ORed beside a membership or capability check, never inside one: correlated to the row, it would
-run per row and keep a tenant-wide read from going parallel.
+run per row and keep a tenant-wide read from going parallel. The marking policy a finding takes
+from its asset (`supportingAssetMarkingPolicy`) ORs it inside the uncorrelated set of the assets a
+reader may read, where it is still evaluated once, so that the set stays a semi-join beside the
+row's other conditions rather than a subplan under an `or`.
 
 Two places answer the capability questions the UI asks, and they agree with the policies:
 `capabilities/repository.ts` (`hasCapability` through `capabilityHeldInTenant`, and

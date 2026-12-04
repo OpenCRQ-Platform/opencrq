@@ -25,15 +25,6 @@
     - back/src/utils/health-check-server.ts
     - docker/**
 
-- doc: docs/deployment/asset-consolidation.md
-  watches:
-    - module/src/modules/supporting-assets/**
-
-- doc: docs/deployment/dependency-rules.md
-  watches:
-    - back/src/features/dependency-rules/**
-    - module/src/modules/asset-dependencies/**
-
 - doc: docs/deployment/openaev-connector.md
   watches:
     - back/src/features/openaev-sync/**
@@ -42,6 +33,10 @@
 - doc: docs/deployment/configuration.md
   watches:
     - back/src/config-schema.ts
+
+- doc: docs/deployment/https-and-certificates.md
+  watches:
+    - back/src/engines/http-server/**
 
 - doc: docs/deployment/metrics.md
   watches:

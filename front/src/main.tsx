@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './app';
 import { loadCatalog, resolveLocale } from './lib';
+import { reloadOnMissingChunk } from './lib/chunk-reload';
 import { clientReportQueue, onboardingSeenCollection, xtmSessionCollection } from './stores';
 import { userPreferenceCollection } from './stores/user-preference-collection';
 
@@ -11,6 +12,8 @@ import { userPreferenceCollection } from './stores/user-preference-collection';
 window.addEventListener('pagehide', () => {
   void clientReportQueue.flush({ keepalive: true });
 });
+
+reloadOnMissingChunk();
 
 const rootElement = document.getElementById('app');
 if (rootElement && !rootElement.innerHTML) {

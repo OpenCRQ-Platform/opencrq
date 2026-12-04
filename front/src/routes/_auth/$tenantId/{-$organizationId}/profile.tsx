@@ -16,7 +16,7 @@ import { EmptyValue } from '../../../../components/ui/empty-value';
 import { XtmOneMcpCard } from '../../../../features/xtm-one/components/xtm-one-mcp-card';
 import { HomeDashboardField } from '../../../../features/dashboard/components/home-dashboard-field';
 import { getThemes, isValidTheme, useTheme } from '../../../../providers';
-import { isSupportedLocale, rememberLocale, resolveLocale, trpcClient, useTRPC } from '../../../../lib';
+import { isSupportedLocale, reloadPage, rememberLocale, resolveLocale, trpcClient, useTRPC } from '../../../../lib';
 
 const tenantProfileFormSchema = z.object({
   name: z.string(),
@@ -86,7 +86,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/profil
           tenantLocale: tenant?.defaultLocale ?? null,
           browserLanguages: navigator.languages,
         }));
-        window.location.reload();
+        reloadPage();
       },
     }));
 

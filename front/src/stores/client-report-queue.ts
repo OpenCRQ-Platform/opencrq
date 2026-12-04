@@ -21,6 +21,7 @@ const FLUSH_DEBOUNCE_MS = 10_000;
 let reports: Array<ClientErrorReport> = [];
 let isFlushing = false;
 let flushHandle: ReturnType<typeof setTimeout> | null = null;
+let paused = false;
 
 // Callers type the error as `Error`, but React and TanStack Router forward whatever was thrown
 // without validating it — an unguarded property read here would throw inside an error handler.
@@ -149,7 +150,7 @@ const flush = async (options?: { keepalive?: boolean }): Promise<void> => {
  */
 const reportClientError = (error: Error, pathKind: ClientErrorKind, componentStack?: string | null): void => {
   const reportableError = asReportableError(error);
-  if (!reportableError) {
+  if (!reportableError || paused) {
     return;
   }
   const logs = navStore.getLogs();
@@ -157,8 +158,22 @@ const reportClientError = (error: Error, pathKind: ClientErrorKind, componentSta
   enqueue(buildReport(reportableError, pathKind, componentStack, projectNavigationHistory(logs)));
 };
 
+/**
+ * Drops every report until `resumeReports`, for a page reloading: what fails meanwhile is the
+ * reload's doing, the requests it aborts (`Failed to fetch`) or a missing chunk it recovers from,
+ * and the backend logs those reports as errors. Reports already queued still leave on `pagehide`.
+ */
+const pauseReports = (): void => {
+  paused = true;
+};
+
+const resumeReports = (): void => {
+  paused = false;
+};
+
 const reset = (): void => {
   reports = [];
+  paused = false;
   isFlushing = false;
   if (flushHandle !== null) {
     clearTimeout(flushHandle);
@@ -168,6 +183,8 @@ const reset = (): void => {
 
 export const clientReportQueue = {
   reportClientError,
+  pauseReports,
+  resumeReports,
   flush,
   reset,
 };

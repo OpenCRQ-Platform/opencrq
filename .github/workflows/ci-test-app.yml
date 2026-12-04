@@ -14,7 +14,7 @@ permissions:
 jobs:
   # Nothing needs this job: gating the others on it put its whole duration on the critical path
   # for a cache the parallel jobs never got to share anyway. It stays so that a lockfile mismatch
-  # reports as one failure instead of ten.
+  # reports as one failure instead of ten. It is also the one job running Yarn's hardened mode.
   install:
     name: Install Dependencies
     runs-on: ubuntu-26.04
@@ -36,6 +36,8 @@ jobs:
             exit 1
           fi
       - uses: ./.github/actions/setup
+        with:
+          hardened: 'true'
       - name: Check the lockfile is deduplicated
         run: |
           # A second copy of a package the backend bundle keeps external is one it can never load.
@@ -62,10 +64,11 @@ jobs:
       - name: Run lint
         run: yarn lint
         env:
-          # Per ESLint process, and lint runs one per workspace in turn: the largest, front, peaks
-          # near 4.2 GB resident (its TypeScript program alone holds 3 GB), so a 4 GB heap leaves
-          # no room; the runner has 16 GB.
-          NODE_OPTIONS: '--max-old-space-size=6144'
+          # Per ESLint process, and lint runs one per workspace in turn, each printing its resident
+          # peak. The largest, front and module, peak between 4.2 and 5 GB: the limit keeps 1.5 GB
+          # above that, the margin under which lint.sh warns, and the runner has 16 GB. What that
+          # memory is made of: the Memory section of the ESLint deep-dive.
+          NODE_OPTIONS: '--max-old-space-size=6656'
       # The app imports a committed copy of the design system stylesheet, so a version bump
       # that skips `yarn fds:css` ships the new components against the old styles.
       - name: Check fds.css matches the installed design system

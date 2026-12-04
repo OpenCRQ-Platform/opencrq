@@ -1,0 +1,1 @@
+CREATE INDEX "unique_finding_score_history_tenant_cve_changed_idx" ON "unique_finding_score_history" USING btree ("tenant_id","cve_id","changed_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);

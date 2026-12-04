@@ -155,12 +155,20 @@ export const organizationAssetPairingPolicy: SecurityPolicyRule<TableWithOrganiz
   create: (origin, values) => organizationTenantIsolationPolicy.create?.(origin, values),
 };
 
+/**
+ * The tenant's scenarios are an array built once per statement, not a join inside the `exists`: a
+ * run joined to its scenario makes a two-table semi-join that Postgres turns into a unique set of the
+ * tenant's runs, crosses with the reader's own scenario check under a near-zero estimate, and probes
+ * once per pair.
+ */
 export const crqIndicatorRunTenantIsolationPolicy = parentScopedPolicy('runId', (id, tenantId) =>
-  exists(sql`(select 1 from crq_indicator_runs inner join risk_scenarios on crq_indicator_runs.risk_scenario_id = risk_scenarios.id where crq_indicator_runs.id = ${id} and risk_scenarios.tenant_id = ${tenantId})`));
+  exists(sql`(select 1 from crq_indicator_runs as tenant_run where tenant_run.id = ${id} and tenant_run.risk_scenario_id = any(array(select tenant_scenario.id from risk_scenarios as tenant_scenario where tenant_scenario.tenant_id = ${tenantId})))`));
 
 export const attackOutcomeTenantIsolationPolicy = parentScopedPolicy('attackOutcomeId', (id, tenantId) =>
   exists(sql`(select 1 from attack_outcomes where id = ${id} and tenant_id = ${tenantId})`));
 
+// Checks the claim's threat only, never the claim row: `findTargetingClaimPairs` and
+// `findRelevantForScenario` read claims raw, joined to the threats `views.threatAnalyses` admitted.
 export const threatAnalysisTenantIsolationPolicy = parentScopedPolicy('analysisId', (id, tenantId) =>
   exists(sql`(select 1 from threat_analyses where id = ${id} and tenant_id = ${tenantId})`));
 

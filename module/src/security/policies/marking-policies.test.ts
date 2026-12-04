@@ -139,8 +139,8 @@ describe('organization sharing and authorized members (opencrq #35)', () => {
     const { sql, params } = render(readMirror(identified([TLP_GREEN], ACCESS)));
 
     expect(sql).toContain('authorized_members');
-    expect(sql).toContain('granted_refs_ids');
-    expect(sql).toContain('groups_restriction_ids');
+    expect(sql).toContain('opencti_member_admitted(');
+    expect(sql).toContain('opencti_granted_to_any(');
     expect(params).toEqual(expect.arrayContaining(['octi-user', 'org-a', 'group-1', 'octi-individual', 'Organization']));
   });
 
@@ -148,7 +148,7 @@ describe('organization sharing and authorized members (opencrq #35)', () => {
     const { sql } = render(readMirror(identified([TLP_GREEN], { ...ACCESS, organizationIds: ['org-platform'] })));
 
     expect(sql).toContain('authorized_members');
-    expect(sql).not.toContain('granted_refs_ids\') as organization');
+    expect(sql).not.toContain('opencti_granted_to_any(');
   });
 
   it('should hide every member-restricted or organization-shared object from a reader OpenCTI did not answer for', () => {

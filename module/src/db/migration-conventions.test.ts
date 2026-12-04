@@ -21,10 +21,14 @@ const migrationSql = () => readdirSync(migrationsDir)
   .filter((name) => name.endsWith('.sql'))
   .map((name) => ({ name, sql: readFileSync(join(migrationsDir, name), 'utf8') }));
 
-/** Postgres takes `IMMUTABLE` on trust, so the body is what has to show the function reads no table. Only `unnest` is allowed a `FROM`. */
+/**
+ * Postgres takes `IMMUTABLE` on trust, so the body is what has to show the function reads no table.
+ * Only the set-returning functions that expand an argument (`unnest`, `jsonb_array_elements`,
+ * `jsonb_array_elements_text`) are allowed a `FROM`.
+ */
 const readsATable = (body: string) => {
   const code = body.replace(/--.*$/gm, '');
-  return /\bexecute\b/i.test(code) || /(?<!distinct\s)\b(?:from|join)\s+(?!unnest\s*\()/i.test(code);
+  return /\bexecute\b/i.test(code) || /(?<!distinct\s)\b(?:from|join)\s+(?!(?:unnest|jsonb_array_elements|jsonb_array_elements_text)\s*\()/i.test(code);
 };
 
 const migrationFunctions = () => migrationSql()
@@ -72,6 +76,7 @@ describe('migration conventions', () => {
 
     it.each([
       ['its arguments through unnest', 'FOR r IN SELECT h.* FROM unnest(history) h LOOP END LOOP'],
+      ['a JSON argument through jsonb_array_elements', 'SELECT exists(SELECT 1 FROM jsonb_array_elements(members) AS m WHERE (SELECT bool_and(r = ANY(ids)) FROM jsonb_array_elements_text(m->\'r\') AS r))'],
       ['a comparison that says "distinct from"', 'RETURN a IS DISTINCT FROM b'],
       ['a comment that says "from"', '-- reads from nothing\nSELECT greatest(a, b)'],
     ])('should pass: %s', (_label, body) => {

@@ -128,9 +128,9 @@ export const GLYPHS: Record<
   ],
   'app-window': [
     { shape: 'rect', x: 2, y: 4, width: 20, height: 16, rx: 2 },
-    { shape: 'path', d: 'M10 4v4' },
+    { shape: 'path', d: 'M14 4v4' },
+    { shape: 'path', d: 'M18 4v4' },
     { shape: 'path', d: 'M2 8h20' },
-    { shape: 'path', d: 'M6 4v4' },
   ],
   brain: [
     { shape: 'path', d: 'M12 18V5' },

@@ -77,13 +77,19 @@ type TableWithSupportingAssetId = PgTableWithColumns<any> & { supportingAssetId:
  * technique page never reveals a hidden asset through its findings. The asset is named in raw SQL,
  * as `threatAnalysisMarkingPolicy` names its threat, since the asset schema imports this module.
  * `update` and `delete` fall back to `read`; jobs and connectors are not narrowed.
+ *
+ * The asset is looked up in the set of the tenant's assets the reader may read: a correlated `exists`
+ * ORed beside the bypass runs as one hashed set but is priced as one probe per finding, which plans a
+ * tenant-wide read past the JIT thresholds, while this `in`, ANDed with the row's other conditions, is
+ * a semi-join priced as it runs. The bypass sits inside the set, since an `in` under an `or` cannot
+ * become a semi-join.
  */
 export const supportingAssetMarkingPolicy: SecurityPolicyRule<TableWithSupportingAssetId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from supporting_assets as marked_asset where marked_asset.id = ${table.supportingAssetId} and marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`${table.supportingAssetId} in (select marked_asset.id from supporting_assets as marked_asset where marked_asset.tenant_id = ${reader.tenantId} and (${userIsSuperAdmin(reader.userId)} or marked_asset.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
   },
 };
 
@@ -143,13 +149,19 @@ export const frozenScenarioMarkingPolicy: SecurityPolicyRule<TableWithFrozenScen
   },
 };
 
-/** A row hanging off a simulation run follows the markings of the run's scenario, as `riskScenarioMarkingPolicy`. */
+/**
+ * A row hanging off a simulation run follows the markings of the run's scenario, as
+ * `riskScenarioMarkingPolicy`. The super administrator is tested inside the array of readable
+ * scenarios, built once per statement, rather than ORed beside the `exists`: under an `or` the
+ * `exists` cannot become a semi-join and stays a subplan priced at every row read, a price that
+ * steers the planner to far worse plans than the work it costs.
+ */
 export const crqIndicatorRunMarkingPolicy: SecurityPolicyRule<TableWithRunId> = {
   read: (origin, table): GatekeeperResult => {
     const reader = nativeClearanceReader(origin);
     return reader === undefined
       ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or exists(select 1 from crq_indicator_runs as marked_run inner join risk_scenarios as marked_scenario on marked_scenario.id = marked_run.risk_scenario_id where marked_run.id = ${table.runId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))`;
+      : sql`exists(select 1 from crq_indicator_runs as marked_run where marked_run.id = ${table.runId} and marked_run.risk_scenario_id = any(array(select marked_scenario.id from risk_scenarios as marked_scenario where marked_scenario.tenant_id = ${reader.tenantId} and (${userIsSuperAdmin(reader.userId)} or marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)}))))`;
   },
 };
 

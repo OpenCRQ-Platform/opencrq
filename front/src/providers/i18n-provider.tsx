@@ -7,6 +7,7 @@ import {
   i18n,
   loadCatalog,
   localeSyncStep,
+  reloadPage,
   rememberLocale,
   subscribeToResolvedTenant,
   syncedLocale,
@@ -57,7 +58,7 @@ export const LocaleSyncProvider: FunctionComponent<{ children: ReactNode }> = ({
         return;
       case 'reload':
         rememberLocale(target);
-        window.location.reload();
+        reloadPage();
     }
   }, [target, tenantId]);
 

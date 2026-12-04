@@ -1,6 +1,9 @@
 # Deployment Documentation
 
-This folder contains all documentation related to deploying and configuring OpenCRQ.
+How to deploy, configure and operate OpenCRQ is documented on
+[the Filigran documentation site](https://filigran.io/docs/opencrq/). This folder keeps the pages
+that describe what OpenCRQ does after the latest release the site documents, until the site
+publishes it.
 
 ## Index
 
@@ -15,12 +18,6 @@ This folder contains all documentation related to deploying and configuring Open
 
 - [**Metrics**](metrics.md)  
   Contract for every metric OpenCRQ exposes, plus a scrape recipe and OpenCTI-compatible recording rules.
-
-- [**Asset Consolidation**](asset-consolidation.md)  
-  How several connectors reporting one machine become one asset, which value wins, and what a hand edit survives.
-
-- [**Dependency Rules**](dependency-rules.md)  
-  How rules link supporting assets to primary assets, what a person's link or removal wins over, and when rules re-apply.
 
 - [**OpenCTI Connector**](opencti-connector.md)  
   Live Stream filter, token access requirements and tenant connection steps for the OpenCTI connector.

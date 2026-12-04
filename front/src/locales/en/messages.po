@@ -1815,8 +1815,8 @@ msgstr "A CVE several threats target counts once, among the claims that pass the
 msgid "A CVE several threats target counts once. A threat is active as on the Threats page, from how recently it was observed or reported."
 msgstr "A CVE several threats target counts once. A threat is active as on the Threats page, from how recently it was observed or reported."
 
-msgid "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it and now maps none, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
-msgstr "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it and now maps none, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
+msgid "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it, now maps none and declares no estate, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
+msgstr "A dash means the scenario carries no current figure, not that its exposure is zero: either it has never been simulated, or its risk scope is measured over the assets mapped into it, now maps none and declares no estate, which retires the figures on file. Either way it is unmeasured, and it contributes nothing to any total on this page."
 
 msgid "a deleted user"
 msgstr "a deleted user"
@@ -1883,6 +1883,9 @@ msgstr "A new OpenCRQ opens to one account: XTM One's platform administrator, th
 
 msgid "A new service account is created with the integration, in the Connectors group."
 msgstr "A new service account is created with the integration, in the Connectors group."
+
+msgid "A new version is available. This tab still runs the previous version. Reload it to use the new one."
+msgstr "A new version is available. This tab still runs the previous version. Reload it to use the new one."
 
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
@@ -4545,6 +4548,9 @@ msgstr "Declare a control on the {categoryLabel} family"
 
 msgid "Declare on {control}"
 msgstr "Declare on {control}"
+
+msgid "Declare the estate"
+msgstr "Declare the estate"
 
 msgid "Declared"
 msgstr "Declared"
@@ -8866,11 +8872,11 @@ msgstr "Not prevented, {rate} success rate"
 msgid "Not priced"
 msgstr "Not priced"
 
-msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it and holds none."
-msgstr "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it and holds none."
+msgid "Not priced: no mapped asset"
+msgstr "Not priced: no mapped asset"
 
-msgid "Not priced: the scope maps no asset"
-msgstr "Not priced: the scope maps no asset"
+msgid "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
+msgstr "Not priced: no mapped asset. This risk scope is measured over the assets mapped into it, maps none and declares no estate. Map assets into it, or declare its estate."
 
 msgid "not reachable from the Internet"
 msgstr "not reachable from the Internet"
@@ -10479,6 +10485,9 @@ msgstr "Relevant Threats"
 
 msgid "Reload"
 msgstr "Reload"
+
+msgid "Reload the page"
+msgstr "Reload the page"
 
 msgid "Remediation"
 msgstr "Remediation"
@@ -13171,8 +13180,11 @@ msgstr "The scenarios were not priced against their tolerance at closing."
 msgid "the scope"
 msgstr "the scope"
 
-msgid "The scope maps no asset, so this scenario's simulations are set aside."
-msgstr "The scope maps no asset, so this scenario's simulations are set aside."
+msgid "The scope maps no asset and declares no estate, so this scenario's simulations are set aside."
+msgstr "The scope maps no asset and declares no estate, so this scenario's simulations are set aside."
+
+msgid "The scope maps no asset and declares no estate."
+msgstr "The scope maps no asset and declares no estate."
 
 msgid "The scope's annual loss exposure divided by its loss event frequency, both summed over its scenarios."
 msgstr "The scope's annual loss exposure divided by its loss event frequency, both summed over its scenarios."
@@ -13630,9 +13642,6 @@ msgstr "This risk scope has not answered the financial questionnaire yet."
 msgid "This risk scope holds no scenario to read the plan against."
 msgstr "This risk scope holds no scenario to read the plan against."
 
-msgid "This risk scope is measured over the assets mapped into it and holds none. Map assets into it before pricing this scenario."
-msgstr "This risk scope is measured over the assets mapped into it and holds none. Map assets into it before pricing this scenario."
-
 msgid "This risk scope is not part of {tenantName}. It may have been deleted, or the link may come from another tenant."
 msgstr "This risk scope is not part of {tenantName}. It may have been deleted, or the link may come from another tenant."
 
@@ -13651,11 +13660,11 @@ msgstr "This scenario has not been simulated yet."
 msgid "This scenario targets no primary asset"
 msgstr "This scenario targets no primary asset"
 
-msgid "This scope has no asset: nothing is measured over it until one is mapped."
-msgstr "This scope has no asset: nothing is measured over it until one is mapped."
+msgid "This scope is measured over its mapped assets, maps none and declares no estate, so no simulation can run. Map assets into it or declare its estate."
+msgstr "This scope is measured over its mapped assets, maps none and declares no estate, so no simulation can run. Map assets into it or declare its estate."
 
-msgid "This scope is measured over its mapped assets and holds none, so no simulation can run."
-msgstr "This scope is measured over its mapped assets and holds none, so no simulation can run."
+msgid "This scope maps no asset and declares no estate: nothing is measured over it until an asset is mapped or its estate is declared."
+msgstr "This scope maps no asset and declares no estate: nothing is measured over it until an asset is mapped or its estate is declared."
 
 msgid "This score is computed from every object mirrored from OpenCTI, including sources some users may not see there. It is not recomputed for what each user can read."
 msgstr "This score is computed from every object mirrored from OpenCTI, including sources some users may not see there. It is not recomputed for what each user can read."
@@ -14597,8 +14606,8 @@ msgstr "What gets through on the weakest technique, detailed on the controls til
 msgid "What has already happened, and what it has already cost."
 msgstr "What has already happened, and what it has already cost."
 
-msgid "What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset to price it over. Map assets to it to run one."
-msgstr "What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset to price it over. Map assets to it to run one."
+msgid "What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset and declares no estate to price it over. Map assets into it or declare its estate to run one."
+msgstr "What interdicting a technique is worth comes from a CRQ run, and this scenario's scope maps no asset and declares no estate to price it over. Map assets into it or declare its estate to run one."
 
 msgid "What interdicting a technique is worth comes from a CRQ run. Until one has priced them, this reading has nothing to show."
 msgstr "What interdicting a technique is worth comes from a CRQ run. Until one has priced them, this reading has nothing to show."

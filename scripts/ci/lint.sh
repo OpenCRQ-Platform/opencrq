@@ -16,6 +16,9 @@ cd "$ROOT" || exit 1
 
 ESLINT="$ROOT/node_modules/eslint/bin/eslint.js"
 WORKSPACES=$(node -p "require('./package.json').workspaces.join(' ')")
+# A file URL, since --import takes a specifier and reads a Windows path's drive as a URL scheme.
+# Node resolves it from its own working directory, which Git Bash has not rewritten.
+REPORTER=$(node -p "require('node:url').pathToFileURL(require('node:path').resolve('scripts/ci/report-peak-memory.mjs')).href")
 
 failed=""
 
@@ -24,7 +27,7 @@ lint() {
   shift 2
   echo "lint $name"
   start=$SECONDS
-  (cd "$dir" && node "$ESLINT" --max-warnings 0 "$@" .)
+  (cd "$dir" && LINT_WORKSPACE="$name" node --import "$REPORTER" "$ESLINT" --max-warnings 0 "$@" .)
   rc=$?
   echo "lint $name: exit $rc ($(( SECONDS - start ))s)"
   [ "$rc" -eq 0 ] || failed="$failed $name"
