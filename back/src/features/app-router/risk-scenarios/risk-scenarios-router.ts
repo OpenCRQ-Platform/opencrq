@@ -8,6 +8,7 @@ import {
   CRITERION_INHERITANCES,
   CVE_ID_PATTERN,
   cveGainState,
+  DATA_SENSITIVITY_MAX_YEARS,
   DEPENDENCY_GRAPH_DEFAULT_DEPTH,
   DEPENDENCY_GRAPH_FOLDS,
   DEPENDENCY_GRAPH_MAX_DEPTH,
@@ -454,6 +455,27 @@ const ScenarioFindingSeveritiesSchema = z.object({
 
 const TOP_FINDINGS_CAP = 20;
 
+/**
+ * Harvest now, decrypt later: a data sensitivity lifetime and a decryption horizon, in years. Set
+ * together (both numbers) or cleared together (both null); the database refuses one without the other.
+ */
+const SensitivityLifetimeYearsSchema = z.number().positive().max(DATA_SENSITIVITY_MAX_YEARS);
+const DecryptionHorizonYearsSchema = z.number().min(0).max(DATA_SENSITIVITY_MAX_YEARS);
+const dataSensitivityPairIssue = (
+  value: { sensitivityLifetimeYears?: number | null, decryptionHorizonYears?: number | null },
+  context: z.RefinementCtx,
+) => {
+  const lifetimeSet = value.sensitivityLifetimeYears !== undefined;
+  const horizonSet = value.decryptionHorizonYears !== undefined;
+  if (lifetimeSet !== horizonSet || (value.sensitivityLifetimeYears === null) !== (value.decryptionHorizonYears === null)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['decryptionHorizonYears'],
+      message: 'The data sensitivity lifetime and the decryption horizon are set together or cleared together',
+    });
+  }
+};
+
 const NAMES_BY_IDS_CAP = 200;
 const NameByIdSchema = z.object({ id: z.string(), name: z.string() });
 
@@ -468,7 +490,9 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
       attackOutcomeId: z.uuid(),
       primaryAssetIds: z.array(z.uuid()).optional().default([]),
       businessValueCategoryIds: z.array(z.uuid()).optional(),
-    }))
+      sensitivityLifetimeYears: SensitivityLifetimeYearsSchema.nullable().optional(),
+      decryptionHorizonYears: DecryptionHorizonYearsSchema.nullable().optional(),
+    }).superRefine(dataSensitivityPairIssue))
     .mutation(async ({ input, ctx: { services, origin } }) => {
       const scopedServices = services.withOrigin(origin);
       const result = await scopedServices.riskScenarios.createRiskScenario(input);
@@ -505,10 +529,21 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
       ownerId: z.uuid().nullable().optional(),
       primaryAssetIds: z.array(z.uuid()).optional(),
       businessValueCategoryIds: z.array(z.uuid()).optional(),
-    }).strict())
+      sensitivityLifetimeYears: SensitivityLifetimeYearsSchema.nullable().optional(),
+      decryptionHorizonYears: DecryptionHorizonYearsSchema.nullable().optional(),
+    }).strict().superRefine(dataSensitivityPairIssue))
     .mutation(async ({ input: { id, ...values }, ctx: { services, origin } }) => {
-      if (await services.withOrigin(origin).riskScenarios.updateRiskScenario(id, values)) {
+      const scopedServices = services.withOrigin(origin);
+      if (await scopedServices.riskScenarios.updateRiskScenario(id, values)) {
         countRiskScenarioEdit(telemetry);
+        // The lifetime and the horizon scale the scenario's loss, so its figures are repriced at once.
+        if (values.sensitivityLifetimeYears !== undefined) {
+          try {
+            await enqueueScenarioRecompute(scopedServices, origin, origin.tenantId, id);
+          } catch (error) {
+            logFromError(error, 'Could not ask for a recompute after a data sensitivity change', { riskScenarioId: id });
+          }
+        }
       }
     }),
   setRiskTolerance: procedure

@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { PlatformUserDetails } from '../../../../../features/users/components/platform-user-details';
-import { trpcClient } from '../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../lib';
 import { EntityUnavailable } from '../../../../../components/layout';
 
 const PlatformUserNotFound = () => (
@@ -15,7 +15,7 @@ const PlatformUserNotFound = () => (
 
 export const Route = createFileRoute('/_auth/platform/security/users/$userId')({
   loader: async ({ params }) => {
-    const user = await trpcClient.users.getPlatformUser.query({ id: params.userId });
+    const user = await readByAddress(trpcClient.users.getPlatformUser.query({ id: params.userId }));
     if (!user) {
       throw notFound();
     }

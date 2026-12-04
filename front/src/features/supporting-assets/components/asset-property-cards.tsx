@@ -24,7 +24,7 @@ export const SetByUserMarker: FunctionComponent<{ isManual: boolean }> = ({ isMa
   isManual
     ? (
       <span title={t`Set by user`}>
-        <GapIcon name="user-round" size={16} className="text-muted-foreground" aria-label={t`Set by user`} />
+        <GapIcon name="user-round" size={16} className="text-default-secondary" aria-label={t`Set by user`} />
       </span>
     )
     : null
@@ -89,7 +89,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
   return (
     <>
       {properties?.family === 'ai_target' && (
-        <SectionCard title={t`AI target connection`} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+        <SectionCard title={t`AI target connection`} contentClassName="grid grid-cols-2">
           <InfoField
             title={propertyFieldTitle(t`Provider`, isManualPropertyValue(manualAiTarget?.provider))}
             value={properties.provider ? getAiTargetProviderLabel(properties.provider) : null}
@@ -110,7 +110,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
 
       {properties?.family === 'machine' && (
         <>
-          <SectionCard title={t`Network`} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+          <SectionCard title={t`Network`} contentClassName="grid grid-cols-2">
             {/* A grid cell never breaks inside a token by itself: a long FQDN would spill over the next column. */}
             <InfoField className="min-w-0 [overflow-wrap:anywhere]" title={propertyFieldTitle(t`Hostname`, isManualPropertyValue(manualMachine?.hostname))} value={properties.hostname} />
             <AddressListField
@@ -133,7 +133,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
             />
           </SectionCard>
 
-          <SectionCard title={t`Machine`} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+          <SectionCard title={t`Machine`} contentClassName="grid grid-cols-2">
             <InfoField
               title={propertyFieldTitle(t`Platform`, isManualPropertyValue(manualMachine?.platform))}
               value={properties.platform ? getEndpointPlatformLabel(properties.platform) : null}
@@ -155,7 +155,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
       )}
 
       {properties?.family === 'machine' && (properties.cloudProvider !== null || properties.cloudNativeType !== null || properties.cloudRegion !== null) && (
-        <SectionCard title={t`Cloud`} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+        <SectionCard title={t`Cloud`} contentClassName="grid grid-cols-2">
           <InfoField
             title={propertyFieldTitle(t`Cloud provider`, isManualPropertyValue(manualMachine?.cloudProvider))}
             value={properties.cloudProvider && getCloudProviderLabel(properties.cloudProvider)}
@@ -166,7 +166,7 @@ export const AssetPropertyCards: FunctionComponent<AssetPropertyCardsProps> = ({
       )}
 
       {properties?.family === 'identity' && hasIdentityDetail(properties) && (
-        <SectionCard title={t`Identity`} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+        <SectionCard title={t`Identity`} contentClassName="grid grid-cols-2">
           {properties.userPrincipalName !== null && (
             <InfoField title={propertyFieldTitle(t`User principal name`, isManualPropertyValue(manualIdentity?.userPrincipalName))} value={properties.userPrincipalName} />
           )}

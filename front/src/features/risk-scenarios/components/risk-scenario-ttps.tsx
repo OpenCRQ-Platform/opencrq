@@ -53,19 +53,19 @@ const TECHNIQUE_COLOR = 'blue';
  */
 /* eslint-disable lingui/no-unlocalized-strings -- CSS values, not copy */
 const USAGE_ACCENT: Record<IntensityStep, string> = {
-  1: 'color-mix(in srgb, var(--fds-color-filigran-brand-primary) 35%, transparent)',
-  2: 'color-mix(in srgb, var(--fds-color-filigran-brand-primary) 55%, transparent)',
-  3: 'color-mix(in srgb, var(--fds-color-filigran-brand-primary) 75%, transparent)',
-  4: 'var(--fds-color-filigran-brand-primary)',
+  1: 'color-mix(in srgb, var(--color-filigran-brand-primary) 35%, transparent)',
+  2: 'color-mix(in srgb, var(--color-filigran-brand-primary) 55%, transparent)',
+  3: 'color-mix(in srgb, var(--color-filigran-brand-primary) 75%, transparent)',
+  4: 'var(--color-filigran-brand-primary)',
 };
 /* eslint-enable lingui/no-unlocalized-strings */
 
 /** Value carries a verdict, unlike usage, so it gets the feedback tokens rather than one hue. */
 const VALUE_ACCENT: Record<ValueTone, string> = {
-  benign: 'var(--fds-color-feedback-success-primary)',
-  low: 'var(--fds-color-feedback-alert-primary)',
-  medium: 'var(--fds-color-feedback-warning-primary)',
-  high: 'var(--fds-color-feedback-error-primary)',
+  benign: 'var(--color-feedback-success-primary)',
+  low: 'var(--color-feedback-alert-primary)',
+  medium: 'var(--color-feedback-warning-primary)',
+  high: 'var(--color-feedback-error-primary)',
 };
 
 const gapExplanation = (gap: TechniqueGap): string =>
@@ -102,7 +102,7 @@ const amountColumn = (params: {
     const unplayed = isUnplayedTechnique(row.original);
     return (
       <span
-        className={cn('font-mono tabular-nums', unplayed && 'text-muted-foreground')}
+        className={cn('font-mono tabular-nums', unplayed && 'text-default-secondary')}
         style={value === null || unplayed || params.accentOf === undefined ? undefined : { color: params.accentOf(value) }}
       >
         {formatDollar(value)}
@@ -129,11 +129,11 @@ const ReadingToggle: FunctionComponent<{
             onClick={() => onChange(key)}
             className={cn(
               'flex items-baseline gap-1.5 rounded-md px-2 py-1',
-              key === reading ? 'bg-primary/20 text-primary' : 'hover:bg-hover',
+              key === reading ? 'bg-filigran-brand-primary/20 text-filigran-brand-primary' : 'hover:bg-elevation-hover',
             )}
           >
             <Text as="span" variant="content-compact-medium">{label[key]}</Text>
-            <Text variant="content-caption" className="text-muted-foreground">{hint[key]}</Text>
+            <Text variant="content-caption" className="text-default-secondary">{hint[key]}</Text>
           </button>
         ))}
       </div>
@@ -144,9 +144,9 @@ const ReadingToggle: FunctionComponent<{
 
 const DrawerFigure: FunctionComponent<{ label: string, value: ReactNode, hint: ReactNode }> = ({ label, value, hint }) => (
   <div className="flex flex-col gap-0.5">
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{label}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
     <Text as="span" variant="title-sm">{value}</Text>
-    <Text variant="content-caption" className="text-muted-foreground">{hint}</Text>
+    <Text variant="content-caption" className="text-default-secondary">{hint}</Text>
   </div>
 );
 
@@ -186,7 +186,7 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
     <DisplayDrawer title={`${technique.externalId} ${technique.name}`} open={true} onClose={onClose}>
       <div className="flex flex-col gap-4">
         {technique.tacticNames.length > 0 && (
-          <Text as="span" variant="content-compact" className="w-fit rounded-md border px-2 py-0.5 text-muted-foreground">
+          <Text as="span" variant="content-compact" className="w-fit rounded-md border px-2 py-0.5 text-default-secondary">
             {technique.tacticNames.join(', ')}
           </Text>
         )}
@@ -214,7 +214,7 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
 
         <div className="flex flex-col gap-1">
           <Text as="p" variant="title-xs"><Trans>How the share is read</Trans></Text>
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <WeighingRuleSentence />
             {' '}
             <Trans>Each receives a share of the threat from how likely it is to lead to the outcome, how closely its targeting matches this risk scope and how recent its activity is. A technique's share is the sum of the shares of the actors that play it. The shares are counted between the threats that weigh on the scenario, so they add up to 100% over the actors the catalogue could name rather than over the whole threat.</Trans>
@@ -223,7 +223,7 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
 
         <div className="flex flex-col gap-1">
           <Text as="p" variant="title-xs"><Trans>How the value is read</Trans></Text>
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>What the annual loss exposure drops by when the technique is still played but never succeeds, plus what it drops by when its detection is fully covered, on the same simulated worlds. Measured alone, never a sum with the other techniques.</Trans>
           </Text>
         </div>
@@ -255,10 +255,10 @@ const TechniqueDrawer: FunctionComponent<TechniqueDrawerProps> = ({
 
 const EmptyPanel: FunctionComponent<{ title: ReactNode, hint: ReactNode, action?: ReactNode }> = ({ title, hint, action }) => (
   <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-    <Icon name="shield" size={24} className="text-muted-foreground" />
+    <Icon name="shield" size={24} className="text-default-secondary" />
     <div className="text-center">
       <Text as="p" variant="title-sm">{title}</Text>
-      <Text variant="content-compact" className="text-muted-foreground">{hint}</Text>
+      <Text variant="content-compact" className="text-default-secondary">{hint}</Text>
     </div>
     {action}
   </div>
@@ -314,7 +314,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
       from="/$tenantId/{-$organizationId}"
       to="settings/taxonomies/attack-outcomes/$attackOutcomeId"
       params={{ attackOutcomeId: riskScenario.attackOutcome.id }}
-      className="font-medium text-primary hover:underline"
+      className="font-medium text-filigran-brand-primary hover:underline"
     >
       {riskScenario.attackOutcome.name}
     </Link>
@@ -438,7 +438,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
             }
             return (
               <span className="inline-flex items-center gap-1">
-                <Text as="span" variant="content-compact" className="text-muted-foreground">{reason.label}</Text>
+                <Text as="span" variant="content-compact" className="text-default-secondary">{reason.label}</Text>
                 <InfoTooltip label={reason.label}>{reason.explanation}</InfoTooltip>
               </span>
             );
@@ -517,7 +517,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
         leftHeaderContent={
           <div className="flex flex-col gap-1">
             <div className="flex items-start gap-1.5">
-              <Text variant="content-compact" className="text-muted-foreground">
+              <Text variant="content-compact" className="text-default-secondary">
                 {reading === 'usage'
                   ? <Trans>Every technique the threats that weigh on {outcomeLink} are known to use, weighted by the share of them that use it.</Trans>
                   : <Trans>Every technique the threats that weigh on {outcomeLink} are known to use, priced by what interdicting it would take off this scenario's annual loss exposure.</Trans>}
@@ -543,7 +543,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
                 )}
             </div>
             {unplayedCuratedCount > 0 && (
-              <Text variant="content-compact" className="text-muted-foreground">
+              <Text variant="content-compact" className="text-default-secondary">
                 <Plural
                   value={unplayedCuratedCount}
                   one="# technique curated on the outcome is played by no threat that weighs on this scenario."
@@ -557,7 +557,7 @@ export const RiskScenarioTtps: FunctionComponent<RiskScenarioTtpsProps> = ({ ris
         }
         matrixFooter={reading === 'value'
           ? (
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>Each contribution is measured on its own, by re-evaluating the scenario with that technique interdicted. They are not a sum: adding them up does not give the scenario's exposure.</Trans>
             </Text>
           )

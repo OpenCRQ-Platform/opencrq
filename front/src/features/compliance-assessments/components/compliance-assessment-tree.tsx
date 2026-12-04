@@ -34,7 +34,7 @@ const SectionRow: FunctionComponent<{
   isOpen: boolean,
   onToggle: () => void,
 }> = ({ entry, depth, isOpen, onToggle }) => (
-  <div className={cn(ROW_GRID_CLASS_NAME, 'min-h-12 border-b border-[var(--fds-border-elevation-subtle-soft)]')}>
+  <div className={cn(ROW_GRID_CLASS_NAME, 'min-h-12 border-b border-elevation-subtle-soft')}>
     <Indent depth={depth}>
       <button
         type="button"
@@ -58,7 +58,7 @@ const ControlCount: FunctionComponent<{ count: number }> = ({ count }) => (
   count === 0
     ? <EmptyValue />
     : (
-      <Text as="span" variant="content-compact" className="inline-flex items-center gap-1 tabular-nums text-primary" title={t({ message: plural(count, { one: 'Feeds # control', other: 'Feeds # controls' }) })}>
+      <Text as="span" variant="content-compact" className="inline-flex items-center gap-1 tabular-nums text-filigran-brand-primary" title={t({ message: plural(count, { one: 'Feeds # control', other: 'Feeds # controls' }) })}>
         <Icon name="shield" size={16} />
         {count}
       </Text>
@@ -74,11 +74,11 @@ const RequirementRow: FunctionComponent<{
 }> = ({ entry, depth, answer, controlCount, onOpen }) => {
   const owner = personName(answer?.owner ?? null);
   return (
-    <div className={cn(ROW_GRID_CLASS_NAME, 'min-h-11 py-2 border-b border-[var(--fds-border-elevation-subtle-soft)] hover:bg-elevation-hover')}>
+    <div className={cn(ROW_GRID_CLASS_NAME, 'min-h-11 py-2 border-b border-elevation-subtle-soft hover:bg-elevation-hover')}>
       <Indent depth={depth}>
         <Text as="span" variant="content-compact" className="font-content-code text-default-secondary">{entry.node.code}</Text>
       </Indent>
-      <Text as="button" variant="content-compact" type="button" onClick={onOpen} className="text-left text-primary hover:underline">
+      <Text as="button" variant="content-compact" type="button" onClick={onOpen} className="text-left text-filigran-brand-primary hover:underline">
         {entry.node.title}
       </Text>
       <Text as="span" variant="content-compact" className="truncate">{owner ?? <EmptyValue />}</Text>
@@ -115,7 +115,7 @@ export const ComplianceAssessmentTree: FunctionComponent<TreeProps> = ({ tree, a
 
   return (
     <Paper className="p-0 overflow-hidden">
-      <Text as="div" variant="content-compact" className={cn(ROW_GRID_CLASS_NAME, 'py-3 border-b border-[var(--fds-border-elevation-subtle-soft)] uppercase text-default-secondary')}>
+      <Text as="div" variant="content-compact" className={cn(ROW_GRID_CLASS_NAME, 'py-3 border-b border-elevation-subtle-soft uppercase text-default-secondary')}>
         <span><Trans>Code</Trans></span>
         <span><Trans>Title</Trans></span>
         <span><Trans>Owner</Trans></span>

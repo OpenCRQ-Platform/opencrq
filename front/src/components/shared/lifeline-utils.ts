@@ -53,12 +53,12 @@ export const LIFELINE_TONE_CLASS: Record<LifelineRise, Record<LifelineDirection,
   bad: {
     up: 'text-feedback-error-primary',
     down: 'text-feedback-success-primary',
-    flat: 'text-muted-foreground',
+    flat: 'text-default-secondary',
   },
   good: {
     up: 'text-feedback-success-primary',
     down: 'text-feedback-error-primary',
-    flat: 'text-muted-foreground',
+    flat: 'text-default-secondary',
   },
 };
 

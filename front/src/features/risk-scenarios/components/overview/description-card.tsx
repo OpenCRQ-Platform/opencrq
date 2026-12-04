@@ -18,7 +18,7 @@ export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ descr
     <div className="flex flex-wrap items-center gap-4">
       {primaryAssets.length > 0 && (
         <div className="flex items-center gap-2">
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             <Trans>Primary Assets</Trans>:
           </Text>
           <div className="flex flex-wrap gap-1">
@@ -30,14 +30,14 @@ export const DescriptionCard: FunctionComponent<DescriptionCardProps> = ({ descr
       )}
       {attackOutcome && (
         <div className="flex items-center gap-2">
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             <Trans>Attack Outcome</Trans>:
           </Text>
           <Chip label={attackOutcome.name} />
         </div>
       )}
       <div className="flex items-center gap-2">
-        <Text as="span" variant="content-compact" className="text-muted-foreground">
+        <Text as="span" variant="content-compact" className="text-default-secondary">
           <Trans>Owner</Trans>:
         </Text>
         {owner?.name ? <Chip label={owner.name} /> : <Text as="span" variant="content-compact">{EMPTY_VALUE}</Text>}

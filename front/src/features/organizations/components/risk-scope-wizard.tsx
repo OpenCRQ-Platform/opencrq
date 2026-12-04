@@ -434,7 +434,7 @@ export const RiskScopeWizard: FunctionComponent = () => {
                   )}
                 />
               </div>
-              <Text as="h3" variant="content-compact-bold" className="border-t border-[var(--fds-border-elevation-subtle)] pt-4">
+              <Text as="h3" variant="content-compact-bold" className="border-t border-elevation-subtle pt-4">
                 <Trans>Questionnaire</Trans>
               </Text>
               <FinancialProfileQuestionnaireFields

@@ -16,7 +16,7 @@ const Step: FunctionComponent<{ number: number, children: ReactNode }> = ({ numb
   <li className="flex items-start gap-3">
     <span
       aria-hidden="true"
-      className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)]"
+      className="flex size-6 shrink-0 items-center justify-center rounded-full border border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)]"
     >
       <Text as="span" variant="content-compact-bold">{number}</Text>
     </span>

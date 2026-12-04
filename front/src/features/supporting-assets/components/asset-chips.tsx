@@ -24,7 +24,7 @@ export const AssetCriticalityChip: FunctionComponent<{ criticality: AssetCritica
 /** The one place an asset's exposure is rendered as a chip: the header banner and the Information card share it. */
 export const AssetExposureChip: FunctionComponent<{ exposure: 'internet_facing' | 'internal' | 'unknown', categoryId: AssetCategory }> = ({ exposure, categoryId }) => {
   if (exposureIsNotApplicable(categoryId, exposure)) {
-    return <span className="text-muted-foreground">{t`Not applicable`}</span>;
+    return <span className="text-default-secondary">{t`Not applicable`}</span>;
   }
   if (exposure === 'internet_facing') {
     return <Chip severity="critical" label={t`Internet Facing`} />;

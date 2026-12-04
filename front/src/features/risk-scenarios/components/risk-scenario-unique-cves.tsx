@@ -109,7 +109,7 @@ export const RiskScenarioUniqueCves: FunctionComponent<RiskScenarioUniqueCvesPro
         serverSorted
         onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
         emptyState={(
-          <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 py-12 text-center text-default-secondary">
             <p><Trans>No applicable finding to group.</Trans></p>
           </div>
         )}

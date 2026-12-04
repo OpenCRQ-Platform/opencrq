@@ -160,13 +160,13 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
   }
 
   if (isLoadingDrivers || isLoadingEstimates || isLoadingRecommendation) {
-    return <div className="text-muted-foreground"><Trans>Loading...</Trans></div>;
+    return <div className="text-default-secondary"><Trans>Loading...</Trans></div>;
   }
 
   if (lossDrivers && lossDrivers.length === 0) {
     return (
       <SectionCard title={t`Financial Impact`}>
-        <p className="text-muted-foreground">
+        <p className="text-default-secondary">
           <Trans>No loss drivers are available in this tenant's catalog.</Trans>
         </p>
       </SectionCard>
@@ -196,7 +196,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
       )}
 
       <section className="flex flex-col gap-2">
-        <Text as="h2" variant="content-compact" className="text-muted-foreground"><Trans>Loss Magnitude Summary</Trans></Text>
+        <Text as="h2" variant="content-compact" className="text-default-secondary"><Trans>Loss Magnitude Summary</Trans></Text>
         <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4">
           <SummaryFigure label={t`Min`} value={totals.min} />
           <SummaryFigure label={t`Most Likely`} value={totals.likely} />
@@ -207,7 +207,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
 
       <div className="flex flex-col gap-2">
         <div className="flex items-end justify-between">
-          <Text as="span" variant="content-compact" className="text-muted-foreground">
+          <Text as="span" variant="content-compact" className="text-default-secondary">
             <Trans>Loss drivers · {estimatedCount} of {shownCount} estimated</Trans>
           </Text>
           <Button startIcon={<Icon name="pencil" size={16} />} onClick={() => openDrawer(null)}>
@@ -221,7 +221,7 @@ export const ScenarioLossEstimatesPage: FunctionComponent<ScenarioLossEstimatesP
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <WarningDot />
-            <Text as="span" variant="title-sm" className="text-orange"><Trans>Not recommended for this scenario</Trans></Text>
+            <Text as="span" variant="title-sm" className="text-feedback-warning-primary"><Trans>Not recommended for this scenario</Trans></Text>
             <InfoTooltip label={t`Not recommended for this scenario`}>
               <p><Trans>The loss model does not recommend these drivers for this attack outcome and this scenario's business resources. Their amounts are kept and counted.</Trans></p>
             </InfoTooltip>
@@ -249,10 +249,10 @@ interface SummaryFigureProps {
 const SummaryFigure: FunctionComponent<SummaryFigureProps> = ({ label, value, emphasized }) => (
   <Paper
     elevation={1}
-    className={`flex flex-col gap-2 p-5 ${emphasized ? 'border border-[color:var(--fds-color-filigran-brand-primary-transparency-55)]' : ''}`}
+    className={`flex flex-col gap-2 p-5 ${emphasized ? 'border border-[color:var(--color-filigran-brand-primary-transparency-55)]' : ''}`}
   >
-    <Text as="span" variant="content-compact" className={`${emphasized ? 'text-primary' : 'text-muted-foreground'}`}>{label}</Text>
-    <span className={`font-title-lg text-[length:var(--fds-text-7)] font-medium leading-none tabular-nums ${emphasized ? 'text-primary' : ''}`}>
+    <Text as="span" variant="content-compact" className={`${emphasized ? 'text-filigran-brand-primary' : 'text-default-secondary'}`}>{label}</Text>
+    <span className={`font-title-lg text-[length:var(--text-7)] font-medium leading-none tabular-nums ${emphasized ? 'text-filigran-brand-primary' : ''}`}>
       {formatDollar(value)}
     </span>
   </Paper>
@@ -284,12 +284,12 @@ const EstimatesTable: FunctionComponent<EstimatesTableProps> = ({ groups, onOpen
           const isPriced = group.rows.some((row) => row.isPosture || isRowComplete(row));
           const subtotalCell = (value: number) => (isPriced ? formatDollar(value) : <EmptyValue />);
           return [
-            <TableRow key={group.lossCategoryId} className="bg-muted/40 hover:bg-muted/40">
+            <TableRow key={group.lossCategoryId} className="bg-elevation-highlight hover:bg-elevation-hover">
               <TableCell colSpan={2}><Text as="span" variant="title-xs">{group.lossCategoryName}</Text></TableCell>
-              <TableCell className="text-right tabular-nums text-muted-foreground">{subtotalCell(subtotal.min)}</TableCell>
-              <TableCell className="text-right tabular-nums text-muted-foreground">{subtotalCell(subtotal.likely)}</TableCell>
-              <TableCell className="text-right tabular-nums text-muted-foreground">{subtotalCell(subtotal.max)}</TableCell>
-              <TableCell className="text-right font-medium tabular-nums text-primary">{subtotalCell(subtotal.pert)}</TableCell>
+              <TableCell className="text-right tabular-nums text-default-secondary">{subtotalCell(subtotal.min)}</TableCell>
+              <TableCell className="text-right tabular-nums text-default-secondary">{subtotalCell(subtotal.likely)}</TableCell>
+              <TableCell className="text-right tabular-nums text-default-secondary">{subtotalCell(subtotal.max)}</TableCell>
+              <TableCell className="text-right font-medium tabular-nums text-filigran-brand-primary">{subtotalCell(subtotal.pert)}</TableCell>
             </TableRow>,
             ...group.rows.map((row) => <EstimateRowView key={row.lossDriverId} row={row} onOpen={() => onOpenRow(row.lossDriverId)} />),
           ];
@@ -333,7 +333,7 @@ const EstimateRowView: FunctionComponent<EstimateRowViewProps> = ({ row, onOpen 
         </div>
       </TableCell>
       {row.isPosture ? (
-        <TableCell colSpan={3} className="text-right text-muted-foreground">
+        <TableCell colSpan={3} className="text-right text-default-secondary">
           <span className="inline-flex items-center gap-1.5 italic">
             <Trans>declared zero</Trans>
             <InfoTooltip label={t`declared zero`}>
@@ -342,7 +342,7 @@ const EstimateRowView: FunctionComponent<EstimateRowViewProps> = ({ row, onOpen 
           </span>
         </TableCell>
       ) : isBlank ? (
-        <TableCell colSpan={3} className="text-right italic text-muted-foreground"><Trans>Not estimated</Trans></TableCell>
+        <TableCell colSpan={3} className="text-right italic text-default-secondary"><Trans>Not estimated</Trans></TableCell>
       ) : (
         <>
           <TableCell className="text-right tabular-nums">{row.minValue === '' ? <EmptyValue /> : formatDollar(Number(row.minValue))}</TableCell>
@@ -350,7 +350,7 @@ const EstimateRowView: FunctionComponent<EstimateRowViewProps> = ({ row, onOpen 
           <TableCell className="text-right tabular-nums">{row.maxValue === '' ? <EmptyValue /> : formatDollar(Number(row.maxValue))}</TableCell>
         </>
       )}
-      <TableCell className="text-right font-medium tabular-nums text-primary">
+      <TableCell className="text-right font-medium tabular-nums text-filigran-brand-primary">
         {pert === null ? <EmptyValue /> : formatDollar(pert)}
       </TableCell>
     </TableRow>

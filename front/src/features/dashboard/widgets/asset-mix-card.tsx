@@ -50,7 +50,7 @@ const CategoryRow: FunctionComponent<{ category: CategoryShare, mix: AssetMix, l
     <li className={ROW_GRID}>
       <Text as="span" variant="content-compact-medium" className="[grid-area:label]">{categoryLabel}</Text>
       <span className={BAR_CELL}>
-        <span className="flex h-full gap-0.5 overflow-hidden rounded-[var(--fds-radius-sm)]" style={{ width: barWidth(category.assetCount, mix.largest) }}>
+        <span className="flex h-full gap-0.5 overflow-hidden rounded-[var(--radius-sm)]" style={{ width: barWidth(category.assetCount, mix.largest) }}>
           {category.subcategories.map(({ subcategoryId, assetCount }, index) => {
             const label = subcategoryId === null ? t`Not specified` : getAssetSubcategoryLabel(subcategoryId);
             const count = formatNumber(assetCount, locale);
@@ -135,7 +135,7 @@ export const AssetMixCard: FunctionComponent<AssetMixCardProps> = ({ organizatio
               </span>
               <span className={BAR_CELL}>
                 <span
-                  className="h-full min-w-[3px] rounded-[var(--fds-radius-sm)]"
+                  className="h-full min-w-[3px] rounded-[var(--radius-sm)]"
                   style={{ width: barWidth(mix.unclassified, mix.largest), background: hatched(unclassifiedInk) }}
                 />
               </span>

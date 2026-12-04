@@ -45,7 +45,7 @@ const ConfiguredControls: FunctionComponent<{ source: IntegrationSource, connect
   });
 
   return (
-    <div className="flex flex-wrap items-center gap-4 border-t border-[var(--fds-border-elevation-subtle)] pt-4">
+    <div className="flex flex-wrap items-center gap-4 border-t border-elevation-subtle pt-4">
       <Button
         type="button"
         startIcon={<Icon name="refresh-cw" size={16} />}
@@ -55,7 +55,7 @@ const ConfiguredControls: FunctionComponent<{ source: IntegrationSource, connect
       >
         {t`Sync now`}
       </Button>
-      <Link {...linkOption} className="ml-auto text-primary underline-offset-4 hover:underline">
+      <Link {...linkOption} className="ml-auto text-filigran-brand-primary underline-offset-4 hover:underline">
         <Text as="span" variant="content-compact">{t`Follow in Integrations`}</Text>
       </Link>
     </div>

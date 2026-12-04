@@ -166,8 +166,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
             {glance !== null && (
               <span title={glance === 'human' ? t`Human identity` : t`Non-human identity`}>
                 {glance === 'human'
-                  ? <GapIcon name="user-round" size={16} className="text-muted-foreground" aria-label={t`Human identity`} />
-                  : <Icon name="bot" size={16} className="text-muted-foreground" aria-label={t`Non-human identity`} />}
+                  ? <GapIcon name="user-round" size={16} className="text-default-secondary" aria-label={t`Human identity`} />
+                  : <Icon name="bot" size={16} className="text-default-secondary" aria-label={t`Non-human identity`} />}
               </span>
             )}
             <AssetName name={row.original.name} derivedName={row.original.derivedName} className="min-w-0 truncate" />
@@ -237,7 +237,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       enableSorting: false,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.owner?.name ?? <EmptyValue />}
         </span>
       ),
@@ -249,7 +249,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       size: 120,
       cell: ({ row }): ReactElement => {
         if (exposureIsNotApplicable(row.original.categoryId, row.original.exposure)) {
-          return <span className="text-muted-foreground">{t`Not applicable`}</span>;
+          return <span className="text-default-secondary">{t`Not applicable`}</span>;
         }
         switch (row.original.exposure) {
           case 'internet_facing': return <Chip severity="critical" label={t`Internet`} />;
@@ -315,7 +315,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       header: t`Description`,
       enableSorting: false,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.description ?? <EmptyValue />}
         </span>
       ),
@@ -326,7 +326,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();
@@ -474,7 +474,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
                       {source === NO_SOURCE && <GapIcon name="user-round" size={16} />}
                       {icon !== null && <img src={icon} alt="" className="h-3.5 w-3.5 rounded-full object-contain" />}
                       {sourceFilterLabel(source)}
-                      <span className="text-muted-foreground">({assetCount})</span>
+                      <span className="text-default-secondary">({assetCount})</span>
                     </span>
                   </FilterPillItem>
                 );
@@ -518,7 +518,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
                   <FilterPillItem key={id} selected={resolvedGroup === id} onSelect={() => applyFilters({ group: id })}>
                     <span className="flex items-center gap-1.5">
                       <span className="max-w-[220px] truncate" title={name}>{name}</span>
-                      <span className="text-muted-foreground">({assetCount})</span>
+                      <span className="text-default-secondary">({assetCount})</span>
                     </span>
                   </FilterPillItem>
                 ))}
@@ -528,7 +528,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
               count={activeFilterCount}
               onClearAll={() => applyFilters(SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS)}
             />
-            <Text as="span" variant="content-compact" className="text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-default-secondary">
               {plural(total, { one: '# asset', other: '# assets' })}
               {' · '}
               {plural(observationCount, { one: '# source observation', other: '# source observations' })}

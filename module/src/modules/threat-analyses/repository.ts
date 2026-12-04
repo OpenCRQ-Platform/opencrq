@@ -152,47 +152,28 @@ const analysisCveClaims = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'
     gatedClaims(views.threatAnalysisCves, params.gate),
   ));
 
-// Correlated targeting predicates, shared by the display query (`findRelevantForScenario`) and the
-// mixture's targeting read (`findTargetingMatches`) so the two surfaces can never disagree
-// on what "this organization is targeted" means. An empty profile matches nothing rather than
-// everything: with no country (or no sector) on the organization there is no targeting evidence.
-const targetingCountryMatch = (
-  db: RepositoryContext['db'],
-  views: RepositoryContext['views'],
-  countryIds: Array<string>,
-  gate: number,
-) =>
-  (countryIds.length > 0
-    ? exists(
-      db.select({ one: sql`1` })
-        .from(views.threatAnalysisLocations)
-        .innerJoin(views.countries, caseInsensitiveNameMatch(views.countries.name, views.threatAnalysisLocations.country))
-        .where(and(
-          eq(views.threatAnalysisLocations.analysisId, views.threatAnalyses.id),
-          inArray(views.countries.id, countryIds),
-          gatedClaims(views.threatAnalysisLocations, gate),
-        )),
-    )
-    : sql<boolean>`false`);
+/*
+ * What makes a location or sector claim target one of an organization's countries or sectors,
+ * shared by the display query (`findRelevantForScenario`) and the mixture's targeting read
+ * (`findTargetingClaimPairs`) so the two surfaces can never disagree on what "this organization is
+ * targeted" means.
+ *
+ * Both read the claim tables themselves, joined to threats the secured `threatAnalyses` view
+ * admitted in the same statement. A claim's own policies only re-check its threat (in the tenant,
+ * readable by the caller), so the join applies them once per threat, where the claim views would
+ * probe the threat's mirrored body once per claim.
+ */
+const countryClaimTargets = (views: RepositoryContext['views'], countryIds: Array<string>, gate: number) => and(
+  caseInsensitiveNameMatch(views.countries.name, threatAnalysisLocations.country),
+  inArray(views.countries.id, countryIds),
+  gatedClaims(threatAnalysisLocations, gate),
+);
 
-const targetingSectorMatch = (
-  db: RepositoryContext['db'],
-  views: RepositoryContext['views'],
-  sectorIds: Array<string>,
-  gate: number,
-) =>
-  (sectorIds.length > 0
-    ? exists(
-      db.select({ one: sql`1` })
-        .from(views.threatAnalysisSectors)
-        .innerJoin(views.sectors, caseInsensitiveNameMatch(views.sectors.name, views.threatAnalysisSectors.name))
-        .where(and(
-          eq(views.threatAnalysisSectors.analysisId, views.threatAnalyses.id),
-          inArray(views.sectors.id, sectorIds),
-          gatedClaims(views.threatAnalysisSectors, gate),
-        )),
-    )
-    : sql<boolean>`false`);
+const sectorClaimTargets = (views: RepositoryContext['views'], sectorIds: Array<string>, gate: number) => and(
+  caseInsensitiveNameMatch(views.sectors.name, threatAnalysisSectors.name),
+  inArray(views.sectors.id, sectorIds),
+  gatedClaims(threatAnalysisSectors, gate),
+);
 
 export const threatAnalysesRepository = defineRepository({
   // Existence within the caller's tenant, and where the actor came from: the secured views filter a
@@ -1273,25 +1254,39 @@ export const threatAnalysesRepository = defineRepository({
   },
 
   /**
-   * Whether each of the given threats targets one of the profile's countries or sectors, through
-   * the gated claims. Join-free and read for the selected threats alone.
+   * Which of the given countries and sectors each of the given threats targets, through its gated
+   * claims: one `(analysisId, kind, targetId)` row per threat and target it matches, for the
+   * countries and sectors of every profile at once, so the caller splits them per profile. A threat
+   * the caller may not read has no row.
    */
-  findTargetingMatches: async ({ db, views }, params: {
+  findTargetingClaimPairs: async ({ rawDb, views }, params: {
     analysisIds: Array<string>,
     countryIds: Array<string>,
     sectorIds: Array<string>,
     gate: number,
-  }) => {
-    if (params.analysisIds.length === 0) {
+  }): Promise<Array<{ analysisId: string, kind: 'country' | 'sector', targetId: string }>> => {
+    if (params.analysisIds.length === 0 || (params.countryIds.length === 0 && params.sectorIds.length === 0)) {
       return [];
     }
-    return db.select({
-      id: views.threatAnalyses.id,
-      countryMatch: targetingCountryMatch(db, views, params.countryIds, params.gate),
-      sectorMatch: targetingSectorMatch(db, views, params.sectorIds, params.gate),
-    })
+    // eslint-disable-next-line no-restricted-syntax -- the claims are read only for threats the secured threatAnalyses view admitted, whose tenant and marking rules are the claims' own
+    const admitted = rawDb().$with('admitted_threats').as(rawDb()
+      .select({ id: views.threatAnalyses.id })
       .from(views.threatAnalyses)
-      .where(inUuids(views.threatAnalyses.id, params.analysisIds));
+      .where(inUuids(views.threatAnalyses.id, params.analysisIds)));
+    // eslint-disable-next-line no-restricted-syntax -- as above: every claim is joined to an admitted threat
+    const countryPairs = rawDb()
+      .selectDistinct({ analysisId: threatAnalysisLocations.analysisId, kind: sql<'country' | 'sector'>`'country'`.as('kind'), targetId: views.countries.id })
+      .from(admitted)
+      .innerJoin(threatAnalysisLocations, eq(threatAnalysisLocations.analysisId, admitted.id))
+      .innerJoin(views.countries, countryClaimTargets(views, params.countryIds, params.gate));
+    // eslint-disable-next-line no-restricted-syntax -- as above: every claim is joined to an admitted threat
+    const sectorPairs = rawDb()
+      .selectDistinct({ analysisId: threatAnalysisSectors.analysisId, kind: sql<'country' | 'sector'>`'sector'`.as('kind'), targetId: views.sectors.id })
+      .from(admitted)
+      .innerJoin(threatAnalysisSectors, eq(threatAnalysisSectors.analysisId, admitted.id))
+      .innerJoin(views.sectors, sectorClaimTargets(views, params.sectorIds, params.gate));
+    // eslint-disable-next-line no-restricted-syntax -- as above: every claim is joined to an admitted threat
+    return rawDb().with(admitted).select().from(unionAll(countryPairs, sectorPairs).as('pairs'));
   },
 
   /**
@@ -1315,16 +1310,35 @@ export const threatAnalysesRepository = defineRepository({
         eq(views.threatAnalyses.outcomeEvidenceSufficient, true),
       )),
 
-  findRelevantForScenario: async ({ db, views }, params: {
+  findRelevantForScenario: async ({ rawDb, views }, params: {
     countryIds: Array<string>,
     sectorIds: Array<string>,
     gate: number,
     analysisIds?: Array<string>,
   }) => {
-    const countryMatch = targetingCountryMatch(db, views, params.countryIds, params.gate);
-    const sectorMatch = targetingSectorMatch(db, views, params.sectorIds, params.gate);
+    // An empty profile matches nothing rather than everything: with no country (or no sector) on
+    // the organization there is no targeting evidence.
+    const countryMatch = params.countryIds.length === 0
+      ? sql<boolean>`false`
+      : exists(
+        // eslint-disable-next-line no-restricted-syntax -- the claims of a threat the secured threatAnalyses view admitted, whose tenant and marking rules are the claims' own
+        rawDb().select({ one: sql`1` })
+          .from(threatAnalysisLocations)
+          .innerJoin(views.countries, countryClaimTargets(views, params.countryIds, params.gate))
+          .where(eq(threatAnalysisLocations.analysisId, views.threatAnalyses.id)),
+      );
+    const sectorMatch = params.sectorIds.length === 0
+      ? sql<boolean>`false`
+      : exists(
+        // eslint-disable-next-line no-restricted-syntax -- as above: the claims of an admitted threat
+        rawDb().select({ one: sql`1` })
+          .from(threatAnalysisSectors)
+          .innerJoin(views.sectors, sectorClaimTargets(views, params.sectorIds, params.gate))
+          .where(eq(threatAnalysisSectors.analysisId, views.threatAnalyses.id)),
+      );
 
-    return db.select({
+    // eslint-disable-next-line no-restricted-syntax -- as above: the claims are joined to the threats the view admitted
+    return rawDb().select({
       id: views.threatAnalyses.id,
       // The key the other XTM products hold the same threat under, for the row's pivots.
       stixId: views.threatAnalyses.stixId,
@@ -1341,17 +1355,17 @@ export const threatAnalysesRepository = defineRepository({
       // gives the CISO the full targeting context, not just the matched entry.
       // Regions (no resolved `country` field, e.g. "Western Europe") are excluded from the
       // countries list — they aren't actual countries and just clutter the column.
-      countries: sql<Array<string>>`coalesce(array_agg(distinct ${views.threatAnalysisLocations.name}) filter (where ${views.threatAnalysisLocations.country} is not null), array[]::text[])`,
-      sectors: sql<Array<string>>`array_remove(array_agg(distinct ${views.threatAnalysisSectors.name}), null)`,
+      countries: sql<Array<string>>`coalesce(array_agg(distinct ${threatAnalysisLocations.name}) filter (where ${threatAnalysisLocations.country} is not null), array[]::text[])`,
+      sectors: sql<Array<string>>`array_remove(array_agg(distinct ${threatAnalysisSectors.name}), null)`,
     })
       .from(views.threatAnalyses)
-      .leftJoin(views.threatAnalysisLocations, and(
-        eq(views.threatAnalysisLocations.analysisId, views.threatAnalyses.id),
-        gatedClaims(views.threatAnalysisLocations, params.gate),
+      .leftJoin(threatAnalysisLocations, and(
+        eq(threatAnalysisLocations.analysisId, views.threatAnalyses.id),
+        gatedClaims(threatAnalysisLocations, params.gate),
       ))
-      .leftJoin(views.threatAnalysisSectors, and(
-        eq(views.threatAnalysisSectors.analysisId, views.threatAnalyses.id),
-        gatedClaims(views.threatAnalysisSectors, params.gate),
+      .leftJoin(threatAnalysisSectors, and(
+        eq(threatAnalysisSectors.analysisId, views.threatAnalyses.id),
+        gatedClaims(threatAnalysisSectors, params.gate),
       ))
       .where(params.analysisIds ? inUuids(views.threatAnalyses.id, params.analysisIds) : undefined)
       // No relevance filter here: the caller names the selected threats and weighs these match flags.

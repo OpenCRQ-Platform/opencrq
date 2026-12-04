@@ -7,6 +7,8 @@ import { getTableConfig, PgDialect, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import type { EventOrigin } from './policy';
 import * as schema from '../modules/schema';
+import { threatAnalysisMarkingPolicy } from './policies/marking-policies';
+import { threatAnalysisTenantIsolationPolicy } from './policies/tenant-policies';
 import { getSecurityPolicies } from './policy';
 
 const SHARED_CATALOGUE = 'Reference data every tenant reads alike.';
@@ -175,6 +177,19 @@ const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   supporting_asset_tags: 'The rule conditions join views.supportingAssets, the asset detail takes its asset id from that view, and the tag counts count every asset.',
 };
 
+const CLAIMS_OF_ADMITTED_THREATS = 'Read raw by findTargetingClaimPairs and findRelevantForScenario, joined to the threats views.threatAnalyses admitted in the same statement.';
+
+/**
+ * Tables read raw, joined in the same statement to the parent rows a secured view admitted, each
+ * with the column naming its parent, the policies it carries and the reads that do it. Safe only
+ * while those are all its policies and every read rule checks the parent row through that column and
+ * nothing of the row itself.
+ */
+const READ_JOINED_TO_ADMITTED_PARENT: Record<string, { parentKey: string, policies: ReadonlyArray<unknown>, reads: string }> = {
+  threat_analysis_locations: { parentKey: 'analysis_id', policies: [threatAnalysisTenantIsolationPolicy, threatAnalysisMarkingPolicy], reads: CLAIMS_OF_ADMITTED_THREATS },
+  threat_analysis_sectors: { parentKey: 'analysis_id', policies: [threatAnalysisTenantIsolationPolicy, threatAnalysisMarkingPolicy], reads: CLAIMS_OF_ADMITTED_THREATS },
+};
+
 type Table = PgTableWithColumns<TableConfig>;
 
 const tables = Object.values<unknown>(schema).filter((value): value is Table => is(value, PgTable));
@@ -268,5 +283,33 @@ describe('tenancy conventions', () => {
       sorted(childrenWithoutMarkings(['supporting_assets', 'asset_evidence'])),
       'A table keyed on an asset or a finding gives its rows to a reader the asset or the finding hides. Give it a marking policy that follows its asset or finding (supportingAssetMarkingPolicy follows an asset), or list it with the reason no hidden row reaches a member.',
     ).toEqual(sorted(Object.keys(ASSET_CHILDREN_WITHOUT_MARKING_POLICY)));
+  });
+
+  it('should check nothing but the parent row in the read rules of a table read joined to its admitted parent', () => {
+    const access = { userId: 'opencti-user', individualId: null, organizationIds: [], groupIds: ['group'], bypass: false, platformOrganizationId: null };
+    const readers: Array<EventOrigin> = [
+      { type: 'client', userId: 'user', tenantId: 'tenant' },
+      { type: 'client', userId: 'user', tenantId: 'tenant', markings: ['marking'], openctiAccess: access },
+      { type: 'connector', serviceAccountId: 'account', tenantId: 'tenant' },
+      { type: 'job', tenantId: 'tenant', jobKind: 'noop', interactive: false },
+    ];
+    const dialect = new PgDialect();
+    for (const [name, { parentKey, policies }] of Object.entries(READ_JOINED_TO_ADMITTED_PARENT)) {
+      const table = tables.find((candidate) => nameOf(candidate) === name)!;
+      expect(
+        getSecurityPolicies(table),
+        `${name} is read raw, joined to its admitted parent, so a policy added to it would be skipped there, even one that names no column of the row. Apply it in the reads, then list it here.`,
+      ).toEqual(policies);
+      const predicates = readers.flatMap((reader) => policiesOf(table).map((policy) => policy.read?.(reader, table)))
+        .filter((predicate) => predicate !== undefined)
+        .map((predicate) => dialect.sqlToQuery(predicate).sql);
+      const columns = new Set(predicates.flatMap((text) => [...text.matchAll(new RegExp(`"${name}"\\."(\\w+)"`, 'g'))].map((match) => match[1])));
+
+      expect(predicates.length, `${name} has no read rule left to check its parent`).toBeGreaterThan(0);
+      expect(
+        [...columns],
+        `${name} is read raw, joined to its admitted parent, so a read rule that looks at its own row would be skipped there. Apply that rule in the reads, or stop listing the table.`,
+      ).toEqual([parentKey]);
+    }
   });
 });

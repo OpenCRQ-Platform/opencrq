@@ -83,7 +83,7 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
       header: t`ID`,
       size: 120,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="whitespace-nowrap font-mono text-muted-foreground">{row.original.externalId}</Text>
+        <Text as="span" variant="content-compact" className="whitespace-nowrap font-mono text-default-secondary">{row.original.externalId}</Text>
       ),
     },
     {
@@ -97,7 +97,7 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
           <span className="flex min-w-0 flex-col">
             <span className="whitespace-nowrap">{row.original.name}</span>
             {/* The title holds the note whole where the cell clips it. */}
-            {note !== null && <Text as="span" variant="content-compact" className="truncate text-muted-foreground" title={note}>{note}</Text>}
+            {note !== null && <Text as="span" variant="content-compact" className="truncate text-default-secondary" title={note}>{note}</Text>}
           </span>
         );
       },
@@ -183,8 +183,8 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
             aria-pressed={option.key === capabilityFunction}
             onClick={() => setFilters({ function: option.key })}
             className={option.key === capabilityFunction
-              ? 'rounded-md bg-primary/20 px-2 py-1 text-primary'
-              : 'rounded-md px-2 py-1 hover:bg-hover'}
+              ? 'rounded-md bg-filigran-brand-primary/20 px-2 py-1 text-filigran-brand-primary'
+              : 'rounded-md px-2 py-1 hover:bg-elevation-hover'}
           >
             {option.label}
           </Text>
@@ -203,7 +203,7 @@ export const ThreatTechniquesView: FunctionComponent<ThreatTechniquesViewProps> 
         />
       )}
       {isError && isUnavailable && (
-        <Text variant="content-compact" className="text-muted-foreground"><Trans>Could not load the coverage of these techniques.</Trans></Text>
+        <Text variant="content-compact" className="text-default-secondary"><Trans>Could not load the coverage of these techniques.</Trans></Text>
       )}
       {isList && (
         <DebouncedSearchField

@@ -58,11 +58,11 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
   const outcomeName = outcome.name;
 
   return (
-    <Text as="div" variant="content-compact" className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-muted-foreground">
+    <Text as="div" variant="content-compact" className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-elevation-subtle pt-3 text-default-secondary">
       {manual
         ? (
           <span className="flex flex-wrap items-center gap-2.5">
-            <Trans>Catalog: <span className="font-mono text-foreground">{catalogLikely}</span> per year, range <span className="font-mono">{range}</span></Trans>
+            <Trans>Catalog: <span className="font-mono text-default-primary">{catalogLikely}</span> per year, range <span className="font-mono">{range}</span></Trans>
             {gap !== null && (
               <TooltipHintProvider>
                 <TooltipHint hint={profileText(outcomeName, labels)}>
@@ -74,7 +74,7 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
         )
         : (
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-foreground">{outcomeName}</span>
+            <span className="text-default-primary">{outcomeName}</span>
             <ProfileChips labels={labels} notes={profileNotes([read])} />
           </span>
         )}
@@ -82,7 +82,7 @@ export const ScenarioCatalogLine: FunctionComponent<ScenarioCatalogLineProps> = 
         to="/$tenantId/{-$organizationId}/threat-event-frequency"
         params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', organizationId })}
         search={{ outcome: attackOutcomeId }}
-        className="inline-flex items-center gap-1.5 text-primary hover:underline"
+        className="inline-flex items-center gap-1.5 text-filigran-brand-primary hover:underline"
       >
         {t`See it in the threat event frequency`}
         <Icon name="arrow-right" size={16} />

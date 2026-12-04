@@ -59,7 +59,7 @@ const bandCountLabel = (band: SeverityBand, count: number): string => {
 
 const BandChip: FunctionComponent<{ band: SeverityBand, count: number, holdsWorst: boolean }> = ({ band, count, holdsWorst }) => (
   <span
-    className="inline-flex items-center gap-1.5 rounded-full border border-transparent bg-[var(--fds-bg-elevation-default-layer-2)] px-2 py-0.5 font-content-compact text-content-compact"
+    className="inline-flex items-center gap-1.5 rounded-full border border-transparent bg-[var(--bg-elevation-default-layer-2)] px-2 py-0.5 font-content-compact text-content-compact"
     style={holdsWorst ? { borderColor: severityBandFillColor(band) } : undefined}
   >
     <Dot band={band} />
@@ -79,9 +79,9 @@ const FindingsSection: FunctionComponent<{ tenantId: string, posture: CrqPosture
   const findingScore = worstFinding.score;
   return (
     <ExplanationSection label={t`Findings`}>
-      <div className="flex items-center justify-between gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 rounded-sm border border-elevation-subtle px-3 py-2.5">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+          <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
             <Trans>The worst</Trans>
           </span>
           {worstFinding.evidenceId === null || worstFinding.name === null
@@ -90,7 +90,7 @@ const FindingsSection: FunctionComponent<{ tenantId: string, posture: CrqPosture
               <Link
                 to="/$tenantId/{-$organizationId}/findings/$evidenceId"
                 params={{ tenantId, evidenceId: worstFinding.evidenceId }}
-                className="truncate font-content-base-bold text-content-base-bold text-primary underline-offset-4 hover:underline"
+                className="truncate font-content-base-bold text-content-base-bold text-filigran-brand-primary underline-offset-4 hover:underline"
               >
                 {worstFinding.name}
               </Link>
@@ -185,7 +185,7 @@ const PostureBandRow: FunctionComponent<{ band: PostureBand, current: boolean }>
           <span className="min-w-[4.5rem] tabular-nums text-default-secondary">{postureBandRange(band)}</span>
           <span className="font-semibold">{postureBandLabel(band)}</span>
           {current && (
-            <span className="font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+            <span className="font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
               <Trans>current</Trans>
             </span>
           )}

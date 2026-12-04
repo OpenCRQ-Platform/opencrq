@@ -98,7 +98,7 @@ export const DrataControlsTable: FunctionComponent<{ frameworkId: string }> = ({
             <Trans>Not ready</Trans>
           </Button>
           {notReadyOnly && (
-            <Text as="span" variant="content-compact" className="text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-default-secondary">
               {t({
                 message: plural(totalCount, {
                   one: `${shownCount} of # control`,

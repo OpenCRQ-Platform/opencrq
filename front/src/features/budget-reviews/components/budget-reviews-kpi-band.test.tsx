@@ -108,7 +108,7 @@ describe('BudgetReviewsKpiBand, in a risk scope', () => {
 
     expect(card('Loss avoided per year').getByText('$50K')).toBeTruthy();
     expect(card('Loss avoided per year').queryByText('+$50K')).toBeNull();
-    expect(card('Loss avoided per year').getByText('$50K').closest('span')?.className).toContain('text-red');
+    expect(card('Loss avoided per year').getByText('$50K').closest('span')?.className).toContain('text-feedback-error-primary');
   });
 
   it('should keep the year under way over an empty review opened early for the next one', () => {

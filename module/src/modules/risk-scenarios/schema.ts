@@ -35,6 +35,13 @@ export const riskScenarios = pgTable('risk_scenarios', {
    * it only when they are cleared for all of them (`nativeMarkingPolicy`). Unmarked by default.
    */
   markingRefs: text('marking_refs').array().notNull().default(sql`'{}'::text[]`),
+  /**
+   * Harvest now, decrypt later (`data-sensitivity-lifetime.ts`): how long the data the scenario
+   * targets stays sensitive, and in how many years it can be decrypted, both in years. Set together
+   * or not at all; a scenario with neither is priced as before.
+   */
+  sensitivityLifetimeYears: doublePrecision('sensitivity_lifetime_years'),
+  decryptionHorizonYears: doublePrecision('decryption_horizon_years'),
 }, (table) => [
   // Both references carry the tenant, so a scenario naming another tenant's scope or outcome is
   // refused by the database whatever the service checked.
@@ -49,6 +56,9 @@ export const riskScenarios = pgTable('risk_scenarios', {
     foreignColumns: [attackOutcomes.id, attackOutcomes.tenantId],
   }),
   index('risk_scenarios_organization_idx').on(table.organizationId),
+  check('risk_scenarios_data_sensitivity_pair_ck', sql`(${table.sensitivityLifetimeYears} IS NULL) = (${table.decryptionHorizonYears} IS NULL)`),
+  check('risk_scenarios_sensitivity_lifetime_ck', sql`${table.sensitivityLifetimeYears} IS NULL OR (${table.sensitivityLifetimeYears} > 0 AND ${table.sensitivityLifetimeYears} <= 100)`),
+  check('risk_scenarios_decryption_horizon_ck', sql`${table.decryptionHorizonYears} IS NULL OR (${table.decryptionHorizonYears} >= 0 AND ${table.decryptionHorizonYears} <= 100)`),
 ]);
 
 defineSecurityPolicies(riskScenarios, tenantIsolationPolicy, nativeMarkingPolicy);

@@ -38,7 +38,7 @@ export const CountriesDataTable: FunctionComponent = () => {
       header: t`ISO Alpha-2`,
       size: 140,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{row.original.isoAlpha2}</span>
+        <span className="text-default-secondary">{row.original.isoAlpha2}</span>
       ),
     },
     {
@@ -47,7 +47,7 @@ export const CountriesDataTable: FunctionComponent = () => {
       header: t`ISO Alpha-3`,
       size: 140,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">{row.original.isoAlpha3}</span>
+        <span className="text-default-secondary">{row.original.isoAlpha3}</span>
       ),
     },
   ];

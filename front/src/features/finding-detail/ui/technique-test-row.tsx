@@ -26,7 +26,7 @@ const ScopeReading: FunctionComponent<{
   suffix?: string,
 }> = ({ label, scope, neverRunLabel, suffix }) => (
   <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-    <span className="w-14 shrink-0 font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary">
+    <span className="w-14 shrink-0 font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary">
       {label}
     </span>
     {scope.prevention === null && scope.detection === null ? (

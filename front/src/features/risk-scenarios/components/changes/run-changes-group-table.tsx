@@ -52,16 +52,16 @@ const ItemCell: FunctionComponent<{ row: ChangeGroupRow }> = ({ row: { item } })
   const { link } = item;
   if (link?.kind === 'asset') {
     return (
-      <Link {...assetLink(link.supportingAssetId)} className="text-primary hover:underline">
+      <Link {...assetLink(link.supportingAssetId)} className="text-filigran-brand-primary hover:underline">
         <AssetName name={item.label} derivedName={null} />
       </Link>
     );
   }
   if (link?.kind === 'cve') {
-    return <Link {...uniqueCveFindingLink(link.cveId)} className="text-primary hover:underline">{item.key}</Link>;
+    return <Link {...uniqueCveFindingLink(link.cveId)} className="text-filigran-brand-primary hover:underline">{item.key}</Link>;
   }
   if (link?.kind === 'cve-findings') {
-    return <Link {...cveFindingsLink(link.cveId, link.state)} className="text-primary hover:underline">{item.key}</Link>;
+    return <Link {...cveFindingsLink(link.cveId, link.state)} className="text-filigran-brand-primary hover:underline">{item.key}</Link>;
   }
   return <span>{item.label ?? item.key}</span>;
 };
@@ -78,7 +78,7 @@ const BandWord: FunctionComponent<{ band: SeverityBand | null, ofAsset: boolean 
   if (band !== null) {
     return <span style={{ color: severityBandFigureColor(band) }}>{severityBandLabel(band)}</span>;
   }
-  return <span className="text-muted-foreground">{ofAsset ? <Trans>No posture</Trans> : <Trans>No band</Trans>}</span>;
+  return <span className="text-default-secondary">{ofAsset ? <Trans>No posture</Trans> : <Trans>No band</Trans>}</span>;
 };
 
 const BandCell: FunctionComponent<{ row: ChangeGroupRow, kind: ChangeGroupKind }> = ({ row, kind }) => {
@@ -95,7 +95,7 @@ const BandCell: FunctionComponent<{ row: ChangeGroupRow, kind: ChangeGroupKind }
       return (
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
           <BandWord band={row.from} ofAsset={ofAsset} />
-          <Icon name="arrow-right" size={16} className="text-muted-foreground" aria-label={t`to`} />
+          <Icon name="arrow-right" size={16} className="text-default-secondary" aria-label={t`to`} />
           <BandWord band={row.to} ofAsset={ofAsset} />
         </span>
       );
@@ -137,7 +137,7 @@ const buildColumns = (kind: ChangeGroupKind): Array<Column> => {
       accessorFn: (row) => row.at,
       header: t`Time`,
       size: 92,
-      cell: ({ row }): ReactElement => <span className="tabular-nums text-muted-foreground">{formatTimeOfDay(row.original.at)}</span>,
+      cell: ({ row }): ReactElement => <span className="tabular-nums text-default-secondary">{formatTimeOfDay(row.original.at)}</span>,
     },
     moved && {
       id: 'direction',

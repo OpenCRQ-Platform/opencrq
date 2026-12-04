@@ -14,7 +14,7 @@ import { buildLogView, logGroupText, logLineText, splitOnSearch } from '../logs-
 import { logLevelLabel, RUN_STATUS_TEXT_CLASS, runStatusLabel } from '../run-vocabulary';
 
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const HIGHLIGHT_BACKGROUND = 'color-mix(in srgb, var(--fds-color-feedback-alert-primary) 35%, transparent)';
+const HIGHLIGHT_BACKGROUND = 'color-mix(in srgb, var(--color-feedback-alert-primary) 35%, transparent)';
 
 const Highlighted: FunctionComponent<{ text: string, search: string }> = ({ text, search }) => (
   <>
@@ -60,7 +60,7 @@ const LogLine: FunctionComponent<{ entry: TimedLogLine, search: string }> = ({ e
   const { line, timestamp } = entry;
   const isError = line.level === 'error';
   return (
-    <div className="group grid grid-cols-[14rem_3.5rem_minmax(0,1fr)_1.5rem] items-baseline gap-x-3 px-3 hover:bg-[var(--fds-bg-elevation-hover-layer-1)]">
+    <div className="group grid grid-cols-[14rem_3.5rem_minmax(0,1fr)_1.5rem] items-baseline gap-x-3 px-3 hover:bg-[var(--bg-elevation-hover-layer-1)]">
       <span className="tabular-nums text-default-secondary">
         <Highlighted text={timestamp} search={search} />
       </span>
@@ -72,7 +72,7 @@ const LogLine: FunctionComponent<{ entry: TimedLogLine, search: string }> = ({ e
         {line.detail !== null && (
           <span
             className="my-1 block border-l pl-3 text-default-secondary"
-            style={{ borderColor: 'var(--fds-color-feedback-error-primary)' }}
+            style={{ borderColor: 'var(--color-feedback-error-primary)' }}
           >
             <Highlighted text={line.detail} search={search} />
           </span>
@@ -94,7 +94,7 @@ const RunHeader: FunctionComponent<{ entry: LogGroupView }> = ({ entry: { group 
     ? t`Stream`
     : (group.startedAt === null ? t`Run` : formatDateTime(group.startedAt));
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-3 border-y bg-[var(--fds-bg-elevation-default-layer-2)] px-3 py-1">
+    <div className="sticky top-0 z-10 flex items-center gap-3 border-y bg-[var(--bg-elevation-default-layer-2)] px-3 py-1">
       <span className="font-medium">{label}</span>
       {group.status !== null && (
         <span className={RUN_STATUS_TEXT_CLASS[group.status]}>{runStatusLabel(group.status)}</span>
@@ -129,7 +129,7 @@ export const RunLogsPanel: FunctionComponent<{
 
   if (error || !data) {
     return (
-      <Text variant="content-compact" role="alert" className="text-muted-foreground">
+      <Text variant="content-compact" role="alert" className="text-default-secondary">
         <Trans>These logs could not be read.</Trans>
       </Text>
     );
@@ -137,7 +137,7 @@ export const RunLogsPanel: FunctionComponent<{
 
   if (data.groups.length === 0) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>No logs available</Trans>
       </Text>
     );

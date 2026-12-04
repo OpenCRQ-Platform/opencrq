@@ -20,7 +20,7 @@ const ToleranceStatusSummary: FunctionComponent<{ organizationId: string }> = ({
   }
   const { simulatedCount, outsideCount, withinCount, ownThresholdCount } = countToleranceStatuses(data.rows);
   return (
-    <div className="flex flex-col gap-2.5 border-t border-[var(--fds-border-elevation-subtle)] pt-3.5">
+    <div className="flex flex-col gap-2.5 border-t border-elevation-subtle pt-3.5">
       <Text as="span" variant="content-caption" className="text-default-secondary">
         {i18n._({
           id: '{simulatedCount, plural, one {Its # simulated scenario} other {Its # simulated scenarios}}',

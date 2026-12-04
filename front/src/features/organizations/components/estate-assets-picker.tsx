@@ -206,7 +206,7 @@ export const EstateAssetsPicker: FunctionComponent<EstateAssetsPickerProps> = ({
           )}
       </div>
       {isAtCap && !isDisabled && (
-        <Text as="p" variant="content-compact" className="text-[var(--fds-color-feedback-error-primary)]">
+        <Text as="p" variant="content-compact" className="text-feedback-error-primary">
           <Trans>One save carries at most {MAX_SCOPE_MAPPING_IDS} changes. Save these, then map the rest.</Trans>
         </Text>
       )}
@@ -237,7 +237,7 @@ export const EstateAssetsPicker: FunctionComponent<EstateAssetsPickerProps> = ({
           serverSorted
           onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
           leftHeaderContent={estateTotal === undefined ? null : (
-            <Text as="span" variant="content-compact" className="text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-default-secondary">
               {sortBy === 'mapped' && sortDesc
                 ? plural(estateTotal, {
                   one: '# asset in the tenant · sorted with the selected first',

@@ -59,11 +59,11 @@ const HEADING_TOP_PX = 22;
 const HEADING_COUNT_GAP_PX = 6;
 /** Two ends closer than this across are one column, which an arc joins rather than a curve between columns. */
 const SAME_COLUMN_SPAN = NODE_RADIUS * 2;
-const THREAT_COLOR_PROPERTY = '--fds-color-entities-all-threats';
+const THREAT_COLOR_PROPERTY = '--color-entities-all-threats';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const SUBTLE_BORDER = '1px solid var(--fds-border-elevation-subtle-soft)';
+const SUBTLE_BORDER = '1px solid var(--border-elevation-subtle-soft)';
 /* eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS value, not copy */
-const HALO_SWATCH_SHADOW = `0 0 0 2px var(--fds-bg-elevation-default-layer-1), 0 0 0 4px ${MARKED_HALO_INK}`;
+const HALO_SWATCH_SHADOW = `0 0 0 2px var(--bg-elevation-default-layer-1), 0 0 0 4px ${MARKED_HALO_INK}`;
 
 interface ThreatAttributionGraphProps {
   threat: AttributionReference,
@@ -164,14 +164,14 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
   const graphHeight = Math.min(MAX_GRAPH_HEIGHT, Math.max(MIN_GRAPH_HEIGHT, longestColumn * ATTRIBUTION_ROW_GAP + GRAPH_FRAME_HEIGHT));
 
   const palette = {
-    surface: readCanvasColor('--fds-bg-elevation-default-layer-1', '#ffffff'),
-    glyph: readCanvasColor('--fds-text-default-secondary', '#52514e'),
-    label: readCanvasColor('--fds-text-default-primary', '#0b0b0b'),
-    border: readCanvasColor('--fds-border-elevation-subtle-soft', '#cfcdc5'),
-    fold: readCanvasColor('--fds-border-elevation-subtle', '#cfcdc5'),
-    accent: readCanvasColor('--fds-color-filigran-brand-primary', '#0079a8'),
+    surface: readCanvasColor('--bg-elevation-default-layer-1', '#ffffff'),
+    glyph: readCanvasColor('--text-default-secondary', '#52514e'),
+    label: readCanvasColor('--text-default-primary', '#0b0b0b'),
+    border: readCanvasColor('--border-elevation-subtle-soft', '#cfcdc5'),
+    fold: readCanvasColor('--border-elevation-subtle', '#cfcdc5'),
+    accent: readCanvasColor('--color-filigran-brand-primary', '#0079a8'),
     edge: readCanvasColor(LINK_COLOR_PROPERTY, '#0079a8'),
-    pill: readCanvasColor('--fds-color-feedback-neutral-secondary', '#62636a'),
+    pill: readCanvasColor('--color-feedback-neutral-secondary', '#62636a'),
     threat: readCanvasColor(THREAT_COLOR_PROPERTY, '#ff9800'),
   };
 
@@ -419,7 +419,7 @@ export const ThreatAttributionGraph: FunctionComponent<ThreatAttributionGraphPro
 
   return (
     <div
-      className={`flex flex-col ${isFullScreen ? 'fixed inset-0 z-50 bg-[var(--fds-bg-elevation-default-layer-1)]' : ''}`}
+      className={`flex flex-col ${isFullScreen ? 'fixed inset-0 z-50 bg-[var(--bg-elevation-default-layer-1)]' : ''}`}
       style={{ borderTop: SUBTLE_BORDER }}
     >
       {graph}

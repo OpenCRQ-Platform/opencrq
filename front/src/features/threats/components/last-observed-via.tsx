@@ -16,7 +16,7 @@ export const LastObservedVia: FunctionComponent<{ via: LastObservedViaThreat }> 
         from="/$tenantId/{-$organizationId}"
         to="threat-center/threats/$threatId"
         params={{ threatId: id }}
-        className="text-primary hover:underline"
+        className="text-filigran-brand-primary hover:underline"
       >
         {name}
       </Link>

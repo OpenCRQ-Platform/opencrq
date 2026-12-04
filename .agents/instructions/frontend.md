@@ -143,6 +143,8 @@ DetailPageLayout          ← page wrapper (title + action buttons)
 - A settings page made of independent cards in a grid (Settings > Parameters) uses `SettingsCard` and `SettingsField` instead, so the fields of one grid row line up across its cards.
 - Use `grid grid-cols-2 gap-6` on a wrapper `div` for multi-column section layouts.
 - A detail route whose loader throws `notFound()` declares a `notFoundComponent` rendering `EntityUnavailable` (`components/layout`): a title, one sentence, and a link to the entity's list built with `linkOptions`. Without it, the page falls back to the full-screen "Page not found", without the sidebar or the header, or crashes, as some routes with tabs did. `entity-unavailable-coverage.test.ts` fails on a route file that calls `notFound()` without it. A component re-reading the entity throws `notFound()` too when it disappears, rather than rendering `null`. The threat route is the exception: it renders its own hidden state (see *Screens that read threats*).
+- A loader reads what its address names with `readByAddress(trpcClient.…)` (`lib`), for a read whose whole input comes from the address. It answers `null` when the procedure refuses the input's shape, so a malformed id takes the not-found path of an unknown one instead of the error screen. Not with `context.queryClient.query`: the query cache toasts the refusal before `readByAddress` sees it. The same test fails on a route read whose argument names `params.` without it.
+- The tenant segment follows the same rule with one more case. A segment shaped like a tenant id (`looksLikeTenantId`: a uuid's first group of eight hex digits, alone or followed by a dash and more hex digits and dashes) that is malformed or unknown redirects home with "This tenant isn't available." Any other segment is a mistyped page and gets the full-screen "Page not found". A segment that is not a well-formed id never reaches `x-tenant-id` (`getTenantIdFromMatches`).
 
 **Example:**
 ```tsx
@@ -257,7 +259,8 @@ The router context carries the `queryClient` and the tRPC options proxy (`trpc`)
 component of `app.tsx` injects. A loader or a `beforeLoad` that needs data before its route renders
 reads it with `context.queryClient.query(context.trpc.<path>.queryOptions(...))`, so that the
 components' queries find the answer in the cache; a `trpcClient` call fills no cache entry, and the
-component asks again. The `_auth` loader fills what the header renders this way
+component asks again. A read of what the address names is the exception: it goes through
+`readByAddress(trpcClient.…)` (see *Detail page composition*). The `_auth` loader fills what the header renders this way
 (`prefetchHeaderData`), with every failure tolerated, so a failed read never holds the page back. A
 loader runs before its route commits its tenant: a query it fills under a tenant page must be in the
 `tenantIndependentPaths`, or the component reads another partition. Only the `_auth` route has a

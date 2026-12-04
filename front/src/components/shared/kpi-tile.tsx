@@ -34,9 +34,7 @@ interface KpiTileProps {
 /**
  * One header reading, its icon slot tinted in the chip severity vocabulary so the two never
  * disagree; a `mark` replaces the icon slot for a tile that draws its own reading.
- * The separator trails the tile (not leads it) so a wrapped line starts flush left, and both it
- * and the gutter are inline styles because the design system's unlayered Tailwind build would
- * otherwise outrank the app's own `last:pr-0`.
+ * The separator trails the tile (not leads it) so a wrapped line starts flush left.
  */
 export const KpiTile: FunctionComponent<KpiTileProps> = ({ icon, mark, value, caption, captionClassName, captionAdornment, tone, isLast }) => {
   const paint = tileTonePaint(tone ?? 'brand');
@@ -45,13 +43,13 @@ export const KpiTile: FunctionComponent<KpiTileProps> = ({ icon, mark, value, ca
       className="flex items-center gap-2.5"
       style={{
         paddingRight: isLast === true ? 0 : KPI_TILE_GUTTER,
-        borderRight: isLast === true ? undefined : '1px solid var(--fds-border-elevation-subtle-soft)',
+        borderRight: isLast === true ? undefined : '1px solid var(--border-elevation-subtle-soft)',
       }}
     >
       {mark === undefined ? (
         <span
           aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--fds-radius-sm)]"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)]"
           style={{
             background: paint.fill,
             color: paint.glyph,
@@ -65,13 +63,13 @@ export const KpiTile: FunctionComponent<KpiTileProps> = ({ icon, mark, value, ca
       )}
       <span className="flex min-w-0 flex-col justify-center">
         {value !== undefined && (
-          <span className="flex items-center gap-2 font-content-code text-[var(--fds-text-5)] font-medium leading-[var(--fds-leading-tight)] tabular-nums">
+          <span className="flex items-center gap-2 font-content-code text-[var(--text-5)] font-medium leading-[var(--leading-tight)] tabular-nums">
             {value}
           </span>
         )}
         {/* Plain concatenation, not `cn()`: tailwind-merge groups `text-content-caption` (FDS font-size) and
             `text-default-secondary` (color) as conflicting and drops the font-size one, which is never intended here. */}
-        <span className={`flex items-center gap-1 font-content-caption text-content-caption uppercase tracking-[var(--fds-tracking-relaxed)] text-default-secondary${captionClassName === undefined ? '' : ` ${captionClassName}`}`}>
+        <span className={`flex items-center gap-1 font-content-caption text-content-caption uppercase tracking-[var(--tracking-relaxed)] text-default-secondary${captionClassName === undefined ? '' : ` ${captionClassName}`}`}>
           {caption}
           {captionAdornment}
         </span>

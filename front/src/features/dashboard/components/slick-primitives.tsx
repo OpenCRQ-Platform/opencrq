@@ -17,7 +17,7 @@ import { cn } from '../../../utils';
 
 /** Micro caption above a figure. Letterspaced, because 12px uppercase without it reads as noise. */
 export const Caption: FunctionComponent<{ children: ReactNode, className?: string }> = ({ children, className }) => (
-  <Text variant="content-compact" className={cn('uppercase text-muted-foreground', className)} style={{ letterSpacing: '0.08em' }}>
+  <Text variant="content-compact" className={cn('uppercase text-default-secondary', className)} style={{ letterSpacing: '0.08em' }}>
     {children}
   </Text>
 );
@@ -26,7 +26,7 @@ export const Caption: FunctionComponent<{ children: ReactNode, className?: strin
 export const MetaChip: FunctionComponent<{ children: ReactNode, className?: string }> = ({ children, className }) => (
   <Text
     variant="content-caption"
-    className={cn('bg-muted/70 text-muted-foreground inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-medium uppercase', className)}
+    className={cn('bg-elevation-highlight text-default-secondary inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-medium uppercase', className)}
     style={{ letterSpacing: '0.06em' }}
   >
     {children}
@@ -42,9 +42,9 @@ export const Figure: FunctionComponent<{ children: ReactNode, className?: string
 
 /** Proportional bar behind a list row's value, so relative magnitude is readable without arithmetic. */
 export const MagnitudeBar: FunctionComponent<{ ratio: number, className?: string }> = ({ ratio, className }) => (
-  <div className="bg-muted h-1 w-full overflow-hidden rounded-full">
+  <div className="bg-elevation-highlight h-1 w-full overflow-hidden rounded-full">
     <div
-      className={cn('h-full rounded-full', className ?? 'bg-primary')}
+      className={cn('h-full rounded-full', className ?? 'bg-filigran-brand-primary')}
       style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }}
     />
   </div>
@@ -54,7 +54,7 @@ export const MagnitudeBar: FunctionComponent<{ ratio: number, className?: string
 export const RankChip: FunctionComponent<{ rank: number }> = ({ rank }) => (
   <Text
     variant="content-caption"
-    className="bg-muted text-muted-foreground inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-semibold"
+    className="bg-elevation-highlight text-default-secondary inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-semibold"
     style={{ fontVariantNumeric: 'tabular-nums' }}
   >
     {String(rank).padStart(2, '0')}
@@ -109,7 +109,7 @@ export const Panel: FunctionComponent<{
 export const ShareBar: FunctionComponent<{
   segments: Array<{ key: string, share: number, className: string, title: string }>,
 }> = ({ segments }) => (
-  <div className="bg-muted flex h-2 w-full overflow-hidden rounded-full" aria-hidden="true">
+  <div className="bg-elevation-highlight flex h-2 w-full overflow-hidden rounded-full" aria-hidden="true">
     {segments.map((segment) => (
       <div
         key={segment.key}
@@ -164,7 +164,7 @@ export const RankedList: FunctionComponent<{
     );
   }
   if (rows.length === 0) {
-    return <Text variant="content-compact" className="text-muted-foreground py-10 text-center">{empty}</Text>;
+    return <Text variant="content-compact" className="text-default-secondary py-10 text-center">{empty}</Text>;
   }
   return (
     <div className="flex flex-col gap-0.5">
@@ -173,11 +173,11 @@ export const RankedList: FunctionComponent<{
           <>
             <span className="flex w-full items-center gap-2">
               <RankChip rank={index + 1} />
-              <Text as="span" variant="content-base-medium" className="min-w-0 flex-1 truncate group-hover:underline">{row.label}</Text>
+              <Text as="span" variant="content-base-medium" className="min-w-0 flex-1 truncate">{row.label}</Text>
               <span className="flex shrink-0 flex-col items-end">
                 <Text as={Figure} variant="content-base-bold">{row.value}</Text>
                 {row.valueMeta !== undefined && (
-                  <Text variant="content-caption" className="text-muted-foreground">{row.valueMeta}</Text>
+                  <Text variant="content-caption" className="text-default-secondary">{row.valueMeta}</Text>
                 )}
               </span>
             </span>
@@ -198,7 +198,7 @@ export const RankedList: FunctionComponent<{
             key={row.id}
             type="button"
             onClick={row.onClick}
-            className={cn(className, 'hover:bg-muted/50 transition-colors')}
+            className={cn(className, 'hover:bg-elevation-hover transition-colors')}
           >
             {content}
           </button>

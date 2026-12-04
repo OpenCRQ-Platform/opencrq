@@ -404,7 +404,7 @@ describe('CapabilityTechniquesMatrix', () => {
       const cell = pageProps.current?.highlightedTechniques.find((candidate) => candidate.id === 't1566');
       expect(cell).toMatchObject({
         categoryLabel: 'Tested, not declared',
-        accent: 'var(--fds-color-feedback-warning-primary)',
+        accent: 'var(--color-feedback-warning-primary)',
         tooltipExtra: [{ label: 'OpenAEV', value: '0/1 test succeeded (0%) · 1/20 hosts tested (5%)' }],
       });
       expect(cell?.marker).toBeUndefined();

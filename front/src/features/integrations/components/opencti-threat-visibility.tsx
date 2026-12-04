@@ -88,7 +88,7 @@ export const ThreatVisibilityFields = <T extends FieldValues & { threatVisibilit
               description={t`Each member sees the threats they can read in OpenCTI.`}
               disabled={perMemberUnavailable}
               note={perMemberUnavailable && (
-                <span className="flex items-center gap-1.5" style={{ color: 'var(--fds-color-feedback-warning-primary)' }}>
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--color-feedback-warning-primary)' }}>
                   <Icon name="triangle-alert" size={16} className="shrink-0" />
                   <Trans>This OpenCTI is not linked to OpenCRQ's XTM One.</Trans>
                 </span>

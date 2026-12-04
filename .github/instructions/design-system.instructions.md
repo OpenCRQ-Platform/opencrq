@@ -95,65 +95,29 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 ## Implementation bridge
 
-Cohabitation of the FDS and legacy stylesheets, the vendored legacy library, install and
-version-bump mechanics, adapter patterns: [FDS Migration](.github/instructions/fds-migration.instructions.md).
+How the stylesheet loads FDS, the vendored legacy library, install and version-bump mechanics,
+adapter patterns: [FDS Migration](.github/instructions/fds-migration.instructions.md).
 
-## Two FDS class collisions that fail silently
+## Colours
 
-`fds.css` is imported unlayered and our own build is layered, so **the design system wins every
-utility name both ship**. A class of ours that collides is accepted, applied nowhere, and reports
-nothing. Two shapes account for almost every occurrence.
+Every colour is an FDS token, by its role: `text-default-primary` / `-secondary` / `-disabled` for ink,
+`bg-elevation-*` and `border-elevation-*` for surfaces and edges, `text-filigran-brand-primary` for the
+brand, `*-feedback-{error,warning,alert,success,info,neutral}-*` for states, `ring-focus` for focus.
+Two traps, both silent:
 
-### Overriding a spacing an FDS component already sets
+- **Tailwind's palette is gone.** The FDS theme opens with `--color-*: initial`, so `bg-red-500`,
+  `text-white` and their kin compile to nothing. `src/styles/colours.test.ts` fails on any colour
+  class whose colour no theme declares.
+- **The semantic utilities take no opacity modifier.** `text-default-secondary`, `bg-elevation-*`,
+  `border-elevation-*` and `ring-focus` are `@utility` blocks: `/50` on them compiles to nothing. The
+  `@theme` colours (`filigran-*`, `feedback-*`, `entities-*`) take one (`bg-filigran-brand-primary/10`).
 
-The same "FDS wins every shared name" rule bites when a call site overrides a base class of an
-FDS component. The components merge `cn(baseClasses, className)` through `tailwind-merge`, so an
-override works only if twMerge recognises the two classes as the same group and drops the base
-one. It does that for a class of the *same or wider* reach, never for a narrower one: passing
-`px-*` / `pt-*` / `pb-*` against `Paper`'s base `p-6` leaves that `p-6` in the list, and since it
-comes from `fds.css` unlayered it then beats the app's own layered utility. The per-side classes
-silently do nothing, except where `fds.css` happens to ship the same name (`pt-4` does apply,
-which makes the failure look like an inconsistency rather than a rule).
+A token with a class is written as that class (`border-elevation-subtle`, `bg-feedback-error-primary`);
+`[var(--…)]` is for the ones with none (`--bg-elevation-default-layer-*`, `--text-5`), and the colour test
+fails on the other form.
 
-Pass one arbitrary class covering the whole property instead: `p-[16px_18px_18px]` replaces
-`p-6` outright. The same reasoning covers `rounded-*`, `gap-*` and any other shorthand an FDS
-base class sets. Arbitrary values whose name FDS does not also generate (a `border-[color:…]`
-with your own token) are safe either way, since nothing unlayered competes for that selector.
-
-### A responsive variant cannot override a plain name FDS ships
-
-The same rule bites a second way, and this one involves no FDS component and no `tailwind-merge`:
-both classes sit on one element in our own markup. `fds.css` is unlayered and our build is
-layered, so a **plain** utility the design system ships beats a **variant** of ours whatever the
-viewport. `hidden ... sm:inline` therefore renders nothing at any width, and the element is
-invisible on desktop where the author expected it to appear.
-
-An unlayered **variant** beats our variants too, so the rule is not only about plain names.
-`fds.css` ships `.md\:grid-cols-2`, which pins a card grid at two columns from `md` up and wins
-against a `lg:`/`xl:` rule of ours declared after it. The escape is the arbitrary form of the same
-utility, a name the design system does not generate: `md:grid-cols-[repeat(2,minmax(0,1fr))]`, as
-`data-page-layout.tsx` and `findings-kpi-panel.tsx` both do.
-
-So read the sheet, never a memory of what it ships, and read it before reaching for any utility FDS
-might also carry. It is minified onto one line, so match occurrences rather than lines, and let the
-pattern cover the escaped colon a variant's selector carries:
-
-```bash
-grep -oE '\.[a-z:\\]*hidden\{[^}]*\}' front/src/styles/fds.css     # → .hidden{display:none}, it collides
-grep -oE '\.[a-z:\\]*grid-cols-[0-9]+' front/src/styles/fds.css    # → .grid-cols-8 and .md\:grid-cols-2
-```
-
-`fds.css` ships the whole display family (`block`, `flex`, `grid`, `hidden`, `inline`), so any
-responsive switch of `display` against one of them is dead on arrival.
-
-The fix is to stop pairing a variant against a shared plain name. State the value the wide
-viewport needs as the base class and, if the narrow case genuinely differs, use a `max-*` variant
-for it. On a desktop-first surface, dropping the responsive switch entirely is usually the honest
-answer: `wizard-step-indicator.tsx` carried `hidden sm:inline` on its step labels, which
-meant no wizard in the app had ever shown them.
-
-The bridge that makes this so, and what to check after a version bump, are in the `fds-migration`
-conventions, which load on the stylesheet files themselves.
+A data colour with no role (a categorical chart series, an asset type) has no token: it stays a named
+constant beside the chart that draws it.
 
 ## Icons
 

@@ -59,7 +59,7 @@ export const AttackOutcomeTtps: FunctionComponent<AttackOutcomeTtpsProps> = ({ a
 
   if (isError) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>TTPs could not be loaded.</Trans>
       </Text>
     );
@@ -68,12 +68,12 @@ export const AttackOutcomeTtps: FunctionComponent<AttackOutcomeTtpsProps> = ({ a
   if (!isLoading && techniques.length === 0) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-        <Icon name="shield" size={24} className="text-muted-foreground" />
+        <Icon name="shield" size={24} className="text-default-secondary" />
         <div className="text-center">
           <Text as="p" variant="title-sm">
             <Trans>No ATT&CK techniques associated</Trans>
           </Text>
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>Techniques are curated on this attack outcome.</Trans>
           </Text>
         </div>
@@ -90,7 +90,7 @@ export const AttackOutcomeTtps: FunctionComponent<AttackOutcomeTtpsProps> = ({ a
       highlightedTechniques={highlightedTechniques}
       initialSorting={[{ id: 'externalId', desc: false }]}
       leftHeaderContent={
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Techniques curated on this outcome, the reference set every threat is matched against.</Trans>
         </Text>
       }

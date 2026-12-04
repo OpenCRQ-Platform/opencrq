@@ -4,9 +4,15 @@ import { chartLocaleOptions } from './chart-locale-utils';
 
 type ChartMode = 'light' | 'dark';
 
+/**
+ * ApexCharts derives shades from the colours it is given, so it takes values, not `var()`: the design
+ * system's, copied from its tokens (named beside each), and to be re-read at a version bump. The second
+ * series has no token, the design system shipping no data-visualisation palette: Tailwind's violet.
+ */
 const CHART_SERIES_COLORS: Record<ChartMode, Array<string>> = {
+  // --color-filigran-brand-primary
   light: ['#0015A8', '#7C3AED'],
-  dark: ['#0FBCFF', '#A78BFA'],
+  dark: ['#42CAFF', '#A78BFA'],
 };
 
 /**
@@ -37,7 +43,7 @@ export const categoricalChartColor = (mode: ChartMode, index: number, count: num
   const steps = Math.max(Math.ceil(count / series.length), 1);
   const ramp = 88 - (pairIndex / Math.max(steps - 1, 1)) * 48;
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS colour expression, not copy
-  return `color-mix(in srgb, ${hue} ${Math.round(ramp)}%, hsl(var(--card)))`;
+  return `color-mix(in srgb, ${hue} ${Math.round(ramp)}%, var(--bg-elevation-default-layer-1))`;
 };
 
 export type ChartVerdict = 'good' | 'bad' | 'neutral';
@@ -50,26 +56,30 @@ export type ChartVerdict = 'good' | 'bad' | 'neutral';
  * A projection is `good`: it is only ever drawn for an IMPROVEMENT, so it carries the same verdict
  * as a falling exposure delta and must not get a colour of its own.
  */
+// --color-feedback-success-primary, --color-feedback-error-primary, --color-feedback-neutral-primary
 const CHART_VERDICT_COLORS: Record<ChartMode, Record<ChartVerdict, string>> = {
-  light: { good: '#16A34A', bad: '#DC2626', neutral: '#64748B' },
-  dark: { good: '#4ADE80', bad: '#F87171', neutral: '#94A3B8' },
+  light: { good: '#117916', bad: '#B8180A', neutral: '#62636A' },
+  dark: { good: '#17AB1F', bad: '#F14337', neutral: '#95969D' },
 };
 
 export const chartVerdictColor = (mode: ChartMode, verdict: ChartVerdict): string =>
   CHART_VERDICT_COLORS[mode][verdict];
 
 /** Neutral wash marking the region that holds projections rather than measurements. */
+// --color-feedback-neutral-primary
 const CHART_FORECAST_ZONE_COLOR: Record<ChartMode, string> = {
-  light: '#64748B',
-  dark: '#94A3B8',
+  light: '#62636A',
+  dark: '#95969D',
 };
 const CHART_FORECAST_ZONE_OPACITY = 0.09;
 
+// --text-default-secondary
 const CHART_FORE_COLOR: Record<ChartMode, string> = {
-  light: '#7A7C85',
-  dark: '#B0B1B5',
+  light: '#494A50',
+  dark: '#AFB0B6',
 };
 
+// --color-feedback-contrast-secondary
 const CHART_GRID_COLOR: Record<ChartMode, string> = {
   // eslint-disable-next-line lingui/no-unlocalized-strings
   light: 'rgba(0, 0, 0, .1)',

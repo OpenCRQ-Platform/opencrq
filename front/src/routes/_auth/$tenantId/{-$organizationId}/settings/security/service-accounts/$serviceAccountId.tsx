@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader } from '../../../../../../../components/ui';
 import { ManageServiceAccount, ServiceAccountEffectivePermissions, ServiceAccountTokens } from '../../../../../../../features';
 import { useHasManageSecurity } from '../../../../../../../hooks';
-import { trpcClient, useTRPC } from '../../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../../lib';
 import { CardField, DescriptionField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../../components/ui/empty-value';
 import { EntityUnavailable } from '../../../../../../../components/layout';
@@ -99,7 +99,7 @@ const ServiceAccountNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settings/security/service-accounts/$serviceAccountId')({
   loader: async ({ params }) => {
-    const serviceAccount = await trpcClient.serviceAccounts.getServiceAccount.query({ id: params.serviceAccountId });
+    const serviceAccount = await readByAddress(trpcClient.serviceAccounts.getServiceAccount.query({ id: params.serviceAccountId }));
     if (!serviceAccount) {
       throw notFound();
     }

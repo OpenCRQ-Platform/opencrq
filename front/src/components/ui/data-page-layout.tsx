@@ -38,10 +38,7 @@ interface DataPageGridProps {
 }
 
 const DataPageGrid = ({ children }: DataPageGridProps): ReactNode => (
-  // `md:grid-cols-2` is shipped unlayered by `fds.css` since design system 1.0.0, so it beats every
-  // larger breakpoint declared here and pins the grid at two columns. The arbitrary form is a name
-  // the design system does not generate, so nothing competes for it.
-  <div className="grid grid-cols-1 gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-3 xl:grid-cols-4">
+  <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {children}
   </div>
 );
@@ -160,14 +157,14 @@ const SlottedRow = ({ rowKey, domId, heading, onMounted, children }: SlottedRowP
       tr.id = domId;
     }
     if (heading === true) {
-      tr.className = 'border-b border-border-light bg-elevation-heading';
+      tr.className = 'border-b border-elevation-subtle bg-elevation-heading';
       const th = document.createElement('th');
       th.scope = 'rowgroup';
       th.className = 'h-10 px-4 text-left font-normal';
       tr.append(th);
       return { row: tr, cell: th };
     }
-    tr.className = 'border-b border-border-light';
+    tr.className = 'border-b border-elevation-subtle';
     const td = document.createElement('td');
     td.style.padding = '0';
     tr.append(td);

@@ -6,7 +6,7 @@ import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { normalizeMitreMarkdown, remarkMitreDescription, resolveMitreLink } from '../mitre-description-utils';
 
-const linkClassName = 'text-primary underline-offset-4 hover:underline';
+const linkClassName = 'text-filigran-brand-primary underline-offset-4 hover:underline';
 
 const MitreLink: FunctionComponent<{ href: string | undefined, children?: ReactNode }> = ({ href, children }) => {
   const target = resolveMitreLink(href ?? '');
@@ -56,7 +56,7 @@ const COMPONENTS: Components = {
   ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-6">{children}</ul>,
   ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-6">{children}</ol>,
   code: ({ children }) => (
-    <code className="rounded-[var(--fds-radius-sm)] bg-[var(--fds-bg-elevation-highlight-layer-1)] px-1 font-content-code text-content-code break-all">
+    <code className="rounded-[var(--radius-sm)] bg-[var(--bg-elevation-highlight-layer-1)] px-1 font-content-code text-content-code break-all">
       {children}
     </code>
   ),

@@ -14,8 +14,7 @@ const RouteComponent = () => {
   const { data: tenant } = useQuery(trpc.tenants.getTenant.queryOptions({ id: tenantId }));
 
   return (
-    // The arbitrary column template: FDS ships `md:grid-cols-2` unlayered, and it would win.
-    <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))]">
+    <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
       <SettingsCard icon="building-2" title={t`Tenant`}>
         <SettingsField label={t`Name`}>{tenant?.name ?? <EmptyValue />}</SettingsField>
         <SettingsField label={t`Identifier`}>

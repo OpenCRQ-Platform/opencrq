@@ -37,7 +37,7 @@ export const LossDriverBody: FunctionComponent<LossDriverBodyProps> = ({ lossDri
 
     <LossDriverActivationMatrix lossDriverId={lossDriver.id} />
 
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>Loss drivers are platform reference data and cannot be edited.</Trans>
     </Text>
   </div>

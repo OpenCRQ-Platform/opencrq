@@ -33,7 +33,7 @@ const TechniqueOverview = () => {
             <InfoField title={t`Type`} value={technique.isSubtechnique ? t`Sub-technique` : t`Technique`} />
             <CardField title={t`Reference`}>
               {technique.url
-                ? <a href={technique.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{technique.url}</a>
+                ? <a href={technique.url} target="_blank" rel="noopener noreferrer" className="text-filigran-brand-primary hover:underline break-all">{technique.url}</a>
                 : <EmptyValue />}
             </CardField>
           </div>

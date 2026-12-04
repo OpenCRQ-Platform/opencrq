@@ -44,7 +44,7 @@ const ConnectorField: FunctionComponent<{ source: ConnectorSource }> = ({ source
 const CurrentRunPanel: FunctionComponent<{ activeRun: NonNullable<JobKindDetail['activeRun']> }> = ({ activeRun }) => {
   const percent = runProgressPercent(activeRun.processedTotal, activeRun.expectedTotal);
   return (
-    <SectionCard title={<Trans>Current run</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+    <SectionCard title={<Trans>Current run</Trans>} contentClassName="grid grid-cols-2">
       <InfoField title={t`Status`} value={runStatusLabel(activeRun.status)} />
       {percent !== null && (
         <CardField title={t`Progress`} className="col-span-2">
@@ -70,7 +70,7 @@ export const JobOverviewPanel: FunctionComponent<{ kind: string }> = ({ kind }) 
 
   return (
     <div className="flex flex-col gap-6">
-      <SectionCard title={<Trans>Details</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+      <SectionCard title={<Trans>Details</Trans>} contentClassName="grid grid-cols-2">
         <InfoField title={t`Last run`} value={lastRunAt === null ? null : formatDateTime(lastRunAt)} />
         <InfoField title={t`Duration`} value={formatDurationMs(msBetween(lastRun?.startedAt ?? null, lastRun?.finishedAt ?? null))} />
         <InfoField title={t`Status`} value={lastRun === null ? null : runStatusLabel(lastRun.status)} />

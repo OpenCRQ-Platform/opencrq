@@ -159,7 +159,7 @@ export const BudgetReviewToleranceSection: FunctionComponent<BudgetReviewToleran
                   to="risk-scenarios/$riskScenarioId"
                   params={(previous) => ({ ...previous, riskScenarioId: scenarioId })}
                   title={name}
-                  className="min-w-0 truncate text-primary underline-offset-4 hover:underline"
+                  className="min-w-0 truncate text-filigran-brand-primary underline-offset-4 hover:underline"
                 >
                   {name}
                 </Link>
@@ -198,7 +198,7 @@ export const BudgetReviewToleranceSection: FunctionComponent<BudgetReviewToleran
           heading={t`Brought back within tolerance by the build work`}
           value={summary.broughtBack}
           assessed={summary.assessed}
-          className={summary.broughtBack > 0 ? 'text-green-600' : undefined}
+          className={summary.broughtBack > 0 ? 'text-feedback-success-primary' : undefined}
         />
       </FiguresGrid>
       <Paper elevation={2} padding={8}>
@@ -215,7 +215,7 @@ export const BudgetReviewToleranceSection: FunctionComponent<BudgetReviewToleran
               return t`Show the loss exceedance curve of ${name}`;
             },
             render: (row) => row.chart !== null && (
-              <div className="mb-3 ml-16 rounded-[var(--fds-radius-sm)] bg-[var(--fds-bg-elevation-default-layer-0-transparency-70)] px-4 py-3">
+              <div className="mb-3 ml-16 rounded-[var(--radius-sm)] bg-[var(--bg-elevation-default-layer-0-transparency-70)] px-4 py-3">
                 <BudgetReviewToleranceChart model={row.chart} reference={reference} />
               </div>
             ),

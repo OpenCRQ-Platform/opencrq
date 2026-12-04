@@ -82,7 +82,7 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
         <Link
           to="/$tenantId/{-$organizationId}/assets/$supportingAssetId/overview"
           params={{ tenantId, supportingAssetId }}
-          className="truncate text-primary underline-offset-4 hover:underline"
+          className="truncate text-filigran-brand-primary underline-offset-4 hover:underline"
         >
           <AssetName name={assetName.name} derivedName={assetName.derivedName} />
         </Link>

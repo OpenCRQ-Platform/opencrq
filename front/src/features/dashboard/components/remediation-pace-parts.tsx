@@ -16,13 +16,13 @@ import { bandsFallingBehind, occupancyBarRatio, occupancyLevel, paceVerdict, rou
 export const OCCUPANCY_FILL_CLASS: Record<OccupancyLevel, string> = {
   over: 'bg-feedback-error-primary',
   near: 'bg-feedback-alert-primary',
-  within: 'bg-primary',
+  within: 'bg-filigran-brand-primary',
 };
 
 export const OCCUPANCY_TONE_CLASS: Record<OccupancyLevel, string> = {
   over: 'text-feedback-error-primary',
   near: 'text-feedback-alert-primary',
-  within: 'text-primary',
+  within: 'text-filigran-brand-primary',
 };
 
 export const formatRate = (value: number): string => formatAtMost(roundRate(value), 1);
@@ -54,7 +54,7 @@ export const BandName: FunctionComponent<{ band: SeverityBand }> = ({ band }) =>
 );
 
 export const OccupancyBar: FunctionComponent<{ figures: Pick<PaceFiguresLike, 'occupancy' | 'newPerMonth'> }> = ({ figures }) => (
-  <span className="bg-muted block h-2 overflow-hidden rounded-full" aria-hidden>
+  <span className="bg-elevation-highlight block h-2 overflow-hidden rounded-full" aria-hidden>
     <span
       className={cn('block h-full rounded-full', OCCUPANCY_FILL_CLASS[occupancyLevel(figures)])}
       style={{ width: `${occupancyBarRatio(figures) * 100}%` }}
@@ -97,7 +97,7 @@ export const PaceVerdictLabel: FunctionComponent<{ figures: Pick<PaceFiguresLike
   const { direction, perWeek } = paceVerdict(figures, windowDays);
   const perWeekLabel = formatRate(perWeek);
   return (
-    <span className={cn('whitespace-nowrap font-medium', direction === 'behind' ? 'text-feedback-error-primary' : 'text-muted-foreground', className)}>
+    <span className={cn('whitespace-nowrap font-medium', direction === 'behind' ? 'text-feedback-error-primary' : 'text-default-secondary', className)}>
       {direction === 'behind'
         ? <Trans>Falling behind by {perWeekLabel} / week</Trans>
         : direction === 'clearing'
@@ -136,11 +136,11 @@ export const NotEnoughHistory: FunctionComponent<{ measurableFrom: string | null
     : formatDateWith(utcDayToTimestamp(measurableFrom), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
     <div className="flex min-h-[340px] flex-col items-center justify-center gap-2.5 text-center">
-      <Icon name="clock" size={24} className="text-muted-foreground" />
+      <Icon name="clock" size={24} className="text-default-secondary" />
       <p className="font-medium">
         <Trans>Not enough history yet</Trans>
       </p>
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         {date === null ? <Trans>No finding has arrived in this scope.</Trans> : <Trans>Measurable from {date}.</Trans>}
       </Text>
     </div>

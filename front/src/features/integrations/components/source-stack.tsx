@@ -20,7 +20,7 @@ export const SourceStack: FunctionComponent<SourceStackProps> = ({ sources: repo
   if (sources.length === 0) {
     return (
       <span title={t`Set by user`} className={className}>
-        <GapIcon name="user-round" size={16} className="text-muted-foreground" aria-label={t`Set by user`} />
+        <GapIcon name="user-round" size={16} className="text-default-secondary" aria-label={t`Set by user`} />
       </span>
     );
   }
@@ -39,11 +39,11 @@ export const SourceStack: FunctionComponent<SourceStackProps> = ({ sources: repo
           >
             {icon === null
               ? (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] ring-2 ring-background">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-elevation-highlight text-[10px] ring-2 ring-[var(--bg-elevation-default)]">
                   {name.slice(0, 1).toUpperCase()}
                 </span>
               )
-              : <img src={icon} alt={name} className="h-5 w-5 rounded-full bg-background object-contain ring-2 ring-background" />}
+              : <img src={icon} alt={name} className="h-5 w-5 rounded-full bg-elevation-default object-contain ring-2 ring-[var(--bg-elevation-default)]" />}
           </span>
         );
       })}

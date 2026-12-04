@@ -54,7 +54,7 @@ export const ActivityHeatmapGrid: FunctionComponent<ActivityHeatmapGridProps> = 
                 key={`${week}-${label}`}
                 x={DAY_LABEL_WIDTH + week * STEP}
                 y={LABEL_HEIGHT - 2}
-                style={{ fontSize: 9, fill: 'var(--color-muted-foreground)' }}
+                style={{ fontSize: 9, fill: 'var(--text-default-secondary)' }}
               >
                 {label}
               </text>
@@ -65,7 +65,7 @@ export const ActivityHeatmapGrid: FunctionComponent<ActivityHeatmapGridProps> = 
                 key={label}
                 x={0}
                 y={LABEL_HEIGHT + index * STEP + CELL_SIZE - 1}
-                style={{ fontSize: 9, fill: 'var(--color-muted-foreground)' }}
+                style={{ fontSize: 9, fill: 'var(--text-default-secondary)' }}
               >
                 {label}
               </text>

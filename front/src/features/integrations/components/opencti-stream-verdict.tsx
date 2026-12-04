@@ -38,8 +38,8 @@ const SEVERITY_TEXT: Record<ChipSeverity, string> = {
 
 const Notice: FunctionComponent<{ severity: ChipSeverity, icon: ReactNode, children: ReactNode }> = ({ severity, icon, children }) => (
   <div
-    className="flex items-start gap-2.5 rounded-[var(--fds-radius-sm)] px-5 py-3"
-    style={{ background: `var(--fds-color-feedback-${SEVERITY_TOKEN[severity]}-secondary-transparency-30)` }}
+    className="flex items-start gap-2.5 rounded-[var(--radius-sm)] px-5 py-3"
+    style={{ background: `var(--color-feedback-${SEVERITY_TOKEN[severity]}-secondary-transparency-30)` }}
   >
     {icon}
     <span className="font-content-base text-content-base">{children}</span>

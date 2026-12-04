@@ -1,5 +1,5 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { createTRPCClient, httpBatchLink, httpBatchStreamLink, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
+import { createTRPCClient, httpBatchLink, httpBatchStreamLink, httpLink, httpSubscriptionLink, routerType, splitLink } from '@trpc/client';
 import { createTRPCContext } from '@trpc/tanstack-react-query';
 import { observable } from '@trpc/server/observable';
 import { getRequestTenantId } from './tenant-accessor';
@@ -25,7 +25,8 @@ const httpOptions = (tenantId: string | null) => ({
  */
 const batchOptions = (tenantId: string | null) => ({ ...httpOptions(tenantId), maxURLLength: 7000 });
 
-export const trpcClient = createTRPCClient<TRPCRouter>({
+export const trpcClient = createTRPCClient({
+  router: routerType<TRPCRouter>(),
   links: [
     tenantStampLink(getRequestTenantId),
     () =>

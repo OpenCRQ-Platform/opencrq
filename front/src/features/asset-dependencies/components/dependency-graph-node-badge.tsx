@@ -6,8 +6,8 @@ import { AnyIcon } from '../../../components/ui/gap-icon';
 import { useTheme } from '../../../providers/theme-provider';
 import { cn } from '../../../utils';
 
-const ACCENT = 'var(--fds-color-filigran-brand-primary)';
-const MUTED = 'var(--fds-text-default-secondary)';
+const ACCENT = 'var(--color-filigran-brand-primary)';
+const MUTED = 'var(--text-default-secondary)';
 
 export const DependencyGraphNodeBadge: FunctionComponent<{ node: DependencyGraphNode, size: 'md' | 'sm' }> = ({ node, size }) => {
   const { effectiveTheme } = useTheme();

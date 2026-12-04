@@ -36,12 +36,12 @@ const showsCoverage = (event: CapabilityEvent) => (isScopeEvent(event)
   ? event.oldCoverage !== event.newCoverage
   : event.type === 'coverage_change' || event.type === 'assessment_set' || event.type === 'assessment_change');
 
-const Inherited = () => <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>;
+const Inherited = () => <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Inherited from the tenant</Trans></Text>;
 
 const ScopeAxisChange = ({ from, to }: { from: ReactNode, to: ReactNode }) => (
   <div className="flex items-center gap-x-2">
     {from}
-    <Text as="span" variant="content-compact" className="text-muted-foreground">→</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">→</Text>
     {to}
   </div>
 );
@@ -108,7 +108,7 @@ const EventContent = ({ event }: { event: CapabilityEvent }) => (
 const EventIcon = ({ event }: { event: CapabilityEvent }) => {
   const { type, oldStrength, newStrength, oldCoverage, newCoverage } = event;
   let glyph = <Icon name="pencil" size={16} />;
-  let borderColor = 'border-green-500';
+  let borderColor = 'border-feedback-success-primary';
   if (type === 'assessment_set') {
     glyph = <Icon name="plus" size={16} />;
   } else if (isScopeEvent(event)) {
@@ -116,7 +116,7 @@ const EventIcon = ({ event }: { event: CapabilityEvent }) => {
     const strengthDown = oldStrength !== null && newStrength !== null && STRENGTH_RUNGS.indexOf(newStrength) < STRENGTH_RUNGS.indexOf(oldStrength);
     const coverageDown = oldCoverage !== null && newCoverage !== null && COVERAGE_BUCKETS.indexOf(newCoverage) < COVERAGE_BUCKETS.indexOf(oldCoverage);
     if (strengthDown || coverageDown) {
-      borderColor = 'border-destructive';
+      borderColor = 'border-feedback-error-primary';
     }
   } else {
     // Any risk-increasing rollback (strength or coverage lowered) is painted destructive,
@@ -124,7 +124,7 @@ const EventIcon = ({ event }: { event: CapabilityEvent }) => {
     const strengthDiff = STRENGTH_RUNGS.indexOf(newStrength ?? 'L0') - STRENGTH_RUNGS.indexOf(oldStrength ?? 'L0');
     const coverageDiff = COVERAGE_BUCKETS.indexOf(newCoverage ?? 'L0') - COVERAGE_BUCKETS.indexOf(oldCoverage ?? 'L0');
     if (strengthDiff < 0 || coverageDiff < 0) {
-      borderColor = 'border-destructive';
+      borderColor = 'border-feedback-error-primary';
     }
   }
   return (
@@ -145,7 +145,7 @@ const EventAuthor = ({ event }: { event: CapabilityEvent }) => (
     {event.userId !== null && event.userName && <Avatar name={event.userName} showName />}
     {event.connector !== null && <Chip label={event.connector === DERIVATION_WRITER ? t`Derivation` : formatConnectorName(event.connector)} />}
     {/* `user_id` is set null when the user is deleted, and a null connector means a user wrote the line. */}
-    {event.userId === null && event.connector === null && <Text as="span" variant="content-compact" className="text-muted-foreground">{t`Deleted user`}</Text>}
+    {event.userId === null && event.connector === null && <Text as="span" variant="content-compact" className="text-default-secondary">{t`Deleted user`}</Text>}
   </>
 );
 
@@ -174,7 +174,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
                   {moves.map((move) => <AxisMovePill key={move.axis} move={move} inScope={isScopeEvent(event)} />)}
                 </div>
               )}
-              {event.comment && <Text variant="content-compact" className="italic text-muted-foreground">"{event.comment}"</Text>}
+              {event.comment && <Text variant="content-compact" className="italic text-default-secondary">"{event.comment}"</Text>}
             </div>
           </div>
         );
@@ -186,7 +186,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
         const event = row.original;
         return (
           <div className="py-3">
-            <Text variant="content-compact" className="flex h-7 items-center justify-end whitespace-nowrap text-muted-foreground">
+            <Text variant="content-compact" className="flex h-7 items-center justify-end whitespace-nowrap text-default-secondary">
               {formatDateTime(event.createdAt)}
             </Text>
           </div>
@@ -200,11 +200,11 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
   }));
 
   if (isLoading) {
-    return <p className="text-muted-foreground"><Trans>Loading history…</Trans></p>;
+    return <p className="text-default-secondary"><Trans>Loading history…</Trans></p>;
   }
 
   if (!events || events.length === 0) {
-    return <p className="text-muted-foreground"><Trans>No history yet. Changes will appear here after the first save.</Trans></p>;
+    return <p className="text-default-secondary"><Trans>No history yet. Changes will appear here after the first save.</Trans></p>;
   }
 
   return (
@@ -231,7 +231,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
                 <EventAuthor event={selectedEvent} />
                 {inScope && <EventLevelTag event={selectedEvent} />}
               </span>
-              <Text variant="content-compact" className="text-muted-foreground">
+              <Text variant="content-compact" className="text-default-secondary">
                 {formatDateTime(selectedEvent.createdAt)}
               </Text>
             </div>

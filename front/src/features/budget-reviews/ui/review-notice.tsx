@@ -4,8 +4,8 @@ import type { FunctionComponent, ReactNode } from 'react';
 type NoticeTone = 'warning' | 'info';
 
 const TONES: Record<NoticeTone, { background: string, icon: string }> = {
-  warning: { background: 'var(--fds-color-feedback-warning-secondary-transparency-30)', icon: 'text-feedback-warning-primary' },
-  info: { background: 'var(--fds-color-feedback-info-secondary-transparency-30)', icon: 'text-feedback-info-primary' },
+  warning: { background: 'var(--color-feedback-warning-secondary-transparency-30)', icon: 'text-feedback-warning-primary' },
+  info: { background: 'var(--color-feedback-info-secondary-transparency-30)', icon: 'text-feedback-info-primary' },
 };
 
 interface ReviewNoticeProps {
@@ -19,7 +19,7 @@ export const ReviewNotice: FunctionComponent<ReviewNoticeProps> = ({ children, a
   const colors = TONES[tone ?? 'warning'];
   return (
     <div
-      className="flex items-center justify-between gap-4 rounded-[var(--fds-radius-sm)] px-4 py-3"
+      className="flex items-center justify-between gap-4 rounded-[var(--radius-sm)] px-4 py-3"
       style={{ background: colors.background }}
     >
       <Text as="span" variant="content-compact" className="flex items-center gap-2.5">

@@ -136,7 +136,7 @@ export const ThreatAttributionsTable: FunctionComponent<ThreatAttributionsTableP
           />
         )}
         emptyState={(
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             {isEmpty ? t`No known threat is attributed to it, nor is it attributed to one.` : t`No threat matches this search.`}
           </Text>
         )}

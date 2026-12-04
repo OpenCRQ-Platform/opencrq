@@ -53,17 +53,17 @@ export const FunctionFigures: FunctionComponent<FunctionFiguresProps> = ({
 
   return (
     <>
-      <Text as="p" variant="title-md" className="tabular-nums leading-none">{covered.length}</Text>
-      <Text variant="content-compact" className="text-muted-foreground">{unit}</Text>
+      <Text as="p" variant="title-md" className="tabular-nums">{covered.length}</Text>
+      <Text variant="content-compact" className="text-default-secondary">{unit}</Text>
 
       {notDeployedOnScope && (
-        <p className="mt-4 text-muted-foreground"><Trans>Not deployed on this scope</Trans></p>
+        <p className="mt-4 text-default-secondary"><Trans>Not deployed on this scope</Trans></p>
       )}
 
       {measured !== null && (
         <div className="mt-4 flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
-            <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Proof coverage</Trans></Text>
+            <Text as="span" variant="content-compact" className="uppercase text-default-secondary"><Trans>Proof coverage</Trans></Text>
             <Text as="span" variant="content-compact" className="tabular-nums">
               {formatRateReadout(measured.coverageRate, measured.tested, measured.credited)}
             </Text>
@@ -78,13 +78,13 @@ export const FunctionFigures: FunctionComponent<FunctionFiguresProps> = ({
       {measured !== null && measured.tested > 0 && (
         <div className="mt-3 flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
-            <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Success rate</Trans></Text>
+            <Text as="span" variant="content-compact" className="uppercase text-default-secondary"><Trans>Success rate</Trans></Text>
             <Text as="span" variant="content-compact" className="tabular-nums">
               {formatRateReadout(measured.successRate, measured.met, measured.tested)}
             </Text>
           </div>
           <ProofMeter ratio={measured.successRate} tone={measured.tone} />
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             {measured.missed > 0 && describeMisses(isPrevention, measured.missed)}
             {measured.missed > 0 && freshness !== null && ' · '}
             {freshness}

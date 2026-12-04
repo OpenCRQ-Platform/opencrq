@@ -11,7 +11,7 @@ import {
   threatNotFoundData,
   useLiveThreatDetail,
 } from '../../../../../../features';
-import { trpcClient } from '../../../../../../lib';
+import { readByAddress, trpcClient } from '../../../../../../lib';
 
 const ThreatDetailLayout = () => {
   const detail = useLiveThreatDetail(Route.useLoaderData().detail);
@@ -60,7 +60,7 @@ const ThreatNotFound = ({ data }: NotFoundRouteProps) => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId')({
   loader: async ({ params }) => {
-    const detail = await trpcClient.threats.getDetail.query({ id: params.threatId });
+    const detail = await readByAddress(trpcClient.threats.getDetail.query({ id: params.threatId }));
     if (!detail) {
       // A threat the reader's OpenCTI rights hide is not an absent one.
       throw notFound({ data: await threatNotFoundData(() => trpcClient.threats.isHidden.query({ id: params.threatId })) });

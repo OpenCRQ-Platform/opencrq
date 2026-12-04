@@ -22,7 +22,7 @@ export const MaturityGauge: FunctionComponent<{ meanLevel: number | null, label:
         <span
           role="img"
           className={cn(
-            'absolute inset-x-0 text-center font-title-2xl text-title-2xl font-medium leading-[var(--fds-leading-tight)] tracking-title-2xl tabular-nums',
+            'absolute inset-x-0 text-center font-title-2xl text-title-2xl font-medium leading-[var(--leading-tight)] tracking-title-2xl tabular-nums',
             paint === null && 'text-default-secondary',
           )}
           style={{ top: centre, transform: 'translateY(-50%)', ...(paint === null ? {} : { color: paint.text }) }}

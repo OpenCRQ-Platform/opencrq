@@ -34,27 +34,27 @@ export const WizardSelectionCard: FunctionComponent<WizardSelectionCardProps> = 
     disabled={disabled}
     className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-all duration-150 ${
       selected
-        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-        : 'hover:border-primary/50 hover:shadow-sm'
+        ? 'border-filigran-brand-primary bg-filigran-brand-primary/5 ring-1 ring-filigran-brand-primary'
+        : 'hover:border-filigran-brand-primary/50 hover:shadow-sm'
     } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
   >
     <Text
       as="div"
       variant="content-compact-bold"
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${
-        selected ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+        selected ? 'bg-filigran-brand-primary/10 text-filigran-brand-primary' : 'bg-elevation-highlight text-default-secondary'
       }`}
     >
       {getInitials(name)}
     </Text>
     <div className="min-w-0 flex-1">
-      <Text variant="content-compact-medium" className="leading-tight">{name}</Text>
+      <Text variant="content-compact-medium">{name}</Text>
       {description && (
-        <Text variant="content-compact" className="mt-0.5 line-clamp-2 text-muted-foreground">{description}</Text>
+        <Text variant="content-compact" className="mt-0.5 line-clamp-2 text-default-secondary">{description}</Text>
       )}
     </div>
     {selected && (
-      <Icon name="check" size={16} className="shrink-0 text-primary" />
+      <Icon name="check" size={16} className="shrink-0 text-filigran-brand-primary" />
     )}
   </button>
 );

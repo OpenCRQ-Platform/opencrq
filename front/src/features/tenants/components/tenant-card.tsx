@@ -50,7 +50,7 @@ export const TenantCard: FunctionComponent<TenantCardProps> = ({
       <div className="flex items-center gap-2">
         {isCurrent === true && <CurrentMark label={t`Current tenant`} />}
         {(onRename !== undefined || onDelete !== undefined) && (
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             {onRename !== undefined && (
               <IconActionsItem
                 onClick={(e) => {

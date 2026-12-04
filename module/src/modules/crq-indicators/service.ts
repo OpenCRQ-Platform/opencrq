@@ -34,6 +34,7 @@ import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis } from '../controls/capability/constants';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
+import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
 import { organizationsService, REVENUE_BAND_VALUES } from '../organizations';
@@ -263,7 +264,13 @@ interface OrganizationFirmography {
 
 interface AutoTefDeps {
   riskScenarios: {
-    getRiskScenarioPricingSubject: (id: string) => Promise<{ attackOutcomeId: string, organizationId: string, tefMode: TefMode } | undefined>,
+    getRiskScenarioPricingSubject: (id: string) => Promise<{
+      attackOutcomeId: string,
+      organizationId: string,
+      tefMode: TefMode,
+      sensitivityLifetimeYears?: number | null,
+      decryptionHorizonYears?: number | null,
+    } | undefined>,
   },
   organizations: {
     getOrganization: (id: string) => Promise<OrganizationFirmography | undefined>,
@@ -1210,7 +1217,12 @@ const runAttackRunEngine = async (
     unknownCriticalityCountsAs: settings.unknownCriticalityCountsAs,
     withoutInitialAccess,
     tef,
-    lossDrivers: lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! })),
+    // Harvest now, decrypt later: a scenario stating a data sensitivity lifetime prices only the share
+    // of its loss still sensitive at the decryption horizon; any other scenario keeps its drivers as they are.
+    lossDrivers: scaleLossDriversBySensitivity(
+      lossEstimates.map((lossEstimate) => ({ min: lossEstimate.minValue!, likely: lossEstimate.likelyValue!, max: lossEstimate.maxValue! })),
+      dataSensitivityLifetimeOf(scenario),
+    ),
     reactionTimeHours: reactionTimeRangeOf(reactionTime),
     worlds: Math.min(settings.iterations, MAX_CRQ_ITERATIONS),
     seed: riskScenarioId,

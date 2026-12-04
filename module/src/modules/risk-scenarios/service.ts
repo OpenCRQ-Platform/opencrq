@@ -329,6 +329,8 @@ export const riskScenariosService = defineService(
     attackOutcomeId: string,
     primaryAssetIds: Array<string>,
     businessValueCategoryIds?: Array<string>,
+    sensitivityLifetimeYears?: number | null,
+    decryptionHorizonYears?: number | null,
   }) => {
     const { primaryAssetIds: rawPrimaryAssetIds, businessValueCategoryIds: rawCategoryIds, ...scenarioValues } = values;
     const primaryAssetIds = [...new Set(rawPrimaryAssetIds)];
@@ -373,6 +375,8 @@ export const riskScenariosService = defineService(
     tefMode?: TefMode,
     primaryAssetIds?: Array<string>,
     businessValueCategoryIds?: Array<string>,
+    sensitivityLifetimeYears?: number | null,
+    decryptionHorizonYears?: number | null,
   }): Promise<boolean> => {
     const { primaryAssetIds: rawPrimaryAssetIds, businessValueCategoryIds: rawCategoryIds, ...fields } = values;
     const primaryAssetIds = rawPrimaryAssetIds !== undefined ? [...new Set(rawPrimaryAssetIds)] : undefined;

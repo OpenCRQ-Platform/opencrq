@@ -60,7 +60,7 @@ const DefaultThreatsAction: FunctionComponent = () => {
       return <Text as="p" variant="content-compact" className="text-default-secondary">{t`An administrator enables it.`}</Text>;
     case 'open-integrations':
       return (
-        <Link {...getConnectors().default_threats.linkOption} className="text-primary underline-offset-4 hover:underline">
+        <Link {...getConnectors().default_threats.linkOption} className="text-filigran-brand-primary underline-offset-4 hover:underline">
           <Text as="span" variant="content-compact">{t`Follow in Integrations`}</Text>
         </Link>
       );

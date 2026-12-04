@@ -100,13 +100,6 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
 
 ## Chip (`@filigran/design-system@1.12.1`)
 
-- **Runtime variable outside the `--fds-` namespace.** A data-coloured `Chip` sets its label colour
-  inline as `--chip-data-ink-dark` and `--chip-data-ink-light`, while `Button` publishes
-  `--fds-button-color-ink`. A host that namespaces the design system tokens (OpenCRQ prefixes every
-  reference with `--fds-` in `front/scripts/generate-fds-css.ts`) reads an unset variable, and label
-  chips lose their edge and ink in standard colours. Stopgap: `--chip-data-ink-` in
-  `PRESERVED_NAMESPACES` of that script, guarded by `front/src/styles/fds.test.ts`. Ask: publish the
-  Chip variable under the `--fds-` namespace, like Button, so the stopgap goes.
 - **Usage contract out of date.** `usage-contracts/Chip.md` at 1.12.0 still says data colours are
   filled and do not change under pastel, which contradicts the 1.12.0 CHANGELOG (standard colours:
   inset edge and text in the label colour; pastel: the wash, default text, no edge). Ask: align the
@@ -134,3 +127,23 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
 - **Stacking is the host's to repair.** The viewport and the `Drawer` panel share the
   `--fds-z-overlay` level and the later portal wins, so a toast raised under an open drawer paints
   below it. Ask: a level for transient messages above the overlay, reported upstream as a bug.
+
+## Host setup (`@filigran/design-system@1.14.0`)
+
+- **Strategy B misses two lines.** The "CSS Import Strategy" of `llms-full.txt` has a Tailwind 4 host
+  import `tokens/theme.css` and `styles/gradient-helpers.css`, and `@source` `dist/index.mjs`. But
+  `index.mjs` only re-exports `dist/components/*/index.mjs`, so that `@source` finds none of the
+  components' classes, and `styles/motion.css`, which holds the drawer, snackbar and skeleton
+  keyframes, is not listed. Stopgap: `front/src/styles.css` scans `dist/**/*.mjs` and imports
+  `motion.css`. Ask: list both in the strategy.
+
+## Data-visualisation palette (`@filigran/design-system@1.14.0`)
+
+- **No categorical palette.** A chart that tells series or categories apart by hue, with no state to
+  convey, has no token: the second ApexCharts series, the slick dashboard's technique and leverage
+  bars, the asset type colours of the dependency graph, the attack outcome colours of the top risks
+  flow and the NIST CSF function colours. Stopgap: named constants beside each chart
+  (`components/shared/chart-utils.ts`, `features/dashboard/widgets/slick-*-widget.tsx`,
+  `features/asset-dependencies/dependency-graph-utils.ts`, `features/dashboard/top-risks-flow-utils.ts`,
+  `features/budget-reviews/budget-review-csf-utils.ts`). Ask: an ordered categorical palette, light and
+  dark, as `@theme` colours.

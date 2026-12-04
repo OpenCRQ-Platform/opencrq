@@ -31,7 +31,7 @@ const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?:
         <span className="font-mono font-medium">{row.name}</span>
         {marks}
       </span>
-      {row.detail !== null && <Text as="span" variant="content-compact" className="truncate text-muted-foreground">{row.detail}</Text>}
+      {row.detail !== null && <Text as="span" variant="content-compact" className="truncate text-default-secondary">{row.detail}</Text>}
     </span>
   );
 };
@@ -45,7 +45,7 @@ const ScoreHeader = (): ReactElement => (
         <span>
           <Trans>The worst finding's score, raised when the vulnerability reaches other assets at a close level. Capped at 100.</Trans>
         </span>
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           <Trans>A worst finding at 85 on 1,000 assets gives 91, in the critical band.</Trans>
         </span>
       </InfoTooltip>
@@ -104,7 +104,7 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
       return (
         <span className="flex items-baseline gap-1.5">
           <span className="font-medium tabular-nums" style={{ color: severityBandFigureColor(worstBand) }}>{worstScore}</span>
-          <Text as="span" variant="content-compact" className="text-muted-foreground">{severityBandLabel(worstBand)}</Text>
+          <Text as="span" variant="content-compact" className="text-default-secondary">{severityBandLabel(worstBand)}</Text>
         </span>
       );
     },
@@ -134,7 +134,7 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
         <span className="flex items-center gap-2">
           {knownExploited === true && <Chip severity="critical" label={t`Known exploited`} />}
           {epssPercent !== null && (
-            <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+            <span className="whitespace-nowrap tabular-nums text-default-secondary">
               <Trans>EPSS {epssPercent}%</Trans>
             </span>
           )}
@@ -162,7 +162,7 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
         return <EmptyValue />;
       }
       return (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {plural(days, { one: '# day', other: '# days' })}
         </span>
       );

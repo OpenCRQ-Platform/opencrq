@@ -50,7 +50,7 @@ const ChangeRowLink: FunctionComponent<{ event: ChangeEvent, className: string, 
   if (link === null) {
     return <div className={className} {...focus}>{children}</div>;
   }
-  const linkClassName = cn(className, 'hover:bg-[var(--fds-bg-elevation-default-layer-3)]');
+  const linkClassName = cn(className, 'hover:bg-[var(--bg-elevation-default-layer-3)]');
   if (link.kind === 'technique') {
     return <Link {...techniqueLink(link.externalId)} className={linkClassName} {...focus}>{children}</Link>;
   }
@@ -78,15 +78,15 @@ const ChangeValues: FunctionComponent<{ event: ChangeEvent }> = ({ event }) => {
   }
   return (
     <Text as="span" variant="content-compact" className="inline-flex shrink-0 items-center justify-end gap-1.5 tabular-nums">
-      <span className="text-muted-foreground">{formatChangeValue(view, event.item, values.format, values.before)}</span>
-      <Icon name="arrow-right" size={16} className="text-muted-foreground" aria-label={t`to`} />
+      <span className="text-default-secondary">{formatChangeValue(view, event.item, values.format, values.before)}</span>
+      <Icon name="arrow-right" size={16} className="text-default-secondary" aria-label={t`to`} />
       {formatChangeValue(view, event.item, values.format, values.after)}
     </Text>
   );
 };
 
 const EngineRow: FunctionComponent<{ event: ChangeEvent }> = ({ event }) => (
-  <ChangeRowLink event={event} className="grid grid-cols-[minmax(0,1fr)_auto_22px] items-center gap-2.5 border-t border-[var(--fds-border-elevation-subtle)] px-1 py-2">
+  <ChangeRowLink event={event} className="grid grid-cols-[minmax(0,1fr)_auto_22px] items-center gap-2.5 border-t border-elevation-subtle px-1 py-2">
     <Text as="span" variant="content-compact">{changeSentence(event)}</Text>
     <ChangeValues event={event} />
     <EffectMark direction={event.direction} />
@@ -111,8 +111,8 @@ const eventKey = (event: ChangeEvent): string =>
 export const DatedRow: FunctionComponent<{ event: ChangeEvent, focus?: RowFocus }> = ({ event, focus }) => {
   const view = CATEGORY_VIEWS[event.category];
   return (
-    <ChangeRowLink event={event} focus={focus} className="flex items-center gap-3 rounded-sm border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] px-3.5 py-2.5">
-      <Text as="span" variant="content-compact" className="w-40 shrink-0 uppercase text-muted-foreground">{view.label()}</Text>
+    <ChangeRowLink event={event} focus={focus} className="flex items-center gap-3 rounded-sm border border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)] px-3.5 py-2.5">
+      <Text as="span" variant="content-compact" className="w-40 shrink-0 uppercase text-default-secondary">{view.label()}</Text>
       <Text as="span" variant="content-compact" className="flex-1">{changeSentence(event)}</Text>
       {event.values !== null && <ChangeValues event={event} />}
       <EffectMark direction={event.direction} />
@@ -154,7 +154,7 @@ const GroupRow: FunctionComponent<GroupRowProps> = ({ event, group, comparison, 
   };
   return (
     <div
-      className={cn('flex flex-col rounded-sm border bg-[var(--fds-bg-elevation-default-layer-2)]', open ? 'border-primary' : 'border-[var(--fds-border-elevation-subtle)]')}
+      className={cn('flex flex-col rounded-sm border bg-[var(--bg-elevation-default-layer-2)]', open ? 'border-filigran-brand-primary' : 'border-elevation-subtle')}
       onMouseOver={(over) => mark(over.target)}
       onMouseLeave={() => {
         marked.current = null;
@@ -169,21 +169,21 @@ const GroupRow: FunctionComponent<GroupRowProps> = ({ event, group, comparison, 
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex cursor-pointer items-center gap-3 rounded-sm px-3.5 py-2.5 text-left hover:bg-[var(--fds-bg-elevation-default-layer-3)] focus-visible:outline-none focus-visible:ring-2 ring-focus"
+        className="flex cursor-pointer items-center gap-3 rounded-sm px-3.5 py-2.5 text-left hover:bg-[var(--bg-elevation-default-layer-3)] focus-visible:outline-none focus-visible:ring-2 ring-focus"
       >
-        <Text as="span" variant="content-compact" className="w-40 shrink-0 uppercase text-muted-foreground">{view.label()}</Text>
+        <Text as="span" variant="content-compact" className="w-40 shrink-0 uppercase text-default-secondary">{view.label()}</Text>
         <Text as="span" variant="content-compact" className="flex-1">
           {sentence?.headline}
-          {sentence !== undefined && sentence.breakdown !== '' && <span className="text-muted-foreground">{` · ${sentence.breakdown}`}</span>}
+          {sentence !== undefined && sentence.breakdown !== '' && <span className="text-default-secondary">{` · ${sentence.breakdown}`}</span>}
         </Text>
-        <Text as="span" variant="content-compact" className="text-primary">{open ? <Trans>Hide</Trans> : <Trans>Show</Trans>}</Text>
+        <Text as="span" variant="content-compact" className="text-filigran-brand-primary">{open ? <Trans>Hide</Trans> : <Trans>Show</Trans>}</Text>
         <span className="flex items-center gap-1">
           {group.up > 0 && <Chip label={`↑ ${group.up}`} severity="critical" className="tabular-nums" />}
           {group.down > 0 && <Chip label={`↓ ${group.down}`} severity="low" className="tabular-nums" />}
         </span>
       </button>
       {open && (
-        <div className="border-t border-[var(--fds-border-elevation-subtle)] px-3.5 pb-3 pt-3">
+        <div className="border-t border-elevation-subtle px-3.5 pb-3 pt-3">
           <RunChangesGroupTable comparison={comparison} category={event.category} group={group} />
         </div>
       )}
@@ -202,7 +202,7 @@ interface RunChangesChronologyProps {
   onMarker: (marker: LabelledMarker | null) => void,
 }
 
-const Rail: FunctionComponent = () => <span className="w-0.5 flex-1 bg-[var(--fds-border-elevation-subtle)]" />;
+const Rail: FunctionComponent = () => <span className="w-0.5 flex-1 bg-[var(--border-elevation-subtle)]" />;
 
 const NodeRows: FunctionComponent<{ node: ChronologyNode, comparison: ComparedRuns, onMarker: RunChangesChronologyProps['onMarker'] }> = ({ node, comparison, onMarker }) => {
   const show = () => onMarker({ ...node.marker, label: stopLabel(node) });
@@ -221,28 +221,28 @@ export const RunChangesChronology: FunctionComponent<RunChangesChronologyProps> 
     <Paper className="flex flex-col" onMouseLeave={() => onMarker(null)}>
       <ol aria-label={t`Chronology of the changes`} className="grid grid-cols-[136px_28px_minmax(0,1fr)] gap-x-4">
         <li className="contents">
-          <Text as="span" variant="content-compact" className="whitespace-nowrap text-right leading-8 text-muted-foreground">{beforeLabel}</Text>
+          <Text as="span" variant="content-compact" className="whitespace-nowrap text-right text-default-secondary">{beforeLabel}</Text>
           <span aria-hidden className="flex flex-col items-center self-stretch">
-            <span className="mt-2 size-4 rounded-full border-[3px] border-muted-foreground" />
+            <span className="mt-2 size-4 rounded-full border-[3px] border-elevation-default" />
             <Rail />
           </span>
           <div className="flex items-baseline gap-3 pb-5">
             <span className="font-medium leading-8"><Trans>Earlier run</Trans></span>
-            <Text as="span" variant="title-sm" className="text-muted-foreground">{beforeValue}</Text>
+            <Text as="span" variant="title-sm" className="text-default-secondary">{beforeValue}</Text>
           </div>
         </li>
 
         {nodes.map((node) => (
           <li key={`${node.kind}-${node.at.getTime()}`} className="contents">
-            <Text as="span" variant="content-compact" className={cn('whitespace-nowrap pt-0.5 text-right leading-5', node.withTime ? 'text-default-primary' : 'text-muted-foreground')}>{stopLabel(node)}</Text>
+            <Text as="span" variant="content-compact" className={cn('whitespace-nowrap pt-0.5 text-right', node.withTime ? 'text-default-primary' : 'text-default-secondary')}>{stopLabel(node)}</Text>
             <span aria-hidden className="flex flex-col items-center self-stretch">
               {node.kind === 'run'
-                ? <span className="mt-1 size-3.5 rounded-full border-2 border-primary" />
-                : <span className="mt-1.5 size-2.5 rounded-full bg-primary" />}
+                ? <span className="mt-1 size-3.5 rounded-full border-2 border-filigran-brand-primary" />
+                : <span className="mt-1.5 size-2.5 rounded-full bg-filigran-brand-primary" />}
               <Rail />
             </span>
             <div className="flex flex-col gap-2 pb-4.5">
-              {node.kind === 'run' && <Text as="span" variant="content-compact-medium" className="leading-6"><Trans context="engine run">Run</Trans></Text>}
+              {node.kind === 'run' && <Text as="span" variant="content-compact-medium"><Trans context="engine run">Run</Trans></Text>}
               <NodeRows node={node} comparison={comparison} onMarker={onMarker} />
             </div>
           </li>
@@ -252,14 +252,14 @@ export const RunChangesChronology: FunctionComponent<RunChangesChronologyProps> 
           <li className="contents">
             <span />
             <span aria-hidden className="flex flex-col items-center self-stretch"><Rail /></span>
-            <Text variant="content-compact" className="pb-5 pt-1 text-muted-foreground"><Trans>No change of these categories between the two runs</Trans></Text>
+            <Text variant="content-compact" className="pb-5 pt-1 text-default-secondary"><Trans>No change of these categories between the two runs</Trans></Text>
           </li>
         )}
 
         <li className="contents">
-          <Text as="span" variant="content-compact" className="whitespace-nowrap text-right leading-8">{afterLabel}</Text>
+          <Text as="span" variant="content-compact" className="whitespace-nowrap text-right">{afterLabel}</Text>
           <span aria-hidden className="flex flex-col items-center">
-            <span className="mt-2 size-4 rounded-full bg-primary" />
+            <span className="mt-2 size-4 rounded-full bg-filigran-brand-primary" />
           </span>
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
@@ -269,8 +269,8 @@ export const RunChangesChronology: FunctionComponent<RunChangesChronologyProps> 
             </div>
             <NodeRows node={after} comparison={comparison} onMarker={onMarker} />
             {balance.length > 0 && (
-              <div className="flex flex-col rounded-sm border border-[var(--fds-border-elevation-subtle)] bg-[var(--fds-bg-elevation-default-layer-2)] px-3.5 py-1.5">
-                <Text as="span" variant="content-compact" className="py-2 text-muted-foreground">
+              <div className="flex flex-col rounded-sm border border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)] px-3.5 py-1.5">
+                <Text as="span" variant="content-compact" className="py-2 text-default-secondary">
                   <Trans>What the engine computed differently between the run of {beforeLabel} and the run of {afterLabel}</Trans>
                 </Text>
                 {balance.map((event) => <EngineRow key={eventKey(event)} event={event} />)}

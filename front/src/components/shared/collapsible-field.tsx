@@ -19,7 +19,7 @@ export const CollapsibleField: FunctionComponent<CollapsibleFieldProps> = ({ tit
     <Accordion type="single" collapsible>
       <AccordionItem value="field" className="border-none">
         <AccordionTrigger className="px-0 hover:no-underline!">
-          <Text variant="content-compact" className="text-muted-foreground">{title}</Text>
+          <Text variant="content-compact" className="text-default-secondary">{title}</Text>
         </AccordionTrigger>
         <AccordionContent className="px-0">
           <p className="whitespace-pre-wrap">{value ?? <EmptyValue />}</p>

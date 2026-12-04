@@ -9,7 +9,7 @@ export const Toaster: FunctionComponent = () => {
 
   return (
     <SnackbarProvider>
-      {toasts.map(({ id, open, variant, title, description, duration, action, actionAltText }) => (
+      {toasts.map(({ id, open, variant, title, description, duration, action, actionAltText, onClose }) => (
         <Snackbar
           key={id}
           {...toSnackbarProps({ variant, title, description })}
@@ -20,6 +20,7 @@ export const Toaster: FunctionComponent = () => {
           closeLabel={t`Close`}
           onOpenChange={(isOpen) => {
             if (!isOpen) {
+              onClose?.();
               dismiss(id);
             }
           }}

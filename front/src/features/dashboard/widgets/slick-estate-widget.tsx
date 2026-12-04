@@ -133,7 +133,7 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
           {Array.from({ length: SKELETON_ROWS }).map((_, index) => <Skeleton key={index} className="h-9 w-full" />)}
         </SkeletonGroup>
       ) : rows.length === 0 ? (
-        <Text variant="content-compact" className="text-muted-foreground py-10 text-center">
+        <Text variant="content-compact" className="text-default-secondary py-10 text-center">
           <Trans>No supporting asset in scope.</Trans>
         </Text>
       ) : (
@@ -150,8 +150,8 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
                     <Text as="span" variant={row.accent ? 'content-base-bold' : 'content-base-medium'} className="min-w-0 truncate">
                       {row.label}
                     </Text>
-                    <Text as="span" variant="content-compact" className="text-muted-foreground shrink-0">
-                      <Figure className={row.accent ? 'text-red-600 dark:text-red-400' : 'text-foreground'}>
+                    <Text as="span" variant="content-compact" className="text-default-secondary shrink-0">
+                      <Figure className={row.accent ? 'text-feedback-error-primary' : 'text-default-primary'}>
                         {row.share === null ? <EmptyValue /> : formatFractionAsPercent(row.share, 1)}
                       </Figure>
                       {' · '}
@@ -160,14 +160,14 @@ export const SlickEstateWidget: FunctionComponent<SlickEstateWidgetProps> = ({ o
                   </div>
                   <MagnitudeBar
                     ratio={row.share ?? 0}
-                    className={row.accent ? 'bg-red-600/70 dark:bg-red-400/70' : 'bg-primary/60'}
+                    className={row.accent ? 'bg-feedback-error-primary/70' : 'bg-filigran-brand-primary/60'}
                   />
                 </div>
               );
             })}
           </div>
 
-          <div className="text-muted-foreground flex items-baseline gap-2 border-t pt-2.5">
+          <div className="text-default-secondary flex items-baseline gap-2 border-t pt-2.5">
             <Caption><Trans>Estate</Trans></Caption>
             <Text as="span" variant="content-compact">
               <Trans>{totalImpacted} of {totalAssets} assets carry findings</Trans>

@@ -74,7 +74,7 @@ export const ThreatHero: FunctionComponent<ThreatHeroProps> = ({ detail }) => {
           {/* A name longer than the room the actions leave keeps its ellipsis and shows whole on hover. */}
           <TooltipHintProvider>
             <TooltipHint hint={analysis.name}>
-              <Text as="h1" id={titleId} variant="title-md" className="m-0 truncate">{analysis.name}</Text>
+              <Text as="h1" id={titleId} variant="title-md" className="truncate">{analysis.name}</Text>
             </TooltipHint>
           </TooltipHintProvider>
           <div className="flex flex-wrap gap-2">

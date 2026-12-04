@@ -25,12 +25,12 @@ const buildConicGradient = (segments: ReadonlyArray<ChartSegment>, total: number
 };
 
 export const PieChart: FunctionComponent<PieChartProps> = ({ segments, total, size, ariaLabel, ariaDescribedBy }) => {
-  const className = `shrink-0 rounded-full border border-border ${size}`;
+  const className = `shrink-0 rounded-full border border-elevation-subtle ${size}`;
 
   // Every share is zero when the total is, and a gradient of empty stops paints a solid disc of
   // the last colour — an empty disc says there is nothing to split, which is what happened.
   if (total === 0) {
-    return <div aria-label={ariaLabel} className={`bg-muted ${className}`} role="img" />;
+    return <div aria-label={ariaLabel} className={`bg-elevation-highlight ${className}`} role="img" />;
   }
 
   return (

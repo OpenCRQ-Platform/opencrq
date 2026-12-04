@@ -1,0 +1,5 @@
+ALTER TABLE "risk_scenarios" ADD COLUMN "sensitivity_lifetime_years" double precision;--> statement-breakpoint
+ALTER TABLE "risk_scenarios" ADD COLUMN "decryption_horizon_years" double precision;--> statement-breakpoint
+ALTER TABLE "risk_scenarios" ADD CONSTRAINT "risk_scenarios_data_sensitivity_pair_ck" CHECK (("risk_scenarios"."sensitivity_lifetime_years" IS NULL) = ("risk_scenarios"."decryption_horizon_years" IS NULL));--> statement-breakpoint
+ALTER TABLE "risk_scenarios" ADD CONSTRAINT "risk_scenarios_sensitivity_lifetime_ck" CHECK ("risk_scenarios"."sensitivity_lifetime_years" IS NULL OR ("risk_scenarios"."sensitivity_lifetime_years" > 0 AND "risk_scenarios"."sensitivity_lifetime_years" <= 100));--> statement-breakpoint
+ALTER TABLE "risk_scenarios" ADD CONSTRAINT "risk_scenarios_decryption_horizon_ck" CHECK ("risk_scenarios"."decryption_horizon_years" IS NULL OR ("risk_scenarios"."decryption_horizon_years" >= 0 AND "risk_scenarios"."decryption_horizon_years" <= 100));

@@ -28,7 +28,7 @@ const SignalPip: FunctionComponent<{ active: boolean, label: string, icon: React
   <TooltipHintProvider>
     <Tooltip>
       <TooltipTrigger className="cursor-default" aria-label={label}>
-        <span className={cn('inline-flex', active ? 'text-foreground' : 'text-muted-foreground/30')}>
+        <span className={cn('inline-flex', active ? 'text-default-primary' : 'text-default-disabled')}>
           {icon}
         </span>
       </TooltipTrigger>
@@ -88,24 +88,24 @@ const DrawerBody: FunctionComponent<{ requirement: RequirementDrawerTarget }> = 
       {isDetailPending && <CardField title={t`Description`}><SkeletonGroup label={t`Loading`} loading><Skeleton className="h-5 w-2/3" /></SkeletonGroup></CardField>}
       {isDetailError && (
         <CardField title={t`Description`}>
-          <Text variant="content-compact" className="text-muted-foreground"><Trans>Could not load the description.</Trans></Text>
+          <Text variant="content-compact" className="text-default-secondary"><Trans>Could not load the description.</Trans></Text>
         </CardField>
       )}
       {!isDetailPending && !isDetailError && <DescriptionField title={t`Description`} value={detail?.description ?? null} />}
       <div className="flex flex-col gap-2">
-        <Text as="span" variant="content-compact-medium" className="text-muted-foreground"><Trans>Drata controls</Trans></Text>
+        <Text as="span" variant="content-compact-medium" className="text-default-secondary"><Trans>Drata controls</Trans></Text>
         {isControlsPending && <SkeletonGroup label={t`Loading`} loading><Skeleton className="h-5 w-2/3" /></SkeletonGroup>}
         {isControlsError && (
-          <Text variant="content-compact" className="text-muted-foreground"><Trans>Could not load the controls.</Trans></Text>
+          <Text variant="content-compact" className="text-default-secondary"><Trans>Could not load the controls.</Trans></Text>
         )}
         {isControlsSuccess && controls.length === 0 && (
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>Drata maps no control to this requirement.</Trans>
           </Text>
         )}
         {readiness.active > 0 && (
           <>
-            <Text as="span" variant="content-compact" className="text-muted-foreground">
+            <Text as="span" variant="content-compact" className="text-default-secondary">
               {t({
                 message: plural(activeCount, {
                   one: `${readyCount} of # control ready`,
@@ -120,7 +120,7 @@ const DrawerBody: FunctionComponent<{ requirement: RequirementDrawerTarget }> = 
             />
           </>
         )}
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-[color:var(--border-elevation-subtle)]">
           {controls.map((control) => <ControlRow key={control.id} control={control} />)}
         </div>
       </div>

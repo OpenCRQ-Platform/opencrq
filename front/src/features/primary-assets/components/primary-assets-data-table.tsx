@@ -100,7 +100,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
       header: t`Reference`,
       size: 120,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.reference ?? <EmptyValue />}
         </span>
       ),
@@ -123,7 +123,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
       header: t`Business function`,
       size: 160,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.businessFunction ?? <EmptyValue />}
         </span>
       ),
@@ -163,7 +163,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
       header: t`Owner`,
       size: 150,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.owner?.name ?? <EmptyValue />}
         </span>
       ),
@@ -172,7 +172,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
       id: 'description',
       header: t`Description`,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.description ?? <EmptyValue />}
         </span>
       ),
@@ -183,7 +183,7 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
       enableResizing: false,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center justify-end">
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();

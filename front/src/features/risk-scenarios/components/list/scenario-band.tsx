@@ -12,7 +12,7 @@ interface ScenarioBandProps {
 
 /** A run older than the p10 and p90 columns carries no band until its scenario runs again. */
 export const ScenarioBand: FunctionComponent<ScenarioBandProps> = ({ p10, p90, format, className }) => {
-  const classes = cn('text-muted-foreground tabular-nums whitespace-nowrap', className);
+  const classes = cn('text-default-secondary tabular-nums whitespace-nowrap', className);
   if (p10 === null || p90 === null) {
     return <Text as="span" variant="content-compact" className={classes}><Trans>Band not computed</Trans></Text>;
   }

@@ -46,8 +46,8 @@ const IntegrationsLink: FunctionComponent = () => {
   const { linkOption } = getConnectors()[SOURCE];
 
   return (
-    <div className="flex items-center border-t border-[var(--fds-border-elevation-subtle)] pt-4">
-      <Link {...linkOption} className="ml-auto text-primary underline-offset-4 hover:underline">
+    <div className="flex items-center border-t border-elevation-subtle pt-4">
+      <Link {...linkOption} className="ml-auto text-filigran-brand-primary underline-offset-4 hover:underline">
         <Text as="span" variant="content-compact">{t`Follow in Integrations`}</Text>
       </Link>
     </div>

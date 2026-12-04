@@ -89,7 +89,7 @@ const CveDetailPage = () => {
       header: t`Category`,
       size: 160,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.assetCategoryId ?? <EmptyValue />}
         </span>
       ),
@@ -100,7 +100,7 @@ const CveDetailPage = () => {
       header: t`Criticality`,
       size: 120,
       cell: ({ row }): ReactElement => (
-        <span className="text-muted-foreground">
+        <span className="text-default-secondary">
           {row.original.assetCriticality ?? <EmptyValue />}
         </span>
       ),
@@ -129,7 +129,7 @@ const CveDetailPage = () => {
           return <EmptyValue />;
         }
         return (
-          <span className="text-muted-foreground">
+          <span className="text-default-secondary">
             {formatDate(dateValue)}
           </span>
         );
@@ -173,12 +173,12 @@ const CveDetailPage = () => {
         </SectionCard>
         <div className="flex flex-col gap-4">
           <SectionCard title={t`Impacted assets activity`} cardClassName="flex-1">
-            <Text variant="content-compact" className="text-muted-foreground">{t`Applicable assets over the last year`}</Text>
+            <Text variant="content-compact" className="text-default-secondary">{t`Applicable assets over the last year`}</Text>
             <CveAssetsActivityChart cveId={cveId} />
           </SectionCard>
           <SectionCard title={t`Threats activity`} cardClassName="flex-1">
             <div className="flex items-center gap-1">
-              <Text variant="content-compact" className="text-muted-foreground">{t`Threats targeting this CVE over the last year`}</Text>
+              <Text variant="content-compact" className="text-default-secondary">{t`Threats targeting this CVE over the last year`}</Text>
               <HiddenThreatsHint />
             </div>
             <ThreatsCveActivityChart cveId={cveId} />

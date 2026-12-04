@@ -22,7 +22,7 @@ export const InfoTooltip: FunctionComponent<InfoTooltipProps> = ({ label, childr
         <button
           type="button"
           aria-label={label}
-          className="inline-flex shrink-0 cursor-help items-center justify-center rounded-[var(--fds-radius-sm)] text-default-secondary hover:text-default-primary"
+          className="inline-flex shrink-0 cursor-help items-center justify-center rounded-[var(--radius-sm)] text-default-secondary hover:text-default-primary"
         >
           <Icon name="circle-question-mark" size={16} />
         </button>

@@ -107,7 +107,7 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
   const shownColumns = filterHighlightedOnly ? columns.filter(({ techniques }) => techniques.length > 0) : columns;
 
   if (shownColumns.length === 0) {
-    return <Text variant="content-compact" className="p-2 text-center text-muted-foreground">{t`No highlighted techniques`}</Text>;
+    return <Text variant="content-compact" className="p-2 text-center text-default-secondary">{t`No highlighted techniques`}</Text>;
   }
 
   return (
@@ -130,11 +130,11 @@ export const TtpMatrixView: FunctionComponent<TtpMatrixViewProps> = ({
                   from="/$tenantId/{-$organizationId}"
                   to="settings/taxonomies/mitre-attack/tactics/$tacticExternalId"
                   params={{ tacticExternalId: tactic.externalId }}
-                  className="hover:text-primary hover:underline"
+                  className="hover:text-filigran-brand-primary hover:underline"
                 >
                   <Text as="span" variant="content-compact-bold">{tactic.name}</Text>
                 </Link>
-                <Text variant="content-caption" className="ml-1 text-muted-foreground">({techniques.length})</Text>
+                <Text variant="content-caption" className="ml-1 text-default-secondary">({techniques.length})</Text>
               </div>
               <div className="flex-1">
                 {techniques.map((tech) => (

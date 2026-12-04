@@ -103,6 +103,21 @@ describe('EventStreamProvider', () => {
     await screen.findByText('tenants: tenant-1,tenant-2');
   });
 
+  it('should subscribe again after the server ends the stream, and refetch what it missed', async () => {
+    const doorbells = createTrpcTestStream();
+    const { calls } = renderPage(LOGGED_IN, {
+      'events.onDataChanged': doorbells,
+      [PINS_PATH]: answerSequence(['scope-1'], ['scope-1', 'scope-2']),
+    });
+    await screen.findByText('pins: scope-1');
+    await waitFor(() => expect(calls.filter((call) => call.path === 'events.onDataChanged')).toHaveLength(1));
+
+    doorbells.end();
+
+    await waitFor(() => expect(calls.filter((call) => call.path === 'events.onDataChanged')).toHaveLength(2), { timeout: 3_000 });
+    await screen.findByText('pins: scope-1,scope-2');
+  });
+
   it('should subscribe to the tenant of the page, and not at all while logged out', async () => {
     const loggedIn = renderPage(LOGGED_IN, { 'events.onDataChanged': createTrpcTestStream() });
     await waitFor(() => expect(loggedIn.calls.filter((call) => call.path === 'events.onDataChanged')).toEqual([

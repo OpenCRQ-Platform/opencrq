@@ -1,4 +1,5 @@
 export * from './cve-exploitation';
+export * from './data-sensitivity-lifetime';
 export * from './evidence-health';
 export * from './impact';
 export * from './lifeline';

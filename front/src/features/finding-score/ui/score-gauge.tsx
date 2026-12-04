@@ -42,7 +42,7 @@ export const GaugeArc: FunctionComponent<GaugeArcProps> = ({ fill, size }) => {
     >
       <path
         d={path}
-        stroke="var(--fds-color-feedback-neutral-secondary-transparency-30)"
+        stroke="var(--color-feedback-neutral-secondary-transparency-30)"
         strokeWidth={strokeWidth}
         strokeLinecap="round"
       />
@@ -94,7 +94,7 @@ export const ScoreGauge: FunctionComponent<{
         >
           <span
             role="img"
-            className="font-title-2xl text-title-2xl font-medium leading-[var(--fds-leading-tight)] tracking-title-2xl tabular-nums"
+            className="font-title-2xl text-title-2xl font-medium leading-[var(--leading-tight)] tracking-title-2xl tabular-nums"
             style={{ color: severityBandFigureColor(band) }}
             aria-label={label}
           >
@@ -123,7 +123,7 @@ export const EmptyScoreGauge: FunctionComponent<{ label: string }> = ({ label })
         <GaugeArc fill={null} size={GAUGE_SIZE} />
         <span
           role="img"
-          className="absolute inset-x-0 text-center font-title-2xl text-title-2xl font-medium leading-[var(--fds-leading-tight)] text-default-secondary"
+          className="absolute inset-x-0 text-center font-title-2xl text-title-2xl font-medium leading-[var(--leading-tight)] text-default-secondary"
           style={{ top: centre, transform: 'translateY(-50%)' }}
           aria-label={label}
         >
@@ -202,7 +202,7 @@ export const FactorGauge: FunctionComponent<FactorGaugeProps> = ({ figure, band,
         aria-label={label}
       >
         <span
-          className="font-content-code text-[var(--fds-text-5)] font-medium leading-[var(--fds-leading-tight)] tabular-nums"
+          className="font-content-code text-[var(--text-5)] font-medium leading-[var(--leading-tight)] tabular-nums"
           style={{ color: severityBandFigureColor(band) }}
         >
           {figure}

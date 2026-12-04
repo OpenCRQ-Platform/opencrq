@@ -54,7 +54,7 @@ export const TargetedCountriesMapOverlay: FunctionComponent<TargetedCountriesMap
       <IconButton type="button" priority="secondary" size="sm" aria-label={t`Zoom out`} icon={<Icon name="minus" size={16} />} onClick={onZoomOut} />
     </div>
 
-    <div className="absolute bottom-3 left-3 flex flex-col gap-1.5 rounded border border-[color:var(--fds-border-elevation-subtle-layer-1)] bg-[var(--fds-bg-elevation-default-layer-1)] px-2.5 py-2">
+    <div className="absolute bottom-3 left-3 flex flex-col gap-1.5 rounded border border-[color:var(--border-elevation-subtle-layer-1)] bg-[var(--bg-elevation-default-layer-1)] px-2.5 py-2">
       <LegendItem colorToken={TARGETED_COLOR_TOKEN} label={t`Targeted countries`} />
       <LegendItem colorToken={CONCERNS_YOU_COLOR_TOKEN} label={t`This concerns you`} />
     </div>
@@ -63,7 +63,7 @@ export const TargetedCountriesMapOverlay: FunctionComponent<TargetedCountriesMap
       href="https://www.openstreetmap.org/copyright"
       target="_blank"
       rel="noreferrer"
-      className="absolute right-0 bottom-0 rounded-tl bg-[var(--fds-bg-elevation-default-layer-1)] px-1.5 hover:underline"
+      className="absolute right-0 bottom-0 rounded-tl bg-[var(--bg-elevation-default-layer-1)] px-1.5 hover:underline"
     >
       <Text variant="content-caption" className="text-default-secondary">{OPENSTREETMAP_ATTRIBUTION}</Text>
     </a>
@@ -71,7 +71,7 @@ export const TargetedCountriesMapOverlay: FunctionComponent<TargetedCountriesMap
     {pointedLabel && (
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded border border-[color:var(--fds-border-elevation-subtle-layer-1)] bg-[var(--fds-bg-elevation-default-layer-1)] px-2 py-1 shadow"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded border border-[color:var(--border-elevation-subtle-layer-1)] bg-[var(--bg-elevation-default-layer-1)] px-2 py-1 shadow"
         style={{ left: pointedLabel.x, top: pointedLabel.y - 8 }}
       >
         <Text variant="content-compact" className="whitespace-nowrap text-default-primary">{pointedLabel.name}</Text>

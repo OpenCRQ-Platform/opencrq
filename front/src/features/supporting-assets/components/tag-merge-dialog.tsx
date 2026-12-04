@@ -73,7 +73,7 @@ export const TagMergeDialog: FunctionComponent<{
               return (
                 <div className="flex w-full items-center justify-between gap-3">
                   <AssetTagChip name={option.label} color={target?.color ?? null} />
-                  <span className="text-muted-foreground">
+                  <span className="text-default-secondary">
                     {plural(target?.assetCount ?? 0, { one: '# asset', other: '# assets' })}
                   </span>
                 </div>

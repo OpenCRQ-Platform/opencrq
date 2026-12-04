@@ -33,7 +33,7 @@ const toSortKey = (columnId: string | undefined): SortKey | undefined =>
   (columnId === undefined ? undefined : SORT_KEY_BY_COLUMN[columnId]);
 
 const NoUniqueFindingEmptyState = ({ searched }: { searched: boolean }): ReactElement => (
-  <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+  <div className="flex flex-col items-center gap-2 py-12 text-center text-default-secondary">
     <p>{searched ? <Trans>No finding matches this search.</Trans> : <Trans>No applicable finding to group.</Trans>}</p>
   </div>
 );

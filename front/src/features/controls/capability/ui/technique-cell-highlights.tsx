@@ -18,8 +18,8 @@ import { verdictOfTechnique } from '../utils/control-technique-readings-utils';
 import { openAevResultLine } from './test-result-text';
 
 const BAR_ICON_SIZE = 16;
-const DECLARED_BAR_COLOR = 'var(--fds-text-default-secondary)';
-const CONFIRMED_BAR_COLOR = 'var(--fds-color-filigran-brand-primary)';
+const DECLARED_BAR_COLOR = 'var(--text-default-secondary)';
+const CONFIRMED_BAR_COLOR = 'var(--color-filigran-brand-primary)';
 
 type Origin = Array<{ label: string, value: string }>;
 
@@ -84,21 +84,21 @@ const TestedCellTooltip = ({ verdict, verdictColor, efficacy, efficacyColor, bar
     </Text>
     {efficacy !== undefined && (
       <span className="flex items-baseline gap-2">
-        <Text as="span" variant="title-md" className="leading-none tabular-nums" style={efficacyColor === undefined ? undefined : { color: efficacyColor }}>{efficacy}</Text>
-        <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Engine efficacy</Trans></Text>
+        <Text as="span" variant="title-md" className="tabular-nums" style={efficacyColor === undefined ? undefined : { color: efficacyColor }}>{efficacy}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Engine efficacy</Trans></Text>
       </span>
     )}
     <CellBars bars={bars} named />
-    <Text as="span" variant="content-compact" className="text-muted-foreground">{result}</Text>
-    {origin !== undefined && <Text as="span" variant="content-compact" className="text-muted-foreground">{origin}</Text>}
+    <Text as="span" variant="content-compact" className="text-default-secondary">{result}</Text>
+    {origin !== undefined && <Text as="span" variant="content-compact" className="text-default-secondary">{origin}</Text>}
   </>
 );
 
 /** What a tested cell carries, said once above the matrix. */
 export const MatrixLegend = (): ReactNode => (
-  <div className="flex flex-wrap items-center gap-3.5 text-muted-foreground">
+  <div className="flex flex-wrap items-center gap-3.5 text-default-secondary">
     <span className="flex items-center gap-1.5">
-      <Text as="span" variant="title-sm" aria-hidden="true" className="leading-none text-default-primary">%</Text>
+      <Text as="span" variant="title-sm" aria-hidden="true" className="text-default-primary">%</Text>
       <Text as="span" variant="content-compact"><Trans>Engine efficacy, on the tested techniques</Trans></Text>
     </span>
     <span className="flex items-center gap-1.5">

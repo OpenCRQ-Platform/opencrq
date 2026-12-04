@@ -16,11 +16,11 @@ import {
   topRisksGeometryForWidth,
 } from '../top-risks-flow-utils';
 
-const NODE_COLOR = 'var(--fds-text-default-secondary)';
-const RESIDUAL_COLOR = 'var(--fds-color-feedback-neutral-tertiary)';
+const NODE_COLOR = 'var(--text-default-secondary)';
+const RESIDUAL_COLOR = 'var(--color-feedback-neutral-tertiary)';
 const LABEL_GAP = 8;
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS text-shadow, not copy
-const HALO = '0 0 4px var(--fds-bg-elevation-default), 0 0 2px var(--fds-bg-elevation-default), 0 0 1px var(--fds-bg-elevation-default)';
+const HALO = '0 0 4px var(--bg-elevation-default), 0 0 2px var(--bg-elevation-default), 0 0 1px var(--bg-elevation-default)';
 
 export const topRisksNodeLabel = (node: TopRisksNode): string => {
   switch (node.residualKind) {
@@ -240,7 +240,7 @@ export const TopRisksSankey: FunctionComponent<TopRisksSankeyProps> = ({ flow, r
                     />
                     <span
                       tabIndex={typeof rendered === 'string' ? 0 : undefined}
-                      className="pointer-events-auto absolute flex items-center rounded-[2px] font-content-compact text-content-compact leading-[14px] transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="pointer-events-auto absolute flex items-center rounded-[2px] font-content-compact text-content-compact leading-[14px] transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       style={{
                         left: box.left - hitLeft,
                         top: box.top - hitTop,

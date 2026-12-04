@@ -14,8 +14,7 @@ import { threatCatalogTotal } from './threat-list-utils';
 const TOOLTIP_DELAY_MS = 150;
 
 const BandGrid: FunctionComponent<{ children: ReactNode }> = ({ children }) => (
-  // `md:grid-cols-3` is shipped unlayered by `fds.css`, hence the arbitrary form.
-  <div className="grid grid-cols-1 gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))]">{children}</div>
+  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">{children}</div>
 );
 
 /** The tenant's whole catalogue, whatever the list below is filtered on. */

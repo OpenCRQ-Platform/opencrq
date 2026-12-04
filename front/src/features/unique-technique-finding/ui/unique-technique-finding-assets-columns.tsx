@@ -93,7 +93,7 @@ export const uniqueTechniqueFindingAssetsColumns = ({ showState }: { showState: 
       cell: ({ row }): ReactElement => (
         row.original.lastEvaluatedAt === null
           ? <EmptyValue />
-          : <span className="text-muted-foreground">{formatDate(row.original.lastEvaluatedAt)}</span>
+          : <span className="text-default-secondary">{formatDate(row.original.lastEvaluatedAt)}</span>
       ),
     },
     {
@@ -107,7 +107,7 @@ export const uniqueTechniqueFindingAssetsColumns = ({ showState }: { showState: 
         if (days === null) {
           return <EmptyValue />;
         }
-        return <span className="text-muted-foreground">{plural(days, { one: '# day', other: '# days' })}</span>;
+        return <span className="text-default-secondary">{plural(days, { one: '# day', other: '# days' })}</span>;
       },
     },
   ];

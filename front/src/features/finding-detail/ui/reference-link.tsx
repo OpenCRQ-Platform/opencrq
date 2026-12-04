@@ -19,7 +19,7 @@ export const ReferenceLink: FunctionComponent<{ reference: RemediationReference 
     title={reference.url}
     className="flex min-w-0 flex-col gap-1"
   >
-    <span className="flex min-w-0 items-center gap-1.5 font-content-base text-content-base text-primary underline-offset-4 hover:underline">
+    <span className="flex min-w-0 items-center gap-1.5 font-content-base text-content-base text-filigran-brand-primary underline-offset-4 hover:underline">
       <Icon name="external-link" size={16} className="shrink-0" />
       <span className="truncate">{referenceLabel(reference.url)}</span>
     </span>

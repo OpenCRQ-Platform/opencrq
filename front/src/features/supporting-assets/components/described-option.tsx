@@ -10,6 +10,6 @@ interface DescribedOptionProps {
 export const DescribedOption: FunctionComponent<DescribedOptionProps> = ({ label, description }) => (
   <span className="flex min-w-0 flex-col py-1">
     <span>{label}</span>
-    {description !== '' && <Text as="span" variant="content-compact" className="whitespace-normal break-words text-muted-foreground">{description}</Text>}
+    {description !== '' && <Text as="span" variant="content-compact" className="whitespace-normal break-words text-default-secondary">{description}</Text>}
   </span>
 );

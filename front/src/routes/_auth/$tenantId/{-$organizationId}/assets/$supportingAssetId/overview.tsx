@@ -75,7 +75,7 @@ const SupportingAssetOverviewPage = () => {
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
-        <SectionCard title={t`Information`} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5">
+        <SectionCard title={t`Information`} contentClassName="grid grid-cols-2">
           <DescriptionField className="col-span-2" title={fieldTitle('description')} value={supportingAsset.description} />
           <InfoField title={fieldTitle('name')} value={supportingAsset.name} />
           <InfoField title={t`Owner`} value={supportingAsset.owner?.name} />

@@ -91,7 +91,7 @@ export const SupportingAssetProtectedBy: FunctionComponent<SupportingAssetProtec
   if (data?.inScope === false) {
     const scopeName = organizations?.find((organization) => organization.id === organizationId)?.name ?? '';
     return (
-      <p className="text-muted-foreground">
+      <p className="text-default-secondary">
         <Trans>{supportingAssetName} is not part of the risk scope {scopeName}.</Trans>
       </p>
     );
@@ -113,7 +113,7 @@ export const SupportingAssetProtectedBy: FunctionComponent<SupportingAssetProtec
       />
       {testedOutside.length > 0 && (
         <div className="flex flex-col gap-2">
-          <Text as="span" variant="content-compact" className="uppercase text-muted-foreground">
+          <Text as="span" variant="content-compact" className="uppercase text-default-secondary">
             <Trans>Tested on this asset, outside the {category} category</Trans>
           </Text>
           <DataPageLayout

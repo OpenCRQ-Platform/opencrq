@@ -38,17 +38,13 @@ const saveOutcomeToast = (outcome: ScopeSaveOutcome) => {
   }
 };
 
-/**
- * Every panel stays mounted, so leaving a tab must not drop what was typed in it. The two display
- * classes are swapped rather than paired with a `data-[state=inactive]:` variant: the design
- * system ships `.flex` and `.hidden` unlayered, which no layered variant of ours can beat.
- */
+/** Every panel stays mounted, so leaving a tab must not drop what was typed in it. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class lists, not copy
 const tabPanelClass = (shown: boolean): string => (shown ? 'flex flex-col gap-4' : 'hidden');
 
 /** The erroring field itself is one panel away. */
 const TabErrorDot: FunctionComponent<{ shown: boolean }> = ({ shown }) => (shown
-  ? <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-[var(--fds-color-feedback-error-primary)]" />
+  ? <span aria-hidden className="ml-1.5 inline-block size-1.5 rounded-full bg-feedback-error-primary" />
   : null);
 
 interface ScopeDrawerBodyProps {

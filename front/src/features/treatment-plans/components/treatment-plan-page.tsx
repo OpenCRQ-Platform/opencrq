@@ -30,13 +30,13 @@ interface TreatmentPlanPageProps {
  * names and what it has yet to name are read in the same glance.
  */
 const PlanIdentityCard: FunctionComponent<{ plan: TreatmentPlan }> = ({ plan }) => (
-  <SectionCard title={<Trans>Identity</Trans>} contentClassName="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+  <SectionCard title={<Trans>Identity</Trans>} contentClassName="grid grid-cols-2">
     <CardField title={t`Scope`}>
       <Link
         from="/$tenantId/{-$organizationId}"
         to="."
         params={(previous) => ({ ...previous, organizationId: plan.organizationId })}
-        className="text-primary underline-offset-4 hover:underline"
+        className="text-filigran-brand-primary underline-offset-4 hover:underline"
       >
         {plan.organization.name}
       </Link>
@@ -74,7 +74,7 @@ export const TreatmentPlanPage: FunctionComponent<TreatmentPlanPageProps> = ({ p
             from="/$tenantId/{-$organizationId}"
             to="treatment-plans"
             aria-label={t`Back to the treatment plans`}
-            className="inline-flex h-8 w-8 items-center justify-center text-primary"
+            className="inline-flex h-8 w-8 items-center justify-center text-filigran-brand-primary"
           >
             <Icon name="arrow-left" size={16} />
           </Link>

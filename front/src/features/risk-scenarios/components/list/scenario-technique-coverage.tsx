@@ -20,8 +20,8 @@ export const ScenarioTechniqueCoverage: FunctionComponent<ScenarioTechniqueCover
     <TooltipHintProvider>
       <TooltipHint hint={<Trans>Attack techniques covered by at least one deployed control</Trans>}>
         <span tabIndex={0} className="flex items-center gap-1.5 cursor-default focus-visible:outline-none focus-visible:ring-2 ring-focus">
-          <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+          <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-elevation-highlight">
+            <span className="block h-full rounded-full bg-filigran-brand-primary" style={{ width: `${pct}%` }} />
           </span>
           <span className="tabular-nums whitespace-nowrap">
             {coveredTechniqueCount}/{techniqueCount}

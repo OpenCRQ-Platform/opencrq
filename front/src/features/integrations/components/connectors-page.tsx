@@ -84,7 +84,7 @@ const ConfigureAction: FunctionComponent<{ entry: ConnectorListEntry }> = ({ ent
 
 const RowIdentity: FunctionComponent<{ entry: ConnectorListEntry }> = ({ entry }) => (
   <>
-    <img src={entry.icon} alt="" aria-hidden="true" className="size-8 shrink-0 rounded-[var(--fds-radius-sm)] object-contain" />
+    <img src={entry.icon} alt="" aria-hidden="true" className="size-8 shrink-0 rounded-[var(--radius-sm)] object-contain" />
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="font-content-base-medium text-content-base-medium truncate">{entry.name}</span>
       <span className="font-content-compact text-content-compact truncate text-default-secondary">
@@ -102,7 +102,7 @@ const ConnectorRow: FunctionComponent<{
 }> = ({ entry, tab, canConfigure }) => (
   tab === 'deployed'
     ? (
-      <div className="flex items-center gap-2 border-b border-[var(--fds-border-elevation-subtle-soft)]">
+      <div className="flex items-center gap-2 border-b border-elevation-subtle-soft">
         <Link
           {...entry.linkOption}
           className="flex min-w-0 flex-1 items-center gap-4 px-2 py-3 no-underline hover:bg-elevation-hover"
@@ -116,7 +116,7 @@ const ConnectorRow: FunctionComponent<{
       </div>
     )
     : (
-      <div className="flex items-center border-b border-[var(--fds-border-elevation-subtle-soft)]">
+      <div className="flex items-center border-b border-elevation-subtle-soft">
         <Link
           {...entry.linkOption}
           className="flex min-w-0 flex-1 items-center gap-4 px-2 py-3 no-underline hover:bg-elevation-hover"
@@ -181,7 +181,7 @@ export const ConnectorsPage: FunctionComponent<{ tab: ConnectorTab }> = ({ tab }
                 {tab === 'deployed' && <SelectItem value="state">{t`Needs attention first`}</SelectItem>}
               </SelectContent>
             </Select>
-            <span className="font-content-compact text-content-compact ml-auto rounded-[var(--fds-radius-sm)] bg-elevation-highlight px-3 py-1 text-default-secondary">
+            <span className="font-content-compact text-content-compact ml-auto rounded-[var(--radius-sm)] bg-elevation-highlight px-3 py-1 text-default-secondary">
               <Trans>{matched} results</Trans>
             </span>
             <IconButtonGroup items={viewItems} value={view} onChange={setView} />
@@ -201,10 +201,7 @@ export const ConnectorsPage: FunctionComponent<{ tab: ConnectorTab }> = ({ tab }
               count={section.connectors.length}
             >
               {view === 'grid' ? (
-                // `md:grid-cols-2` is shipped unlayered by `fds.css` since design system 1.0.0, so it beats
-                // the `xl` rule and pins the grid at two cards. The arbitrary form is a name the design
-                // system does not generate, so nothing competes for it.
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {section.connectors.map((entry) => (tab === 'deployed'
                     ? (
                       <DeployedConnectorCard

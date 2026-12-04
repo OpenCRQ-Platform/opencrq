@@ -5,7 +5,7 @@ import { EntityUnavailable } from '../../../../../../components/layout';
 import { scopePath } from '../../../../../../utils';
 import { RouteTabs } from '../../../../../../components/shared';
 import { UniqueCveFindingHeader } from '../../../../../../features/unique-cve-finding';
-import { trpcClient, useTRPC } from '../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../lib';
 import { XtmPivotEmblems } from '../../../../../../features/xtm/xtm-counterparts';
 
 const UNIQUE_CVE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/cve/$cveId';
@@ -68,10 +68,10 @@ const UniqueCveFindingNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId')({
   loader: async ({ params }) => {
-    const finding = await trpcClient.findingScore.getUniqueCveFinding.query({
+    const finding = await readByAddress(trpcClient.findingScore.getUniqueCveFinding.query({
       cveId: params.cveId,
       organizationId: params.organizationId ?? null,
-    });
+    }));
     if (!finding) {
       throw notFound();
     }

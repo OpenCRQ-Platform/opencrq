@@ -12,43 +12,43 @@ import * as React from 'react'
 import { cn } from './utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded text-content-button font-semibold ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:cursor-pointer',
+  'inline-flex items-center justify-center rounded text-content-button font-semibold ring-offset-focus transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 hover:cursor-pointer',
   {
     variants: {
       variant: {
         default:
-          'bg-primary text-text-negative-primary hover:bg-tertiary focus-visible:ring-primary/50 disabled:bg-elevation-disabled disabled:text-text-default-primary disabled:opacity-100',
+          'bg-filigran-brand-primary text-negative-primary focus-visible:ring-focus disabled:bg-elevation-disabled disabled:text-default-primary disabled:opacity-100',
         destructive:
-          'bg-destructive text-text-negative-primary hover:bg-feedback-error-tertiary focus-visible:ring-destructive/50 disabled:bg-elevation-disabled disabled:text-text-default-primary disabled:opacity-100',
+          'bg-feedback-error-primary text-negative-primary hover:bg-feedback-error-tertiary focus-visible:ring-feedback-error-primary/50 disabled:bg-elevation-disabled disabled:text-default-primary disabled:opacity-100',
         secondary:
-          'border-primary text-primary border bg-transparent hover:bg-hover focus-visible:ring-primary/50 disabled:border-elevation-border-disabled disabled:text-text-default-disabled disabled:opacity-100',
+          'border-filigran-brand-primary text-filigran-brand-primary border bg-transparent hover:bg-elevation-hover focus-visible:ring-focus disabled:border-elevation-disabled disabled:text-default-disabled disabled:opacity-100',
         'secondary-destructive':
-          'border border-destructive/75 bg-transparent hover:bg-feedback-error-secondary-transparency-20 text-destructive focus-visible:ring-destructive/50 disabled:border-elevation-border-disabled disabled:text-text-default-disabled disabled:opacity-100',
+          'border border-feedback-error-primary/75 bg-transparent hover:bg-feedback-error-secondary-transparency-20 text-feedback-error-primary focus-visible:ring-feedback-error-primary/50 disabled:border-elevation-disabled disabled:text-default-disabled disabled:opacity-100',
         outline:
-          'border-primary focus-visible:ring-primary/50 text-primary border bg-transparent hover:bg-hover',
+          'border-filigran-brand-primary focus-visible:ring-focus text-filigran-brand-primary border bg-transparent hover:bg-elevation-hover',
         'outline-primary': 'border',
         'outline-destructive':
-          'border border-destructive/75 bg-transparent hover:bg-hover text-destructive focus-visible:ring-destructive/50',
+          'border border-feedback-error-primary/75 bg-transparent hover:bg-elevation-hover text-feedback-error-primary focus-visible:ring-feedback-error-primary/50',
         tertiary:
-          'hover:bg-hover text-primary focus-visible:ring-primary/50 disabled:text-text-default-disabled disabled:opacity-100',
+          'hover:bg-elevation-hover text-filigran-brand-primary focus-visible:ring-focus disabled:text-default-disabled disabled:opacity-100',
         'tertiary-destructive':
-          'hover:bg-feedback-error-secondary-transparency-20 text-destructive focus-visible:ring-destructive/50 disabled:text-text-default-disabled disabled:opacity-100',
+          'hover:bg-feedback-error-secondary-transparency-20 text-feedback-error-primary focus-visible:ring-feedback-error-primary/50 disabled:text-default-disabled disabled:opacity-100',
         'tertiary-secondary':
-          'hover:bg-hover text-secondary focus-visible:ring-secondary/50',
+          'hover:bg-elevation-hover text-filigran-tonic-primary focus-visible:ring-filigran-tonic-primary/50',
         ghost:
-          'text-text-negative-primary focus-visible:ring-primary/50 text-filigran-brand-primary hover:bg-hover',
-        'ghost-primary': 'hover:bg-hover',
+          'text-negative-primary focus-visible:ring-focus text-filigran-brand-primary hover:bg-elevation-hover',
+        'ghost-primary': 'hover:bg-elevation-hover',
         'ghost-destructive':
-          'hover:bg-hover text-destructive focus-visible:ring-destructive/50',
+          'hover:bg-elevation-hover text-feedback-error-primary focus-visible:ring-feedback-error-primary/50',
         'ghost-secondary':
-          'hover:bg-hover text-secondary focus-visible:ring-secondary/50',
-        link: 'text-primary underline-offset-4 hover:underline normal-case',
+          'hover:bg-elevation-hover text-filigran-tonic-primary focus-visible:ring-filigran-tonic-primary/50',
+        link: 'text-filigran-brand-primary underline-offset-4 hover:underline normal-case',
         'link-primary':
-          'text-primary underline-offset-4 hover:underline normal-case focus-visible:ring-primary/50',
+          'text-filigran-brand-primary underline-offset-4 hover:underline normal-case focus-visible:ring-focus',
         'link-destructive':
-          'text-destructive underline-offset-4 hover:underline normal-case focus-visible:ring-destructive/50',
+          'text-feedback-error-primary underline-offset-4 hover:underline normal-case focus-visible:ring-feedback-error-primary/50',
         'link-secondary':
-          'text-secondary underline-offset-4 hover:underline normal-case focus-visible:ring-secondary/50',
+          'text-filigran-tonic-primary underline-offset-4 hover:underline normal-case focus-visible:ring-filigran-tonic-primary/50',
       },
       size: {
         default: 'h-9 p-4',

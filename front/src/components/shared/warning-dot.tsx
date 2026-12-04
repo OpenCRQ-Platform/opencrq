@@ -14,7 +14,7 @@ export const WarningDot: FunctionComponent<WarningDotProps> = ({ variant: varian
   return (
     <span
       className={cn(
-        'h-2 w-2 rounded-full bg-orange',
+        'h-2 w-2 rounded-full bg-feedback-warning-primary',
         variant === 'inline' ? 'shrink-0' : 'absolute top-1 right-1',
       )}
     />

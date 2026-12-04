@@ -107,7 +107,7 @@ export const TenantsDataTable: FunctionComponent = () => {
       size: 300,
       cell: ({ row }): ReactElement => (
         <div className="flex items-center gap-3">
-          <Text as="div" variant="content-caption" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 font-semibold text-primary">
+          <Text as="div" variant="content-caption" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-filigran-brand-primary/10 font-semibold text-filigran-brand-primary">
             {row.original.name.slice(0, 2).toUpperCase()}
           </Text>
           <span className="font-medium">
@@ -131,7 +131,7 @@ export const TenantsDataTable: FunctionComponent = () => {
       header: t`Identifier`,
       size: 320,
       cell: ({ row }): ReactElement => (
-        <Text as="span" variant="content-compact" className="font-mono text-muted-foreground">
+        <Text as="span" variant="content-compact" className="font-mono text-default-secondary">
           {row.original.id}
         </Text>
       ),
@@ -147,7 +147,7 @@ export const TenantsDataTable: FunctionComponent = () => {
           className="flex items-center justify-end"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem
               onClick={() => handleNavigate(row.original.id)}
             >

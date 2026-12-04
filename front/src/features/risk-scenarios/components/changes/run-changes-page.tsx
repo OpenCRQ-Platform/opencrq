@@ -150,7 +150,7 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
     if (pair === null) {
       return (
         <Paper>
-          <p className="text-muted-foreground"><Trans>The scenario needs two runs before anything can be compared.</Trans></p>
+          <p className="text-default-secondary"><Trans>The scenario needs two runs before anything can be compared.</Trans></p>
         </Paper>
       );
     }
@@ -178,7 +178,7 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
     const header = (
       <div className="flex flex-wrap items-end gap-8">
         <RunFigure label={<Trans>Before</Trans>} value={beforeLabel} date={beforeDate} muted />
-        <Icon name="arrow-right" size={24} className="mb-6 text-muted-foreground" />
+        <Icon name="arrow-right" size={24} className="mb-6 text-default-secondary" />
         <RunFigure label={<Trans>After</Trans>} value={afterLabel} date={afterDate} muted={false} chip={changeChip} />
         <div className="ml-auto flex flex-col items-end gap-2">
           <div className="flex flex-wrap items-center justify-end gap-4">
@@ -204,20 +204,20 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
               ))}
             </div>
           </div>
-          <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></Text>
+          <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></Text>
         </div>
       </div>
     );
     const summary = (
       <div className="flex flex-col gap-0.5">
-        <Text as="span" variant="content-compact" className="text-muted-foreground">{curveLabel}</Text>
+        <Text as="span" variant="content-compact" className="text-default-secondary">{curveLabel}</Text>
         <div className="flex items-center gap-2 whitespace-nowrap">
-          <Text as="span" variant="content-base-bold" className="text-muted-foreground"><RunValue value={beforeLabel} /></Text>
-          <Icon name="arrow-right" size={16} className="shrink-0 text-muted-foreground" />
+          <Text as="span" variant="content-base-bold" className="text-default-secondary"><RunValue value={beforeLabel} /></Text>
+          <Icon name="arrow-right" size={16} className="shrink-0 text-default-secondary" />
           <Text as="span" variant="content-base-bold"><RunValue value={afterLabel} /></Text>
           {changeChip}
         </div>
-        <Text as="span" variant="content-compact" className="truncate text-muted-foreground"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></Text>
+        <Text as="span" variant="content-compact" className="truncate text-default-secondary"><Trans>{beforeDate} to {afterDate} · {dayLabel} · {runLabel}</Trans></Text>
       </div>
     );
 
@@ -275,12 +275,12 @@ export const RunChangesPage: FunctionComponent<RunChangesPageProps> = ({ riskSce
           from="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
           to="overview"
           aria-label={i18n._({ id: 'Back to {scenarioName}', message: 'Back to {scenarioName}', values: { scenarioName } })}
-          className="inline-flex size-8 items-center justify-center rounded-sm border border-[var(--fds-border-elevation-subtle)] hover:border-primary/60"
+          className="inline-flex size-8 items-center justify-center rounded-sm border border-elevation-subtle hover:border-filigran-brand-primary/60"
         >
           <Icon name="chevron-left" size={16} />
         </Link>
       )}
-      actions={latestAge === null ? undefined : <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Latest run {latestAge}</Trans></Text>}
+      actions={latestAge === null ? undefined : <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Latest run {latestAge}</Trans></Text>}
     >
       <Tabs
         value={tab}

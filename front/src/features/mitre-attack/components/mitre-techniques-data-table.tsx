@@ -42,7 +42,7 @@ export const MitreTechniquesDataTable: FunctionComponent = () => {
       header: t`Name`,
       size: 300,
       cell: ({ row }): ReactElement => (
-        <span className={row.original.isSubtechnique ? 'pl-4 text-muted-foreground' : 'font-medium'}>
+        <span className={row.original.isSubtechnique ? 'pl-4 text-default-secondary' : 'font-medium'}>
           {row.original.name}
         </span>
       ),

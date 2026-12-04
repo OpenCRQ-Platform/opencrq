@@ -121,7 +121,7 @@ interface Selection {
 /**
  * The threats a scenario's outcomes select: those with a positive effective weight on the outcome,
  * read in SQL from the stored percentages. Targeting plays no part in it: it is read afterwards, for
- * the selected threats alone and per profile, and only scales their relevance.
+ * the selected threats alone and in one read for every profile, and only scales their relevance.
  */
 const selectThreats = async (
   repo: InferRepository<typeof threatAnalysesRepository>,
@@ -144,22 +144,25 @@ const selectThreats = async (
   }
   const analysisIds = [...new Set(rows.map((row) => row.id))];
 
-  // Sequential, not `Promise.all`: the platform seed calls this on its transaction's one connection.
-  const targetingByProfile: Array<Map<string, Targeting>> = [];
-  for (const profile of params.profiles) {
-    const matches = profile.countryIds.length === 0 && profile.sectorIds.length === 0
-      ? []
-      : await repo.findTargetingMatches({
-        analysisIds,
-        countryIds: profile.countryIds,
-        sectorIds: profile.sectorIds,
-        gate,
-      });
-    targetingByProfile.push(new Map(matches.map((match) => [
-      match.id,
-      { countryMatch: Boolean(match.countryMatch), sectorMatch: Boolean(match.sectorMatch) },
-    ])));
+  const pairs = await repo.findTargetingClaimPairs({
+    analysisIds,
+    countryIds: [...new Set(params.profiles.flatMap((profile) => profile.countryIds))],
+    sectorIds: [...new Set(params.profiles.flatMap((profile) => profile.sectorIds))],
+    gate,
+  });
+  const targetsByAnalysisId = new Map<string, { countries: Set<string>, sectors: Set<string> }>();
+  for (const pair of pairs) {
+    const targets = targetsByAnalysisId.get(pair.analysisId) ?? { countries: new Set<string>(), sectors: new Set<string>() };
+    (pair.kind === 'country' ? targets.countries : targets.sectors).add(pair.targetId);
+    targetsByAnalysisId.set(pair.analysisId, targets);
   }
+  const targetingByProfile = params.profiles.map((profile) => new Map([...targetsByAnalysisId].map(([analysisId, targets]) => [
+    analysisId,
+    {
+      countryMatch: profile.countryIds.some((countryId) => targets.countries.has(countryId)),
+      sectorMatch: profile.sectorIds.some((sectorId) => targets.sectors.has(sectorId)),
+    },
+  ])));
   return { byOutcomeId, analysisIds, targetingByProfile };
 };
 
@@ -1126,7 +1129,7 @@ export const threatAnalysesService = defineService(
     const sectorClaims = claims.sectors.map(withOpenCtiRelationId);
 
     // The claim reads are already narrowed to the organization's own countries and sectors, so a
-    // returned claim is a match — the same predicate `targetingCountryMatch` expresses as EXISTS.
+    // returned claim is a match — the same predicate `countryClaimTargets` applies to the lists.
     const hasOrganizationProfile = countryIds.length > 0 || sectorIds.length > 0;
     const relevance = hasOrganizationProfile
       ? explainRelevance({

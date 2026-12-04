@@ -9,7 +9,7 @@ written. Claude Code, the development assistant, loads it through the `@AGENTS.m
 > - [Backend Architecture](.github/instructions/backend.instructions.md) — before working on `back` (Fastify, tRPC routers, feature modules, engines)
 > - [Typography](.github/instructions/typography.instructions.md) — before writing or reviewing any text styling: the FDS `Text` component, its variants and the body style
 > - [Design System](.github/instructions/design-system.instructions.md) — before styling any `.tsx` and before any design/UX research or mockup: where to read FDS tokens and component contracts, never from memory
-> - [FDS cohabitation bridge](.github/instructions/fds-migration.instructions.md) — before touching the generated `fds.css`, the styles or the theme provider
+> - [FDS host setup](.github/instructions/fds-migration.instructions.md) — before touching the styles, the theme provider or the vendored legacy library
 > - [Domain Modules & Security](.github/instructions/domain-modules.instructions.md) — before working on `module`
 > - [CRQ attack run engine](.github/instructions/crq-attack-run.instructions.md) — before changing the engine, its initial access door, its constants or its calibration
 > - [Get started onboarding wizard](.github/instructions/feature-onboarding.instructions.md) — before changing the onboarding wizard, its tenant provisioning, its status rules or its landing redirect

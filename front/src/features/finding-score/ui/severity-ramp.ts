@@ -42,12 +42,12 @@ export const severityBandFamily = (band: SeverityBand): FeedbackFamily => BAND_F
  * bands clear 4.5:1 on the page surfaces in both themes. The -primary fills do not (1.54:1 for
  * medium in light), hence tertiary.
  */
-export const feedbackFigureColor = (family: FeedbackFamily): string => `var(--fds-color-feedback-${family}-tertiary)`;
+export const feedbackFigureColor = (family: FeedbackFamily): string => `var(--color-feedback-${family}-tertiary)`;
 
 export const severityBandFigureColor = (band: SeverityBand): string => feedbackFigureColor(BAND_FAMILY[band]);
 
 /** A family's fill, for a bar, an arc or a border rather than for words: it only has to carry 3:1. */
-export const feedbackFillColor = (family: FeedbackFamily): string => `var(--fds-color-feedback-${family}-primary)`;
+export const feedbackFillColor = (family: FeedbackFamily): string => `var(--color-feedback-${family}-primary)`;
 
 export const severityBandFillColor = (band: SeverityBand): string => feedbackFillColor(BAND_FAMILY[band]);
 
@@ -61,7 +61,7 @@ export const severityBandFillColor = (band: SeverityBand): string => feedbackFil
  */
 /* eslint-disable lingui/no-unlocalized-strings -- a CSS value, not copy */
 export const feedbackWash = (family: FeedbackFamily): string => (
-  `linear-gradient(135deg, var(--fds-color-feedback-${family}-secondary-transparency-30) 0%, transparent 60%)`
+  `linear-gradient(135deg, var(--color-feedback-${family}-secondary-transparency-30) 0%, transparent 60%)`
 );
 
 export const severityBandWash = (band: SeverityBand): string => feedbackWash(BAND_FAMILY[band]);

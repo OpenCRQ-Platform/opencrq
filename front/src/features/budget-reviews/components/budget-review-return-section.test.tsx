@@ -83,7 +83,7 @@ describe('BudgetReviewReturnSection', () => {
     expect(cellsOf('Build')).toEqual(['$400K1 line', '$1.3M$900K to $1.8M', '+225%Prudent (p10): +125%']);
     expect(cellsOf('Run')).toEqual(['$900K2 lines', '$4.6M', '+411.1%']);
     expect(cellsOf('Overall')).toEqual(['$1.3M3 lines', '$5.4M', '+315.4%']);
-    expect(screen.getByText('+225%').className).toContain('text-green-600');
+    expect(screen.getByText('+225%').className).toContain('text-feedback-success-primary');
   });
 
   it("sizes the loss avoided arrow to its row's figure", () => {

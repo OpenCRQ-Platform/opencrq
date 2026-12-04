@@ -13,7 +13,7 @@ interface CrqSettingsExposureWeightsSectionProps {
 
 export const CrqSettingsExposureWeightsSection: FunctionComponent<CrqSettingsExposureWeightsSectionProps> = ({ control }) => (
   <SectionCard title={t`Exposure Weights`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>Multipliers the finding score applies by exposure type, to how reachable a flaw is and to how relevant an asset is for each technique. Internet-facing assets typically carry more weight than internal ones. An asset of unknown exposure takes the weight of the exposure set under “Unknown exposure” below.</Trans>
     </Text>
     <div className="grid grid-cols-2 gap-4">

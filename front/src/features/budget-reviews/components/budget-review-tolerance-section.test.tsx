@@ -207,7 +207,7 @@ describe('BudgetReviewToleranceSection', () => {
 
     const chart = screen.getByRole('img', { name: /^Probability that the year's loss/ });
     const dots = Array.from(chart.querySelectorAll('circle'), (dot) => dot.getAttribute('fill'));
-    expect(dots).toEqual(['var(--fds-color-feedback-success-primary)', 'var(--fds-color-feedback-error-primary)']);
+    expect(dots).toEqual(['var(--color-feedback-success-primary)', 'var(--color-feedback-error-primary)']);
     expect(chart.querySelectorAll('polyline[stroke-width="3"]')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Risk tolerance point' })).toBeTruthy();
   });

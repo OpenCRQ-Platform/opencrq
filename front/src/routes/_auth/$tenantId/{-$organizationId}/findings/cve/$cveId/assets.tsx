@@ -54,7 +54,7 @@ const assetColumns = (showState: boolean): Array<ColumnDefWithOptionsHeader<Asse
       enableSorting: false,
       header: t`Exposure`,
       size: 160,
-      cell: ({ row }): ReactElement => <span className="text-muted-foreground">{getAssetExposureLabel(row.original.assetExposure)}</span>,
+      cell: ({ row }): ReactElement => <span className="text-default-secondary">{getAssetExposureLabel(row.original.assetExposure)}</span>,
     },
     {
       id: 'exploitation',
@@ -133,7 +133,7 @@ const UniqueCveFindingAssetsTab = () => {
       serverSorted
       onServerPageChange={(pagination) => setPage(pagination.pageIndex + 1)}
       emptyState={(
-        <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+        <div className="flex flex-col items-center gap-2 py-12 text-center text-default-secondary">
           <p>
             {technique === null
               ? <Trans>No finding of this vulnerability stands in this state.</Trans>

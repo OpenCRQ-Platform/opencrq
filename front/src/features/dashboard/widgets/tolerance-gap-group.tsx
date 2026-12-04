@@ -90,7 +90,7 @@ const GapRow: FunctionComponent<GapRowProps> = ({ row, scale, showScope, onEdit 
   const magnitude = formatDollar(Math.abs(row.gap));
   const threshold = formatThreshold(row.tolerance);
   return (
-    <li className={`${ROW_COLUMNS} min-h-12 border-b border-[var(--fds-border-elevation-subtle-soft)] py-1 last:border-b-0`}>
+    <li className={`${ROW_COLUMNS} min-h-12 border-b border-elevation-subtle-soft py-1`}>
       <div className="flex min-w-0 flex-col gap-0.5">
         <Link
           to={SCENARIO_ROUTE}
@@ -155,7 +155,7 @@ const GapGridLines: FunctionComponent<{ scale: GapScale }> = ({ scale }) => (
           style={{
             left: asPercent(scale.position(tick)),
             width: tick === 0 ? 2 : 1,
-            background: tick === 0 ? 'var(--fds-text-default-primary)' : 'var(--fds-border-elevation-subtle-soft)',
+            background: tick === 0 ? 'var(--text-default-primary)' : 'var(--border-elevation-subtle-soft)',
           }}
         />
       ))}
@@ -241,7 +241,7 @@ export const ToleranceGapGroup: FunctionComponent<ToleranceGapGroupProps> = ({ o
             <Paper elevation={2} className="flex flex-col gap-1 tabular-nums">
               <Legend />
               <GapAxis scale={scale} />
-              <div className="relative border-t border-[var(--fds-border-elevation-subtle)]">
+              <div className="relative border-t border-elevation-subtle">
                 <GapGridLines scale={scale} />
                 <ol aria-label={t`Risk scenarios by gap to tolerance, largest first`} className="relative m-0 list-none p-0">
                   {summary.shown.map((row) => (
@@ -250,7 +250,7 @@ export const ToleranceGapGroup: FunctionComponent<ToleranceGapGroupProps> = ({ o
                 </ol>
               </div>
               {summary.otherCount > 0 && (
-                <div className="flex min-h-10 flex-wrap items-center gap-4 border-t border-[var(--fds-border-elevation-subtle)] pt-1">
+                <div className="flex min-h-10 flex-wrap items-center gap-4 border-t border-elevation-subtle pt-1">
                   <Text as="span" variant="content-base" className="min-w-0 grow text-default-secondary">
                     {summary.otherOutsideCount === 0
                       ? i18n._({

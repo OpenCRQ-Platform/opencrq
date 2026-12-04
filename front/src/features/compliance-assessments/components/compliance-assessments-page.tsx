@@ -66,7 +66,7 @@ const DrataReadinessCell: FunctionComponent<{ framework: RouterOutputs['drata'][
 
 const AssessmentRowActions: FunctionComponent<{ published: boolean, onDelete: () => void }> = ({ published, onDelete }) => (
   <div className="flex items-center justify-end">
-    <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+    <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
       <IconActionsItem
         disabled={published}
         onClick={(e) => {

@@ -45,10 +45,10 @@ export const ATTACK_GROUPS: ReadonlyArray<AttackGroup> = ['exploitation', 'prima
 
 /** Dark to light, since the three roles follow each other, and a neutral for the roleless weakness group. */
 export const ATTACK_GROUP_ACCENT: Readonly<Record<AttackGroup, string>> = {
-  exploitation: 'var(--fds-red-600)',
-  primary_impact: 'var(--fds-red-400)',
-  secondary_impact: 'var(--fds-red-300)',
-  weakness: 'var(--fds-gray-500)',
+  exploitation: 'var(--red-600)',
+  primary_impact: 'var(--red-400)',
+  secondary_impact: 'var(--red-300)',
+  weakness: 'var(--gray-500)',
 };
 
 export interface AttackGroupRows {

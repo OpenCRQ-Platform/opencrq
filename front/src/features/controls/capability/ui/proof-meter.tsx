@@ -9,10 +9,10 @@ import { cn } from '../../../../utils';
 export type MeterTone = PostureTone | 'coverage';
 
 const TONE_FILL: Record<MeterTone, string> = {
-  positive: 'bg-secondary',
-  warning: 'bg-orange',
-  destructive: 'bg-destructive',
-  coverage: 'bg-primary',
+  positive: 'bg-filigran-tonic-primary',
+  warning: 'bg-feedback-warning-primary',
+  destructive: 'bg-feedback-error-primary',
+  coverage: 'bg-filigran-brand-primary',
 };
 
 interface ProofMeterProps {
@@ -23,7 +23,7 @@ interface ProofMeterProps {
 
 /** Decorative: every meter on these surfaces sits beside the percentage it draws. */
 export const ProofMeter: FunctionComponent<ProofMeterProps> = ({ ratio, tone }) => (
-  <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+  <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-elevation-highlight">
     <div
       className={cn('h-full rounded-full', TONE_FILL[tone])}
       style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }}

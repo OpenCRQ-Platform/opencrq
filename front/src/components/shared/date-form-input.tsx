@@ -21,15 +21,15 @@ const CALENDAR_CLASS_NAMES = {
   month_caption: 'flex h-7 items-center px-1',
   caption_label: 'content-compact-medium capitalize',
   nav: 'absolute right-3 top-3 flex h-7 items-center gap-1',
-  button_previous: 'inline-flex size-7 items-center justify-center rounded-sm text-default-secondary hover:text-primary disabled:opacity-30',
-  button_next: 'inline-flex size-7 items-center justify-center rounded-sm text-default-secondary hover:text-primary disabled:opacity-30',
+  button_previous: 'inline-flex size-7 items-center justify-center rounded-sm text-default-secondary hover:text-filigran-brand-primary disabled:opacity-30',
+  button_next: 'inline-flex size-7 items-center justify-center rounded-sm text-default-secondary hover:text-filigran-brand-primary disabled:opacity-30',
   month_grid: 'w-full border-collapse',
-  weekday: 'content-compact size-9 font-normal text-muted-foreground',
+  weekday: 'content-compact size-9 font-normal text-default-secondary',
   day: 'size-9 p-0 text-center',
-  day_button: 'content-compact size-9 rounded-sm hover:bg-accent',
-  selected: '[&_button]:bg-primary [&_button]:text-primary-foreground',
-  today: '[&_button]:font-semibold [&_button]:text-primary',
-  outside: 'text-muted-foreground/50',
+  day_button: 'content-compact size-9 rounded-sm',
+  selected: '[&_button]:bg-filigran-brand-primary [&_button]:text-negative-primary',
+  today: '[&_button]:font-semibold [&_button]:text-filigran-brand-primary',
+  outside: 'text-default-disabled',
   disabled: 'opacity-40',
   hidden: 'invisible',
 };
@@ -134,7 +134,7 @@ export const DateFormInput: FunctionComponent<DateFormInputProps> = ({
             <Icon name="calendar" size={16} className="shrink-0 text-default-secondary" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" sideOffset={4} className="bg-card z-50 w-auto rounded-lg border p-0 shadow-xl">
+        <PopoverContent align="start" sideOffset={4} className="bg-[var(--bg-elevation-default-layer-1)] z-50 w-auto rounded-lg border p-0 shadow-xl">
           <DayPicker
             mode="single"
             autoFocus
@@ -169,7 +169,7 @@ export const DateFormInput: FunctionComponent<DateFormInputProps> = ({
               variant="content-compact"
               type="button"
               onClick={() => commit(undefined)}
-              className="w-full border-t p-2 text-center text-default-secondary hover:text-primary"
+              className="w-full border-t p-2 text-center text-default-secondary hover:text-filigran-brand-primary"
             >
               <Trans>Clear the date</Trans>
             </Text>

@@ -81,6 +81,8 @@ const jsonArray = (value: SQL): SQL => sql`(case when jsonb_typeof(${value}) = '
  * restricted type, when the platform has a platform organization and the reader is outside it, is
  * read only when it is shared with one of their organizations or is their own individual. A reader
  * OpenCTI did not answer for reads no member-restricted object and no object shared with organizations.
+ * The member and organization probes are SQL functions defined in a migration, so what they check
+ * changes only through a migration that replaces them, not here.
  */
 const admittedBody = (data: SQL | PgColumn, access: OpenCtiReaderAccess | null): SQL => {
   const extension = octiExtension(data);
@@ -95,14 +97,16 @@ const admittedBody = (data: SQL | PgColumn, access: OpenCtiReaderAccess | null):
     return sql`true`;
   }
   const memberIds = textArray([access.userId, ...access.organizationIds, ...access.groupIds]);
-  const groupIds = textArray(access.groupIds);
-  const isMember = sql`exists(select 1 from jsonb_array_elements(${members}) as member where (member->>'id' = 'ALL' or member->>'id' = any(${memberIds})) and (select coalesce(bool_and(restriction = any(${groupIds})), true) from jsonb_array_elements_text(${jsonArray(sql`member->'groups_restriction_ids'`)}) as restriction))`;
+  // The probes are SQL functions defined in a migration, priced at their declared cost rather than at
+  // 100 rows per array. A CASE, unlike AND / OR, guarantees the length check runs first, so the bodies
+  // that list no member or grant, most of them, never pay for the call.
+  const memberAdmitted = sql`(case when ${hasMembers} then opencti_member_admitted(${members}, ${memberIds}, ${textArray(access.groupIds)}) else true end)`;
   const outsidePlatformOrganization = access.platformOrganizationId !== null
     && !access.organizationIds.includes(access.platformOrganizationId);
   const sharedWithReader = outsidePlatformOrganization
-    ? sql`(${extension}->>'id' = ${access.individualId ?? ''} or exists(select 1 from jsonb_array_elements_text(${granted}) as organization where organization = any(${textArray(access.organizationIds)})))`
+    ? sql`(${extension}->>'id' = ${access.individualId ?? ''} or (case when jsonb_array_length(${granted}) > 0 then opencti_granted_to_any(${granted}, ${textArray(access.organizationIds)}) else false end))`
     : sql`true`;
-  return sql`((not ${hasMembers} or ${isMember}) and (${unrestricted} or ${hasMembers} or ${sharedWithReader}))`;
+  return sql`(${memberAdmitted} and (${unrestricted} or ${hasMembers} or ${sharedWithReader}))`;
 };
 
 interface ThreatColumns {
@@ -185,6 +189,8 @@ type TableWithAnalysisId = PgTableWithColumns<any> & { analysisId: PgUUID<any> }
 /**
  * The same rule for a table hanging off a threat: its rows follow their threat. The parent is
  * named in raw SQL, as in `tenant-policies.ts`, since the threat schema imports this module.
+ * It checks the threat only, never the claim row: `findTargetingClaimPairs` and
+ * `findRelevantForScenario` read claims raw, joined to the threats `views.threatAnalyses` admitted.
  */
 export const threatAnalysisMarkingPolicy: SecurityPolicyRule<TableWithAnalysisId> = {
   read: (origin, table): GatekeeperResult => {

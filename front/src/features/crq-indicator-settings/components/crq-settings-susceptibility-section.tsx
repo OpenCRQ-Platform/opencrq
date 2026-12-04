@@ -13,7 +13,7 @@ interface CrqSettingsSusceptibilitySectionProps {
 
 export const CrqSettingsSusceptibilitySection: FunctionComponent<CrqSettingsSusceptibilitySectionProps> = ({ control }) => (
   <SectionCard title={t`Control aggregation`}>
-    <Text variant="content-compact" className="text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>
         When several controls defend the same technique, their protection is combined with
         diminishing returns: the strongest control counts fully, each additional one is discounted
@@ -21,7 +21,7 @@ export const CrqSettingsSusceptibilitySection: FunctionComponent<CrqSettingsSusc
         resistance to 100%.
       </Trans>
     </Text>
-    <Text as="ul" variant="content-compact" className="text-muted-foreground list-disc pl-4">
+    <Text as="ul" variant="content-compact" className="text-default-secondary list-disc pl-4">
       <li>
         <Trans><strong>γ = 1</strong> — every stacked control counts fully (most optimistic about defense-in-depth).</Trans>
       </li>

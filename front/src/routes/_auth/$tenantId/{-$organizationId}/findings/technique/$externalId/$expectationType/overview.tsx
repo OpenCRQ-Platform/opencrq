@@ -34,7 +34,7 @@ const UniqueTechniqueFindingOverview = () => {
             <Link
               to="/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId"
               params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', techniqueExternalId: externalId })}
-              className="text-primary underline-offset-4 hover:underline"
+              className="text-filigran-brand-primary underline-offset-4 hover:underline"
             >
               <span className="font-mono">{externalId}</span>
               {' '}
@@ -80,7 +80,7 @@ const UniqueTechniqueFindingOverview = () => {
       <SectionCard title={t`Description`}>
         {finding.description
           ? <MitreDescription text={finding.description} />
-          : <p className="text-muted-foreground"><Trans>No description in the catalogue.</Trans></p>}
+          : <p className="text-default-secondary"><Trans>No description in the catalogue.</Trans></p>}
       </SectionCard>
     </div>
   );

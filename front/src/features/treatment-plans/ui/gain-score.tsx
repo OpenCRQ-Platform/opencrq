@@ -26,7 +26,7 @@ export const GainScore: FunctionComponent<{ score: number | null }> = ({ score }
         <span
           key={slot}
           aria-hidden="true"
-          className={cn(slot <= filled ? 'text-green-600' : 'text-default-secondary opacity-30')}
+          className={cn(slot <= filled ? 'text-feedback-success-primary' : 'text-default-secondary opacity-30')}
         >
           $
         </span>

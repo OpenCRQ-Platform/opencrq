@@ -24,37 +24,37 @@ describe('committed tenant vs. a preload preview', () => {
   let getTenantId: () => string | null;
 
   beforeEach(async () => {
-    router = buildRouter('/tenant-1');
+    router = buildRouter('/01a00000-0000-7000-8000-000000000001');
     getTenantId = createTenantAccessor(router).getTenantId;
     await router.load();
   });
 
   it('reads the tenant of the committed page', () => {
-    expect(getTenantId()).toBe('tenant-1');
+    expect(getTenantId()).toBe('01a00000-0000-7000-8000-000000000001');
   });
 
   it('is untouched by preloading a tenant-less route', async () => {
     await router.preloadRoute({ to: '/platform' });
 
-    expect(getTenantId()).toBe('tenant-1');
+    expect(getTenantId()).toBe('01a00000-0000-7000-8000-000000000001');
   });
 
   it('is untouched by preloading another tenant\'s route', async () => {
-    await router.preloadRoute({ to: '/$tenantId/{-$organizationId}', params: { tenantId: 'tenant-2', organizationId: undefined } });
+    await router.preloadRoute({ to: '/$tenantId/{-$organizationId}', params: { tenantId: '01a00000-0000-7000-8000-000000000002', organizationId: undefined } });
 
-    expect(getTenantId()).toBe('tenant-1');
+    expect(getTenantId()).toBe('01a00000-0000-7000-8000-000000000001');
   });
 
   it('follows a real navigation to the newly committed tenant', async () => {
-    await router.navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: 'tenant-2', organizationId: undefined } });
+    await router.navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: '01a00000-0000-7000-8000-000000000002', organizationId: undefined } });
 
-    expect(getTenantId()).toBe('tenant-2');
+    expect(getTenantId()).toBe('01a00000-0000-7000-8000-000000000002');
   });
 });
 
 describe('the resolved tenant', () => {
   it('changes and notifies only once a navigation to another tenant has settled', async () => {
-    const router = buildRouter('/tenant-1');
+    const router = buildRouter('/01a00000-0000-7000-8000-000000000001');
     const accessor = createTenantAccessor(router);
     await router.load();
     const listener = vi.fn();
@@ -62,15 +62,15 @@ describe('the resolved tenant', () => {
     const seenWhileLoading: Array<string | null> = [];
     router.subscribe('onBeforeNavigate', () => seenWhileLoading.push(accessor.getResolvedTenantId()));
 
-    await router.navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: 'tenant-2', organizationId: undefined } });
+    await router.navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: '01a00000-0000-7000-8000-000000000002', organizationId: undefined } });
 
-    expect(seenWhileLoading).toEqual(['tenant-1']);
-    expect(accessor.getResolvedTenantId()).toBe('tenant-2');
+    expect(seenWhileLoading).toEqual(['01a00000-0000-7000-8000-000000000001']);
+    expect(accessor.getResolvedTenantId()).toBe('01a00000-0000-7000-8000-000000000002');
     expect(listener).toHaveBeenCalled();
   });
 
   it('stops notifying an unsubscribed listener', async () => {
-    const router = buildRouter('/tenant-1');
+    const router = buildRouter('/01a00000-0000-7000-8000-000000000001');
     const accessor = createTenantAccessor(router);
     const listener = vi.fn();
     accessor.subscribeToResolvedTenant(listener)();
@@ -100,15 +100,15 @@ describe('a tenant-scoped loader observed mid-navigation, before its route commi
     ]);
     const destinationRouter = createRouter({
       routeTree: destinationRouteTree,
-      history: createMemoryHistory({ initialEntries: ['/tenant-1'] }),
+      history: createMemoryHistory({ initialEntries: ['/01a00000-0000-7000-8000-000000000001'] }),
     });
     const getTenantId = createTenantAccessor(destinationRouter).getTenantId;
     await destinationRouter.load();
     seenDuringLoad.length = 0;
 
-    await destinationRouter.navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: 'tenant-2', organizationId: undefined } });
+    await destinationRouter.navigate({ to: '/$tenantId/{-$organizationId}', params: { tenantId: '01a00000-0000-7000-8000-000000000002', organizationId: undefined } });
 
-    expect(seenDuringLoad).toEqual(['tenant-2']);
+    expect(seenDuringLoad).toEqual(['01a00000-0000-7000-8000-000000000002']);
   });
 });
 
@@ -133,7 +133,7 @@ describe('a navigation from a tenant to a route that names no tenant', () => {
           landingPlatformRoute,
         ]),
       ]),
-      history: createMemoryHistory({ initialEntries: ['/tenant-1'] }),
+      history: createMemoryHistory({ initialEntries: ['/01a00000-0000-7000-8000-000000000001'] }),
     });
     const getTenantId = createTenantAccessor(landingRouter).getTenantId;
     await landingRouter.load();
@@ -146,7 +146,7 @@ describe('a navigation from a tenant to a route that names no tenant', () => {
   it('keeps the tenant on screen while the landing route is still loading', async () => {
     const { seenDuringLoad } = await observeDuringLoad('/');
 
-    expect(seenDuringLoad).toEqual(['tenant-1']);
+    expect(seenDuringLoad).toEqual(['01a00000-0000-7000-8000-000000000001']);
   });
 
   it('drops the tenant at once for the platform surface', async () => {
@@ -159,14 +159,14 @@ describe('a navigation from a tenant to a route that names no tenant', () => {
 
 describe('a request fired without an in-flight navigation or preload', () => {
   it('falls back to the committed matches', () => {
-    const matches = [{ routeId: '/_auth/$tenantId', params: { tenantId: 'tenant-1' } }];
+    const matches = [{ routeId: '/_auth/$tenantId', params: { tenantId: '01a00000-0000-7000-8000-000000000001' } }];
     const idle = {
       state: { matches },
       matchRoutes: vi.fn(),
       subscribe: vi.fn(),
     };
 
-    expect(createTenantAccessor(idle).getTenantId()).toBe('tenant-1');
+    expect(createTenantAccessor(idle).getTenantId()).toBe('01a00000-0000-7000-8000-000000000001');
     expect(idle.matchRoutes).not.toHaveBeenCalled();
   });
 });

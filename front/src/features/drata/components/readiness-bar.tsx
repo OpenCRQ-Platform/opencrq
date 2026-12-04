@@ -61,7 +61,7 @@ export const ReadinessBar: FunctionComponent<ReadinessBarProps> = ({
   return (
     <div className="w-full space-y-2">
       {bar('h-3')}
-      <Text as="div" variant="content-compact" className="flex flex-wrap gap-3 text-muted-foreground">
+      <Text as="div" variant="content-compact" className="flex flex-wrap gap-3 text-default-secondary">
         <span className="flex items-center gap-1">
           <ChartSwatch color={READY_COLOR} />
           {t`Ready`}

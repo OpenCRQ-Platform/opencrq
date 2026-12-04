@@ -597,14 +597,14 @@ export const ColumnGraph = <N extends ColumnGraphNode, L extends ColumnGraphLink
         {tooltip !== null && hover !== null && (
           <div
             role="tooltip"
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-sm border border-elevation-subtle bg-[var(--fds-bg-elevation-default-layer-2)] px-2 py-1 text-content-caption text-default-primary shadow-md"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-sm border border-elevation-subtle bg-[var(--bg-elevation-default-layer-2)] px-2 py-1 text-content-caption text-default-primary shadow-md"
             style={{ left: hover.x, top: hover.y }}
           >
             {tooltip}
           </div>
         )}
         <div
-          className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)] p-1 shadow-sm"
+          className="absolute left-3 top-1/2 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-elevation-subtle-soft bg-[var(--bg-elevation-default-layer-1)] p-1 shadow-sm"
           onClick={(event) => event.stopPropagation()}
           onPointerMove={(event) => event.stopPropagation()}
           onPointerEnter={() => setHover(null)}

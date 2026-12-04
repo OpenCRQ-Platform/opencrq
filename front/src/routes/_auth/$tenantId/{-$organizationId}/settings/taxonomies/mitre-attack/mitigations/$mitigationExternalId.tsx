@@ -4,7 +4,7 @@ import { createFileRoute, linkOptions, notFound, redirect } from '@tanstack/reac
 import { useQuery } from '@tanstack/react-query';
 import { Text } from '@filigran/design-system';
 import { canonicalExternalIdHref } from '../../../../../../../../features/mitre-attack/external-id-path-utils';
-import { trpcClient, useTRPC } from '../../../../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../../../../lib';
 import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../../../../../../components/shared';
 import { EmptyValue } from '../../../../../../../../components/ui/empty-value';
 import { MitreDescription } from '../../../../../../../../features/mitre-attack/components/mitre-description';
@@ -32,7 +32,7 @@ const MitigationDetail = () => {
             <InfoField title={t`External ID`} value={mitigation.externalId} />
             <CardField title={t`Reference`}>
               {mitigation.url
-                ? <a href={mitigation.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{mitigation.url}</a>
+                ? <a href={mitigation.url} target="_blank" rel="noopener noreferrer" className="text-filigran-brand-primary hover:underline break-all">{mitigation.url}</a>
                 : <EmptyValue />}
             </CardField>
           </div>
@@ -77,7 +77,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/settin
     }
   },
   loader: async ({ params }) => {
-    const mitigation = await trpcClient.mitreAttack.getMitigationByExternalId.query({ externalId: params.mitigationExternalId });
+    const mitigation = await readByAddress(trpcClient.mitreAttack.getMitigationByExternalId.query({ externalId: params.mitigationExternalId }));
     if (!mitigation) {
       throw notFound();
     }

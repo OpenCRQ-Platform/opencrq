@@ -119,7 +119,7 @@ export const OrganizationsDataTable: FunctionComponent = () => {
             pinned={isPinned(row.original.id)}
             onToggle={(pinned) => setPinned(row.original.id, pinned)}
           />
-          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+          <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
             <IconActionsItem
               onClick={(e) => {
                 e.stopPropagation();

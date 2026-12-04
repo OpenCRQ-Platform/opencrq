@@ -28,7 +28,7 @@ export const LinkRoleChips: FunctionComponent<{ roles: ReadonlyArray<SupportToPr
 );
 
 const inheritanceClassName = (inheritance: CriterionInheritance): string => cn(
-  inheritance === 'full' && 'bg-[color:var(--fds-text-default-primary)] text-negative-primary',
+  inheritance === 'full' && 'bg-[color:var(--text-default-primary)] text-negative-primary',
   inheritance === 'lower' && 'border border-dashed border-elevation-default bg-elevation-highlight text-default-primary',
   inheritance === 'none' && 'border border-elevation-subtle text-default-disabled',
 );
@@ -45,7 +45,7 @@ export const InheritedCriteriaTiles: FunctionComponent<{ criteria: InheritedCrit
               variant="content-compact-bold"
               role="img"
               aria-label={hint}
-              className={`inline-flex size-6 items-center justify-center rounded-[var(--fds-radius-sm)] ${inheritanceClassName(criteria[criterion])}`}
+              className={`inline-flex size-6 items-center justify-center rounded-[var(--radius-sm)] ${inheritanceClassName(criteria[criterion])}`}
             >
               {getSecurityCriterionLetter(criterion)}
             </Text>
@@ -69,7 +69,7 @@ export const InheritedCriteriaChips: FunctionComponent<{
           as="span"
           variant="content-compact"
           key={criterion}
-          className={`inline-flex h-8 items-center gap-2 rounded-[var(--fds-radius-sm)] pl-1 pr-3 ${inheritanceClassName(inheritance)}`}
+          className={`inline-flex h-8 items-center gap-2 rounded-[var(--radius-sm)] pl-1 pr-3 ${inheritanceClassName(inheritance)}`}
         >
           <span aria-hidden className="inline-flex size-6 items-center justify-center font-semibold">{getSecurityCriterionLetter(criterion)}</span>
           {label(criterion, inheritance)}

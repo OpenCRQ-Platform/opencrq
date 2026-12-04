@@ -9,7 +9,7 @@ import { WarningDot } from './warning-dot';
  * params together, and only the caller knows which params it can supply.
  */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
-export const MISSING_DATA_ACTION_CLASS = 'shrink-0 rounded-sm px-1 py-0.5 uppercase text-primary hover:bg-primary/5';
+export const MISSING_DATA_ACTION_CLASS = 'shrink-0 rounded-sm px-1 py-0.5 uppercase text-filigran-brand-primary hover:bg-filigran-brand-primary/5';
 
 export interface MissingDataRow {
   key: string,
@@ -36,11 +36,11 @@ export const MissingDataAccordion: FunctionComponent<MissingDataAccordionProps> 
   }
 
   return (
-    <div className="rounded-l-sm border-l-2 border-l-orange bg-card">
+    <div className="rounded-l-sm border-l-2 border-l-feedback-warning-primary bg-[var(--bg-elevation-default-layer-1)]">
       <Accordion type="single" collapsible defaultValue="missing-data">
         <AccordionItem value="missing-data" className="border-none">
           <AccordionTrigger className="min-h-12 px-4 hover:no-underline!">
-            <Text as="span" variant="title-sm" className="text-orange">{title}</Text>
+            <Text as="span" variant="title-sm" className="text-feedback-warning-primary">{title}</Text>
           </AccordionTrigger>
           <AccordionContent className="px-4 pt-2 pb-4">
             <ul className="flex flex-col">

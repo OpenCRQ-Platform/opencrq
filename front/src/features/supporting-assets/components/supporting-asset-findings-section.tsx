@@ -1,4 +1,4 @@
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import { FINDINGS_SEARCH_MAX_LENGTH } from '@app/module/client';
 import type { ExpectationType } from '@app/module/client';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
@@ -102,7 +102,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
         const toggleLabel = current === 'applicable' ? t({ message: 'Set aside', context: 'action' }) : t`Mark applicable`;
         return (
           <div className="flex items-center justify-end">
-            <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+            <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
               <IconActionsItem
                 onClick={(e) => {
                   e.stopPropagation();
@@ -135,9 +135,9 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
       <div className="mb-4 flex flex-wrap items-stretch gap-4">
         <div className="flex min-w-0 flex-[0_1_auto] flex-col gap-2">
           <Text variant="content-compact">{t`Applicable findings over time (last year)`}</Text>
-          <div className="flex-1 overflow-x-auto px-4 py-3 rounded-md border bg-card">
+          <Paper elevation={1} padding={0} className="flex-1 overflow-x-auto px-4 py-3">
             <FindingsActivityChart assetId={supportingAssetId} />
-          </div>
+          </Paper>
         </div>
         <ApplicableFindingsLifelineCard assetId={supportingAssetId} className="min-w-0 flex-[1_1_22rem]" />
       </div>

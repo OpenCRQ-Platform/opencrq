@@ -44,8 +44,8 @@ export const CitationActivityCard: FunctionComponent<{ events: Array<CitationEve
                     ? '2px'
                     : `${Math.max(MIN_COUNTED_BAR_PERCENT, (cell.count / peak) * 100)}%`,
                   background: cell.count === peak && peak > 0
-                    ? 'var(--fds-color-entities-all-threats)'
-                    : 'var(--fds-color-entities-all-threats-transparency-20)',
+                    ? 'var(--color-entities-all-threats)'
+                    : 'var(--color-entities-all-threats-transparency-20)',
                 }}
               />
             </TooltipHint>

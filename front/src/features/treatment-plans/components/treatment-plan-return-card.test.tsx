@@ -46,7 +46,7 @@ describe('TreatmentPlanReturnCard', () => {
   it('should show the return the service computed, next to the saving and the first-year cost', () => {
     renderCard();
 
-    expect(screen.getByText('+211.5%').className).toContain('text-green-600');
+    expect(screen.getByText('+211.5%').className).toContain('text-feedback-success-primary');
     expect(screen.getByText('$486K')).toBeTruthy();
     expect(screen.getByText('$156K')).toBeTruthy();
   });
@@ -77,15 +77,15 @@ describe('TreatmentPlanReturnCard', () => {
   it('should print a negative return in red', () => {
     renderCard({ projection: projection({ totalAleReduction: -50_000, returnPercent: -132.1 }) });
 
-    expect(screen.getByText('-132.1%').className).toContain('text-red');
+    expect(screen.getByText('-132.1%').className).toContain('text-feedback-error-primary');
   });
 
   it('should leave a return that prints as 0% uncoloured, whatever side of zero it sits on', () => {
     renderCard({ projection: projection({ returnPercent: -0.03 }) });
 
     const figure = screen.getByText('0%');
-    expect(figure.className).not.toContain('text-red');
-    expect(figure.className).not.toContain('text-green-600');
+    expect(figure.className).not.toContain('text-feedback-error-primary');
+    expect(figure.className).not.toContain('text-feedback-success-primary');
   });
 
   it('should mark a projection priced against an earlier set of moves and keep its figures', () => {

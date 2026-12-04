@@ -54,7 +54,7 @@ export const AttackOutcomeTopThreats: FunctionComponent<AttackOutcomeTopThreatsP
             from="/$tenantId/{-$organizationId}"
             to="threat-center/threats/$threatId"
             params={{ threatId: threat.analysisId }}
-            className="text-foreground rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="text-default-primary rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <Text as="span" variant="content-base-medium">{name}</Text>
           </Link>
@@ -65,7 +65,7 @@ export const AttackOutcomeTopThreats: FunctionComponent<AttackOutcomeTopThreatsP
           from="/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId"
           to="/$tenantId/{-$organizationId}/threat-center"
           search={{ outcomeId: attackOutcomeId }}
-          className="text-primary hover:underline mt-2 inline-block"
+          className="text-filigran-brand-primary hover:underline mt-2 inline-block"
         >
           <Text as="span" variant="content-compact"><Trans>View all</Trans></Text>
         </Link>

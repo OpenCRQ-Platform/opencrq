@@ -5,9 +5,9 @@ import { probabilityRangeAxis } from '../loss-exceedance-utils';
 
 const HEIGHT = 160;
 const VIEWBOX_WIDTH = 100;
-const LINE_COLOR = 'var(--fds-color-filigran-brand-primary)';
-const OUTSIDE_COLOR = 'var(--fds-color-feedback-error-primary)';
-const WITHIN_COLOR = 'var(--fds-color-feedback-success-primary)';
+const LINE_COLOR = 'var(--color-filigran-brand-primary)';
+const OUTSIDE_COLOR = 'var(--color-feedback-error-primary)';
+const WITHIN_COLOR = 'var(--color-feedback-success-primary)';
 
 interface ExceedanceHistoryChartProps {
   history: ExceedanceHistory,
@@ -94,7 +94,7 @@ export const ExceedanceHistoryChart: FunctionComponent<ExceedanceHistoryChartPro
           </svg>
           {latest !== undefined && (
             <span
-              className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background"
+              className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-[var(--bg-elevation-default)]"
               style={{ left: `${latest.x * 100}%`, top: y(latest.probability), background: outside ? OUTSIDE_COLOR : WITHIN_COLOR }}
             />
           )}

@@ -40,7 +40,7 @@ const NO_TESTS: TechniqueTests = { prevention: null, detection: null };
 
 const READING_ICON_SIZE = 16;
 
-const NO_DATA_COLOR = 'var(--fds-text-default-disabled)';
+const NO_DATA_COLOR = 'var(--text-default-disabled)';
 
 const vulnerabilityReading = (cell: TechniqueScoreCell | null): CellReading => {
   const isSusceptibility = cell?.source === 'susceptibility';
@@ -73,13 +73,13 @@ const testReading = (type: ExpectationType, tally: TestTally | null): CellReadin
 
 const TallyCell: FunctionComponent<{ type: ExpectationType, tally: TestTally | null }> = ({ type, tally }) => {
   if (tally === null) {
-    return <span className="text-muted-foreground"><Trans>Never tested here</Trans></span>;
+    return <span className="text-default-secondary"><Trans>Never tested here</Trans></span>;
   }
   const band = heldSeverityBand(tally);
   return (
     <span className="flex w-36 flex-col gap-1">
       <span className="tabular-nums" style={{ color: severityBandFigureColor(band) }}>{tallyText(type, tally)}</span>
-      <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-[var(--fds-color-feedback-neutral-secondary-transparency-30)]">
+      <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-feedback-neutral-secondary-transparency-30">
         <span className="block h-full rounded-full" style={{ width: `${heldShare(tally)}%`, backgroundColor: severityBandFillColor(band) }} />
       </span>
     </span>
@@ -101,7 +101,7 @@ const techniqueColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown>
   size: 320,
   cell: ({ row }) => (
     <span className="flex min-w-0 flex-col">
-      <Text as="span" variant="content-compact" className="truncate font-mono text-muted-foreground">
+      <Text as="span" variant="content-compact" className="truncate font-mono text-default-secondary">
         {[row.original.externalId, ...row.original.tactics].join(' · ')}
       </Text>
       <span className="truncate">{row.original.name}</span>
@@ -128,7 +128,7 @@ const vulnerabilityColumn = (findingsById: ReadonlyMap<string, TechniqueScoreFin
   cell: ({ row }) => {
     const { scores } = row.original;
     if (scores === null) {
-      return <span className="text-muted-foreground"><Trans>No finding</Trans></span>;
+      return <span className="text-default-secondary"><Trans>No finding</Trans></span>;
     }
     const cveId = scores.source === 'susceptibility' ? null : holdingFindingOf(scores, findingsById)?.cveId;
     return (
@@ -243,7 +243,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
 
   if (isUnreadable) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>The technique readings could not be loaded.</Trans>
       </Text>
     );
@@ -252,12 +252,12 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
   if (techniques.length === 0 && (scoresData?.hidden ?? []).length === 0 && !isLoading) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-        <Icon name="shield" size={24} className="text-muted-foreground" />
+        <Icon name="shield" size={24} className="text-default-secondary" />
         <div className="text-center">
           <Text as="p" variant="title-sm">
             <Trans>No ATT&CK techniques associated</Trans>
           </Text>
-          <Text variant="content-compact" className="text-muted-foreground">
+          <Text variant="content-compact" className="text-default-secondary">
             <Trans>Techniques are managed on the supporting asset category configuration.</Trans>
           </Text>
         </div>
@@ -287,7 +287,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
         initialSorting={[{ id: 'verdict', desc: false }]}
         leftHeaderContent={
           <div className="flex items-start gap-1.5">
-            <Text variant="content-compact" className="text-muted-foreground">
+            <Text variant="content-compact" className="text-default-secondary">
               <Trans>Techniques identified as enabling compromise of this asset.</Trans>
             </Text>
             <MetricInfo

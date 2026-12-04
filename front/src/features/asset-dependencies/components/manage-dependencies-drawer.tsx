@@ -61,9 +61,9 @@ const PendingSummary: FunctionComponent<{ counts: PendingCounts }> = ({ counts }
   }
   return (
     <Text as="span" variant="content-compact" className="flex gap-3">
-      {added > 0 && <span className="text-[var(--fds-color-feedback-success-primary)]">{plural(added, { one: '+# added', other: '+# added' })}</span>}
-      {removed > 0 && <span className="text-[var(--fds-color-feedback-error-primary)]">{plural(removed, { one: '−# removed', other: '−# removed' })}</span>}
-      {edited > 0 && <span className="text-[var(--fds-color-feedback-alert-primary)]">{plural(edited, { one: '~# edited', other: '~# edited' })}</span>}
+      {added > 0 && <span className="text-feedback-success-primary">{plural(added, { one: '+# added', other: '+# added' })}</span>}
+      {removed > 0 && <span className="text-feedback-error-primary">{plural(removed, { one: '−# removed', other: '−# removed' })}</span>}
+      {edited > 0 && <span className="text-feedback-alert-primary">{plural(edited, { one: '~# edited', other: '~# edited' })}</span>}
     </Text>
   );
 };

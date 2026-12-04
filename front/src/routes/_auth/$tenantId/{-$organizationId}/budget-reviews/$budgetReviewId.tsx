@@ -3,7 +3,7 @@ import { createFileRoute, linkOptions, notFound, redirect } from '@tanstack/reac
 import { useQuery } from '@tanstack/react-query';
 import { EntityUnavailable } from '../../../../../components/layout';
 import { BudgetReviewPage } from '../../../../../features';
-import { trpcClient, useTRPC } from '../../../../../lib';
+import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 
 const BudgetReviewNotFound = () => (
   <EntityUnavailable
@@ -16,7 +16,7 @@ const BudgetReviewNotFound = () => (
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/budget-reviews/$budgetReviewId')({
   loader: async ({ params }) => {
-    const budgetReview = await trpcClient.budgetReviews.getBudgetReview.query({ id: params.budgetReviewId });
+    const budgetReview = await readByAddress(trpcClient.budgetReviews.getBudgetReview.query({ id: params.budgetReviewId }));
     if (!budgetReview) {
       throw notFound();
     }

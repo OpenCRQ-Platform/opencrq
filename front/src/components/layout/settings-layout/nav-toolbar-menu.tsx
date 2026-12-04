@@ -25,14 +25,14 @@ export interface MenuEntry {
  */
 const RAIL_ROW_CLASSES = cn(
   'flex w-full items-center gap-2 py-1.5 pr-0 pl-4 text-left text-sm leading-[21px] font-normal tracking-[normal]',
-  'text-default-primary transition-colors hover:bg-[var(--fds-bg-elevation-hover-layer-1)]',
+  'text-default-primary transition-colors hover:bg-[var(--bg-elevation-hover-layer-1)]',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset ring-focus',
 );
 
 const RAIL_ROW_ACTIVE_CLASSES = cn(
-  'bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_16%,transparent)]',
-  'dark:bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_24%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--fds-color-filigran-brand-primary)_32%,transparent)]',
-  'shadow-[inset_2px_0px] shadow-primary',
+  'bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_16%,transparent)]',
+  'dark:bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_24%,transparent)] dark:hover:bg-[color-mix(in_srgb,var(--color-filigran-brand-primary)_32%,transparent)]',
+  'shadow-[inset_2px_0px] shadow-filigran-brand-primary',
 );
 
 const RailIcon: FunctionComponent<{ icon?: ReactElement, active?: boolean }> = ({ icon, active }) => {
@@ -84,7 +84,7 @@ const MenuGroup: FunctionComponent<{ entry: MenuEntry }> = ({ entry }) => {
   return (
     <Accordion type="single" collapsible defaultValue={isActive ? entry.label : undefined}>
       <AccordionItem value={entry.label} className="border-none">
-        <AccordionTrigger className={cn(RAIL_ROW_CLASSES, 'justify-between rounded-none hover:no-underline [&>svg]:size-4 [&>svg]:text-default-secondary')}>
+        <AccordionTrigger className={cn(RAIL_ROW_CLASSES, 'justify-between rounded-none hover:no-underline [&>svg]:text-default-secondary')}>
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <RailIcon icon={entry.icon} active={isActive} />
             <RailLabel entry={entry} />
@@ -109,7 +109,7 @@ const MenuGroup: FunctionComponent<{ entry: MenuEntry }> = ({ entry }) => {
  */
 export const NavToolbarMenu: FunctionComponent<{ entries: Array<MenuEntry>, header?: ReactNode }> = ({ entries, header }) => (
   <aside
-    className="fixed top-[var(--fds-header-height,68px)] right-0 z-10 h-[calc(100vh-var(--fds-header-height,68px))] w-[200px] overflow-y-auto border-l border-elevation-subtle-soft bg-[var(--fds-bg-elevation-default-layer-1)]"
+    className="fixed top-[var(--fds-header-height,68px)] right-0 z-10 h-[calc(100vh-var(--fds-header-height,68px))] w-[200px] overflow-y-auto border-l border-elevation-subtle-soft bg-[var(--bg-elevation-default-layer-1)]"
   >
     {header}
     <nav className="flex flex-col py-1">

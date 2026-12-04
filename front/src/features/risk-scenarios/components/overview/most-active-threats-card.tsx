@@ -35,11 +35,11 @@ export const MostActiveThreatsCard: FunctionComponent<MostActiveThreatsCardProps
           ))}
         </SkeletonGroup>
       ) : items.length === 0 ? (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>No relevant threats identified yet.</Trans>
         </Text>
       ) : topThreats.length === 0 ? (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>No relevant threat has a dated activity yet.</Trans>
         </Text>
       ) : (
@@ -47,7 +47,7 @@ export const MostActiveThreatsCard: FunctionComponent<MostActiveThreatsCardProps
           {topThreats.map((threat, index) => (
             <li key={threat.id} className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2">
-                <Text as="span" variant="content-compact" className="text-muted-foreground">{index + 1}</Text>
+                <Text as="span" variant="content-compact" className="text-default-secondary">{index + 1}</Text>
                 <Link
                   from="/$tenantId/{-$organizationId}"
                   to="threat-center/threats/$threatId"

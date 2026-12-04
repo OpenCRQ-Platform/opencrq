@@ -267,8 +267,8 @@ describe('SupportingAssetTtps', () => {
         'Detection: never tested here',
       ]);
       expect(highlight?.readings?.slice(1).map((reading) => [reading.color, reading.figure])).toEqual([
-        ['var(--fds-text-default-disabled)', ''],
-        ['var(--fds-text-default-disabled)', ''],
+        ['var(--text-default-disabled)', ''],
+        ['var(--text-default-disabled)', ''],
       ]);
       expect(highlight?.bars).toBeUndefined();
     });
@@ -293,8 +293,8 @@ describe('SupportingAssetTtps', () => {
     it('should keep the verdict hue on a tested cell', async () => {
       const props = await renderTab({ techniques: [scored('t1190', 'T1190', 82)], findings: [] }, TESTS);
 
-      expect(highlightOf(props, 't1190')).toMatchObject({ accent: 'var(--fds-color-feedback-error-primary)', categoryLabel: 'Exposed' });
-      expect(highlightOf(props, 't1133')).toMatchObject({ accent: 'var(--fds-color-feedback-warning-primary)', categoryLabel: 'Not held' });
+      expect(highlightOf(props, 't1190')).toMatchObject({ accent: 'var(--color-feedback-error-primary)', categoryLabel: 'Exposed' });
+      expect(highlightOf(props, 't1133')).toMatchObject({ accent: 'var(--color-feedback-warning-primary)', categoryLabel: 'Not held' });
     });
 
     it('should outline an out-of-category cell with no hue', async () => {
@@ -308,7 +308,7 @@ describe('SupportingAssetTtps', () => {
       const highlight = highlightOf(await renderTab(NO_SCORES, NO_TESTS), 't1078');
 
       expect(highlight?.categoryLabel).toBe('Not assessed');
-      expect(highlight?.accent).toBe('var(--fds-color-feedback-info-primary)');
+      expect(highlight?.accent).toBe('var(--color-feedback-info-primary)');
       expect(highlight?.readings?.map((reading) => reading.figure)).toEqual(['', '', '']);
       expect(highlight?.renderLink).toBeDefined();
     });

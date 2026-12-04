@@ -48,7 +48,7 @@ const CatalogLine: FunctionComponent<{ catalog: TefCatalog }> = ({ catalog }) =>
   const builtOn = formatDate(catalog.builtOn);
   const sources = listOf(catalog.sources.map((source) => source.title));
   return (
-    <Text variant="content-compact" className="-mt-4 text-muted-foreground">
+    <Text variant="content-compact" className="text-default-secondary">
       <Trans>Catalog {version}, {builtOn}. Source: {sources}.</Trans>
     </Text>
   );
@@ -56,7 +56,7 @@ const CatalogLine: FunctionComponent<{ catalog: TefCatalog }> = ({ catalog }) =>
 
 const PageMessage: FunctionComponent<{ title: string, children: ReactNode }> = ({ title, children }) => (
   <DetailPageLayout title={title}>
-    <Text variant="content-compact" className="text-muted-foreground">{children}</Text>
+    <Text variant="content-compact" className="text-default-secondary">{children}</Text>
   </DetailPageLayout>
 );
 
@@ -110,7 +110,7 @@ export const ThreatEventFrequencyPage: FunctionComponent<ThreatEventFrequencyPag
         )
         : (
           <>
-            <p className="-mt-3 max-w-[56rem] text-muted-foreground">
+            <p className="-mt-3 max-w-[56rem] text-default-secondary">
               <Trans>How many attack attempts an organization faces per year, by attack outcome, read in the catalog for its country, sector and size. A risk scenario in auto mode starts from its attack outcome's value.</Trans>
               <span className="ml-1.5 inline-flex align-middle">
                 <InfoTooltip label={t`What an attempt is`}>

@@ -12,14 +12,14 @@ const ConfigureForm: FunctionComponent = () => {
 
   if (!configure.platformConfigured) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Add this connector to your deployment configuration to use it.</Trans>
       </Text>
     );
   }
   if (configure.isStreamsError) {
     return (
-      <Text variant="content-compact" className="text-muted-foreground">
+      <Text variant="content-compact" className="text-default-secondary">
         <Trans>Unable to load Live Streams from OpenCTI right now. It may be temporarily unavailable, so try again shortly.</Trans>
       </Text>
     );

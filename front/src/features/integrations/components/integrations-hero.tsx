@@ -19,7 +19,7 @@ import { useOptionalTenant } from '../../../providers';
 
 const brandMix = (percent: number): string =>
   // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS color expression, not copy
-  `color-mix(in srgb, var(--fds-color-filigran-brand-primary) ${percent}%, transparent)`;
+  `color-mix(in srgb, var(--color-filigran-brand-primary) ${percent}%, transparent)`;
 
 const RibbonNode: FunctionComponent<{ icon: AnyIconName, value: string, label: string }> = ({ icon, value, label }) => (
   <div className="flex max-w-28 shrink-0 flex-col items-center gap-1.5 text-center">
@@ -30,13 +30,13 @@ const RibbonNode: FunctionComponent<{ icon: AnyIconName, value: string, label: s
         borderColor: brandMix(50),
         background: brandMix(6),
         boxShadow: `0 0 18px ${brandMix(35)}`,
-        color: 'var(--fds-color-filigran-brand-primary)',
+        color: 'var(--color-filigran-brand-primary)',
       }}
     >
       <AnyIcon name={icon} size={20} />
     </span>
-    <Text as="span" variant="content-base-bold" className="leading-none tabular-nums">{value}</Text>
-    <Text as="span" variant="content-compact" className="leading-tight text-default-secondary">{label}</Text>
+    <Text as="span" variant="content-base-bold" className="tabular-nums">{value}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{label}</Text>
   </div>
 );
 
@@ -50,7 +50,7 @@ const RibbonLink: FunctionComponent<{ index: number, animated: boolean }> = ({ i
       <span
         className="ribbon-flow-dot absolute top-1/2 size-[5px] -translate-y-1/2 rounded-full"
         style={{
-          background: 'var(--fds-color-filigran-brand-primary)',
+          background: 'var(--color-filigran-brand-primary)',
           boxShadow: `0 0 6px ${brandMix(55)}`,
           animationDelay: `${index * 0.45}s`,
         }}
@@ -106,8 +106,8 @@ export const IntegrationsHero: FunctionComponent = () => {
     <div>
       <Hero>
         <HeroHeader>
-          <Text as="h1" variant="title-md" className="m-0">{t`Integrations`}</Text>
-          <Text as="p" variant="content-compact" className="m-0 text-default-secondary">{t`Configure and monitor the connectors feeding your platform.`}</Text>
+          <Text as="h1" variant="title-md">{t`Integrations`}</Text>
+          <Text as="p" variant="content-compact" className="text-default-secondary">{t`Configure and monitor the connectors feeding your platform.`}</Text>
         </HeroHeader>
         <HeroBody>
           <div className="flex w-full items-start px-2">

@@ -28,7 +28,7 @@ const swatchStyle = (verdict: TechniqueVerdict): CSSProperties => {
 const Swatch: FunctionComponent<{ verdict: TechniqueVerdict, className?: string }> = ({ verdict, className }) => (
   <span
     aria-hidden="true"
-    className={cn('block size-3 shrink-0 rounded-[3px] border border-[var(--fds-border-elevation-subtle)]', verdict === 'out_of_category' && 'border-dashed', className)}
+    className={cn('block size-3 shrink-0 rounded-[3px] border border-elevation-subtle', verdict === 'out_of_category' && 'border-dashed', className)}
     style={swatchStyle(verdict)}
   />
 );
@@ -54,7 +54,7 @@ export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps
           onClick={() => onToggle(verdict)}
           className={cn(
             'flex min-w-0 flex-col items-start gap-1.5 rounded-md border px-4 py-3 text-left',
-            isActive ? 'bg-[var(--fds-bg-elevation-default-layer-2)]' : 'border-[var(--fds-border-elevation-subtle)] hover:bg-[var(--fds-bg-elevation-default-layer-1)]',
+            isActive ? 'bg-[var(--bg-elevation-default-layer-2)]' : 'border-elevation-subtle hover:bg-[var(--bg-elevation-default-layer-1)]',
           )}
           style={isActive && family !== null ? { borderColor: feedbackFillColor(family) } : undefined}
         >
@@ -79,14 +79,14 @@ export const TechniqueVerdictTiles: FunctionComponent<TechniqueVerdictTilesProps
 );
 
 export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }> = ({ categoryLabel }) => (
-  <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
+  <Text as="div" variant="content-compact" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-default-secondary">
     {VERDICT_ORDER.map((verdict) => (
       <span key={verdict} className="flex items-center gap-1.5">
         <Swatch verdict={verdict} />
         {verdict === 'not_assessed' ? notAssessedLegendLabel(categoryLabel) : verdictLabel(verdict)}
       </span>
     ))}
-    <span aria-hidden="true" className="h-4 w-px bg-[var(--fds-border-elevation-subtle)]" />
+    <span aria-hidden="true" className="h-4 w-px bg-[var(--border-elevation-subtle)]" />
     <span className="flex items-center gap-1.5">
       <Icon name="bug" size={LEGEND_ICON_SIZE} />
       <Trans>Vulnerability</Trans>

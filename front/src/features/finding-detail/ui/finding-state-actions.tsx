@@ -74,7 +74,7 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
         {currentState === 'applicable' ? t({ message: 'Set aside', context: 'action' }) : t`Mark applicable`}
       </Button>
       {isHandAttached && (
-        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-primary" />}>
+        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
           <IconActionsItem
             className="text-feedback-error-primary"
             startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}

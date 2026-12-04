@@ -39,9 +39,9 @@ describe('GapIcon', () => {
   });
 
   it('should keep the caller class next to the size class', () => {
-    const { container } = render(<GapIcon name="globe" size={20} className="text-primary" />);
+    const { container } = render(<GapIcon name="globe" size={20} className="text-filigran-brand-primary" />);
 
-    expect(svgOf(container).classList.contains('text-primary')).toBe(true);
+    expect(svgOf(container).classList.contains('text-filigran-brand-primary')).toBe(true);
     expect(svgOf(container).classList.contains('size-5')).toBe(true);
   });
 
@@ -67,12 +67,12 @@ describe('GAP_ICONS', () => {
 
 describe('AnyIcon', () => {
   it('should draw a design system name with the design system Icon', () => {
-    const { container } = render(<AnyIcon name="shield" size={16} className="text-primary" />);
+    const { container } = render(<AnyIcon name="shield" size={16} className="text-filigran-brand-primary" />);
     const svg = svgOf(container);
 
     expect(svg.classList.contains('lucide-shield')).toBe(true);
     expect(svg.classList.contains('size-4')).toBe(true);
-    expect(svg.classList.contains('text-primary')).toBe(true);
+    expect(svg.classList.contains('text-filigran-brand-primary')).toBe(true);
     expect(svg.getAttribute('aria-hidden')).toBe('true');
   });
 

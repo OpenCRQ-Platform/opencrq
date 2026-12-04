@@ -37,7 +37,7 @@ const MarkTooltip: FunctionComponent<{ mark: EffectivenessMark, inScope: boolean
   const inherited = effectivenessInheritedLine(mark.event, inScope);
   return (
     <>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">{formatDate(mark.at)}</Text>
+      <Text as="span" variant="content-compact" className="text-default-secondary">{formatDate(mark.at)}</Text>
       <div className="flex items-baseline gap-2">
         <Text as="span" variant="title-sm" className="tabular-nums">{mark.value === null ? t`Not assessed` : formatEffectivenessPoints(mark.value)}</Text>
         {mark.value !== null && mark.previous !== null && (
@@ -45,11 +45,11 @@ const MarkTooltip: FunctionComponent<{ mark: EffectivenessMark, inScope: boolean
             {formatSignedPoints(mark.value - mark.previous)}
           </Text>
         )}
-        {mark.previous !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{previousLabel(formatEffectivenessPoints(mark.previous))}</Text>}
+        {mark.previous !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{previousLabel(formatEffectivenessPoints(mark.previous))}</Text>}
       </div>
       <Text as="span" variant="content-compact">{capabilityEventSentence(mark.event)}</Text>
-      <Text as="span" variant="content-compact" className="text-muted-foreground">{effectivenessSourceLine(mark.event)}</Text>
-      {inherited !== null && <Text as="span" variant="content-compact" className="text-muted-foreground">{inherited}</Text>}
+      <Text as="span" variant="content-compact" className="text-default-secondary">{effectivenessSourceLine(mark.event)}</Text>
+      {inherited !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{inherited}</Text>}
     </>
   );
 };
@@ -82,14 +82,14 @@ export const EffectivenessLifeline: FunctionComponent<EffectivenessLifelineProps
   if (lines === undefined) {
     body = isError
       ? (
-        <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
+        <Text variant="content-compact" className={cn('flex items-center justify-center text-default-secondary', PLOT_HEIGHT)}>
           <Trans>The effectiveness history could not be loaded.</Trans>
         </Text>
       )
       : <SkeletonGroup label={t`Loading`} loading><Skeleton className={cn('w-full', PLOT_HEIGHT)} /></SkeletonGroup>;
   } else if (lifeline === null || oldestValue === null || oldestDate === null || latestDate === null) {
     body = (
-      <Text variant="content-compact" className={cn('flex items-center justify-center text-muted-foreground', PLOT_HEIGHT)}>
+      <Text variant="content-compact" className={cn('flex items-center justify-center text-default-secondary', PLOT_HEIGHT)}>
         <Trans>No effectiveness recorded over this period.</Trans>
       </Text>
     );
@@ -111,7 +111,7 @@ export const EffectivenessLifeline: FunctionComponent<EffectivenessLifelineProps
           guideAt={guide.guideAt === null ? null : guideFraction(guide.guideAt, lifeline.start, lifeline.end)}
           className={PLOT_HEIGHT}
         />
-        <Text as="div" variant="content-caption" className="flex justify-between text-muted-foreground">
+        <Text as="div" variant="content-caption" className="flex justify-between text-default-secondary">
           <span>{lifeline.single ? '' : oldestDate}</span>
           <span>{latestDate}</span>
         </Text>
@@ -122,10 +122,10 @@ export const EffectivenessLifeline: FunctionComponent<EffectivenessLifelineProps
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
-        <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Evolution</Trans></Text>
+        <Text as="span" variant="content-compact" className="uppercase text-default-secondary"><Trans>Evolution</Trans></Text>
         <div className="flex items-center gap-3">
           {lifeline !== null && lifeline.change !== null && lifeline.latest !== null && oldestValue !== null && oldestDate !== null && (
-            <Text as="span" variant="content-compact" className="text-muted-foreground tabular-nums">
+            <Text as="span" variant="content-compact" className="text-default-secondary tabular-nums">
               <span className={cn('font-medium', LIFELINE_TONE_CLASS.good[directionBetween(lifeline.oldest.value, lifeline.latest)])}>
                 {formatSignedPoints(lifeline.change)}
               </span>

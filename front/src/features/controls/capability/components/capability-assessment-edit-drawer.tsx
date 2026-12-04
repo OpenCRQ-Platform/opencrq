@@ -87,12 +87,12 @@ const EffectivenessLine: FunctionComponent<{ initial: EffectivenessInputs, curre
     : computeSoloEffectiveness({ strengthRung: current.strength, coverageBucket: current.coverage });
   const changed = before !== null && after !== null && !isSameEffectiveness(before, after);
   return (
-    <div className="flex items-center gap-2 border-t border-border pt-4" aria-live="polite">
-      <Text as="span" variant="content-compact" className="uppercase text-muted-foreground"><Trans>Effectiveness</Trans></Text>
+    <div className="flex items-center gap-2 border-t border-elevation-subtle pt-4" aria-live="polite">
+      <Text as="span" variant="content-compact" className="uppercase text-default-secondary"><Trans>Effectiveness</Trans></Text>
       {changed && (
         <>
-          <Text as="del" variant="content-compact" className="text-muted-foreground">{effectivenessText(before.band, before.score)}</Text>
-          <Icon name="arrow-right" size={16} className="text-muted-foreground" />
+          <Text as="del" variant="content-compact" className="text-default-secondary">{effectivenessText(before.band, before.score)}</Text>
+          <Icon name="arrow-right" size={16} className="text-default-secondary" />
         </>
       )}
       {after === null
@@ -144,18 +144,18 @@ const AxisFromTo = <T extends string>({ question, infoLabel, info, values, label
       */}
       <div className="@container">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 [grid-template-areas:'current-label_current-label'_'current_current'_'arrow_target-label'_'targets_targets'] @[48rem]:grid-cols-[9rem_1.25rem_minmax(0,1fr)] @[48rem]:[grid-template-areas:'current-label_._target-label'_'current_arrow_targets']">
-          <Text as="span" variant="content-compact" className="uppercase text-muted-foreground [grid-area:current-label]">{t`Current`}</Text>
-          <div className="flex w-36 flex-col justify-center gap-0.5 rounded-sm border border-border px-3 py-2 [grid-area:current]">
-            <Text as="span" variant="content-compact" className="inline-flex items-center gap-1 text-muted-foreground">
+          <Text as="span" variant="content-compact" className="uppercase text-default-secondary [grid-area:current-label]">{t`Current`}</Text>
+          <div className="flex w-36 flex-col justify-center gap-0.5 rounded-sm border border-elevation-subtle px-3 py-2 [grid-area:current]">
+            <Text as="span" variant="content-compact" className="inline-flex items-center gap-1 text-default-secondary">
               {saved.attached ? <Icon name="sparkles" size={16} /> : <Icon name="pencil" size={16} />}
               {saved.attached ? t`Auto` : t`Manual`}
             </Text>
-            <span className={saved.value === null ? 'italic text-muted-foreground' : 'font-semibold'}>
+            <span className={saved.value === null ? 'italic text-default-secondary' : 'font-semibold'}>
               {saved.value === null ? t`Not assessed` : labelOf(saved.value)}
             </span>
           </div>
-          <Icon name="arrow-right" size={16} className={`self-center [grid-area:arrow] ${moved ? 'text-primary' : 'text-muted-foreground'}`} />
-          <Text as="span" variant="content-compact" className="self-center uppercase text-primary [grid-area:target-label]">{t`Target`}</Text>
+          <Icon name="arrow-right" size={16} className={`self-center [grid-area:arrow] ${moved ? 'text-filigran-brand-primary' : 'text-default-secondary'}`} />
+          <Text as="span" variant="content-compact" className="self-center uppercase text-filigran-brand-primary [grid-area:target-label]">{t`Target`}</Text>
           <div role="group" aria-labelledby={questionId} className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2 [grid-area:targets] @[48rem]:grid-cols-[repeat(5,minmax(0,1fr))]">
             <Button
               type="button"
@@ -357,7 +357,7 @@ const ScopeAxisState: FunctionComponent<{ declared: boolean, onRevert: () => voi
       </Button>
     </div>
   )
-  : <Text as="span" variant="content-compact" className="text-muted-foreground"><Trans>Inherited from the tenant</Trans></Text>);
+  : <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Inherited from the tenant</Trans></Text>);
 
 interface ScopeWrites {
   declare: (declaration: ScopeDeclaration, comment: string | null) => Promise<unknown>,
@@ -503,7 +503,7 @@ const ScopeAssessmentEditForm: FunctionComponent<AssessmentEditFormProps & { org
       )}
 
       {hasAnyChange && (
-        <Text variant="content-compact" className="text-muted-foreground">
+        <Text variant="content-compact" className="text-default-secondary">
           <Trans>Its scenarios will be recalculated.</Trans>
         </Text>
       )}

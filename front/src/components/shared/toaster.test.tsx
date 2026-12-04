@@ -36,4 +36,22 @@ describe('Toaster', () => {
 
     await waitFor(() => expect(screen.queryByText('Group updated.')).toBeNull());
   });
+
+  it('should tell a toast the reader closed it, and not one another toast replaced', async () => {
+    const closed: Array<string> = [];
+    render(
+      <I18nProvider i18n={i18n}>
+        <Toaster />
+      </I18nProvider>,
+    );
+    act(() => {
+      toast({ description: 'Replaced.', duration: Infinity, onClose: () => closed.push('replaced') });
+      toast({ description: 'Closed.', duration: Infinity, onClose: () => closed.push('closed') });
+    });
+    expect(await screen.findByText('Closed.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() => expect(closed).toEqual(['closed']));
+  });
 });

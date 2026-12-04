@@ -14,7 +14,7 @@ import { EditUser } from './platform-user-update';
 
 export interface PlatformUserDetailsProps {
   userId: string,
-  initialUser?: {
+  initialUser: {
     id: string,
     email: string,
     name: string | null,
@@ -29,16 +29,14 @@ export interface PlatformUserDetailsProps {
 export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = ({ userId, initialUser }) => {
   const trpc = useTRPC();
 
-  const { data: user, isLoading } = useQuery(trpc.users.getPlatformUser.queryOptions({ id: userId }, {
+  const { data: user } = useQuery(trpc.users.getPlatformUser.queryOptions({ id: userId }, {
     initialData: initialUser,
   }));
 
   const { data: userGroups } = useQuery(trpc.platformGroups.getUserPlatformGroups.queryOptions({ userId }));
   const { data: userRoles } = useQuery(trpc.platformRoles.getUserPlatformRoles.queryOptions({ userId }));
 
-  if (isLoading) {
-    return <Loader />;
-  } else if (!user) {
+  if (!user) {
     throw notFound();
   }
 
@@ -47,13 +45,13 @@ export const PlatformUserDetails: FunctionComponent<PlatformUserDetailsProps> = 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-elevation-highlight text-lg font-semibold">
           {getInitials(user.name, user.email)}
         </div>
         <div className="flex flex-col gap-1">
           <Text as="h1" variant="title-lg" className="font-bold">{user.name ?? user.email}</Text>
-          {user.title && <span className="text-sm text-muted-foreground">{user.title}</span>}
-          <span className="text-sm text-muted-foreground">{user.email}</span>
+          {user.title && <span className="text-sm text-default-secondary">{user.title}</span>}
+          <span className="text-sm text-default-secondary">{user.email}</span>
         </div>
         <div className="ml-auto self-start">
           <EditUser

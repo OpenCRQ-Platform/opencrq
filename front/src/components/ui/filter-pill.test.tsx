@@ -72,7 +72,7 @@ describe('FilterClearAll', () => {
     render(<FilterClearAll count={1} onClearAll={vi.fn()} />, { wrapper });
 
     const count = screen.getByTestId('filter-clear-all-count');
-    expect(count.className).toContain('text-foreground');
-    expect(count.className).not.toContain('text-muted-foreground');
+    expect(count.className).toContain('text-default-primary');
+    expect(count.className).not.toContain('text-default-secondary');
   });
 });
