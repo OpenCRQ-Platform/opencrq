@@ -1,6 +1,7 @@
 import { Spinner, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
+import { Notice } from '../../../components/shared';
 
 /**
  * Stands where a list of the scenario's threat-derived rows would be while the observed job has not
@@ -8,12 +9,11 @@ import type { FunctionComponent } from 'react';
  * missing is how much each threat weighs, not the threats themselves, which other cards already list.
  */
 export const ScenarioMixturePendingNotice: FunctionComponent = () => (
-  <div className="flex items-center gap-2 rounded-l-sm border-l-2 bg-[var(--bg-elevation-default-layer-1)] px-4 py-3">
-    <Spinner size="sm" />
+  <Notice tone="info" busy>
     <Text variant="content-compact">
       <Trans>Weighing the threats for this scenario. This page updates on its own once it is done.</Trans>
     </Text>
-  </div>
+  </Notice>
 );
 
 /**

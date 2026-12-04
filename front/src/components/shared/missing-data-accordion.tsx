@@ -1,6 +1,6 @@
 import type { FunctionComponent, ReactNode } from 'react';
 import { Text } from '@filigran/design-system';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../legacy-ui';
+import { Notice } from './notice';
 import { WarningDot } from './warning-dot';
 
 /**
@@ -36,26 +36,17 @@ export const MissingDataAccordion: FunctionComponent<MissingDataAccordionProps> 
   }
 
   return (
-    <div className="rounded-l-sm border-l-2 border-l-feedback-warning-primary bg-[var(--bg-elevation-default-layer-1)]">
-      <Accordion type="single" collapsible defaultValue="missing-data">
-        <AccordionItem value="missing-data" className="border-none">
-          <AccordionTrigger className="min-h-12 px-4 hover:no-underline!">
-            <Text as="span" variant="title-sm" className="text-feedback-warning-primary">{title}</Text>
-          </AccordionTrigger>
-          <AccordionContent className="px-4 pt-2 pb-4">
-            <ul className="flex flex-col">
-              {items.map((item) => (
-                <li key={item.key} className="flex min-w-0 items-center gap-2">
-                  <WarningDot />
-                  <Text as="span" variant="title-xs" className="shrink-0">{item.label}:</Text>
-                  <Text as="span" variant="content-base" className="truncate">{item.description}</Text>
-                  {item.action}
-                </li>
-              ))}
-            </ul>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
-    </div>
+    <Notice tone="warning" title={title} collapsible>
+      <ul className="flex flex-col">
+        {items.map((item) => (
+          <li key={item.key} className="flex min-w-0 items-center gap-2">
+            <WarningDot />
+            <Text as="span" variant="title-xs" className="shrink-0">{item.label}:</Text>
+            <Text as="span" variant="content-base" className="truncate">{item.description}</Text>
+            {item.action}
+          </li>
+        ))}
+      </ul>
+    </Notice>
   );
 };
