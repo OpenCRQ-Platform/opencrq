@@ -58,7 +58,6 @@ const BESIDE_OWN_SOURCE = 'Written beside the tenant\'s own source row, created 
 const PLAIN_TENANT_REFERENCES: Record<string, string> = {
   'asset_enumerations.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
   'asset_enumerations.supporting_asset_id -> supporting_assets': READ_THROUGH_VIEWS,
-  'asset_evidence.supporting_asset_id -> supporting_assets': 'Checked through views.supportingAssets before a finding is attached by hand; the syncs resolve it from the tenant\'s own sources.',
   'asset_evidence_sources.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
   'asset_evidence_verdicts.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
   'asset_group_members.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,

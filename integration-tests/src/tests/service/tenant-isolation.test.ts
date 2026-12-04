@@ -253,6 +253,17 @@ describe('Multi-tenant Isolation', () => {
       return assetEvidenceId;
     };
 
+    it('should refuse in the database a finding filed under another tenant than its asset', async () => {
+      const supportingAssetId = uuidv7();
+      await services.withOrigin(userBOrigin).supportingAssets.createSupportingAsset({
+        id: supportingAssetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host',
+      });
+
+      await expect(db.insert(assetEvidence).values({
+        id: uuidv7(), supportingAssetId, tenantId: tenantAId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
+      })).rejects.toMatchObject({ cause: { code: FOREIGN_KEY_VIOLATION, constraint: 'asset_evidence_asset_tenant_fk' } });
+    });
+
     it('should refuse in the database a finding history row filed under another tenant than its finding', async () => {
       const assetEvidenceId = await createFinding(userAOrigin, tenantAId);
 
