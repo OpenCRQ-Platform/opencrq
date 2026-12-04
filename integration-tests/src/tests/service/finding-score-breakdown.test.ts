@@ -262,6 +262,28 @@ describe('Finding Score Service', () => {
       }
     });
 
+    it('should page the highest scores first across the last scored finding without repeating or dropping a row', async () => {
+      const flaw = await insertCve('CVE-2026-0302', { epss: 0.5 });
+      const scored: Array<string> = [];
+      const techniques: Array<string> = [];
+      for (const criticality of ['high', 'medium', 'low'] as const) {
+        const assetId = await createAsset(`Paged ${criticality} host`, { exposure: 'internet_facing', criticality });
+        scored.push(await attachCve(assetId, flaw));
+        techniques.push(await failedPrevention(assetId));
+      }
+      await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
+
+      const list = (page: number, limit: number) => services.withOrigin(adminOrigin).findingScore.listScoredFindings({
+        page, limit, state: 'applicable', source: null, mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
+      });
+      const whole = (await list(1, 50)).items.map((row) => row.evidenceId);
+      // The third page starts past every scored finding, the second straddles the last of them.
+      const paged = (await Promise.all([1, 2, 3].map((page) => list(page, 2)))).flatMap((page) => page.items.map((row) => row.evidenceId));
+
+      expect(whole).toEqual([...scored, ...techniques.toSorted()]);
+      expect(paged).toEqual(whole);
+    });
+
     it('should list a technique finding under the state its history stands in', async () => {
       const techniqueFinding = await failedPrevention(await createAsset('Held host'));
       await insertSyncedVerdict(techniqueFinding, 'dismissed', new Date());

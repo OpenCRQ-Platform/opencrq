@@ -111,7 +111,8 @@ ORed beside a membership or capability check, never inside one: correlated to th
 run per row and keep a tenant-wide read from going parallel. The marking policy a finding takes
 from its asset (`supportingAssetMarkingPolicy`) ORs it inside the uncorrelated set of the assets a
 reader may read, where it is still evaluated once, so that the set stays a semi-join beside the
-row's other conditions rather than a subplan under an `or`.
+row's other conditions rather than a subplan under an `or`. That set names no tenant, the key from a
+finding to its asset (`asset_evidence_asset_tenant_fk`) keeping the asset in the finding's tenant.
 
 Two places answer the capability questions the UI asks, and they agree with the policies:
 `capabilities/repository.ts` (`hasCapability` through `capabilityHeldInTenant`, and

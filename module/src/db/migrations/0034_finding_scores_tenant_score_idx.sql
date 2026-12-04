@@ -1,0 +1,1 @@
+CREATE INDEX "finding_scores_tenant_score_idx" ON "finding_scores" USING btree ("tenant_id","score" DESC NULLS LAST,"asset_evidence_id");

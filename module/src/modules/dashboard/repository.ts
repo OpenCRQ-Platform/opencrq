@@ -11,6 +11,7 @@ import { cisaListedSql } from '../cve/cisa-listing';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { familyRunsQuery } from '../crq-indicators/family-runs';
 import { latestRunOf } from '../crq-indicators/latest-run';
+import { findingAsset, findingAssetJoin } from '../supporting-assets/finding-asset';
 import { orderByFolded } from '../../db/fold-text';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
@@ -52,8 +53,8 @@ const dedupedFindings = ({ db, views }: ReadContext, organizationId?: string) =>
     .selectDistinctOn([views.assetEvidence.supportingAssetId, cveKey], {
       evidenceId: views.assetEvidence.id,
       supportingAssetId: views.assetEvidence.supportingAssetId,
-      assetName: views.supportingAssets.name,
-      assetDerivedName: views.supportingAssets.derivedName,
+      assetName: findingAsset().name,
+      assetDerivedName: findingAsset().derivedName,
       cveId: views.cve.cveId,
       cveKey: cveKey.as('cve_key'),
       cvss: ratedOrNull(views.cve.cvss).as('cvss'),
@@ -63,7 +64,7 @@ const dedupedFindings = ({ db, views }: ReadContext, organizationId?: string) =>
     })
     .from(views.assetEvidence)
     .innerJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
-    .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
+    .innerJoin(...findingAssetJoin(views))
     .where(inScope)
     .orderBy(views.assetEvidence.supportingAssetId, cveKey, desc(recency), desc(views.assetEvidence.id))
     .as('deduped_findings');
