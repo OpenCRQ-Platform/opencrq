@@ -166,15 +166,17 @@ describe('clientReportQueue', () => {
     expect(body.reports[0].kind).toBe('chunk');
   });
 
-  it('drops what fails once the page is reloading, and still sends what was queued before', async () => {
+  it('drops what fails while paused, still sends what was queued before, and reports again once resumed', async () => {
     clientReportQueue.reportClientError(new Error('boom'), 'render');
-    clientReportQueue.ignoreReportsUntilUnload();
+    clientReportQueue.pauseReports();
     clientReportQueue.reportClientError(new Error('Failed to fetch dynamically imported module'), 'route');
     clientReportQueue.reportClientError(new Error('Failed to fetch'), 'transport');
     await vi.runAllTimersAsync();
+    clientReportQueue.resumeReports();
+    clientReportQueue.reportClientError(new Error('later'), 'render');
+    await vi.runAllTimersAsync();
 
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(parseBody(requests[0].init).reports.map((report) => report.message)).toEqual(['boom']);
+    expect(requests.flatMap(({ init }) => parseBody(init).reports.map((report) => report.message))).toEqual(['boom', 'later']);
   });
 
   it('keeps a report queued with no retry timer when the backend is unreachable, until flush() is called again', async () => {

@@ -2,6 +2,7 @@ import { Button, Text } from '@filigran/design-system';
 import { useCanGoBack, useRouter } from '@tanstack/react-router';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { reloadPage } from '../../lib';
 import { ErrorPage } from '../shared/error-page';
 import { GapIcon } from '../ui/gap-icon';
 
@@ -23,7 +24,7 @@ export const RouteNotFoundComponent = () => {
         {canGoBack ? (
           <Button priority="secondary" onClick={() => router.history.back()}><Trans>Go Back</Trans></Button>
         ) : null}
-        <Button priority="secondary" onClick={() => window.location.reload()}><Trans>Reload</Trans></Button>
+        <Button priority="secondary" onClick={reloadPage}><Trans>Reload</Trans></Button>
       </div>
     </ErrorPage>
   );

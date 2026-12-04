@@ -4,6 +4,7 @@ import { isNotFound, useCanGoBack, useMatches, useRouter } from '@tanstack/react
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useEffect } from 'react';
+import { reloadPage } from '../../lib';
 import { clientReportQueue } from '../../stores';
 import { ErrorPage } from '../shared/error-page';
 import { useIsInsideLayout } from '../shared/layout-context';
@@ -51,7 +52,7 @@ export const RouteErrorComponent = ({ error }: ErrorComponentProps) => {
         {canGoBack ? (
           <Button priority="secondary" onClick={() => router.history.back()}><Trans>Go Back</Trans></Button>
         ) : null}
-        <Button priority="secondary" onClick={() => window.location.reload()}><Trans>Reload</Trans></Button>
+        <Button priority="secondary" onClick={reloadPage}><Trans>Reload</Trans></Button>
       </div>
     </ErrorPage>
   );

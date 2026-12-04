@@ -8,6 +8,7 @@ import { useHasManageSecurity } from '../../../hooks';
 import {
   getLocaleSettingOptions,
   i18n,
+  reloadPage,
   rememberLocale,
   resolveLocale,
   toLocaleSelectValue,
@@ -25,7 +26,7 @@ export const TenantDefaultLocaleField: FunctionComponent<{ tenantId: string }> =
       const shown = resolveLocale({ userLocale: userLocale ?? null, tenantLocale: locale, browserLanguages: navigator.languages });
       if (shown !== i18n.locale) {
         rememberLocale(shown);
-        window.location.reload();
+        reloadPage();
       }
     },
   }));
