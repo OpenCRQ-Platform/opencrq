@@ -29,6 +29,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
@@ -354,6 +355,42 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       expect(cleared.hidden).toEqual([]);
       expect(uncleared.techniques).toEqual([]);
       expect(uncleared.hidden).toEqual([{ verdict: 'open_untested', shownAs: 'not_assessed' }]);
+    });
+
+    describe('on a technique the category of the asset does not carry', () => {
+      let outside: string;
+
+      beforeEach(async () => {
+        const scoped = services.withOrigin(admin);
+        const carried = new Set((await scoped.attackSurfaces.getApplicableTechniques('host')).map(({ id }) => id));
+        const { techniques } = await scoped.mitreAttack.getMatrix();
+        outside = techniques.find(({ id }) => !carried.has(id) && !techniques.some((sub) => sub.parentTechniqueId === id && carried.has(sub.id)))!.id;
+        await db.insert(assetTechniqueScores).values({ tenantId, supportingAssetId: open, mitreTechniqueId: outside, score: 70, assetEvidenceId: markedFinding });
+      });
+
+      /** An OpenAEV result on the technique: an open finding until a verdict closes it, a test once one is read. */
+      const insertResult = (id: string) => db.insert(assetEvidence).values({
+        id, supportingAssetId: open, tenantId, mitreTechniqueId: outside, expectationType: 'prevention', securityPlatformType: 'EDR', sourceScenarioId: 'scenario', evaluatedAt: new Date(),
+      });
+      const hiddenOf = async (origin: EventOrigin) => (await services.withOrigin(origin).findingScore.getAssetTechniqueScores(open)).hidden;
+
+      it('should list no row for the hidden cell when nothing else names its technique', async () => {
+        expect(await hiddenOf(member)).toEqual([{ verdict: 'open_untested', shownAs: null }]);
+      });
+
+      it('should list the row an open finding names, as out of category', async () => {
+        await insertResult(uuidv7());
+
+        expect(await hiddenOf(member)).toEqual([{ verdict: 'open_untested', shownAs: 'out_of_category' }]);
+      });
+
+      it('should list the row a test ran on, as out of category', async () => {
+        const testId = uuidv7();
+        await insertResult(testId);
+        await insertSyncedVerdict(testId, 'dismissed', new Date());
+
+        expect(await hiddenOf(member)).toEqual([{ verdict: 'held', shownAs: 'out_of_category' }]);
+      });
     });
   });
 

@@ -69,8 +69,23 @@ export interface HiddenTechniqueVerdict {
 }
 
 /**
+ * The techniques an asset's TTP tab lists: carried by its category, opened or scored by a finding, or
+ * tested. A test names its technique by id alone, so only one ATT&CK's matrix still lists is named.
+ */
+export const listedTechniqueIds = (reads: {
+  carriedIds: Iterable<string>,
+  findingTechniqueIds: Iterable<string>,
+  testedIds: Iterable<string>,
+  matrixIds: ReadonlySet<string>,
+}): Set<string> => new Set([
+  ...reads.carriedIds,
+  ...reads.findingTechniqueIds,
+  ...[...reads.testedIds].filter((id) => reads.matrixIds.has(id)),
+]);
+
+/**
  * The verdicts of the cells a reader cannot see, read as the tab reads a cell: scored, so carried,
- * and listed without its score when the category carries it, a finding tests it or a test ran on it.
+ * and listed without its score when `listedIds` (`listedTechniqueIds`) holds it.
  */
 export const hiddenTechniqueVerdicts = (
   hiddenTechniqueIds: ReadonlyArray<string>,
@@ -82,10 +97,9 @@ export const hiddenTechniqueVerdicts = (
   },
 ): Array<HiddenTechniqueVerdict> => hiddenTechniqueIds.map((id) => {
   const tests = context.testsOf(id);
-  const listed = context.carriedIds.has(id) || context.listedIds.has(id) || isTested(tests);
   return {
     verdict: techniqueVerdict({ inCategory: true, vulnerable: true, ...tests }),
-    shownAs: listed
+    shownAs: context.listedIds.has(id)
       ? techniqueVerdict({ inCategory: isCarriedByCategory(context.categoryId, context.carriedIds, id, false), vulnerable: false, ...tests })
       : null,
   };

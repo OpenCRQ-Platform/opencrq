@@ -65,7 +65,7 @@ export const CrqPostureTile: FunctionComponent<CrqPostureTileProps> = ({ tenantI
           {posture.worstFinding.name === null && (
             <TooltipHintProvider>
               <TooltipHint hint={worstHiddenLabel()}>
-                <span role="img" aria-label={worstHiddenLabel()} tabIndex={0} className="inline-flex text-default-secondary">
+                <span role="img" aria-label={worstHiddenLabel()} tabIndex={0} className="inline-flex text-default-secondary focus-visible:outline-none focus-visible:ring-2 ring-focus">
                   <Icon name="eye-off" size={16} />
                 </span>
               </TooltipHint>

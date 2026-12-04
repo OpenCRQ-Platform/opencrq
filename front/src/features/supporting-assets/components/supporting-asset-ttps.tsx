@@ -2,7 +2,7 @@ import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, ExpectationType } from '@app/module/client';
-import { DEFAULT_PHISHING_SUSCEPTIBILITY, isCarriedByCategory, resolveSeverityBand, techniqueVerdict, withCarriedParents } from '@app/module/client';
+import { DEFAULT_PHISHING_SUSCEPTIBILITY, isCarriedByCategory, listedTechniqueIds, resolveSeverityBand, techniqueVerdict, withCarriedParents } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -185,7 +185,12 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
   for (const technique of [...(matrix?.techniques ?? []), ...(applicableData ?? []), ...categoryTechniques, ...scoredTechniques]) {
     named.set('mitreTechniqueId' in technique ? technique.mitreTechniqueId : technique.id, { externalId: technique.externalId, name: technique.name });
   }
-  const shownIds = new Set([...categoryIds, ...(applicableData ?? []).map(({ id }) => id), ...scoresById.keys(), ...testsById.keys()]);
+  const shownIds = listedTechniqueIds({
+    carriedIds: categoryIds,
+    findingTechniqueIds: [...(applicableData ?? []).map(({ id }) => id), ...scoresById.keys()],
+    testedIds: testsById.keys(),
+    matrixIds: new Set((matrix?.techniques ?? []).map(({ id }) => id)),
+  });
 
   const techniques = [...shownIds].flatMap((id): Array<DrawerTechnique> => {
     const label = named.get(id);

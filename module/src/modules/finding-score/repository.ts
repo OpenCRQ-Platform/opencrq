@@ -53,10 +53,10 @@ export const FINDING_SORT_KEYS = [
 
 export type FindingSortKey = (typeof FINDING_SORT_KEYS)[number];
 
-/** A row no recompute has filled carries no exploitability, and is left out rather than read as zero. */
 /** The findings and their scores, read through the secured views or, for a posture, the raw tables. */
 type ScoredFindingTables = Pick<RepositoryContext['views'], 'assetEvidence' | 'findingScores'> | { assetEvidence: typeof assetEvidence, findingScores: typeof findingScores };
 
+/** A row no recompute has filled carries no exploitability, and is left out rather than read as zero. */
 const applicableWithExploitability = (tables: ScoredFindingTables) => and(
   eq(tables.assetEvidence.currentState, 'applicable'),
   isNotNull(tables.findingScores.exploitability),
@@ -1292,16 +1292,6 @@ export const findingScoreRepository = defineRepository({
       eq(views.assetEvidence.currentState, DEFAULT_EVIDENCE_STATE),
       isNotNull(views.assetEvidence.mitreTechniqueId),
     )),
-
-  findTechniqueParents: async ({ db, views }, techniqueIds: Array<string>) => {
-    if (techniqueIds.length === 0) {
-      return [];
-    }
-    return db
-      .select({ id: views.mitreTechniques.id, parentTechniqueId: views.mitreTechniques.parentTechniqueId })
-      .from(views.mitreTechniques)
-      .where(inArray(views.mitreTechniques.id, techniqueIds));
-  },
 
   /** What the door's applicability rule reads of an asset, its enabled state read as the door reads it. */
   findAssetEntryProfile: async ({ db, views }, supportingAssetId: string) => {

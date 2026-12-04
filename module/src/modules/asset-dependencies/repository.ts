@@ -230,26 +230,29 @@ export const assetDependenciesRepository = defineRepository({
    * Each count says how many of them the reader's markings hide.
    */
   countDependencyRuleMatches: async (ctx, tenantId: string, conditions: DependencyRuleConditions, primaryAssetId: string) => {
-    const { db, rawDb } = ctx;
+    const { rawDb, views } = ctx;
     const asset = alias(supportingAssets, 'matched_asset');
-    // eslint-disable-next-line no-restricted-syntax -- a marking hides an asset, never a count: every match of the tenant is counted, the hidden flag telling apart the ones the reader cannot see
-    const matches = rawDb().select({
-      hidden: sql<boolean>`not ${assetReadable(ctx, asset.id)}`.as('hidden'),
-      manual: sql<boolean>`${manuallyLinked(ctx, asset.id, primaryAssetId)}`.as('manual'),
-      suppressed: sql<boolean>`${ruleSuppressed(ctx, asset.id, primaryAssetId)}`.as('suppressed'),
-    }).from(asset)
-      .where(and(eq(asset.tenantId, tenantId), ...ruleMatchConditions(ctx, asset, conditions)))
-      .as('matches');
+    const { supportingAssets: visible, supportToPrimaryLinks: links, dependencyRuleSuppressions: suppressions } = views;
+    // Joined, each on at most one row (the pair is unique), never read as flags of a subquery:
+    // Postgres inlines a subquery's columns into every aggregate reading them, one lookup per aggregate.
+    const hidden = sql`${visible.id} is null`;
+    const manual = sql`${links.id} is not null`;
+    const suppressed = sql`${suppressions.supportingAssetId} is not null`;
+    const linkable = sql`${links.id} is null and ${suppressions.supportingAssetId} is null`;
     const counted = (where: SQL) => sql<number>`(count(*) filter (where ${where}))::int`;
-    const linkable = sql`not ${matches.manual} and not ${matches.suppressed}`;
-    const [row] = await db.select({
+    // eslint-disable-next-line no-restricted-syntax -- a marking hides an asset, never a count: every match of the tenant is counted, the missing visible row telling apart the ones the reader cannot see
+    const [row] = await rawDb().select({
       total: counted(linkable),
-      totalHidden: counted(sql`${linkable} and ${matches.hidden}`),
-      alreadyManual: counted(sql`${matches.manual}`),
-      alreadyManualHidden: counted(sql`${matches.manual} and ${matches.hidden}`),
-      suppressed: counted(sql`${matches.suppressed}`),
-      suppressedHidden: counted(sql`${matches.suppressed} and ${matches.hidden}`),
-    }).from(matches);
+      totalHidden: counted(sql`${linkable} and ${hidden}`),
+      alreadyManual: counted(manual),
+      alreadyManualHidden: counted(sql`${manual} and ${hidden}`),
+      suppressed: counted(suppressed),
+      suppressedHidden: counted(sql`${suppressed} and ${hidden}`),
+    }).from(asset)
+      .leftJoin(visible, eq(visible.id, asset.id))
+      .leftJoin(links, and(eq(links.supportingAssetId, asset.id), eq(links.primaryAssetId, primaryAssetId), isNull(links.ruleId)))
+      .leftJoin(suppressions, and(eq(suppressions.supportingAssetId, asset.id), eq(suppressions.primaryAssetId, primaryAssetId)))
+      .where(and(eq(asset.tenantId, tenantId), ...ruleMatchConditions(ctx, asset, conditions)));
     return row;
   },
   /** The first supporting assets by display name a rule would link to `primaryAssetId`, among those the reader sees. */

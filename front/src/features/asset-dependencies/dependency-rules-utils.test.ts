@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import type { DependencyRule, DependencyRuleConditionLabels } from './dependency-rules-utils';
-import { conditionsDraftOf, conditionSummaries, hasAnyCondition, isReadableRegex, toConditionsInput } from './dependency-rules-utils';
+import { i18n } from '@lingui/core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { DependencyRule, DependencyRuleConditionLabels, DependencyRulePreviewCounts } from './dependency-rules-utils';
+import { conditionsDraftOf, conditionSummaries, hasAnyCondition, isReadableRegex, previewSummary, toConditionsInput } from './dependency-rules-utils';
 
 const rule = (overrides: Partial<DependencyRule> = {}): DependencyRule => ({
   id: '00000000-0000-4000-8000-000000000001',
@@ -94,5 +95,40 @@ describe('conditionSummaries', () => {
 
   it('shows a regex as a regex', () => {
     expect(conditionSummaries(rule({ namePattern: '^ci-', namePatternKind: 'regex' }), labels)).toEqual(['regex ^ci-']);
+  });
+});
+
+describe('previewSummary', () => {
+  beforeAll(() => {
+    i18n.load('en', {});
+    i18n.activate('en');
+  });
+
+  const counts = (overrides: Partial<DependencyRulePreviewCounts> = {}): DependencyRulePreviewCounts => ({
+    total: 0,
+    alreadyManual: 0,
+    suppressed: 0,
+    hidden: { total: 0, alreadyManual: 0, suppressed: 0 },
+    ...overrides,
+  });
+
+  it('should say only what the rule links while the reader sees every match', () => {
+    expect(previewSummary(counts({ total: 1 }))).toBe('Links 1 supporting asset.');
+    expect(previewSummary(counts({ total: 3 }))).toBe('Links 3 supporting assets.');
+  });
+
+  it('should add the assets linked or unlinked by hand, each count only when there is one', () => {
+    expect(previewSummary(counts({ total: 3, alreadyManual: 1, suppressed: 2 })))
+      .toBe('Links 3 supporting assets. 1 more already linked by hand is left as it is. 2 more a person unlinked are never linked again.');
+  });
+
+  it('should say how many of each count the reader\'s clearance hides', () => {
+    expect(previewSummary(counts({ total: 3, alreadyManual: 2, suppressed: 1, hidden: { total: 1, alreadyManual: 2, suppressed: 1 } })))
+      .toBe('Links 3 supporting assets, 1 hidden by your clearance. 2 more already linked by hand are left as they are, 2 hidden. 1 more a person unlinked is never linked again, 1 hidden.');
+  });
+
+  it('should leave a count without hidden assets in its plain sentence', () => {
+    expect(previewSummary(counts({ total: 2, alreadyManual: 1, hidden: { total: 2, alreadyManual: 0, suppressed: 0 } })))
+      .toBe('Links 2 supporting assets, 2 hidden by your clearance. 1 more already linked by hand is left as it is.');
   });
 });

@@ -8,7 +8,7 @@ import type { DependencyRuleConditionsDraft } from '../dependency-rules-utils';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
 import { getAssetCategoryLabel } from '../../../utils';
-import { hasAnyCondition, isReadableRegex, toConditionsInput } from '../dependency-rules-utils';
+import { hasAnyCondition, isReadableRegex, previewSummary, toConditionsInput } from '../dependency-rules-utils';
 
 const PREVIEW_DEBOUNCE_MS = 400;
 
@@ -16,32 +16,6 @@ interface DependencyRulePreviewProps {
   primaryAssetId: string | null,
   conditions: DependencyRuleConditionsDraft,
 }
-
-interface PreviewCounts {
-  total: number,
-  alreadyManual: number,
-  suppressed: number,
-  hidden: { total: number, alreadyManual: number, suppressed: number },
-}
-
-/** One sentence per count, each saying how many of its assets the reader's markings hide. */
-const previewSummary = ({ total, alreadyManual, suppressed, hidden }: PreviewCounts): string => {
-  const { total: hiddenTotal, alreadyManual: hiddenManual, suppressed: hiddenSuppressed } = hidden;
-  const sentences = [hiddenTotal > 0
-    ? t`Links ${plural(total, { one: '# supporting asset', other: '# supporting assets' })}, ${plural(hiddenTotal, { one: '# hidden by your clearance', other: '# hidden by your clearance' })}.`
-    : plural(total, { one: 'Links # supporting asset.', other: 'Links # supporting assets.' })];
-  if (alreadyManual > 0) {
-    sentences.push(hiddenManual > 0
-      ? t`${plural(alreadyManual, { one: '# more already linked by hand is left as it is', other: '# more already linked by hand are left as they are' })}, ${plural(hiddenManual, { one: '# hidden', other: '# hidden' })}.`
-      : plural(alreadyManual, { one: '# more already linked by hand is left as it is.', other: '# more already linked by hand are left as they are.' }));
-  }
-  if (suppressed > 0) {
-    sentences.push(hiddenSuppressed > 0
-      ? t`${plural(suppressed, { one: '# more a person unlinked is never linked again', other: '# more a person unlinked are never linked again' })}, ${plural(hiddenSuppressed, { one: '# hidden', other: '# hidden' })}.`
-      : plural(suppressed, { one: '# more a person unlinked is never linked again.', other: '# more a person unlinked are never linked again.' }));
-  }
-  return sentences.join(' ');
-};
 
 /** What the rule would link if saved now, re-read as its conditions change. */
 export const DependencyRulePreview: FunctionComponent<DependencyRulePreviewProps> = ({ primaryAssetId, conditions }) => {

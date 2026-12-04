@@ -43,6 +43,7 @@ import { entryImpact, explainCvssContributions, parseCvssContributions, readCvss
 import { countedExposure, entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { PHISHING_TECHNIQUE } from '../attack-surfaces/phishing';
 import { attackSurfacesService } from '../attack-surfaces/service';
+import { mitreAttackService } from '../mitre-attack/service';
 import { controlCapabilityService } from '../controls/capability/service';
 import { crqIndicatorSettingsService } from '../crq-indicator-settings';
 import { threatAnalysesService } from '../threat-analyses';
@@ -62,7 +63,7 @@ import { foldUniqueFindingsPanel } from './unique-findings-panel';
 import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHANGE_DAYS } from './estate-figures';
 import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
-import { hiddenTechniqueVerdicts, withCarriedParents } from './technique-verdict';
+import { hiddenTechniqueVerdicts, listedTechniqueIds, withCarriedParents } from './technique-verdict';
 import { entryOpeningKey, findingOpenings, heldOpeningKey, holdWorstOpening, openingFigure, susceptibilityCell } from './technique-scores';
 import { UNIQUE_SCORE_HISTORY_RETENTION_DAYS } from './retention';
 
@@ -696,6 +697,7 @@ interface Deps {
   threatAnalyses: ExtractPublicFromDef<typeof threatAnalysesService>,
   techniqueMapping: ExtractPublicFromDef<typeof techniqueMappingService>,
   attackSurfaces: ExtractPublicFromDef<typeof attackSurfacesService>,
+  mitreAttack: ExtractPublicFromDef<typeof mitreAttackService>,
 }
 
 /**
@@ -1294,8 +1296,9 @@ const assetTechniqueTestsOf = (
 
 /**
  * The verdicts of the cells the reader's markings hide, each with the one the reader's row shows in
- * its place, read from what the reader's TTP tab reads: the category, the open findings' techniques
- * and the tests. No technique id leaves: which technique a hidden finding opens is the finding's own.
+ * its place, read from what the reader's TTP tab reads: the category, the open findings' techniques,
+ * the tests and ATT&CK's matrix. No technique id leaves: which technique a hidden finding opens is the
+ * finding's own.
  */
 const hiddenCellVerdicts = async (
   { repo, deps }: { repo: Repo, deps: Deps },
@@ -1303,18 +1306,23 @@ const hiddenCellVerdicts = async (
   categoryId: AssetCategory,
   hiddenTechniqueIds: Array<string>,
 ): Promise<Array<HiddenTechniqueVerdict>> => {
-  const [category, listed, testRows] = await Promise.all([
+  const [category, findingTechniques, testRows, matrix] = await Promise.all([
     deps.attackSurfaces.getApplicableTechniques(categoryId),
     repo.findAssetFindingTechniqueIds(supportingAssetId),
     repo.findAssetTechniqueTestRecords(supportingAssetId),
+    deps.mitreAttack.getMatrix(),
   ]);
-  const categoryIds = new Set(category.map(({ id }) => id));
-  const carriedIds = withCarriedParents(categoryIds, await repo.findTechniqueParents([...categoryIds]));
+  const carriedIds = withCarriedParents(new Set(category.map(({ id }) => id)), matrix.techniques);
   const testsById = new Map(assetTechniqueTestsOf(testRows).techniques.map((tests) => [tests.mitreTechniqueId, tests]));
   return hiddenTechniqueVerdicts(hiddenTechniqueIds, {
     categoryId,
     carriedIds,
-    listedIds: new Set(listed.map(({ id }) => id)),
+    listedIds: listedTechniqueIds({
+      carriedIds,
+      findingTechniqueIds: findingTechniques.map(({ id }) => id),
+      testedIds: testsById.keys(),
+      matrixIds: new Set(matrix.techniques.map(({ id }) => id)),
+    }),
     testsOf: (id) => testsById.get(id) ?? { prevention: null, detection: null },
   });
 };
@@ -1657,6 +1665,7 @@ export const findingScoreService = defineService(
   threatAnalysesService,
   techniqueMappingService,
   attackSurfacesService,
+  mitreAttackService,
 ]).implement({
   /**
    * The only writer of `finding_scores`. Runs in the worker: an estate allocates one object per finding.

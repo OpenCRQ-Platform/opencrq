@@ -1,3 +1,4 @@
+import { Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -85,7 +86,7 @@ const FindingsSection: FunctionComponent<{ tenantId: string, posture: CrqPosture
             <Trans>The worst</Trans>
           </span>
           {worstFinding.evidenceId === null || worstFinding.name === null
-            ? <span className="font-content-base-bold text-content-base-bold text-default-secondary">{worstHiddenLabel()}</span>
+            ? <Text as="span" variant="content-base-bold" className="text-default-secondary">{worstHiddenLabel()}</Text>
             : (
               <Link
                 to="/$tenantId/{-$organizationId}/findings/$evidenceId"
