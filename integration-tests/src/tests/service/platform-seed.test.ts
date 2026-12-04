@@ -38,7 +38,6 @@ import { assetEvidence,
   financialProfiles,
   findingMetricDaily,
   findingScoreHistory,
-  frozenScenarioMarkingPolicy,
   getSecurityPolicies,
   groupRoles,
   groups,
@@ -58,7 +57,6 @@ import { assetEvidence,
   primaryAssetTenantIsolationPolicy,
   reportRefMarkingPolicy,
   riskScenarioBusinessValueCategories,
-  riskScenarioMarkingPolicy,
   riskScenarioPrimaryAssets,
   riskScenarioRiskTolerances,
   riskScenarios,
@@ -1742,9 +1740,7 @@ describe('Platform Seed', () => {
       // unmarked, so every member sees the whole tenant.
       nativeMarkingPolicy,
       supportingAssetMarkingPolicy,
-      riskScenarioMarkingPolicy,
       storedFileMarkingPolicy,
-      frozenScenarioMarkingPolicy,
     ];
     const tableKeys: ReadonlyArray<string> = Object.entries(schema).flatMap(([key, value]) => (is(value, PgTable) ? [key] : []));
     const isTableKey = (key: string): key is keyof SecuredSchema => tableKeys.includes(key);

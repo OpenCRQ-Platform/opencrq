@@ -16,7 +16,6 @@ import {
   budgetReviewTenantIsolationPolicy,
   crqIndicatorRunTenantIsolationPolicy,
   defineSecurityPolicies,
-  riskScenarioMarkingPolicy,
   riskScenarioTenantIsolationPolicy,
   treatmentPlanTenantIsolationPolicy,
 } from '../../security';
@@ -487,7 +486,7 @@ export const crqIndicatorTefInputs = pgTable('crq_indicator_tef_inputs', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-defineSecurityPolicies(crqIndicatorTefInputs, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(crqIndicatorTefInputs, riskScenarioTenantIsolationPolicy);
 
 export const TEF_FALLBACK_REASONS = ['incomplete_firmography', 'unmapped_sector', 'unmapped_country'] as const;
 export type TefFallbackReason = typeof TEF_FALLBACK_REASONS[number];

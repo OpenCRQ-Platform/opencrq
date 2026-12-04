@@ -1,5 +1,5 @@
 import { boolean, doublePrecision, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { defineSecurityPolicies, riskScenarioMarkingPolicy, riskScenarioTenantIsolationPolicy } from '../../security';
+import { defineSecurityPolicies, riskScenarioTenantIsolationPolicy } from '../../security';
 import { lossDrivers } from '../loss-drivers/schema';
 import { riskScenarios } from '../risk-scenarios/schema';
 
@@ -26,4 +26,4 @@ export const scenarioLossEstimates = pgTable('scenario_loss_estimates', {
   unique().on(table.riskScenarioId, table.lossDriverId),
 ]);
 
-defineSecurityPolicies(scenarioLossEstimates, riskScenarioTenantIsolationPolicy, riskScenarioMarkingPolicy);
+defineSecurityPolicies(scenarioLossEstimates, riskScenarioTenantIsolationPolicy);

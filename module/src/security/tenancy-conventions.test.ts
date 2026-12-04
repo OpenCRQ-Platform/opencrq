@@ -139,28 +139,6 @@ const PARENT_SCOPED_TABLES = [
 ];
 
 /**
- * Tables hanging off a risk scenario, directly or through one of its simulation runs, that a reader out of the scenario's
- * markings may still read, each with the reason nothing of the scenario itself (its name, what a
- * person set on it) is in it. What a run computes carries no marking (domain-modules deep-dive).
- */
-const SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
-  crq_budget_review_annual_losses: 'Figures a run computes.',
-  crq_budget_review_results: 'Figures a run computes.',
-  crq_control_what_if_results: 'Figures a run computes.',
-  crq_cve_what_if_results: 'Figures a run computes.',
-  crq_indicator_group_scores: 'Figures a run computes per attacker, an actor class whose key is drawn for the run and names no threat.',
-  crq_indicator_run_annual_losses: 'Figures a run computes.',
-  crq_indicator_run_reach_gaps: 'Figures a run computes.',
-  crq_indicator_run_unplayable_obstacles: 'Obstacles a run found unplayable, keyed on the attacker\'s group score row.',
-  crq_indicator_runs: 'Figures a run computes, and the frequency range it ran with, which for a scenario priced by hand copies the one a person set: a range without the scenario\'s name.',
-  crq_plan_what_if_results: 'Figures a run computes.',
-  crq_technique_what_if_results: 'Figures a run computes.',
-  risk_scenario_business_value_categories: 'Holds ids of shared categories, no figure.',
-  risk_scenario_primary_assets: 'Holds ids of the assets a scenario targets, which the asset views filter on their own.',
-  tef_estimates: 'Frequencies resolveAutoTef computes from the tenant profile and the catalogue.',
-};
-
-/**
  * Tables hanging off a supporting asset or a finding that a reader out of its markings may still
  * read, each with the reason no hidden row, id or name reaches that reader. A count and a figure
  * computed from hidden records need none (domain-modules deep-dive), nor does a read reachable only
@@ -283,13 +261,6 @@ describe('tenancy conventions', () => {
       sorted(parentScoped),
       'Give the table its own tenant_id and composite foreign keys to its parents, rather than reaching the tenant through them.',
     ).toEqual(sorted(PARENT_SCOPED_TABLES));
-  });
-
-  it('should narrow every table hanging off a risk scenario to the scenario\'s markings, but the ones named', () => {
-    expect(
-      sorted(childrenWithoutMarkings(['risk_scenarios'])),
-      'A table keyed on a scenario may hold what a person set on a scenario the reader cannot see. Give it riskScenarioMarkingPolicy, or list it with the reason.',
-    ).toEqual(sorted(Object.keys(SCENARIO_CHILDREN_WITHOUT_MARKING_POLICY)));
   });
 
   it('should narrow every table hanging off a supporting asset or a finding to its markings, but the ones named', () => {

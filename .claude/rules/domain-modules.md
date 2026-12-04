@@ -208,12 +208,12 @@ A read of one of them that returns rows, ids or names, or the figures of one rec
 did; an id the caller typed is no such read. A read that only counts, or reads figures computed over
 several records, needs no join, and says so where a reader would expect one. A read reachable only
 from a job or a connector origin needs neither, since those read every row whatever its markings.
-`tenancy-conventions.test.ts` names every table keyed on a scenario, an asset or a finding, directly
-or through another table, that carries no marking policy, with the reason it may, and
+`tenancy-conventions.test.ts` names every table keyed on an asset or a finding, directly or through
+another table, that carries no marking policy, with the reason it may, and
 `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
 
-Risk scenario markings are outside this rule: the scenario tables keep the policies they carry, and
-a run and everything hanging off it carry the tenant policy only.
+Risk scenario markings are outside this rule: a scenario's markings hide the scenario row alone, and
+every table hanging off it, its inputs and its runs included, carries the tenant policy only.
 
 ### Two locks for a table a capability lookup itself reads through
 

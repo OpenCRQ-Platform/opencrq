@@ -103,42 +103,4 @@ export const storedFileMarkingPolicy: SecurityPolicyRule<TableWithNativeMarkings
   },
 };
 
-type TableWithRiskScenarioId = PgTableWithColumns<any> & { riskScenarioId: PgUUID<any> };
-type TableWithFrozenScenarioMarkings = TableWithRiskScenarioId & { scenarioMarkingRefs: PgColumn };
-
-/** Whether the scenario named by `scenarioId` exists and is in the reader's clearance. */
-const scenarioInClearance = (scenarioId: PgUUID<any>, reader: { userId: string, tenantId: string }): SQL =>
-  sql`exists(select 1 from risk_scenarios as marked_scenario where marked_scenario.id = ${scenarioId} and marked_scenario.marking_refs <@ ${clearedMarkings(reader.userId, reader.tenantId)})`;
-
-/**
- * A row holding what a person set on a risk scenario (its frequency and loss inputs, its tolerance)
- * follows its scenario: a person who cannot read the scenario, its markings being out of their
- * clearance, reads none of it. What a run computes from it carries no marking. The scenario is named
- * in raw SQL, as `supportingAssetMarkingPolicy` names its asset, since the scenario schema imports
- * this module. `update` and `delete` fall back to `read`; jobs and connectors are not narrowed.
- */
-export const riskScenarioMarkingPolicy: SecurityPolicyRule<TableWithRiskScenarioId> = {
-  read: (origin, table): GatekeeperResult => {
-    const reader = nativeClearanceReader(origin);
-    return reader === undefined
-      ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or ${scenarioInClearance(table.riskScenarioId, reader)})`;
-  },
-};
-
-/**
- * A row frozen from a scenario that may be deleted since (`risk_scenario_id` set null) follows the
- * live scenario while it exists, and the markings frozen on the row (`scenario_marking_refs`) once it
- * is gone, as `storedFileMarkingPolicy` applies them: only the markings the tenant defines restrict,
- * so a deleted marking no longer hides the row.
- */
-export const frozenScenarioMarkingPolicy: SecurityPolicyRule<TableWithFrozenScenarioMarkings> = {
-  read: (origin, table): GatekeeperResult => {
-    const reader = nativeClearanceReader(origin);
-    return reader === undefined
-      ? undefined
-      : sql`(${userIsSuperAdmin(reader.userId)} or case when ${table.riskScenarioId} is null then ${tenantDefinedMarkings(table.scenarioMarkingRefs, reader.tenantId)} <@ ${clearedMarkings(reader.userId, reader.tenantId)} else ${scenarioInClearance(table.riskScenarioId, reader)} end)`;
-  },
-};
-
 /* eslint-enable @typescript-eslint/no-explicit-any */
