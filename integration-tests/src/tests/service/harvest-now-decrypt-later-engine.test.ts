@@ -1,6 +1,8 @@
-import type { EventOrigin } from '@app/module';
+import type { CoverageBucket, EventOrigin, StrengthRung } from '@app/module';
 import {
   AttackOutcome_HarvestNowDecryptLater,
+  AttackOutcome_Ransomware,
+  controlCapabilities,
   crqIndicatorsRepository,
   mitreTechniquesData,
   primaryAssets,
@@ -40,6 +42,9 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
 
   const exposeCrownJewels = () =>
     db.update(supportingAssets).set({ exposure: 'internet_facing' }).where(like(supportingAssets.name, 'Crown jewel %'));
+
+  const declare = (capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) =>
+    declarePosture(adminOrigin, capabilityExternalId, strengthRung, coverageBucket);
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -180,5 +185,70 @@ describe('the harvest now, decrypt later outcome on a real tenant', () => {
     expect(preventOf(harvesting, 'TLS')).not.toContain('T1040');
     expect(preventOf(harvesting, 'WIFI')).not.toContain('T1040');
     expect(preventOf(harvesting, 'TLS')).toContain('T1557');
+
+    const linksOf = (controls: Awaited<ReturnType<typeof read>>, capabilityExternalId: string) =>
+      controls.find((control) => control.capabilityExternalId === capabilityExternalId)?.rendersUnusable ?? [];
+    expect(linksOf(harvesting, 'TLS')).toContainEqual({ techniqueExternalId: 'T1040', duration: 'classical' });
+    expect(linksOf(harvesting, 'PQC')).toEqual(expect.arrayContaining([
+      { techniqueExternalId: 'T1040', duration: 'beyond_quantum_horizon' },
+      { techniqueExternalId: 'T1557', duration: 'beyond_quantum_horizon' },
+    ]));
+    expect(blocking.every((control) => control.rendersUnusable === undefined)).toBe(true);
+  });
+
+  it('should lower the likelihood as the post-quantum control widens its coverage or enforces the exchange', async () => {
+    for (const framing of ['full_chain', 'access_assumed'] as const) {
+      await setScenario({ framing });
+      await declare('PQC', 'L0', 'L0');
+      const absent = await run();
+      await declare('PQC', 'L1', 'L1');
+      const offeredOnFew = await run();
+      await declare('PQC', 'L1', 'L3');
+      const offeredOnAll = await run();
+      await declare('PQC', 'L3', 'L3');
+      const enforcedOnAll = await run();
+
+      expect(offeredOnFew.vulnerability.mean).toBeLessThan(absent.vulnerability.mean);
+      expect(offeredOnAll.vulnerability.mean).toBeLessThan(offeredOnFew.vulnerability.mean);
+      expect(enforcedOnAll.vulnerability.mean).toBeLessThan(offeredOnAll.vulnerability.mean);
+      expect(enforcedOnAll.ale.mean).toBeLessThan(absent.ale.mean);
+    }
+  });
+
+  it('should lower the likelihood by classical encryption only where the data stops being sensitive before the arrival', async () => {
+    await setScenario({ entryPath: 'outside_perimeter' });
+    await exposeCrownJewels();
+    await declare('PQC', 'L0', 'L0');
+    await declare('TLS', 'L0', 'L0');
+    await declare('WIFI', 'L0', 'L0');
+    await setLifetime(1);
+    const clear = await run();
+    await declare('TLS', 'L3', 'L3');
+    const encrypted = await run();
+
+    expect(encrypted.vulnerability.mean).toBeLessThan(clear.vulnerability.mean);
+    expect(encrypted.ale.mean).toBeCloseTo(clear.ale.mean, 2);
   });
 });
+
+describe('the post-quantum control on another outcome', () => {
+  it('should lower none of its figures', async () => {
+    await truncateAllTables(db);
+    const { origin, tenantId } = await createTenantWithAdmin(services);
+    const ransomware = await seedAttackRunScenario(services, origin, tenantId, { attackOutcome: AttackOutcome_Ransomware });
+    const run = async () => (await runAttackRun(services, origin, ransomware.riskScenarioId, tenantId)).result;
+
+    await declarePosture(origin, 'PQC', 'L0', 'L0');
+    const without = await run();
+    await declarePosture(origin, 'PQC', 'L3', 'L3');
+    const enforced = await run();
+
+    expect(enforced.ale).toEqual(without.ale);
+    expect(enforced.vulnerability).toEqual(without.vulnerability);
+  });
+});
+
+const declarePosture = async (origin: EventOrigin, capabilityExternalId: string, strengthRung: StrengthRung, coverageBucket: CoverageBucket) => {
+  const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, capabilityExternalId));
+  await services.withOrigin(origin).controlCapabilities.upsertAssessment(capability.id, strengthRung, coverageBucket, null);
+};
