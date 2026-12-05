@@ -4796,7 +4796,7 @@ msgid "Data entrusted by others"
 msgstr "Données confiées par des tiers"
 
 msgid "Data it carries"
-msgstr "Données qu'il porte"
+msgstr "Données qu’il porte"
 
 msgctxt "short column header"
 msgid "Data it carries"
@@ -9792,7 +9792,7 @@ msgstr "Mauvaises configurations ouvertes"
 
 msgctxt "short column header"
 msgid "Open misconfigurations"
-msgstr "Mauvais réglages"
+msgstr "Mauvaises configurations"
 
 msgid "Open Parameters"
 msgstr "Ouvrir Paramètres"

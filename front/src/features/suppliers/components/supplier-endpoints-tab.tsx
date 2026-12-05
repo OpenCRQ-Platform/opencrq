@@ -73,7 +73,7 @@ interface EndpointsCardProps {
  * The misconfigurations and data headers therefore draw a short label that fits its column at 1080 in
  * every locale, the full wording in the header tooltip.
  */
-const ENDPOINT_COLUMN_SIZES = { name: 116, category: 90, verdict: 180, misconfigurations: 150, data: 150, source: 110 } as const;
+const ENDPOINT_COLUMN_SIZES = { name: 116, category: 90, verdict: 180, misconfigurations: 158, data: 150, source: 102 } as const;
 
 /** The data an endpoint carries on two lines at most: the names cut on one line, the roles as one badge group. */
 const EndpointDataCell: FunctionComponent<{ dataLinks: Endpoint['dataLinks'] }> = ({ dataLinks }) => {
