@@ -54,7 +54,7 @@ import {
   runCreationWrites,
   scopeItemsToFillLater,
 } from '../risk-scope-wizard-utils';
-import { CountryTags } from './country-tags';
+import { CountryTags } from '../../../components/shared/country-flag';
 import { EMPTY_SCOPE_FORM, ScopeEstateFields, scopeFormSchema, ScopeIdentityFields } from './scope-form-fields';
 
 type WizardStepKey = 'identity' | 'estate' | 'declared-estate' | 'financial-profile' | 'review';

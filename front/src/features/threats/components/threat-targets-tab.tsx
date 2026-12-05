@@ -11,7 +11,8 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { useOpenCtiBaseUrl, useUrlListFilters } from '../../../hooks';
 import { useTheme } from '../../../providers';
-import { getCountryFlagEmoji, resolveOptionFilter } from '../../../utils';
+import { CountryFlag } from '../../../components/shared/country-flag';
+import { resolveOptionFilter } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { buildOpenCtiObjectLink } from '../../supporting-assets/connectors-utils';
 import { threatLocationsSectorsListSearchSchema } from '../threat-locations-sectors-list-search';
@@ -114,9 +115,7 @@ export const ThreatTargetsTab: FunctionComponent<{ detail: ThreatAnalysisDetailD
       header: t`Name`,
       cell: ({ row }): ReactElement => (
         <span className="flex items-center gap-2">
-          {row.original.countryIsoAlpha2 && (
-            <span aria-hidden="true">{getCountryFlagEmoji(row.original.countryIsoAlpha2)}</span>
-          )}
+          {row.original.countryIsoAlpha2 && <CountryFlag isoAlpha2={row.original.countryIsoAlpha2} />}
           <span>{row.original.displayName}</span>
         </span>
       ),

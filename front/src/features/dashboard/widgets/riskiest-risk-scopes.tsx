@@ -10,6 +10,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { LifelineDirection } from '../../../components/shared';
 import { roundPercentPoints } from '@app/utils/decimals';
+import type { BadgeGroupItem } from '../../../components/ui';
+import { CountryFlag } from '../../../components/shared/country-flag';
 import { BadgeGroup } from '../../../components/ui';
 import { MetricInfo } from '../../../components/shared';
 import { directionBetween } from '../../../components/shared/lifeline-utils';
@@ -57,12 +59,12 @@ const RankBadge: FunctionComponent<{ rank: number }> = ({ rank }) => {
 };
 
 const RiskScopeProfileFooter: FunctionComponent<{ profile: RiskScopeProfile }> = ({ profile }) => {
-  const badges: Array<{ title: string }> = [{ title: estateLabel(profile) }];
+  const badges: Array<BadgeGroupItem> = [{ title: estateLabel(profile) }];
   if (profile.sector) {
     badges.push({ title: profile.sector.name });
   }
   for (const country of profile.countries) {
-    badges.push({ title: country.name });
+    badges.push({ title: country.name, icon: <CountryFlag isoAlpha2={country.isoAlpha2} />, entity: 'location' });
   }
   return (
     <div className="mt-auto flex flex-col gap-2 border-t border-elevation-subtle-soft pt-3">

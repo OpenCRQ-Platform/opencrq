@@ -9,6 +9,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { CurrentMark } from '../../../components/shared';
+import { CountryTags } from '../../../components/shared/country-flag';
 import { DataPageWithCards } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
@@ -32,7 +33,7 @@ interface Organization {
   estateMode: EstateMode,
   mappedAssetCount: number,
   sector: { id: string, name: string } | null,
-  countries: ReadonlyArray<{ id: string, name: string }>,
+  countries: ReadonlyArray<{ id: string, name: string, isoAlpha2: string }>,
 }
 
 export const OrganizationsDataTable: FunctionComponent = () => {
@@ -92,7 +93,7 @@ export const OrganizationsDataTable: FunctionComponent = () => {
       size: 180,
       accessorFn: (row): string => joinCountryNames(row.countries),
       cell: ({ row }): ReactElement => (
-        <span>{row.original.countries.length > 0 ? joinCountryNames(row.original.countries) : <EmptyValue />}</span>
+        <CountryTags countries={row.original.countries} />
       ),
     },
     {

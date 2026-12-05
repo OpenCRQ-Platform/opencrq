@@ -1,6 +1,8 @@
+import { countryIsoAlpha2OfName } from '@app/module/client';
 import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactElement } from 'react';
+import { CountryTag } from '../../../components/shared/country-flag';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { cn } from '../../../utils';
 
@@ -27,6 +29,16 @@ const matchPhrase = (kind: DimensionKind, value: string): string => (kind === 'c
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy
 const TAG_CLASS = 'shrink-0 rounded border px-1.5 py-0.5';
 
+/** A targeted country with its flag, a match of the scope's countries in the match tone with a check, the rest neutral. */
+const CountryValue: FunctionComponent<{ value: string, matched: boolean }> = ({ value, matched }) => (
+  <>
+    <span aria-hidden={matched ? true : undefined} className="contents">
+      <CountryTag name={value} isoAlpha2={countryIsoAlpha2OfName(value)} tone={matched ? 'matched' : 'other'} />
+    </span>
+    {matched && <span className="sr-only">{matchPhrase('country', value)}</span>}
+  </>
+);
+
 /**
  * Country or sector values as tags, the matched ones first and marked, the rest plain. Position
  * states the match before any decoration does, so the fade at the end of the cell can never swallow
@@ -42,15 +54,17 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
       <span className="flex flex-wrap items-center gap-2">
         {values.map((value) => {
           const isMatched = matchedValues.includes(value);
+          if (kind === 'country') {
+            return <CountryValue key={value} value={value} matched={isMatched} />;
+          }
           if (!isMatched) {
-            return <Chip key={value} label={value} entity={kind === 'country' ? 'location' : undefined} />;
+            return <Chip key={value} label={value} />;
           }
           return (
             <span key={value} className="contents">
               <Chip
                 aria-hidden="true"
                 label={value}
-                entity={kind === 'country' ? 'location' : undefined}
                 startIcon={<Icon name="check" size={16} />}
               />
               <span className="sr-only">{matchPhrase(kind, value)}</span>
@@ -74,6 +88,9 @@ export const DimensionTags: FunctionComponent<DimensionTagsProps> = ({ values, m
       >
         {visible.map((value) => {
           const isMatched = matchedValues.includes(value);
+          if (kind === 'country') {
+            return <span key={value} className="flex shrink-0"><CountryValue value={value} matched={isMatched} /></span>;
+          }
           return (
             <Text
               as="span"

@@ -13,7 +13,6 @@ export * from './cloud-provider-utils';
 export * from './cn';
 export * from './combobox-filter-utils';
 export * from './date-utils';
-export * from './country-flag';
 export * from './cvss-severity';
 export * from './empty-value';
 export * from './endpoint-utils';
