@@ -1062,6 +1062,9 @@ msgstr "{name}, {low} à {high}"
 msgid "{name}, attempts per year"
 msgstr "{name}, tentatives par an"
 
+msgid "{name}, measured on this scenario's data"
+msgstr "{name}, mesuré sur les données de ce scénario"
+
 msgid "{name}, not inherited"
 msgstr "{name}, non héritée"
 
@@ -1170,6 +1173,9 @@ msgstr "{pending, plural, one {# menace en cours de traitement} other {# menaces
 
 msgid "{pendingCount, plural, one {Show pending changes · #} other {Show pending changes · #}}"
 msgstr "{pendingCount, plural, one {Afficher les changements en attente · #} other {Afficher les changements en attente · #}}"
+
+msgid "{percent}%"
+msgstr "{percent} %"
 
 msgid "{percent}% ready"
 msgstr "{percent} % prêt"
@@ -1310,6 +1316,9 @@ msgstr "{share} % du tenant · {scenarioCount, plural, one {# scénario de risqu
 
 msgid "{sharedTtpCount} TTP"
 msgstr "{sharedTtpCount} TTP"
+
+msgid "{shown} of {total} assets, failing ones first. They count in no scenario until they are linked to the data they carry."
+msgstr "{shown} actifs sur {total}, les échecs d'abord. Ils ne comptent dans aucun scénario tant qu'ils ne sont pas liés aux données qu'ils portent."
 
 msgid "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
 msgstr "{shownCount} actifs sur {reachedCount} affichés, la profondeur coupe le reste."
@@ -1905,6 +1914,9 @@ msgstr "Une nouvelle version est disponible. Cet onglet utilise encore la versio
 msgid "A non-hostile actor whose benevolent or harmless intent inadvertently causes harm."
 msgstr "Un acteur non hostile dont l'intention bienveillante ou inoffensive cause un préjudice par inadvertance."
 
+msgid "A passing check proves at least the first rung above absent, so the strength reads that rung when one asset passes."
+msgstr "Un test réussi prouve au moins le premier niveau au-dessus d'absent : la force lit ce niveau dès qu'un actif réussit."
+
 msgid "A passion to express a set of ideas, beliefs and values that may shape and drive harmful and illegal acts."
 msgstr "Une volonté d'exprimer un ensemble d'idées, de croyances et de valeurs pouvant façonner et motiver des actes nuisibles et illégaux."
 
@@ -2495,6 +2507,9 @@ msgstr "Une évaluation note votre organisation sur un référentiel, exigence p
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "Un actif au niveau du pire compte pour un. Un actif plus bas compte d'autant moins qu'il en est loin : à 4 points sous le pire, il pèse environ un cinquantième d'actif."
 
+msgid "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
+msgstr "Un actif dont le dernier test OpenAEV a réussi compte comme protégé, un actif dont le test a échoué comme non protégé. Un actif qu'aucun test n'a atteint compte à la couverture déclarée pour le contrôle, et comme non protégé quand rien n'est déclaré."
+
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "Une tentative est un passage à l'acte, qu'il aboutisse ou non."
 
@@ -2862,6 +2877,9 @@ msgstr "Actif"
 
 msgid "Asset detail"
 msgstr "Détail de l'actif"
+
+msgid "Asset linked to the scenario's data."
+msgstr "Actif lié aux données du scénario."
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Actif resynchronisé avec ses connecteurs."
@@ -5690,6 +5708,10 @@ msgstr "F · Fonds et propriété intellectuelle"
 msgid "Failed"
 msgstr "Échouée"
 
+msgctxt "assets whose post-quantum TLS check failed"
+msgid "Failed"
+msgstr "En échec"
+
 msgctxt "post-quantum TLS check verdict"
 msgid "Failed"
 msgstr "Échoué"
@@ -6495,6 +6517,9 @@ msgstr "Comment ces réductions sont calculées"
 msgid "How this assessment is kept"
 msgstr "Comment cette évaluation est tenue à jour"
 
+msgid "How this asset carries the data: on the wire, or at rest."
+msgstr "Comment cet actif porte les données : en transit, ou au repos."
+
 msgid "How this number is built"
 msgstr "Comment ce nombre est construit"
 
@@ -7187,6 +7212,12 @@ msgstr "Lier des actifs"
 msgid "Link every asset on this page"
 msgstr "Lier tous les actifs de cette page"
 
+msgid "Link to the scenario's data"
+msgstr "Lier aux données du scénario"
+
+msgid "Link to this scenario's data"
+msgstr "Lier aux données de ce scénario"
+
 msgid "Linked"
 msgstr "Liée"
 
@@ -7657,6 +7688,9 @@ msgstr "Mesurable à partir du {date}."
 
 msgid "Measured"
 msgstr "Mesuré"
+
+msgid "Measured coverage"
+msgstr "Couverture mesurée"
 
 msgid "Measured on"
 msgstr "Mesurés sur"
@@ -8526,6 +8560,9 @@ msgstr "Pas de prix : le scénario ne déclare pas de fréquence ou pas d'estima
 msgid "No primary asset"
 msgstr "Aucun actif primaire"
 
+msgid "No primary asset found"
+msgstr "Aucun actif primaire trouvé"
+
 msgid "No primary asset matches."
 msgstr "Aucun actif primaire ne correspond."
 
@@ -8591,6 +8628,9 @@ msgstr "Aucune tolérance au risque n'est définie sur les périmètres."
 
 msgid "No risk tolerance is set on this scope."
 msgstr "Aucune tolérance au risque n'est définie sur ce périmètre."
+
+msgid "No role found"
+msgstr "Aucun rôle trouvé"
 
 msgid "No roles found"
 msgstr "Aucun rôle trouvé"
@@ -8693,6 +8733,9 @@ msgstr "Aucun actif support dans le périmètre."
 
 msgid "No supporting asset matches."
 msgstr "Aucun actif support ne correspond."
+
+msgid "No supporting asset transmits or stores this scenario's data, so the control reads as absent. Link the assets carrying it to its primary assets to measure the control."
+msgstr "Aucun actif support ne transmet ni ne stocke les données de ce scénario : le contrôle est lu comme absent. Liez les actifs qui les portent à ses actifs primaires pour mesurer le contrôle."
 
 msgid "No tags found"
 msgstr "Aucun tag trouvé"
@@ -9593,6 +9636,9 @@ msgstr "Autre supervision sectorielle"
 msgid "out of {assessed, plural, one {# scenario} other {# scenarios}}, in {outsideScopes, plural, one {# scope} other {# scopes}}"
 msgstr "{assessed, plural, one {scénario sur #} other {scénarios sur #}}, dans {outsideScopes, plural, one {# périmètre} other {# périmètres}}"
 
+msgid "Out of {assets} supporting assets transmitting or storing the data."
+msgstr "Sur {assets} actifs supports qui transmettent ou stockent les données."
+
 msgid "out of 100"
 msgstr "sur 100"
 
@@ -9773,6 +9819,10 @@ msgstr "Partiellement différé"
 msgctxt "security criterion an attack outcome reaches"
 msgid "partly reached"
 msgstr "atteinte en partie"
+
+msgctxt "assets whose post-quantum TLS check passed"
+msgid "Passed"
+msgstr "Réussis"
 
 msgctxt "post-quantum TLS check verdict"
 msgid "Passed"
@@ -12788,6 +12838,9 @@ msgstr "testés ici"
 msgid "Tested in the fleet"
 msgstr "Testé dans le parc"
 
+msgid "Tested internet-facing assets linked to no data"
+msgstr "Actifs exposés à Internet testés, liés à aucune donnée"
+
 msgid "Tested on this asset"
 msgstr "Testé sur cet actif"
 
@@ -13481,6 +13534,9 @@ msgstr "La part de la perte du scénario qui passerait par cet actif s'il était
 msgid "The share of the simulated years holding at least one loss event, read from each day's latest simulation. The band runs from 1 − e^−LEF at the loss event frequency's P10 to the same at its P90."
 msgstr "La part des années simulées comptant au moins un événement de perte, lue sur la dernière simulation de chaque jour. La bande va de 1 − e^−LEF au P10 de la fréquence des événements de perte à la même valeur à son P90."
 
+msgid "The share of the supporting assets transmitting or storing this scenario's data that the control protects."
+msgstr "La part des actifs supports qui transmettent ou stockent les données de ce scénario que le contrôle protège."
+
 msgid "The share of your people caught by your last phishing simulation campaign. Without a declaration, the engine reads {defaultPercent} %: the share of recipients who enter credentials or enable a macro on a phishing email, before any awareness training."
 msgstr "La part de vos collaborateurs piégés lors de votre dernier exercice de phishing. Sans déclaration, le moteur retient {defaultPercent} % : la part des destinataires qui saisissent leurs identifiants ou activent une macro sur un e-mail de phishing, avant toute formation de sensibilisation."
 
@@ -13660,6 +13716,9 @@ msgstr "Ces tests additionnent ceux menés sur {techniqueExternalId} et sur chac
 
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "C'est un super administrateur XTM One, qui accède déjà à chaque tenant et à l'administration de la plateforme."
+
+msgid "They count in no scenario until they are linked to the data they carry."
+msgstr "Ils ne comptent dans aucun scénario tant qu'ils ne sont pas liés aux données qu'ils portent."
 
 msgid "Thin client"
 msgstr "Client léger"
@@ -14543,6 +14602,9 @@ msgstr "Non scorée"
 
 msgid "Unscored: {unscored}"
 msgstr "Non scorées : {unscored}"
+
+msgid "Untested"
+msgstr "Non testés"
 
 msgid "Update"
 msgstr "Modifier"

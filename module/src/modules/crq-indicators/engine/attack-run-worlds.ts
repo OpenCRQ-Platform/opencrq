@@ -1,4 +1,5 @@
 import type { CoverageBucket, StrengthReferenceRung, StrengthRung } from '../../controls/capability/constants';
+import type { MeasuredAssetCounts } from '../../controls/capability/measured-coverage';
 import type { AttackRunControlState, AttackRunWorldDraw } from './attack-run-evaluation';
 import type { PhishingStageName } from './attack-run-constants';
 import type { AttackRunDeclaredKind } from './attack-run-law';
@@ -8,6 +9,7 @@ import {
   STRENGTH_BY_RUNG,
   STRENGTH_RUNGS,
 } from '../../controls/capability/constants';
+import { measuredCoverage } from '../../controls/capability/measured-coverage';
 import { ATTACK_RUN_THETA_CAP, phishingStageAnchorOf } from './attack-run-constants';
 import { decryptionArrivalYear } from './decryption-horizon';
 import { createPrng, deriveSeed } from './prng';
@@ -55,12 +57,16 @@ export interface AttackRunControlWorldSpec {
   readonly detect: AttackRunAxisValues,
   /** Absent for a control with no anchor at the stage its edges place it at: its prevent strength is read there too. */
   readonly phishingStage?: AttackRunStageStrength,
+  /** Present for a control whose coverage the scenario measures, so a target bucket reaches its untested assets only. */
+  readonly measured?: MeasuredAssetCounts,
 }
 
 export interface AttackRunControlDeclaration {
   readonly capabilityExternalId: string,
   readonly strengthRung: StrengthRung,
   readonly coverageBucket: CoverageBucket,
+  /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
+  readonly measured?: MeasuredAssetCounts,
 }
 
 export interface ControlWorldColumns extends AttackRunControlWorldSpec {
@@ -103,6 +109,10 @@ export const nextStrengthRung = (rung: StrengthRung): StrengthRung =>
 export const nextCoverageBucket = (bucket: CoverageBucket): CoverageBucket =>
   COVERAGE_BUCKETS[Math.min(COVERAGE_BUCKETS.indexOf(bucket) + 1, COVERAGE_BUCKETS.length - 1)];
 
+/** A declared bucket's coverage, which a measured control applies to its untested assets alone. */
+const coverageAt = (bucket: CoverageBucket, measured: MeasuredAssetCounts | undefined): number =>
+  (measured === undefined ? coverageCoefficient(bucket) : measuredCoverage(measured, bucket));
+
 /**
  * A control's strength: the shared rung ladder the finding score also reads. `L0` instantiates no
  * edge at all, which is the undeployed anchor and not a weak control. Coverage does not enter it:
@@ -131,10 +141,11 @@ export const controlWorldSpec = (
   const anchor = phishingStageAnchorOf(declaration.capabilityExternalId, phishingStage);
   return {
     capabilityExternalId: declaration.capabilityExternalId,
-    coverage: coverageCoefficient(declaration.coverageBucket),
-    upgradedCoverage: coverageCoefficient(nextCoverageBucket(declaration.coverageBucket)),
+    coverage: coverageAt(declaration.coverageBucket, declaration.measured),
+    upgradedCoverage: coverageAt(nextCoverageBucket(declaration.coverageBucket), declaration.measured),
     prevent: axis,
     detect: axis,
+    ...(declaration.measured === undefined ? {} : { measured: declaration.measured }),
     ...(anchor === null ? {} : {
       phishingStage: {
         strength: anchoredStrength(anchor, declaration.strengthRung),
@@ -258,7 +269,7 @@ export interface ControlTarget {
  * upgraded arm in silence.
  */
 export const targetStateAt = (columns: ControlWorldColumns, target: ControlTarget): AttackRunControlState => stateOf(
-  coverageCoefficient(target.coverageBucket),
+  coverageAt(target.coverageBucket, columns.measured),
   declaredStrength(target.strengthRung),
   declaredStrength(target.strengthRung),
   columns.phishingStage === undefined

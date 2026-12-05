@@ -691,6 +691,27 @@ at 0 reads the declaration exactly, and a control at no coverage stays absent. T
 training's back-out reads the audited delivery efficacy too, so the declared simulation rate still
 comes back at the declared posture.
 
+**A measured control reads its coverage on the scenario's own assets.** For the post-quantum control
+(`PQC`, the one entry of `MEASURED_CONTROLS`, `controls/capability/measured-coverage.ts`), a harvest
+now, decrypt later scenario counts the assets its harvest targets, those linked to its primary
+assets with a role of `HARVEST_TARGET_LINK_ROLES` (supplier endpoints included), each at its latest
+non-skipped `tls-pqc` verdict (`findScenarioDataCarrierVerdicts`): a pass is protected and a failure
+is not whatever is declared, an asset no check reached counts at the declared bucket's coefficient.
+
+```
+c = (passed + coefficient(bucket) x untested) / assets          0 when the scenario links no asset
+```
+
+This reverses the audit ceiling for that control alone: a passing test is the value, and a pass
+lifts a strength declared `L0` to `L1`. `withMeasuredCoverage` puts the counts on the run's control
+(`measured`), `controlWorldSpec` reads `c` in place of the bucket's coefficient, and a lever, plan or
+basket moving the bucket moves the untested assets only (`targetStateAt`). The counts enter the
+input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
+post-quantum control has no edge the engine reads yet, so no figure moves until the decrypt-later
+step reads its renders-unusable edges. `crqIndicators.getScenarioMeasuredControls` serves the same
+reading to the scenario's Controls tab, with the tested internet-facing assets no primary asset is
+linked to, which the page proposes to link and never links itself.
+
 The capability derivation job counts the rows (`controlValidation.measureTechniqueTestResults`),
 daily and after each sync, outside its write transaction. The counting happens in Postgres
 (`countTechniqueTests`: tests, held tests and distinct hosts per control, expectation type, technique
