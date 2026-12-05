@@ -6,7 +6,8 @@ CREATE TABLE "crq_failing_fix_what_if_results" (
 	"ale_reduction_mean" double precision,
 	"ale_reduction_p10" double precision,
 	"ale_reduction_p90" double precision,
-	CONSTRAINT "crq_failing_fix_what_if_results_run_control_uniq" UNIQUE("run_id","control_id"),
+	"supplier_id" uuid,
+	CONSTRAINT "crq_failing_fix_what_if_results_run_control_supplier_uniq" UNIQUE NULLS NOT DISTINCT("run_id","control_id","supplier_id"),
 	CONSTRAINT "crq_failing_fix_what_if_results_failing_ck" CHECK ("crq_failing_fix_what_if_results"."failing_assets" > 0)
 );
 --> statement-breakpoint
@@ -80,6 +81,7 @@ ALTER TABLE "primary_assets" ADD COLUMN "sensitivity_lifetime_years" integer;-->
 ALTER TABLE "asset_evidence" ADD COLUMN "misconfiguration_check" text;--> statement-breakpoint
 ALTER TABLE "asset_evidence" ADD COLUMN "misconfiguration_kind" text;--> statement-breakpoint
 ALTER TABLE "asset_evidence" ADD COLUMN "misconfiguration_port" integer;--> statement-breakpoint
+ALTER TABLE "crq_indicator_runs" ADD COLUMN "decrypted_while_sensitive_share" double precision;--> statement-breakpoint
 ALTER TABLE "threat_analyses" ADD COLUMN "harvest_labelled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "threat_analysis_outcome_probabilities" ADD COLUMN "judged_by_label" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "crq_failing_fix_what_if_results" ADD CONSTRAINT "crq_failing_fix_what_if_results_run_id_crq_indicator_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."crq_indicator_runs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

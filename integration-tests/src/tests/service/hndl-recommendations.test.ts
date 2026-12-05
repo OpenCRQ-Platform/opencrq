@@ -4,6 +4,7 @@ import {
   AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   controlCapabilities,
+  crqFailingFixWhatIfResults,
   crqRetentionWhatIfResults,
   crqTopRungWhatIfResults,
   primaryAssets,
@@ -93,7 +94,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     it('should read nothing computed before a run priced the control levers', async () => {
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
 
-      expect(levers).toMatchObject({ controlId: pqcId, lever: { state: 'not-computed' }, topRung: { state: 'not-computed' } });
+      expect(levers).toMatchObject({ controlId: pqcId, lever: { state: 'not-computed' }, supplierLevers: [], topRung: { state: 'not-computed' } });
     });
 
     it('should price fixing every failing asset and enforcing the hybrid exchange, each below the ALE', async () => {
@@ -133,6 +134,14 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       expect(means.every((mean) => mean >= 0 && mean <= retention.aleMean!)).toBe(true);
     });
 
+    it('should give the share of the worlds decrypting the data while it is still sensitive', async () => {
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const retention = (await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId))!;
+      expect(retention.decryptedWhileSensitiveShare).toBeGreaterThan(0);
+      expect(retention.decryptedWhileSensitiveShare).toBeLessThan(1);
+    });
+
     it('should leave the primary asset as it is', async () => {
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
       await scoped().crqIndicators.getScenarioRetentionWhatIf(scenario.riskScenarioId);
@@ -144,28 +153,90 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
 
   describe('priority findings', () => {
     it('should say a scenario whose assets carry no misconfiguration has none', async () => {
-      expect(await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId)).toEqual({ aleMean: null, findings: [] });
+      expect(await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId)).toEqual({ aleMean: null, findings: [], suppliers: [] });
     });
 
-    it('should list the misconfigurations on the assets carrying the data, a supplier endpoint naming its supplier', async () => {
-      const supplierId = uuidv7();
-      await scoped().suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
-      // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
-      await db.insert(supplierEndpoints).values({ tenantId, supplierId, supportingAssetId: crownJewel(2) });
+    it('should list the tenant\'s own misconfigurations with their share of its lever, each failing asset an equal share', async () => {
       const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
-      const onSupplier = await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
+      const onSecond = await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
       await misconfiguration(scenario.assetIdByName.get('Workstation 1')!, 'no_hybrid_key_exchange');
       const dismissed = await misconfiguration(crownJewel(1), 'legacy_protocol');
       await db.update(assetEvidence).set({ currentState: 'dismissed' }).where(eq(assetEvidence.id, dismissed));
       await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
 
       const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
-      expect(priority.findings.map((finding) => finding.id)).toEqual([onFirst, onSupplier]);
-      const [first, supplied] = priority.findings;
-      expect(first).toMatchObject({ suppliers: [], kind: 'no_hybrid_key_exchange', port: 443, gain: { state: 'amount', failingAssets: 2 } });
-      expect(supplied.suppliers).toEqual([{ id: supplierId, name: 'Payroll Cloud' }]);
+      expect(priority.findings.map((finding) => finding.id).toSorted()).toEqual([onFirst, onSecond].toSorted());
+      const [first, second] = priority.findings;
+      expect(first).toMatchObject({ kind: 'no_hybrid_key_exchange', port: 443, gain: { state: 'amount', failingAssets: 2 } });
+      expect(second.gain).toEqual(first.gain);
       const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
       expect(first.gain.state === 'amount' && first.gain.mean).toBeCloseTo(levers.lever.state === 'amount' ? levers.lever.mean / 2 : Number.NaN, 6);
+    });
+
+    it('should order two equal shares by the confidentiality of the data each asset carries, and say why', async () => {
+      const secretsId = uuidv7();
+      await scoped().primaryAssets.createPrimaryAsset({
+        id: secretsId, organizationId: scenario.organizationId, name: 'Trade secrets', description: null, ownerId: null, businessValueCategoryIds: [],
+      });
+      await db.update(primaryAssets).set({ confidentiality: 'very_high', sensitivityLifetimeYears: 30 }).where(eq(primaryAssets.id, secretsId));
+      await db.update(primaryAssets).set({ confidentiality: 'medium' }).where(eq(primaryAssets.id, scenario.primaryAssetId));
+      await scoped().assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId: crownJewel(2), primaryAssetId: secretsId, roles: ['stores'] }]);
+      const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+      const onSecond = await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
+      expect(priority.findings.map((finding) => finding.id)).toEqual([onSecond, onFirst]);
+      expect(priority.findings.map((finding) => finding.dataValue)).toEqual([
+        { confidentiality: 'very_high', sensitivityLifetimeYears: 30, scenarioCount: 1 },
+        { confidentiality: 'medium', sensitivityLifetimeYears: 10, scenarioCount: 1 },
+      ]);
+    });
+
+    it('should take a supplier\'s failing endpoint out of the tenant\'s lever and list it under its own "ask the supplier" lever', async () => {
+      const supplierId = uuidv7();
+      await scoped().suppliers.createSupplier({ id: supplierId, name: 'Payroll Cloud', description: null, openctiOrganizationStixId: null });
+      // The service accepts OpenAEV assets only; the fixture's crown jewels come from no connector.
+      await db.insert(supplierEndpoints).values({ tenantId, supplierId, supportingAssetId: crownJewel(2) });
+      const onFirst = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
+      await misconfiguration(crownJewel(2), 'no_hybrid_key_exchange');
+      await runAttackRun(services, adminOrigin, scenario.riskScenarioId, tenantId);
+
+      const [stored] = await db.select().from(crqFailingFixWhatIfResults).where(and(eq(crqFailingFixWhatIfResults.controlId, pqcId), eq(crqFailingFixWhatIfResults.supplierId, supplierId)));
+      expect(stored.failingAssets).toBe(1);
+      const [levers] = (await scoped().crqIndicators.getScenarioMeasuredLevers(scenario.riskScenarioId))!;
+      expect(levers.lever).toMatchObject({ state: 'amount', failingAssets: 1 });
+      expect(levers.supplierLevers).toEqual([{ supplierId, supplierName: 'Payroll Cloud', lever: expect.objectContaining({ state: 'amount', failingAssets: 1 }) }]);
+
+      const priority = (await scoped().crqIndicators.getScenarioPriorityMisconfigurations(scenario.riskScenarioId))!;
+      expect(priority.findings.map((finding) => finding.id)).toEqual([onFirst]);
+      expect(priority.findings[0].gain).toEqual(levers.lever);
+      expect(priority.suppliers).toEqual([expect.objectContaining({
+        supplierId,
+        supplierName: 'Payroll Cloud',
+        endpoints: [expect.objectContaining({ supportingAssetId: crownJewel(2) })],
+        lever: levers.supplierLevers[0].lever,
+      })]);
+    });
+  });
+
+  describe('links to qualify', () => {
+    it('should propose an asset linked to the scenario\'s data with no role, and drop it once its role is set', async () => {
+      const [link] = await db.update(supportToPrimaryLinks).set({ roles: ['unknown'] })
+        .where(and(eq(supportToPrimaryLinks.primaryAssetId, scenario.primaryAssetId), eq(supportToPrimaryLinks.supportingAssetId, crownJewel(1))))
+        .returning({ id: supportToPrimaryLinks.id });
+
+      const [before] = (await scoped().crqIndicators.getScenarioMeasuredControls(scenario.riskScenarioId))!;
+      expect(before.unqualifiedLinkCount).toBe(1);
+      expect(before.unqualifiedLinks).toEqual([expect.objectContaining({
+        linkId: link.id, supportingAssetId: crownJewel(1), primaryAssetId: scenario.primaryAssetId, primaryAssetName: 'Customer records', verdict: 'failed',
+      })]);
+      expect(before.failed).toBe(1);
+
+      await scoped().assetDependencies.updateSupportToPrimaryLinks([{ id: link.id, roles: ['transmits'] }]);
+      const [after] = (await scoped().crqIndicators.getScenarioMeasuredControls(scenario.riskScenarioId))!;
+      expect(after.unqualifiedLinks).toEqual([]);
+      expect(after.failed).toBe(2);
     });
   });
 

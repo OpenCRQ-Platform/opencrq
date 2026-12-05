@@ -13,6 +13,7 @@ import {
   MISCONFIGURATION_KIND_VALUES,
   OPENAEV_CHECK_NAMES,
   REVENUE_BAND_VALUES,
+  SECURITY_NEED_LEVELS,
   STRENGTH_RUNGS,
   techniquesRunProfile,
   TEF_FALLBACK_REASONS,
@@ -305,6 +306,7 @@ const FixAssetScenarioGainSchema = z.object({
   organizationId: z.uuid(),
   aleMean: z.number().nullable(),
   controlName: z.string(),
+  supplier: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   lever: FailingFixLeverSchema,
   gain: FailingFixLeverSchema,
   computedAt: z.date().nullable(),
@@ -331,6 +333,7 @@ const ScenarioMeasuredLeversSchema = z.object({
   capabilityExternalId: z.string(),
   controlName: z.string(),
   lever: FailingFixLeverSchema,
+  supplierLevers: z.array(z.object({ supplierId: z.uuid(), supplierName: z.string(), lever: FailingFixLeverSchema })),
   topRung: TopRungLeverSchema,
   computedAt: z.date().nullable(),
   olderThanHeadline: z.boolean(),
@@ -341,6 +344,7 @@ const ScenarioMeasuredLeversSchema = z.object({
 const ScenarioRetentionWhatIfSchema = z.object({
   lifetimeYears: z.number().int().nullable(),
   aleMean: z.number().nullable(),
+  decryptedWhileSensitiveShare: z.number().nullable(),
   computedAt: z.date().nullable(),
   levels: z.array(z.object({
     lifetimeYears: z.number().int(),
@@ -360,9 +364,22 @@ const ScenarioPriorityMisconfigurationsSchema = z.object({
     check: z.enum(MISCONFIGURATION_CHECK_VALUES),
     kind: z.enum(MISCONFIGURATION_KIND_VALUES),
     port: z.number().int().nullable(),
-    suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })),
     controlName: z.string().nullable(),
     gain: FailingFixLeverSchema,
+    dataValue: z.object({
+      confidentiality: z.enum(SECURITY_NEED_LEVELS).nullable(),
+      sensitivityLifetimeYears: z.number().int().nullable(),
+      scenarioCount: z.number().int(),
+    }),
+    computedAt: z.date().nullable(),
+    olderThanHeadline: z.boolean(),
+  })),
+  suppliers: z.array(z.object({
+    supplierId: z.uuid(),
+    supplierName: z.string(),
+    controlName: z.string(),
+    endpoints: z.array(z.object({ supportingAssetId: z.uuid(), name: z.string().nullable(), derivedName: z.string().nullable() })),
+    lever: FailingFixLeverSchema,
     computedAt: z.date().nullable(),
     olderThanHeadline: z.boolean(),
   })),
@@ -389,9 +406,12 @@ const ScenarioMeasuredControlSchema = z.object({
   assets: z.number().int(),
   passed: z.number().int(),
   failed: z.number().int(),
+  failingEndpoints: z.number().int(),
   untested: z.number().int(),
   unlinkedCheckedAssets: z.array(CheckedAssetSchema),
   unlinkedCheckedAssetCount: z.number().int(),
+  unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
+  unqualifiedLinkCount: z.number().int(),
 });
 
 export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({

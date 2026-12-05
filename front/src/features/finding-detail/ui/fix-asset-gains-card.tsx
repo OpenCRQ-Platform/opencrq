@@ -17,7 +17,6 @@ import { AleReductionFigure } from '../../risk-scenarios/components/ale-reductio
 import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
 
 type FixAssetScenarioRow = inferRouterOutputs<TRPCRouter>['crqIndicators']['getFixAssetGains'][number];
-type FixAssetGain = FixAssetScenarioRow['gain'];
 
 const COLUMN_SIZES = { name: 320, ale: 180, gain: 280 };
 
@@ -28,13 +27,25 @@ const NotComputed: FunctionComponent<{ label: string, reason: ReactElement }> = 
   </div>
 );
 
-const FixAssetGainCell: FunctionComponent<{ gain: FixAssetGain, controlName: string, baselineAle: number | null }> = ({ gain, controlName, baselineAle }) => {
+const shareCaption = (failingAssets: number, controlName: string, supplier: FixAssetScenarioRow['supplier']): string => {
+  if (supplier === null) {
+    return plural(failingAssets, {
+      one: `The whole lever of ${controlName}: this is its only failing asset.`,
+      other: `1 of # failing assets: a share of the ${controlName} lever.`,
+    });
+  }
+  const supplierName = supplier.name;
+  return plural(failingAssets, {
+    one: `Ask ${supplierName}: this is its only endpoint failing ${controlName}.`,
+    other: `Ask ${supplierName}: 1 of its # endpoints failing ${controlName}.`,
+  });
+};
+
+const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
+  const { gain, controlName, supplier, aleMean: baselineAle } = row;
   switch (gain.state) {
     case 'amount': {
-      const share = plural(gain.failingAssets, {
-        one: `The whole lever of ${controlName}: this is its only failing asset.`,
-        other: `1 of # failing assets: a share of the ${controlName} lever.`,
-      });
+      const share = shareCaption(gain.failingAssets, controlName, supplier);
       return (
         <div className="flex flex-col items-start">
           <AleReductionFigure mean={gain.mean} p10={gain.p10} p90={gain.p90} baselineAle={baselineAle} />
@@ -107,11 +118,11 @@ const scenarioColumns = (): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow
     header: t`Fix gain (share)`,
     size: COLUMN_SIZES.gain,
     cell: ({ row }): ReactElement => {
-      const { gain, controlName, aleMean, olderThanHeadline, computedAt } = row.original;
+      const { olderThanHeadline, computedAt } = row.original;
       const computedOn = computedAt === null ? null : formatDateTime(computedAt);
       return (
         <div className="flex flex-col items-start gap-1">
-          <FixAssetGainCell gain={gain} controlName={controlName} baselineAle={aleMean} />
+          <FixAssetGainCell row={row.original} />
           {olderThanHeadline && <OlderThanAleChip />}
           {olderThanHeadline && computedOn !== null && (
             <Text variant="content-caption" className="text-default-secondary"><Trans>Computed on {computedOn}</Trans></Text>
@@ -125,7 +136,8 @@ const scenarioColumns = (): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow
 const FixAssetGainsInfoTooltip: FunctionComponent = () => (
   <InfoTooltip label={t`How these gains are computed`} side="bottom">
     <span><Trans>This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset.</Trans></span>
-    <span><Trans>The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries.</Trans></span>
+    <span><Trans>The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries.</Trans></span>
+    <span><Trans>A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever.</Trans></span>
   </InfoTooltip>
 );
 

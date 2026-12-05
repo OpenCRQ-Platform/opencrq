@@ -22,9 +22,14 @@ import { LinkDataCarrierDrawer } from './link-data-carrier-drawer';
 import { MeasuredControlLevers } from './measured-control-levers';
 
 type MeasuredControl = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number];
-type UncheckedRow = MeasuredControl['unlinkedCheckedAssets'][number] & { id: string };
+type CheckedAsset = MeasuredControl['unlinkedCheckedAssets'][number];
+type ProposedRow = CheckedAsset & {
+  id: string,
+  /** The link to the scenario's data the asset has with no role, absent for an asset linked to no data. */
+  unqualifiedLink?: { id: string, primaryAssetName: string },
+};
 
-const verdictChip = (verdict: UncheckedRow['verdict']): ReactElement => {
+const verdictChip = (verdict: CheckedAsset['verdict']): ReactElement => {
   switch (verdict) {
     case 'passed': return <Chip severity="low" label={t({ message: 'Passed', context: 'post-quantum TLS check verdict' })} />;
     case 'failed': return <Chip severity="high" label={t({ message: 'Failed', context: 'post-quantum TLS check verdict' })} />;
@@ -32,19 +37,40 @@ const verdictChip = (verdict: UncheckedRow['verdict']): ReactElement => {
   }
 };
 
-const UnlinkedCheckedAssets: FunctionComponent<{ riskScenarioId: string, control: MeasuredControl }> = ({ riskScenarioId, control }) => {
+/**
+ * The assets the scenario's data may travel through without counting: those linked to it with no
+ * role, which the reader qualifies, then the tested internet-facing ones linked to no data at all.
+ */
+const ProposedDataCarriers: FunctionComponent<{ riskScenarioId: string, control: MeasuredControl }> = ({ riskScenarioId, control }) => {
   const [linking, setLinking] = useState<DataCarrierCandidate | null>(null);
   const unnamedAsset = t`Unnamed asset`;
-  const rows: Array<UncheckedRow> = control.unlinkedCheckedAssets.map((asset) => ({ ...asset, id: asset.supportingAssetId }));
+  const rows: Array<ProposedRow> = [
+    ...control.unqualifiedLinks.map(({ linkId, primaryAssetId: _primaryAssetId, primaryAssetName, ...asset }) =>
+      ({ ...asset, id: linkId, unqualifiedLink: { id: linkId, primaryAssetName } })),
+    ...control.unlinkedCheckedAssets.map((asset) => ({ ...asset, id: asset.supportingAssetId })),
+  ];
   const shown = formatNumber(rows.length);
-  const total = formatNumber(control.unlinkedCheckedAssetCount);
+  const total = formatNumber(control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount);
 
-  const columns: Array<ColumnDefWithOptionsHeader<UncheckedRow, unknown>> = [
+  const columns: Array<ColumnDefWithOptionsHeader<ProposedRow, unknown>> = [
     {
       id: 'asset',
       header: t`Supporting Asset`,
       size: 260,
       cell: ({ row }): ReactElement => <span className="font-medium">{assetNameText(row.original, unnamedAsset)}</span>,
+    },
+    {
+      id: 'link',
+      header: t`Link to the data`,
+      size: 240,
+      cell: ({ row }): ReactElement => {
+        const { unqualifiedLink } = row.original;
+        if (unqualifiedLink === undefined) {
+          return <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>None</Trans></Text>;
+        }
+        const primaryAssetName = unqualifiedLink.primaryAssetName;
+        return <span><Trans>{primaryAssetName}, role unknown</Trans></span>;
+      },
     },
     {
       id: 'verdict',
@@ -62,28 +88,32 @@ const UnlinkedCheckedAssets: FunctionComponent<{ riskScenarioId: string, control
       id: 'action',
       header: '',
       size: 220,
-      cell: ({ row }): ReactElement => (
-        <Button
-          type="button"
-          priority="secondary"
-          size="sm"
-          onClick={() => setLinking({ supportingAssetId: row.original.supportingAssetId, name: assetNameText(row.original, unnamedAsset) })}
-        >
-          <Trans>Link to this scenario's data</Trans>
-        </Button>
-      ),
+      cell: ({ row }): ReactElement => {
+        const { supportingAssetId, unqualifiedLink } = row.original;
+        const name = assetNameText(row.original, unnamedAsset);
+        return (
+          <Button
+            type="button"
+            priority="secondary"
+            size="sm"
+            onClick={() => setLinking({ supportingAssetId, name, ...(unqualifiedLink === undefined ? {} : { unqualifiedLink }) })}
+          >
+            {unqualifiedLink === undefined ? <Trans>Link to this scenario's data</Trans> : <Trans>Qualify the role</Trans>}
+          </Button>
+        );
+      },
     },
   ];
 
   return (
     <div className="flex flex-col gap-2">
-      <Text as="h3" variant="title-xs"><Trans>Tested internet-facing assets linked to no data</Trans></Text>
+      <Text as="h3" variant="title-xs"><Trans>Assets to link or qualify</Trans></Text>
       <Text variant="content-compact" className="text-default-secondary">
-        {control.unlinkedCheckedAssetCount > rows.length
-          ? <Trans>{shown} of {total} assets, failing ones first. They count in no scenario until they are linked to the data they carry.</Trans>
-          : <Trans>They count in no scenario until they are linked to the data they carry.</Trans>}
+        <Trans>An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data.</Trans>
+        {' '}
+        {control.unqualifiedLinkCount + control.unlinkedCheckedAssetCount > rows.length && <Trans>{shown} of {total} assets, failing ones first.</Trans>}
       </Text>
-      <DataPageLayout data={rows} columns={columns} isLoading={false} storageKey="riskScenarioUnlinkedCheckedAssets" enableSorting={false} />
+      <DataPageLayout data={rows} columns={columns} isLoading={false} storageKey="riskScenarioProposedDataCarriers" enableSorting={false} />
       <LinkDataCarrierDrawer riskScenarioId={riskScenarioId} asset={linking} onClose={() => setLinking(null)} />
     </div>
   );
@@ -136,8 +166,10 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
             </Text>
           </div>
         )}
-      {!absent && levers !== undefined && <MeasuredControlLevers levers={levers} failed={control.failed} strengthRung={control.strengthRung} />}
-      {control.unlinkedCheckedAssets.length > 0 && <UnlinkedCheckedAssets riskScenarioId={riskScenarioId} control={control} />}
+      {!absent && levers !== undefined && (
+        <MeasuredControlLevers levers={levers} ownFailed={control.failed - control.failingEndpoints} strengthRung={control.strengthRung} />
+      )}
+      {(control.unqualifiedLinks.length > 0 || control.unlinkedCheckedAssets.length > 0) && <ProposedDataCarriers riskScenarioId={riskScenarioId} control={control} />}
     </SectionCard>
   );
 };

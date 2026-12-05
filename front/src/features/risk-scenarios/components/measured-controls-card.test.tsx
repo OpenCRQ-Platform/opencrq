@@ -30,9 +30,12 @@ const PQC: Control = {
   assets: 10,
   passed: 3,
   failed: 3,
+  failingEndpoints: 0,
   untested: 4,
   unlinkedCheckedAssets: [],
   unlinkedCheckedAssetCount: 0,
+  unqualifiedLinks: [],
+  unqualifiedLinkCount: 0,
 };
 
 const renderCard = (control: Control) =>
@@ -54,5 +57,29 @@ describe('MeasuredControlCard', () => {
 
     expect(screen.getByText(/so the control reads as absent/)).toBeTruthy();
     expect(screen.queryByText('0%')).toBeNull();
+  });
+
+  it('proposes to qualify an asset linked to the data with no role, beside one to link', () => {
+    renderCard({
+      ...PQC,
+      unqualifiedLinks: [{
+        linkId: '0193a000-0000-7000-8000-000000000010',
+        supportingAssetId: '0193a000-0000-7000-8000-000000000011',
+        name: 'VPN gateway',
+        derivedName: null,
+        primaryAssetId: '0193a000-0000-7000-8000-000000000012',
+        primaryAssetName: 'Customer records',
+        verdict: 'failed',
+        checkedAt: null,
+      }],
+      unqualifiedLinkCount: 1,
+      unlinkedCheckedAssets: [{ supportingAssetId: '0193a000-0000-7000-8000-000000000013', name: 'CDN edge', derivedName: null, verdict: 'passed', checkedAt: null }],
+      unlinkedCheckedAssetCount: 1,
+    });
+
+    expect(screen.getByText('Assets to link or qualify')).toBeTruthy();
+    expect(screen.getByText('Customer records, role unknown')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Qualify the role' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Link to this scenario\'s data' })).toBeTruthy();
   });
 });

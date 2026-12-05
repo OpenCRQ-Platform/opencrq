@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RankedMisconfiguration } from './priority-misconfigurations';
-import { comparePriorityMisconfigurations } from './priority-misconfigurations';
+import { carriedDataValueOf, comparePriorityMisconfigurations } from './priority-misconfigurations';
 
 const finding = (id: string, values: Partial<RankedMisconfiguration> = {}): RankedMisconfiguration => ({
   id,
@@ -9,6 +9,7 @@ const finding = (id: string, values: Partial<RankedMisconfiguration> = {}): Rank
   kind: 'no_hybrid_key_exchange',
   port: 443,
   gain: { state: 'not-computed' },
+  dataValue: { confidentiality: null, sensitivityLifetimeYears: 5, scenarioCount: 1 },
   ...values,
 });
 
@@ -25,7 +26,19 @@ describe('comparePriorityMisconfigurations', () => {
     expect(ranked.map((row) => row.id)).toEqual(['c', 'b', 'a']);
   });
 
-  it('should order equal gains by asset, its derived name standing in, then defect, port and id', () => {
+  it('should break a tie of gains by the confidentiality, then the lifetime, then the scenarios of the data carried', () => {
+    const ranked = [
+      finding('a', { gain: amount(100), dataValue: { confidentiality: 'high', sensitivityLifetimeYears: 30, scenarioCount: 4 } }),
+      finding('b', { gain: amount(100), dataValue: { confidentiality: 'very_high', sensitivityLifetimeYears: 1, scenarioCount: 1 } }),
+      finding('c', { gain: amount(100), dataValue: { confidentiality: 'high', sensitivityLifetimeYears: null, scenarioCount: 1 } }),
+      finding('d', { gain: amount(100), dataValue: { confidentiality: 'high', sensitivityLifetimeYears: 30, scenarioCount: 2 } }),
+      finding('e', { gain: amount(100), dataValue: { confidentiality: null, sensitivityLifetimeYears: null, scenarioCount: 9 } }),
+    ].sort(comparePriorityMisconfigurations);
+
+    expect(ranked.map((row) => row.id)).toEqual(['b', 'c', 'a', 'd', 'e']);
+  });
+
+  it('should order equal gains and data by asset, its derived name standing in, then defect, port and id', () => {
     const ranked = [
       finding('e', { name: 'vpn', port: 8443 }),
       finding('d', { name: 'vpn', port: 443 }),
@@ -35,5 +48,20 @@ describe('comparePriorityMisconfigurations', () => {
     ].sort(comparePriorityMisconfigurations);
 
     expect(ranked.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+});
+
+describe('carriedDataValueOf', () => {
+  it('should read the highest confidentiality and the longest lifetime of the primary assets carried', () => {
+    expect(carriedDataValueOf([
+      { confidentiality: 'medium', sensitivityLifetimeYears: 12 },
+      { confidentiality: 'very_high', sensitivityLifetimeYears: 3 },
+      { confidentiality: null, sensitivityLifetimeYears: 7 },
+    ], 2)).toEqual({ confidentiality: 'very_high', sensitivityLifetimeYears: 12, scenarioCount: 2 });
+  });
+
+  it('should read a primary asset with no lifetime as sensitive forever', () => {
+    expect(carriedDataValueOf([{ confidentiality: null, sensitivityLifetimeYears: 12 }, { confidentiality: null, sensitivityLifetimeYears: null }], 1))
+      .toEqual({ confidentiality: null, sensitivityLifetimeYears: null, scenarioCount: 1 });
   });
 });

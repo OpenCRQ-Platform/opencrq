@@ -13,6 +13,7 @@ import { entryPathLabel, scenarioFramingNames } from '../scenario-entry-names';
 import { AleDecompositionCard } from './ale-decomposition-card';
 import { DescriptionCard } from './description-card';
 import { FindingsSummaryCard } from './findings-summary-card';
+import { HarvestLossOddsCard } from './harvest-loss-odds-card';
 import { MostActiveThreatsCard } from './most-active-threats-card';
 import { ScenarioLossExceedanceCard } from './scenario-loss-exceedance-card';
 import { TechniqueCoverageCard } from './technique-coverage-card';
@@ -77,6 +78,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
         windowId={windowId}
         onWindowChange={setWindowId}
       />
+      {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
       {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}
       <DescriptionCard
         description={riskScenario.description}

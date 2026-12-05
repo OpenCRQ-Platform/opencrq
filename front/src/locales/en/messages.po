@@ -220,6 +220,10 @@ msgstr "{0, plural, one {# threat actor} other {# threat actors}}"
 msgid "{0, plural, one {# unowned} other {# unowned}}"
 msgstr "{0, plural, one {# unowned} other {# unowned}}"
 
+#. placeholder {0}: fixedCount(lever, 0)
+msgid "{0, plural, one {Ask {supplierName} to fix its failing endpoint} other {Ask {supplierName} to fix its failing endpoints (#)}}"
+msgstr "{0, plural, one {Ask {supplierName} to fix its failing endpoint} other {Ask {supplierName} to fix its failing endpoints (#)}}"
+
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
@@ -228,9 +232,13 @@ msgstr "{0, plural, one {carries} other {carry}}"
 msgid "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
 msgstr "{0, plural, one {Fix # failing asset} other {Fix # failing assets}}"
 
-#. placeholder {0}: lever.state === 'amount' || lever.state === 'zero' ? lever.failingAssets : failed
+#. placeholder {0}: fixedCount(levers.lever, ownFailed)
 msgid "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
 msgstr "{0, plural, one {Fix the failing asset} other {Fix every failing asset (#)}}"
+
+#. placeholder {0}: dataValue.scenarioCount
+msgid "{0, plural, one {In # harvest scenario} other {In # harvest scenarios}}"
+msgstr "{0, plural, one {In # harvest scenario} other {In # harvest scenarios}}"
 
 #. placeholder {0}: kpis.lossAvoidedScopeCount
 msgid "{0, plural, one {latest review of # scope} other {latest reviews of # scopes}}"
@@ -291,10 +299,6 @@ msgstr "{0, plural, one {The other one counts for less than one asset.} other {T
 #. placeholder {0}: gain.failingAssets
 msgid "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
 msgstr "{0, plural, one {The whole lever of {control}: this is its only failing asset.} other {1 of # failing assets: a share of the {control} lever.}}"
-
-#. placeholder {0}: gain.failingAssets
-msgid "{0, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
-msgstr "{0, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
@@ -755,6 +759,12 @@ msgstr "{externalId} {name}: prevention {prevention}, detection {detection}, tot
 msgid "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 msgstr "{failed, plural, one {# change could not be saved. It is still pending.} other {# changes could not be saved. They are still pending.}}"
 
+msgid "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: 1 of its # endpoints failing {controlName}.}}"
+msgstr "{failingAssets, plural, one {Ask {supplierName}: this is its only endpoint failing {controlName}.} other {Ask {supplierName}: 1 of its # endpoints failing {controlName}.}}"
+
+msgid "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
+msgstr "{failingAssets, plural, one {The whole lever of {controlName}: this is its only failing asset.} other {1 of # failing assets: a share of the {controlName} lever.}}"
+
 msgid "{familyCount} independent families"
 msgstr "{familyCount} independent families"
 
@@ -1193,6 +1203,9 @@ msgstr "{pendingCount, plural, one {Show pending changes · #} other {Show pendi
 msgid "{percent}%"
 msgstr "{percent}%"
 
+msgid "{percent}% of the worlds"
+msgstr "{percent}% of the worlds"
+
 msgid "{percent}% ready"
 msgstr "{percent}% ready"
 
@@ -1205,6 +1218,9 @@ msgstr "{pricedCount} of {totalCount} priced."
 
 msgid "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
 msgstr "{pricedScenarioCount, plural, one {Present in {scenarioCount} of your risk scenarios. The one that has an annual loss exposure carries {exposure}.} other {Present in {scenarioCount} of your risk scenarios. The # that have an annual loss exposure total {exposure}.}}"
+
+msgid "{primaryAssetName}, role unknown"
+msgstr "{primaryAssetName}, role unknown"
 
 msgid "{probability} at closing"
 msgstr "{probability} at closing"
@@ -1333,8 +1349,8 @@ msgstr "{share}% of the tenant · {scenarioCount, plural, one {# risk scenario} 
 msgid "{sharedTtpCount} TTP"
 msgstr "{sharedTtpCount} TTP"
 
-msgid "{shown} of {total} assets, failing ones first. They count in no scenario until they are linked to the data they carry."
-msgstr "{shown} of {total} assets, failing ones first. They count in no scenario until they are linked to the data they carry."
+msgid "{shown} of {total} assets, failing ones first."
+msgstr "{shown} of {total} assets, failing ones first."
 
 msgid "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
 msgstr "{shownCount} of {reachedCount} assets shown, the depth cuts the rest."
@@ -1557,6 +1573,9 @@ msgstr "{years, plural, one {# year} other {# years}}"
 
 msgid "{years, plural, one {amortized over # year} other {amortized over # years}}"
 msgstr "{years, plural, one {amortized over # year} other {amortized over # years}}"
+
+msgid "{years} years"
+msgstr "{years} years"
 
 msgid "% of the scenario's loss"
 msgstr "% of the scenario's loss"
@@ -2007,6 +2026,12 @@ msgstr "A single asset carries it, so the score is its finding's."
 
 msgid "A single control is declared at {ceiling} at most: strength {topStrength} ({topStrengthShare}) on {fullCoverage} coverage ({fullCoverageShare}). It cannot be declared at {whole}."
 msgstr "A single control is declared at {ceiling} at most: strength {topStrength} ({topStrengthShare}) on {fullCoverage} coverage ({fullCoverageShare}). It cannot be declared at {whole}."
+
+msgid "A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever."
+msgstr "A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever."
+
+msgid "A supplier's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that supplier fixed every one of its endpoints failing the check."
+msgstr "A supplier's endpoints carrying this scenario's data are theirs to fix, not yours: each gain is the annual loss the scenario would lose if that supplier fixed every one of its endpoints failing the check."
 
 msgid "A supporting asset is what a scenario is measured over: its exposure and its criticality are what turn an attack into an amount. Add one by hand, or connect an integration and let it bring the estate in."
 msgstr "A supporting asset is what a scenario is measured over: its exposure and its criticality are what turn an attack into an amount. Add one by hand, or connect an integration and let it bring the estate in."
@@ -2529,6 +2554,9 @@ msgstr "An assessment rates your organization against a framework, requirement b
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 
+msgid "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
+msgstr "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
+
 msgid "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
 msgstr "An asset whose latest OpenAEV check passed counts as protected, one whose check failed as not protected. An asset no check reached counts at the coverage declared for the control, and as not protected when none is declared."
 
@@ -2954,6 +2982,9 @@ msgstr "Assets removed"
 msgid "Assets skipped"
 msgstr "Assets skipped"
 
+msgid "Assets to link or qualify"
+msgstr "Assets to link or qualify"
+
 msgid "Assets to sync"
 msgstr "Assets to sync"
 
@@ -3346,6 +3377,9 @@ msgstr "Between {low} and {high}"
 
 msgid "Between 1 and {maxYears} whole years, or empty for the full spend."
 msgstr "Between 1 and {maxYears} whole years, or empty for the full spend."
+
+msgid "Between equal gains, the asset carrying the most valuable data comes first: the highest confidentiality need of the primary assets it transmits or stores, then their longest sensitivity lifetime, then the number of harvest scenarios it counts in."
+msgstr "Between equal gains, the asset carrying the most valuable data comes first: the highest confidentiality need of the primary assets it transmits or stores, then their longest sensitivity lifetime, then the number of harvest scenarios it counts in."
 
 msgid "Beyond the depth"
 msgstr "Beyond the depth"
@@ -3938,6 +3972,9 @@ msgstr "Confidence not stated, read as {unstatedConfidence}"
 
 msgid "Confidentiality"
 msgstr "Confidentiality"
+
+msgid "Confidentiality: {confidentiality}"
+msgstr "Confidentiality: {confidentiality}"
 
 msgid "Configuration and triggering happen on {name}'s own page."
 msgstr "Configuration and triggering happen on {name}'s own page."
@@ -4605,6 +4642,9 @@ msgstr "Data change"
 msgid "Data entrusted by others"
 msgstr "Data entrusted by others"
 
+msgid "Data it carries"
+msgstr "Data it carries"
+
 msgid "Data it receives or stores"
 msgstr "Data it receives or stores"
 
@@ -4720,6 +4760,9 @@ msgstr "declared Very High"
 
 msgid "declared zero"
 msgstr "declared zero"
+
+msgid "Decrypted while still sensitive"
+msgstr "Decrypted while still sensitive"
 
 msgid "Deduced from the check's findings"
 msgstr "Deduced from the check's findings"
@@ -5119,8 +5162,8 @@ msgstr "Each control is worth an efficacy: a catalogue base, times its declared 
 msgid "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 msgstr "Each day of activity counts {baseWeight}, halved every {halfLife} days of age. The days combine so that the total approaches 1 without ever reaching it."
 
-msgid "Each gain is the asset's share of the lever of fixing every asset failing the check: the lever divided by the number of failing assets, whatever data each one carries."
-msgstr "Each gain is the asset's share of the lever of fixing every asset failing the check: the lever divided by the number of failing assets, whatever data each one carries."
+msgid "Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each."
+msgstr "Each gain is the asset's share of the lever of fixing every one of your assets failing the check: the lever divided by the number of failing assets, so equal for each."
 
 msgid "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
 msgstr "Each gain is the mean annual loss that fixing the CVE on every asset carrying it removes, priced exactly on the run's own worlds, with its spread underneath. It counts initial access and the later steps where an actor citing the CVE exploits it."
@@ -5134,8 +5177,8 @@ msgstr "Each lifetime is priced on the latest run's own worlds: a world whose qu
 msgid "Each member sees the threats they can read in OpenCTI."
 msgstr "Each member sees the threats they can read in OpenCTI."
 
-msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made."
-msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made."
+msgid "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A supplier's endpoints are theirs to fix: asking the supplier is a lever of its own, out of fixing your failing assets."
+msgstr "Each move is priced alone on the run's own worlds. The risk left is the scenario's annual loss exposure once the move is made. A supplier's endpoints are theirs to fix: asking the supplier is a lever of its own, out of fixing your failing assets."
 
 msgid "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
 msgstr "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
@@ -5172,6 +5215,9 @@ msgstr "Each score is the share of the latest OpenAEV results that held, out of 
 
 msgid "Each upgrade is simulated across this outcome's scenarios. Controls that remove the most annual loss appear first."
 msgstr "Each upgrade is simulated across this outcome's scenarios. Controls that remove the most annual loss appear first."
+
+msgid "Each world draws the year such a computer arrives from public expert surveys, never in some worlds. A world whose arrival comes before the harvest year plus the lifetime counts."
+msgstr "Each world draws the year such a computer arrives from public expert surveys, never in some worlds. A world whose arrival comes before the harvest year plus the lifetime counts."
 
 msgid "Earlier run"
 msgstr "Earlier run"
@@ -5777,6 +5823,9 @@ msgstr "Failed to load the dependency graph"
 msgid "Failing"
 msgstr "Failing"
 
+msgid "Failing endpoints"
+msgstr "Failing endpoints"
+
 msgid "Falling behind by {perWeekLabel} / week"
 msgstr "Falling behind by {perWeekLabel} / week"
 
@@ -6108,6 +6157,9 @@ msgstr "Follow in Integrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 
+msgid "Forever"
+msgstr "Forever"
+
 msgid "Forwards traffic between networks"
 msgstr "Forwards traffic between networks"
 
@@ -6200,6 +6252,9 @@ msgstr "G · Extortion"
 
 msgid "Gain"
 msgstr "Gain"
+
+msgid "Gain if the supplier fixes them"
+msgstr "Gain if the supplier fixes them"
 
 msgid "Gain rated {filled} out of {GAIN_SCORE_MAX}"
 msgstr "Gain rated {filled} out of {GAIN_SCORE_MAX}"
@@ -7273,6 +7328,9 @@ msgstr "Link assets"
 msgid "Link every asset on this page"
 msgstr "Link every asset on this page"
 
+msgid "Link to the data"
+msgstr "Link to the data"
+
 msgid "Link to the scenario's data"
 msgstr "Link to the scenario's data"
 
@@ -8235,9 +8293,6 @@ msgstr "No asset matches."
 msgid "No asset synchronised from OpenAEV matches"
 msgstr "No asset synchronised from OpenAEV matches"
 
-msgid "No asset transmitting or storing this scenario's data has a misconfiguration."
-msgstr "No asset transmitting or storing this scenario's data has a misconfiguration."
-
 msgid "No asset with active findings."
 msgstr "No asset with active findings."
 
@@ -8959,6 +9014,9 @@ msgstr "None of the techniques used by this threat matched the MITRE ATT&CK cata
 msgid "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 msgstr "None of these Drata controls attests this control's base level, L1, so Drata gives it no level."
 
+msgid "None of your assets transmitting or storing this scenario's data has a misconfiguration."
+msgstr "None of your assets transmitting or storing this scenario's data has a misconfiguration."
+
 msgid "None of your risk scenarios carries this CVE."
 msgstr "None of your risk scenarios carries this CVE."
 
@@ -9004,6 +9062,9 @@ msgstr "Not checked"
 
 msgid "Not computed"
 msgstr "Not computed"
+
+msgid "Not computed yet"
+msgstr "Not computed yet"
 
 msgid "Not configured"
 msgstr "Not configured"
@@ -10406,6 +10467,9 @@ msgstr "published on {publishedOn}"
 msgid "published on {publishedOn} by {publishedBy}"
 msgstr "published on {publishedOn} by {publishedBy}"
 
+msgid "Qualify the role"
+msgstr "Qualify the role"
+
 msgid "Quantify risk"
 msgstr "Quantify risk"
 
@@ -11153,6 +11217,9 @@ msgstr "Role deleted successfully."
 msgid "Role name"
 msgstr "Role name"
 
+msgid "Role of the link set."
+msgstr "Role of the link set."
+
 msgid "Role updated successfully."
 msgstr "Role updated successfully."
 
@@ -11221,6 +11288,9 @@ msgstr "Run"
 msgctxt "engine run"
 msgid "Run"
 msgstr "Run"
+
+msgid "Run a CRQ simulation to compute this probability."
+msgstr "Run a CRQ simulation to compute this probability."
 
 msgid "Run a CRQ simulation to see the impact of improving each control's strength or coverage."
 msgstr "Run a CRQ simulation to see the impact of improving each control's strength or coverage."
@@ -11882,6 +11952,12 @@ msgstr "Selects by {keys}, and names no type."
 msgid "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 msgstr "Send them this invitation link instead: it lets them create their XTM One account, then opens OpenCRQ."
 
+msgid "Sensitive for {years} years"
+msgstr "Sensitive for {years} years"
+
+msgid "Sensitive forever"
+msgstr "Sensitive forever"
+
 msgid "Sensitive records"
 msgstr "Sensitive records"
 
@@ -12027,6 +12103,9 @@ msgstr "Set of Kubernetes nodes managed together"
 
 msgid "Set the risk scope threshold"
 msgstr "Set the risk scope threshold"
+
+msgid "Set the role"
+msgstr "Set the role"
 
 msgid "Settings"
 msgstr "Settings"
@@ -12604,6 +12683,9 @@ msgstr "Super Administrator"
 msgid "Supervision raises both fine exposure and the legal effort of an incident."
 msgstr "Supervision raises both fine exposure and the legal effort of an incident."
 
+msgid "Supplier"
+msgstr "Supplier"
+
 msgid "Supplier created successfully."
 msgstr "Supplier created successfully."
 
@@ -12926,9 +13008,6 @@ msgstr "tested here"
 
 msgid "Tested in the fleet"
 msgstr "Tested in the fleet"
-
-msgid "Tested internet-facing assets linked to no data"
-msgstr "Tested internet-facing assets linked to no data"
 
 msgid "Tested on this asset"
 msgstr "Tested on this asset"
@@ -13325,14 +13404,17 @@ msgstr "The latest simulation of this scenario counted no failing asset for this
 msgid "The latest simulation priced no move to the top rung: the control was absent or already there."
 msgstr "The latest simulation priced no move to the top rung: the control was absent or already there."
 
-msgid "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
-msgstr "The lever is the annual loss the scenario would lose if every asset failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
+msgid "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
+msgstr "The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries."
 
 msgid "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 msgstr "The line is the expected value on each sampled date: every scenario's most recent simulation as of that date, its mean, added up. It is flat between runs rather than interpolated. The shaded right-hand region is reserved for projections."
 
 msgid "The links this rule wrote are removed. Links a person made stay."
 msgstr "The links this rule wrote are removed. Links a person made stay."
+
+msgid "The loss counts in full in the worlds where that computer arrives in time, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
+msgstr "The loss counts in full in the worlds where that computer arrives in time, and not at all in the others: the annual loss exposure is the average over all of them. The post-quantum control lowers the likelihood that a harvest is decrypted, not this amount."
 
 msgid "The loss exceedance curve could not be read."
 msgstr "The loss exceedance curve could not be read."
@@ -13370,8 +13452,8 @@ msgstr "The mean of reachability and threat, narrowed by what the controls measu
 msgid "The minimum is above the maximum."
 msgstr "The minimum is above the maximum."
 
-msgid "The misconfigurations on the assets transmitting or storing this scenario's data, a supplier's endpoints included. A supplier's endpoint is theirs to fix."
-msgstr "The misconfigurations on the assets transmitting or storing this scenario's data, a supplier's endpoints included. A supplier's endpoint is theirs to fix."
+msgid "The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart."
+msgstr "The misconfigurations on your own assets transmitting or storing this scenario's data. A supplier's endpoints are theirs to fix and are listed apart."
 
 msgid "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
 msgstr "The model draws this amount on every simulated extortion event. This is a known conservative simplification. A ceiling caps that amount rather than replacing it, and a blank ceiling leaves it unchanged."
@@ -13511,6 +13593,9 @@ msgstr "The probability that the year's loss exceeds {amount}, day by day over t
 
 msgid "The probability that the year's loss exceeds each amount."
 msgstr "The probability that the year's loss exceeds each amount."
+
+msgid "The probability, over the simulated worlds, that a quantum computer able to decrypt the harvested data arrives before the end of its sensitivity lifetime."
+msgstr "The probability, over the simulated worlds, that a quantum computer able to decrypt the harvested data arrives before the end of its sensitivity lifetime."
 
 msgid "The processes and services your organisation runs for itself: production, logistics, internal support, back office."
 msgstr "The processes and services your organisation runs for itself: production, logistics, internal support, back office."
@@ -13836,9 +13921,6 @@ msgstr "These tests add up those run on {techniqueExternalId} and on each of its
 msgid "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 msgstr "They are an XTM One super administrator, who already reaches every tenant and the platform administration."
 
-msgid "They count in no scenario until they are linked to the data they carry."
-msgstr "They count in no scenario until they are linked to the data they carry."
-
 msgid "Thin client"
 msgstr "Thin client"
 
@@ -13859,6 +13941,9 @@ msgstr "This asset carries the data of none of your harvest now, decrypt later s
 
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
+
+msgid "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
+msgstr "This asset is linked to {primaryAssetName} with no role, so the scenario cannot tell whether it carries the data. Say how it does."
 
 msgid "This asset was created by hand."
 msgstr "This asset was created by hand."

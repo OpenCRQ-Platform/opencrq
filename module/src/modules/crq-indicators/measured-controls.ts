@@ -1,7 +1,7 @@
 import type { StrengthRung } from '../controls/capability/constants';
-import type { MeasuredAssetCounts, MeasuredAssetVerdict } from '../controls/capability/measured-coverage';
+import type { MeasuredAsset, MeasuredAssetCounts } from '../controls/capability/measured-coverage';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
-import { countMeasuredAssets, measuredCheckOf, measuredStrengthRung } from '../controls/capability/measured-coverage';
+import { countMeasuredCarriers, measuredCheckOf, measuredStrengthRung } from '../controls/capability/measured-coverage';
 
 export interface MeasurableControl {
   readonly capabilityExternalId: string,
@@ -16,11 +16,11 @@ export interface MeasurableControl {
  */
 export const withMeasuredCoverage = async <Control extends MeasurableControl>(
   controls: ReadonlyArray<Control>,
-  readCarrierVerdicts: (checkName: OpenaevCheckName) => Promise<ReadonlyArray<{ readonly verdict: MeasuredAssetVerdict }>>,
+  readCarrierVerdicts: (checkName: OpenaevCheckName) => Promise<ReadonlyArray<MeasuredAsset>>,
 ): Promise<Array<Control>> => {
   const checks = [...new Set(controls.flatMap((control) => measuredCheckOf(control.capabilityExternalId) ?? []))];
   const countsByCheck = new Map(await Promise.all(checks.map(async (checkName) =>
-    [checkName, countMeasuredAssets((await readCarrierVerdicts(checkName)).map((row) => row.verdict))] as const)));
+    [checkName, countMeasuredCarriers(await readCarrierVerdicts(checkName))] as const)));
   return controls.map((control) => {
     const checkName = measuredCheckOf(control.capabilityExternalId);
     const counts = checkName === null ? undefined : countsByCheck.get(checkName);

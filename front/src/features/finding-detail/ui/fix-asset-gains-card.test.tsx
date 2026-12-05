@@ -58,6 +58,7 @@ const scenarioRow = (id: string, name: string, overrides: Record<string, unknown
   organizationId: '00000000-0000-0000-0000-00000000000e',
   aleMean: 1_000_000,
   controlName: 'Post-quantum cryptography',
+  supplier: null,
   lever: { state: 'amount', failingAssets: 4, mean: 400_000, p10: 200_000, p90: 800_000 },
   gain: { state: 'amount', failingAssets: 4, mean: 100_000, p10: 50_000, p90: 200_000 },
   computedAt: null,
@@ -95,6 +96,17 @@ describe('FixAssetGainsCard', () => {
     renderCard([scenarioRow(RECORDS.id, RECORDS.name, { lever, gain: lever })]);
 
     expect(await screen.findByText('The whole lever of Post-quantum cryptography: this is its only failing asset.')).toBeTruthy();
+  });
+
+  it('should give a supplier\'s endpoint a share of asking the supplier', async () => {
+    const lever = { state: 'amount', failingAssets: 2, mean: 400_000, p10: null, p90: null };
+    renderCard([scenarioRow(RECORDS.id, RECORDS.name, {
+      supplier: { id: '00000000-0000-0000-0000-0000000000c1', name: 'Payroll Cloud' },
+      lever,
+      gain: { ...lever, mean: 200_000 },
+    })]);
+
+    expect(await screen.findByText('Ask Payroll Cloud: 1 of its 2 endpoints failing Post-quantum cryptography.')).toBeTruthy();
   });
 
   it('should label the gain as a share of the control lever, not an exact evaluation', async () => {
