@@ -3841,6 +3841,9 @@ msgstr "Citations datées par mois, de {firstMonth} à {lastMonth} : {series}"
 msgid "Cited as {revokedIds}, {revokedCount, plural, one {a revoked ATT&CK ID} other {revoked ATT&CK IDs}}"
 msgstr "Citée comme {revokedIds}, {revokedCount, plural, one {un identifiant ATT&CK révoqué} other {des identifiants ATT&CK révoqués}}"
 
+msgid "Cited threats"
+msgstr "Menaces citées"
+
 msgid "Claim and jurisdiction count"
 msgstr "Nombre de réclamations et de juridictions"
 
@@ -7401,9 +7404,6 @@ msgstr "En retard"
 msgid "Later run"
 msgstr "Simulation d'après"
 
-msgid "Latest"
-msgstr "Les plus récentes"
-
 msgid "Latest run {latestAge}"
 msgstr "Dernière simulation {latestAge}"
 
@@ -7770,6 +7770,9 @@ msgstr "Navigation principale"
 msgid "Mainframe"
 msgstr "Mainframe"
 
+msgid "Malware"
+msgstr "Code malveillant"
+
 msgid "Manage"
 msgstr "Gérer"
 
@@ -7902,6 +7905,9 @@ msgstr "Maîtrise"
 
 msgid "Match"
 msgstr "Correspondance"
+
+msgid "Match an organization"
+msgstr "Associer une organisation"
 
 msgid "Match the supplier to an organization of the threat intelligence to see whether it is named as a victim."
 msgstr "Associez le fournisseur à une organisation du renseignement sur la menace pour voir s'il est cité comme victime."
@@ -8919,6 +8925,9 @@ msgstr "Aucune menace pertinente trouvée"
 msgid "No relevant threats identified yet."
 msgstr "Aucune menace pertinente identifiée pour le moment."
 
+msgid "No report you may read in OpenCTI names this organization."
+msgstr "Aucun rapport que vous pouvez lire dans OpenCTI ne cite cette organisation."
+
 msgid "No requirement matches these filters."
 msgstr "Aucune exigence ne correspond à ces filtres."
 
@@ -9875,6 +9884,9 @@ msgstr "Le modèle interne d'OpenCRQ donne à chaque menace une probabilité de 
 msgid "OpenCTI"
 msgstr "OpenCTI"
 
+msgid "OpenCTI could not be read, so the reports that name this organization are unknown. Try again later."
+msgstr "OpenCTI n'a pas pu être lu : les rapports qui citent cette organisation sont inconnus. Réessayez plus tard."
+
 msgid "OpenCTI did not answer, so the filter of the stream in use could not be read."
 msgstr "OpenCTI n'a pas répondu, le filtre du flux utilisé n'a donc pas pu être lu."
 
@@ -10705,6 +10717,9 @@ msgstr "Publiée"
 msgid "Published by CISA"
 msgstr "Publié par la CISA"
 
+msgid "Published on"
+msgstr "Publié le"
+
 msgid "published on {publishedOn}"
 msgstr "publiée le {publishedOn}"
 
@@ -11171,6 +11186,9 @@ msgstr "Rouvrir l'évaluation ?"
 msgid "Repeatable"
 msgstr "Reproductible"
 
+msgid "Report"
+msgstr "Rapport"
+
 msgid "Reported again by {name}, severity {severity}."
 msgstr "De nouveau signalé par {name}, sévérité {severity}."
 
@@ -11191,6 +11209,9 @@ msgstr "Rapporté : {reported}"
 
 msgid "Reports"
 msgstr "Rapports"
+
+msgid "Reports that name it"
+msgstr "Rapports qui le citent"
 
 msgid "Request copied"
 msgstr "Demande copiée"
@@ -12522,6 +12543,9 @@ msgstr "Simulations"
 
 msgid "Simulator"
 msgstr "Simulateur"
+
+msgid "Since"
+msgstr "Depuis"
 
 msgid "single"
 msgstr "unique"
@@ -14095,6 +14119,9 @@ msgstr "TEF désormais lue dans la version {to} du catalogue, auparavant {from}"
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "Les dernières évaluations de conformité du tenant, avec leur maturité moyenne et leur avancement. Un référentiel évalué dans Drata montre à la place combien de ses exigences dans le périmètre sont prêtes."
 
+msgid "The threat intelligence names no threat that targets this organization."
+msgstr "Le renseignement sur la menace ne cite aucune menace qui cible cette organisation."
+
 msgid "The threats that lead to this outcome, ranked by outcome probability."
 msgstr "Les menaces qui mènent à cette issue d'attaque, classées par probabilité de l'issue."
 
@@ -14527,6 +14554,9 @@ msgstr "L'état de ce flux n'a pas pu être lu."
 msgid "This supplier has been deleted or is no longer accessible."
 msgstr "Ce fournisseur a été supprimé ou n'est plus accessible."
 
+msgid "This supplier is matched to no organization of the threat intelligence. Edit it and pick its organization in Threat intelligence organization to see the threats that target it and the reports that name it."
+msgstr "Ce fournisseur n'est associé à aucune organisation du renseignement sur la menace. Modifiez-le et choisissez son organisation dans Organisation du renseignement sur la menace pour voir les menaces qui le ciblent et les rapports qui le citent."
+
 msgid "This tactic has been deleted or is no longer accessible."
 msgstr "Cette tactique a été supprimée ou n'est plus accessible."
 
@@ -14748,6 +14778,9 @@ msgstr "Menaces traitées"
 
 msgid "Threats targeting this CVE over the last year"
 msgstr "Menaces ciblant cette CVE au cours de la dernière année"
+
+msgid "Threats that target it"
+msgstr "Menaces qui le ciblent"
 
 msgid "Threats to load"
 msgstr "Menaces à charger"

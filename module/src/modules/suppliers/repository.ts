@@ -181,6 +181,7 @@ export const suppliersRepository = defineRepository({
     return db.select({
       stixId: mirror.stixId,
       threatStixId: mirror.sourceRef,
+      authorStixId: mirror.createdByRef,
       startTime: sql<string | null>`${mirror.data}->>'start_time'`,
       created: sql<string | null>`${mirror.data}->>'created'`,
     }).from(mirror)
@@ -198,5 +199,13 @@ export const suppliersRepository = defineRepository({
     const mirror = views.openctiStreamObjects;
     return db.select({ stixId: mirror.stixId, stixType: mirror.stixType, name: sql<string | null>`${mirror.data}->>'name'` }).from(mirror)
       .where(and(eq(mirror.tenantId, tenantId), inArray(mirror.stixId, [...new Set(stixIds)]), isNull(mirror.deletedAt)));
+  },
+  findThreatAnalysisIdsByStixIds: async ({ db, views }, stixIds: ReadonlyArray<string>) => {
+    if (stixIds.length === 0) {
+      return new Map<string, string>();
+    }
+    const rows = await db.select({ id: views.threatAnalyses.id, stixId: views.threatAnalyses.stixId }).from(views.threatAnalyses)
+      .where(inArray(views.threatAnalyses.stixId, [...new Set(stixIds)]));
+    return new Map(rows.map((row) => [row.stixId, row.id]));
   },
 });

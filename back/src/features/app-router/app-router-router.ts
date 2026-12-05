@@ -241,7 +241,7 @@ export const appRouter = (
     treatmentPlans: treatmentPlansRouter(authProcedure),
     budgetReviews: budgetReviewsRouter(authProcedure),
     complianceAssessments: complianceAssessmentsRouter(authProcedure),
-    suppliers: suppliersRouter(authProcedure),
+    suppliers: suppliersRouter(authProcedure, db),
     usageTelemetry: usageTelemetryRouter(protectedProcedure, telemetry, readUsageTelemetryStatus),
   });
 };
