@@ -42,6 +42,17 @@ export const SUSCEPTIBILITY_GAMMA = 0.7;
 export const CAPABILITY_FUNCTIONS = ['prevent', 'detect'] as const;
 export type CapabilityFunction = typeof CAPABILITY_FUNCTIONS[number];
 
+/**
+ * What a catalogue edge records: a function, or `renders_unusable`, which lets the attack take the
+ * data but leaves it unreadable for its `UnusableDuration`. Every reader goes through `edge-reading.ts`.
+ */
+const CATALOGUE_EDGE_FUNCTIONS = [...CAPABILITY_FUNCTIONS, 'renders_unusable'] as const;
+export type CatalogueEdgeFunction = typeof CATALOGUE_EDGE_FUNCTIONS[number];
+
+/** `classical` holds until the quantum decryption horizon, `beyond_quantum_horizon` past it. */
+const UNUSABLE_DURATIONS = ['classical', 'beyond_quantum_horizon'] as const;
+export type UnusableDuration = typeof UNUSABLE_DURATIONS[number];
+
 export const ENGINE_SCORING_FUNCTIONS = ['prevent'] as const;
 
 /** The defense catalogue's domains, in the order the controls list groups them. */

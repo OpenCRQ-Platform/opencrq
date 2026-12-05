@@ -14,6 +14,7 @@ import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
+import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { sampleRunsAsOf } from '../risk-scenarios/run-samples';
 import { orderByFolded } from '../../db/fold-text';
@@ -789,10 +790,10 @@ export const crqIndicatorsRepository = defineRepository({
         .select({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           techniqueId: views.controlCapabilityEdges.mitreTechniqueId,
-          function: views.controlCapabilityEdges.function,
+          function: readEdgeFunctionSql(views.controlCapabilityEdges),
         })
         .from(views.controlCapabilityEdges)
-        .where(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds)),
+        .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, candidateIds), isReadEdge(views.controlCapabilityEdges))),
       db
         .select({
           capabilityId: views.controlCapabilityTechniqueOverrides.capabilityId,

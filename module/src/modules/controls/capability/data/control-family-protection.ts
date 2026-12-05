@@ -1,14 +1,15 @@
 // Generated reference data. Edit the generator, never this file.
 
 export const CONTROL_FAMILY_PROTECTION_PROVENANCE = {
-  catalogueVersion: '9.2.4',
-  generatedAt: '2026-10-30',
-  capabilityCount: 51,
+  catalogueVersion: '9.2.5',
+  generatedAt: '2026-12-05',
+  capabilityCount: 52,
 } as const;
 
 /**
- * The asset families each control protects: the categories the defense catalogue's block and detect
- * links aim it at, and the few the converter adds by hand. Keyed on the controls' external ids.
+ * The asset families each control protects: the categories the defense catalogue's block, detect and
+ * renders-unusable links aim it at, and the few the converter adds by hand. Keyed on the controls'
+ * external ids.
  */
 export const CONTROL_FAMILY_PROTECTION = {
   'ADH': ['host', 'identity'],
@@ -45,6 +46,7 @@ export const CONTROL_FAMILY_PROTECTION = {
   'PAM': ['cloud_resource', 'container_workload', 'host', 'identity', 'network_device', 'web_application'],
   'PATCH': ['container_workload', 'host', 'iot_ot_device', 'network_device', 'web_application'],
   'PKI': ['host', 'identity', 'network_device'],
+  'PQC': ['cloud_resource', 'container_workload', 'host', 'network_device', 'web_application'],
   'PWM': ['host', 'identity', 'saas_application'],
   'RASP': ['web_application'],
   'SAASH': ['identity', 'saas_application'],

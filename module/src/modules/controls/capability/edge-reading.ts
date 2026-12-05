@@ -1,0 +1,32 @@
+import type { SQL, SQLWrapper } from 'drizzle-orm';
+import type { CapabilityFunction, CatalogueEdgeFunction, UnusableDuration } from './constants';
+import { sql } from 'drizzle-orm';
+
+/**
+ * The function every reader takes a catalogue edge as, or null for one no reader takes. A classical
+ * renders-unusable edge stands for the block the catalogue recorded before it had that effect, so it
+ * reads as `prevent` and no figure moves. One lasting beyond the quantum horizon belongs to an outcome
+ * that weighs the duration against the data's lifetime, which no reader does yet.
+ */
+export const readEdgeFunction = (
+  fn: CatalogueEdgeFunction,
+  unusableDuration: UnusableDuration | null | undefined,
+): CapabilityFunction | null => {
+  if (fn !== 'renders_unusable') {
+    return fn;
+  }
+  return unusableDuration === 'classical' ? 'prevent' : null;
+};
+
+interface EdgeColumns {
+  readonly function: SQLWrapper,
+  readonly unusableDuration: SQLWrapper,
+}
+
+/** `readEdgeFunction` in SQL, for a row `isReadEdge` keeps. */
+export const readEdgeFunctionSql = (edges: EdgeColumns): SQL<CapabilityFunction> =>
+  sql<CapabilityFunction>`CASE WHEN ${edges.function} = 'renders_unusable' THEN 'prevent' ELSE ${edges.function} END`;
+
+/** The rows `readEdgeFunction` does not answer null for. */
+export const isReadEdge = (edges: EdgeColumns): SQL =>
+  sql`(${edges.function} <> 'renders_unusable' OR ${edges.unusableDuration} = 'classical')`;

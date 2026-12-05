@@ -12,6 +12,7 @@ import type { TefMode } from './schema';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
+import { isReadEdge } from '../controls/capability/edge-reading';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
@@ -273,7 +274,7 @@ export const riskScenariosRepository = defineRepository({
       .from(views.controlCapabilityEdges)
       .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.controlCapabilityEdges.capabilityId))
       .leftJoin(views.controlCapabilityAssessments, eq(views.controlCapabilityAssessments.capabilityId, views.controlCapabilities.id))
-      .where(inArray(views.controlCapabilityEdges.mitreTechniqueId, techniqueIds))
+      .where(and(inArray(views.controlCapabilityEdges.mitreTechniqueId, techniqueIds), isReadEdge(views.controlCapabilityEdges)))
       .orderBy(asc(views.controlCapabilities.externalId));
 
     if (rows.length === 0) {
@@ -284,12 +285,12 @@ export const riskScenariosRepository = defineRepository({
     // Reuse the capability ids already resolved above instead of re-deriving them via a subquery.
     const [ttpRows, overrideRows] = await Promise.all([
       db
-        .select({
+        .selectDistinct({
           capabilityId: views.controlCapabilityEdges.capabilityId,
           mitreTechniqueId: views.controlCapabilityEdges.mitreTechniqueId,
         })
         .from(views.controlCapabilityEdges)
-        .where(inArray(views.controlCapabilityEdges.capabilityId, capabilityIds)),
+        .where(and(inArray(views.controlCapabilityEdges.capabilityId, capabilityIds), isReadEdge(views.controlCapabilityEdges))),
       db
         .select({
           capabilityId: views.controlCapabilityScopeOverrides.capabilityId,

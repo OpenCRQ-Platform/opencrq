@@ -5,12 +5,14 @@ import type {
   AssessmentEventType,
   AssessmentMode,
   CapabilityFunction,
+  CatalogueEdgeFunction,
   ControlDomain,
   CoverageBasis,
   CoverageBucket,
   CrosswalkFramework,
   StrengthRung,
   TechniqueOverrideKind,
+  UnusableDuration,
 } from './constants';
 import type { AssetCategory } from '../../supporting-assets/constants';
 import { defineSecurityPolicies, organizationTenantIsolationPolicy, tenantIsolationPolicy } from '../../../security';
@@ -48,10 +50,15 @@ export const controlCapabilityEdges = pgTable('control_capability_edges', {
   mitreTechniqueId: uuid('mitre_technique_id').notNull().references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   // Traceability: the raw ATT&CK external id (e.g. T1078.004) the edge was authored against.
   techniqueExternalId: text('technique_external_id').notNull(),
-  function: text('function').notNull().$type<CapabilityFunction>(),
+  function: text('function').notNull().$type<CatalogueEdgeFunction>(),
+  unusableDuration: text('unusable_duration').$type<UnusableDuration>(),
 }, (table) => [
   unique('control_capability_edges_capability_technique_function_uniq').on(table.capabilityId, table.mitreTechniqueId, table.function),
   index('control_capability_edges_technique_idx').on(table.mitreTechniqueId),
+  check(
+    'control_capability_edges_unusable_duration_ck',
+    sql`(${table.function} = 'renders_unusable') = (${table.unusableDuration} IS NOT NULL)`,
+  ),
 ]);
 
 // The security-tooling families a control is implemented by. `platformTypeKey` mirrors

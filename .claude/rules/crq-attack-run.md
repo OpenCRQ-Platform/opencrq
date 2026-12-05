@@ -149,6 +149,15 @@ matching country and x4 for a matching sector, x10 for both (`computeTau`; `MAX_
 relevance back into [0, 1]), read for the selected actors alone. The actors the Relevant Threats tab
 lists are exactly those the run draws from.
 
+**A renders-unusable edge is read as a block, or not at all.** The catalogue's edges carry a third
+function, `renders_unusable`: the attack takes the data, which stays unreadable for the edge's
+`unusableDuration`. No outcome weighs that duration yet, so every reader takes an edge through
+`readEdgeFunction` (`controls/capability/edge-reading.ts`, and its SQL twins in the repositories): a
+`classical` one reads as the `prevent` edge the catalogue recorded before it had the effect (TLS and
+WIFI on sniffing and interposition), so no figure moved, and a `beyond_quantum_horizon` one, the
+post-quantum control's, is read by nobody, the run, the reach of `CATALOGUE_CONTESTED_FAMILIES`, the
+controls screens and the finding score alike.
+
 **The obstacles** are derived, not written down: the walk table (`attack-walk.ts`) is walked from
 the empty state to the terminal tactic of the outcome, and tactics granting the same fact pool into
 one obstacle. For an Impact scenario (TA0040) the chain is `foothold` (the door), `credentials`,
