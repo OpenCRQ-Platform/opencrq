@@ -68,8 +68,10 @@ interface EndpointsCardProps {
  * The column widths of a supplier's Endpoints card. The table is laid out fixed
  * (`DataPageLayout` `fixedColumnWidths`) and these widths add up to the card at a 1080 px screen
  * (796 px), so it never scrolls sideways (Design standards s.3); wider screens share the room out.
+ * The verdict column is sized to its whole header ("Post-quantum TLS check"): the DataTable header
+ * label wrapper does not shrink, so a header wider than its column is clipped, not cut with an ellipsis.
  */
-const ENDPOINT_COLUMN_SIZES = { name: 140, category: 90, verdict: 136, misconfigurations: 150, data: 170, source: 110 } as const;
+const ENDPOINT_COLUMN_SIZES = { name: 116, category: 90, verdict: 180, misconfigurations: 150, data: 150, source: 110 } as const;
 
 /** The data an endpoint carries on two lines at most: the names cut on one line, the roles as one badge group. */
 const EndpointDataCell: FunctionComponent<{ dataLinks: Endpoint['dataLinks'] }> = ({ dataLinks }) => {
