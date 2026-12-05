@@ -49,6 +49,16 @@ export const harvestTechniquesOf = (step: TerminalStep): ReadonlyArray<string> =
 
 export type CriteriaReached = Record<SecurityCriterion, CriterionInheritance>;
 
+/** Why an outcome reads another's frequency: the frontend translates on the key. */
+export const BORROWED_FREQUENCY_REASONS = ['undetected_harvest'] as const;
+export type BorrowedFrequencyReason = (typeof BORROWED_FREQUENCY_REASONS)[number];
+
+export interface BorrowedFrequency {
+  /** The catalogue outcome whose frequency the risk scope reads in its place. */
+  readonly outcomeId: string,
+  readonly reason: BorrowedFrequencyReason,
+}
+
 export interface AttackOutcomeReference {
   id: string,
   name: string,
@@ -66,6 +76,11 @@ export interface AttackOutcomeReference {
   relatedTechniqueExternalIds: ReadonlyArray<string>,
   /** What a scenario of this outcome may choose beyond the defaults; none when absent. */
   scenarioProposals?: ReadonlyArray<ScenarioProposal>,
+  /**
+   * Set on an outcome no incident count can measure: its scenarios are suggested the frequency the TEF
+   * catalogue reads for this other outcome. Absent, the catalogue's own row for the outcome.
+   */
+  frequencyBorrowedFrom?: BorrowedFrequency,
 }
 
 /**
@@ -142,6 +157,9 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
     signatureTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039'],
     relatedTechniqueExternalIds: ['T1602', 'T1599', 'T1600', 'T1689'],
     scenarioProposals: ['entry_path', 'framing'],
+    // A harvest that succeeds is never detected, so no incident count measures it: Espionage is the
+    // nearest outcome the catalogue measures.
+    frequencyBorrowedFrom: { outcomeId: AttackOutcome_Espionage, reason: 'undetected_harvest' },
   },
   {
     id: AttackOutcome_ServiceDisruption,

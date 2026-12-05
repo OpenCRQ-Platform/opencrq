@@ -1,5 +1,5 @@
 import type { JobHandler } from '@app/module';
-import { allServiceDefinitions, createServices } from '@app/module';
+import { allServiceDefinitions, createServices, TefSuggestionUnavailableError } from '@app/module';
 import { dbEngine } from '../../engines/db';
 
 export interface TefRecomputePayload extends Record<string, unknown> {
@@ -22,5 +22,12 @@ export const tefRecomputeHandler: JobHandler<TefRecomputePayload> = async (ctx) 
     return;
   }
 
-  await services.crqIndicators.resolveAutoTef(ctx.payload.riskScenarioId, ctx.tenantId);
+  try {
+    await services.crqIndicators.resolveAutoTef(ctx.payload.riskScenarioId, ctx.tenantId);
+  } catch (error) {
+    // Its outcome borrows a frequency the catalogue does not measure: no profile changes that.
+    if (!(error instanceof TefSuggestionUnavailableError)) {
+      throw error;
+    }
+  }
 };
