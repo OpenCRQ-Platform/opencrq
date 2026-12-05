@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcInjectRun } from './openaev-tls-pqc';
-import { assetsCheckedBy, buildTlsPqcEvidenceRows, latestTlsPqcRunPerAsset, parseTlsPqcFindingValue, tlsPqcVerdictOf, toTlsPqcInjectRun } from './openaev-tls-pqc';
+import {
+  assetsCheckedBy,
+  buildTlsPqcEvidenceRows,
+  candidateAssetsOf,
+  latestRunPerAssetGroup,
+  latestTlsPqcRunPerAsset,
+  parseTlsPqcFindingValue,
+  tlsPqcVerdictOf,
+  toTlsPqcInjectRun,
+} from './openaev-tls-pqc';
 
 const finding = (value: string, assetIds: Array<string>, id = 'finding-1'): OpenaevInjectFinding => ({
   finding_id: id,
@@ -92,17 +101,58 @@ describe('toTlsPqcInjectRun', () => {
   });
 });
 
-describe('assetsCheckedBy', () => {
-  const groups = new Map([['group-1', ['asset-b', 'asset-c']]]);
+describe('candidateAssetsOf', () => {
+  it('names the assets targeted directly, through a group as it is now, and any asset reported on', () => {
+    const candidates = candidateAssetsOf(run({
+      targetAssetIds: ['asset-a'],
+      targetAssetGroupIds: ['group-1'],
+      findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-d'])],
+    }), new Map([['group-1', ['asset-b', 'asset-c']]]));
 
-  it('counts the assets targeted directly, through a group, and any asset reported on', () => {
+    expect([...candidates].sort()).toEqual(['asset-a', 'asset-b', 'asset-c', 'asset-d']);
+  });
+});
+
+describe('latestRunPerAssetGroup', () => {
+  it('keeps, per group, the run that targeted it and finished last', () => {
+    const older = run({ injectId: 'inject-old', finishedAt: new Date('2026-11-01T00:00:00Z'), targetAssetGroupIds: ['group-1', 'group-2'] });
+    const newer = run({ injectId: 'inject-new', finishedAt: new Date('2026-12-01T00:00:00Z'), targetAssetGroupIds: ['group-1'] });
+
+    expect(latestRunPerAssetGroup([newer, older])).toEqual(new Map([['group-1', 'inject-new'], ['group-2', 'inject-old']]));
+  });
+});
+
+describe('assetsCheckedBy', () => {
+  const groupMembers = new Map([['group-1', ['asset-b', 'asset-c']]]);
+  const context = { groupMembers, tracedAssetIds: new Set<string>(), latestRunByGroup: new Map([['group-1', 'inject-1']]) };
+
+  it('deduces from a run with no trace the assets it targeted directly, through its group, and any asset it reported on', () => {
     const checked = assetsCheckedBy(run({
       targetAssetIds: ['asset-a'],
       targetAssetGroupIds: ['group-1'],
       findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-d'])],
-    }), groups);
+    }), context);
 
     expect([...checked].sort()).toEqual(['asset-a', 'asset-b', 'asset-c', 'asset-d']);
+  });
+
+  it('credits no group member to a run with no trace that a later run of the group replaced, since the group may have grown since', () => {
+    const checked = assetsCheckedBy(run({ targetAssetIds: ['asset-a'], targetAssetGroupIds: ['group-1'] }), {
+      ...context,
+      latestRunByGroup: new Map([['group-1', 'inject-2']]),
+    });
+
+    expect([...checked]).toEqual(['asset-a']);
+  });
+
+  it('counts only the assets a run with traces left one on, and those it reported on', () => {
+    const checked = assetsCheckedBy(run({
+      targetAssetIds: ['asset-a'],
+      targetAssetGroupIds: ['group-1'],
+      findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-d'])],
+    }), { ...context, tracedAssetIds: new Set(['asset-b']) });
+
+    expect([...checked].sort()).toEqual(['asset-b', 'asset-d']);
   });
 
   it('counts only the assets an inject in error reported on, since it may have checked nothing', () => {
@@ -110,39 +160,34 @@ describe('assetsCheckedBy', () => {
       failed: true,
       targetAssetIds: ['asset-a', 'asset-b'],
       findings: [finding('x:443: TLS handshake failed (no answer) [handshake failed]', ['asset-b'])],
-    }), groups);
+    }), { ...context, tracedAssetIds: new Set(['asset-a']) });
 
     expect([...checked]).toEqual(['asset-b']);
   });
 
   it('counts no asset for a manual target, whose finding has none', () => {
-    expect(assetsCheckedBy(run({ findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', [])] }), groups).size).toBe(0);
+    expect(assetsCheckedBy(run({ findings: [finding('x:443: TLS 1.3 not supported [no TLS 1.3]', [])] }), context).size).toBe(0);
   });
 });
 
 describe('latestTlsPqcRunPerAsset', () => {
-  it('keeps, per asset, the run that finished last', () => {
-    const older = run({ injectId: 'inject-old', finishedAt: new Date('2026-11-01T00:00:00Z'), targetAssetIds: ['asset-a', 'asset-b'] });
-    const newer = run({ injectId: 'inject-new', finishedAt: new Date('2026-12-01T00:00:00Z'), targetAssetIds: ['asset-a'] });
+  it('keeps, per asset, the run that finished last among those that checked it', () => {
+    const older = run({ injectId: 'inject-old', finishedAt: new Date('2026-11-01T00:00:00Z') });
+    const newer = run({ injectId: 'inject-new', finishedAt: new Date('2026-12-01T00:00:00Z') });
 
-    const latest = latestTlsPqcRunPerAsset([newer, older], new Map());
+    const latest = latestTlsPqcRunPerAsset([newer, older], new Map([['inject-old', new Set(['asset-a', 'asset-b'])], ['inject-new', new Set(['asset-a'])]]));
 
     expect(latest.get('asset-a')?.injectId).toBe('inject-new');
     expect(latest.get('asset-b')?.injectId).toBe('inject-old');
   });
 
   it('settles two runs finished at the same instant by their inject id, whatever their order', () => {
-    const a = run({ injectId: 'inject-a', targetAssetIds: ['asset-a'] });
-    const b = run({ injectId: 'inject-b', targetAssetIds: ['asset-a'] });
+    const a = run({ injectId: 'inject-a' });
+    const b = run({ injectId: 'inject-b' });
+    const checked = new Map([['inject-a', new Set(['asset-a'])], ['inject-b', new Set(['asset-a'])]]);
 
-    expect(latestTlsPqcRunPerAsset([a, b], new Map()).get('asset-a')?.injectId).toBe('inject-b');
-    expect(latestTlsPqcRunPerAsset([b, a], new Map()).get('asset-a')?.injectId).toBe('inject-b');
-  });
-
-  it('reaches an asset through the group the run targeted', () => {
-    const latest = latestTlsPqcRunPerAsset([run({ targetAssetGroupIds: ['group-1'] })], new Map([['group-1', ['asset-g']]]));
-
-    expect([...latest.keys()]).toEqual(['asset-g']);
+    expect(latestTlsPqcRunPerAsset([a, b], checked).get('asset-a')?.injectId).toBe('inject-b');
+    expect(latestTlsPqcRunPerAsset([b, a], checked).get('asset-a')?.injectId).toBe('inject-b');
   });
 });
 

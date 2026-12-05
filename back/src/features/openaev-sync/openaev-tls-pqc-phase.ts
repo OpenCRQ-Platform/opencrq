@@ -7,6 +7,8 @@ import { OpenaevNotFoundError } from './openaev-api-client';
 import {
   assetsCheckedBy,
   buildTlsPqcEvidenceRows,
+  candidateAssetsOf,
+  latestRunPerAssetGroup,
   latestTlsPqcRunPerAsset,
   TLS_PQC_INJECTOR_TYPE,
   tlsPqcScope,
@@ -133,45 +135,74 @@ export const readAssetGroupMembers = async (client: Pick<OpenaevTlsPqcClient, 'l
     [...new Set([...(group.asset_group_assets ?? []), ...(group.asset_group_dynamic_assets ?? [])])],
   ]));
 
+type TracesByAsset = ReadonlyMap<string, ReadonlyArray<OpenaevExecutionTrace>>;
+
 /**
- * The verdict of every run on every known asset it checked, one trace read per (run, asset): an
- * asset's older runs in the window are its history. A run deleted since it was read leaves only
- * what its findings tell.
+ * The traces of every run on every known asset it may have reached, by inject id, one read per
+ * (run, asset). A run deleted since it was read has none, leaving only what its findings tell.
  */
-export const readTlsPqcVerdicts = async (params: {
+const readTlsPqcTraces = async (params: {
   client: Pick<OpenaevTlsPqcClient, 'getAssetExecutionTraces'>,
   openaevTenantId: string,
   runs: ReadonlyArray<TlsPqcInjectRun>,
   groupMembers: ReadonlyMap<string, ReadonlyArray<string>>,
   assetIdMap: ReadonlyMap<string, string>,
   signal: AbortSignal,
-}): Promise<Array<CheckVerdictInput>> => {
+}): Promise<Map<string, TracesByAsset>> => {
   const { client, openaevTenantId, runs, groupMembers, assetIdMap, signal } = params;
-  const pairs = runs.flatMap((run) => [...assetsCheckedBy(run, groupMembers)].flatMap((openaevAssetId) => {
-    const supportingAssetId = assetIdMap.get(openaevAssetId);
-    return supportingAssetId === undefined ? [] : [{ run, openaevAssetId, supportingAssetId }];
-  }));
-  const verdicts: Array<CheckVerdictInput> = [];
-  await mapWithConcurrency(pairs, FETCH_CONCURRENCY, async ({ run, openaevAssetId, supportingAssetId }) => {
-    let traces: Array<OpenaevExecutionTrace> = [];
+  const tracesByInject = new Map(runs.map((run) => [run.injectId, new Map<string, Array<OpenaevExecutionTrace>>()]));
+  const pairs = runs.flatMap((run) => [...candidateAssetsOf(run, groupMembers)]
+    .filter((openaevAssetId) => assetIdMap.has(openaevAssetId))
+    .map((openaevAssetId) => ({ run, openaevAssetId })));
+  await mapWithConcurrency(pairs, FETCH_CONCURRENCY, async ({ run, openaevAssetId }) => {
     try {
-      traces = await client.getAssetExecutionTraces(openaevTenantId, run.injectId, openaevAssetId);
+      const traces = await client.getAssetExecutionTraces(openaevTenantId, run.injectId, openaevAssetId);
+      tracesByInject.get(run.injectId)?.set(openaevAssetId, traces);
     } catch (err) {
       if (!(err instanceof OpenaevNotFoundError)) {
         throw err;
       }
     }
-    verdicts.push({
+  }, signal);
+  return tracesByInject;
+};
+
+/** The assets each run checked, by inject id. */
+const checkedAssetsByInject = (
+  runs: ReadonlyArray<TlsPqcInjectRun>,
+  groupMembers: ReadonlyMap<string, ReadonlyArray<string>>,
+  tracesByInject: ReadonlyMap<string, TracesByAsset>,
+): Map<string, Set<string>> => {
+  const latestRunByGroup = latestRunPerAssetGroup(runs);
+  return new Map(runs.map((run) => {
+    const traced = [...(tracesByInject.get(run.injectId) ?? [])].flatMap(([openaevAssetId, traces]) => (traces.length > 0 ? [openaevAssetId] : []));
+    return [run.injectId, assetsCheckedBy(run, { groupMembers, tracedAssetIds: new Set(traced), latestRunByGroup })];
+  }));
+};
+
+/** The verdict of every run on every known asset it checked: an asset's older runs in the window are its history. */
+const tlsPqcVerdictsOf = (params: {
+  runs: ReadonlyArray<TlsPqcInjectRun>,
+  checkedByInject: ReadonlyMap<string, ReadonlySet<string>>,
+  tracesByInject: ReadonlyMap<string, TracesByAsset>,
+  assetIdMap: ReadonlyMap<string, string>,
+}): Array<CheckVerdictInput> => {
+  const { runs, checkedByInject, tracesByInject, assetIdMap } = params;
+  return runs.flatMap((run) => [...(checkedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
+    const supportingAssetId = assetIdMap.get(openaevAssetId);
+    if (supportingAssetId === undefined) {
+      return [];
+    }
+    return [{
       supportingAssetId,
       openaevAssetId,
       checkName: 'tls-pqc',
       injectId: run.injectId,
       simulationId: run.simulationId,
       checkedAt: run.finishedAt,
-      ...tlsPqcVerdictOf(run, openaevAssetId, traces),
-    });
-  }, signal);
-  return verdicts;
+      ...tlsPqcVerdictOf(run, openaevAssetId, tracesByInject.get(run.injectId)?.get(openaevAssetId) ?? []),
+    }];
+  }));
 };
 
 /**
@@ -204,7 +235,13 @@ export const syncTlsPqcChecks = async (params: {
     return { written: 0, assets: 0, verdicts: 0 };
   }
   const groupMembers = runs.some((run) => run.targetAssetGroupIds.length > 0) ? await readAssetGroupMembers(client, openaevTenantId) : new Map<string, Array<string>>();
-  const latestByAsset = [...latestTlsPqcRunPerAsset(runs, groupMembers)].flatMap(([openaevAssetId, run]) => {
+  const tracesByInject = await readTlsPqcTraces({ client, openaevTenantId, runs, groupMembers, assetIdMap, signal });
+  // A trace read cut short would credit a run with too few assets, or its targets by deduction.
+  if (signal.aborted) {
+    return { written: 0, assets: 0, verdicts: 0 };
+  }
+  const checkedByInject = checkedAssetsByInject(runs, groupMembers, tracesByInject);
+  const latestByAsset = [...latestTlsPqcRunPerAsset(runs, checkedByInject)].flatMap(([openaevAssetId, run]) => {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
     return supportingAssetId === undefined ? [] : [{ openaevAssetId, supportingAssetId, run, scope: tlsPqcScope(openaevAssetId) }];
   });
@@ -235,7 +272,7 @@ export const syncTlsPqcChecks = async (params: {
       reason: RETIREMENT_REASON,
     });
   }
-  const verdicts = await readTlsPqcVerdicts({ client, openaevTenantId, runs, groupMembers, assetIdMap, signal });
+  const verdicts = tlsPqcVerdictsOf({ runs, checkedByInject, tracesByInject, assetIdMap });
   await svc.openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });

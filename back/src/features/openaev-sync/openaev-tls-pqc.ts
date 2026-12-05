@@ -128,37 +128,81 @@ export const toTlsPqcInjectRun = (
   };
 };
 
-/** The OpenAEV assets one run checked: its targets, directly or through a group, and any asset it reported on. */
-export const assetsCheckedBy = (
-  run: TlsPqcInjectRun,
+const reportedAssetsOf = (run: TlsPqcInjectRun): Array<string> =>
+  run.findings.flatMap((finding) => finding.finding_assets.map(({ asset_id: assetId }) => assetId));
+
+const finishedAfter = (run: TlsPqcInjectRun, other: TlsPqcInjectRun): boolean =>
+  run.finishedAt.getTime() > other.finishedAt.getTime()
+  || (run.finishedAt.getTime() === other.finishedAt.getTime() && run.injectId > other.injectId);
+
+/** The OpenAEV assets a run may have reached: its direct targets, the members its groups have now, and any asset it reported on. */
+export const candidateAssetsOf = (run: TlsPqcInjectRun, groupMembers: ReadonlyMap<string, ReadonlyArray<string>>): Set<string> => new Set([
+  ...run.targetAssetIds,
+  ...run.targetAssetGroupIds.flatMap((groupId) => groupMembers.get(groupId) ?? []),
+  ...reportedAssetsOf(run),
+]);
+
+/** Per asset group, the inject id of the run among `runs` that targeted it and finished last, the inject id settling a tie. */
+export const latestRunPerAssetGroup = (runs: ReadonlyArray<TlsPqcInjectRun>): Map<string, string> => {
+  const latest = new Map<string, TlsPqcInjectRun>();
+  for (const run of runs) {
+    for (const groupId of run.targetAssetGroupIds) {
+      const current = latest.get(groupId);
+      if (current === undefined || finishedAfter(run, current)) {
+        latest.set(groupId, run);
+      }
+    }
+  }
+  return new Map([...latest].map(([groupId, run]) => [groupId, run.injectId]));
+};
+
+export interface CheckedAssetsContext {
   groupMembers: ReadonlyMap<string, ReadonlyArray<string>>,
-): Set<string> => {
-  const reported = run.findings.flatMap((finding) => finding.finding_assets.map(({ asset_id: assetId }) => assetId));
+  /** The assets the run left at least one trace on. */
+  tracedAssetIds: ReadonlySet<string>,
+  /** From `latestRunPerAssetGroup`. */
+  latestRunByGroup: ReadonlyMap<string, string>,
+}
+
+/**
+ * The OpenAEV assets one run checked, always counting those it reported on. An inject in error may
+ * have checked nothing else. A run that left a trace on any asset checked the assets it left one on:
+ * group members are read as they are today, and an asset that joined a group after the run has no
+ * trace of it. A run with no trace at all is deduced from its targets, its group members counting
+ * only when it is the group's latest run, since today's membership would credit an older run with
+ * assets added after it.
+ */
+export const assetsCheckedBy = (run: TlsPqcInjectRun, context: CheckedAssetsContext): Set<string> => {
+  const reported = reportedAssetsOf(run);
   if (run.failed) {
     return new Set(reported);
   }
+  if (context.tracedAssetIds.size > 0) {
+    return new Set([...context.tracedAssetIds, ...reported]);
+  }
   return new Set([
     ...run.targetAssetIds,
-    ...run.targetAssetGroupIds.flatMap((groupId) => groupMembers.get(groupId) ?? []),
+    ...run.targetAssetGroupIds
+      .filter((groupId) => context.latestRunByGroup.get(groupId) === run.injectId)
+      .flatMap((groupId) => context.groupMembers.get(groupId) ?? []),
     ...reported,
   ]);
 };
 
 /**
  * The latest finished `tls-pqc` run of each OpenAEV asset among `runs`, by finish date, the inject id
- * settling a tie. A target with no asset (a manual one) names no asset, so it is in no entry.
+ * settling a tie, `checkedByInject` holding the assets each run checked. A target with no asset (a
+ * manual one) names no asset, so it is in no entry.
  */
 export const latestTlsPqcRunPerAsset = (
   runs: ReadonlyArray<TlsPqcInjectRun>,
-  groupMembers: ReadonlyMap<string, ReadonlyArray<string>>,
+  checkedByInject: ReadonlyMap<string, ReadonlySet<string>>,
 ): Map<string, TlsPqcInjectRun> => {
   const latest = new Map<string, TlsPqcInjectRun>();
   for (const run of runs) {
-    for (const assetId of assetsCheckedBy(run, groupMembers)) {
+    for (const assetId of checkedByInject.get(run.injectId) ?? []) {
       const current = latest.get(assetId);
-      if (current === undefined
-        || run.finishedAt.getTime() > current.finishedAt.getTime()
-        || (run.finishedAt.getTime() === current.finishedAt.getTime() && run.injectId > current.injectId)) {
+      if (current === undefined || finishedAfter(run, current)) {
         latest.set(assetId, run);
       }
     }
