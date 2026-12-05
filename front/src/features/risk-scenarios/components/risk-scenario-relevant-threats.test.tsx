@@ -69,6 +69,8 @@ const row = (name: string, combinedRelevance: number, activityWeight: number) =>
   sectors: [],
   matchedCountry: null,
   matchedSector: null,
+  kind: 'stix-import',
+  harvestAdmission: null,
 });
 
 // Both products display as 15, but 0.152 is above 0.148, while 0.8 is above 0.5 in relevance. The
@@ -127,6 +129,38 @@ describe('RiskScenarioRelevantThreats sorting', () => {
 
     expect(first).toEqual(['Lower product', 'Higher product']);
     expect(second).toEqual(['Higher product', 'Lower product']);
+  });
+});
+
+describe('RiskScenarioRelevantThreats harvest admission and source', () => {
+  const renderItems = async (items: Array<object>) => {
+    localStorage.clear();
+    const { container } = renderWithTrpc(
+      <RiskScenarioRelevantThreats riskScenarioId="scenario-harvest" riskScenarioName="Harvest" />,
+      { answers: { 'threats.getRelevantForScenario': { items }, 'threats.hasAny': true, 'xtm.counterparts': { counterparts: [], unavailable: [] } } },
+    );
+    await waitFor(() => expect(names(container)).toHaveLength(items.length));
+    return container;
+  };
+
+  it('should say which step admits each actor of a harvest scenario, and tell two actors of one name apart by their source', async () => {
+    await renderItems([
+      { ...row('Sandworm Team', 0.8, 0.3), id: 'a', stixId: 'intrusion-set--a', harvestAdmission: 'rule' },
+      { ...row('Sandworm Team', 0.5, 0.3), id: 'b', stixId: 'intrusion-set--b', kind: 'connector', harvestAdmission: 'label' },
+    ]);
+
+    expect(screen.getByText('Admitted by')).toBeTruthy();
+    expect(screen.getByText('Rule')).toBeTruthy();
+    expect(screen.getByText('Analyst label')).toBeTruthy();
+    expect(screen.getByText('STIX import')).toBeTruthy();
+    expect(screen.getByText('OpenCTI')).toBeTruthy();
+    expect(screen.getByText(/the analyst label harvest-now-decrypt-later \(on the actor/)).toBeTruthy();
+  });
+
+  it('should show no admission for another outcome', async () => {
+    await renderItems([row('Lower product', 0.8, 0.185)]);
+
+    expect(screen.queryByText('Admitted by')).toBeNull();
   });
 });
 

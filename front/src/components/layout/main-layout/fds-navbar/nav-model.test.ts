@@ -113,7 +113,7 @@ describe('getScopeNavigationNodes', () => {
     expect(ids(nodes())).toEqual([
       'home', 'dashboards', 'risk-scenarios', 'treatment-plans', 'budget-reviews',
       'separator-risk-scopes', 'scope-europe', 'scope-retail', 'organizations',
-      'separator-attack-surface', 'assets', 'findings', 'threats',
+      'separator-attack-surface', 'assets', 'suppliers', 'findings', 'threats',
       'separator-defenses', 'controls', 'compliance',
       'separator-administration', 'integrations', 'settings',
     ]);
@@ -131,6 +131,7 @@ describe('getScopeNavigationNodes', () => {
       'budget-reviews': 'scale',
       organizations: 'building-2',
       assets: 'server',
+      suppliers: 'briefcase-business',
       findings: 'custom/binocular',
       threats: 'custom/threat-actor-individual',
       controls: 'shield-check',

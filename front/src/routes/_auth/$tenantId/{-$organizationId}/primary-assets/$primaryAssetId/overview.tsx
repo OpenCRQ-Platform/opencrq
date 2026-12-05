@@ -1,7 +1,7 @@
 import { SECURITY_NEED_CRITERIA } from '@app/module/client';
 import type { SecurityNeedLevel } from '@app/module/client';
 import { Chip } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
@@ -24,6 +24,12 @@ const DurationValue: FunctionComponent<{ minutes: number | null }> = ({ minutes 
   minutes === null
     ? <p className="text-default-secondary">{t`Not set`}</p>
     : <p>{formatDuration(minutes)}</p>
+);
+
+const LifetimeValue: FunctionComponent<{ years: number | null }> = ({ years }) => (
+  years === null
+    ? <p className="text-default-secondary">{t`Not set`}</p>
+    : <p>{plural(years, { one: '# year', other: '# years' })}</p>
 );
 
 const PrimaryAssetOverviewPage = () => {
@@ -74,6 +80,9 @@ const PrimaryAssetOverviewPage = () => {
             </CardField>
           ))}
         </div>
+        <CardField title={t`Sensitivity lifetime`}>
+          <LifetimeValue years={primaryAsset.sensitivityLifetimeYears} />
+        </CardField>
       </SectionCard>
       <SectionCard title={t`Recovery objectives`}>
         <div className="grid grid-cols-3 gap-4">

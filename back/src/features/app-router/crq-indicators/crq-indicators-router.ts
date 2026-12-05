@@ -1,4 +1,8 @@
 import {
+  ASSET_CATEGORY_VALUES,
+  BORROWED_FREQUENCY_REASONS,
+  CHECK_VERDICT_SOURCES,
+  CHECK_VERDICTS,
   COVERAGE_BUCKETS,
   crqControlWhatIfResults,
   crqIndicatorGroupScores,
@@ -8,7 +12,11 @@ import {
   cvesRunProfile,
   JOB_CATALOGUE,
   leversRunProfile,
+  MISCONFIGURATION_CHECK_VALUES,
+  MISCONFIGURATION_KIND_VALUES,
+  OPENAEV_CHECK_NAMES,
   REVENUE_BAND_VALUES,
+  SECURITY_NEED_LEVELS,
   STRENGTH_RUNGS,
   techniquesRunProfile,
   TEF_FALLBACK_REASONS,
@@ -18,6 +26,7 @@ import {
   TEF_SIZE_SOURCES,
   TefCatalogProfileUnknownIdError,
   tefEstimates,
+  TefSuggestionUnavailableError,
   THREAT_ENTITY_TYPES,
 } from '@app/module';
 import type { CrqRunProfile } from '@app/module';
@@ -30,7 +39,7 @@ import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
-import { withNotFoundOn } from '../structured-error-conflict';
+import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
 import { crqSimulationIdempotencyKey, enqueueRequestedCrqSimulation } from '../../crq-indicators/crq-simulation-queue';
 import { FINANCIAL_ESTIMATES_RECOMPUTE_JOB } from '../../financial-estimates-recompute/financial-estimates-recompute-queue';
@@ -286,6 +295,175 @@ const CveScenarioGainsSchema = z.object({
   })),
 });
 
+const FailingFixLeverSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('amount'), failingAssets: z.number().int(), mean: z.number(), p10: z.number().nullable(), p90: z.number().nullable() }),
+  z.object({ state: z.literal('zero'), failingAssets: z.number().int() }),
+  z.object({ state: z.literal('none-failing') }),
+  z.object({ state: z.literal('no-ale') }),
+  z.object({ state: z.literal('not-computed') }),
+]);
+
+const FixAssetGainSchema = z.discriminatedUnion('state', [...FailingFixLeverSchema.options, z.object({ state: z.literal('asset-passes') })]);
+
+const FixAssetScenarioGainSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  organizationId: z.uuid(),
+  aleMean: z.number().nullable(),
+  controlName: z.string(),
+  supplier: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  lever: FailingFixLeverSchema,
+  gain: FixAssetGainSchema,
+  computedAt: z.date().nullable(),
+  olderThanHeadline: z.boolean(),
+});
+
+const SupplierPostQuantumSchema = z.object({
+  endpoints: z.array(z.object({
+    id: z.uuid(),
+    name: z.string().nullable(),
+    derivedName: z.string().nullable(),
+    categoryId: z.enum(ASSET_CATEGORY_VALUES),
+    checks: z.array(z.object({
+      checkName: z.enum(OPENAEV_CHECK_NAMES),
+      verdict: z.enum(CHECK_VERDICTS),
+      source: z.enum(CHECK_VERDICT_SOURCES),
+      checkedAt: z.date(),
+      counted: z.object({ verdict: z.enum(['passed', 'failed']), checkedAt: z.date() }).nullable(),
+    })),
+    misconfigurations: z.array(z.object({
+      id: z.uuid(),
+      check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+      port: z.number().int().nullable(),
+    })),
+  })),
+  scenarios: z.array(z.object({
+    id: z.uuid(),
+    name: z.string(),
+    organizationId: z.uuid(),
+    controlName: z.string(),
+    aleMean: z.number().nullable(),
+    lever: FailingFixLeverSchema,
+    failingEndpointIds: z.array(z.uuid()),
+    computedAt: z.date().nullable(),
+    olderThanHeadline: z.boolean(),
+  })),
+});
+
+const TopRungLeverSchema = z.discriminatedUnion('state', [
+  z.object({
+    state: z.literal('amount'),
+    currentStrength: z.enum(STRENGTH_RUNGS),
+    upgradedStrength: z.enum(STRENGTH_RUNGS),
+    mean: z.number(),
+    p10: z.number().nullable(),
+    p90: z.number().nullable(),
+  }),
+  z.object({ state: z.literal('zero'), currentStrength: z.enum(STRENGTH_RUNGS), upgradedStrength: z.enum(STRENGTH_RUNGS) }),
+  z.object({ state: z.literal('not-offered') }),
+  z.object({ state: z.literal('no-ale') }),
+  z.object({ state: z.literal('not-computed') }),
+]);
+
+const ScenarioMeasuredLeversSchema = z.object({
+  controlId: z.uuid(),
+  capabilityExternalId: z.string(),
+  controlName: z.string(),
+  lever: FailingFixLeverSchema,
+  supplierLevers: z.array(z.object({ supplierId: z.uuid(), supplierName: z.string(), lever: FailingFixLeverSchema })),
+  topRung: TopRungLeverSchema,
+  computedAt: z.date().nullable(),
+  olderThanHeadline: z.boolean(),
+  aleMean: z.number().nullable(),
+  rungLabels: z.array(z.object({ rung: z.enum(STRENGTH_RUNGS), label: z.string() })),
+  strengthRung: z.enum(STRENGTH_RUNGS),
+  coverageBucket: z.enum(COVERAGE_BUCKETS),
+});
+
+const MeasuredControlTestsSchema = z.object({
+  checkName: z.enum(OPENAEV_CHECK_NAMES),
+  tested: z.number().int(),
+  passed: z.number().int(),
+  provenStrengthRung: z.enum(STRENGTH_RUNGS),
+});
+
+const ScenarioRetentionWhatIfSchema = z.object({
+  lifetimeYears: z.number().int().nullable(),
+  aleMean: z.number().nullable(),
+  decryptedWhileSensitiveShare: z.number().nullable(),
+  computedAt: z.date().nullable(),
+  levels: z.array(z.object({
+    lifetimeYears: z.number().int(),
+    mean: z.number().nullable(),
+    p10: z.number().nullable(),
+    p90: z.number().nullable(),
+  })),
+});
+
+const ScenarioPriorityMisconfigurationsSchema = z.object({
+  aleMean: z.number().nullable(),
+  findings: z.array(z.object({
+    id: z.uuid(),
+    supportingAssetId: z.uuid(),
+    name: z.string().nullable(),
+    derivedName: z.string().nullable(),
+    check: z.enum(MISCONFIGURATION_CHECK_VALUES),
+    kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+    port: z.number().int().nullable(),
+    controlName: z.string().nullable(),
+    gain: FixAssetGainSchema,
+    dataValue: z.object({
+      confidentiality: z.enum(SECURITY_NEED_LEVELS).nullable(),
+      sensitivityLifetimeYears: z.number().int().nullable(),
+      scenarioCount: z.number().int(),
+    }),
+    computedAt: z.date().nullable(),
+    olderThanHeadline: z.boolean(),
+  })),
+  suppliers: z.array(z.object({
+    supplierId: z.uuid(),
+    supplierName: z.string(),
+    controlName: z.string(),
+    endpoints: z.array(z.object({ supportingAssetId: z.uuid(), name: z.string().nullable(), derivedName: z.string().nullable() })),
+    lever: FailingFixLeverSchema,
+    computedAt: z.date().nullable(),
+    olderThanHeadline: z.boolean(),
+  })),
+});
+
+const CheckedAssetSchema = z.object({
+  supportingAssetId: z.uuid(),
+  name: z.string().nullable(),
+  derivedName: z.string().nullable(),
+  verdict: z.enum(['passed', 'failed']).nullable(),
+  checkedAt: z.date().nullable(),
+});
+
+const ScenarioMeasuredControlSchema = z.object({
+  capabilityId: z.uuid(),
+  capabilityExternalId: z.string(),
+  name: z.string(),
+  checkName: z.enum(OPENAEV_CHECK_NAMES),
+  declaredStrengthRung: z.enum(STRENGTH_RUNGS),
+  declaredCoverageBucket: z.enum(COVERAGE_BUCKETS),
+  strengthRung: z.enum(STRENGTH_RUNGS),
+  strengthRungLabel: z.string().nullable(),
+  coverage: z.number(),
+  assets: z.number().int(),
+  passed: z.number().int(),
+  failed: z.number().int(),
+  failingEndpoints: z.number().int(),
+  untested: z.number().int(),
+  declaredCoverage: z.number(),
+  carriers: z.array(CheckedAssetSchema.extend({ suppliers: z.array(z.object({ id: z.uuid(), name: z.string() })), skipped: z.boolean() })),
+  unlinkedCheckedAssets: z.array(CheckedAssetSchema),
+  unlinkedCheckedAssetCount: z.number().int(),
+  unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
+  unqualifiedLinkCount: z.number().int(),
+  carriersToExpose: z.array(CheckedAssetSchema.extend({ exposure: z.enum(['internet_facing', 'internal', 'unknown']) })),
+});
+
 export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
   enqueueSimulation: procedure
     .input(z.object({
@@ -321,6 +499,49 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return { jobId };
     }),
+  // bounded-by: the catalogue's measured controls, one entry each, their unlinked assets capped, their carriers those of one scenario
+  getScenarioMeasuredControls: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.array(ScenarioMeasuredControlSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const measured = await services.withOrigin(origin).crqIndicators.getScenarioMeasuredControls(input.riskScenarioId);
+      if (measured === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return measured;
+    }),
+  // bounded-by: the catalogue's measured controls, one entry each
+  getScenarioMeasuredLevers: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.array(ScenarioMeasuredLeversSchema))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const levers = await services.withOrigin(origin).crqIndicators.getScenarioMeasuredLevers(input.riskScenarioId);
+      if (levers === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return levers;
+    }),
+  getScenarioOutsideHarvestReach: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.object({ reachesNoCarrier: z.boolean(), unknownExposureCarriers: z.number().int() }).nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getScenarioOutsideHarvestReach(input.riskScenarioId)),
+  getMeasuredControlTests: procedure
+    .input(z.object({ capabilityExternalId: z.string().min(1) }))
+    .output(MeasuredControlTestsSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getMeasuredControlTests(input.capabilityExternalId)),
+  getScenarioRetentionWhatIf: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(ScenarioRetentionWhatIfSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getScenarioRetentionWhatIf(input.riskScenarioId)),
+  // bounded-by: the misconfiguration findings on the assets carrying one scenario's data
+  getScenarioPriorityMisconfigurations: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(ScenarioPriorityMisconfigurationsSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getScenarioPriorityMisconfigurations(input.riskScenarioId)),
   // The run in flight, if any. Read from the server so every Run control of the scenario agrees on
   // it — a second window, a reload and the page's two buttons included.
   getActiveSimulation: procedure
@@ -402,6 +623,18 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
         scopeOrganizationId: input.organizationId,
       });
     }),
+  // bounded-by: the harvest scenarios whose data one asset carries, once per control its check measures
+  getFixAssetGains: procedure
+    .input(z.object({ supportingAssetId: z.uuid(), checkName: z.enum(OPENAEV_CHECK_NAMES) }))
+    .output(z.array(FixAssetScenarioGainSchema))
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getFixAssetGains(input)),
+  // bounded-by: the endpoints users pick for one supplier, and the harvest scenarios whose data they carry
+  getSupplierPostQuantum: procedure
+    .input(z.object({ supplierId: z.uuid() }))
+    .output(SupplierPostQuantumSchema.nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getSupplierPostQuantum(input.supplierId)),
   getFigureFamilyDates: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(FigureFamilyDatesSchema.nullable())
@@ -453,7 +686,8 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       if (!origin.tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      if (await services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, origin.tenantId)) {
+      const tenantId = origin.tenantId;
+      if (await withBadRequestOn(TefSuggestionUnavailableError, () => services.withOrigin(origin).crqIndicators.setTefMode(input.riskScenarioId, input.tefMode, tenantId))) {
         countRiskScenarioEdit(telemetry);
       }
     }),
@@ -461,11 +695,22 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(TefEstimateSchema)
     .query(({ input, ctx: { services, origin } }) => {
-      if (!origin.tenantId) {
+      const tenantId = origin.tenantId;
+      if (!tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      return services.withOrigin(origin).crqIndicators.getAutoTefEstimate(input.riskScenarioId, origin.tenantId);
+      return withBadRequestOn(TefSuggestionUnavailableError, () => services.withOrigin(origin).crqIndicators.getAutoTefEstimate(input.riskScenarioId, tenantId));
     }),
+  getTefSuggestion: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.object({
+      attackOutcomeId: z.uuid(),
+      attackOutcomeName: z.string(),
+      reason: z.enum(BORROWED_FREQUENCY_REASONS),
+      available: z.boolean(),
+    }).nullable())
+    .query(({ input, ctx: { services, origin } }) =>
+      services.withOrigin(origin).crqIndicators.getTefSuggestion(input.riskScenarioId, origin.tenantId)),
   // eslint-disable-next-line app/no-unbounded-list-query -- grows with the scope's scenarios
   getScopeScenarioTefs: procedure
     .input(z.object({ organizationId: z.uuid() }))

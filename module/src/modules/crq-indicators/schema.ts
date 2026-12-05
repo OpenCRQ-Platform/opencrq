@@ -189,6 +189,12 @@ export const crqIndicatorRuns = pgTable('crq_indicator_runs', {
    */
   aleAtMemorylessDetection: doublePrecision('ale_at_memoryless_detection'),
   /**
+   * For a harvest, the share of the run's worlds whose decrypting quantum computer arrives before the
+   * data's sensitivity ends: the loss counts in full in those worlds and not at all in the others.
+   * Null for any other outcome and on a run older than this column.
+   */
+  decryptedWhileSensitiveShare: doublePrecision('decrypted_while_sensitive_share'),
+  /**
    * What the run computed beyond its baseline, as `runProfileTokens` writes it. A family is read
    * from the latest run that computed it, never from the latest run.
    */
@@ -458,6 +464,76 @@ export const crqCveWhatIfResults = pgTable('crq_cve_what_if_results', {
 ]);
 
 defineSecurityPolicies(crqCveWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
+ * A measured control's fix lever on one run: the euros the run's own `ale_mean` drops by when the
+ * failing assets of one owner pass, the untested ones held. `supplier_id` null is the tenant's own
+ * "fix every failing asset", its suppliers' endpoints left out; a supplier's id is "ask the supplier",
+ * that supplier's failing endpoints alone. Written by a run computing the control's levers, one row
+ * per owner with a failing asset.
+ *
+ * `failing_assets` is the count the lever fixed, so a share of it per asset divides by the run's
+ * count and never by one read later.
+ */
+export const crqFailingFixWhatIfResults = pgTable('crq_failing_fix_what_if_results', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  controlId: uuid('control_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  failingAssets: integer('failing_assets').notNull(),
+  aleReductionMean: doublePrecision('ale_reduction_mean'),
+  aleReductionP10: doublePrecision('ale_reduction_p10'),
+  aleReductionP90: doublePrecision('ale_reduction_p90'),
+  /**
+   * No foreign key, as for an attacker's threat id: the run is a dated snapshot, and deleting the
+   * supplier must not rewrite it. A reader drops a supplier it no longer finds.
+   */
+  supplierId: uuid('supplier_id'),
+}, (table) => [
+  unique('crq_failing_fix_what_if_results_run_control_supplier_uniq').on(table.runId, table.controlId, table.supplierId).nullsNotDistinct(),
+  index('crq_failing_fix_what_if_results_control_idx').on(table.controlId),
+  check('crq_failing_fix_what_if_results_failing_ck', sql`${table.failingAssets} > 0`),
+]);
+
+defineSecurityPolicies(crqFailingFixWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
+ * A measured control's move to its top strength rung on one run, its coverage and verdicts held.
+ * Written by a run computing the control's levers when the control sat above `L0` and below the top.
+ */
+export const crqTopRungWhatIfResults = pgTable('crq_top_rung_what_if_results', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  controlId: uuid('control_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  currentStrength: text('current_strength').notNull().$type<StrengthRung>(),
+  upgradedStrength: text('upgraded_strength').notNull().$type<StrengthRung>(),
+  aleReductionMean: doublePrecision('ale_reduction_mean'),
+  aleReductionP10: doublePrecision('ale_reduction_p10'),
+  aleReductionP90: doublePrecision('ale_reduction_p90'),
+}, (table) => [
+  unique('crq_top_rung_what_if_results_run_control_uniq').on(table.runId, table.controlId),
+  index('crq_top_rung_what_if_results_control_idx').on(table.controlId),
+]);
+
+defineSecurityPolicies(crqTopRungWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
+
+/**
+ * What one harvest run's ALE drops by when the scenario's data stays sensitive `lifetime_years` after
+ * the harvest instead of its primary assets' lifetime, priced on the run's own worlds. Written by every
+ * priced harvest run, for the lifetimes shorter than its own that can move the figure.
+ */
+export const crqRetentionWhatIfResults = pgTable('crq_retention_what_if_results', {
+  id: uuid('id').primaryKey(),
+  runId: uuid('run_id').notNull().references(() => crqIndicatorRuns.id, { onDelete: 'cascade' }),
+  lifetimeYears: integer('lifetime_years').notNull(),
+  aleReductionMean: doublePrecision('ale_reduction_mean'),
+  aleReductionP10: doublePrecision('ale_reduction_p10'),
+  aleReductionP90: doublePrecision('ale_reduction_p90'),
+}, (table) => [
+  unique('crq_retention_what_if_results_run_lifetime_uniq').on(table.runId, table.lifetimeYears),
+  check('crq_retention_what_if_results_lifetime_ck', sql`${table.lifetimeYears} > 0`),
+]);
+
+defineSecurityPolicies(crqRetentionWhatIfResults, crqIndicatorRunTenantIsolationPolicy, crqIndicatorRunMarkingPolicy);
 
 /**
  * The distribution of one run's annual loss, one row per run, its `id` reusing the run's. The

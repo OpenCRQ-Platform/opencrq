@@ -12,8 +12,10 @@ const STRENGTH_SEVERITY: Record<StrengthRung, 'neutral' | 'critical' | 'high' | 
 
 interface StrengthBadgeProps {
   value: StrengthRung,
+  /** Names the rung by the control's own rung names when it has them. */
+  controlExternalId?: string | null,
 }
 
-export const StrengthBadge: FunctionComponent<StrengthBadgeProps> = ({ value }) => (
-  <Chip severity={STRENGTH_SEVERITY[value]} label={strengthLabel(value)} />
+export const StrengthBadge: FunctionComponent<StrengthBadgeProps> = ({ value, controlExternalId }) => (
+  <Chip severity={STRENGTH_SEVERITY[value]} label={strengthLabel(value, controlExternalId)} />
 );

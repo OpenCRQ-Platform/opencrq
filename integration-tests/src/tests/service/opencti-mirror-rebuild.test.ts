@@ -1,6 +1,10 @@
 import type { BuildEntriesFromMirror, EventOrigin, PendingMark } from '@app/module';
 import {
+  AttackOutcome_HarvestNowDecryptLater,
   buildThreatEntriesFromObjects,
+  deriveSeedId,
+  HARVEST_LABEL,
+  HARVEST_LABEL_PROBABILITY,
   openctiConnectorRepository,
   openctiStreamObjects,
   openctiStreamReportRefs,
@@ -747,6 +751,36 @@ describe('OpenCTI mirror rebuild', () => {
       const replay = await runBatch();
       expect(replay).toMatchObject({ rebuilt: 1, remaining: false });
       expect((await mirrorRow(CAMPAIGN)).pending).toBe(false);
+    });
+
+    it('should pass a campaign harvest label to its group, and take it back with the label or the campaign', async () => {
+      const harvestOutcomeId = deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater);
+      const campaign = { id: CAMPAIGN, type: 'campaign', name: 'Fixture Operation', confidence: 90 };
+      const harvestRowOf = async (stixId: string) =>
+        (await storedProbabilitiesOf((await connectorActor(stixId)).id)).find((row) => row.attackOutcomeId === harvestOutcomeId);
+      await seedGroupAndCampaign();
+      await settleMirror();
+      expect(await harvestRowOf(ACTOR)).toMatchObject({ judged: false, judgedByLabel: false });
+
+      await mirror().upsertStreamObject(tenantId, CAMPAIGN, 'campaign', { ...campaign, labels: [HARVEST_LABEL] });
+      await settleMirror();
+
+      expect(await harvestRowOf(ACTOR)).toMatchObject({ probability: HARVEST_LABEL_PROBABILITY, judged: true, judgedByLabel: true });
+      expect(await harvestRowOf(CAMPAIGN)).toMatchObject({ probability: HARVEST_LABEL_PROBABILITY, judgedByLabel: true });
+
+      await mirror().upsertStreamObject(tenantId, CAMPAIGN, 'campaign', { ...campaign, labels: ['quantum-vulnerable'] });
+      await settleMirror();
+
+      expect(await harvestRowOf(ACTOR)).toMatchObject({ judged: false, judgedByLabel: false });
+
+      await mirror().upsertStreamObject(tenantId, CAMPAIGN, 'campaign', { ...campaign, labels: [HARVEST_LABEL] });
+      await settleMirror();
+      expect(await harvestRowOf(ACTOR)).toMatchObject({ judgedByLabel: true });
+      await mirror().deleteStreamObject(tenantId, CAMPAIGN);
+      await settleMirror();
+
+      expect(await connectorActor(CAMPAIGN)).toBeUndefined();
+      expect(await harvestRowOf(ACTOR)).toMatchObject({ judged: false, judgedByLabel: false });
     });
   });
 });

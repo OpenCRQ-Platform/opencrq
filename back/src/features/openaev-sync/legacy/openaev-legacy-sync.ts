@@ -57,13 +57,16 @@ export interface LegacySyncDeps {
   buildTenantInventory: (openaevTenantId: string) => Promise<Map<string, string>>,
   /** The description phase of one OpenAEV tenant, spending at most `budget` calls. */
   syncTenantDescriptions: (openaevTenantId: string, budget: number) => Promise<{ calls: number }>,
+  /** The `tls-pqc` misconfigurations and verdicts of one OpenAEV tenant, against its asset map. */
+  syncTenantTlsPqcChecks: (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>) => Promise<void>,
 }
 
 /**
  * Reads an OpenAEV that serves no snapshot route the way the connector did before the snapshot
  * streams: the inventory on every run, the CVE findings of each OpenAEV tenant, then the finished
  * exercises changed since the last completed run (never more than seven days back), oldest first,
- * each one's expectations written as evidence and judged against the scenario it replays.
+ * each one's expectations written as evidence and judged against the scenario it replays, then the
+ * `tls-pqc` checks of each OpenAEV tenant.
  *
  * It first forgets the stream cursors and the attack observation mirror, so the next run on an
  * OpenAEV that serves the snapshot routes starts from a full walk. Evidence it wrote lands on the
@@ -75,7 +78,7 @@ export interface LegacySyncDeps {
  * exercises already done, by the state it checkpointed.
  */
 export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
-  const { ctx, svc, connectorId, client, openaevTenants, buildTenantInventory, syncTenantDescriptions, inCveFindingsTransaction } = deps;
+  const { ctx, svc, connectorId, client, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks, inCveFindingsTransaction } = deps;
 
   await svc.openaevConnector.forgetSnapshotState(connectorId);
 
@@ -426,7 +429,15 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     }
   }
 
-  // 6. The findings phase is watermarked: advancing past a window it failed to read would lose that
+  // 6. The `tls-pqc` checks, read by their own cursor, which this path keeps.
+  for (const [openaevTenantId, tenantAssetMap] of assetIdMapByTenant) {
+    if (ctx.signal.aborted) {
+      return;
+    }
+    await syncTenantTlsPqcChecks(openaevTenantId, tenantAssetMap);
+  }
+
+  // 7. The findings phase is watermarked: advancing past a window it failed to read would lose that
   // window for good, so the next run re-reads the window's exercises instead, which is idempotent.
   if (ctx.signal.aborted) {
     return;
@@ -438,7 +449,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     logWarn('OpenAEV CVE findings phase failed, holding the sync watermark back so the next run reads this window again', { watermark });
   }
 
-  // 7. Descriptions come last, with the budget of the run shared by every OpenAEV tenant: the
+  // 8. Descriptions come last, with the budget of the run shared by every OpenAEV tenant: the
   // inventory leaves them to this phase.
   let descriptionBudgetLeft = DESCRIPTION_FETCH_BUDGET;
   for (const [index, { tenant_id: openaevTenantId }] of openaevTenants.entries()) {

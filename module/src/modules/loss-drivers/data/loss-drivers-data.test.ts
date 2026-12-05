@@ -13,7 +13,7 @@ import { LOSS_CATEGORIES, LOSS_DRIVERS } from './loss-drivers-data';
 
 // The catalog is closed reference data: every count below is pinned as a literal so that any edit
 // to the seed source shows up as a reviewed diff in this file rather than passing silently.
-const OUTCOME_COUNT = 7;
+const OUTCOME_COUNT = 8;
 const BUSINESS_VALUE_CATEGORY_COUNT = 10;
 const LOSS_CATEGORY_COUNT = 8;
 const DRIVER_COUNT = 19;
@@ -136,7 +136,7 @@ describe('Loss model catalog identifiers', () => {
     ...LOSS_DRIVERS.map((entry) => entry.id),
   ];
 
-  it('carries forty-four entry identifiers, unique across the four catalogs', () => {
+  it('carries forty-five entry identifiers, unique across the four catalogs', () => {
     // One derivation covers the four catalogs, so a collision between any two entries would make
     // two catalog rows share a tenant row identifier.
     expect(allIds).toHaveLength(ENTRY_COUNT);

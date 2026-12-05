@@ -1,6 +1,7 @@
 export * from './citation-activity-utils';
 export * from './dismissal-vocabulary';
 export * from './finding-stream';
+export * from './misconfiguration-vocabulary';
 export * from './remediation-utils';
 export * from './ui/citation-activity-card';
 export * from './ui/component-fix-card';
@@ -27,7 +28,7 @@ export * from './ui/remediation-section';
 export * from './ui/section-label';
 export * from './ui/finding-activity-card';
 export * from './ui/finding-score-history-card';
-export * from './ui/technique-expectation-finding-page';
+export * from './ui/observed-finding-page';
 export * from './attack-groups-utils';
 export * from './ui/attack-section';
 export * from './ui/attack-techniques-card';

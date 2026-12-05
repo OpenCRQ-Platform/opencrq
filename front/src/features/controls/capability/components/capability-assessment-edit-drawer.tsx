@@ -16,11 +16,12 @@ import { useToast, useTRPC } from '../../../../lib';
 import { ControlIdPill, DrawerForm, DrawerFormActions, DrawerLoading, FormDrawer, InfoTooltip, useFormDrawerContext } from '../../../../components/shared';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthInfo } from '../ui/strength-info';
-import { strengthLabel } from '../ui/strength-label';
+import { strengthLabelOf } from '../ui/strength-label';
 import { EffectivenessBadge, effectivenessText } from '../ui/effectiveness-badge';
 import { computeSoloEffectiveness, isSameEffectiveness } from '../utils/capability-effectiveness';
 import { hasSaveWork, isSaveComplete, modeSwitchesOf, planAssessmentSave } from '../utils/assessment-axes-utils';
 import { inheritedPostureOf, planScopeSave, scopeDeclarationOf } from '../utils/scope-posture-utils';
+import { MeasuredControlTestsNote } from './measured-control-tests-note';
 
 interface AssessmentEditFormProps {
   capabilityId: string,
@@ -60,6 +61,7 @@ const AxisChoices = <T extends string>({ question, infoLabel, info, values, labe
             key={option}
             type="button"
             fullWidth
+            className="h-auto min-h-9 whitespace-normal px-2 py-1 text-center"
             priority={option === value ? 'primary' : 'secondary'}
             aria-pressed={option === value}
             onClick={() => onChange(option)}
@@ -301,12 +303,13 @@ const AssessmentEditForm: FunctionComponent<AssessmentEditFormProps> = ({ capabi
         <DrawerFormActions isPending={upsertAssessment.isPending} disabled={!hasAnyChange || !isSaveComplete(current)} />
       )}
     >
+      <MeasuredControlTestsNote controlExternalId={capability.externalId} />
       <AxisFromTo
         question={t`How is the control implemented?`}
         infoLabel={t`What each strength rung demands`}
-        info={strengthInfo(capability.rungs)}
+        info={strengthInfo(capability.rungs, capability.externalId)}
         values={STRENGTH_RUNGS}
-        labelOf={strengthLabel}
+        labelOf={strengthLabelOf(capability.externalId)}
         saved={initial.strength}
         current={current.strength}
         derived={derivedStrength}
@@ -447,6 +450,7 @@ const ScopeAssessmentEditForm: FunctionComponent<AssessmentEditFormProps & { org
         <DrawerFormActions isPending={declare.isPending || clear.isPending} disabled={!hasAnyChange} />
       )}
     >
+      <MeasuredControlTestsNote controlExternalId={capability.externalId} />
       <Controller
         control={form.control}
         name="strengthRung"
@@ -454,9 +458,9 @@ const ScopeAssessmentEditForm: FunctionComponent<AssessmentEditFormProps & { org
           <AxisChoices
             question={t`How is the control implemented?`}
             infoLabel={t`What each strength rung demands`}
-            info={strengthInfo(capability.rungs)}
+            info={strengthInfo(capability.rungs, capability.externalId)}
             values={STRENGTH_RUNGS}
-            labelOf={strengthLabel}
+            labelOf={strengthLabelOf(capability.externalId)}
             value={shownStrength}
             onChange={field.onChange}
             footer={<ScopeAxisState declared={field.value !== null} onRevert={() => field.onChange(null)} />}

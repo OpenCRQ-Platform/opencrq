@@ -31,4 +31,15 @@ describe('compareFindingKeys', () => {
   it('orders a null after any value', () => {
     expect(compareFindingKeys(finding(null), finding('EDR'))).toBeGreaterThan(0);
   });
+
+  it('orders a port by its value, not by its digits', () => {
+    const misconfiguration = (misconfigurationPort: number) => ({
+      supportingAssetId: '019edb28-0018-7000-8000-9d0a425e6329',
+      misconfigurationCheck: 'tls-pqc',
+      misconfigurationKind: 'no_tls13',
+      misconfigurationPort,
+    });
+    expect(compareFindingKeys(misconfiguration(443), misconfiguration(8443))).toBeLessThan(0);
+    expect(compareFindingKeys(misconfiguration(8443), misconfiguration(10443))).toBeLessThan(0);
+  });
 });

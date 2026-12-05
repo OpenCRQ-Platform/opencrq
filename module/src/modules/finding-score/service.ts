@@ -1,7 +1,7 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType } from '../supporting-assets/constants';
+import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
 import type { MappingRole } from '../technique-mapping/data/curated-technique-mappings';
@@ -125,7 +125,7 @@ export interface ScoredFindingPage {
   items: Array<{
     evidenceId: string,
     supportingAssetId: string,
-    /** Null on a technique finding, which the score never reads, and on a CVE finding pending a vector. */
+    /** Null on a technique finding and a misconfiguration, which the score never reads, and on a CVE finding pending a vector. */
     score: number | null,
     band: SeverityBand | null,
     pendingVector: boolean,
@@ -139,6 +139,9 @@ export interface ScoredFindingPage {
     mitreTechniqueExternalId: string | null,
     mitreTechniqueName: string | null,
     expectationType: ExpectationType | null,
+    misconfigurationCheck: MisconfigurationCheck | null,
+    misconfigurationKind: MisconfigurationKind | null,
+    misconfigurationPort: number | null,
     assetName: string | null,
     assetDerivedName: string | null,
     assetCategoryId: AssetCategory,
@@ -1790,6 +1793,7 @@ export const findingScoreService = defineService(
       state: EvidenceState | null,
       source: string | null,
       vulnerability?: VulnerabilityFilter | null,
+      type?: FindingType | null,
       /**
        * The findings this way in holds on, by its external id. It is resolved per CVE, so it narrows
        * a CVE's list only, and a technique the CVE does not open there matches nothing.
@@ -1816,10 +1820,12 @@ export const findingScoreService = defineService(
       const wayIn = waysIn.find((candidate) => candidate.externalId === technique);
       return wayIn === undefined ? { exposures: [], setAsideOn: [] } : { exposures: wayIn.exposures, setAsideOn: wayIn.setAsideOn };
     };
+    const type = params.type ?? null;
     const filter = {
       state: params.state,
       source: params.source,
       vulnerability,
+      type,
       wayIn: technique === null ? null : await resolveWayIn(),
       search: params.search ?? null,
       mappedToOrganizationId: params.mappedToOrganizationId,
@@ -1827,7 +1833,9 @@ export const findingScoreService = defineService(
     const [items, total, unscored] = await Promise.all([
       repo.findListedFindingsPage({ ...filter, limit: params.limit, offset, sortBy: params.sortBy, sortDesc: params.sortDesc }),
       repo.countListedFindings(filter),
-      repo.countUnscoredFindings(params.mappedToOrganizationId, params.vulnerability ?? null, params.search ?? null),
+      type === null || type === 'vulnerability'
+        ? repo.countUnscoredFindings(params.mappedToOrganizationId, params.vulnerability ?? null, params.search ?? null)
+        : 0,
     ]);
     return { items, total, page: params.page, limit: params.limit, unscored };
   },

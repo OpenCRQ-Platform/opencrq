@@ -10,19 +10,23 @@ export interface MitreTechniqueSummary {
 interface NameParts {
   outcomeName?: string,
   assetNames?: Array<string>,
+  /** Set for an outcome proposing a framing: two scenarios on the same assets then price different questions. */
+  framingName?: string,
 }
 
 /**
  * Generates a risk scenario name from its component parts.
- * Format: "[Outcome] on [Asset1, Asset2]"
+ * Format: "[Outcome] on [Asset1, Asset2]", then ", [framing]" when one is given.
  * Returns null if any part is missing.
  */
-export const generateScenarioName = ({ outcomeName, assetNames }: NameParts): string | null => {
+export const generateScenarioName = ({ outcomeName, assetNames, framingName }: NameParts): string | null => {
   if (!outcomeName || !assetNames || assetNames.length === 0) {
     return null;
   }
   const joinedAssets = assetNames.join(', ');
-  return t`${outcomeName} on ${joinedAssets}`;
+  return framingName === undefined
+    ? t`${outcomeName} on ${joinedAssets}`
+    : t`${outcomeName} on ${joinedAssets}, ${framingName}`;
 };
 
 interface LookupItem {

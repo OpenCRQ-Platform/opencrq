@@ -104,7 +104,8 @@ describe('Outcome counter at ingestion', () => {
 
     for (const stixId of [GROUP, CAMPAIGN]) {
       const probabilities = await probabilitiesOf(stixId);
-      expect([...probabilities.keys()].sort()).toEqual(OUTCOME_COUNTER_OUTCOMES.map((id) => deriveSeedId(tenantId, id)).sort());
+      expect([...probabilities.keys()].sort())
+        .toEqual(OUTCOME_COUNTER_OUTCOMES.map((id) => deriveSeedId(tenantId, id)).sort());
       expect([...probabilities.values()].every((value) => value >= 0 && value <= 1)).toBe(true);
       expect((await analysisOf(stixId)).outcomeModelVersion).toBe(OUTCOME_COUNTER_VERSION);
     }

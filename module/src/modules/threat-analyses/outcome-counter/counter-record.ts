@@ -1,6 +1,6 @@
 import type { ParsedThreat } from '../stix-bundle-parser';
 import type { OutcomeCounterRecord } from './outcome-counter';
-import { OUTCOME_COUNTER_OUTCOMES } from './outcome-counter';
+import { OUTCOME_COUNTER_PARENT_OUTCOMES } from './outcome-counter';
 
 // The model reads at most eight reports per threat, the most recent first.
 export const MAX_COUNTER_REPORTS = 8;
@@ -22,9 +22,9 @@ const byRecencyThenId = (a: CounterReport, b: CounterReport): number => {
 
 /**
  * The parents of a threat as the counter reads them: one per distinct `attributed-to` target, flagged
- * inferred when every relationship to it is, carrying the seven percentages stored for that target in
- * the counter's order. A target with no stored percentages, or whose attack outcomes are not all in the
- * tenant, carries null: a partial row would hand the counter holes. A target is flagged with evidence
+ * inferred when every relationship to it is, carrying the percentages stored for that target on
+ * `OUTCOME_COUNTER_PARENT_OUTCOMES`. A target missing one of them, stored or in the tenant, carries null: a
+ * partial row would hand the counter holes. A target is flagged with evidence
  * when one of its stored records has it.
  */
 export const buildCounterParents = (
@@ -52,7 +52,7 @@ export const buildCounterParents = (
   }
   return [...inferredByTarget].map(([targetStixId, inferred]) => {
     const held = probabilitiesByStixId.get(targetStixId);
-    const probabilities = OUTCOME_COUNTER_OUTCOMES.map((catalogId) => held?.get(catalogId));
+    const probabilities = OUTCOME_COUNTER_PARENT_OUTCOMES.map((catalogId) => held?.get(catalogId));
     return {
       inferred,
       probabilities: probabilities.every((value): value is number => value !== undefined) ? probabilities : null,

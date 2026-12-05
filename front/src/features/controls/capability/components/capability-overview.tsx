@@ -16,6 +16,7 @@ import { CapabilityAssessmentSection } from './capability-assessment-section';
 import { CapabilityDrataEvidence } from './capability-drata-evidence';
 import { CapabilityFunctionSection } from './capability-function-section';
 import { CrosswalkSection } from './crosswalk-section';
+import { RendersUnusableSection } from './renders-unusable-section';
 
 // The catalogue definition runs past two thousand characters and its closing sentences say where
 // the control stops applying, so it opens the page clamped rather than truncated for good.
@@ -29,6 +30,7 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
   const guideFor = useLifelineGuide<LifelineSource>();
   const preventionLink = linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'prevention' });
   const detectionLink = linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'detection' });
+  const rendersUnusableLink = linkOptions({ from: '/$tenantId/{-$organizationId}/controls/$controlId', to: 'renders-unusable' });
 
   return (
     <div className="flex flex-col gap-y-4">
@@ -100,6 +102,14 @@ export const CapabilityOverviewContent: FunctionComponent<{ capability: Capabili
             <Link {...detectionLink} className="text-filigran-brand-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open detection</Trans></Text></Link>
           )}
         />
+        {capability.rendersUnusable.length > 0 && (
+          <RendersUnusableSection
+            links={capability.rendersUnusable}
+            action={(
+              <Link {...rendersUnusableLink} className="text-filigran-brand-primary hover:underline"><Text as="span" variant="content-compact"><Trans>Open renders unusable</Trans></Text></Link>
+            )}
+          />
+        )}
       </div>
 
       <CapabilityAssessmentEvidence capabilityId={capability.id} />

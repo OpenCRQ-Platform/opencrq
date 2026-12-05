@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { mitreTechniquesData } from '../../mitre-attack/data';
+import { TEF_OUTCOME_BY_KEY } from '../../tef-catalog/catalogue-constants';
+import { deriveSeedId } from '../../../seed-ids';
 import * as outcomeIds from './attack-outcomes-ids';
-import { ATTACK_OUTCOMES } from './attack-outcomes-data';
+import { ATTACK_OUTCOMES, harvestTechniquesOf, terminalStepKeyOf } from './attack-outcomes-data';
+import { borrowedFrequencyOf, frequencyCatalogOutcomeId } from './attack-outcomes-seed';
 
 // The catalog is closed reference data: every count below is pinned as a literal so that any edit
 // to the seed source shows up as a reviewed diff in this file rather than passing silently.
-const OUTCOME_COUNT = 7;
+const OUTCOME_COUNT = 8;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const isNonEmpty = (value: string) => value.trim().length > 0;
 
 describe('ATTACK_OUTCOMES', () => {
-  it('holds the seven attack outcomes, one per declared identifier', () => {
+  it('holds the eight attack outcomes, one per declared identifier', () => {
     expect(ATTACK_OUTCOMES).toHaveLength(OUTCOME_COUNT);
     // The ids file is sorted by name and the catalog by narrative order, so the guard is a set
     // comparison: it catches an id declared and never used, and an entry built on an inline UUID.
@@ -32,7 +35,7 @@ describe('ATTACK_OUTCOMES', () => {
   // an outcome fails this test instead of passing review unnoticed.
   it('exposes exactly the expected keys on every outcome entry', () => {
     for (const outcome of ATTACK_OUTCOMES) {
-      expect(Object.keys(outcome).sort()).toEqual([
+      expect(Object.keys(outcome).filter((key) => key !== 'scenarioProposals' && key !== 'frequencyBorrowedFrom').sort()).toEqual([
         'criteriaReached',
         'description',
         'id',
@@ -40,21 +43,36 @@ describe('ATTACK_OUTCOMES', () => {
         'referenceDwellDays',
         'relatedTechniqueExternalIds',
         'signatureTechniqueExternalIds',
-        'terminalTacticExternalId',
+        'terminalStep',
       ]);
     }
   });
 
-  it('ends data outcomes on exfiltration and disruption outcomes on impact', () => {
-    expect(Object.fromEntries(ATTACK_OUTCOMES.map((outcome) => [outcome.name, outcome.terminalTacticExternalId]))).toEqual({
-      'Ransomware': 'TA0040',
-      'Data Theft Extortion': 'TA0010',
-      'Data Breach & Resale': 'TA0010',
-      'Financial Fraud & Funds Theft': 'TA0040',
-      'Espionage': 'TA0010',
-      'Service Disruption': 'TA0040',
-      'Destructive Attack': 'TA0040',
+  it('ends data outcomes on exfiltration, disruption outcomes on impact and harvest now, decrypt later on its harvest', () => {
+    expect(Object.fromEntries(ATTACK_OUTCOMES.map((outcome) => [outcome.name, outcome.terminalStep]))).toEqual({
+      'Ransomware': { tacticExternalId: 'TA0040' },
+      'Data Theft Extortion': { tacticExternalId: 'TA0010' },
+      'Data Breach & Resale': { tacticExternalId: 'TA0010' },
+      'Financial Fraud & Funds Theft': { tacticExternalId: 'TA0040' },
+      'Espionage': { tacticExternalId: 'TA0010' },
+      'Harvest Now, Decrypt Later': {
+        harvestTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
+      },
+      'Service Disruption': { tacticExternalId: 'TA0040' },
+      'Destructive Attack': { tacticExternalId: 'TA0040' },
     });
+  });
+
+  it('stores the terminal tactic, or the harvest step, in the terminal tactic column', () => {
+    expect(ATTACK_OUTCOMES.map((outcome) => terminalStepKeyOf(outcome.terminalStep)).toSorted())
+      .toEqual(['TA0010', 'TA0010', 'TA0010', 'TA0040', 'TA0040', 'TA0040', 'TA0040', 'harvest']);
+  });
+
+  it('plays only vendored, non-revoked techniques at a harvest step', () => {
+    const live = new Set(mitreTechniquesData.filter((technique) => !technique.revoked).map((technique) => technique.externalId));
+    for (const outcome of ATTACK_OUTCOMES) {
+      expect(harvestTechniquesOf(outcome.terminalStep).filter((externalId) => !live.has(externalId)), outcome.name).toEqual([]);
+    }
   });
 
   it('grades the criteria each outcome reaches, availability, integrity, confidentiality then traceability', () => {
@@ -67,6 +85,7 @@ describe('ATTACK_OUTCOMES', () => {
       'Data Breach & Resale': ['none', 'none', 'full', 'none'],
       'Financial Fraud & Funds Theft': ['none', 'full', 'none', 'lower'],
       'Espionage': ['none', 'none', 'full', 'none'],
+      'Harvest Now, Decrypt Later': ['none', 'none', 'full', 'none'],
       'Service Disruption': ['full', 'none', 'none', 'none'],
       'Destructive Attack': ['full', 'full', 'none', 'none'],
     });
@@ -110,6 +129,29 @@ describe('ATTACK_OUTCOMES outcome techniques', () => {
     for (const outcome of ATTACK_OUTCOMES) {
       expect(outcome.signatureTechniqueExternalIds.length).toBeGreaterThan(0);
     }
+  });
+
+  it('lets harvest now, decrypt later alone borrow a frequency, the one the catalogue reads for Espionage', () => {
+    const borrowing = ATTACK_OUTCOMES.flatMap((outcome) => (outcome.frequencyBorrowedFrom === undefined ? [] : [[outcome.id, outcome.frequencyBorrowedFrom]]));
+    expect(borrowing).toEqual([[outcomeIds.AttackOutcome_HarvestNowDecryptLater, { outcomeId: outcomeIds.AttackOutcome_Espionage, reason: 'undetected_harvest' }]]);
+    expect(Object.values(TEF_OUTCOME_BY_KEY)).toContain(outcomeIds.AttackOutcome_Espionage);
+  });
+
+  it('reads every other outcome frequency on its own catalogue row', () => {
+    expect(frequencyCatalogOutcomeId(outcomeIds.AttackOutcome_HarvestNowDecryptLater)).toBe(outcomeIds.AttackOutcome_Espionage);
+    for (const outcomeId of Object.values(TEF_OUTCOME_BY_KEY)) {
+      expect(frequencyCatalogOutcomeId(outcomeId)).toBe(outcomeId);
+    }
+  });
+
+  it('names the tenant row of the lending outcome', () => {
+    const tenantId = '0190c0de-0000-7000-8000-000000000001';
+    expect(borrowedFrequencyOf(tenantId, deriveSeedId(tenantId, outcomeIds.AttackOutcome_HarvestNowDecryptLater))).toEqual({
+      catalogOutcomeId: outcomeIds.AttackOutcome_Espionage,
+      attackOutcomeId: deriveSeedId(tenantId, outcomeIds.AttackOutcome_Espionage),
+      reason: 'undetected_harvest',
+    });
+    expect(borrowedFrequencyOf(tenantId, deriveSeedId(tenantId, outcomeIds.AttackOutcome_Espionage))).toBeUndefined();
   });
 
   it('never lists the same identifier twice within one outcome', () => {

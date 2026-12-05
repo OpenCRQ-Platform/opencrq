@@ -6,6 +6,8 @@ import {
   ASSET_IDENTITY_PROVIDER_VALUES,
   ASSET_SORT_KEYS,
   ASSET_SUBCATEGORY_VALUES,
+  CHECK_VERDICT_SOURCES,
+  CHECK_VERDICTS,
   CLOUD_PROVIDER_VALUES,
   ConnectorBackedEvidenceError,
   CVE_AFFECTED_ASSET_SORT_KEYS,
@@ -40,6 +42,9 @@ import { pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
 import { router } from '../../../trpc';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
+
+/** How many of an asset's post-quantum check verdicts its page shows. */
+const TLS_PQC_VERDICT_HISTORY_LIMIT = 10;
 
 const SUPPORTING_ASSET_SOURCE_SCHEMA = z.object({
   supportingAssetId: z.uuid(),
@@ -261,6 +266,34 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
       platformTypes: z.array(z.string()),
     }).nullable())
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).openaevConnector.getLastScan(input.supportingAssetId)),
+  /**
+   * The asset's latest verdict of OpenAEV's post-quantum TLS check (`tls-pqc`) as the sync stored
+   * it: passed, failed or skipped, the inject it comes from and its finish date, and whether the
+   * check's own trace said it or it was deduced. `null` while no such check reached the asset.
+   */
+  getTlsPqcVerdict: procedure
+    .input(z.object({ supportingAssetId: z.uuid() }))
+    .output(z.object({
+      verdict: z.enum(CHECK_VERDICTS),
+      source: z.enum(CHECK_VERDICT_SOURCES),
+      checkedAt: z.date(),
+      injectId: z.string(),
+      simulationId: z.string().nullable(),
+    }).nullable())
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .openaevConnector.getLatestCheckVerdict(input.supportingAssetId, 'tls-pqc')),
+  // bounded-by: TLS_PQC_VERDICT_HISTORY_LIMIT verdicts of one asset
+  getTlsPqcVerdictHistory: procedure
+    .input(z.object({ supportingAssetId: z.uuid() }))
+    .output(z.array(z.object({
+      verdict: z.enum(CHECK_VERDICTS),
+      source: z.enum(CHECK_VERDICT_SOURCES),
+      checkedAt: z.date(),
+      injectId: z.string(),
+      simulationId: z.string().nullable(),
+    })).max(TLS_PQC_VERDICT_HISTORY_LIMIT))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .openaevConnector.getCheckVerdictHistory(input.supportingAssetId, 'tls-pqc', TLS_PQC_VERDICT_HISTORY_LIMIT)),
   /**
    * What a finding on the asset can reach along the attack paths OpenAEV showed (the hops proven or
    * inferred, stale ones left out) and the primary assets behind them: the blast radius XTM One

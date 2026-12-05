@@ -14,6 +14,9 @@ import { WizardStepIndicator } from '../../../components/shared/wizard-step-indi
 import { useTRPC } from '../../../lib';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { countCompatibleCells, generateScenarioName, partitionAssetsByCompatibility, resolveAssetNames } from '../risk-scenario-utils';
+import { DEFAULT_SCENARIO_ENTRY, scenarioEntryInput, scenarioEntrySchema } from '../scenario-entry-utils';
+import { ScenarioEntryFields } from './scenario-entry-fields';
+import { entryPathLabel, scenarioFramingNames, scenarioFramingNameSuffixes } from './scenario-entry-names';
 import { WizardMultiSelectionGrid, WizardSelectionGrid } from './wizard-selection-card';
 
 const formSchema = z.object({
@@ -23,6 +26,7 @@ const formSchema = z.object({
   name: z.string().min(1),
   description: z.string().nullable(),
   ownerId: z.string().nullable(),
+  entry: scenarioEntrySchema,
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -35,11 +39,10 @@ interface WizardStep {
 
 const ORGANIZATION_STEP: WizardStep = { key: 'organization', label: () => t`Risk scope`, fields: ['organizationId'] };
 
-const BASE_STEPS: Array<WizardStep> = [
-  { key: 'outcome', label: () => t`Outcome`, fields: ['attackOutcomeId'] },
-  { key: 'asset', label: () => t`Target Assets`, fields: ['primaryAssetIds'] },
-  { key: 'review', label: () => t`Review & Create`, fields: ['name'] },
-];
+const OUTCOME_STEP: WizardStep = { key: 'outcome', label: () => t`Outcome`, fields: ['attackOutcomeId'] };
+const ENTRY_STEP: WizardStep = { key: 'entry', label: () => t`Attack entry`, fields: ['entry'] };
+const ASSET_STEP: WizardStep = { key: 'asset', label: () => t`Target Assets`, fields: ['primaryAssetIds'] };
+const REVIEW_STEP: WizardStep = { key: 'review', label: () => t`Review & Create`, fields: ['name'] };
 
 interface ReviewSummaryCardProps {
   label: string,
@@ -66,8 +69,6 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
   const nameManuallyEdited = useRef(false);
-
-  const steps = organizationId === undefined ? [ORGANIZATION_STEP, ...BASE_STEPS] : BASE_STEPS;
 
   const navigateBack = () => {
     if (organizationId !== undefined) {
@@ -102,6 +103,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
       name: '',
       description: null,
       ownerId: null,
+      entry: DEFAULT_SCENARIO_ENTRY,
     },
   });
 
@@ -109,6 +111,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
   const attackOutcomeId = useWatch({ control: form.control, name: 'attackOutcomeId' });
   const primaryAssetIds = useWatch({ control: form.control, name: 'primaryAssetIds' });
   const selectedOrganizationId = useWatch({ control: form.control, name: 'organizationId' });
+  const entry = useWatch({ control: form.control, name: 'entry' });
 
   // Fetch data for selections and name generation
   const { data: organizations } = useQuery(trpc.organizations.getOrganizations.queryOptions(
@@ -130,16 +133,30 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
     const outcome = attackOutcomes?.find((o) => o.id === attackOutcomeId);
     const outcomeName = outcome?.name;
     const assetNames = resolveAssetNames(primaryAssetIds, primaryAssets);
+    const framingName = outcome?.scenarioProposals.includes('framing') ? scenarioFramingNameSuffixes()[entry.framing] : undefined;
 
-    const scenarioName = generateScenarioName({ outcomeName, assetNames });
+    const scenarioName = generateScenarioName({ outcomeName, assetNames, framingName });
     if (scenarioName) {
       form.setValue('name', scenarioName);
     }
-  }, [attackOutcomeId, primaryAssetIds, attackOutcomes, primaryAssets, form]);
+  }, [attackOutcomeId, primaryAssetIds, attackOutcomes, primaryAssets, entry.framing, form]);
 
   // Resolve selected names for review summary
   const selectedOutcome = attackOutcomes?.find((o) => o.id === attackOutcomeId);
   const selectedOutcomeName = selectedOutcome?.name;
+  const proposals = selectedOutcome?.scenarioProposals ?? [];
+  const { data: entryTechniques } = useQuery(trpc.riskScenarios.getEntryInitialAccessTechniques.queryOptions(
+    undefined,
+    { enabled: entry.entryPath === 'chosen_initial_access' },
+  ));
+
+  const steps = [
+    ...(organizationId === undefined ? [ORGANIZATION_STEP] : []),
+    OUTCOME_STEP,
+    ...(proposals.length > 0 ? [ENTRY_STEP] : []),
+    ASSET_STEP,
+    REVIEW_STEP,
+  ];
   const selectedAssetNames = resolveAssetNames(primaryAssetIds, primaryAssets);
 
   // The categories the chosen outcome can reach. Re-queried whenever the outcome changes at step 0,
@@ -171,6 +188,14 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
     form.setValue('primaryAssetIds', []);
   };
 
+  // Another outcome proposes other choices, or none: what was chosen for the previous one is dropped.
+  const selectOutcome = (id: string) => {
+    if (id !== attackOutcomeId) {
+      form.setValue('entry', DEFAULT_SCENARIO_ENTRY);
+    }
+    form.setValue('attackOutcomeId', id, { shouldValidate: true });
+  };
+
   const handleBack = () => {
     setCurrentStep((s) => Math.max(s - 1, 0));
   };
@@ -192,6 +217,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
       ownerId: values.ownerId,
       attackOutcomeId: values.attackOutcomeId,
       primaryAssetIds: values.primaryAssetIds,
+      ...scenarioEntryInput(proposals, values.entry),
     });
   };
 
@@ -230,7 +256,28 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
             <WizardSelectionGrid
               items={attackOutcomes ?? []}
               selectedId={attackOutcomeId || null}
-              onSelect={(id) => form.setValue('attackOutcomeId', id, { shouldValidate: true })}
+              onSelect={selectOutcome}
+            />
+          </div>
+        )}
+
+        {steps[currentStep]?.key === 'entry' && (
+          <div className="flex flex-col gap-4">
+            <Text as="h2" variant="title-sm" className="font-semibold"><Trans>How the attack starts</Trans></Text>
+            <Text variant="content-compact" className="text-default-secondary">
+              <Trans>Choose how much of the attack the scenario prices and where it starts. Both can be changed on the scenario later.</Trans>
+            </Text>
+            <Controller
+              control={form.control}
+              name="entry"
+              render={({ field }) => (
+                <ScenarioEntryFields
+                  proposals={proposals}
+                  value={field.value}
+                  onChange={field.onChange}
+                  techniqueError={form.formState.errors.entry?.initialAccessTechniqueExternalId?.message}
+                />
+              )}
             />
           </div>
         )}
@@ -282,6 +329,8 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
                 />
               )}
               <ReviewSummaryCard label={t`Attack Outcome`} name={selectedOutcomeName ?? EMPTY_VALUE} />
+              {proposals.includes('framing') && <ReviewSummaryCard label={t`Framing`} name={scenarioFramingNames()[entry.framing]} />}
+              {proposals.includes('entry_path') && <ReviewSummaryCard label={t`Entry path`} name={proposals.includes('framing') && entry.framing === 'access_assumed' ? t`Not used, the capture is given` : entryPathLabel(entry, entryTechniques)} />}
               <ReviewSummaryCard label={t`Target Assets`} name={selectedAssetNames.length > 0 ? selectedAssetNames.join(', ') : EMPTY_VALUE} />
             </div>
 

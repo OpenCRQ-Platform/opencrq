@@ -20,3 +20,7 @@ export const PRIMARY_ASSET_REFERENCE_MAX_LENGTH = 64;
 export const PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH = 128;
 /** Ten years: far beyond any recovery objective, and well inside a Postgres integer. */
 export const PRIMARY_ASSET_DURATION_MAX_MINUTES = 10 * 365 * 24 * 60;
+
+/** How many whole years the asset's data stays sensitive: past a century the figure means nothing. */
+export const PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS = 1;
+export const PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS = 100;

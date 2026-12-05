@@ -1,4 +1,5 @@
 import type { CoverageBucket, StrengthReferenceRung, StrengthRung } from '../../controls/capability/constants';
+import type { MeasuredAssetCounts } from '../../controls/capability/measured-coverage';
 import type { AttackRunControlState, AttackRunWorldDraw } from './attack-run-evaluation';
 import type { PhishingStageName } from './attack-run-constants';
 import type { AttackRunDeclaredKind } from './attack-run-law';
@@ -8,7 +9,9 @@ import {
   STRENGTH_BY_RUNG,
   STRENGTH_RUNGS,
 } from '../../controls/capability/constants';
+import { measuredCoverage } from '../../controls/capability/measured-coverage';
 import { ATTACK_RUN_THETA_CAP, phishingStageAnchorOf } from './attack-run-constants';
+import { decryptionArrivalYear } from './decryption-horizon';
 import { createPrng, deriveSeed } from './prng';
 
 /**
@@ -17,7 +20,8 @@ import { createPrng, deriveSeed } from './prng';
  *
  * A control is read at its declared strength and coverage in every world. What a
  * world draws is what holds for the year: which CVE exploits circulate, which families hold an
- * unknown flaw, and the uniforms the sabotage knockouts are decided against. Each drawn quantity
+ * unknown flaw, the uniforms the sabotage knockouts are decided against, and the year a quantum
+ * computer able to decrypt today's key exchange arrives. Each drawn quantity
  * owns a **shuffled permutation of the unit interval's `N` cells**, keyed by a stable identity, and
  * world `i` reads cell `i` of it. Two consequences the engine cannot do without:
  *
@@ -53,12 +57,16 @@ export interface AttackRunControlWorldSpec {
   readonly detect: AttackRunAxisValues,
   /** Absent for a control with no anchor at the stage its edges place it at: its prevent strength is read there too. */
   readonly phishingStage?: AttackRunStageStrength,
+  /** Present for a control whose coverage the scenario measures, so a target bucket reaches its untested assets only. */
+  readonly measured?: MeasuredAssetCounts,
 }
 
 export interface AttackRunControlDeclaration {
   readonly capabilityExternalId: string,
   readonly strengthRung: StrengthRung,
   readonly coverageBucket: CoverageBucket,
+  /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
+  readonly measured?: MeasuredAssetCounts,
 }
 
 export interface ControlWorldColumns extends AttackRunControlWorldSpec {
@@ -85,6 +93,8 @@ export interface AttackRunWorlds {
   /** The drawn kinds, in the order given, and per kind the uniform its count is read from. */
   readonly declaredKinds: ReadonlyArray<AttackRunDeclaredKind>,
   readonly declaredUniform: Array<Float64Array>,
+  /** Per world, the calendar year a decrypting quantum computer arrives (`decryption-horizon.ts`), `Infinity` for never. */
+  readonly decryptionArrivalYear: Float64Array,
 }
 
 export interface PertRange {
@@ -98,6 +108,10 @@ export const nextStrengthRung = (rung: StrengthRung): StrengthRung =>
 
 export const nextCoverageBucket = (bucket: CoverageBucket): CoverageBucket =>
   COVERAGE_BUCKETS[Math.min(COVERAGE_BUCKETS.indexOf(bucket) + 1, COVERAGE_BUCKETS.length - 1)];
+
+/** A declared bucket's coverage, which a measured control applies to its untested assets alone. */
+const coverageAt = (bucket: CoverageBucket, measured: MeasuredAssetCounts | undefined): number =>
+  (measured === undefined ? coverageCoefficient(bucket) : measuredCoverage(measured, bucket));
 
 /**
  * A control's strength: the shared rung ladder the finding score also reads. `L0` instantiates no
@@ -127,10 +141,11 @@ export const controlWorldSpec = (
   const anchor = phishingStageAnchorOf(declaration.capabilityExternalId, phishingStage);
   return {
     capabilityExternalId: declaration.capabilityExternalId,
-    coverage: coverageCoefficient(declaration.coverageBucket),
-    upgradedCoverage: coverageCoefficient(nextCoverageBucket(declaration.coverageBucket)),
+    coverage: coverageAt(declaration.coverageBucket, declaration.measured),
+    upgradedCoverage: coverageAt(nextCoverageBucket(declaration.coverageBucket), declaration.measured),
     prevent: axis,
     detect: axis,
+    ...(declaration.measured === undefined ? {} : { measured: declaration.measured }),
     ...(anchor === null ? {} : {
       phishingStage: {
         strength: anchoredStrength(anchor, declaration.strengthRung),
@@ -198,6 +213,7 @@ export const buildAttackRunWorlds = ({
   familyUniform: familyIds.map((familyId) => uniformColumn(worlds, deriveSeed(seed, `floor:${familyId}`))),
   declaredKinds,
   declaredUniform: declaredKinds.map((declared) => uniformColumn(worlds, deriveSeed(seed, `declared:${declared.kind}`))),
+  decryptionArrivalYear: uniformColumn(worlds, deriveSeed(seed, 'decryption-arrival')).map(decryptionArrivalYear),
 });
 
 export interface ControlLever {
@@ -245,6 +261,8 @@ export const declaredPreventEfficacy = (spec: AttackRunControlWorldSpec): number
 export interface ControlTarget {
   readonly strengthRung: StrengthRung,
   readonly coverageBucket: CoverageBucket,
+  /** Other verdicts for a measured control's assets than the run read, the bucket still reaching the untested ones. */
+  readonly measured?: MeasuredAssetCounts,
 }
 
 /**
@@ -253,7 +271,7 @@ export interface ControlTarget {
  * upgraded arm in silence.
  */
 export const targetStateAt = (columns: ControlWorldColumns, target: ControlTarget): AttackRunControlState => stateOf(
-  coverageCoefficient(target.coverageBucket),
+  coverageAt(target.coverageBucket, target.measured ?? columns.measured),
   declaredStrength(target.strengthRung),
   declaredStrength(target.strengthRung),
   columns.phishingStage === undefined
@@ -273,4 +291,5 @@ export const worldDrawAt = (worlds: AttackRunWorlds, world: number): AttackRunWo
   ...(worlds.declaredKinds.length === 0 ? {} : {
     declaredCount: Float64Array.from(worlds.declaredKinds, (declared, index) => declaredVirtualCount(declared, worlds.declaredUniform[index][world])),
   }),
+  decryptionArrivalYear: worlds.decryptionArrivalYear[world],
 });

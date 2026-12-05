@@ -9,6 +9,7 @@ import type { AssetImpact, AttackShare, ImpactContribution } from './impact';
 import type { ScenarioReadiness } from './readiness';
 import type { ScenarioFindingsQuery, ScenarioPageQuery, ScenarioSupportingAssetSortKey } from './scenario-lists';
 import type { TefMode } from './schema';
+import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import type { CveExploitationAnswer, CveExploitationReachedAsset } from './cve-exploitation';
 import type { EvidenceHealthReading, EvidenceHealthSource, EvidenceHealthState, SourceRunHealth } from './evidence-health';
 import { defineService } from '../../registry';
@@ -16,7 +17,7 @@ import { requireTenantId } from '../../security';
 import { canonicalLinkRoles, inheritedCriteriaOfRoles } from '../asset-dependencies/link-roles';
 import { MAX_REACH_DEPTH } from '../asset-dependencies/reach';
 import { assetDependenciesService } from '../asset-dependencies/service';
-import { attackOutcomesService, isActiveTechnique } from '../attack-outcomes';
+import { attackOutcomesService, isActiveTechnique, scenarioProposalsOf } from '../attack-outcomes';
 import { readAttackClaims } from '../technique-mapping/attack-claims';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
@@ -28,6 +29,7 @@ import { placeFindingRows } from './finding-ways-in';
 import { computeScenarioReadiness } from './readiness';
 import { riskScenariosRepository } from './repository';
 import { NO_SCENARIO_FINDING_SEVERITIES, NO_SCENARIO_FINDINGS } from './scenario-findings';
+import { assertProposedEntry, entryChanged, entryPathColumns } from './scenario-entry';
 
 type Repo = InferRepository<typeof riskScenariosRepository>;
 
@@ -331,8 +333,17 @@ export const riskScenariosService = defineService(
     businessValueCategoryIds?: Array<string>,
     sensitivityLifetimeYears?: number | null,
     decryptionHorizonYears?: number | null,
+    entryPath?: ScenarioEntryPath,
+    initialAccessTechniqueExternalId?: string | null,
+    framing?: ScenarioFraming,
   }) => {
-    const { primaryAssetIds: rawPrimaryAssetIds, businessValueCategoryIds: rawCategoryIds, ...scenarioValues } = values;
+    const {
+      primaryAssetIds: rawPrimaryAssetIds,
+      businessValueCategoryIds: rawCategoryIds,
+      entryPath,
+      initialAccessTechniqueExternalId,
+      ...scenarioValues
+    } = values;
     const primaryAssetIds = [...new Set(rawPrimaryAssetIds)];
     const requestedCategoryIds = rawCategoryIds !== undefined ? [...new Set(rawCategoryIds)] : undefined;
     const tenantId = requireTenantId(eventOrigin);
@@ -342,7 +353,8 @@ export const riskScenariosService = defineService(
       }
       await atomicRepo.validateOrganizationId(scenarioValues.organizationId);
       await atomicRepo.validateAttackOutcomeId(scenarioValues.attackOutcomeId);
-      await atomicRepo.insertRiskScenario({ ...scenarioValues, tenantId });
+      assertProposedEntry(scenarioProposalsOf(tenantId, scenarioValues.attackOutcomeId), values);
+      await atomicRepo.insertRiskScenario({ ...scenarioValues, ...entryPathColumns(entryPath, initialAccessTechniqueExternalId), tenantId });
       if (primaryAssetIds.length > 0) {
         await atomicRepo.validatePrimaryAssetIds(primaryAssetIds);
         await atomicRepo.insertRiskScenarioPrimaryAssets(
@@ -366,9 +378,11 @@ export const riskScenariosService = defineService(
       }
     });
   },
-  // No `attackOutcomeId`: the outcome is fixed at creation. Returns whether the scenario exists
-  // for the caller, so an id that matches nothing, or another tenant's, is told apart from an edit.
-  updateRiskScenario: async ({ atomic }, id: string, values: {
+  // No `attackOutcomeId`: the outcome is fixed at creation. Returns `undefined` when the scenario
+  // does not exist for the caller, so an id that matches nothing, or another tenant's, is told apart
+  // from an edit; otherwise whether the edit moved the scenario's entry, and whether it now assumes
+  // the access to the traffic it did not assume before.
+  updateRiskScenario: async ({ atomic, eventOrigin }, id: string, values: {
     name?: string,
     description?: string | null,
     ownerId?: string | null,
@@ -377,17 +391,29 @@ export const riskScenariosService = defineService(
     businessValueCategoryIds?: Array<string>,
     sensitivityLifetimeYears?: number | null,
     decryptionHorizonYears?: number | null,
-  }): Promise<boolean> => {
-    const { primaryAssetIds: rawPrimaryAssetIds, businessValueCategoryIds: rawCategoryIds, ...fields } = values;
+    entryPath?: ScenarioEntryPath,
+    initialAccessTechniqueExternalId?: string | null,
+    framing?: ScenarioFraming,
+  }): Promise<{ entryChanged: boolean, accessNowAssumed: boolean } | undefined> => {
+    const {
+      primaryAssetIds: rawPrimaryAssetIds,
+      businessValueCategoryIds: rawCategoryIds,
+      entryPath,
+      initialAccessTechniqueExternalId,
+      ...rest
+    } = values;
+    const fields = { ...rest, ...entryPathColumns(entryPath, initialAccessTechniqueExternalId) };
     const primaryAssetIds = rawPrimaryAssetIds !== undefined ? [...new Set(rawPrimaryAssetIds)] : undefined;
     const requestedCategoryIds = rawCategoryIds !== undefined ? [...new Set(rawCategoryIds)] : undefined;
     return await atomic(async ({ repo: atomicRepo }) => {
       if (fields.ownerId) {
         await atomicRepo.validateOwnerId(fields.ownerId);
       }
-      if (await atomicRepo.findScenarioOrganizationId(id) === undefined) {
-        return false;
+      const before = await atomicRepo.findScenarioEntry(id);
+      if (before === undefined) {
+        return undefined;
       }
+      assertProposedEntry(scenarioProposalsOf(requireTenantId(eventOrigin), before.attackOutcomeId), values);
       if (Object.keys(fields).length > 0) {
         await atomicRepo.updateRiskScenario(id, fields);
       }
@@ -423,7 +449,10 @@ export const riskScenariosService = defineService(
           await atomicRepo.deleteRiskScenarioBusinessValueCategoriesByIds(id, toRemove);
         }
       }
-      return true;
+      return {
+        entryChanged: entryChanged(before, fields),
+        accessNowAssumed: fields.framing === 'access_assumed' && before.framing !== 'access_assumed',
+      };
     });
   },
   deleteRiskScenarios: async ({ repo }, ids: Array<string>) => await repo.deleteRiskScenarios(ids),

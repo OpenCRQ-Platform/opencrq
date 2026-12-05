@@ -30,6 +30,13 @@ const INITIAL_ACCESS_TECHNIQUES: ReadonlySet<string> = new Set([
 export const isInitialAccessTechnique = (techniqueExternalId: string): boolean =>
   INITIAL_ACCESS_TECHNIQUES.has(parentOf(techniqueExternalId));
 
+/** The parent initial access techniques the door plays, the ones a scenario can choose to enter through. */
+export const PLAYED_INITIAL_ACCESS_TECHNIQUES: ReadonlyArray<string> = [
+  ...EXPOSED_SERVICE_TECHNIQUES,
+  ...USER_REACHING_TECHNIQUES,
+  VALID_ACCOUNTS,
+];
+
 /** Compared on the parent technique: `T1566.002` is `T1566`. */
 export const isPlayedAtInitialAccess = (techniqueExternalId: string): boolean =>
   !NEVER_PLAYED_TECHNIQUES.has(parentOf(techniqueExternalId));

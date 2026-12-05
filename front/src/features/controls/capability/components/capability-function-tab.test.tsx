@@ -40,6 +40,7 @@ const CAPABILITY: CapabilityDetail = {
   crosswalk: [],
   securityPlatformFamilies: [],
   protectedFamilies: [],
+  rendersUnusable: [],
 };
 
 describe('CapabilityFunctionTab', () => {

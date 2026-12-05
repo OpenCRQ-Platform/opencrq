@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ScenarioControlPosture, WhatIfEntry } from './scenario-control-rows-utils';
-import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, selectTopControls } from './scenario-control-rows-utils';
+import { bestAleReduction, groupWhatIfByControl, isControlAtMaximum, isMaximalStep, isWhatIfStale, measuredTopControls, selectTopControls } from './scenario-control-rows-utils';
+
+const PQC = { controlId: 'pqc', externalId: 'PQC', name: 'Post-quantum cryptography', strengthRung: 'L1', coverageBucket: 'L2' } as const;
 
 const entry = (overrides: Partial<WhatIfEntry & { controlId: string }> = {}): WhatIfEntry & { controlId: string } => ({
   controlId: 'c1',
@@ -96,5 +98,58 @@ describe('selectTopControls', () => {
     const top = selectTopControls(whatIfByControl, controlById, 2);
 
     expect(top.map((row) => [row.controlId, row.externalId, row.dimension, row.aleReduction])).toEqual([['c1', 'IDP', 'coverage', 400], ['c2', 'EDR', 'deploy', 250]]);
+  });
+
+  it('should rank the measured levers with the others, the top rung taking the place of the same strength step', () => {
+    const { whatIfByControl } = groupWhatIfByControl([
+      entry({ controlId: 'pqc', dimension: 'strength', currentStrength: 'L2', upgradedStrength: 'L3', aleReductionMean: 500 }),
+      entry({ controlId: 'pqc', dimension: 'coverage', aleReductionMean: 300 }),
+      entry({ controlId: 'c2', dimension: 'deploy', aleReductionMean: 450 }),
+    ], new Set(['pqc', 'c2']));
+    const controlById = new Map([
+      ['pqc', { externalId: 'PQC', name: 'Post-quantum cryptography', strengthRung: 'L2' as const, coverageBucket: 'L1' as const }],
+      ['c2', { externalId: 'EDR', name: 'Endpoint Detection and Response', strengthRung: 'L0' as const, coverageBucket: 'L0' as const }],
+    ]);
+    const measured = measuredTopControls([{
+      ...PQC,
+      strengthRung: 'L2',
+      fixFailing: { failingAssets: 3, mean: 700 },
+      topRung: { currentStrength: 'L2', upgradedStrength: 'L3', mean: 500 },
+    }]);
+
+    const top = selectTopControls(whatIfByControl, controlById, 4, measured);
+
+    expect(top.map((row) => [row.controlId, row.dimension, row.measured?.kind ?? null, row.aleReduction])).toEqual([
+      ['pqc', 'coverage', 'fix-failing', 700],
+      ['pqc', 'strength', 'top-rung', 500],
+      ['c2', 'deploy', null, 450],
+      ['pqc', 'coverage', null, 300],
+    ]);
+  });
+
+  it('should leave the ranking as it was without a measured lever', () => {
+    const { whatIfByControl } = groupWhatIfByControl([entry({ aleReductionMean: 100 })], new Set(['c1']));
+    const controlById = new Map([['c1', { externalId: 'IDP', name: 'Identity Platform' }]]);
+
+    expect(selectTopControls(whatIfByControl, controlById, 3, [])).toEqual(selectTopControls(whatIfByControl, controlById, 3));
+  });
+});
+
+describe('measuredTopControls', () => {
+  it('should keep only the levers worth something', () => {
+    expect(measuredTopControls([{ ...PQC, fixFailing: { failingAssets: 2, mean: 0 }, topRung: null }])).toEqual([]);
+  });
+
+  it('should read the control from its lever, a control acting on none of the scenario techniques included', () => {
+    const [fix] = measuredTopControls([{ ...PQC, fixFailing: { failingAssets: 2, mean: 100 }, topRung: null }]);
+
+    expect(fix).toMatchObject({
+      controlId: 'pqc',
+      externalId: 'PQC',
+      name: 'Post-quantum cryptography',
+      currentStrength: 'L1',
+      currentCoverage: 'L2',
+      measured: { kind: 'fix-failing', failingAssets: 2 },
+    });
   });
 });

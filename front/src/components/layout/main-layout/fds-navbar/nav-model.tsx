@@ -210,6 +210,7 @@ export const getScopeNavigationNodes = ({ tenantId, hasManageSecurity, hasPlatfo
     { kind: 'single', id: 'organizations', label: t`All risk scopes`, icon: 'building-2', link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/risk-scopes', params })) },
     { kind: 'separator', id: 'separator-attack-surface' },
     { kind: 'single', id: 'assets', label: t`Assets`, icon: 'server', link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/assets', params })) },
+    { kind: 'single', id: 'suppliers', label: t`Suppliers`, icon: 'briefcase-business', link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/suppliers', params })) },
     { kind: 'single', id: 'findings', label: t`Findings`, icon: 'custom/binocular', link: scopedLink(linkOptions({ to: '/$tenantId/{-$organizationId}/findings', params })) },
     threatsNode(params),
     { kind: 'separator', id: 'separator-defenses' },

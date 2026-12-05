@@ -768,13 +768,13 @@ describe('Intrusion Set Analyses Service', () => {
   });
 
   describe('stored outcome probabilities', () => {
-    it('should store one probability per counter outcome at ingest', async () => {
+    it('should store one probability per counter outcome, the harvest included, at ingest', async () => {
       await services.withOrigin(adminOrigin).threatAnalyses.ingestBundle([buildParsedEntry('initial')], tenantId, 'stix-import');
       const [{ id: analysisId }] = await services.withOrigin(adminOrigin).threatAnalyses.list(DEFAULT_LIST_PARAMS).then((r) => r.items);
 
       const rows = await db.select().from(threatAnalysisOutcomeProbabilities).where(eq(threatAnalysisOutcomeProbabilities.analysisId, analysisId));
 
-      expect(rows).toHaveLength(7);
+      expect(rows).toHaveLength(8);
     });
 
     it('should admit an actor with no technique behind it on its stored percentage alone', async () => {

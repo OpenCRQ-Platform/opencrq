@@ -3,6 +3,7 @@ import type { SeedFunction } from '../../../../seed-registry';
 import { notInUuids } from '../../../../db/uuid-array';
 import { chunk, dedupeBy } from '../../../../seed-batch';
 import { registerSeed } from '../../../../seed-registry';
+import { isReadEdge, readEdgeFunctionSql } from '../edge-reading';
 import {
   controlCapabilities,
   controlCapabilityCrosswalk,
@@ -33,6 +34,7 @@ const idUpdate = { id: sql`excluded.id` };
 const edgeUpdate = {
   id: sql`excluded.id`,
   techniqueExternalId: sql`excluded.technique_external_id`,
+  unusableDuration: sql`excluded.unusable_duration`,
 };
 
 // Platform reference seed for the defensive-capability catalogue. Idempotent
@@ -52,7 +54,8 @@ export const seedControlCapabilities: SeedFunction = async (db) => {
     OR ${controlCapabilities.position} IS DISTINCT FROM excluded.position`;
   const rungDiverged = sql`${controlCapabilityStrengthRungLabels.label} IS DISTINCT FROM excluded.label`;
   const edgeDiverged = sql`${controlCapabilityEdges.id} IS DISTINCT FROM excluded.id
-    OR ${controlCapabilityEdges.techniqueExternalId} IS DISTINCT FROM excluded.technique_external_id`;
+    OR ${controlCapabilityEdges.techniqueExternalId} IS DISTINCT FROM excluded.technique_external_id
+    OR ${controlCapabilityEdges.unusableDuration} IS DISTINCT FROM excluded.unusable_duration`;
   const crosswalkDiverged = sql`${controlCapabilityCrosswalk.id} IS DISTINCT FROM excluded.id`;
 
   for (const rows of chunk(dedupeBy(controlCapabilitiesData, (cap) => cap.id))) {
@@ -102,12 +105,14 @@ export const seedControlCapabilities: SeedFunction = async (db) => {
     : sql`(${controlCapabilityStrengthRungLabels.capabilityId}, ${controlCapabilityStrengthRungLabels.rung}) NOT IN (${sql.join(rungKeys, sql`, `)})`);
 
   // A removal of a technique the catalogue no longer links removes nothing; an added one still adds it.
+  // A removal names the function the edge is read as, so a block turned classical renders-unusable keeps it.
   await db.delete(controlCapabilityTechniqueOverrides).where(and(
     eq(controlCapabilityTechniqueOverrides.kind, 'removed'),
     notExists(db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges).where(and(
       eq(controlCapabilityEdges.capabilityId, controlCapabilityTechniqueOverrides.capabilityId),
       eq(controlCapabilityEdges.mitreTechniqueId, controlCapabilityTechniqueOverrides.mitreTechniqueId),
-      eq(controlCapabilityEdges.function, controlCapabilityTechniqueOverrides.function),
+      eq(readEdgeFunctionSql(controlCapabilityEdges), controlCapabilityTechniqueOverrides.function),
+      isReadEdge(controlCapabilityEdges),
     ))),
   ));
 };

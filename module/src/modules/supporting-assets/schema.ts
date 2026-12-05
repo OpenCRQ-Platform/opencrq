@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceState, ExpectationType } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
@@ -50,6 +50,9 @@ export const ASSET_EVIDENCE_KEY = [
   { column: 'expectationType', type: 'text' },
   { column: 'securityPlatformType', type: 'text' },
   { column: 'sourceScenarioId', type: 'text' },
+  { column: 'misconfigurationCheck', type: 'text' },
+  { column: 'misconfigurationKind', type: 'text' },
+  { column: 'misconfigurationPort', type: 'integer' },
 ] as const;
 export const TAG_NAME_UNIQUE = 'tags_tenant_name_uq';
 export const EVIDENCE_HISTORY_TENANT_FK = 'asset_evidence_history_evidence_tenant_fk';
@@ -552,11 +555,16 @@ export const assetEvidence = pgTable('asset_evidence', {
   id: uuid('id').primaryKey(),
   supportingAssetId: uuid('supporting_asset_id').notNull().references(() => supportingAssets.id, { onDelete: 'cascade' }),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  // Exactly one of cveId or mitreTechniqueId must be non-null (enforced by check constraint below)
+  // Exactly one of cveId, mitreTechniqueId or misconfigurationKind is non-null (check constraint below)
   cveId: uuid('cve_id'),
   mitreTechniqueId: uuid('mitre_technique_id').references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   // null when cveId is set; 'detection' or 'prevention' when mitreTechniqueId is set
   expectationType: text('expectation_type').$type<ExpectationType>(),
+  /** The check that found the misconfiguration, set with its kind and on a misconfiguration only. */
+  misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
+  misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
+  /** The port the check found the misconfiguration on, null when it named none. */
+  misconfigurationPort: integer('misconfiguration_port'),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
   sourceScenarioId: text('source_scenario_id'),
@@ -592,7 +600,7 @@ export const assetEvidence = pgTable('asset_evidence', {
 }, (table) => [
   check(
     'asset_evidence_fk_exclusive_chk',
-    sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL)`,
+    sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NOT NULL AND ${table.misconfigurationKind} IS NOT NULL)`,
   ),
   // connectorId left the identity: the same CVE or technique on the same asset is one finding
   // whatever number of connectors report it (CAP-3). Per-connector provenance now lives on
@@ -604,6 +612,9 @@ export const assetEvidence = pgTable('asset_evidence', {
     table.expectationType,
     table.securityPlatformType,
     table.sourceScenarioId,
+    table.misconfigurationCheck,
+    table.misconfigurationKind,
+    table.misconfigurationPort,
   ).nullsNotDistinct(),
   // The CVE and technique pages read the findings of one flaw. A CVE row belongs to one tenant; a
   // technique is shared by every tenant, hence the tenant beside it. They prefix the state indexes
@@ -617,6 +628,8 @@ export const assetEvidence = pgTable('asset_evidence', {
   index('asset_evidence_cve_state_idx').on(table.cveId, table.currentState, table.id).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_cve_changed_idx').on(table.cveId, table.currentStateChangedAt, table.id).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_technique_state_idx').on(table.mitreTechniqueId, table.tenantId, table.currentState, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
+  // The findings list narrowed to misconfigurations, which no flaw table indexes.
+  index('asset_evidence_misconfiguration_tenant_idx').on(table.tenantId, table.misconfigurationKind).where(sql`${table.misconfigurationKind} IS NOT NULL`),
   index('asset_evidence_technique_changed_idx').on(table.mitreTechniqueId, table.tenantId, table.currentStateChangedAt, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_id_tenant_id_uq').on(table.id, table.tenantId),

@@ -1,0 +1,194 @@
+import { Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
+import { plural, t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import type { FunctionComponent, ReactElement } from 'react';
+import type { TRPCRouter } from '@app/back/src/types/trpc-router';
+import type { inferRouterOutputs } from '@trpc/server';
+import type { MisconfigurationCheck } from '@app/module/client';
+import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import { DataPageLayout } from '../../../components/ui/data-page-layout';
+import { EmptyValue } from '../../../components/ui/empty-value';
+import { InfoTooltip, SectionCard } from '../../../components/shared';
+import { useTRPC } from '../../../lib';
+import { formatDateTime, formatDollar, formatDollarChange } from '../../../utils';
+import { AleReductionFigure } from '../../risk-scenarios/components/ale-reduction-figure';
+import { leverOfShare } from '../../risk-scenarios/measured-controls-utils';
+import { OlderThanAleChip } from '../../treatment-plans/ui/plan-chips';
+
+type FixAssetScenarioRow = inferRouterOutputs<TRPCRouter>['crqIndicators']['getFixAssetGains'][number];
+
+const COLUMN_SIZES = { name: 320, ale: 180, gain: 280 };
+
+const NotComputed: FunctionComponent<{ label: string, reason: ReactElement }> = ({ label, reason }) => (
+  <div className="flex items-center gap-1">
+    <span className="text-default-secondary">{label}</span>
+    <InfoTooltip label={t`Why this gain is not computed`}>{reason}</InfoTooltip>
+  </div>
+);
+
+const shareCaption = (gain: { failingAssets: number, mean: number }, controlName: string, supplier: FixAssetScenarioRow['supplier']): string => {
+  const { failingAssets } = gain;
+  const total = formatDollarChange(-leverOfShare(gain).mean);
+  if (supplier === null) {
+    return plural(failingAssets, {
+      one: `The whole lever of ${controlName}: this is its only failing asset.`,
+      other: `≈1/# of ${total}, fixing all # failing assets`,
+    });
+  }
+  const supplierName = supplier.name;
+  return plural(failingAssets, {
+    one: `Ask ${supplierName}: this is its only endpoint failing ${controlName}.`,
+    other: `Ask ${supplierName}: ≈1/# of ${total}, the gain if it fixes all # failing endpoints`,
+  });
+};
+
+const ASSET_PASSES_LINE = (): string => t`This asset already negotiates hybrid post-quantum key exchange; fixing this does not change the harvest now, decrypt later risk.`;
+
+const FixAssetGainCell: FunctionComponent<{ row: FixAssetScenarioRow }> = ({ row }) => {
+  const { gain, controlName, supplier, aleMean: baselineAle } = row;
+  switch (gain.state) {
+    case 'asset-passes':
+      return <Text variant="content-caption" className="text-default-secondary">{ASSET_PASSES_LINE()}</Text>;
+    case 'amount': {
+      const share = shareCaption(gain, controlName, supplier);
+      return (
+        <div className="flex flex-col items-start">
+          <AleReductionFigure mean={gain.mean} p10={gain.p10} p90={gain.p90} baselineAle={baselineAle} />
+          <Text variant="content-caption" className="text-default-secondary">{share}</Text>
+        </div>
+      );
+    }
+    case 'zero':
+      return (
+        <div className="flex items-center gap-1">
+          <span>{formatDollar(0)}</span>
+          <InfoTooltip label={t`Why fixing it is worth nothing`}>
+            <Trans>Fixing every failing asset of this control does not lower the simulated annual loss of this scenario, so no single asset does either.</Trans>
+          </InfoTooltip>
+        </div>
+      );
+    case 'none-failing':
+      return (
+        <NotComputed
+          label={t`Not priced`}
+          reason={<Trans>The latest simulation of this scenario counted no failing asset for this control: the check failed after it. Recompute the scenario's control levers to price this fix.</Trans>}
+        />
+      );
+    case 'no-ale':
+      return (
+        <NotComputed
+          label={t`Not computed`}
+          reason={<Trans>The control levers were computed while this scenario had no annual loss exposure, so no fix could be priced. Give the scenario a threat event frequency and a loss magnitude, then recompute them.</Trans>}
+        />
+      );
+    case 'not-computed':
+      return (
+        <NotComputed
+          label={t`Not computed`}
+          reason={<Trans>No simulation has priced the control levers of this scenario yet. Run a CRQ simulation.</Trans>}
+        />
+      );
+  }
+};
+
+const gainColumn = (): ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown> => ({
+  id: 'gain',
+  accessorFn: (row) => (row.gain.state === 'amount' ? row.gain.mean : null),
+  header: t`Fix gain (share)`,
+  size: COLUMN_SIZES.gain,
+  cell: ({ row }): ReactElement => {
+    const { olderThanHeadline, computedAt } = row.original;
+    const computedOn = computedAt === null ? null : formatDateTime(computedAt);
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <FixAssetGainCell row={row.original} />
+        {olderThanHeadline && <OlderThanAleChip />}
+        {olderThanHeadline && computedOn !== null && (
+          <Text variant="content-caption" className="text-default-secondary"><Trans>Computed on {computedOn}</Trans></Text>
+        )}
+      </div>
+    );
+  },
+});
+
+const scenarioColumns = (withGain: boolean): Array<ColumnDefWithOptionsHeader<FixAssetScenarioRow, unknown>> => [
+  {
+    id: 'name',
+    accessorFn: (row) => row.name,
+    header: t`Risk scenario`,
+    size: COLUMN_SIZES.name,
+    cell: ({ row }): ReactElement => {
+      const { id, name, organizationId } = row.original;
+      return (
+        <Link
+          to="/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId"
+          params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', organizationId, riskScenarioId: id })}
+          className="text-filigran-brand-primary hover:underline focus-visible:underline"
+        >
+          {name}
+        </Link>
+      );
+    },
+  },
+  {
+    id: 'ale',
+    accessorFn: (row) => row.aleMean,
+    header: t`Annual Loss Exposure`,
+    size: COLUMN_SIZES.ale,
+    cell: ({ row }): ReactElement => (row.original.aleMean === null ? <EmptyValue /> : <span>{formatDollar(row.original.aleMean)}</span>),
+  },
+  ...(withGain ? [gainColumn()] : []),
+];
+
+const FixAssetGainsInfoTooltip: FunctionComponent = () => (
+  <InfoTooltip label={t`How these gains are computed`} side="bottom">
+    <span><Trans>This finding carries no risk of its own: the risk comes from the coverage of the control its check measures. Each gain is a share of that control's lever, not an exact evaluation of this asset.</Trans></span>
+    <span><Trans>The lever is the annual loss the scenario would lose if every one of your assets failing the check passed, priced on the run's own worlds. The share divides it by the number of failing assets, whatever data each one carries.</Trans></span>
+    <span><Trans>A supplier's endpoint is theirs to fix: its share is of asking that supplier to fix every one of its endpoints failing the check, never of your own lever.</Trans></span>
+  </InfoTooltip>
+);
+
+interface FixAssetGainsCardProps {
+  supportingAssetId: string,
+  checkName: MisconfigurationCheck,
+}
+
+/** What fixing a misconfiguration is worth in each harvest now, decrypt later scenario whose data its asset carries. */
+export const FixAssetGainsCard: FunctionComponent<FixAssetGainsCardProps> = ({ supportingAssetId, checkName }) => {
+  const trpc = useTRPC();
+  const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getFixAssetGains.queryOptions({ supportingAssetId, checkName }));
+  const assetPasses = data !== undefined && data.length > 0 && data.every((row) => row.gain.state === 'asset-passes');
+
+  return (
+    <SectionCard title={t`What fixing it is worth`} headerAction={<FixAssetGainsInfoTooltip />}>
+      {isLoading ? (
+        <SkeletonGroup label={t`Loading`} loading className="flex flex-col gap-3">
+          <Skeleton className="h-24 w-full" />
+        </SkeletonGroup>
+      ) : isError || data === undefined ? (
+        <Text variant="content-compact" className="text-default-secondary"><Trans>Could not load the risk scenarios.</Trans></Text>
+      ) : data.length === 0 ? (
+        <Text variant="content-compact" className="text-default-secondary">
+          <Trans>This asset carries the data of none of your harvest now, decrypt later scenarios, so fixing it lowers none of their risk. Link it to the primary assets whose data it transmits or stores.</Trans>
+        </Text>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Text variant="content-compact">
+            {assetPasses
+              ? ASSET_PASSES_LINE()
+              : <Trans>Each gain is about 1/N of fixing all N failing assets of its scenario, and the shares do not add up exactly.</Trans>}
+          </Text>
+          <DataPageLayout
+            data={data}
+            columns={scenarioColumns(!assetPasses)}
+            storageKey="fix-asset-gains"
+            enableSorting={false}
+            hideToolbar
+          />
+        </div>
+      )}
+    </SectionCard>
+  );
+};

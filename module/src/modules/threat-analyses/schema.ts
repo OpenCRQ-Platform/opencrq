@@ -49,6 +49,11 @@ export const threatAnalyses = pgTable('threat_analyses', {
   /** When the judgment set the actor's judged probabilities come from was made, null when none is judged. */
   outcomeJudgedAt: timestamp('outcome_judged_at', { withTimezone: true, mode: 'date' }),
   /**
+   * Whether the upstream object's own labels carry `HARVEST_LABEL`. Stored, unlike the other labels,
+   * because a labelled campaign passes it to the threats it is attributed to when they are ingested.
+   */
+  harvestLabelled: boolean('harvest_labelled').notNull().default(false),
+  /**
    * Written by the `threat-activity-recompute` job, never by an ingestion and never at read
    * time. `activity_computed_at` tells an actor an ingestion touched (`updated_at` moved past it)
    * from one already folded, and `activity_gate` the confidence gate that fold applied, which is how
@@ -301,8 +306,7 @@ defineSecurityPolicies(threatActivityAnchors, tenantIsolationPolicy);
 /**
  * One row per (analysis, attack outcome) holding the probability the offline model gives the actor
  * of leading to that outcome. Every outcome has a row, low probabilities included: a campaign
- * reads its group's seven probabilities, so an absent row would be read as zero rather than as
- * unknown.
+ * reads its group's probabilities, so an absent row would be read as zero rather than as unknown.
  *
  * `tenant_id` is denormalized so the row uses the plain tenant policy rather than a correlated
  * subquery through `analysis_id` on every read, and so the selection index can lead with it.
@@ -314,7 +318,14 @@ export const threatAnalysisOutcomeProbabilities = pgTable('threat_analysis_outco
   probability: doublePrecision('probability').notNull(),
   /** Whether a judgment set gave this probability, rather than the counter filling an outcome it leaves out. */
   judged: boolean('judged').notNull().default(false),
+  /**
+   * Whether the judgment is the analyst's `HARVEST_LABEL`, on the threat or on a campaign attributed
+   * to it, rather than a judgment set. Unlike a judgment set, the label leaves `outcome_evidence_sufficient`
+   * to the counter: it judges one outcome, so it must not make the counter's others weigh.
+   */
+  judgedByLabel: boolean('judged_by_label').notNull().default(false),
 }, (table) => [
+  check('threat_analysis_outcome_probabilities_label_judged_ck', sql`NOT ${table.judgedByLabel} OR ${table.judged}`),
   primaryKey({ name: 'threat_analysis_outcome_probabilities_pk', columns: [table.tenantId, table.analysisId, table.attackOutcomeId] }),
   index('threat_analysis_outcome_probabilities_tenant_outcome_probability_idx').on(table.tenantId, table.attackOutcomeId, table.probability.desc().nullsFirst()),
   // Composite so a row can never sit in another tenant than its analysis or its outcome. The primary

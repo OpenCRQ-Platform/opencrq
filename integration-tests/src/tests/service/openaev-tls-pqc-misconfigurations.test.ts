@@ -1,0 +1,168 @@
+import type { EventOrigin } from '@app/module';
+import { assetEvidence, findingScores } from '@app/module';
+import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
+import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
+import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+const page = <T>(content: Array<T>) => ({ content, last: true, totalElements: content.length, totalPages: 1, number: 0, size: 100 });
+
+/** One OpenAEV tenant holding finished `tls-pqc` atomic testings, each with its findings. */
+const fakeOpenaev = (checks: Array<{ inject: OpenaevInjectDetail, findings: Array<OpenaevInjectFinding> }>): OpenaevTlsPqcClient => ({
+  searchAtomicTestings: () => Promise.resolve(page(checks.map(({ inject }) => ({ inject_id: inject.inject_id, inject_type: 'openaev_tls_pqc', inject_updated_at: new Date().toISOString() })))),
+  searchFinishedSimulations: () => Promise.resolve(page([])),
+  searchSimulationInjects: () => Promise.resolve(page([])),
+  getInject: (_tenantId: string, injectId: string) => Promise.resolve(checks.find(({ inject }) => inject.inject_id === injectId)!.inject),
+  searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(checks.find(({ inject }) => inject.inject_id === injectId)!.findings)),
+  getAssetExecutionTraces: () => Promise.resolve([]),
+  listAssetGroups: () => Promise.resolve([]),
+});
+
+const check = (injectId: string, finishedAt: Date, assetIds: Array<string>, findings: Array<OpenaevInjectFinding>) => ({
+  inject: {
+    inject_id: injectId,
+    inject_exercise: null,
+    inject_injector_contract: { injector_contract_injector_type: 'openaev_tls_pqc' },
+    inject_status: { status_name: 'SUCCESS', tracking_end_date: finishedAt.toISOString() },
+    inject_assets: assetIds,
+    inject_asset_groups: [],
+  },
+  findings,
+});
+
+const finding = (value: string, assetIds: Array<string>): OpenaevInjectFinding => ({
+  finding_id: uuidv7(),
+  finding_type: 'vulnerability',
+  finding_value: value,
+  finding_assets: assetIds.map((assetId) => ({ asset_id: assetId })),
+});
+
+const NO_TLS13 = 'portal.example:443: TLS 1.3 not supported [no TLS 1.3]';
+const NO_HYBRID = 'portal.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group x25519): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]';
+
+describe('OpenAEV tls-pqc misconfigurations', () => {
+  let adminOrigin: EventOrigin;
+  let connectorOrigin: EventOrigin;
+  let connectorId: string;
+  let assetId: string;
+
+  const sync = async (client: OpenaevTlsPqcClient, assetIdMap: Map<string, string> = new Map([['oaev-portal', assetId]])) =>
+    syncTlsPqcChecks({
+      client,
+      svc: services.withOrigin(connectorOrigin),
+      connectorId,
+      openaevTenantId: 'oaev-tenant',
+      assetIdMap,
+      signal: new AbortController().signal,
+      now: () => new Date(),
+    });
+
+  const list = async (params: { type?: 'misconfiguration' | 'vulnerability' | 'technique' | null, state?: 'applicable' | 'dismissed' | null } = {}) =>
+    services.withOrigin(adminOrigin).findingScore.listScoredFindings({
+      page: 1, limit: 50, state: params.state === undefined ? null : params.state, source: null, type: params.type ?? null, search: null, mappedToOrganizationId: null, sortBy: 'name', sortDesc: false,
+    });
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+    connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
+    assetId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
+      id: assetId, name: 'portal', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
+    });
+  });
+
+  it('imports a finding on a known asset as a misconfiguration with its defect, port, check and date', async () => {
+    const finishedAt = new Date(Date.now() - 3_600_000);
+    await sync(fakeOpenaev([check('inject-1', finishedAt, ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
+
+    const { items } = await list();
+    expect(items).toEqual([expect.objectContaining({
+      supportingAssetId: assetId,
+      currentState: 'applicable',
+      cveId: null,
+      mitreTechniqueExternalId: null,
+      misconfigurationCheck: 'tls-pqc',
+      misconfigurationKind: 'no_tls13',
+      misconfigurationPort: 443,
+      score: null,
+      sources: ['openaev'],
+      lastEvaluatedAt: finishedAt,
+    })]);
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(items[0].evidenceId);
+    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationPort: 443, misconfigurationCheck: 'tls-pqc', sourceInjectId: 'inject-1' });
+    expect(detail!.sources[0].reason).toBe('portal.example:443: TLS 1.3 not supported');
+  });
+
+  it('skips a finding on an asset OpenCRQ does not know and one on a target with no asset', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-unknown'], [
+      finding(NO_TLS13, ['oaev-unknown']),
+      finding(NO_TLS13, []),
+    ])]));
+
+    expect((await list()).total).toBe(0);
+  });
+
+  it('creates no duplicate when the same results are synced twice', async () => {
+    const openaev = fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal']), finding(NO_HYBRID, ['oaev-portal'])])]);
+
+    await sync(openaev);
+    await sync(openaev);
+
+    const { items } = await list();
+    expect(items.map((item) => item.misconfigurationKind).sort()).toEqual(['no_hybrid_key_exchange', 'no_tls13']);
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(items[0].evidenceId);
+    expect(detail!.sources).toHaveLength(1);
+  });
+
+  it('closes a misconfiguration the latest finished check on its asset no longer reports', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal']), finding(NO_HYBRID, ['oaev-portal'])])]));
+
+    await sync(fakeOpenaev([check('inject-2', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_HYBRID, ['oaev-portal'])])]));
+
+    const { items } = await list();
+    expect(items.map((item) => [item.misconfigurationKind, item.currentState]).sort()).toEqual([
+      ['no_hybrid_key_exchange', 'applicable'],
+      ['no_tls13', 'dismissed'],
+    ]);
+    expect(items.find((item) => item.misconfigurationKind === 'no_tls13')?.stateOrigin).toBe('no_longer_reported');
+  });
+
+  it('closes every misconfiguration of an asset whose latest check found nothing', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
+
+    await sync(fakeOpenaev([check('inject-2', new Date(Date.now() - 3_600_000), ['oaev-portal'], [])]));
+
+    expect((await list({ state: 'applicable' })).total).toBe(0);
+  });
+
+  it('filters the findings list on the misconfiguration type', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
+
+    expect((await list({ type: 'misconfiguration' })).total).toBe(1);
+    expect((await list({ type: 'vulnerability' })).total).toBe(0);
+    expect((await list({ type: 'technique' })).total).toBe(0);
+  });
+
+  it('gives a misconfiguration no finding score and leaves the asset posture alone', async () => {
+    await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 3_600_000), ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
+
+    await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
+
+    const [evidence] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    expect(await db.select().from(findingScores).where(eq(findingScores.assetEvidenceId, evidence.id))).toEqual([]);
+    expect(await services.withOrigin(adminOrigin).findingScore.getAssetPosture(assetId)).toBeNull();
+  });
+});

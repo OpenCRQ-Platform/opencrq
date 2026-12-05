@@ -91,6 +91,12 @@ describe('Primary Assets Validation (HTTP/tRPC)', () => {
     expect(res.json.error.data.code).toBe('BAD_REQUEST');
   });
 
+  it.each([0, 101, 2.5])('should refuse a sensitivity lifetime of %s years', async (sensitivityLifetimeYears) => {
+    const res = await client.mutation('primaryAssets.createPrimaryAsset', { ...createPayload([personalData]), sensitivityLifetimeYears }, { tenantId });
+
+    expect(res.json.error.data.code).toBe('BAD_REQUEST');
+  });
+
   it('should store the onboarding template and return it on the list', async () => {
     const created = await client.mutation('primaryAssets.createPrimaryAsset', {
       ...createPayload([personalData]), onboardingTemplate: 'customer-data',
@@ -129,11 +135,13 @@ describe('Primary Assets Validation (HTTP/tRPC)', () => {
 
   it('should return the native fields on the list', async () => {
     await client.mutation('primaryAssets.createPrimaryAsset', {
-      ...createPayload([personalData]), reference: 'FIN-03', businessFunction: 'Finance', traceability: 'high', rtoMinutes: 240,
+      ...createPayload([personalData]), reference: 'FIN-03', businessFunction: 'Finance', traceability: 'high', rtoMinutes: 240, sensitivityLifetimeYears: 25,
     }, { tenantId });
 
     const res = await client.query('primaryAssets.getPrimaryAssets', { organizationId }, { tenantId });
 
-    expect(res.json.result.data[0]).toMatchObject({ reference: 'FIN-03', businessFunction: 'Finance', traceability: 'high', rtoMinutes: 240 });
+    expect(res.json.result.data[0]).toMatchObject({
+      reference: 'FIN-03', businessFunction: 'Finance', traceability: 'high', rtoMinutes: 240, sensitivityLifetimeYears: 25,
+    });
   });
 });

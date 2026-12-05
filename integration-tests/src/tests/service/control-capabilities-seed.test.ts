@@ -48,17 +48,17 @@ describe('Control capability catalogue seed', () => {
     expect(edges.every((e) => e.mitreTechniqueId !== null)).toBe(true);
   });
 
-  // The defense catalogue links a device to a technique by block, detect, evict or repair; only
-  // block (prevent) and detect have a counterpart here.
-  it('seeds the two-function catalogue with no duplicate edge', async () => {
+  // The defense catalogue links a device to a technique by block, detect, renders unusable, evict or
+  // repair; evict and repair have no counterpart here.
+  it('seeds the block, detect and renders-unusable edges with no duplicate edge', async () => {
     const edges = await db.select().from(controlCapabilityEdges);
-    expect(edges).toHaveLength(9587);
+    expect(edges).toHaveLength(9600);
 
     const byFunction = edges.reduce<Record<string, number>>(
       (acc, edge) => ({ ...acc, [edge.function]: (acc[edge.function] ?? 0) + 1 }),
       {},
     );
-    expect(byFunction).toEqual({ prevent: 1316, detect: 8271 });
+    expect(byFunction).toEqual({ prevent: 1311, detect: 8271, renders_unusable: 18 });
 
     const keys = edges.map((e) => `${e.capabilityId}|${e.mitreTechniqueId}|${e.function}`);
     expect(new Set(keys).size).toBe(edges.length);
@@ -135,7 +135,7 @@ describe('Control capability catalogue re-seed', () => {
       expect(await db.select().from(controlCapabilityEdges).where(eq(controlCapabilityEdges.id, edgeId))).toEqual([]);
       expect(await db.select().from(controlCapabilityCrosswalk).where(eq(controlCapabilityCrosswalk.id, crosswalkId))).toEqual([]);
       expect(await db.select().from(controlCapabilityStrengthRungLabels).where(eq(controlCapabilityStrengthRungLabels.capabilityId, formerId))).toEqual([]);
-      expect(await db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges)).toHaveLength(9587);
+      expect(await db.select({ id: controlCapabilityEdges.id }).from(controlCapabilityEdges)).toHaveLength(9600);
     } finally {
       await db.delete(controlCapabilities).where(eq(controlCapabilities.id, formerId));
     }

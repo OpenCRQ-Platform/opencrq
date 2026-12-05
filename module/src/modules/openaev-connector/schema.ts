@@ -1,4 +1,5 @@
-import { boolean, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { integrationSettings } from '../integration-settings/schema';
 import { supportingAssets } from '../supporting-assets/schema';
@@ -11,6 +12,16 @@ export type ScanResult = (typeof SCAN_RESULTS)[number];
 export const OPENAEV_STREAMS = ['attack', 'vulnerability'] as const;
 export type OpenaevStream = (typeof OPENAEV_STREAMS)[number];
 
+/**
+ * The finished `tls-pqc` checks, read through the inject routes rather than a snapshot stream: its
+ * row's cursor is the instant the last completed reading started, which a fallback off the snapshot
+ * routes keeps.
+ */
+export const TLS_PQC_STREAM = 'tls-pqc';
+export type OpenaevSyncStreamName = OpenaevStream | typeof TLS_PQC_STREAM;
+
+export const isOpenaevSnapshotStream = (stream: OpenaevSyncStreamName): stream is OpenaevStream => stream !== TLS_PQC_STREAM;
+
 // One row per (connector, OpenAEV tenant, snapshot stream): where the differential read resumes and
 // where the weekly full walk stands. The three walk timestamps are the full walk's only memory, so it
 // survives a crashed or aborted run.
@@ -19,7 +30,7 @@ export const openaevSyncStreams = pgTable('openaev_sync_streams', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
   openaevTenantId: text('openaev_tenant_id').notNull(),
-  stream: text('stream').notNull().$type<OpenaevStream>(),
+  stream: text('stream').notNull().$type<OpenaevSyncStreamName>(),
   cursor: text('cursor'),
   // Non-null for as long as a full walk is in progress.
   fullWalkStartedAt: timestamp('full_walk_started_at', { withTimezone: true, mode: 'date' }),
@@ -111,3 +122,57 @@ export const openaevScanMeasurements = pgTable('openaev_scan_measurements', {
 ]);
 
 defineSecurityPolicies(openaevScanMeasurements, tenantIsolationPolicy);
+
+/** The OpenAEV checks a per-asset verdict is read from. */
+export const OPENAEV_CHECK_NAMES = ['tls-pqc'] as const;
+export type OpenaevCheckName = (typeof OPENAEV_CHECK_NAMES)[number];
+
+export const CHECK_VERDICTS = ['passed', 'failed', 'skipped'] as const;
+export type CheckVerdict = (typeof CHECK_VERDICTS)[number];
+
+/** What says the check reached the asset: its own trace on it, or the inject's targets and findings. */
+export const CHECK_VERDICT_SOURCES = ['trace', 'deduction'] as const;
+export type CheckVerdictSource = (typeof CHECK_VERDICT_SOURCES)[number];
+
+const literals = (values: ReadonlyArray<string>) => sql.raw(values.map((value) => `'${value}'`).join(', '));
+
+/**
+ * The verdict of one finished OpenAEV check inject on one OpenAEV asset, one row per (asset, inject):
+ * the rows of an asset are its history, the latest `checked_at` its current verdict. A trace's verdict
+ * is never replaced by a deduction on the same inject.
+ */
+export const openaevCheckVerdicts = pgTable('openaev_check_verdicts', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
+  supportingAssetId: uuid('supporting_asset_id').notNull(),
+  // Two OpenAEV assets the matcher folds onto one supporting asset are checked apart.
+  openaevAssetId: text('openaev_asset_id').notNull(),
+  checkName: text('check_name').notNull().$type<OpenaevCheckName>(),
+  injectId: text('inject_id').notNull(),
+  simulationId: text('simulation_id'),
+  verdict: text('verdict').notNull().$type<CheckVerdict>(),
+  source: text('source').notNull().$type<CheckVerdictSource>(),
+  // The inject's finish date.
+  checkedAt: timestamp('checked_at', { withTimezone: true, mode: 'date' }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('openaev_check_verdicts_inject_asset_idx').on(table.connectorId, table.openaevAssetId, table.checkName, table.injectId),
+  foreignKey({
+    name: 'openaev_check_verdicts_supporting_asset_tenant_fk',
+    columns: [table.supportingAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
+  }).onDelete('cascade'),
+  index('openaev_check_verdicts_asset_latest_idx').on(
+    table.tenantId,
+    table.supportingAssetId,
+    table.checkName,
+    table.checkedAt.desc().nullsFirst(),
+    table.id.desc().nullsFirst(),
+  ),
+  check('openaev_check_verdicts_check_name_ck', sql`${table.checkName} IN (${literals(OPENAEV_CHECK_NAMES)})`),
+  check('openaev_check_verdicts_verdict_ck', sql`${table.verdict} IN (${literals(CHECK_VERDICTS)})`),
+  check('openaev_check_verdicts_source_ck', sql`${table.source} IN (${literals(CHECK_VERDICT_SOURCES)})`),
+]);
+
+defineSecurityPolicies(openaevCheckVerdicts, tenantIsolationPolicy);

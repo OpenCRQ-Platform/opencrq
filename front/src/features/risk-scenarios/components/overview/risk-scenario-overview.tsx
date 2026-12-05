@@ -11,7 +11,9 @@ import { useMissingDataItems } from '../use-missing-data-items';
 import { AleDecompositionCard } from './ale-decomposition-card';
 import { DescriptionCard } from './description-card';
 import { FindingsSummaryCard } from './findings-summary-card';
+import { HarvestLossOddsCard } from './harvest-loss-odds-card';
 import { MostActiveThreatsCard } from './most-active-threats-card';
+import { OutsideHarvestReachNotice } from './outside-harvest-reach-notice';
 import { ScenarioLossExceedanceCard } from './scenario-loss-exceedance-card';
 import { TechniqueCoverageCard } from './technique-coverage-card';
 import { TopControlsCard } from './top-controls-card';
@@ -29,7 +31,7 @@ interface RiskScenarioOverviewProps {
 
 export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> = ({ riskScenario }) => {
   const trpc = useTRPC();
-  const { topControlsToImprove, hasWhatIfData, isWhatIfStale, isMixturePending, isLoading: isLoadingControls, latestRun } = useScenarioControlRows({
+  const { topControlsToImprove, hasTopControls, isWhatIfStale, isMixturePending, isLoading: isLoadingControls, latestRun } = useScenarioControlRows({
     riskScenarioId: riskScenario.id,
     organizationId: riskScenario.organizationId,
     attackOutcomeId: riskScenario.attackOutcome?.id ?? '',
@@ -65,7 +67,9 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
         pending={isPlaceholderData}
         windowId={windowId}
         onWindowChange={setWindowId}
+        notice={noMappedAsset ? undefined : <OutsideHarvestReachNotice riskScenarioId={riskScenario.id} />}
       />
+      {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
       {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}
       <DescriptionCard
         description={riskScenario.description}
@@ -87,7 +91,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
       <TopControlsCard
         topControlsToImprove={topControlsToImprove}
         isLoading={isLoadingControls}
-        hasWhatIfData={hasWhatIfData && !noMappedAsset}
+        hasWhatIfData={hasTopControls && !noMappedAsset}
         isMixturePending={isMixturePending}
       />
 
