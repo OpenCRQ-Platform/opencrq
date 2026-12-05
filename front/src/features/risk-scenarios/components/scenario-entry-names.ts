@@ -6,7 +6,13 @@ export const scenarioFramingNames = (): Record<ScenarioFraming, string> => ({
   access_assumed: t`Access to the traffic assumed`,
 });
 
-export const scenarioEntryPathNames = (): Record<ScenarioEntryPath, string> => ({
+/** The framing as the end of a scenario's default name. */
+export const scenarioFramingNameSuffixes = (): Record<ScenarioFraming, string> => ({
+  full_chain: t`full chain`,
+  access_assumed: t`access assumed`,
+});
+
+export const scenarioEntryPathNames =(): Record<ScenarioEntryPath, string> => ({
   any_initial_access: t`Any initial access`,
   chosen_initial_access: t`A chosen initial access`,
   already_inside: t`Already inside the estate`,

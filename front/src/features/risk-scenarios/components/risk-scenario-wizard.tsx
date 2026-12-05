@@ -16,7 +16,7 @@ import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { countCompatibleCells, generateScenarioName, partitionAssetsByCompatibility, resolveAssetNames } from '../risk-scenario-utils';
 import { DEFAULT_SCENARIO_ENTRY, scenarioEntryInput, scenarioEntrySchema } from '../scenario-entry-utils';
 import { ScenarioEntryFields } from './scenario-entry-fields';
-import { entryPathLabel, scenarioFramingNames } from './scenario-entry-names';
+import { entryPathLabel, scenarioFramingNames, scenarioFramingNameSuffixes } from './scenario-entry-names';
 import { WizardMultiSelectionGrid, WizardSelectionGrid } from './wizard-selection-card';
 
 const formSchema = z.object({
@@ -133,12 +133,13 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
     const outcome = attackOutcomes?.find((o) => o.id === attackOutcomeId);
     const outcomeName = outcome?.name;
     const assetNames = resolveAssetNames(primaryAssetIds, primaryAssets);
+    const framingName = outcome?.scenarioProposals.includes('framing') ? scenarioFramingNameSuffixes()[entry.framing] : undefined;
 
-    const scenarioName = generateScenarioName({ outcomeName, assetNames });
+    const scenarioName = generateScenarioName({ outcomeName, assetNames, framingName });
     if (scenarioName) {
       form.setValue('name', scenarioName);
     }
-  }, [attackOutcomeId, primaryAssetIds, attackOutcomes, primaryAssets, form]);
+  }, [attackOutcomeId, primaryAssetIds, attackOutcomes, primaryAssets, entry.framing, form]);
 
   // Resolve selected names for review summary
   const selectedOutcome = attackOutcomes?.find((o) => o.id === attackOutcomeId);
@@ -329,7 +330,7 @@ export const RiskScenarioWizard: FunctionComponent<RiskScenarioWizardProps> = ({
               )}
               <ReviewSummaryCard label={t`Attack Outcome`} name={selectedOutcomeName ?? EMPTY_VALUE} />
               {proposals.includes('framing') && <ReviewSummaryCard label={t`Framing`} name={scenarioFramingNames()[entry.framing]} />}
-              {proposals.includes('entry_path') && <ReviewSummaryCard label={t`Entry path`} name={entryPathLabel(entry, entryTechniques)} />}
+              {proposals.includes('entry_path') && <ReviewSummaryCard label={t`Entry path`} name={proposals.includes('framing') && entry.framing === 'access_assumed' ? t`Not used, the capture is given` : entryPathLabel(entry, entryTechniques)} />}
               <ReviewSummaryCard label={t`Target Assets`} name={selectedAssetNames.length > 0 ? selectedAssetNames.join(', ') : EMPTY_VALUE} />
             </div>
 

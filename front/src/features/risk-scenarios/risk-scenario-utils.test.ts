@@ -22,6 +22,14 @@ describe('generateScenarioName', () => {
     })).toBe('Data Breach on CRM Database, ERP System');
   });
 
+  it('should end with the framing when one is given, so the two framings of the same assets read apart', () => {
+    expect(generateScenarioName({
+      outcomeName: 'Harvest Now, Decrypt Later',
+      assetNames: ['Customer Data'],
+      framingName: 'access assumed',
+    })).toBe('Harvest Now, Decrypt Later on Customer Data, access assumed');
+  });
+
   it('should return null when outcome is missing', () => {
     expect(generateScenarioName({
       assetNames: ['CRM Database'],
