@@ -3,7 +3,7 @@ import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, p
 import type { CriterionInheritance } from '../asset-dependencies/link-roles';
 import type { AnchorProvenance } from '../threat-analyses/activity-scoring';
 import type { ThreatEntityType } from '../threat-analyses/entity-types';
-import type { TerminalTacticExternalId } from './data/attack-outcomes-data';
+import type { TerminalStepKey } from './data/attack-outcomes-data';
 import { attackOutcomeTenantIsolationPolicy, defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { mitreTechniques } from '../mitre-attack/schema';
 import { tenants } from '../tenants';
@@ -20,7 +20,7 @@ export const attackOutcomes = pgTable('attack_outcomes', {
   /** Attacker dwell time, in days, the catalog loss payloads are calibrated against. */
   referenceDwellDays: doublePrecision('reference_dwell_days').notNull(),
   /** Nullable only until the boot seeder has reprovisioned the row from the catalog. */
-  terminalTactic: text('terminal_tactic').$type<TerminalTacticExternalId>(),
+  terminalTactic: text('terminal_tactic').$type<TerminalStepKey>(),
   reachesAvailability: text('reaches_availability').$type<CriterionInheritance>().notNull().default('none'),
   reachesIntegrity: text('reaches_integrity').$type<CriterionInheritance>().notNull().default('none'),
   reachesConfidentiality: text('reaches_confidentiality').$type<CriterionInheritance>().notNull().default('none'),

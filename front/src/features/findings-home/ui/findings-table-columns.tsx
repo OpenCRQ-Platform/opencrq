@@ -6,7 +6,7 @@ import type { FindingKind, FindingTableRow } from '../findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
-import { EvidenceStateChip } from '../../finding-detail';
+import { EvidenceStateChip, misconfigurationLabel } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
@@ -17,6 +17,7 @@ const findingKindLabel = (kind: FindingKind): string => {
     case 'detection_response': return t`Control Response: Detection`;
     case 'prevention_response': return t`Control Response: Prevention`;
     case 'control_response': return t`Control Response`;
+    case 'misconfiguration': return t`Misconfiguration`;
   }
 };
 
@@ -39,7 +40,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       cell: ({ row }): ReactElement => (
         <EvidenceStateChip
           state={row.original.currentState}
-          kind={row.original.kind === 'vulnerability' ? 'cve' : 'technique'}
+          kind={row.original.kind === 'vulnerability' || row.original.kind === 'misconfiguration' ? 'cve' : 'technique'}
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />
@@ -78,18 +79,20 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       accessorFn: (row) => row.name,
       header: t`Finding`,
       size: 260,
-      cell: ({ row }): ReactElement => (
-        row.original.name === ''
+      cell: ({ row }): ReactElement => {
+        const { name, misconfiguration } = row.original;
+        const detail = misconfiguration === null ? row.original.detail : misconfigurationLabel(misconfiguration.kind, misconfiguration.port);
+        return name === ''
           ? <EmptyValue />
           : (
             <span className="flex items-baseline gap-2 min-w-0">
-              <span className="font-mono font-medium shrink-0">{row.original.name}</span>
-              {row.original.detail && (
-                <Text as="span" variant="content-compact" className="text-default-secondary truncate">{row.original.detail}</Text>
+              <span className="font-mono font-medium shrink-0">{name}</span>
+              {detail && (
+                <Text as="span" variant="content-compact" className="text-default-secondary truncate">{detail}</Text>
               )}
             </span>
-          )
-      ),
+          );
+      },
     },
     {
       id: 'kind',

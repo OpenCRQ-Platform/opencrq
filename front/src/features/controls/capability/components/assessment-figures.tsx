@@ -10,6 +10,7 @@ import { useTRPC } from '../../../../lib';
 import { cn } from '../../../../utils';
 import { useCapabilityScopePosture } from '../hooks/use-scope-posture';
 import { AssessmentProvenanceLine } from '../ui/assessment-provenance-line';
+import { NamedRungScale } from '../ui/named-rung-scale';
 import { coverageLabel } from '../ui/coverage-label';
 import { strengthLabel } from '../ui/strength-label';
 import {
@@ -22,6 +23,7 @@ import {
 import { assessmentSourceNames, assumedLevelOf, isUnfed, tenantAssessmentProvenance, writerProvenance } from '../utils/assessment-axes-utils';
 import { computeSoloEffectiveness, effectivenessGrid, formatEffectivenessPercent } from '../utils/capability-effectiveness';
 import { isNotDeployedOnScope, isScopeDeclared } from '../utils/scope-posture-utils';
+import { MeasuredControlTestsNote } from './measured-control-tests-note';
 
 type ShownPosture = {
   strengthRung: StrengthRung,
@@ -128,7 +130,7 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
   const tenantCoverage = posture?.tenantCoverageBucket ?? null;
   const strengthScope = posture === undefined
     ? undefined
-    : { source: posture.strengthSource, tenantValue: tenantStrength === null ? t`Not assessed` : strengthLabel(tenantStrength) };
+    : { source: posture.strengthSource, tenantValue: tenantStrength === null ? t`Not assessed` : strengthLabel(tenantStrength, capability.externalId) };
   const coverageScope = posture === undefined
     ? undefined
     : { source: posture.coverageSource, tenantValue: tenantCoverage === null ? t`Not assessed` : coverageLabel(tenantCoverage) };
@@ -181,10 +183,12 @@ export const AssessmentFigures: FunctionComponent<AssessmentFiguresProps> = ({ c
           )}
           {shown !== null && (
             <div className="flex flex-wrap gap-x-8 gap-y-3">
-              <AxisValue label={<Trans>Strength</Trans>} value={strengthLabel(shown.strengthRung)} scope={strengthScope} note={unfedStrength ? unfedNote : undefined} />
+              <AxisValue label={<Trans>Strength</Trans>} value={strengthLabel(shown.strengthRung, capability.externalId)} scope={strengthScope} note={unfedStrength ? unfedNote : undefined} />
               <AxisValue label={<Trans>Coverage</Trans>} value={coverageLabel(shown.coverageBucket)} scope={coverageScope} note={coverageNote} />
             </div>
           )}
+          <NamedRungScale controlExternalId={capability.externalId} declared={shown?.strengthRung ?? null} />
+          <MeasuredControlTestsNote controlExternalId={capability.externalId} />
           {testedWhileAbsent && (
             <Text variant="content-compact" className="text-default-secondary">
               <Trans>OpenAEV tests exercise this control although it is declared not deployed: they are not taken into account.</Trans>

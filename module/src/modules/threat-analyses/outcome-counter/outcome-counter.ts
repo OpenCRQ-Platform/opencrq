@@ -8,25 +8,38 @@ import {
   AttackOutcome_DestructiveAttack,
   AttackOutcome_Espionage,
   AttackOutcome_FinancialFraudFundsTheft,
+  AttackOutcome_HarvestNowDecryptLater,
   AttackOutcome_Ransomware,
   AttackOutcome_ServiceDisruption,
 } from '../../attack-outcomes/data/attack-outcomes-ids';
 import { OUTCOME_COUNTER_MODEL_DIR } from './model-files';
 
-export const OUTCOME_COUNTER_VERSION = '2026.11.1';
+/**
+ * The version of what an ingestion stores per outcome, the harvest outcome's rule included: bumping it
+ * rescores every actor, so it moves with that rule as well as with the model.
+ */
+export const OUTCOME_COUNTER_VERSION = '2026.12.2';
 
-const COUNTER_OUTCOMES: ReadonlyArray<{ name: string, attackOutcomeId: string }> = [
-  { name: 'Ransomware', attackOutcomeId: AttackOutcome_Ransomware },
-  { name: 'Data Theft Extortion', attackOutcomeId: AttackOutcome_DataTheftExtortion },
-  { name: 'Data Breach & Resale', attackOutcomeId: AttackOutcome_DataBreachResale },
-  { name: 'Financial Fraud & Funds Theft', attackOutcomeId: AttackOutcome_FinancialFraudFundsTheft },
-  { name: 'Espionage', attackOutcomeId: AttackOutcome_Espionage },
-  { name: 'Service Disruption', attackOutcomeId: AttackOutcome_ServiceDisruption },
-  { name: 'Destructive Attack', attackOutcomeId: AttackOutcome_DestructiveAttack },
+/** `parentPrior` marks the outcomes a parent's percentages are read on: the model has no parent feature for the others. */
+const COUNTER_OUTCOMES: ReadonlyArray<{ name: string, attackOutcomeId: string, parentPrior: boolean }> = [
+  { name: 'Ransomware', attackOutcomeId: AttackOutcome_Ransomware, parentPrior: true },
+  { name: 'Data Theft Extortion', attackOutcomeId: AttackOutcome_DataTheftExtortion, parentPrior: true },
+  { name: 'Data Breach & Resale', attackOutcomeId: AttackOutcome_DataBreachResale, parentPrior: true },
+  { name: 'Financial Fraud & Funds Theft', attackOutcomeId: AttackOutcome_FinancialFraudFundsTheft, parentPrior: true },
+  { name: 'Espionage', attackOutcomeId: AttackOutcome_Espionage, parentPrior: true },
+  { name: 'Service Disruption', attackOutcomeId: AttackOutcome_ServiceDisruption, parentPrior: true },
+  { name: 'Destructive Attack', attackOutcomeId: AttackOutcome_DestructiveAttack, parentPrior: true },
+  { name: 'Harvest Now, Decrypt Later', attackOutcomeId: AttackOutcome_HarvestNowDecryptLater, parentPrior: false },
 ];
 
 /** The counter's outcomes, in its own order, as catalogue attack-outcome ids. */
 export const OUTCOME_COUNTER_OUTCOMES: ReadonlyArray<string> = COUNTER_OUTCOMES.map((outcome) => outcome.attackOutcomeId);
+
+/** The outcomes a record's `parents[].probabilities` carry, in this order. */
+export const OUTCOME_COUNTER_PARENT_OUTCOMES: ReadonlyArray<string> = COUNTER_OUTCOMES
+  .filter((outcome) => outcome.parentPrior)
+  .map((outcome) => outcome.attackOutcomeId);
+const PARENT_OUTCOME_NAMES = COUNTER_OUTCOMES.filter((outcome) => outcome.parentPrior).map((outcome) => outcome.name);
 
 export interface OutcomeCounterRecord {
   id: string | null,
@@ -43,7 +56,7 @@ export interface OutcomeCounterRecord {
   techniques: Array<string>,
   parentCount: number,
   /**
-   * `evidenceSufficient` is the parent's own minimum-evidence flag. The counter never reads it: it
+   * `probabilities` follow `OUTCOME_COUNTER_PARENT_OUTCOMES`. `evidenceSufficient` is the parent's own minimum-evidence flag. The counter never reads it: it
    * only decides whether the parent counts as the child's evidence.
    */
   parents: Array<{ inferred: boolean, probabilities: ReadonlyArray<number> | null, evidenceSufficient: boolean }>,
@@ -57,6 +70,7 @@ export interface OutcomeCounter {
 
 interface LogisticModel {
   outcomes: Array<string>,
+  parentOutcomes?: Array<string>,
   tfidf: { vocabulary: Array<string>, idf: Array<number> },
   chars?: { vocabulary: Array<string>, idf: Array<number>, ngrams: [number, number] },
   fields: Array<string>,
@@ -225,6 +239,10 @@ const buildOutcomeCounter = (dir: string): OutcomeCounter => {
   if (outcomes.length !== COUNTER_OUTCOMES.length || outcomes.some((name, index) => name !== COUNTER_OUTCOMES[index].name)) {
     throw newError('The outcomes of the counter model do not match the catalogue mapping', { dir, outcomes });
   }
+  const parentOutcomes = logistic.parentOutcomes ?? outcomes;
+  if (parentOutcomes.length !== PARENT_OUTCOME_NAMES.length || parentOutcomes.some((name, index) => name !== PARENT_OUTCOME_NAMES[index])) {
+    throw newError('The parent outcomes of the counter model do not match the catalogue mapping', { dir, parentOutcomes });
+  }
   const termIndex = new Map(logistic.tfidf.vocabulary.map((term, index) => [term, index]));
   const fieldIndex = new Map(logistic.fields.map((name, index) => [name, index]));
   const charIndex = logistic.chars ? new Map(logistic.chars.vocabulary.map((term, index) => [term, index])) : null;
@@ -284,7 +302,7 @@ const buildOutcomeCounter = (dir: string): OutcomeCounter => {
       if (usable.every((parent) => parent.inferred)) {
         features.set('parent-inferred-only', 1);
       }
-      outcomes.forEach((outcome, index) => features.set(`parent=${outcome}`, Math.max(...usable.map((parent) => parent.probabilities[index]))));
+      parentOutcomes.forEach((outcome, index) => features.set(`parent=${outcome}`, Math.max(...usable.map((parent) => parent.probabilities[index]))));
     }
     for (const malware of record.malware) {
       const kinds = malware.types.length ? malware.types : tags.has(normalize(malware.name)) ? [normalize(malware.name)] : [];

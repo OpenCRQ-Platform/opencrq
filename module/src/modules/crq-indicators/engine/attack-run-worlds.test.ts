@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AttackRunControlDeclaration } from './attack-run-worlds';
 import { coverageCoefficient, STRENGTH_RUNGS } from '../../controls/capability/constants';
 import { buildAttackRunWorlds, controlStateAt, controlWorldSpec, DECLARED_LEVER, declaredPreventEfficacy, declaredStrength, targetStateAt, worldDrawAt } from './attack-run-worlds';
+import { DECRYPTION_HORIZON_SURVEY_YEAR, decryptionArrivalProbability } from './decryption-horizon';
 
 /**
  * The world layer's own properties: the ones that make a difference between two evaluations mean
@@ -245,5 +246,68 @@ describe('the efficacy of a control', () => {
   it('is declaredPreventEfficacy', () => {
     const spec = controlWorldSpec(declaration('EDR', { strengthRung: 'L1', coverageBucket: 'L2' }));
     expect(declaredPreventEfficacy(spec)).toBe(declaredStrength('L1') * coverageCoefficient('L2'));
+  });
+});
+
+describe('the coverage of a control measured on the scenario', () => {
+  const measured = { assets: 10, passed: 3, failed: 3 };
+
+  it('reads the tested assets at their verdict and the untested ones at the declared bucket', () => {
+    const spec = controlWorldSpec(declaration('PQC', { coverageBucket: 'L2', measured }));
+    expect(spec.coverage).toBeCloseTo(0.58, 12);
+    expect(spec.upgradedCoverage).toBeCloseTo(0.7, 12);
+  });
+
+  it('moves only the untested assets when a plan targets another bucket', () => {
+    const [control] = worldsOf([declaration('PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L0' }).preventEfficacy)
+      .toBeCloseTo(declaredStrength('L3') * 0.3, 12);
+  });
+
+  it('reads other verdicts a target names, the untested assets still at the bucket', () => {
+    const [control] = worldsOf([declaration('PQC', { strengthRung: 'L3', coverageBucket: 'L2', measured })]).controls;
+    expect(targetStateAt(control, { strengthRung: 'L3', coverageBucket: 'L2', measured: { assets: 10, passed: 6, failed: 0 } }).preventEfficacy)
+      .toBeCloseTo(declaredStrength('L3') * 0.88, 12);
+  });
+
+  it('is absent when the scenario links no asset carrying its data', () => {
+    const [control] = worldsOf([declaration('PQC', { coverageBucket: 'L3', measured: { assets: 0, passed: 0, failed: 0 } })]).controls;
+    expect(controlStateAt(control, DECLARED_LEVER).deployed).toBe(false);
+  });
+
+  it('leaves a control with no measurement at its declared coverage', () => {
+    expect(controlWorldSpec(declaration('TLS', { coverageBucket: 'L2' })).coverage).toBe(coverageCoefficient('L2'));
+  });
+});
+
+describe('the arrival of a decrypting quantum computer', () => {
+  it('draws one arrival year per world', () => {
+    const { decryptionArrivalYear } = worldsOf([]);
+    expect(decryptionArrivalYear).toHaveLength(WORLDS);
+    expect(decryptionArrivalYear.every((year) => year > DECRYPTION_HORIZON_SURVEY_YEAR)).toBe(true);
+  });
+
+  it('stratifies the column exactly on the survey distribution', () => {
+    const { decryptionArrivalYear } = worldsOf([]);
+    for (const years of [5, 10, 15, 20, 30]) {
+      const arrived = decryptionArrivalYear.filter((year) => year <= DECRYPTION_HORIZON_SURVEY_YEAR + years).length;
+      expect(Math.abs(arrived / WORLDS - decryptionArrivalProbability(years))).toBeLessThanOrEqual(1 / WORLDS);
+    }
+    const never = decryptionArrivalYear.filter((year) => year === Number.POSITIVE_INFINITY).length;
+    expect(Math.abs(never / WORLDS - (1 - decryptionArrivalProbability(30)))).toBeLessThanOrEqual(1 / WORLDS);
+  });
+
+  it('replays identically on a fixed seed and differs on another', () => {
+    expect(worldsOf([], 'seed').decryptionArrivalYear).toEqual(worldsOf([], 'seed').decryptionArrivalYear);
+    expect(worldsOf([], 'seed').decryptionArrivalYear).not.toEqual(worldsOf([], 'other').decryptionArrivalYear);
+  });
+
+  it('does not move when controls, CVEs or families are added, and moves none of their columns', () => {
+    const bare = worldsOf([declaration('EDR')], 'seed', {}, { cveIds: ['cve-1'], familyIds: ['host'] });
+    const crowded = worldsOf([declaration('EDR'), declaration('MFA')], 'seed', {}, { cveIds: ['cve-1', 'cve-2'], familyIds: ['host', 'web'] });
+    expect(crowded.decryptionArrivalYear).toEqual(bare.decryptionArrivalYear);
+    expect(crowded.controls[0].knockout).toEqual(bare.controls[0].knockout);
+    expect(crowded.cveUniform[0]).toEqual(bare.cveUniform[0]);
+    expect(crowded.familyUniform[0]).toEqual(bare.familyUniform[0]);
   });
 });

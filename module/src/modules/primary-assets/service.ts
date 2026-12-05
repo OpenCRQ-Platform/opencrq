@@ -17,6 +17,7 @@ export interface PrimaryAssetNativeFields {
   rtoMinutes: number | null,
   rpoMinutes: number | null,
   mtpdMinutes: number | null,
+  sensitivityLifetimeYears: number | null,
 }
 
 /** A blank text is no value: a reference of spaces would otherwise collide with every other one. */

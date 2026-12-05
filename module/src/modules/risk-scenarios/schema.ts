@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import { defineSecurityPolicies, nativeMarkingPolicy, riskScenarioMarkingPolicy, riskScenarioTenantIsolationPolicy, tenantIsolationPolicy } from '../../security';
 import { attackOutcomes } from '../attack-outcomes/schema';
+import { DEFAULT_SCENARIO_ENTRY_PATH, DEFAULT_SCENARIO_FRAMING, SCENARIO_ENTRY_PATHS, SCENARIO_FRAMINGS } from '../attack-outcomes/data/attack-paths-data';
 import { businessValueCategories } from '../business-value-categories/schema';
 import { organizations } from '../organizations/schema';
 import { primaryAssets } from '../primary-assets/schema';
@@ -10,6 +12,9 @@ import { users } from '../users';
 
 export const TEF_MODE_VALUES = ['manual', 'auto'] as const;
 export type TefMode = typeof TEF_MODE_VALUES[number];
+
+const ENTRY_PATH_LITERALS = sql.raw(SCENARIO_ENTRY_PATHS.map((path) => `'${path}'`).join(', '));
+const FRAMING_LITERALS = sql.raw(SCENARIO_FRAMINGS.map((framing) => `'${framing}'`).join(', '));
 
 export const riskScenarios = pgTable('risk_scenarios', {
   id: uuid('id').primaryKey(),
@@ -42,6 +47,13 @@ export const riskScenarios = pgTable('risk_scenarios', {
    */
   sensitivityLifetimeYears: doublePrecision('sensitivity_lifetime_years'),
   decryptionHorizonYears: doublePrecision('decryption_horizon_years'),
+  /**
+   * Where the scenario's attack starts and whether it prices the chain before the capture, read by the
+   * engine only for an outcome ending on a harvest step. A chosen initial access names its technique.
+   */
+  entryPath: text('entry_path').notNull().default(DEFAULT_SCENARIO_ENTRY_PATH).$type<ScenarioEntryPath>(),
+  initialAccessTechniqueExternalId: text('initial_access_technique_external_id'),
+  framing: text('framing').notNull().default(DEFAULT_SCENARIO_FRAMING).$type<ScenarioFraming>(),
 }, (table) => [
   // Both references carry the tenant, so a scenario naming another tenant's scope or outcome is
   // refused by the database whatever the service checked.
@@ -59,6 +71,12 @@ export const riskScenarios = pgTable('risk_scenarios', {
   check('risk_scenarios_data_sensitivity_pair_ck', sql`(${table.sensitivityLifetimeYears} IS NULL) = (${table.decryptionHorizonYears} IS NULL)`),
   check('risk_scenarios_sensitivity_lifetime_ck', sql`${table.sensitivityLifetimeYears} IS NULL OR (${table.sensitivityLifetimeYears} > 0 AND ${table.sensitivityLifetimeYears} <= 100)`),
   check('risk_scenarios_decryption_horizon_ck', sql`${table.decryptionHorizonYears} IS NULL OR (${table.decryptionHorizonYears} >= 0 AND ${table.decryptionHorizonYears} <= 100)`),
+  check('risk_scenarios_entry_path_ck', sql`${table.entryPath} IN (${ENTRY_PATH_LITERALS})`),
+  check('risk_scenarios_framing_ck', sql`${table.framing} IN (${FRAMING_LITERALS})`),
+  check(
+    'risk_scenarios_chosen_initial_access_ck',
+    sql`(${table.entryPath} = 'chosen_initial_access') = (${table.initialAccessTechniqueExternalId} IS NOT NULL)`,
+  ),
 ]);
 
 defineSecurityPolicies(riskScenarios, tenantIsolationPolicy, nativeMarkingPolicy);

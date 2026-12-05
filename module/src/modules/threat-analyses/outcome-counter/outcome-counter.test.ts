@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { OutcomeCounterRecord } from './outcome-counter';
+import { AttackOutcome_HarvestNowDecryptLater } from '../../attack-outcomes/data/attack-outcomes-ids';
 import expectedJson from './__fixtures__/parity-expected.json';
 import recordsJson from './__fixtures__/parity-records.json';
 import {
@@ -11,6 +13,7 @@ import {
   OUTCOME_COUNTER_OUTCOMES,
   OUTCOME_COUNTER_VERSION,
 } from './outcome-counter';
+import { OUTCOME_COUNTER_MODEL_DIR } from './model-files';
 
 interface ParityExpectation {
   name: string,
@@ -43,10 +46,11 @@ const emptyRecord: OutcomeCounterRecord = {
 describe('outcome counter parity with the expected scores', () => {
   const counter = loadOutcomeCounter();
 
-  it('exposes its version and the seven outcomes', () => {
+  it('exposes its version and the eight outcomes', () => {
     expect(counter.version).toBe(OUTCOME_COUNTER_VERSION);
-    expect(OUTCOME_COUNTER_OUTCOMES).toHaveLength(7);
-    expect(new Set(OUTCOME_COUNTER_OUTCOMES).size).toBe(7);
+    expect(OUTCOME_COUNTER_OUTCOMES).toHaveLength(8);
+    expect(new Set(OUTCOME_COUNTER_OUTCOMES).size).toBe(8);
+    expect(OUTCOME_COUNTER_OUTCOMES).toContain(AttackOutcome_HarvestNowDecryptLater);
   });
 
   it('has one expectation per record', () => {
@@ -58,7 +62,7 @@ describe('outcome counter parity with the expected scores', () => {
 
     it(`predicts ${reference.name} within 1e-12 of the reference`, () => {
       const probabilities = counter.predict(record);
-      expect(probabilities).toHaveLength(7);
+      expect(probabilities).toHaveLength(OUTCOME_COUNTER_OUTCOMES.length);
       probabilities.forEach((value, outcome) => {
         expect(value).toBeGreaterThanOrEqual(0);
         expect(value).toBeLessThanOrEqual(1);
@@ -69,6 +73,32 @@ describe('outcome counter parity with the expected scores', () => {
     it(`reports the reference minimum evidence flag for ${reference.name}`, () => {
       expect(hasMinimumEvidence(record)).toBe(reference.hasMinimumEvidence);
     });
+  });
+});
+
+describe('the harvest now, decrypt later outcome', () => {
+  const counter = loadOutcomeCounter();
+  const harvest = OUTCOME_COUNTER_OUTCOMES.indexOf(AttackOutcome_HarvestNowDecryptLater);
+  const group = { ...emptyRecord, description: 'A state-sponsored group targeting telecommunications providers.' };
+
+  it('weighs an actor documented collecting traffic in bulk far above one that is not', () => {
+    const collecting = counter.predict({ ...group, techniques: ['T1040', 'T1557.002', 'T1602.002'] })[harvest];
+    const encrypting = counter.predict({ ...group, techniques: ['T1486', 'T1490'] })[harvest];
+    expect(collecting).toBeGreaterThan(0.5);
+    expect(encrypting).toBeLessThan(0.1);
+  });
+
+  it('records its positive signal and its measured calibration with the model', () => {
+    const measured = z.object({ positives: z.number(), brier: z.number(), ece: z.number() });
+    const notes = z.object({ notes: z.object({ 'Harvest Now, Decrypt Later': z.object({ positiveSignal: z.string(), measured }) }) })
+      .parse(JSON.parse(fs.readFileSync(path.join(OUTCOME_COUNTER_MODEL_DIR, 'calibration.json'), 'utf8')))
+      .notes['Harvest Now, Decrypt Later'];
+    for (const technique of ['T1040', 'T1557', 'T1020.001', 'T1602', 'T1599']) {
+      expect(notes.positiveSignal).toContain(technique);
+    }
+    expect(notes.measured.positives).toBeGreaterThan(0);
+    expect(notes.measured.brier).toBeLessThan(0.05);
+    expect(notes.measured.ece).toBeLessThan(0.05);
   });
 });
 
@@ -133,6 +163,19 @@ describe('loadOutcomeCounter', () => {
         weights: { logistic: 1, finetuned: 1 },
       }));
       expect(() => loadOutcomeCounter(dir)).toThrow(/fine-tuned/i);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a model whose parent outcomes are not the ones a parent carries', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'outcome-counter-'));
+    try {
+      const logistic = z.object({ outcomes: z.array(z.string()) })
+        .parse(JSON.parse(fs.readFileSync(path.join(OUTCOME_COUNTER_MODEL_DIR, 'logistic.json'), 'utf8')));
+      fs.writeFileSync(path.join(dir, 'logistic.json'), JSON.stringify({ outcomes: logistic.outcomes, parentOutcomes: logistic.outcomes }));
+      fs.writeFileSync(path.join(dir, 'calibration.json'), JSON.stringify({ logistic: [], finetuned: null, weights: { logistic: 1, finetuned: 0 } }));
+      expect(() => loadOutcomeCounter(dir)).toThrow(/parent outcomes/i);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

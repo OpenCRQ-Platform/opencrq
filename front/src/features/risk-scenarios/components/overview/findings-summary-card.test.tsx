@@ -28,9 +28,12 @@ afterEach(() => {
   cleanup();
 });
 
-const renderWith = (answer: unknown) => {
+const renderWith = (answer: unknown, priorityMisconfigurations: unknown = null) => {
   renderWithTrpc(<FindingsSummaryCard riskScenarioId="00000000-0000-0000-0000-0000000000c1" />, {
-    answers: { 'riskScenarios.getFindingsSummaryForRiskScenario': answer },
+    answers: {
+      'riskScenarios.getFindingsSummaryForRiskScenario': answer,
+      'crqIndicators.getScenarioPriorityMisconfigurations': priorityMisconfigurations,
+    },
   });
 };
 
@@ -39,6 +42,21 @@ const EMPTY_SCENARIO = { counts: { critical: 0, high: 0, medium: 0, low: 0, none
 describe('FindingsSummaryCard', () => {
   it('should say a scenario is clean only once its summary answered with no finding', async () => {
     renderWith(EMPTY_SCENARIO);
+
+    expect(await screen.findByText('No finding affects the assets in this scenario\'s blast radius.')).toBeTruthy();
+  });
+
+  it('should count the misconfigurations to fix first of a harvest scenario with no vulnerability finding', async () => {
+    renderWith(EMPTY_SCENARIO, { aleMean: null, findings: [{}, {}, {}], suppliers: [{}] });
+
+    expect(await screen.findByText('No vulnerability finding affects the assets in this scenario\'s blast radius.')).toBeTruthy();
+    expect(screen.getByText('3 misconfigurations on your assets carrying its data are to fix first. 1 supplier has endpoints carrying it that fail the check.')).toBeTruthy();
+    expect(screen.getByText('View the misconfigurations to fix first')).toBeTruthy();
+    expect(screen.queryByText('No finding affects the assets in this scenario\'s blast radius.')).toBeNull();
+  });
+
+  it('should call a harvest scenario with nothing to fix on its data carriers clean', async () => {
+    renderWith(EMPTY_SCENARIO, { aleMean: null, findings: [], suppliers: [] });
 
     expect(await screen.findByText('No finding affects the assets in this scenario\'s blast radius.')).toBeTruthy();
   });

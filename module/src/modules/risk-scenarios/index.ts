@@ -4,6 +4,7 @@ export * from './evidence-health';
 export * from './impact';
 export * from './lifeline';
 export * from './readiness';
+export * from './scenario-entry';
 export * from './scenario-lists';
 export * from './schema';
 export * from './repository';

@@ -21,6 +21,7 @@ export * from './risk-scenario-wizard';
 export * from './risk-scenarios-data-table';
 export * from './run-crq-button';
 export * from './scenario-configuration-accordion';
+export * from './scenario-framing-summary';
 export * from './scenario-loss-estimates-page';
 export * from './scenario-mixture-pending-notice';
 export * from './scenario-plausibility-notice';

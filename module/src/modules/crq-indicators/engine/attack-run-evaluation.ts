@@ -1,5 +1,6 @@
 import { newError } from '@app/utils';
-import type { AttackRunConstants, AttackRunFunctionName, CompiledAttackRunLaw, CompiledObstacle } from './attack-run-law';
+import type { AttackRunConstants, AttackRunFunctionName, CompiledAttackRunLaw, CompiledDecryptShare, CompiledObstacle } from './attack-run-law';
+import type { DecryptLaterLoss } from './decrypt-later';
 import type { TestedResult } from '../../controls/capability/tested-efficacy';
 import type { DoorEstate, DoorPass, DoorWorld } from './attack-run-door';
 import type { AttackPathShares } from './attack-paths-mix';
@@ -12,6 +13,7 @@ import { DOOR_OBSTACLE, PHISHING_STAGE, PHISHING_STAGE_COUNT } from './attack-ru
 import { mixAttackPaths } from './attack-paths-mix';
 import { attackedAssetWeight } from './asset-scalars';
 import { pertBelow } from './distributions';
+import { afterDecryptLater, outlastsSensitivity } from './decrypt-later';
 
 /**
  * One world evaluated, section 5 to section 9 in closed form.
@@ -51,6 +53,8 @@ export interface AttackRunWorldDraw {
   readonly familyUniform: Float64Array,
   /** Per drawn kind of the law, its internal virtual assets in this world. Absent when the law draws none. */
   readonly declaredCount?: Float64Array,
+  /** The year a decrypting quantum computer arrives in this world, `Infinity` for never; never when absent. */
+  readonly decryptionArrivalYear?: number,
 }
 
 export interface AttackRunControlState {
@@ -1315,6 +1319,31 @@ const resumeAt = (world: PreparedWorld, interdiction: TechniqueInterdiction | un
 };
 
 /**
+ * The share of the captures the decrypt-later step reads while the data is still sensitive: each
+ * link outlasting it in this world leaves `1 - theta x c` of what its technique took readable. A
+ * technique no link contests leaves its share whole, so a step with nothing to read answers 1 exactly.
+ */
+const decryptedShareOf = (world: PreparedWorld, shares: ReadonlyArray<CompiledDecryptShare>, loss: DecryptLaterLoss | null): number => {
+  const arrivalYear = world.draw.decryptionArrivalYear ?? Number.POSITIVE_INFINITY;
+  let unreadable = 0;
+  for (const { share, links } of shares) {
+    let readable = 1;
+    for (const link of links) {
+      const state = world.controlStates[link.control];
+      if (state.deployed && outlastsSensitivity(link.duration, loss, arrivalYear)) {
+        readable *= 1 - state.preventEfficacy;
+      }
+    }
+    unreadable += share * (1 - readable);
+  }
+  return 1 - unreadable;
+};
+
+/** A capture nothing contests is never seen: no control watches it. */
+const REACHED_UNSEEN: AttackRunOutcomes = { blocked: 0, evicted: 0, impactDetected: 0, impactUndetected: 1 };
+const NOT_REACHED: AttackRunOutcomes = { blocked: 1, evicted: 0, impactDetected: 0, impactUndetected: 0 };
+
+/**
  * The door is evaluated once and each chain an attack can take folds from it: the long chain
  * through the other assets, the direct one through the targets, and the one around the door. A
  * direct chain equal to the long chain is not played twice; the long one then takes the whole door.
@@ -1386,22 +1415,42 @@ const evaluate = (
     directClears = Array.from(world.scratchClear.subarray(0, directIndexes.length));
   }
 
-  const aroundFold = around === null
-    ? null
-    : foldChain(scope, { indexes: world.terminalChain, hasDoor: false, terminal: around.obstacle, oneAttempt: true }, head, 0, undefined);
+  const aroundOutcomes = ((): AttackRunOutcomes | null => {
+    if (around === null) {
+      return null;
+    }
+    switch (around.mode) {
+      case 'given':
+        return REACHED_UNSEEN;
+      case 'uncontested':
+        return around.unplayable ? NOT_REACHED : REACHED_UNSEEN;
+      case 'one_attempt':
+      case 'held_foothold':
+        return foldChain(
+          scope,
+          { indexes: world.terminalChain, hasDoor: false, terminal: around.obstacle, oneAttempt: around.mode === 'one_attempt' },
+          head,
+          0,
+          undefined,
+        ).outcomes;
+    }
+  })();
 
+  const decrypt = law.decryptLater;
+  const throughDoor = decrypt === null ? 1 : decryptedShareOf(world, decrypt.throughDoor, decrypt.loss);
+  const aroundDoor = decrypt === null || decrypt.aroundDoor === null ? 1 : decryptedShareOf(world, decrypt.aroundDoor, decrypt.loss);
   const mixed = mixAttackPaths({
     doorTarget,
     doorOther,
-    direct: directFold?.outcomes ?? null,
-    long: longFold?.outcomes ?? null,
+    direct: directFold === null ? null : afterDecryptLater(directFold.outcomes, throughDoor),
+    long: longFold === null ? null : afterDecryptLater(longFold.outcomes, throughDoor),
     withoutInitialAccessShare: around?.share ?? 0,
-    withoutInitialAccess: aroundFold?.outcomes ?? null,
+    withoutInitialAccess: aroundOutcomes === null ? null : afterDecryptLater(aroundOutcomes, aroundDoor),
   });
 
   return {
     outcomes: mixed.outcomes,
-    reach: longFold !== null && directFold === null && aroundFold === null ? longFold.reach : 1 - mixed.outcomes.blocked,
+    reach: longFold !== null && directFold === null && aroundOutcomes === null ? longFold.reach : 1 - mixed.outcomes.blocked,
     paths: mixed.shares,
     direct: directClears === null ? null : { clearByObstacle: directClears },
     reachedUnseen: longFold?.reachedUnseen ?? 0,

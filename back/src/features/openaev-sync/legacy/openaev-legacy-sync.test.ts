@@ -48,6 +48,7 @@ const mocks = {
   searchFindings: vi.fn(),
   buildTenantInventory: vi.fn(),
   syncTenantDescriptions: vi.fn(),
+  syncTenantTlsPqcChecks: vi.fn(),
   updateProgress: vi.fn(),
   saveStateSnapshot: vi.fn(),
 };
@@ -101,6 +102,7 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
   openaevTenants: [TENANT_1],
   buildTenantInventory: mocks.buildTenantInventory,
   syncTenantDescriptions: mocks.syncTenantDescriptions,
+  syncTenantTlsPqcChecks: mocks.syncTenantTlsPqcChecks,
   ...overrides,
 });
 
@@ -169,6 +171,7 @@ describe('runLegacySync', () => {
     mocks.searchFindings.mockResolvedValue(page([]));
     mocks.buildTenantInventory.mockResolvedValue(new Map([['asset-openaev-1', 'sa-uuid-1']]));
     mocks.syncTenantDescriptions.mockResolvedValue({ calls: 0 });
+    mocks.syncTenantTlsPqcChecks.mockResolvedValue(undefined);
     mocks.updateProgress.mockResolvedValue(undefined);
     mocks.saveStateSnapshot.mockResolvedValue(undefined);
   });
@@ -754,6 +757,29 @@ describe('runLegacySync', () => {
 
       expect(mocks.markSynced).not.toHaveBeenCalled();
       expect(mocks.syncTenantDescriptions).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tls-pqc misconfigurations', () => {
+    it('reads each OpenAEV tenant against its own asset map, before the completion is recorded', async () => {
+      const order: Array<string> = [];
+      mocks.buildTenantInventory.mockImplementation((openaevTenantId: string) => Promise.resolve(new Map([[`asset-${openaevTenantId}`, `sa-${openaevTenantId}`]])));
+      mocks.syncTenantTlsPqcChecks.mockImplementation((openaevTenantId: string) => {
+        order.push(`misconfigurations:${openaevTenantId}`);
+        return Promise.resolve();
+      });
+      mocks.markSynced.mockImplementation(() => {
+        order.push('markSynced');
+        return Promise.resolve();
+      });
+
+      await runLegacySync(makeDeps({ openaevTenants: [TENANT_1, TENANT_2] }));
+
+      expect(mocks.syncTenantTlsPqcChecks.mock.calls).toEqual([
+        ['oa-tenant-1', new Map([['asset-oa-tenant-1', 'sa-oa-tenant-1']])],
+        ['oa-tenant-2', new Map([['asset-oa-tenant-2', 'sa-oa-tenant-2']])],
+      ]);
+      expect(order).toEqual(['misconfigurations:oa-tenant-1', 'misconfigurations:oa-tenant-2', 'markSynced']);
     });
   });
 

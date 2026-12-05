@@ -25,6 +25,7 @@ Used in:
   module/src/modules/threat-analyses/__fixtures__/renumbered-attack-pattern.json
   module/src/modules/threat-analyses/__fixtures__/salt-typhoon-bundle.json
   module/src/platform-seed/data/acme-threat-bundle.ts
+  module/src/platform-seed/data/hndl-demo.ts
 
 Copyright line taken from: the marking definition of the ATT&CK Enterprise 20.0 STIX bundle, and the ATT&CK terms of use.
 

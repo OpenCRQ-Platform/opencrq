@@ -25,6 +25,18 @@ describe('getFindingTitle', () => {
     })).toBe('CVE-2023-4863 on wks-fin-042');
   });
 
+  it('names the defect, its port and the asset on a misconfiguration', () => {
+    expect(getFindingTitle({
+      cveId: null,
+      mitreTechniqueExternalId: null,
+      expectationType: null,
+      misconfigurationKind: 'no_tls13',
+      misconfigurationPort: 443,
+      sourceScenarioName: null,
+      assetName: 'portal',
+    })).toBe('TLS 1.3 not supported (port 443) on portal');
+  });
+
   it('names the asset by its derived name when it has no name of its own', () => {
     expect(getFindingTitle({
       cveId: 'CVE-2023-4863',

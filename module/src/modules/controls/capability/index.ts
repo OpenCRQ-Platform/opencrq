@@ -2,6 +2,7 @@ export * from './constants';
 export * from './data';
 export * from './effective-coverage';
 export * from './effectiveness-history';
+export * from './measured-coverage';
 export * from './posture-at-date';
 export * from './repository';
 export * from './schema';

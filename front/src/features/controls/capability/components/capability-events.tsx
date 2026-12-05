@@ -23,6 +23,7 @@ import { StrengthChangeBadges } from '../ui/strength-change-badges';
 
 interface CapabilityEventsProps {
   capabilityId: string,
+  controlExternalId: string,
 }
 
 // A scope line stores null for an axis the scope does not declare, so its type says less than its
@@ -67,7 +68,7 @@ const EventSources = ({ sources }: { sources: CapabilityEvent['sources'] }) => {
   );
 };
 
-const EventContent = ({ event }: { event: CapabilityEvent }) => (
+const EventContent = ({ event, controlExternalId }: { event: CapabilityEvent, controlExternalId: string }) => (
   <div className="space-y-4">
     {showsStrength(event) && (
       <div className="space-y-2">
@@ -75,11 +76,11 @@ const EventContent = ({ event }: { event: CapabilityEvent }) => (
         {isScopeEvent(event)
           ? (
             <ScopeAxisChange
-              from={event.oldStrength === null ? <Inherited /> : <StrengthBadge value={event.oldStrength} />}
-              to={event.newStrength === null ? <Inherited /> : <StrengthBadge value={event.newStrength} />}
+              from={event.oldStrength === null ? <Inherited /> : <StrengthBadge value={event.oldStrength} controlExternalId={controlExternalId} />}
+              to={event.newStrength === null ? <Inherited /> : <StrengthBadge value={event.newStrength} controlExternalId={controlExternalId} />}
             />
           )
-          : <StrengthChangeBadges oldValue={event.oldStrength} newValue={event.newStrength} />}
+          : <StrengthChangeBadges oldValue={event.oldStrength} newValue={event.newStrength} controlExternalId={controlExternalId} />}
       </div>
     )}
     {showsCoverage(event) && (
@@ -149,7 +150,7 @@ const EventAuthor = ({ event }: { event: CapabilityEvent }) => (
   </>
 );
 
-export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ capabilityId }) => {
+export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ capabilityId, controlExternalId }) => {
   const trpc = useTRPC();
   const [selectedEvent, setSelectedEvent] = useState<CapabilityEvent | null>(null);
   const { organizationId } = useParams({ strict: false });
@@ -166,12 +167,12 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
             <div className="flex min-w-0 grow flex-col gap-2">
               <div className="flex min-h-7 flex-wrap items-center gap-2">
                 {inScope && <EventAuthor event={event} />}
-                <p>{moves.length === 0 ? capabilityEventSentence(event) : capabilityEventHeadline(event)}</p>
+                <p>{moves.length === 0 ? capabilityEventSentence(event, controlExternalId) : capabilityEventHeadline(event, controlExternalId)}</p>
                 {inScope && <EventLevelTag event={event} />}
               </div>
               {moves.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {moves.map((move) => <AxisMovePill key={move.axis} move={move} inScope={isScopeEvent(event)} />)}
+                  {moves.map((move) => <AxisMovePill key={move.axis} move={move} inScope={isScopeEvent(event)} controlExternalId={controlExternalId} />)}
                 </div>
               )}
               {event.comment && <Text variant="content-compact" className="italic text-default-secondary">"{event.comment}"</Text>}
@@ -223,7 +224,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
           open
           onClose={() => setSelectedEvent(null)}
           overline={t`Event`}
-          title={capabilityEventSentence(selectedEvent)}
+          title={capabilityEventSentence(selectedEvent, controlExternalId)}
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -235,7 +236,7 @@ export const CapabilityEvents: FunctionComponent<CapabilityEventsProps> = ({ cap
                 {formatDateTime(selectedEvent.createdAt)}
               </Text>
             </div>
-            <EventContent event={selectedEvent} />
+            <EventContent event={selectedEvent} controlExternalId={controlExternalId} />
           </div>
         </DisplayDrawer>
       )}

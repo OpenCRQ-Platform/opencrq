@@ -18,6 +18,7 @@ interface OutcomeRow {
   id: string,
   name: string,
   score: number,
+  judgedByLabel: string | null,
 }
 
 interface ThreatOutcomesTableProps {
@@ -41,7 +42,12 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
   const judgedOn = outcomes.length > 0 && outcomes.every((outcome) => outcome.judgedOn !== null) ? outcomes[0].judgedOn : null;
   const judgedOnLabel = judgedOn === null ? null : formatDate(judgedOn);
   const { rows, unmatchedCount } = selectOutcomeRows(outcomes, search, showUnmatched);
-  const tableRows: Array<OutcomeRow> = rows.map((outcome) => ({ id: outcome.attackOutcomeId, name: outcome.outcomeName, score: outcome.score }));
+  const tableRows: Array<OutcomeRow> = rows.map((outcome) => ({
+    id: outcome.attackOutcomeId,
+    name: outcome.outcomeName,
+    score: outcome.score,
+    judgedByLabel: outcome.judgedByLabel,
+  }));
 
   const columns: Array<ColumnDefWithOptionsHeader<OutcomeRow, unknown>> = [
     {
@@ -49,7 +55,7 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
       accessorKey: 'name',
       header: t`Attack outcome`,
       cell: ({ row }): ReactElement => {
-        const { id, name, score } = row.original;
+        const { id, name, score, judgedByLabel } = row.original;
         return (
           <span className="flex items-center gap-2">
             <Link
@@ -62,6 +68,7 @@ export const ThreatOutcomesTable: FunctionComponent<ThreatOutcomesTableProps> = 
               {name}
             </Link>
             {weighsOnOutcome({ probability: score, evidenceSufficient: true }) && <Chip label={t`Weighs on`} />}
+            {judgedByLabel !== null && <Chip label={t`Analyst label`} title={t`Judged by an analyst through the OpenCTI label ${judgedByLabel}`} />}
           </span>
         );
       },

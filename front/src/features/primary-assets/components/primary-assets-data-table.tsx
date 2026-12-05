@@ -23,6 +23,7 @@ import { businessResourceName } from '../../business-value-categories';
 import { primaryAssetsListSearchSchema } from '../primary-assets-list-search';
 import { filterPrimaryAssets } from '../primary-assets-utils';
 import { PrimaryAssetCreateSheet } from './primary-asset-create-sheet';
+import { SensitivityLifetimeValue } from './sensitivity-lifetime-value';
 import { SecurityNeedChip } from './security-need-chip';
 
 interface PrimaryAsset {
@@ -36,6 +37,7 @@ interface PrimaryAsset {
   confidentiality: SecurityNeedLevel | null,
   traceability: SecurityNeedLevel | null,
   rtoMinutes: number | null,
+  sensitivityLifetimeYears: number | null,
   owner: { name: string | null } | null,
   businessValueCategories: Array<{ id: string, code: string, name: string }>,
 }
@@ -137,6 +139,14 @@ export const PrimaryAssetsDataTable: FunctionComponent<PrimaryAssetsDataTablePro
         const level = overallSecurityNeed(row.original);
         return level === null ? <EmptyValue /> : <SecurityNeedChip level={level} />;
       },
+    },
+    {
+      id: 'sensitivityLifetime',
+      accessorFn: (row) => row.sensitivityLifetimeYears ?? undefined,
+      sortUndefined: 'last',
+      header: t`Sensitivity lifetime`,
+      size: 150,
+      cell: ({ row }): ReactElement => <SensitivityLifetimeValue years={row.original.sensitivityLifetimeYears} />,
     },
     {
       id: 'businessValueCategories',

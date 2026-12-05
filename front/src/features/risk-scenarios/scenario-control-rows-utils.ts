@@ -19,12 +19,27 @@ export interface WhatIfEntry extends LeverStep {
   zeroReason: CrqControlWhatIfZeroReason | null,
 }
 
+/** A lever only a measured control has: its step reads the control's posture, the move itself is named here. */
+export type MeasuredMove = { kind: 'fix-failing', failingAssets: number } | { kind: 'top-rung' };
+
 export interface TopControlToImprove extends LeverStep {
   controlId: string,
   externalId: string,
   name: string,
   controlKind: CrqControlWhatIfKind,
   aleReduction: number,
+  measured?: MeasuredMove,
+}
+
+/** The priced levers of one measured control, with its posture on the scenario's scope, each null when it is not worth anything. */
+export interface MeasuredLeverGains {
+  controlId: string,
+  externalId: string,
+  name: string,
+  strengthRung: StrengthRung,
+  coverageBucket: CoverageBucket,
+  fixFailing: { failingAssets: number, mean: number } | null,
+  topRung: { currentStrength: StrengthRung, upgradedStrength: StrengthRung, mean: number } | null,
 }
 
 export interface ScenarioControlPosture {
@@ -100,15 +115,60 @@ export const isMaximalStep = (step: LeverStep): boolean => {
   }
 };
 
-/** One entry per priced lever that reduces the loss, best first, capped. */
+/**
+ * The measured levers that reduce the loss, as top controls. The top rung reads as a strength step,
+ * fixing every failing asset as the control held at its posture, the move naming what changes. The
+ * control is read from the lever, never from the scenario's control list, which leaves out a control
+ * acting on no technique the way the post-quantum one does.
+ */
+export const measuredTopControls = (levers: ReadonlyArray<MeasuredLeverGains>): Array<TopControlToImprove> =>
+  levers.flatMap(({ controlId, externalId, name, strengthRung, coverageBucket, fixFailing, topRung }) => {
+    const held = {
+      controlId,
+      externalId,
+      name,
+      controlKind: 'capability' as const,
+      currentCoverage: coverageBucket,
+      upgradedCoverage: coverageBucket,
+    };
+    return [
+      ...(fixFailing === null || fixFailing.mean <= 0 ? [] : [{
+        ...held,
+        dimension: 'coverage' as const,
+        currentStrength: strengthRung,
+        upgradedStrength: strengthRung,
+        aleReduction: fixFailing.mean,
+        measured: { kind: 'fix-failing' as const, failingAssets: fixFailing.failingAssets },
+      }]),
+      ...(topRung === null || topRung.mean <= 0 ? [] : [{
+        ...held,
+        dimension: 'strength' as const,
+        currentStrength: topRung.currentStrength,
+        upgradedStrength: topRung.upgradedStrength,
+        aleReduction: topRung.mean,
+        measured: { kind: 'top-rung' as const },
+      }]),
+    ];
+  });
+
+const sameStrengthStep = (one: TopControlToImprove, other: TopControlToImprove): boolean =>
+  one.controlId === other.controlId
+  && one.dimension === 'strength' && other.dimension === 'strength'
+  && one.currentStrength === other.currentStrength && one.upgradedStrength === other.upgradedStrength;
+
+/**
+ * One entry per priced lever that reduces the loss, best first, capped. A measured lever joins them,
+ * and a strength lever making the very step of a top rung lever gives way to it.
+ */
 export const selectTopControls = (
   whatIfByControl: ReadonlyMap<string, ReadonlyArray<WhatIfEntry>>,
   controlById: ReadonlyMap<string, { externalId: string, name: string }>,
   limit: number,
+  measured: ReadonlyArray<TopControlToImprove> = [],
 ): Array<TopControlToImprove> => [...whatIfByControl.entries()]
   .flatMap(([controlId, entries]) => entries
     .filter((entry) => entry.aleReductionMean !== null && entry.aleReductionMean > 0 && controlById.has(controlId))
-    .map((entry) => ({
+    .map((entry): TopControlToImprove => ({
       controlId,
       externalId: controlById.get(controlId)!.externalId,
       name: controlById.get(controlId)!.name,
@@ -120,5 +180,7 @@ export const selectTopControls = (
       upgradedCoverage: entry.upgradedCoverage,
       aleReduction: entry.aleReductionMean!,
     })))
+  .filter((entry) => !measured.some((lever) => lever.measured?.kind === 'top-rung' && sameStrengthStep(lever, entry)))
+  .concat(measured)
   .sort((a, b) => b.aleReduction - a.aleReduction)
   .slice(0, limit);

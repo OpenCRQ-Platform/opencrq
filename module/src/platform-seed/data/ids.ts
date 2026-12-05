@@ -407,3 +407,25 @@ export const complianceAnswerId = (assessmentIndex: number, requirementIndex: nu
 
 // === Declared Estate ===
 export const declaredEstateEventId = (index: number): string => seededRowId('0043', index);
+
+// === Harvest now, decrypt later demonstration profile ===
+export const PrimaryAsset_QuantResearchModels = '019edb28-0050-7000-8000-000000000001';
+export const RiskScenario_HndlCustomerData = '019edb28-0050-7000-8000-000000000002';
+export const RiskScenario_HndlCustomerTrafficAssumed = '019edb28-0050-7000-8000-000000000003';
+export const RiskScenario_HndlQuantResearchSupplier = '019edb28-0050-7000-8000-000000000004';
+export const Supplier_LedgerlineAnalytics = '019edb28-0050-7000-8000-000000000005';
+export const hndlDemoAssetId = (specIndex: number): string => seededRowId('0051', specIndex);
+export const hndlDemoAssetSourceId = (specIndex: number): string => seededRowId('0052', specIndex);
+export const hndlDemoPrimaryLinkId = (linkIndex: number): string => seededRowId('0053', linkIndex);
+export const hndlDemoVerdictId = (verdictIndex: number): string => seededRowId('0054', verdictIndex);
+export const hndlDemoFindingId = (findingIndex: number): string => seededRowId('0055', findingIndex);
+export const hndlDemoFindingHistoryId = (findingIndex: number, historyIndex: number): string =>
+  seededRowId('0056', findingIndex * 10 + historyIndex);
+export const hndlDemoFindingSourceId = (findingIndex: number): string => seededRowId('0057', findingIndex);
+export const hndlDemoLossEstimateId = (estimateIndex: number): string => seededRowId('0058', estimateIndex);
+export const hndlDemoMirrorObjectId = (objectIndex: number): string => seededRowId('0059', objectIndex);
+export const hndlDemoAssessmentId = (index: number): string => seededRowId('005a', index);
+export const hndlDemoAssessmentEventId = (index: number): string => seededRowId('005b', index);
+export const Organization_AcmeDigital = '019edb28-0050-7000-8000-000000000006';
+export const PrimaryAsset_DigitalCustomerData = '019edb28-0050-7000-8000-000000000007';
+export const FinancialProfile_AcmeDigital = '019edb28-0050-7000-8000-000000000008';

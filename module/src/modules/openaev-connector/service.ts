@@ -2,16 +2,19 @@ import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type {
   AttackObservationMirror,
+  CheckVerdictInput,
   EvidenceWrittenEntry,
   LastScan,
+  LatestCheckVerdict,
   ObservationPair,
   OpenaevAssetInput,
   ScanCoverageCounts,
   ScanMeasurementInput,
   StoredPostureCounts,
 } from './repository';
-import type { OpenaevStream } from './schema';
+import type { OpenaevCheckName, OpenaevStream } from './schema';
 import { defineService } from '../../registry';
+import { TLS_PQC_STREAM } from './schema';
 import { openaevConnectorRepository } from './repository';
 
 export interface StreamStateInput {
@@ -50,6 +53,16 @@ export const openaevConnectorService = defineService(
   ): Promise<void> => {
     await repo.assertConnectorVisible(input.connectorId);
     await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), input, input.cursor);
+  },
+
+  /** Where the reading of the finished `tls-pqc` checks of one OpenAEV tenant resumes, an ISO instant; null before its first completed reading. */
+  getTlsPqcCursor: async ({ repo }, connectorId: string, openaevTenantId: string): Promise<string | null> =>
+    repo.findTlsPqcCursor(connectorId, openaevTenantId),
+
+  /** Records where the next reading of the finished `tls-pqc` checks resumes. Throws `Access Denied` for a connector the caller's tenant does not own. */
+  saveTlsPqcCursor: async ({ repo, eventOrigin }, input: { connectorId: string, openaevTenantId: string, cursor: string }): Promise<void> => {
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), { ...input, stream: TLS_PQC_STREAM }, input.cursor);
   },
 
   /**
@@ -257,6 +270,50 @@ export const openaevConnectorService = defineService(
    */
   getLastScan: async ({ repo }, supportingAssetId: string): Promise<LastScan | null> => repo.findLastScan(supportingAssetId),
 
+  /**
+   * Records the per-asset verdicts of finished check injects, one row per (OpenAEV asset, check,
+   * inject), so that an asset keeps the history of its verdicts. Throws `Access Denied` for a
+   * connector the caller's tenant does not own.
+   */
+  recordCheckVerdicts: async (
+    { repo, eventOrigin }, input: { connectorId: string, verdicts: ReadonlyArray<CheckVerdictInput> },
+  ): Promise<void> => {
+    if (input.verdicts.length === 0) {
+      return;
+    }
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.upsertCheckVerdictRows(tenantOf(eventOrigin), input.connectorId, input.verdicts);
+  },
+
+  /** The asset's latest verdict for a check, read under the caller's tenant isolation; `null` while no check inject reached it. */
+  getLatestCheckVerdict: async (
+    { repo }, supportingAssetId: string, checkName: OpenaevCheckName,
+  ): Promise<LatestCheckVerdict | null> => repo.findLatestCheckVerdict(supportingAssetId, checkName),
+
+  /** The asset's verdicts for a check, most recent first, at most `limit`, read under the caller's tenant isolation. */
+  getCheckVerdictHistory: async (
+    { repo }, supportingAssetId: string, checkName: OpenaevCheckName, limit: number,
+  ): Promise<Array<LatestCheckVerdict>> => repo.findCheckVerdictHistory(supportingAssetId, checkName, limit),
+
+  /** The injects of one OpenAEV tenant's verdicts that no sync has found deleted yet. */
+  listLiveCheckInjects: async (
+    { repo }, input: { connectorId: string, openaevTenantId: string },
+  ): Promise<Array<string>> => repo.findLiveCheckInjectIds(input.connectorId, input.openaevTenantId),
+
+  /**
+   * Marks the verdicts of injects OpenAEV no longer has as gone, so that their link opens the asset
+   * instead. Throws `Access Denied` for a connector the caller's tenant does not own.
+   */
+  markCheckInjectsGone: async (
+    { repo }, input: { connectorId: string, injectIds: ReadonlyArray<string> },
+  ): Promise<void> => {
+    if (input.injectIds.length === 0) {
+      return;
+    }
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.markCheckInjectsGone(input.connectorId, input.injectIds);
+  },
+
   /** The tenant's scanned assets, and those scanned since `recentSince`, for the scan coverage of the patch capability. */
   getScanCoverage: async ({ repo }, recentSince: Date): Promise<ScanCoverageCounts> => repo.countScanCoverage(recentSince),
 
@@ -271,8 +328,8 @@ export const openaevConnectorService = defineService(
   },
 
   /**
-   * Forgets what the snapshot streams left behind: the stream states and the attack observation
-   * mirror. The asset registry stays, since the inventory that feeds it runs on either path. The
+   * Forgets what the snapshot streams left behind: their stream states and the attack observation
+   * mirror. The asset registry and the `tls-pqc` cursor stay, since what feeds them runs on either path. The
    * next snapshot run restarts every stream from a full walk.
    */
   forgetSnapshotState: async ({ repo }, connectorId: string): Promise<void> => {
@@ -281,7 +338,8 @@ export const openaevConnectorService = defineService(
 
   /**
    * Forgets everything the connector remembers about OpenAEV: the stream states, the attack
-   * observation mirror and the asset registry. The next run starts over, as on a first install.
+   * observation mirror, the asset registry, the scan measurements and the check verdicts. The next
+   * run starts over, as on a first install.
    */
   resetState: async ({ repo }, connectorId: string): Promise<void> => {
     await repo.deleteConnectorState(connectorId);

@@ -3,6 +3,7 @@ import type { AssetCategory, AssetCriticality } from '../../supporting-assets/co
 import type { SupportingAssetExposure } from '../../supporting-assets/schema';
 import type { DoorAsset, DoorEstate } from './attack-run-door';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from '../../controls/capability/data/capabilities.generated';
+import { readEdgeFunction } from '../../controls/capability/edge-reading';
 import { ACTOR_EXPLOITED_CVE_FLOOR, COUPLE_SUCCESS_CAP } from './engine-constants';
 
 /**
@@ -148,7 +149,7 @@ const CAPABILITY_EXTERNAL_ID_BY_ID = new Map(controlCapabilitiesData.map((capabi
  */
 export const catalogueCoverage = (capabilityExternalId: string, capabilityFunction: CapabilityFunction): ReadonlyArray<string> => [
   ...new Set(controlCapabilityEdgesData
-    .filter((edge) => edge.function === capabilityFunction
+    .filter((edge) => readEdgeFunction(edge.function, edge.unusableDuration) === capabilityFunction
       && CAPABILITY_EXTERNAL_ID_BY_ID.get(edge.capabilityId) === capabilityExternalId)
     .map((edge) => edge.techniqueExternalId)),
 ];

@@ -176,6 +176,7 @@ export const CapabilityValidationEvidence = ({
           sourceInjectId: null,
           sourceFindingId: null,
           openaevUrl,
+          openaevTenantId: row.original.openaevTenantId,
         });
         if (links.simulation === undefined) {
           return null;

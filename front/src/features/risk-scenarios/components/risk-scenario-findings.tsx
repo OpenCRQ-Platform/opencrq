@@ -24,9 +24,12 @@ import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '..
 import { useTRPC } from '../../../lib';
 import { daysSince, formatDate, getAssetCategoryLabel, isEvidenceStateFilter } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
+import { useCarrierMisconfigurationCounts } from '../use-carrier-misconfiguration-counts';
 import { RiskScenarioUniqueCves } from './risk-scenario-unique-cves';
 import { FigureFamilyDate } from './figure-family-date';
+import { PriorityMisconfigurationsCard } from './priority-misconfigurations-card';
 import { isFindingsSeverityFilter } from './risk-scenario-findings-utils';
+import { carrierMisconfigurationsSentence } from './carrier-misconfigurations-sentence';
 
 type RiskScenarioFinding = inferRouterOutputs<TRPCRouter>['riskScenarios']['listFindingsForRiskScenario']['items'][number];
 
@@ -40,6 +43,40 @@ const toSortKey = (columnId: string | undefined): ScenarioFindingSortKey | undef
 interface RiskScenarioFindingsProps {
   riskScenarioId: string,
 }
+
+/** The misconfigurations listed above are findings of a harvest scenario too, so its empty list is no clean bill. */
+const NoVulnerabilityFinding: FunctionComponent<RiskScenarioFindingsProps> = ({ riskScenarioId }) => {
+  const { isLoading, counts } = useCarrierMisconfigurationCounts(riskScenarioId);
+  if (isLoading) {
+    return (
+      <SkeletonGroup label={t`Loading`} loading>
+        <Skeleton className="h-32 w-full" />
+      </SkeletonGroup>
+    );
+  }
+  return (
+    <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
+      <Icon name={counts === null ? 'shield-check' : 'info'} size={24} className="text-default-secondary" />
+      <div className="text-center">
+        <Text as="p" variant="title-sm" className="font-medium">
+          {counts === null ? <Trans>No findings on this scenario</Trans> : <Trans>No vulnerability finding on this scenario</Trans>}
+        </Text>
+        <Text variant="content-compact" className="text-default-secondary">
+          {counts === null
+            ? <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
+            : <Trans>No vulnerability finding affects the assets in this scenario's blast radius.</Trans>}
+        </Text>
+        {counts !== null && (
+          <Text variant="content-compact">
+            {carrierMisconfigurationsSentence(counts)}
+            {' '}
+            <Trans>They are listed above.</Trans>
+          </Text>
+        )}
+      </div>
+    </Paper>
+  );
+};
 
 const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({ riskScenarioId }) => {
   const trpc = useTRPC();
@@ -260,19 +297,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
   }
 
   if (data === undefined || data.summary.unfiltered === 0) {
-    return (
-      <Paper className="flex flex-col items-center gap-4 p-[48px_24px]">
-        <Icon name="shield-check" size={24} className="text-default-secondary" />
-        <div className="text-center">
-          <Text as="p" variant="title-sm" className="font-medium">
-            <Trans>No findings on this scenario</Trans>
-          </Text>
-          <Text variant="content-compact" className="text-default-secondary">
-            <Trans>No finding affects the assets in this scenario's blast radius.</Trans>
-          </Text>
-        </div>
-      </Paper>
-    );
+    return <NoVulnerabilityFinding riskScenarioId={riskScenarioId} />;
   }
 
   const { critical, high, medium, low, unscored, dismissed, total } = data.summary;
@@ -364,6 +389,7 @@ export const RiskScenarioFindings: FunctionComponent<RiskScenarioFindingsProps> 
 
   return (
     <div className="flex flex-col gap-4">
+      <PriorityMisconfigurationsCard riskScenarioId={riskScenarioId} />
       <div className="flex items-center gap-3 flex-wrap">
         <IconButtonGroup items={viewItems} value={filters.view} onChange={(view) => setFilters({ view })} />
         <Text as="span" variant="content-compact" className="text-default-secondary">

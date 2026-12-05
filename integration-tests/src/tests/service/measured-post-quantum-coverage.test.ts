@@ -1,0 +1,253 @@
+import type { CheckVerdictInput, EventOrigin, SupportToPrimaryLinkRole } from '@app/module';
+import {
+  AttackOutcome_HarvestNowDecryptLater,
+  AttackOutcome_Ransomware,
+  BusinessValueCategory_PersonalData,
+  controlCapabilities,
+  deriveSeedId,
+  riskScenarios,
+} from '@app/module';
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createTenantWithAdmin } from '../../helpers/factories';
+import { db } from '../../setup/db';
+import { createTestServices, truncateAllTables } from '../../setup/test-context';
+
+const services = createTestServices(db);
+
+const hoursAgo = (hours: number): Date => new Date(Date.now() - hours * 3_600_000);
+
+/**
+ * The post-quantum control's coverage, measured per harvest now, decrypt later scenario on the
+ * supporting assets carrying its data, from the latest tls-pqc verdict of each.
+ */
+describe('the measured post-quantum coverage of a scenario', () => {
+  let adminOrigin: EventOrigin;
+  let connectorOrigin: EventOrigin;
+  let tenantId: string;
+  let connectorId: string;
+  let organizationId: string;
+  let pqcId: string;
+
+  const scoped = () => services.withOrigin(adminOrigin);
+
+  const createAsset = async (name: string, exposure: 'internet_facing' | 'internal' | 'unknown' = 'internet_facing'): Promise<string> => {
+    const id = uuidv7();
+    await scoped().supportingAssets.createSupportingAsset({ id, name, description: null, ownerId: null, exposure, categoryId: 'host' });
+    return id;
+  };
+
+  const createPrimaryAsset = async (name: string): Promise<string> => {
+    const id = uuidv7();
+    await scoped().primaryAssets.createPrimaryAsset({
+      id, organizationId, name, description: null, ownerId: null,
+      businessValueCategoryIds: [deriveSeedId(tenantId, BusinessValueCategory_PersonalData)],
+    });
+    return id;
+  };
+
+  const createScenario = async (primaryAssetId: string, outcome = AttackOutcome_HarvestNowDecryptLater): Promise<string> => {
+    const id = uuidv7();
+    await scoped().riskScenarios.createRiskScenario({
+      id, organizationId, name: `Scenario ${id}`, description: null,
+      attackOutcomeId: deriveSeedId(tenantId, outcome), primaryAssetIds: [primaryAssetId],
+    });
+    return id;
+  };
+
+  const link = (supportingAssetId: string, primaryAssetId: string, roles: Array<SupportToPrimaryLinkRole>) =>
+    scoped().assetDependencies.createSupportToPrimaryLinks([{ id: uuidv7(), supportingAssetId, primaryAssetId, roles }]);
+
+  const verdict = (supportingAssetId: string, value: CheckVerdictInput['verdict'], checkedAt: Date): CheckVerdictInput => ({
+    supportingAssetId,
+    openaevAssetId: `oaev-${supportingAssetId}`,
+    checkName: 'tls-pqc',
+    injectId: uuidv7(),
+    simulationId: null,
+    verdict: value,
+    source: 'trace',
+    checkedAt,
+  });
+
+  const record = (verdicts: Array<CheckVerdictInput>) =>
+    services.withOrigin(connectorOrigin).openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
+
+  const measure = async (riskScenarioId: string) => scoped().crqIndicators.getScenarioMeasuredControls(riskScenarioId);
+
+  const pqcOf = async (riskScenarioId: string) => {
+    const measured = await measure(riskScenarioId);
+    const pqc = measured?.find((control) => control.capabilityExternalId === 'PQC');
+    if (pqc === undefined) {
+      throw new Error('the post-quantum control is not measured on the scenario');
+    }
+    return pqc;
+  };
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    const setup = await createTenantWithAdmin(services);
+    adminOrigin = setup.origin;
+    tenantId = setup.tenantId;
+    const serviceAccountId = uuidv7();
+    await scoped().serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
+    await scoped().integrationSettings.configureIntegration('openaev', serviceAccountId);
+    connectorId = (await scoped().integrationSettings.getConnectorId('openaev'))!;
+    connectorOrigin = { type: 'connector', serviceAccountId, tenantId };
+    organizationId = uuidv7();
+    await scoped().organizations.createOrganizations([{ id: organizationId, name: 'Acme Industries' }]);
+    const [pqc] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'PQC'));
+    pqcId = pqc.id;
+  });
+
+  describe('on a scenario whose data travels through tested and untested assets', () => {
+    let customerRecords: string;
+    let scenarioId: string;
+    let storage: string;
+
+    beforeEach(async () => {
+      customerRecords = await createPrimaryAsset('Customer records');
+      scenarioId = await createScenario(customerRecords);
+      const portal = await createAsset('portal');
+      storage = await createAsset('storage');
+      const gateway = await createAsset('gateway');
+      const archive = await createAsset('archive');
+      const unqualified = await createAsset('unqualified');
+      await link(portal, customerRecords, ['transmits']);
+      await link(storage, customerRecords, ['stores']);
+      await link(gateway, customerRecords, ['transmits', 'processes']);
+      await link(archive, customerRecords, ['stores']);
+      await link(unqualified, customerRecords, ['unknown']);
+      await record([
+        verdict(portal, 'failed', hoursAgo(48)),
+        verdict(portal, 'passed', hoursAgo(1)),
+        verdict(storage, 'failed', hoursAgo(1)),
+        verdict(gateway, 'skipped', hoursAgo(1)),
+        verdict(unqualified, 'passed', hoursAgo(1)),
+      ]);
+      await scoped().controlCapabilities.upsertAssessment(pqcId, 'L0', 'L2', null);
+    });
+
+    it('should count each asset transmitting or storing the data at its latest verdict, the untested ones at the declared coverage', async () => {
+      const pqc = await pqcOf(scenarioId);
+
+      expect(pqc).toMatchObject({ assets: 4, passed: 1, failed: 1, untested: 2, declaredCoverageBucket: 'L2' });
+      expect(pqc.coverage).toBeCloseTo((1 + 0.7 * 2) / 4, 12);
+    });
+
+    it('should list every asset carrying the data, failing then passing then untested, with the coverage an untested one counts at', async () => {
+      const pqc = await pqcOf(scenarioId);
+
+      expect(pqc.declaredCoverage).toBeCloseTo(0.7, 12);
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.checkedAt !== null, carrier.suppliers])).toEqual([
+        ['storage', 'failed', true, []],
+        ['portal', 'passed', true, []],
+        ['archive', null, false, []],
+        ['gateway', null, false, []],
+      ]);
+    });
+
+    it('should count the tenant\'s tested assets by their latest verdict, whatever scenario carries them', async () => {
+      expect(await scoped().crqIndicators.getMeasuredControlTests('PQC')).toEqual({
+        checkName: 'tls-pqc',
+        tested: 3,
+        passed: 2,
+        provenStrengthRung: 'L1',
+      });
+      expect(await scoped().crqIndicators.getMeasuredControlTests('EDR')).toBeNull();
+    });
+
+    it('should count an untested asset as not protected when nothing is declared', async () => {
+      await scoped().controlCapabilities.upsertAssessment(pqcId, 'L0', 'L0', null);
+
+      expect((await pqcOf(scenarioId)).coverage).toBeCloseTo(1 / 4, 12);
+    });
+
+    it('should lift a control declared absent to hybrid offered once one asset passes', async () => {
+      const pqc = await pqcOf(scenarioId);
+      expect(pqc.strengthRung).toBe('L1');
+      expect(pqc.strengthRungLabel).toMatch(/^Hybrid offered:/);
+    });
+
+    it('should recompute the coverage when a new verdict reaches one of the assets', async () => {
+      await record([verdict(storage, 'passed', new Date())]);
+
+      expect(await pqcOf(scenarioId)).toMatchObject({ passed: 2, failed: 0, untested: 2 });
+    });
+
+    it('should give another scenario on other data another coverage from the same verdicts', async () => {
+      const payroll = await createPrimaryAsset('Payroll');
+      const payrollScenario = await createScenario(payroll);
+      await link(storage, payroll, ['stores']);
+
+      const pqc = await pqcOf(payrollScenario);
+      expect(pqc).toMatchObject({ assets: 1, passed: 0, failed: 1, coverage: 0, strengthRung: 'L0' });
+      expect((await pqcOf(scenarioId)).coverage).toBeGreaterThan(0);
+    });
+  });
+
+  it('should read the control as absent on a scenario linking no asset carrying its data', async () => {
+    const records = await createPrimaryAsset('Customer records');
+    await scoped().controlCapabilities.upsertAssessment(pqcId, 'L2', 'L3', null);
+
+    expect(await pqcOf(await createScenario(records))).toMatchObject({ assets: 0, coverage: 0 });
+  });
+
+  it('should measure nothing on a scenario of another outcome', async () => {
+    const records = await createPrimaryAsset('Customer records');
+
+    expect(await measure(await createScenario(records, AttackOutcome_Ransomware))).toEqual([]);
+  });
+
+  it('should list the tested internet-facing assets that no primary asset is linked to, failing ones first', async () => {
+    const records = await createPrimaryAsset('Customer records');
+    const scenarioId = await createScenario(records);
+    const linked = await createAsset('linked');
+    const vpn = await createAsset('vpn');
+    const cdn = await createAsset('cdn');
+    const internal = await createAsset('internal', 'internal');
+    const neverReached = await createAsset('never reached');
+    await link(linked, records, ['transmits']);
+    await record([
+      verdict(linked, 'failed', hoursAgo(1)),
+      verdict(vpn, 'failed', hoursAgo(1)),
+      verdict(cdn, 'passed', hoursAgo(1)),
+      verdict(internal, 'failed', hoursAgo(1)),
+      verdict(neverReached, 'skipped', hoursAgo(1)),
+    ]);
+
+    const pqc = await pqcOf(scenarioId);
+    expect(pqc.unlinkedCheckedAssets.map((asset) => [asset.supportingAssetId, asset.verdict])).toEqual([[vpn, 'failed'], [cdn, 'passed']]);
+    expect(pqc.unlinkedCheckedAssets[0]?.checkedAt).toBeInstanceOf(Date);
+    expect(pqc.unlinkedCheckedAssetCount).toBe(2);
+  });
+
+  it('should propose to set the exposure of the carriers nobody exposed, and say a harvest outside the perimeter reaches none', async () => {
+    const records = await createPrimaryAsset('Customer records');
+    const scenarioId = await createScenario(records);
+    const synced = await createAsset('synced front', 'unknown');
+    const internal = await createAsset('internal store', 'internal');
+    await link(synced, records, ['transmits']);
+    await link(internal, records, ['stores']);
+    await record([verdict(synced, 'passed', hoursAgo(1))]);
+
+    expect((await pqcOf(scenarioId)).carriersToExpose.map((asset) => [asset.supportingAssetId, asset.exposure])).toEqual([[synced, 'unknown']]);
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: false, unknownExposureCarriers: 1 });
+
+    await db.update(riskScenarios).set({ entryPath: 'outside_perimeter', framing: 'full_chain' }).where(eq(riskScenarios.id, scenarioId));
+
+    expect((await pqcOf(scenarioId)).carriersToExpose.map((asset) => asset.supportingAssetId).sort()).toEqual([internal, synced].sort());
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: true, unknownExposureCarriers: 1 });
+
+    await scoped().supportingAssets.updateSupportingAsset(synced, { exposure: 'internet_facing' });
+
+    expect((await pqcOf(scenarioId)).carriersToExpose).toEqual([]);
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(scenarioId)).toEqual({ reachesNoCarrier: false, unknownExposureCarriers: 0 });
+  });
+
+  it('should say nothing of the harvest reach of a scenario of another outcome', async () => {
+    const records = await createPrimaryAsset('Customer records');
+
+    expect(await scoped().crqIndicators.getScenarioOutsideHarvestReach(await createScenario(records, AttackOutcome_Ransomware))).toBeNull();
+  });
+});

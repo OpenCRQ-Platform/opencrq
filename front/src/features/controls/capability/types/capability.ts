@@ -11,6 +11,7 @@ import type {
   EffectiveEdgeState,
   PostureSource,
   StrengthRung,
+  UnusableDuration,
 } from '@app/module/client';
 
 export type CapabilityAssessment = {
@@ -95,6 +96,14 @@ export type TechniqueCapability = {
   inheritedFrom: { id: string, externalId: string, name: string } | null,
 }
 
+/** A catalogue link that lets the attack take the data but leaves it unreadable for `unusableDuration`. */
+export type RendersUnusableLink = {
+  techniqueId: string,
+  techniqueExternalId: string,
+  techniqueName: string,
+  unusableDuration: UnusableDuration,
+}
+
 export type SecurityPlatformFamily = {
   id: string,
   name: string,
@@ -131,6 +140,7 @@ export type CapabilityDetail = Capability & {
   crosswalk: Array<CapabilityCrosswalk>,
   securityPlatformFamilies: Array<SecurityPlatformFamily>,
   protectedFamilies: Array<AssetCategory>,
+  rendersUnusable: Array<RendersUnusableLink>,
 }
 
 export type CapabilityEvent = {

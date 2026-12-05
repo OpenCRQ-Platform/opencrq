@@ -1,3 +1,4 @@
+import type { ScenarioEntryPath, ScenarioFraming, ScenarioProposal } from '@app/module/client';
 import { Icon, Input, Text } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { msg, t } from '@lingui/core/macro';
@@ -11,12 +12,15 @@ import { CardField, DrawerForm, DrawerFormActions, FormDrawer, MultiSelectField,
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useTRPC } from '../../../lib';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
+import { scenarioEntryInput, scenarioEntrySchema } from '../scenario-entry-utils';
+import { ScenarioEntryFields } from './scenario-entry-fields';
 
 const formSchema = z.object({
   name: z.string().min(1),
   description: z.string().nullable(),
   ownerId: z.string().nullable(),
   primaryAssetIds: z.array(z.string()).min(1),
+  entry: scenarioEntrySchema,
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -29,6 +33,10 @@ interface RiskScenario {
   organizationId: string,
   attackOutcome: { id: string, name: string } | null,
   primaryAssets: Array<{ id: string, name: string }>,
+  entryPath: ScenarioEntryPath,
+  framing: ScenarioFraming,
+  initialAccessTechniqueExternalId: string | null,
+  scenarioProposals: ReadonlyArray<ScenarioProposal>,
 }
 
 export type RiskScenarioEditFocus = 'name' | 'primaryAssetIds';
@@ -81,6 +89,11 @@ const RiskScenarioEditForm: FunctionComponent<{ riskScenario: RiskScenario, focu
       description: riskScenario.description,
       ownerId: riskScenario.ownerId,
       primaryAssetIds: riskScenario.primaryAssets.map((a) => a.id),
+      entry: {
+        entryPath: riskScenario.entryPath,
+        framing: riskScenario.framing,
+        initialAccessTechniqueExternalId: riskScenario.initialAccessTechniqueExternalId,
+      },
     },
   });
 
@@ -97,6 +110,7 @@ const RiskScenarioEditForm: FunctionComponent<{ riskScenario: RiskScenario, focu
       description: values.description,
       ownerId: values.ownerId,
       primaryAssetIds: values.primaryAssetIds,
+      ...scenarioEntryInput(riskScenario.scenarioProposals, values.entry),
     });
   };
 
@@ -140,6 +154,20 @@ const RiskScenarioEditForm: FunctionComponent<{ riskScenario: RiskScenario, focu
           <Trans>Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it.</Trans>
         </Text>
       </CardField>
+      {riskScenario.scenarioProposals.length > 0 && (
+        <Controller
+          control={form.control}
+          name="entry"
+          render={({ field }) => (
+            <ScenarioEntryFields
+              proposals={riskScenario.scenarioProposals}
+              value={field.value}
+              onChange={field.onChange}
+              techniqueError={form.formState.errors.entry?.initialAccessTechniqueExternalId?.message}
+            />
+          )}
+        />
+      )}
       <Controller
         control={form.control}
         name="primaryAssetIds"

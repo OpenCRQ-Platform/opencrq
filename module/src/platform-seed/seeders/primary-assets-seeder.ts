@@ -58,6 +58,7 @@ registerPlatformSeed('primary-assets', async ({ db }) => {
       rtoMinutes: 4 * 60,
       rpoMinutes: 15,
       mtpdMinutes: 24 * 60,
+      sensitivityLifetimeYears: 25,
     },
     {
       id: PrimaryAsset_CreditDecisionProcess,
@@ -102,6 +103,7 @@ registerPlatformSeed('primary-assets', async ({ db }) => {
       reference: 'RB-02',
       businessFunction: 'Retail banking',
       confidentiality: 'very_high',
+      sensitivityLifetimeYears: 10,
     },
     {
       id: PrimaryAsset_AmlKycProcess,
@@ -117,6 +119,7 @@ registerPlatformSeed('primary-assets', async ({ db }) => {
       name: 'Investment Portfolio Data',
       description: 'Client investment portfolios, proprietary trading algorithms, and market research data managed across equity and FX desks.',
       ownerId: User_Bob,
+      sensitivityLifetimeYears: 5,
     },
     {
       id: PrimaryAsset_SecuritiesTrading,
@@ -147,6 +150,7 @@ registerPlatformSeed('primary-assets', async ({ db }) => {
       organizationId: Organization_Tarnwick,
       name: 'Manufacturing Process Data',
       description: 'Proprietary manufacturing specifications, production schedules, and quality control data across 3 plants.',
+      sensitivityLifetimeYears: 30,
     },
     {
       id: PrimaryAsset_ProductionPlanning,

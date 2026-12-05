@@ -6,12 +6,14 @@ import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FindingHistoryEntry } from '../../supporting-assets/components/finding-history';
+import type { FlawKind } from '../dismissal-vocabulary';
 import { describeHistoryRow, HistoryEntryIcon, HistoryTestedOn } from '../../supporting-assets/components/finding-history';
 import { causeFacts } from '../finding-cause-utils';
 import { getFindingTitle } from '../../supporting-assets/finding-title';
 import { CardField, DetailPageLayout, InfoField, SectionCard } from '../../../components/shared';
 import { stateDurationLabel } from '../../finding-score';
 import { dismissedStateLabel } from '../dismissal-vocabulary';
+import { misconfigurationCheckLabel, misconfigurationKindLabel } from '../misconfiguration-vocabulary';
 import { FindingActivityChart } from '../../supporting-assets/components/finding-activity-chart';
 import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingFirstSeen, getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
@@ -21,14 +23,18 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDateTime, getExpectationTypeLabel } from '../../../utils';
 import { FindingStateActions } from './finding-state-actions';
+import { FixAssetGainsCard } from './fix-asset-gains-card';
 
-interface TechniqueExpectationFindingPageProps {
+interface ObservedFindingPageProps {
   evidenceId: string,
   tenantId: string,
 }
 
-/** The finding page of a technique expectation: one scroll, no tabs, no finding score. The dossier is CVE-only. */
-export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpectationFindingPageProps> = ({ evidenceId, tenantId }) => {
+/**
+ * The finding page of what a test observed, a technique expectation or a misconfiguration: one
+ * scroll, no tabs, no finding score. The dossier is CVE-only.
+ */
+export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = ({ evidenceId, tenantId }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   // Sources come back oldest-first, so the one shown does not change between two identical requests.
@@ -57,10 +63,15 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
     sourceSimulationId: finding.sourceSimulationId,
     sourceInjectId: finding.sourceInjectId,
     sourceFindingId: primarySource?.sourceFindingId ?? null,
+    externalReference: primarySource?.externalReference ?? null,
     openaevUrl,
+    openaevTenantId: primarySource?.openaevTenantId ?? null,
   });
 
   const techniqueExternalId = finding.mitreTechniqueExternalId;
+  const { misconfigurationKind, misconfigurationCheck } = finding;
+  // A misconfiguration is reported only while present, as a CVE is: never "not exposed".
+  const flawKind: FlawKind = misconfigurationKind === null ? 'technique' : 'cve';
   // The latest of every test the finding's sources sent, which the sync advances on each of them.
   const lastSeen = finding.evaluatedAt;
   const firstSeen = getFindingFirstSeen(finding.history);
@@ -69,9 +80,9 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
     : describeHistoryRow(
       selectedHistoryEntry,
       finding.history[finding.history.findIndex((h) => h.id === selectedHistoryEntry.id) - 1] ?? null,
-      { kind: 'technique', connectorName: source },
+      { kind: flawKind, connectorName: source },
     );
-  const stateDuration = stateDurationLabel(current, getFindingStateSince(finding.history), { kind: 'technique', latest: latest ?? null });
+  const stateDuration = stateDurationLabel(current, getFindingStateSince(finding.history), { kind: flawKind, latest: latest ?? null });
 
   return (
     <>
@@ -91,30 +102,46 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
       >
         <div className="flex flex-col gap-6">
           <SectionCard title={t`Information`}>
-            <CardField title={finding.cveId ? t`CVE ID` : t`MITRE technique`}>
-              <p>
-                {finding.cveId ? (
-                  <Link
-                    to="/$tenantId/{-$organizationId}/findings/cve/$cveId"
-                    params={{ tenantId, cveId: finding.cveId }}
-                    className="font-mono text-filigran-brand-primary underline-offset-4 hover:underline"
-                  >
-                    {finding.cveId}
-                  </Link>
-                ) : techniqueExternalId === null ? (
-                  finding.mitreTechniqueName ?? <EmptyValue />
-                ) : (
-                  <Link
-                    to="/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId"
-                    params={{ tenantId, techniqueExternalId }}
-                    className="text-filigran-brand-primary underline-offset-4 hover:underline"
-                  >
-                    {techniqueExternalId}
-                    {finding.mitreTechniqueName ? ` — ${finding.mitreTechniqueName}` : ''}
-                  </Link>
-                )}
-              </p>
-            </CardField>
+            {misconfigurationKind !== null && (
+              <>
+                <CardField title={t`Misconfiguration`}>
+                  <p>{misconfigurationKindLabel(misconfigurationKind)}</p>
+                  {primarySource?.reason && (
+                    <Text variant="content-compact" className="text-default-secondary">{primarySource.reason}</Text>
+                  )}
+                </CardField>
+                <div className="grid grid-cols-2 gap-x-8">
+                  <InfoField title={t`Port`} value={finding.misconfigurationPort === null ? undefined : String(finding.misconfigurationPort)} />
+                  {misconfigurationCheck !== null && <InfoField title={t`Check`} value={misconfigurationCheckLabel(misconfigurationCheck)} />}
+                </div>
+              </>
+            )}
+            {misconfigurationKind === null && (
+              <CardField title={finding.cveId ? t`CVE ID` : t`MITRE technique`}>
+                <p>
+                  {finding.cveId ? (
+                    <Link
+                      to="/$tenantId/{-$organizationId}/findings/cve/$cveId"
+                      params={{ tenantId, cveId: finding.cveId }}
+                      className="font-mono text-filigran-brand-primary underline-offset-4 hover:underline"
+                    >
+                      {finding.cveId}
+                    </Link>
+                  ) : techniqueExternalId === null ? (
+                    finding.mitreTechniqueName ?? <EmptyValue />
+                  ) : (
+                    <Link
+                      to="/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId"
+                      params={{ tenantId, techniqueExternalId }}
+                      className="text-filigran-brand-primary underline-offset-4 hover:underline"
+                    >
+                      {techniqueExternalId}
+                      {finding.mitreTechniqueName ? ` — ${finding.mitreTechniqueName}` : ''}
+                    </Link>
+                  )}
+                </p>
+              </CardField>
+            )}
 
             <CardField title={t`Asset`}>
               <p>
@@ -227,7 +254,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
             <CardField title={t`State`}>
               <div className="flex items-center gap-2">
                 {finding.currentState === 'dismissed'
-                  ? <Chip label={dismissedStateLabel({ kind: 'technique', origin: latest?.origin, dismissalType: latest?.dismissalType })} />
+                  ? <Chip label={dismissedStateLabel({ kind: flawKind, origin: latest?.origin, dismissalType: latest?.dismissalType })} />
                   : <Chip label={t`Applicable`} />}
                 {stateDuration !== null && (
                   <Text as="span" variant="content-compact" className="text-default-secondary">{stateDuration}</Text>
@@ -239,9 +266,13 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
             </CardField>
           </SectionCard>
 
+          {misconfigurationCheck !== null && (
+            <FixAssetGainsCard supportingAssetId={finding.supportingAssetId} checkName={misconfigurationCheck} />
+          )}
+
           <SectionCard title={t`State evolution`}>
             <Text variant="content-compact" className="text-default-secondary">{t`Finding state over the last year`}</Text>
-            <FindingActivityChart history={finding.history} kind="technique" />
+            <FindingActivityChart history={finding.history} kind={flawKind} />
           </SectionCard>
 
           <SectionCard title={t`History`}>
@@ -250,7 +281,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
             ) : (
               <ul className="divide-y">
                 {finding.history.map((entry, index) => {
-                  const { title, testedAt } = describeHistoryRow(entry, finding.history[index - 1] ?? null, { kind: 'technique', connectorName: source });
+                  const { title, testedAt } = describeHistoryRow(entry, finding.history[index - 1] ?? null, { kind: flawKind, connectorName: source });
                   return (
                     <li
                       key={entry.id}
@@ -296,7 +327,7 @@ export const TechniqueExpectationFindingPage: FunctionComponent<TechniqueExpecta
             <div className="space-y-2">
               <Text variant="content-compact"><Trans>State</Trans></Text>
               {selectedHistoryEntry.state === 'dismissed'
-                ? <Chip label={dismissedStateLabel({ kind: 'technique', ...selectedHistoryEntry })} />
+                ? <Chip label={dismissedStateLabel({ kind: flawKind, ...selectedHistoryEntry })} />
                 : <Chip label={t`Applicable`} />}
             </div>
             {selectedHistoryEntry.reason && (

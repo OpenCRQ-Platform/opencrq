@@ -27,11 +27,38 @@
   [
    0.5934026103845333,
    -1.0796469690405048
+  ],
+  [
+   2.2606937056898664,
+   6.183858863919628
   ]
  ],
  "finetuned": null,
  "weights": {
   "logistic": 1,
   "finetuned": 0
+ },
+ "notes": {
+  "Harvest Now, Decrypt Later": {
+   "positiveSignal": "No actor is publicly attributed harvest now, decrypt later. The positive signal is documented bulk collection of traffic: network sniffing (T1040), adversary-in-the-middle (T1557), traffic duplication (T1020.001), network device configuration dump (T1602) and network boundary bridging (T1599), sub-techniques included.",
+   "trainingData": "MITRE ATT&CK Enterprise 20.0: its live groups and campaigns, their descriptions, aliases and the techniques MITRE states they use, a campaign reading the percentages the other outcomes give its group. Nothing else.",
+   "penalty": 10,
+   "measured": {
+    "threats": 235,
+    "positives": 20,
+    "brier": 0.0196,
+    "logLoss": 0.0768,
+    "ece": 0.023,
+    "auc": 0.9816
+   },
+   "measuredWithoutTechniques": {
+    "threats": 235,
+    "positives": 20,
+    "brier": 0.0846,
+    "logLoss": 0.5282,
+    "ece": 0.0797,
+    "auc": 0.36
+   }
+  }
  }
 }

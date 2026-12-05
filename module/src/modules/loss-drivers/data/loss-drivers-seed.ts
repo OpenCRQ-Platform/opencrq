@@ -2,6 +2,8 @@ import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { SeedFunction } from '../../../seed-registry';
 import { deriveSeedId } from '../../../seed-ids';
 import { registerSeed } from '../../../seed-registry';
+import { seedAttackOutcomes } from '../../attack-outcomes/data/attack-outcomes-seed';
+import { seedBusinessValueCategories } from '../../business-value-categories/data/business-value-categories-seed';
 import { tenants } from '../../tenants/schema';
 import { lossCategories, lossDriverActivations, lossDrivers } from '../schema';
 import { LOSS_ACTIVATION_MATRIX } from './loss-activation-matrix';
@@ -131,4 +133,4 @@ export const seedLossDrivers: SeedFunction = async (db) => {
   }
 };
 
-registerSeed(seedLossDrivers);
+registerSeed(seedLossDrivers, { after: () => [seedAttackOutcomes, seedBusinessValueCategories] });

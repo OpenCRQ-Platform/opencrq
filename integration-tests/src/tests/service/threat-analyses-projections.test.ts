@@ -619,7 +619,7 @@ describe('Intrusion Set Analyses Service', () => {
       const scores = await services.withOrigin(adminOrigin).threatAnalyses
         .getOutcomeScoresForAnalysis(analysisId);
 
-      expect(scores).toHaveLength(7);
+      expect(scores).toHaveLength(8);
       expect(scores[0].attackOutcomeId).toBe(disruptionOutcomeId);
       expect(scores[0].score).toBe(await readStoredProbability(db, entry.threat.stixId, disruptionOutcomeId));
       const percentages = scores.map((outcome) => outcome.score ?? -1);
@@ -644,7 +644,7 @@ describe('Intrusion Set Analyses Service', () => {
       expect(counterScored.every((outcome) => outcome.judgedOn === null)).toBe(true);
       expect(partial.filter((outcome) => outcome.judgedOn !== null).map((outcome) => outcome.attackOutcomeId)).toEqual([disruptionOutcomeId]);
       expect(partial.find((outcome) => outcome.attackOutcomeId === disruptionOutcomeId)?.judgedOn).toBe('2026-11-02');
-      expect(judged).toHaveLength(7);
+      expect(judged).toHaveLength(8);
       expect(judged.every((outcome) => outcome.judgedOn === '2026-11-02')).toBe(true);
     });
 
@@ -655,7 +655,7 @@ describe('Intrusion Set Analyses Service', () => {
 
       const thin = await services.withOrigin(adminOrigin).threatAnalyses.getOutcomeScoresForAnalysis(analysisId);
 
-      expect(thin).toHaveLength(7);
+      expect(thin).toHaveLength(8);
       expect(thin.every((outcome) => outcome.score === null && !outcome.evidenceSufficient)).toBe(true);
     });
 
@@ -670,7 +670,7 @@ describe('Intrusion Set Analyses Service', () => {
       // own outcomes but no percentage, so nothing leaks.
       const scores = await services.withOrigin(otherOrigin).threatAnalyses
         .getOutcomeScoresForAnalysis(analysisId);
-      expect(scores).toHaveLength(7);
+      expect(scores).toHaveLength(8);
       expect(scores.every((outcome) => outcome.score === null && !outcome.evidenceSufficient)).toBe(true);
     });
   });

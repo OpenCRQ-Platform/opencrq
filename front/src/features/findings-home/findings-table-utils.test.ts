@@ -9,6 +9,9 @@ const source = (overrides: Partial<FindingTableSource>): FindingTableSource => (
   mitreTechniqueExternalId: null,
   mitreTechniqueName: null,
   expectationType: null,
+  misconfigurationCheck: null,
+  misconfigurationKind: null,
+  misconfigurationPort: null,
   currentState: 'applicable',
   stateOrigin: null,
   dismissalType: null,
@@ -34,6 +37,19 @@ describe('toFindingTableRow', () => {
   it('should name a technique finding by its external id and read its kind off the expectation', () => {
     const row = toFindingTableRow(source({ mitreTechniqueExternalId: 'T1003', mitreTechniqueName: 'OS Credential Dumping', expectationType: 'prevention' }));
     expect(row).toMatchObject({ name: 'T1003', detail: 'OS Credential Dumping', kind: 'prevention_response' });
+  });
+
+  it('should name a misconfiguration by the check that found it and keep its defect and port for the table to word', () => {
+    const row = toFindingTableRow(source({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 }));
+    expect(row).toMatchObject({
+      name: 'tls-pqc',
+      kind: 'misconfiguration',
+      misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 },
+    });
+  });
+
+  it('should carry no misconfiguration on a CVE or a technique finding', () => {
+    expect(toFindingTableRow(source({ cveId: 'CVE-2024-3400' })).misconfiguration).toBeNull();
   });
 
   it('should count the age in whole days since first seen', () => {

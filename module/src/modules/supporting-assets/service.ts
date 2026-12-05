@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ManualAssetProperties, ReportedSoftware } from './types';
@@ -88,24 +88,28 @@ const refusingForeignEvidence = async (write: () => PromiseLike<unknown>): Promi
 };
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`
-// DB constraint: exactly one of cveId/mitreTechniqueId is set, and expectationType is
-// null for CVE findings, required for MITRE technique findings.
+// DB constraint: exactly one of cveId, mitreTechniqueId or misconfigurationKind is set,
+// expectationType goes with a technique alone, and a misconfiguration names its check.
 const assertValidEvidenceFinding = (row: {
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
+  misconfigurationCheck?: MisconfigurationCheck | null,
+  misconfigurationKind?: MisconfigurationKind | null,
+  misconfigurationPort?: number | null,
 }) => {
-  if (row.cveId && row.mitreTechniqueId) {
-    throw newError('assetEvidence: cveId and mitreTechniqueId are mutually exclusive');
+  const misconfigured = Boolean(row.misconfigurationKind);
+  if ([Boolean(row.cveId), Boolean(row.mitreTechniqueId), misconfigured].filter(Boolean).length !== 1) {
+    throw newError('assetEvidence: exactly one of cveId, mitreTechniqueId or misconfigurationKind must be set');
   }
-  if (!row.cveId && !row.mitreTechniqueId) {
-    throw newError('assetEvidence: exactly one of cveId or mitreTechniqueId must be set');
-  }
-  if (row.cveId && row.expectationType !== null) {
-    throw newError('assetEvidence: expectationType must be null when cveId is set');
+  if (!row.mitreTechniqueId && row.expectationType !== null) {
+    throw newError('assetEvidence: expectationType must be null unless mitreTechniqueId is set');
   }
   if (row.mitreTechniqueId && !row.expectationType) {
     throw newError('assetEvidence: expectationType must be set when mitreTechniqueId is set');
+  }
+  if (misconfigured !== Boolean(row.misconfigurationCheck) || (!misconfigured && (row.misconfigurationPort ?? null) !== null)) {
+    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check or a port');
   }
 };
 
@@ -119,6 +123,9 @@ const evidenceUniqueKey = (row: {
   expectationType: ExpectationType | null,
   securityPlatformType?: string | null,
   sourceScenarioId?: string | null,
+  misconfigurationCheck?: MisconfigurationCheck | null,
+  misconfigurationKind?: MisconfigurationKind | null,
+  misconfigurationPort?: number | null,
 }): string => JSON.stringify(ASSET_EVIDENCE_KEY.map(({ column }) => row[column] ?? null));
 
 // `a` counts as more recent than `b` when it has a later timestamp; a null/undefined
@@ -151,6 +158,9 @@ type BulkEvidenceRow = {
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
+  misconfigurationCheck?: MisconfigurationCheck | null,
+  misconfigurationKind?: MisconfigurationKind | null,
+  misconfigurationPort?: number | null,
   isExposed: boolean,
   securityPlatformType?: string | null,
   /** When the connector observed it. Required, or the verdict log and the source would date it differently. */
@@ -179,6 +189,9 @@ type UpsertedEvidenceRow = {
   expectationType: ExpectationType | null,
   securityPlatformType: string | null,
   sourceScenarioId: string | null,
+  misconfigurationCheck: MisconfigurationCheck | null,
+  misconfigurationKind: MisconfigurationKind | null,
+  misconfigurationPort: number | null,
 };
 
 type EvidenceSourceRefsUpdateRow = {
@@ -675,6 +688,9 @@ interface SourceRow {
   reportedCriticalityRule: AssetCriticalityRule | null,
   reportedUrl: string | null,
   reportedLinkedPerson: string | null,
+  /** The OpenAEV tenant and kind of the asset an OpenAEV connector registered; `null` for any other source. */
+  openaevTenantId: string | null,
+  openaevAssetIsEndpoint: boolean | null,
 }
 
 /**
@@ -2356,6 +2372,22 @@ export const supportingAssetsService = defineService(
    */
   findCveScopePairsSince: ({ repo }, connectorId: string, since: Date, scopes?: ReadonlyArray<string>) =>
     repo.findCveScopePairsSince(connectorId, since, scopes),
+
+  /**
+   * When this connector last observed a misconfiguration under each scope, so a check result older
+   * than what a scope already holds is not read as the latest. A scope with no observation is absent.
+   */
+  findMisconfigurationObservedAtByScope: async ({ repo }, connectorId: string, scopes: ReadonlyArray<string>): Promise<Map<string, Date>> => {
+    const observed = new Map<string, Date>();
+    for (let i = 0; i < scopes.length; i += BATCH_CHUNK_SIZE) {
+      for (const row of await repo.findMisconfigurationObservedAtByScope(connectorId, scopes.slice(i, i + BATCH_CHUNK_SIZE))) {
+        if (row.observedAt !== null) {
+          observed.set(row.scope, row.observedAt);
+        }
+      }
+    }
+    return observed;
+  },
 
   /**
    * Keeps alive the sources of findings the connector knows are still current but did not

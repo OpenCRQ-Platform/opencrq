@@ -58,6 +58,15 @@ export const TACTIC_WALK_RULES: ReadonlyArray<TacticWalkRule> = [
 ];
 
 /**
+ * The terminal step of an outcome whose objective is a set of techniques of several tactics, which no
+ * tactic of the table can stand for: harvesting encrypted data, from a foothold alone. It is played as
+ * the walk's last obstacle like a terminal tactic, never as a step of another outcome's walk.
+ */
+export const HARVEST_STEP = 'harvest';
+
+export const HARVEST_STEP_RULE: TacticWalkRule = { tacticExternalId: HARVEST_STEP, requires: ['foothold'], grants: [], terminal: true };
+
+/**
  * Techniques whose prerequisites genuinely differ from their tactic's. T1078 Valid Accounts is
  * initial access that requires already-held credentials: one more door into the estate, guarded by
  * different controls (MFA reduces converting credentials into access, not possessing them).

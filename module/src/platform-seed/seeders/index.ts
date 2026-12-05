@@ -32,5 +32,7 @@ import './large-estate-seeder';
 import './treatment-plans-seeder';
 import './budget-reviews-seeder';
 import './compliance-assessments-seeder';
+// Off unless its profile asks. Its actors must join the mixtures below.
+import './hndl-demo-seeder';
 // Last of the estate: the mixtures read every scenario and threat the estate seeders wrote.
 import './crq-mixtures-seeder';

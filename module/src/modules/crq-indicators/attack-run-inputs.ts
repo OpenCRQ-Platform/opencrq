@@ -1,8 +1,10 @@
 import type { ActorClass } from '../threat-analyses/actor-classes';
 import type { AssetCategory, DeclaredCriticality } from '../supporting-assets/constants';
 import type { EngineRunActor, EngineRunBasket, EngineRunBasketDifference, EngineRunControl, EngineRunInputs, EngineRunPlan } from './engine/engine-run';
-import type { AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
+import type { DecryptLaterLoss } from './engine/decrypt-later';
+import type { AttackRunRendersUnusableLink, AttackRunTechnique, AttackRunTestedCell, AttackRunWithoutInitialAccess } from './engine/attack-run-law';
 import type { CoverageBucket, StrengthRung } from '../controls/capability/constants';
+import type { MeasuredAssetCounts } from '../controls/capability/measured-coverage';
 import type { EstateCollapseMember, EstateCountRow, EstateRouteRow } from './attack-run-estate';
 import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicability';
 import type { DoorCountRow, EntryOpeningRow, PrimaryUserRow } from './attack-run-door-estate';
@@ -13,6 +15,8 @@ import { compareCodePoints } from '@app/utils';
 import { ACTOR_CLASS_VALUES } from '../threat-analyses/actor-classes';
 import { mitreTacticsData, mitreTechniquesData } from '../mitre-attack/data';
 import { CONTROL_FAMILY_PROTECTION } from '../controls/capability/data/control-family-protection';
+import { measuredCoverage } from '../controls/capability/measured-coverage';
+import { readEdgeFunction } from '../controls/capability/edge-reading';
 import { controlCapabilitiesData, controlCapabilityEdgesData } from '../controls/capability/data/capabilities.generated';
 import { ATTACK_WALK_TABLES_RELEASE } from './engine/attack-walk';
 import { POPULATION_SCOPED_TECHNIQUE_EXTERNAL_IDS } from './engine/population-scoped-techniques';
@@ -112,7 +116,7 @@ const CATALOGUE_CONTESTED_FAMILIES: ReadonlyMap<string, ReadonlySet<AssetCategor
   const byTechnique = new Map<string, Set<AssetCategory>>();
   for (const edge of controlCapabilityEdgesData) {
     const capabilityExternalId = CAPABILITY_EXTERNAL_ID_BY_ID.get(edge.capabilityId);
-    if (capabilityExternalId === undefined) {
+    if (capabilityExternalId === undefined || readEdgeFunction(edge.function, edge.unusableDuration) === null) {
       continue;
     }
     const held = byTechnique.get(edge.techniqueExternalId) ?? new Set<AssetCategory>();
@@ -126,9 +130,15 @@ const CATALOGUE_CONTESTED_FAMILIES: ReadonlyMap<string, ReadonlySet<AssetCategor
 
 export interface AttackRunInputsSource {
   readonly terminalTacticExternalId: string,
+  /** The parent techniques of a harvest step, which every actor plays whether its CTI documents them or not. */
+  readonly terminalTechniqueExternalIds?: ReadonlyArray<string>,
+  /** The parent techniques the door plays in place of the class's own, held or not. */
+  readonly doorTechniqueExternalIds?: ReadonlyArray<string>,
+  readonly decryptLater?: DecryptLaterLoss,
   /**
    * Per technique external id, the asset families the surface table admits it on. It must carry the
-   * techniques of `withoutInitialAccess` too: one with no family here is dropped from the path.
+   * techniques of `withoutInitialAccess`, of the harvest step and of the chosen door too: one with no
+   * family here is dropped from where it is played.
    */
   readonly applicableFamiliesByTechnique: ReadonlyMap<string, ReadonlyArray<AssetCategory>>,
   readonly mixture: ReadonlyArray<{
@@ -148,6 +158,10 @@ export interface AttackRunInputsSource {
     readonly detectTechniqueExternalIds: ReadonlyArray<string>,
     /** What OpenAEV observed of the control on the scenario's risk scope. */
     readonly tested?: ReadonlyArray<AttackRunTestedCell>,
+    /** The scenario's assets the control should protect, for a control whose coverage is measured on them. */
+    readonly measured?: MeasuredAssetCounts,
+    /** The links the decrypt-later step of a harvest reads; absent for any other outcome. */
+    readonly rendersUnusable?: ReadonlyArray<AttackRunRendersUnusableLink>,
   }>,
   readonly estate: {
     readonly counts: ReadonlyArray<EstateCountRow>,
@@ -228,6 +242,11 @@ const canonicalise = (source: AttackRunInputsSource): AttackRunInputsSource => (
       ...control,
       tested: [...control.tested].sort((first, second) => compareCodePoints(first.function, second.function)
         || compareCodePoints(first.techniqueExternalId, second.techniqueExternalId)),
+    }))
+    .map((control) => (control.rendersUnusable === undefined ? control : {
+      ...control,
+      rendersUnusable: [...control.rendersUnusable].sort((first, second) => compareCodePoints(first.techniqueExternalId, second.techniqueExternalId)
+        || compareCodePoints(first.duration, second.duration)),
     })),
   estate: {
     ...source.estate,
@@ -241,7 +260,17 @@ const canonicalise = (source: AttackRunInputsSource): AttackRunInputsSource => (
     key: source.withoutInitialAccess.key,
     share: source.withoutInitialAccess.share,
     techniqueExternalIds: [...source.withoutInitialAccess.techniqueExternalIds].sort(compareCodePoints),
+    ...(source.withoutInitialAccess.mode === undefined ? {} : { mode: source.withoutInitialAccess.mode }),
+    ...(source.withoutInitialAccess.endpointsOutsideEstate === undefined
+      ? {}
+      : { endpointsOutsideEstate: source.withoutInitialAccess.endpointsOutsideEstate }),
   },
+  terminalTechniqueExternalIds: source.terminalTechniqueExternalIds === undefined
+    ? undefined
+    : [...new Set(source.terminalTechniqueExternalIds)].sort(compareCodePoints),
+  doorTechniqueExternalIds: source.doorTechniqueExternalIds === undefined
+    ? undefined
+    : [...new Set(source.doorTechniqueExternalIds)].sort(compareCodePoints),
   plans: [...source.plans]
     .sort((first, second) => compareCodePoints(first.planId, second.planId))
     .map((plan) => ({
@@ -329,12 +358,15 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
       preventTechniqueExternalIds: control.preventTechniqueExternalIds,
       detectTechniqueExternalIds: control.detectTechniqueExternalIds,
       ...(tested.length === 0 ? {} : { tested }),
+      ...(control.measured === undefined ? {} : { measured: control.measured }),
+      ...(control.rendersUnusable === undefined || control.rendersUnusable.length === 0 ? {} : { rendersUnusable: control.rendersUnusable }),
     };
   });
 
   const declaredFamiliesByTechnique = new Map<string, Set<AssetCategory>>();
   for (const control of source.controls) {
-    if (control.strengthRung === 'L0' || control.coverageBucket === 'L0') {
+    const absent = control.measured === undefined ? control.coverageBucket === 'L0' : measuredCoverage(control.measured, control.coverageBucket) === 0;
+    if (control.strengthRung === 'L0' || absent) {
       continue;
     }
     const families = protectedFamilies(control.capabilityExternalId);
@@ -348,11 +380,16 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
   }
 
   /*
-   * The path around the door is never closed by what the catalogue can contest: its techniques keep
-   * every family the surface admits, on the side of the repertoire only that path reads, and a pair
-   * the catalogue cannot contest is no entry of the reach report unless the class holds the technique.
+   * The path around the door, a harvest step and a chosen door are never closed by what the catalogue
+   * can contest: their techniques keep every family the surface admits, on the side of the repertoire
+   * only they read, and a pair the catalogue cannot contest is no entry of the reach report unless the
+   * class holds the technique.
    */
-  const pathTechniqueIds = source.withoutInitialAccess?.techniqueExternalIds.filter((externalId) => applicableOn(externalId).length > 0) ?? [];
+  const pathTechniqueIds = [...new Set([
+    ...source.withoutInitialAccess?.techniqueExternalIds ?? [],
+    ...source.terminalTechniqueExternalIds ?? [],
+    ...source.doorTechniqueExternalIds ?? [],
+  ])].filter((externalId) => applicableOn(externalId).length > 0);
   const pathTechniqueOf = (externalId: string, prevalence: number): AttackRunTechnique => {
     const applicable = applicableOn(externalId);
     const contested = CATALOGUE_CONTESTED_FAMILIES.get(externalId) ?? new Set<AssetCategory>();
@@ -410,7 +447,8 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
   const door = buildDoorEstate({
     techniqueExternalIds: [...new Set(pending.flatMap(({ actor }) => actor.repertoire
       .filter(isDoorTechnique)
-      .map((technique) => technique.externalId.split('.')[0])))],
+      .map((technique) => technique.externalId.split('.')[0])))]
+      .filter((externalId) => source.doorTechniqueExternalIds?.includes(externalId) ?? true),
     applicableFamiliesByTechnique: source.applicableFamiliesByTechnique,
     counts: source.estate.door.counts,
     openings: source.estate.door.openings,
@@ -475,6 +513,9 @@ export const resolveAttackRunInputs = async (unordered: AttackRunInputsSource): 
   return {
     inputs: {
       terminalTacticExternalId: source.terminalTacticExternalId,
+      ...(source.terminalTechniqueExternalIds === undefined ? {} : { terminalTechniqueExternalIds: source.terminalTechniqueExternalIds }),
+      ...(source.doorTechniqueExternalIds === undefined ? {} : { doorTechniqueExternalIds: source.doorTechniqueExternalIds }),
+      ...(source.decryptLater === undefined ? {} : { decryptLater: source.decryptLater }),
       controls,
       actors,
       plans: source.plans,
