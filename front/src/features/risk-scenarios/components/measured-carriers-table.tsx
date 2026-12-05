@@ -36,7 +36,7 @@ interface MeasuredCarriersTableProps {
  * `fixedColumnWidths`) and the widths add up to the card at a 1080 px screen (796 px), so it never
  * scrolls sideways (Design standards s.3); a cut value is shown whole in a tooltip.
  */
-const CARRIER_COLUMN_SIZES = { asset: 236, verdict: 180, checkedAt: 120, countsAs: 260 } as const;
+const CARRIER_COLUMN_SIZES = { asset: 206, verdict: 250, checkedAt: 110, countsAs: 230 } as const;
 
 /** Every asset carrying the scenario's data, with what its latest test says and how the coverage counts it. */
 export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps> = ({ carriers, declaredCoverage }) => {

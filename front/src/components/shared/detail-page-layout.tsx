@@ -1,5 +1,6 @@
 import type { FunctionComponent, ReactNode } from 'react';
 import { Text } from '@filigran/design-system';
+import { TooltipHint, TooltipHintProvider } from './tooltip-hint';
 
 interface DetailPageLayoutProps {
   title: string,
@@ -18,7 +19,13 @@ export const DetailPageLayout: FunctionComponent<DetailPageLayoutProps> = ({ tit
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           {titleLeading}
-          <Text as="h1" variant="title-md" className="min-w-0 truncate">{title}</Text>
+          <TooltipHintProvider>
+            <TooltipHint hint={title}>
+              <div className="min-w-0">
+                <Text as="h1" variant="title-md" className="truncate">{title}</Text>
+              </div>
+            </TooltipHint>
+          </TooltipHintProvider>
           {titleMeta && <div className="flex min-w-0 shrink items-center gap-2">{titleMeta}</div>}
         </div>
         {actions && <div className="shrink-0">{actions}</div>}

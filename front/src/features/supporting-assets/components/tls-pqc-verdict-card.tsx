@@ -78,7 +78,7 @@ type HistoryRow = TlsPqcVerdictReading & { id: string };
  * it and it never scrolls sideways (Design standards s.3). The source of a verdict is in the
  * question mark beside its chip, as on the supplier's endpoints.
  */
-const HISTORY_COLUMN_SIZES = { checkedAt: 104, verdict: 124, test: 136 } as const;
+const HISTORY_COLUMN_SIZES = { checkedAt: 120, verdict: 124, test: 120 } as const;
 
 const historyColumns = (openaevUrl: string | null): Array<ColumnDefWithOptionsHeader<HistoryRow, unknown>> => [
   {

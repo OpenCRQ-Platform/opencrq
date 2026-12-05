@@ -46,13 +46,13 @@ export const ScenarioFramingSummary: FunctionComponent<ScenarioFramingSummaryPro
     : entryPathLabel(scenario, techniques);
   return (
     <>
-      <span className="flex min-w-0 items-center gap-1">
+      <span className="flex shrink-0 items-center gap-1">
         <Chip className="max-w-[240px]" label={t`Framing: ${framing}`} />
         <InfoTooltip label={t`What this framing answers`} side="bottom">
           {framingQuestion(scenario.framing)}
         </InfoTooltip>
       </span>
-      {proposesEntryPath && <Chip className="max-w-[320px]" label={t`Entry path: ${entryPath}`} />}
+      {proposesEntryPath && <Chip className="max-w-[320px] shrink-0" label={t`Entry path: ${entryPath}`} />}
     </>
   );
 };
