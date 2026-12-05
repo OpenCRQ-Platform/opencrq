@@ -5,6 +5,8 @@ import {
   PRIMARY_ASSET_DURATION_MAX_MINUTES,
   PRIMARY_ASSET_ONBOARDING_TEMPLATES,
   PRIMARY_ASSET_REFERENCE_MAX_LENGTH,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS,
   primaryAssets,
   SECURITY_NEED_LEVELS,
 } from '@app/module';
@@ -16,6 +18,10 @@ import { withConflictOn } from '../structured-error-conflict';
 
 const levelSchema = z.enum(SECURITY_NEED_LEVELS).nullable();
 const durationSchema = z.number().int().min(0).max(PRIMARY_ASSET_DURATION_MAX_MINUTES).nullable();
+const sensitivityLifetimeSchema = z.number().int()
+  .min(PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS)
+  .max(PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS)
+  .nullable();
 
 /** Each optional on an update, where an absent field is left as it is and `null` clears it. */
 const NativeFieldsSchema = z.object({
@@ -28,6 +34,7 @@ const NativeFieldsSchema = z.object({
   rtoMinutes: durationSchema,
   rpoMinutes: durationSchema,
   mtpdMinutes: durationSchema,
+  sensitivityLifetimeYears: sensitivityLifetimeSchema,
 }).partial();
 
 const PrimaryAssetListRowSchema = createSelectSchema(primaryAssets)
@@ -44,6 +51,7 @@ const PrimaryAssetListRowSchema = createSelectSchema(primaryAssets)
     rtoMinutes: true,
     rpoMinutes: true,
     mtpdMinutes: true,
+    sensitivityLifetimeYears: true,
     onboardingTemplate: true,
   })
   .extend({

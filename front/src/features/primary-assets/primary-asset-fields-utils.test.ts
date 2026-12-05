@@ -5,6 +5,7 @@ import {
   filterByNativeFields,
   isReferenceTaken,
   isRtoAboveMtpd,
+  isSensitivityLifetime,
   overallSecurityNeed,
   resolveBusinessFunctionFilter,
   securityNeedRank,
@@ -77,6 +78,13 @@ describe('isRtoAboveMtpd', () => {
     expect(isRtoAboveMtpd(240, 240)).toBe(false);
     expect(isRtoAboveMtpd(240, null)).toBe(false);
     expect(isRtoAboveMtpd(null, 240)).toBe(false);
+  });
+});
+
+describe('isSensitivityLifetime', () => {
+  it('should accept whole years from 1 to 100 only', () => {
+    expect([1, 25, 100].map(isSensitivityLifetime)).toEqual([true, true, true]);
+    expect([0, 101, 2.5, -3].map(isSensitivityLifetime)).toEqual([false, false, false, false]);
   });
 });
 

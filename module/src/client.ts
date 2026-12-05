@@ -46,7 +46,7 @@ export {
 } from './modules/attack-outcomes/data/attack-outcomes-ids';
 export { deriveSeedId } from './seed-ids';
 export { BUSINESS_VALUE_CATEGORIES } from './modules/business-value-categories/data/business-value-categories-data';
-export { PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH, PRIMARY_ASSET_DURATION_MAX_MINUTES, PRIMARY_ASSET_ONBOARDING_TEMPLATES, PRIMARY_ASSET_REFERENCE_MAX_LENGTH, SECURITY_NEED_CRITERIA, SECURITY_NEED_LEVELS } from './modules/primary-assets/constants';
+export { PRIMARY_ASSET_BUSINESS_FUNCTION_MAX_LENGTH, PRIMARY_ASSET_DURATION_MAX_MINUTES, PRIMARY_ASSET_ONBOARDING_TEMPLATES, PRIMARY_ASSET_REFERENCE_MAX_LENGTH, PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS, PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS, SECURITY_NEED_CRITERIA, SECURITY_NEED_LEVELS } from './modules/primary-assets/constants';
 export type { PrimaryAssetOnboardingTemplate, SecurityNeedCriterion, SecurityNeedLevel } from './modules/primary-assets/constants';
 export {
   ASSET_MAPPING_CHANGES,

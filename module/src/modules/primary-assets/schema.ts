@@ -5,7 +5,12 @@ import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { organizations } from '../organizations/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { PRIMARY_ASSET_ONBOARDING_TEMPLATES, SECURITY_NEED_LEVELS } from './constants';
+import {
+  PRIMARY_ASSET_ONBOARDING_TEMPLATES,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS,
+  PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS,
+  SECURITY_NEED_LEVELS,
+} from './constants';
 
 const LEVEL_LITERALS = sql.raw(SECURITY_NEED_LEVELS.map((level) => `'${level}'`).join(', '));
 const TEMPLATE_LITERALS = sql.raw(PRIMARY_ASSET_ONBOARDING_TEMPLATES.map((template) => `'${template}'`).join(', '));
@@ -27,6 +32,7 @@ export const primaryAssets = pgTable('primary_assets', {
   rtoMinutes: integer('rto_minutes'),
   rpoMinutes: integer('rpo_minutes'),
   mtpdMinutes: integer('mtpd_minutes'),
+  sensitivityLifetimeYears: integer('sensitivity_lifetime_years'),
   onboardingTemplate: text('onboarding_template').$type<PrimaryAssetOnboardingTemplate>(),
 }, (table) => [
   // What a composite foreign key naming the tenant can point at: the links to this asset carry it.
@@ -46,6 +52,10 @@ export const primaryAssets = pgTable('primary_assets', {
   check('primary_assets_traceability_ck', sql`${table.traceability} IN (${LEVEL_LITERALS})`),
   check('primary_assets_onboarding_template_ck', sql`${table.onboardingTemplate} IN (${TEMPLATE_LITERALS})`),
   check('primary_assets_durations_ck', sql`${table.rtoMinutes} >= 0 AND ${table.rpoMinutes} >= 0 AND ${table.mtpdMinutes} >= 0`),
+  check(
+    'primary_assets_sensitivity_lifetime_ck',
+    sql`${table.sensitivityLifetimeYears} BETWEEN ${sql.raw(String(PRIMARY_ASSET_SENSITIVITY_LIFETIME_MIN_YEARS))} AND ${sql.raw(String(PRIMARY_ASSET_SENSITIVITY_LIFETIME_MAX_YEARS))}`,
+  ),
 ]);
 
 defineSecurityPolicies(primaryAssets, tenantIsolationPolicy);

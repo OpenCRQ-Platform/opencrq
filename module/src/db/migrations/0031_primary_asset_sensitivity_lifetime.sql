@@ -1,0 +1,2 @@
+ALTER TABLE "primary_assets" ADD COLUMN "sensitivity_lifetime_years" integer;--> statement-breakpoint
+ALTER TABLE "primary_assets" ADD CONSTRAINT "primary_assets_sensitivity_lifetime_ck" CHECK ("primary_assets"."sensitivity_lifetime_years" BETWEEN 1 AND 100);
