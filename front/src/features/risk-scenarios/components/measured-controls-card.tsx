@@ -10,6 +10,7 @@ import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-tab
 import type { DataCarrierCandidate } from './link-data-carrier-drawer';
 import type { StrengthRung } from '@app/module/client';
 import type { MeasuredLevers } from './measured-control-levers';
+import type { WhatIfEntry } from '../scenario-control-rows-utils';
 import { CardField, InfoField, MetricInfo, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -158,9 +159,10 @@ interface MeasuredControlCardProps {
   riskScenarioId: string,
   control: MeasuredControl,
   levers?: MeasuredLevers,
+  steps?: ReadonlyArray<WhatIfEntry>,
 }
 
-export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ riskScenarioId, control, levers }) => {
+export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = ({ riskScenarioId, control, levers, steps }) => {
   const absent = control.assets === 0;
   const percent = coveragePercent(control.coverage);
   const strength = strengthLabel(control.strengthRung, control.capabilityExternalId);
@@ -225,6 +227,7 @@ export const MeasuredControlCard: FunctionComponent<MeasuredControlCardProps> = 
           ownFailed={control.failed - control.failingEndpoints}
           supplierFailed={control.failingEndpoints}
           strengthRung={control.strengthRung}
+          steps={steps ?? []}
         />
       )}
       {(control.carriersToExpose.length > 0 || control.unqualifiedLinks.length > 0 || control.unlinkedCheckedAssets.length > 0) && <ProposedDataCarriers riskScenarioId={riskScenarioId} control={control} />}
@@ -237,12 +240,14 @@ export const MeasuredControlsCard: FunctionComponent<{ riskScenarioId: string }>
   const trpc = useTRPC();
   const { data } = useQuery(trpc.crqIndicators.getScenarioMeasuredControls.queryOptions({ riskScenarioId }));
   const { data: levers } = useQuery(trpc.crqIndicators.getScenarioMeasuredLevers.queryOptions({ riskScenarioId }));
+  const { data: whatIf } = useQuery(trpc.crqIndicators.getWhatIfResults.queryOptions({ riskScenarioId }));
   return (data ?? []).map((control) => (
     <MeasuredControlCard
       key={control.capabilityId}
       riskScenarioId={riskScenarioId}
       control={control}
       levers={levers?.find((entry) => entry.controlId === control.capabilityId)}
+      steps={(whatIf ?? []).filter((entry) => entry.controlId === control.capabilityId)}
     />
   ));
 };
