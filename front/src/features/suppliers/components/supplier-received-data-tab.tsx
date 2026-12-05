@@ -58,7 +58,7 @@ const ReceivedDataCard: FunctionComponent<{ received: Array<ReceivedPrimaryAsset
         onClickRow={(row) => {
           void navigate({
             to: '/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId',
-            params: (prev) => ({ tenantId: prev.tenantId!, organizationId: row.original.organizationId, primaryAssetId: row.original.id }),
+            params: (prev) => ({ tenantId: prev.tenantId ?? '', organizationId: row.original.organizationId, primaryAssetId: row.original.id }),
           });
         }}
         emptyState={(

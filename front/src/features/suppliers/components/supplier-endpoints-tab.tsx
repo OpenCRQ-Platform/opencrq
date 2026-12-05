@@ -93,7 +93,7 @@ const EndpointsCard: FunctionComponent<EndpointsCardProps> = ({ endpoints, isLoa
         onClickRow={(row) => {
           void navigate({
             to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId',
-            params: (prev) => ({ tenantId: prev.tenantId!, organizationId: prev.organizationId, supportingAssetId: row.original.id }),
+            params: (prev) => ({ tenantId: prev.tenantId ?? '', organizationId: prev.organizationId, supportingAssetId: row.original.id }),
           });
         }}
         emptyState={(
