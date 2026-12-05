@@ -72,3 +72,13 @@ export const nearestIndex = (xs: ReadonlyArray<number>, x: number): number => {
   });
   return best;
 };
+
+/**
+ * Right margin of the plot: the default, or a gutter wide enough for the longest rule label drawn
+ * right of the plot (`charPx` per character, `gapPx` before and after it), so the label follows its
+ * length and locale and never sits over a column.
+ */
+export const rightGutter = (labels: ReadonlyArray<string | undefined>, defaultPx: number, charPx: number, gapPx: number): number => {
+  const longest = Math.max(0, ...labels.map((label) => label?.length ?? 0));
+  return longest > 0 ? Math.max(defaultPx, longest * charPx + 2 * gapPx) : defaultPx;
+};

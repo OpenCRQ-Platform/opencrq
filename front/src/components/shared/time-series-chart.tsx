@@ -1,7 +1,7 @@
 import { i18n } from '@lingui/core';
 import type { FunctionComponent, PointerEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { formatTimeTick, nearestIndex, niceTicks, timeTicks } from './time-series-chart-utils';
+import { formatTimeTick, nearestIndex, niceTicks, rightGutter, timeTicks } from './time-series-chart-utils';
 
 interface TimeSeriesPoint {
   x: number,
@@ -110,8 +110,14 @@ interface TimeSeriesChartProps {
 
 const MARGIN = { top: 12, right: 12, bottom: 28, left: 64 };
 const LEGEND_HEIGHT = 24;
-/** The card layer the charts sit on: the halo that keeps a rule label readable over a column. */
-const Y_LINE_LABEL_HALO = 'var(--bg-elevation-default-layer-2)';
+/**
+ * Width budgeted per character of a rule label (caption size, rounded up), so the right gutter that
+ * holds the label follows its length: a longer label or locale widens the gutter, never the text
+ * running into the plot.
+ */
+const Y_LINE_LABEL_CHAR_PX = 7;
+/** Space between the plot's right edge and a rule label, and after the label. */
+const Y_LINE_LABEL_GAP_PX = 6;
 const X_TICK_SPACING_PX = 72;
 const Y_TICK_COUNT = 5;
 const HOVER_DOT = 5;
@@ -165,7 +171,9 @@ export const TimeSeriesChart: FunctionComponent<TimeSeriesChartProps> = ({
 
   const locale = i18n.locale || 'en';
   const top = MARGIN.top + (legend === true ? LEGEND_HEIGHT : 0);
-  const plotWidth = Math.max(width - MARGIN.left - MARGIN.right, 0);
+  // A rule label is drawn in a gutter right of the plot, outside every column.
+  const marginRight = rightGutter((yLines ?? []).map((line) => line.label), MARGIN.right, Y_LINE_LABEL_CHAR_PX, Y_LINE_LABEL_GAP_PX);
+  const plotWidth = Math.max(width - MARGIN.left - marginRight, 0);
   const plotHeight = Math.max(height - top - MARGIN.bottom, 0);
 
   const bars = series.filter((entry): entry is TimeSeriesBars => entry.kind === 'bar');
@@ -282,17 +290,14 @@ export const TimeSeriesChart: FunctionComponent<TimeSeriesChartProps> = ({
             <g key={`y-${line.y}`}>
               <line x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(line.y)} y2={y(line.y)} stroke={line.color} strokeDasharray={line.dash} />
               {line.label !== undefined && (
-                // At the right end, with a halo in the card background, so no column runs under the text.
+                // In the right gutter, outside the plot, so no column can run under the text.
                 <text
                   className="font-content-caption text-content-caption"
-                  x={MARGIN.left + plotWidth - 4}
-                  y={y(line.y) - 4}
-                  textAnchor="end"
+                  x={MARGIN.left + plotWidth + Y_LINE_LABEL_GAP_PX}
+                  y={y(line.y)}
+                  textAnchor="start"
+                  dominantBaseline="middle"
                   fill={line.color}
-                  stroke={Y_LINE_LABEL_HALO}
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
                 >
                   {line.label}
                 </text>
