@@ -178,6 +178,12 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitr
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesSectorsRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/taxonomies/sectors/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesSupportingAssetCategoriesRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/taxonomies/supporting-asset-categories/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesTagsRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/settings/taxonomies/tags/route'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/index'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/overview'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence'
+import { Route as AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one'
 import { Route as AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId'
 import { Route as AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/index'
@@ -1588,6 +1594,60 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesTagsRouteRoute =
         AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesRouteRoute,
     } as any,
   )
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRouteImport.update(
+    {
+      id: '/',
+      path: '/',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRouteImport.update(
+    {
+      id: '/endpoints',
+      path: '/endpoints',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRouteImport.update(
+    {
+      id: '/overview',
+      path: '/overview',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRouteImport.update(
+    {
+      id: '/received-data',
+      path: '/received-data',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRouteImport.update(
+    {
+      id: '/threat-intelligence',
+      path: '/threat-intelligence',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRouteImport.update(
+    {
+      id: '/xtm-one',
+      path: '/xtm-one',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+    } as any,
+  )
 const AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdRoute =
   AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdRouteImport.update(
     {
@@ -2324,7 +2384,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdRouteWithChildren
   '/$tenantId/{-$organizationId}/risk-scenarios/create': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosCreateRoute
   '/$tenantId/{-$organizationId}/risk-scopes/create': typeof AuthTenantIdChar123OrganizationIdChar125RiskScopesCreateRoute
-  '/$tenantId/{-$organizationId}/suppliers/$supplierId': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteWithChildren
   '/$tenantId/{-$organizationId}/threat-event-frequency/scopes': typeof AuthTenantIdChar123OrganizationIdChar125ThreatEventFrequencyScopesRoute
   '/$tenantId/{-$organizationId}/treatment-plans/$treatmentPlanId': typeof AuthTenantIdChar123OrganizationIdChar125TreatmentPlansTreatmentPlanIdRoute
   '/platform/security/users/$userId': typeof AuthPlatformSecurityUsersUserIdRoute
@@ -2406,6 +2466,11 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/ttp': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdTtpRoute
   '/$tenantId/{-$organizationId}/settings/jobs/queue': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsQueueRoute
   '/$tenantId/{-$organizationId}/settings/jobs/schedules': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsSchedulesRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/overview': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute
   '/$tenantId/{-$organizationId}/threat-center/threats/$threatId': typeof AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdRouteWithChildren
   '/$tenantId/{-$organizationId}/assets/$supportingAssetId/': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdIndexRoute
   '/$tenantId/{-$organizationId}/compliance/$frameworkId/': typeof AuthTenantIdChar123OrganizationIdChar125ComplianceFrameworkIdIndexRoute
@@ -2425,6 +2490,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/settings/parameters/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsParametersIndexRoute
   '/$tenantId/{-$organizationId}/settings/security/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityIndexRoute
   '/$tenantId/{-$organizationId}/settings/taxonomies/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesIndexRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute
   '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesAttackOutcomesAttackOutcomeIdRouteRouteWithChildren
@@ -2526,7 +2592,6 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/integrations/deployed': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsDeployedRoute
   '/$tenantId/{-$organizationId}/risk-scenarios/create': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosCreateRoute
   '/$tenantId/{-$organizationId}/risk-scopes/create': typeof AuthTenantIdChar123OrganizationIdChar125RiskScopesCreateRoute
-  '/$tenantId/{-$organizationId}/suppliers/$supplierId': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
   '/$tenantId/{-$organizationId}/threat-event-frequency/scopes': typeof AuthTenantIdChar123OrganizationIdChar125ThreatEventFrequencyScopesRoute
   '/$tenantId/{-$organizationId}/treatment-plans/$treatmentPlanId': typeof AuthTenantIdChar123OrganizationIdChar125TreatmentPlansTreatmentPlanIdRoute
   '/platform/security/users/$userId': typeof AuthPlatformSecurityUsersUserIdRoute
@@ -2590,6 +2655,11 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/ttp': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdTtpRoute
   '/$tenantId/{-$organizationId}/settings/jobs/queue': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsQueueRoute
   '/$tenantId/{-$organizationId}/settings/jobs/schedules': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsSchedulesRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/overview': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute
   '/$tenantId/{-$organizationId}/assets/$supportingAssetId': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdIndexRoute
   '/$tenantId/{-$organizationId}/compliance/$frameworkId': typeof AuthTenantIdChar123OrganizationIdChar125ComplianceFrameworkIdIndexRoute
   '/$tenantId/{-$organizationId}/compliance/assessments': typeof AuthTenantIdChar123OrganizationIdChar125ComplianceAssessmentsIndexRoute
@@ -2608,6 +2678,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/settings/parameters': typeof AuthTenantIdChar123OrganizationIdChar125SettingsParametersIndexRoute
   '/$tenantId/{-$organizationId}/settings/security': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityIndexRoute
   '/$tenantId/{-$organizationId}/settings/taxonomies': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesIndexRoute
+  '/$tenantId/{-$organizationId}/suppliers/$supplierId': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/attack': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdEventsRoute
@@ -2745,7 +2816,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/risk-scenarios/create': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosCreateRoute
   '/_auth/$tenantId/{-$organizationId}/risk-scopes/create': typeof AuthTenantIdChar123OrganizationIdChar125RiskScopesCreateRoute
-  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/threat-event-frequency/scopes': typeof AuthTenantIdChar123OrganizationIdChar125ThreatEventFrequencyScopesRoute
   '/_auth/$tenantId/{-$organizationId}/treatment-plans/$treatmentPlanId': typeof AuthTenantIdChar123OrganizationIdChar125TreatmentPlansTreatmentPlanIdRoute
   '/_auth/platform/security/users/$userId': typeof AuthPlatformSecurityUsersUserIdRoute
@@ -2827,6 +2898,11 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/ttp': typeof AuthTenantIdChar123OrganizationIdChar125RiskScenariosRiskScenarioIdTtpRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/queue': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsQueueRoute
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/schedules': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsSchedulesRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/overview': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute
   '/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId': typeof AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/compliance/$frameworkId/': typeof AuthTenantIdChar123OrganizationIdChar125ComplianceFrameworkIdIndexRoute
@@ -2846,6 +2922,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/settings/parameters/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsParametersIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/security/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesIndexRoute
+  '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/': typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType': typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueExternalIdExpectationTypeRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind': typeof AuthTenantIdChar123OrganizationIdChar125SettingsJobsKindsJobKindRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesAttackOutcomesAttackOutcomeIdRouteRouteWithChildren
@@ -3073,6 +3150,11 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/ttp'
     | '/$tenantId/{-$organizationId}/settings/jobs/queue'
     | '/$tenantId/{-$organizationId}/settings/jobs/schedules'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/overview'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one'
     | '/$tenantId/{-$organizationId}/threat-center/threats/$threatId'
     | '/$tenantId/{-$organizationId}/assets/$supportingAssetId/'
     | '/$tenantId/{-$organizationId}/compliance/$frameworkId/'
@@ -3092,6 +3174,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/parameters/'
     | '/$tenantId/{-$organizationId}/settings/security/'
     | '/$tenantId/{-$organizationId}/settings/taxonomies/'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/'
     | '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType'
     | '/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind'
     | '/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId'
@@ -3193,7 +3276,6 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/integrations/deployed'
     | '/$tenantId/{-$organizationId}/risk-scenarios/create'
     | '/$tenantId/{-$organizationId}/risk-scopes/create'
-    | '/$tenantId/{-$organizationId}/suppliers/$supplierId'
     | '/$tenantId/{-$organizationId}/threat-event-frequency/scopes'
     | '/$tenantId/{-$organizationId}/treatment-plans/$treatmentPlanId'
     | '/platform/security/users/$userId'
@@ -3257,6 +3339,11 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/ttp'
     | '/$tenantId/{-$organizationId}/settings/jobs/queue'
     | '/$tenantId/{-$organizationId}/settings/jobs/schedules'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/overview'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one'
     | '/$tenantId/{-$organizationId}/assets/$supportingAssetId'
     | '/$tenantId/{-$organizationId}/compliance/$frameworkId'
     | '/$tenantId/{-$organizationId}/compliance/assessments'
@@ -3275,6 +3362,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/parameters'
     | '/$tenantId/{-$organizationId}/settings/security'
     | '/$tenantId/{-$organizationId}/settings/taxonomies'
+    | '/$tenantId/{-$organizationId}/suppliers/$supplierId'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/attack'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/events'
@@ -3493,6 +3581,11 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/risk-scenarios/$riskScenarioId/ttp'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/queue'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/schedules'
+    | '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints'
+    | '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/overview'
+    | '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data'
+    | '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence'
+    | '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one'
     | '/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId'
     | '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/'
     | '/_auth/$tenantId/{-$organizationId}/compliance/$frameworkId/'
@@ -3512,6 +3605,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/settings/parameters/'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/'
     | '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/'
+    | '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/'
     | '/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType'
     | '/_auth/$tenantId/{-$organizationId}/settings/jobs/kinds/$jobKind'
     | '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/attack-outcomes/$attackOutcomeId'
@@ -4777,6 +4871,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/$tenantId/{-$organizationId}/settings/taxonomies/tags'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesTagsRouteRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/': {
+      id: '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/'
+      path: '/'
+      fullPath: '/$tenantId/{-$organizationId}/suppliers/$supplierId/'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints': {
+      id: '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints'
+      path: '/endpoints'
+      fullPath: '/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/overview': {
+      id: '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/overview'
+      path: '/overview'
+      fullPath: '/$tenantId/{-$organizationId}/suppliers/$supplierId/overview'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data': {
+      id: '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data'
+      path: '/received-data'
+      fullPath: '/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence': {
+      id: '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence'
+      path: '/threat-intelligence'
+      fullPath: '/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one': {
+      id: '/_auth/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one'
+      path: '/xtm-one'
+      fullPath: '/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
     }
     '/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId': {
       id: '/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId'
@@ -6568,15 +6704,45 @@ const AuthTenantIdChar123OrganizationIdChar125SettingsRouteRouteWithChildren =
     AuthTenantIdChar123OrganizationIdChar125SettingsRouteRouteChildren,
   )
 
+interface AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteChildren {
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute
+}
+
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteChildren: AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteChildren =
+  {
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute:
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdEndpointsRoute,
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute:
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdOverviewRoute,
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute:
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdReceivedDataRoute,
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute:
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdThreatIntelligenceRoute,
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute:
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdXtmOneRoute,
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute:
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdIndexRoute,
+  }
+
+const AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteWithChildren =
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute._addFileChildren(
+    AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteChildren,
+  )
+
 interface AuthTenantIdChar123OrganizationIdChar125SuppliersRouteRouteChildren {
-  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute
+  AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125SuppliersIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125SuppliersIndexRoute
 }
 
 const AuthTenantIdChar123OrganizationIdChar125SuppliersRouteRouteChildren: AuthTenantIdChar123OrganizationIdChar125SuppliersRouteRouteChildren =
   {
     AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute:
-      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRoute,
+      AuthTenantIdChar123OrganizationIdChar125SuppliersSupplierIdRouteWithChildren,
     AuthTenantIdChar123OrganizationIdChar125SuppliersIndexRoute:
       AuthTenantIdChar123OrganizationIdChar125SuppliersIndexRoute,
   }

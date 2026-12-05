@@ -170,15 +170,17 @@ export const AskTheSupplierCard: FunctionComponent<AskTheSupplierCardProps> = ({
     <SectionCard
       title={t`Ask the supplier`}
       titleVariant="inside"
+      titleAdornment={(
+        <InfoTooltip label={t`What asking the supplier gains`}>
+          <Trans>The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email.</Trans>
+        </InfoTooltip>
+      )}
       headerAction={(
         <Button priority="secondary" size="sm" disabled={failing.length === 0} onClick={() => void copy(request)}>
           {copied ? <Trans>Request copied</Trans> : <Trans>Copy the request</Trans>}
         </Button>
       )}
     >
-      <Text variant="content-compact" className="text-default-secondary">
-        <Trans>The supplier's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the supplier fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email.</Trans>
-      </Text>
       <DataPageLayout
         data={readout?.scenarios ?? []}
         columns={columns}
