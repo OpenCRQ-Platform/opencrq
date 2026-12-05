@@ -143,6 +143,18 @@ matching country and x4 for a matching sector, x10 for both (`computeTau`; `MAX_
 relevance back into [0, 1]), read for the selected actors alone. The actors the Relevant Threats tab
 lists are exactly those the run draws from.
 
+**The actors that harvest are stored beside the counter's, by a rule and an analyst's label.** The
+counter scores no harvest, so each ingestion also stores a Harvest Now, Decrypt Later probability
+(`harvestProbabilityOf`, `threat-analyses/harvest-admission.ts`): a judgment set's when it states one;
+else `HARVEST_LABEL_PROBABILITY`, judged, when the threat carries the OpenCTI label `HARVEST_LABEL` or a
+campaign attributed to it does (`judged_by_label`); else, for a state-sponsored actor whose Espionage
+probability is above 50 % on a record with enough evidence and which uses one of
+`HARVEST_COLLECTION_TECHNIQUES`, its Espionage probability; else 0. A judged row is its own evidence in
+the selection, and the label leaves the threat's evidence flag, and so its other outcomes, to the
+counter, which never reads the label. A campaign that gains or loses the label, or is retracted holding
+it, has the threats it is attributed to ingested again by the mirror. The quantum-vulnerable
+certificate labels of OpenCTI are not read: a certificate shows a signature, not the key exchange.
+
 **A renders-unusable edge is read as a block, or not at all, and never by the harvest outcome.** The catalogue's edges carry a third
 function, `renders_unusable`: the attack takes the data, which stays unreadable for the edge's
 `unusableDuration`. No outcome weighs that duration yet, so every reader takes an edge through
@@ -1045,6 +1057,7 @@ OpenCRQ's calibration chose it and a security officer is entitled to hear it nam
 | `RESPONSE_COST_FRACTION`, `DETECTED_MAGNITUDE_FACTOR` | 0.15, 0.75 | Judgment, not fitted; the prevent-versus-detect exchange rate, so they belong in a sensitivity run |
 | `PHISHING_CONSTANTS.defaultSusceptibility` (`DEFAULT_PHISHING_SUSCEPTIBILITY`, `attack-surfaces/phishing.ts`, shared with the TTP cell) | 0.07 | Judgment, read as untrained: a middle value across click rates, whose lures move it from 2 % to 22 % |
 | `PHISHING_CONSTANTS.credentialShare` | 0.7 | Judgment: the share of phishing that harvests credentials, the rest delivering a payload |
+| `HARVEST_LABEL_PROBABILITY` (`threat-analyses/harvest-admission.ts`) | 0.9 | Judgment, revisable: the Harvest Now, Decrypt Later probability of an actor an analyst labelled `HARVEST_LABEL`, a provisional name |
 | `PHISHING_CONSTANTS.clientExploitShare` (κ) | 0.2 | Judgment: the share of the payload branch that needs a client-side flaw on the person's device, so it bounds what such flaws add to phishing |
 | `PHISHING_STAGE_ANCHORS` | SEG at delivery L1 0.89 / L2 0.97 / L3 0.98; IDP at the credential stage L1 0.76 / L2 0.90 / L3 0.99 | Judgment per rung, not fitted: replace the rung scale at that stage only, uncapped by `ATTACK_RUN_THETA_CAP` |
 | `PHISHING_CAMPAIGN_BY_CLASS` | state, default, hacktivist 10 recipients; ransomware 30 % of the workforce, at least 10; opportunistic 1 %, at least 1 | Judgment, weak on the shares; the hacktivist row reads the state values as a stated assumption |
@@ -1105,8 +1118,11 @@ observed estates, postures and incident outcomes, is still to come.
 - **No path goes through an account already held.** Reading the data or taking the control plane
   from an account needs that account's entitlements on a target, which the estate does not record.
 - **A harvest plays parents.** T1020.001, traffic duplication, is played as T1020, so an actor documented
-  for automated exfiltration counts as holding it; the actors that harvest are not selected yet, so a
-  scenario of this outcome waits for a mixture admitting some.
+  for automated exfiltration counts as holding it, although the harvest rule admits no actor on T1020
+  alone.
+- **A campaign's harvest label reaches an uploaded group only through the same upload.** The mirror
+  ingests the group again when the label moves; a group an earlier upload wrote keeps its probability
+  until it is uploaded again.
 - **The capture outside the perimeter reads no class capability.** Recorded on the wire, it succeeds
   wherever a target is exposed, so only the TEF and the decryption arrival weigh that path.
 - **Access already held has a share of 0 for the data and destruction outcomes**: no source gives it
@@ -1177,6 +1193,7 @@ the door saturates under "at least one" (section 2).
 | tenant rows to law inputs, the one attacker per class | `crq-indicators/attack-run-inputs.ts` |
 | an actor's techniques, revoked ids read as their successors | `threat-analyses/played-techniques.ts` (`playedTechniquesOf`), on `mitre-attack/technique-successors.ts` (`techniqueSuccessorsOf`) |
 | the actors an outcome selects, with their weight | `threat-analyses/repository.ts` (`findSelectedThreats`), `threat-analyses/outcome-counter/outcome-weight.ts` (`effectiveOutcomeWeight`, `computeTau`) |
+| the actors that harvest: the rule and the analyst's label | `threat-analyses/harvest-admission.ts` (`harvestProbabilityOf`, `HARVEST_LABEL`, `HARVEST_COLLECTION_TECHNIQUES`), read by `threatAnalysesService.ingestBundle` |
 | door estate builder | `crq-indicators/attack-run-door-estate.ts` |
 | the declared estate, its kinds, the virtual assets completing the measured estate, the per-world draw | `declared-estate/constants.ts` (`DECLARED_ESTATE_KINDS`, `declaredEstateKindOf`), `crq-indicators/declared-estate-completion.ts` (`completeDeclaredEstate`), `crq-indicators/engine/attack-run-worlds.ts` (`declaredVirtualCount`) |
 | door reads | `crq-indicators/repository.ts` (`findDoorEstateCounts`, `findEntryOpenings`, `findPrimaryUsers`) |

@@ -1,0 +1,3 @@
+ALTER TABLE "threat_analyses" ADD COLUMN "harvest_labelled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "threat_analysis_outcome_probabilities" ADD COLUMN "judged_by_label" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "threat_analysis_outcome_probabilities" ADD CONSTRAINT "threat_analysis_outcome_probabilities_label_judged_ck" CHECK (NOT "threat_analysis_outcome_probabilities"."judged_by_label" OR "threat_analysis_outcome_probabilities"."judged");

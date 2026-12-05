@@ -57,7 +57,7 @@ const proof: RelevanceProof = {
   attackOutcomeName: 'Ransomware',
   origin: { stixId: 'intrusion-set--11111111-1111-1111-1111-111111111111', kind: 'connector', entityType: 'intrusion-set' },
   relevance: null,
-  outcome: { probability: 0.6, evidenceSufficient: true, modelVersion: '2026.11', judgedOn: null },
+  outcome: { probability: 0.6, evidenceSufficient: true, modelVersion: '2026.11', judgedOn: null, judgedByLabel: null },
 };
 
 const OPENCTI_URL = 'https://opencti.example.com';
@@ -90,6 +90,16 @@ describe('RelevanceProofPanel outcome and origin', () => {
 
     expect(screen.queryByText("Assessed by OpenCRQ's internal model")).toBeNull();
     expect(screen.getByText('60%')).toBeTruthy();
+  });
+
+  it('names the analyst label a judged percentage comes from', async () => {
+    renderPanel(scenarioTarget, { ...proof, outcome: { ...proof.outcome, probability: 0.9, judgedByLabel: 'harvest-now-decrypt-later' } });
+
+    await waitFor(() => expect(screen.getByText('Judged by an analyst through the OpenCTI label harvest-now-decrypt-later')).toBeTruthy());
+
+    expect(screen.queryByText("Assessed by OpenCRQ's internal model")).toBeNull();
+    expect(screen.queryByText(/Judged by OpenCRQ/)).toBeNull();
+    expect(screen.getByText('90%')).toBeTruthy();
   });
 
   it('says a threat without enough data does not weigh', async () => {

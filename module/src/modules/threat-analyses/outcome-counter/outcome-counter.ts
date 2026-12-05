@@ -13,7 +13,11 @@ import {
 } from '../../attack-outcomes/data/attack-outcomes-ids';
 import { OUTCOME_COUNTER_MODEL_DIR } from './model-files';
 
-export const OUTCOME_COUNTER_VERSION = '2026.11.1';
+/**
+ * The version of what an ingestion stores per outcome, the harvest outcome's rule included: bumping it
+ * rescores every actor, so it moves with that rule as well as with the model.
+ */
+export const OUTCOME_COUNTER_VERSION = '2026.12.1';
 
 const COUNTER_OUTCOMES: ReadonlyArray<{ name: string, attackOutcomeId: string }> = [
   { name: 'Ransomware', attackOutcomeId: AttackOutcome_Ransomware },

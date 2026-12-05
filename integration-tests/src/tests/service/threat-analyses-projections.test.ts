@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { AttackOutcome_DestructiveAttack, AttackOutcome_HarvestNowDecryptLater, AttackOutcome_Ransomware, AttackOutcome_ServiceDisruption, attackOutcomes, deriveSeedId, LIST_PROJECTION_BATCH_SIZE, LIST_PROJECTION_VERSION, THREAT_RELEVANCE_DEFAULTS, threatAnalyses, threatAnalysisCounts, threatAnalysisOutcomeProbabilities, threatOutcomeScores } from '@app/module';
+import { AttackOutcome_DestructiveAttack, AttackOutcome_Ransomware, AttackOutcome_ServiceDisruption, attackOutcomes, deriveSeedId, LIST_PROJECTION_BATCH_SIZE, LIST_PROJECTION_VERSION, THREAT_RELEVANCE_DEFAULTS, threatAnalyses, threatAnalysisCounts, threatAnalysisOutcomeProbabilities, threatOutcomeScores } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { uuidv7 } from 'uuidv7';
@@ -645,10 +645,7 @@ describe('Intrusion Set Analyses Service', () => {
       expect(partial.filter((outcome) => outcome.judgedOn !== null).map((outcome) => outcome.attackOutcomeId)).toEqual([disruptionOutcomeId]);
       expect(partial.find((outcome) => outcome.attackOutcomeId === disruptionOutcomeId)?.judgedOn).toBe('2026-11-02');
       expect(judged).toHaveLength(8);
-      // The counter scores no harvest, so that outcome holds no row a judgment could date.
-      const harvestOutcomeId = getOutcomeId(AttackOutcome_HarvestNowDecryptLater);
-      expect(judged.filter((outcome) => outcome.judgedOn === null).map((outcome) => outcome.attackOutcomeId)).toEqual([harvestOutcomeId]);
-      expect(judged.filter((outcome) => outcome.attackOutcomeId !== harvestOutcomeId).every((outcome) => outcome.judgedOn === '2026-11-02')).toBe(true);
+      expect(judged.every((outcome) => outcome.judgedOn === '2026-11-02')).toBe(true);
     });
 
     it('should return no percentage at all for a threat whose record lacks the minimum evidence', async () => {

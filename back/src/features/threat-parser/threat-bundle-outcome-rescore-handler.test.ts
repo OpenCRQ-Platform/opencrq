@@ -19,7 +19,7 @@ const { mockReadStoredBundle, mockIngestBundle, mockMarkAttributedChildren, mock
     mockLogWarn: vi.fn(),
     mockIngestBundle: ingestBundle,
     mockMarkAttributedChildren: markAttributedChildren,
-    mockWithOrigin: vi.fn().mockReturnValue({ threatAnalyses: { ingestBundle }, openctiConnector: { markAttributedChildren } }),
+    mockWithOrigin: vi.fn().mockReturnValue({ threatAnalyses: { ingestBundle }, openctiConnector: { markAttributedChildren, markThreatsPending: vi.fn() } }),
   };
 });
 

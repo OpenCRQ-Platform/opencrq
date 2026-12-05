@@ -35,6 +35,13 @@ import {
   threatOutcomeScores,
 } from './schema';
 
+interface StoredOutcomeProbability {
+  attackOutcomeId: string,
+  probability: number,
+  judged: boolean,
+  judgedByLabel: boolean,
+}
+
 // The ten claim tables differ in their value columns only: `id` and `analysisId` are common, and a
 // claim's rows are handled as opaque records, so one table stands for all of them inside the helper.
 type ClaimTable = typeof threatAnalysisAliases;
@@ -633,6 +640,45 @@ export const threatAnalysesRepository = defineRepository({
     return { attributedTo, attributedFrom };
   },
 
+  findAttributionTargetStixIds: async ({ db, views }, analysisId: string): Promise<Array<string>> =>
+    (await db.selectDistinct({ targetStixId: views.threatAnalysisAttributions.targetStixId })
+      .from(views.threatAnalysisAttributions)
+      .where(eq(views.threatAnalysisAttributions.analysisId, analysisId)))
+      .map((row) => row.targetStixId),
+
+  /** The STIX ids of the tenant's campaigns carrying the harvest label and attributed to this threat, whatever the confidence. */
+  findHarvestLabelledCampaignsAttributedTo: async ({ db, views }, tenantId: string, targetStixId: string): Promise<Array<string>> =>
+    (await db.selectDistinct({ stixId: views.threatAnalyses.stixId })
+      .from(views.threatAnalysisAttributions)
+      .innerJoin(views.threatAnalyses, eq(views.threatAnalyses.id, views.threatAnalysisAttributions.analysisId))
+      .where(and(
+        eq(views.threatAnalysisAttributions.targetStixId, targetStixId),
+        eq(views.threatAnalyses.tenantId, tenantId),
+        eq(views.threatAnalyses.entityType, 'campaign'),
+        eq(views.threatAnalyses.harvestLabelled, true),
+      )))
+      .map((row) => row.stixId),
+
+  /** What the labelled campaigns among these threats are attributed to: the threats their retraction unlabels. */
+  findHarvestLabelledAttributionTargets: async (
+    { db, views }, tenantId: string, kind: ThreatSourceKind, stixIds: Array<string>,
+  ): Promise<Array<string>> => {
+    if (stixIds.length === 0) {
+      return [];
+    }
+    return (await db.selectDistinct({ targetStixId: views.threatAnalysisAttributions.targetStixId })
+      .from(views.threatAnalysisAttributions)
+      .innerJoin(views.threatAnalyses, eq(views.threatAnalyses.id, views.threatAnalysisAttributions.analysisId))
+      .where(and(
+        eq(views.threatAnalyses.tenantId, tenantId),
+        eq(views.threatAnalyses.kind, kind),
+        inArray(views.threatAnalyses.stixId, stixIds),
+        eq(views.threatAnalyses.entityType, 'campaign'),
+        eq(views.threatAnalyses.harvestLabelled, true),
+      )))
+      .map((row) => row.targetStixId);
+  },
+
   findTacticsForTechniques: async ({ db, views }, mitreTechniqueIds: Array<string>) => {
     if (mitreTechniqueIds.length === 0) {
       return [];
@@ -1149,12 +1195,13 @@ export const threatAnalysesRepository = defineRepository({
    * between judged and filled by the counter.
    */
   replaceOutcomeProbabilitiesForAnalysis: async (
-    { db, views }, tenantId: string, analysisId: string, rows: Array<{ attackOutcomeId: string, probability: number, judged: boolean }>,
+    { db, views }, tenantId: string, analysisId: string, rows: Array<StoredOutcomeProbability>,
   ): Promise<number> => {
     const held = await db.select({
       attackOutcomeId: views.threatAnalysisOutcomeProbabilities.attackOutcomeId,
       probability: views.threatAnalysisOutcomeProbabilities.probability,
       judged: views.threatAnalysisOutcomeProbabilities.judged,
+      judgedByLabel: views.threatAnalysisOutcomeProbabilities.judgedByLabel,
     }).from(views.threatAnalysisOutcomeProbabilities).where(eq(views.threatAnalysisOutcomeProbabilities.analysisId, analysisId));
     const heldById = new Map(held.map((row) => [row.attackOutcomeId, row]));
     const largestMove = held.length !== rows.length
@@ -1163,12 +1210,15 @@ export const threatAnalysesRepository = defineRepository({
         const before = heldById.get(row.attackOutcomeId);
         return before === undefined ? Infinity : Math.abs(before.probability - row.probability);
       }));
-    const provenanceMoved = rows.some((row) => heldById.get(row.attackOutcomeId)?.judged !== row.judged);
+    const provenanceMoved = rows.some((row) => {
+      const before = heldById.get(row.attackOutcomeId);
+      return before?.judged !== row.judged || before.judgedByLabel !== row.judgedByLabel;
+    });
     if (largestMove <= PROBABILITY_TOLERANCE && !provenanceMoved) {
       return 0;
     }
-    const key = (row: { attackOutcomeId: string, probability: number, judged: boolean }): string =>
-      `${row.attackOutcomeId}:${row.probability}:${row.judged}`;
+    const key = (row: StoredOutcomeProbability): string =>
+      `${row.attackOutcomeId}:${row.probability}:${row.judged}:${row.judgedByLabel}`;
     const { stale, missing } = diffRows(held, rows, key, key);
     if (stale.length > 0) {
       await db.delete(threatAnalysisOutcomeProbabilities).where(and(
@@ -1206,8 +1256,8 @@ export const threatAnalysesRepository = defineRepository({
 
   /**
    * The threats that lead to the given outcomes: one row per (threat, outcome) whose stored
-   * probability is above `OUTCOME_WEIGHT_THRESHOLD` on a record with enough evidence, which is exactly
-   * where `effectiveOutcomeWeight` is positive. The filter is SQL on
+   * probability is above `OUTCOME_WEIGHT_THRESHOLD` on a record with enough evidence, or judged, a
+   * judgment being its own evidence, which is exactly where `effectiveOutcomeWeight` is positive. The filter is SQL on
    * `threat_analysis_outcome_probabilities_tenant_outcome_probability_idx`, so no claim, motivation or
    * other analysis of the tenant is read.
    *
@@ -1247,7 +1297,7 @@ export const threatAnalysesRepository = defineRepository({
         params.tenantId ? eq(views.threatAnalysisOutcomeProbabilities.tenantId, params.tenantId) : undefined,
         inUuids(views.threatAnalysisOutcomeProbabilities.attackOutcomeId, params.attackOutcomeIds),
         gt(views.threatAnalysisOutcomeProbabilities.probability, OUTCOME_WEIGHT_THRESHOLD),
-        eq(views.threatAnalyses.outcomeEvidenceSufficient, true),
+        or(eq(views.threatAnalyses.outcomeEvidenceSufficient, true), eq(views.threatAnalysisOutcomeProbabilities.judged, true)),
         params.analysisIds ? inUuids(views.threatAnalysisOutcomeProbabilities.analysisId, params.analysisIds) : undefined,
       ))
       .orderBy(asc(views.threatAnalyses.id), asc(views.threatAnalysisOutcomeProbabilities.attackOutcomeId));
@@ -1291,7 +1341,8 @@ export const threatAnalysesRepository = defineRepository({
 
   /**
    * The percentages stored for a batch of analyses, flat: one row per (analysis, outcome),
-   * and none for an analysis without minimum evidence, whose percentages say nothing a reader may show.
+   * and none for an analysis without minimum evidence, whose percentages say nothing a reader may show,
+   * but its judged ones.
    */
   findSufficientOutcomeProbabilities: async ({ db, views }, analysisIds: Array<string>) =>
     db.select({
@@ -1299,6 +1350,7 @@ export const threatAnalysesRepository = defineRepository({
       attackOutcomeId: views.threatAnalysisOutcomeProbabilities.attackOutcomeId,
       probability: views.threatAnalysisOutcomeProbabilities.probability,
       judged: views.threatAnalysisOutcomeProbabilities.judged,
+      judgedByLabel: views.threatAnalysisOutcomeProbabilities.judgedByLabel,
     })
       .from(views.threatAnalysisOutcomeProbabilities)
       .innerJoin(views.threatAnalyses, and(
@@ -1307,7 +1359,7 @@ export const threatAnalysesRepository = defineRepository({
       ))
       .where(and(
         analysisIdIn(views.threatAnalysisOutcomeProbabilities.analysisId, analysisIds),
-        eq(views.threatAnalyses.outcomeEvidenceSufficient, true),
+        or(eq(views.threatAnalyses.outcomeEvidenceSufficient, true), eq(views.threatAnalysisOutcomeProbabilities.judged, true)),
       )),
 
   findRelevantForScenario: async ({ rawDb, views }, params: {

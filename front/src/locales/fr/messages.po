@@ -2537,6 +2537,9 @@ msgstr "Un actif non scanné se lit exactement comme un actif entièrement corri
 msgid "An XTM One invitation is already pending for this email. Add them here once they have created their XTM One account."
 msgstr "Une invitation XTM One est déjà en attente pour cette adresse e-mail. Ajoutez la personne ici une fois son compte XTM One créé."
 
+msgid "Analyst label"
+msgstr "Label d'analyste"
+
 msgid "Analytics & data"
 msgstr "Analytique et données"
 
@@ -6946,6 +6949,9 @@ msgstr "Tâche indisponible"
 
 msgid "Jobs"
 msgstr "Tâches"
+
+msgid "Judged by an analyst through the OpenCTI label {judgedByLabel}"
+msgstr "Jugé par un analyste via le label OpenCTI {judgedByLabel}"
 
 msgid "Judged by OpenCRQ on {judgedOnLabel}"
 msgstr "Jugé par OpenCRQ le {judgedOnLabel}"

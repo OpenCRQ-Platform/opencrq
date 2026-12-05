@@ -11,6 +11,8 @@ import type { InferRepository } from '../../registry';
 import { defineService } from '../../registry';
 import { cveService } from '../cve';
 import { threatRelevanceSettingsService } from '../threat-relevance-settings';
+import { deriveSeedId } from '../../seed-ids';
+import { AttackOutcome_Espionage, AttackOutcome_HarvestNowDecryptLater } from '../attack-outcomes/data/attack-outcomes-ids';
 import { deriveActorClass } from './actor-classes';
 import { dedupeAliases, dedupeCaseInsensitive } from './aliases';
 import { activeSince } from './activity-grades';
@@ -21,6 +23,7 @@ import { DEFAULT_RELATION_CONFIDENCE } from './constants';
 import { bucketDistribution } from './outcome-distribution';
 import { threatAnalysesRepository } from './repository';
 import { explainRelevance } from './relevance-proof';
+import { carriesHarvestLabel, HARVEST_LABEL, harvestProbabilityOf, withoutHarvestLabel } from './harvest-admission';
 import { resolveCatalogAttackOutcomeRowIds } from './outcome-counter/catalog-outcome-rows';
 import { buildCounterParents, buildCounterRecord, orderParentsFirst } from './outcome-counter/counter-record';
 import { hasMinimumEvidence, loadOutcomeCounter, OUTCOME_COUNTER_OUTCOMES, OUTCOME_COUNTER_VERSION } from './outcome-counter/outcome-counter';
@@ -433,15 +436,25 @@ export const threatAnalysesService = defineService(
    *
    * `counter` replaces the shipped model, which is loaded on first use otherwise: the platform seed
    * answers its demo threats from stored percentages rather than pay for the model.
+   *
+   * The harvest outcome is scored beside the counter's (`harvestProbabilityOf`). A campaign's harvest
+   * label reaches the threats it is attributed to when they are ingested, from this bundle or as
+   * stored, so `onHarvestLabelMoved` is told each threat a campaign gained or lost the label toward,
+   * for a caller that can have it ingested again (the mirror rebuild).
    */
   ingestBundle: async (
     { atomic, repo },
     parsed: Array<ParsedThreatInput>,
     tenantId: string,
     sourceKind: ThreatSourceKind,
-    options: { onProbabilitiesChanged?: (stixId: string) => void, rescoreOnly?: boolean, counter?: OutcomeCounter } = {},
+    options: {
+      onProbabilitiesChanged?: (stixId: string) => void,
+      onHarvestLabelMoved?: (stixId: string) => void,
+      rescoreOnly?: boolean,
+      counter?: OutcomeCounter,
+    } = {},
   ) => {
-    const { onProbabilitiesChanged, rescoreOnly = false } = options;
+    const { onProbabilitiesChanged, onHarvestLabelMoved, rescoreOnly = false } = options;
     let created = 0;
     let updated = 0;
     let unchanged = 0;
@@ -449,8 +462,18 @@ export const threatAnalysesService = defineService(
     let claimRows = 0;
     const counter = options.counter ?? loadOutcomeCounter();
 
-    const catalogOutcomeIdsByRowId = resolveCatalogAttackOutcomeRowIds(await repo.findAttackOutcomeNames());
+    const attackOutcomeRows = await repo.findAttackOutcomeNames();
+    const catalogOutcomeIdsByRowId = resolveCatalogAttackOutcomeRowIds(attackOutcomeRows);
     const rowIdByCatalogId = new Map([...catalogOutcomeIdsByRowId].map(([rowId, catalogId]) => [catalogId, rowId]));
+    const harvestOutcomeRowId = attackOutcomeRows
+      .find((row) => row.tenantId === tenantId && row.id === deriveSeedId(tenantId, AttackOutcome_HarvestNowDecryptLater))?.id;
+    const espionageIndex = OUTCOME_COUNTER_OUTCOMES.indexOf(AttackOutcome_Espionage);
+
+    // A campaign of this bundle states its label afresh, so its stored one is not read.
+    const bundleStixIds = new Set(parsed.map((entry) => entry.threat.stixId));
+    const labelledInBundle = new Set(parsed
+      .filter((entry) => entry.threat.entityType === 'campaign' && carriesHarvestLabel(entry.threat.labels))
+      .flatMap((entry) => entry.attributions.map((attribution) => attribution.targetStixId)));
 
     for (const entry of orderParentsFirst(parsed)) {
       const aliases = dedupeAliases(entry.aliases);
@@ -470,7 +493,12 @@ export const threatAnalysesService = defineService(
 
         const parentStixIds = [...new Set(entry.attributions.map((attribution) => attribution.targetStixId))];
         const counterRecord = buildCounterRecord(
-          { ...entry, malware: entry.malware ?? [], reports: entry.reports ?? [] },
+          {
+            ...entry,
+            threat: { ...entry.threat, labels: withoutHarvestLabel(entry.threat.labels) },
+            malware: entry.malware ?? [],
+            reports: entry.reports ?? [],
+          },
           buildCounterParents(
             entry.attributions,
             await atomicRepo.findOutcomeProbabilitiesByStixIds(tenantId, parentStixIds),
@@ -497,9 +525,11 @@ export const threatAnalysesService = defineService(
         });
         const ingestedAt = new Date();
         const judged = entry.judgedOutcomes;
+        const harvestLabelled = carriesHarvestLabel(entry.threat.labels);
         const actorValues = {
           kind: sourceKind,
           ...stated,
+          harvestLabelled,
           markingRefs: [...new Set(entry.threat.markingRefs ?? [])].sort(),
           outcomeModelVersion: OUTCOME_COUNTER_VERSION,
           // A judgment is the evidence, including one that the threat leads to no outcome at all.
@@ -518,6 +548,9 @@ export const threatAnalysesService = defineService(
         // Compared with this run's own stamp, not with the row read before the lock: a concurrent
         // ingest that committed in between would otherwise read as this run's change.
         const attributesChanged = restated?.updatedAt.getTime() === ingestedAt.getTime();
+
+        const labelPassesOn = entry.threat.entityType === 'campaign' && (harvestLabelled || existing?.harvestLabelled === true);
+        const previousTargets = labelPassesOn && existing ? await atomicRepo.findAttributionTargetStixIds(existing.id) : [];
 
         // Brings every CVE the threat names into the tenant's scope in the transaction writing the
         // claim that keeps it there, and before the scores exist: the CVEs tab shows it at once.
@@ -543,8 +576,29 @@ export const threatAnalysesService = defineService(
             return [];
           }
           const judgedProbability = judged?.probabilities.get(catalogId);
-          return [{ attackOutcomeId, probability: judgedProbability ?? counterProbabilities[index], judged: judgedProbability !== undefined }];
+          return [{
+            attackOutcomeId,
+            probability: judgedProbability ?? counterProbabilities[index],
+            judged: judgedProbability !== undefined,
+            judgedByLabel: false,
+          }];
         });
+        if (harvestOutcomeRowId !== undefined) {
+          const labelledByCampaign = labelledInBundle.has(entry.threat.stixId)
+            || (await atomicRepo.findHarvestLabelledCampaignsAttributedTo(tenantId, entry.threat.stixId))
+              .some((stixId) => !bundleStixIds.has(stixId));
+          const harvest = harvestProbabilityOf({
+            judgedProbability: judged?.probabilities.get(AttackOutcome_HarvestNowDecryptLater),
+            labelled: harvestLabelled || labelledByCampaign,
+            actorClass: existing?.actorClassOverride ?? stated.actorClass,
+            espionage: {
+              probability: judged?.probabilities.get(AttackOutcome_Espionage) ?? counterProbabilities[espionageIndex],
+              evidenceSufficient: actorValues.outcomeEvidenceSufficient,
+            },
+            techniqueExternalIds: entry.techniques.map((technique) => technique.mitreExternalId),
+          });
+          probabilityRows.push({ attackOutcomeId: harvestOutcomeRowId, ...harvest });
+        }
         // A child's own evidence reads its parent's flag, so a flip rescores it however little the percentages moved.
         const evidenceFlipped = existing !== undefined && existing.outcomeEvidenceSufficient !== actorValues.outcomeEvidenceSufficient;
         const largestMove = await atomicRepo.replaceOutcomeProbabilitiesForAnalysis(tenantId, analysisId, probabilityRows);
@@ -557,7 +611,12 @@ export const threatAnalysesService = defineService(
           await atomicRepo.updateAnalysis(analysisId, { updatedAt: ingestedAt });
         }
 
+        const currentTargets = new Set(entry.attributions.map((attribution) => attribution.targetStixId));
+        const labelTargetsMoved = !labelPassesOn ? [] : [...new Set([...previousTargets, ...currentTargets])].filter((stixId) =>
+          existing?.harvestLabelled !== harvestLabelled || !previousTargets.includes(stixId) || !currentTargets.has(stixId));
+
         return {
+          labelTargetsMoved,
           isNewAnalysis: existing === undefined,
           changed: existing === undefined || attributesChanged || claimsChanged || probabilitiesWritten,
           wroteClaims: existing === undefined || claimsChanged,
@@ -580,6 +639,9 @@ export const threatAnalysesService = defineService(
       if (outcome.probabilitiesMoved) {
         onProbabilitiesChanged?.(entry.threat.stixId);
       }
+      for (const stixId of outcome.labelTargetsMoved) {
+        onHarvestLabelMoved?.(stixId);
+      }
       if (outcome.wroteClaims) {
         claimRows += 1 + entry.cves.length + entry.techniques.length;
       }
@@ -600,13 +662,17 @@ export const threatAnalysesService = defineService(
    *
    * Only the named kind is ever removed: a `connector` tombstone leaves an actor an uploaded bundle
    * wrote under the same STIX id alone.
+   *
+   * `harvestLabelTargets` are the threats a retracted campaign passed its harvest label to, which
+   * lose it at their next ingestion.
    */
   retractActors: async (
     { atomic }, tenantId: string, sourceKind: ThreatSourceKind, stixIds: Array<string>,
-  ): Promise<{ retracted: number }> =>
+  ): Promise<{ retracted: number, harvestLabelTargets: Array<string> }> =>
     atomic(async ({ repo: tx }) => {
+      const harvestLabelTargets = await tx.findHarvestLabelledAttributionTargets(tenantId, sourceKind, stixIds);
       const deleted = await tx.deleteAnalysesByStixIds(tenantId, sourceKind, stixIds);
-      return { retracted: deleted.length };
+      return { retracted: deleted.length, harvestLabelTargets };
     }),
 
   /** A connector's threat is left alone whatever id is passed: its feed would bring it back. */
@@ -1111,9 +1177,10 @@ export const threatAnalysesService = defineService(
     ]);
     const outcomeRow = probabilityRows.find((row) => row.attackOutcomeId === params.attackOutcomeId);
     const probability = outcomeRow?.probability ?? null;
-    const evidenceSufficient = analysis.outcomeEvidenceSufficient;
-    // The judgment date covers only the outcomes the judgment stated: the counter fills the others.
-    const judgedOn = outcomeRow?.judged === true ? calendarDate(analysis.outcomeJudgedAt) : null;
+    const evidenceSufficient = analysis.outcomeEvidenceSufficient || outcomeRow?.judged === true;
+    const judgedByLabel = outcomeRow?.judgedByLabel === true ? HARVEST_LABEL : null;
+    // The judgment date covers only the outcomes the judgment set stated: the counter fills the others.
+    const judgedOn = outcomeRow?.judged === true && judgedByLabel === null ? calendarDate(analysis.outcomeJudgedAt) : null;
 
     // A relationship is only linkable to OpenCTI when the actor came through the connector (see
     // `getDetail`'s identical rule): a relationship's standard id folds in `start_time`/`stop_time`,
@@ -1154,7 +1221,7 @@ export const threatAnalysesService = defineService(
       // across OpenCTI platforms. The kind travels with it because only a connector origin
       // guarantees the id resolves.
       origin: { stixId: analysis.stixId, kind: analysis.kind, entityType: analysis.entityType },
-      outcome: { probability, evidenceSufficient, modelVersion: analysis.outcomeModelVersion, judgedOn },
+      outcome: { probability, evidenceSufficient, modelVersion: analysis.outcomeModelVersion, judgedOn, judgedByLabel },
       relevance,
     };
   },
@@ -1171,17 +1238,22 @@ export const threatAnalysesService = defineService(
       repo.findAnalysisOrigin(analysisId),
       repo.findSufficientOutcomeProbabilities([analysisId]),
     ]);
-    const probabilityByOutcomeId = new Map(probabilityRows.map((row) => [row.attackOutcomeId, row.probability]));
-    const judgedOutcomeIds = new Set(probabilityRows.filter((row) => row.judged).map((row) => row.attackOutcomeId));
-    const evidenceSufficient = analysis?.outcomeEvidenceSufficient ?? false;
+    const rowByOutcomeId = new Map(probabilityRows.map((row) => [row.attackOutcomeId, row]));
+    const analysisEvidenceSufficient = analysis?.outcomeEvidenceSufficient ?? false;
 
-    return outcomes.map((outcome) => ({
-      attackOutcomeId: outcome.id,
-      outcomeName: outcome.name,
-      score: evidenceSufficient ? probabilityByOutcomeId.get(outcome.id) ?? 0 : null,
-      evidenceSufficient,
-      judgedOn: evidenceSufficient && judgedOutcomeIds.has(outcome.id) ? calendarDate(analysis?.outcomeJudgedAt) : null,
-    })).sort((a, b) => ((b.score ?? 0) - (a.score ?? 0)) || a.outcomeName.localeCompare(b.outcomeName));
+    return outcomes.map((outcome) => {
+      const row = rowByOutcomeId.get(outcome.id);
+      const evidenceSufficient = analysisEvidenceSufficient || row?.judged === true;
+      const judgedByLabel = row?.judgedByLabel === true;
+      return {
+        attackOutcomeId: outcome.id,
+        outcomeName: outcome.name,
+        score: evidenceSufficient ? row?.probability ?? 0 : null,
+        evidenceSufficient,
+        judgedOn: row?.judged === true && !judgedByLabel ? calendarDate(analysis?.outcomeJudgedAt) : null,
+        judgedByLabel: judgedByLabel ? HARVEST_LABEL : null,
+      };
+    }).sort((a, b) => ((b.score ?? 0) - (a.score ?? 0)) || a.outcomeName.localeCompare(b.outcomeName));
   },
 
   /**

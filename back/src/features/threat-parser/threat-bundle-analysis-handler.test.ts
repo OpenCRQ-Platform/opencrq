@@ -9,6 +9,7 @@ const mockReadFile = vi.fn();
 const mockIngestBundle = vi.fn();
 const mockUpdateProgress = vi.fn();
 const mockMarkAttributedChildren = vi.fn();
+const mockMarkThreatsPending = vi.fn();
 const mockSetFileMarkings = vi.fn();
 
 const mockWithOrigin = vi.fn().mockReturnValue({
@@ -17,6 +18,7 @@ const mockWithOrigin = vi.fn().mockReturnValue({
   },
   openctiConnector: {
     markAttributedChildren: mockMarkAttributedChildren,
+    markThreatsPending: mockMarkThreatsPending,
   },
   fileStorage: { setFileMarkings: mockSetFileMarkings },
 });
@@ -124,6 +126,18 @@ describe('threatBundleAnalysisHandler', () => {
     await threatBundleAnalysisHandler(makeCtx());
 
     expect(mockMarkAttributedChildren).toHaveBeenCalledExactlyOnceWith('tenant-abc', ['intrusion-set--a', 'intrusion-set--b']);
+  });
+
+  it('marks the mirror threats a campaign of the upload gained or lost the harvest label toward', async () => {
+    mockReadFile.mockResolvedValueOnce({ stream: Readable.from([JSON.stringify(validBundle)]) });
+    mockIngestBundle.mockImplementationOnce((_parsed, _tenantId, _kind, options: { onHarvestLabelMoved: (stixId: string) => void }) => {
+      options.onHarvestLabelMoved('intrusion-set--a');
+      return Promise.resolve({ created: 0, updated: 1 });
+    });
+
+    await threatBundleAnalysisHandler(makeCtx());
+
+    expect(mockMarkThreatsPending).toHaveBeenCalledExactlyOnceWith('tenant-abc', ['intrusion-set--a']);
   });
 
   it('marks the threats it moved before an ingestion that failed midway, and rethrows the failure', async () => {

@@ -189,13 +189,15 @@ const AnalysisDetailSchema = z.object({
 
 // The counter's stored percentage for the outcome, null on every outcome when `evidenceSufficient` is
 // false: the threat's record is too thin for its percentages to say anything. `judgedOn` is the calendar
-// date of the judgment set when a judgment gave this row's percentage, null when the counter did.
+// date of the judgment set when a judgment set gave this row's percentage, null otherwise.
+// `judgedByLabel` names the analyst's label when that label gave it.
 const OutcomeScoreDetailSchema = z.object({
   attackOutcomeId: z.uuid(),
   outcomeName: z.string(),
   score: z.number().min(0).max(1).nullable(),
   evidenceSufficient: z.boolean(),
   judgedOn: z.iso.date().nullable(),
+  judgedByLabel: z.string().nullable(),
 });
 
 const RelevantThreatSchema = z.object({
@@ -241,13 +243,14 @@ const DimensionClaimSchema = z.object({ ...proofClaimFields, name: z.string() })
 
 // What was stored for the threat on this outcome: the percentage (null when none was) and whether the
 // threat's record had enough data for the percentage to weigh. `judgedOn` is the calendar date of the
-// judgment set the percentage comes from, null when the counter gave it. The panel states these and nothing
-// about how the model reached them.
+// judgment set the percentage comes from, and `judgedByLabel` the analyst's label that gave it, both null
+// when the counter or a rule gave it. The panel states these and nothing about how the model reached them.
 const OutcomeAssessmentSchema = z.object({
   probability: z.number().min(0).max(1).nullable(),
   evidenceSufficient: z.boolean(),
   modelVersion: z.string().nullable(),
   judgedOn: z.iso.date().nullable(),
+  judgedByLabel: z.string().nullable(),
 });
 
 const DimensionExplanationSchema = z.object({

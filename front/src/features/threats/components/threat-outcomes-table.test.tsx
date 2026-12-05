@@ -8,7 +8,7 @@ import { renderWithTrpc } from '../../../providers/trpc-test-harness';
 import { formatDate } from '../../../utils/date-utils';
 import { ThreatOutcomesTable } from './threat-outcomes-table';
 
-type Outcome = { attackOutcomeId: string, outcomeName: string, score: number | null, judgedOn: string | null };
+type Outcome = { attackOutcomeId: string, outcomeName: string, score: number | null, judgedOn: string | null, judgedByLabel: string | null };
 
 // The real Link needs a router; an anchor on the outcome id is enough to read where it points.
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -24,12 +24,13 @@ const outcome = (index: number, score: number): Outcome => ({
   outcomeName: `Outcome ${String(index).padStart(2, '0')}`,
   score,
   judgedOn: null,
+  judgedByLabel: null,
 });
 
 const OUTCOMES: Array<Outcome> = [
-  { attackOutcomeId: 'o1', outcomeName: 'Ransomware', score: 0.27, judgedOn: null },
-  { attackOutcomeId: 'o2', outcomeName: 'Customer data exfiltration', score: 0.82, judgedOn: null },
-  { attackOutcomeId: 'o3', outcomeName: 'OT sabotage', score: 0, judgedOn: null },
+  { attackOutcomeId: 'o1', outcomeName: 'Ransomware', score: 0.27, judgedOn: null, judgedByLabel: null },
+  { attackOutcomeId: 'o2', outcomeName: 'Customer data exfiltration', score: 0.82, judgedOn: null, judgedByLabel: null },
+  { attackOutcomeId: 'o3', outcomeName: 'OT sabotage', score: 0, judgedOn: null, judgedByLabel: null },
 ];
 
 const renderTable = (outcomes: Array<Outcome> = OUTCOMES) => renderWithTrpc(<ThreatOutcomesTable analysisId="a1" />, {
@@ -91,6 +92,14 @@ describe('ThreatOutcomesTable', () => {
     expect(screen.queryByText(/Judged by OpenCRQ/)).toBeNull();
   });
 
+  it('marks the outcome an analyst label judged, and only that one', async () => {
+    renderTable(OUTCOMES.map((item, index) => ({ ...item, judgedByLabel: index === 1 ? 'harvest-now-decrypt-later' : null })));
+
+    await screen.findByText('Customer data exfiltration');
+    expect(screen.getAllByText('Analyst label')).toHaveLength(1);
+    expect(screen.queryByText(/Judged by OpenCRQ/)).toBeNull();
+  });
+
   it('says nothing about judgment on a threat the counter scored', async () => {
     renderTable();
 
@@ -99,7 +108,7 @@ describe('ThreatOutcomesTable', () => {
   });
 
   it('says a threat without enough evidence has no percentage to show', async () => {
-    renderTable([{ attackOutcomeId: 'o1', outcomeName: 'Ransomware', score: null, judgedOn: null }]);
+    renderTable([{ attackOutcomeId: 'o1', outcomeName: 'Ransomware', score: null, judgedOn: null, judgedByLabel: null }]);
 
     expect(await screen.findByText('Not enough data on this threat to assess its attack outcomes.')).toBeTruthy();
     expect(screen.queryByText('Ransomware')).toBeNull();
