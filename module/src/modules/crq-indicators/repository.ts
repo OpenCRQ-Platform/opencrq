@@ -1,6 +1,6 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
-import type { AssetCategory } from '../supporting-assets/schema';
+import type { AssetCategory, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { PrimaryUserRow } from './attack-run-door-estate';
@@ -1001,17 +1001,18 @@ export const crqIndicatorsRepository = defineRepository({
   /**
    * The supporting assets carrying the scenario's data, those linked to one of its primary assets as
    * transmitting or storing it, supplier endpoints included with their suppliers, one row each with
-   * its latest verdict of the check. A skipped verdict did not reach the asset and is not one.
+   * its exposure and its latest verdict of the check. A skipped verdict did not reach the asset and is not one.
    */
   findScenarioDataCarrierVerdicts: async (
     { db, views }, riskScenarioId: string, checkName: OpenaevCheckName,
-  ): Promise<Array<CheckedAssetRow & { supplierIds: Array<string> }>> => {
+  ): Promise<Array<CheckedAssetRow & { supplierIds: Array<string>, exposure: SupportingAssetExposure }>> => {
     const links = views.supportToPrimaryLinks;
     const carriers = await db
       .selectDistinct({
         supportingAssetId: views.supportingAssets.id,
         name: views.supportingAssets.name,
         derivedName: views.supportingAssets.derivedName,
+        exposure: views.supportingAssets.exposure,
       })
       .from(views.riskScenarioPrimaryAssets)
       .innerJoin(links, eq(links.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId))
@@ -1055,6 +1056,32 @@ export const crqIndicatorsRepository = defineRepository({
         supplierIds: (suppliersByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.supplierId),
       };
     });
+  },
+
+  /** The exposure of each asset carrying the scenario's data, as `findScenarioDataCarrierVerdicts` counts them, with its suppliers. */
+  findScenarioDataCarrierExposures: async ({ db, views }, riskScenarioId: string) => {
+    const links = views.supportToPrimaryLinks;
+    const carriers = await db
+      .selectDistinct({ supportingAssetId: views.supportingAssets.id, exposure: views.supportingAssets.exposure })
+      .from(views.riskScenarioPrimaryAssets)
+      .innerJoin(links, eq(links.primaryAssetId, views.riskScenarioPrimaryAssets.primaryAssetId))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, links.supportingAssetId))
+      .where(and(
+        eq(views.riskScenarioPrimaryAssets.riskScenarioId, riskScenarioId),
+        arrayOverlaps(links.roles, [...HARVEST_TARGET_LINK_ROLES]),
+      ));
+    if (carriers.length === 0) {
+      return [];
+    }
+    const endpoints = await db
+      .select({ supportingAssetId: views.supplierEndpoints.supportingAssetId, supplierId: views.supplierEndpoints.supplierId })
+      .from(views.supplierEndpoints)
+      .where(inUuids(views.supplierEndpoints.supportingAssetId, carriers.map((row) => row.supportingAssetId)));
+    const suppliersByAsset = Map.groupBy(endpoints, (row) => row.supportingAssetId);
+    return carriers.map((carrier) => ({
+      ...carrier,
+      supplierIds: (suppliersByAsset.get(carrier.supportingAssetId) ?? []).map((row) => row.supplierId),
+    }));
   },
 
   /**

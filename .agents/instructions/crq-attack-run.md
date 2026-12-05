@@ -779,11 +779,17 @@ basket moving the bucket moves the untested assets only (`targetStateAt`). The c
 input fingerprint. Every other control, and every scenario of another outcome, is untouched. The
 post-quantum control enters the run through its renders-unusable edges alone, which the decrypt-later
 step reads at this coverage. `crqIndicators.getScenarioMeasuredControls` serves the same
-reading to the scenario's Controls tab with two proposals in one list, which the page never acts on
-by itself: the links of the scenario's primary assets whose role is `unknown`, from assets that are
-no harvest target of the scenario (`findScenarioUnqualifiedLinks`), whose role the reader sets to
-`transmits` or `stores` on the existing link, then the tested internet-facing assets no primary
-asset is linked to, which the reader links. A link left `unknown` never counts as a target.
+reading to the scenario's Controls tab with three proposals in one list, which the page never acts on
+by itself: the tenant's own harvest targets whose exposure the reader sets (`carriersToExpose`,
+`crq-indicators/harvest-reach.ts`: those of unknown exposure, and every one not internet-facing when
+the full chain outside the perimeter reaches none), then the links of the scenario's primary assets
+whose role is `unknown`, from assets that are no harvest target of the scenario
+(`findScenarioUnqualifiedLinks`), whose role the reader sets to `transmits` or `stores` on the
+existing link, then the tested internet-facing assets no primary asset is linked to, which the
+reader links. A link left `unknown` never counts as a target. An asset synced from OpenAEV usually
+arrives with an unknown exposure, which the tenant setting counts as internal by default, so a
+scenario outside the perimeter can price nothing: `getScenarioOutsideHarvestReach` tells the
+scenario's annual loss figure, which says so, and the engine's rule stays as it is.
 
 **A measured control with a failing asset has a fourth lever, "fix every failing asset"**, the
 tenant's own: the control at the counts `withFailingFixed` gives for its own failing assets, a

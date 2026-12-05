@@ -325,6 +325,34 @@ describe('the verdicts of syncTlsPqcChecks', () => {
     expect(recorded()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-b', openaevAssetId: 'asset-b', verdict: 'passed' })]);
   });
 
+  it('credits a run that left traces only with the assets it left one on, not with a member its group gained since', async () => {
+    mocks.listAssetGroups.mockResolvedValue([{ asset_group_id: 'group-1', asset_group_name: 'Edge', asset_group_assets: ['asset-a', 'asset-b'], asset_group_dynamic_assets: [] }]);
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', [], { inject_asset_groups: ['group-1'] })], {});
+    mocks.getAssetExecutionTraces.mockImplementation((_tenantId: string, _injectId: string, assetId: string) =>
+      Promise.resolve(assetId === 'asset-a' ? [{ execution_status: 'EXECUTED', execution_message: 'a.example (asset a): post-quantum ready' }] : []));
+
+    await sync();
+
+    expect(recorded()).toEqual([expect.objectContaining({ supportingAssetId: 'sa-a', verdict: 'passed', source: 'trace' })]);
+    expect(mocks.markScopesEnumerated).toHaveBeenCalledWith(expect.objectContaining({ pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }] }));
+  });
+
+  it('credits the members of a group only to its latest run when no run left a trace', async () => {
+    mocks.listAssetGroups.mockResolvedValue([{ asset_group_id: 'group-1', asset_group_name: 'Edge', asset_group_assets: ['asset-a', 'asset-b'], asset_group_dynamic_assets: [] }]);
+    givenInjects([
+      tlsPqcInject('inject-old', '2026-12-01T10:00:00Z', [], { inject_asset_groups: ['group-1'] }),
+      tlsPqcInject('inject-new', '2026-12-04T10:00:00Z', [], { inject_asset_groups: ['group-1'] }),
+    ], {});
+
+    await sync();
+
+    expect(recorded()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ supportingAssetId: 'sa-a', injectId: 'inject-new' }),
+      expect.objectContaining({ supportingAssetId: 'sa-b', injectId: 'inject-new' }),
+    ]));
+    expect(recorded()).toHaveLength(2);
+  });
+
   it('deduces from the findings alone when the inject is gone before its traces are read', async () => {
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
       'inject-1': [finding('a.example:443: hybrid post-quantum key exchange X25519MLKEM768 not negotiated (group unknown): traffic is exposed to harvest now, decrypt later [no hybrid key exchange]', ['asset-a'])],

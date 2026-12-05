@@ -39,6 +39,7 @@ import type { CheckedAssetRow, UnqualifiedLinkRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { XtmExposure } from './xtm-exposure';
 import type { CarriedDataValue } from './priority-misconfigurations';
+import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
 import { InputsNotReadyError, NonRetryableError } from '../jobs/types';
@@ -67,6 +68,7 @@ import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
 import { HARVEST_STEP } from './engine/attack-walk';
 import { harvestEntryOf, sensitivityLifetimeOfScenario } from './harvest-entry';
+import { carriersToExpose, outsideHarvestReachesNoCarrier } from './harvest-reach';
 import { fingerprintedBaseline, resolveAttackRunInputs } from './attack-run-inputs';
 import { completeDeclaredEstate } from './declared-estate-completion';
 import { totalOfRanges } from './tef-total';
@@ -1179,6 +1181,15 @@ export interface ScenarioMeasuredControl {
   /** The scenario's links nobody gave a role, which carry its data or not: the reader qualifies them. */
   unqualifiedLinks: Array<UnqualifiedLinkRow>,
   unqualifiedLinkCount: number,
+  /** The tenant's own assets carrying the data whose exposure the reader should set, see `carriersToExpose`. */
+  carriersToExpose: Array<CheckedAssetRow & { exposure: SupportingAssetExposure }>,
+}
+
+export interface ScenarioOutsideHarvestReach {
+  /** The full chain outside the perimeter finds no carrier to record traffic on, so its run prices nothing. */
+  reachesNoCarrier: boolean,
+  /** The tenant's own assets carrying the data whose exposure nobody set. */
+  unknownExposureCarriers: number,
 }
 
 export interface ScenarioMeasuredLeversRow extends ScenarioMeasuredLevers {
@@ -1244,13 +1255,15 @@ interface EngineDeps {
 
 const harvestScenarioOf = async (
   deps: Pick<EngineDeps, 'riskScenarios' | 'attackOutcomes'>, riskScenarioId: string,
-): Promise<{ organizationId: string } | 'unreadable' | 'other-outcome'> => {
+): Promise<{ organizationId: string, entryPath: ScenarioEntryPath, framing: ScenarioFraming } | 'unreadable' | 'other-outcome'> => {
   const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
   if (!scenario) {
     return 'unreadable';
   }
   const outcome = await deps.attackOutcomes.getAttackOutcome(scenario.attackOutcomeId);
-  return outcome?.terminalTactic === HARVEST_STEP ? { organizationId: scenario.organizationId } : 'other-outcome';
+  return outcome?.terminalTactic === HARVEST_STEP
+    ? { organizationId: scenario.organizationId, entryPath: scenario.entryPath, framing: scenario.framing }
+    : 'other-outcome';
 };
 
 export interface ScenarioPricingPass {
@@ -1682,17 +1695,17 @@ export const crqIndicatorsService = defineService(
     { repo, deps, eventOrigin }, riskScenarioId: string,
   ): Promise<Array<ScenarioMeasuredControl> | null> => {
     const tenantId = requireTenantId(eventOrigin);
-    const scenario = await deps.riskScenarios.getRiskScenarioPricingSubject(riskScenarioId);
-    if (!scenario) {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable') {
       return null;
     }
-    const outcome = await deps.attackOutcomes.getAttackOutcome(scenario.attackOutcomeId);
-    if (outcome?.terminalTactic !== HARVEST_STEP) {
+    if (scenario === 'other-outcome') {
       return [];
     }
-    const postures = await repo.findCapabilityPosturesByExternalIds(
-      MEASURED_CONTROLS.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId,
-    );
+    const [postures, settings] = await Promise.all([
+      repo.findCapabilityPosturesByExternalIds(MEASURED_CONTROLS.map((control) => control.capabilityExternalId), tenantId, scenario.organizationId),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
     return Promise.all(MEASURED_CONTROLS.flatMap(({ capabilityExternalId, checkName }) => {
       const posture = postures.find((row) => row.externalId === capabilityExternalId);
       return posture === undefined ? [] : [(async (): Promise<ScenarioMeasuredControl> => {
@@ -1703,6 +1716,7 @@ export const crqIndicatorsService = defineService(
         ]);
         const counts = countMeasuredCarriers(carriers);
         const strengthRung = measuredStrengthRung(counts, posture.strengthRung);
+        const reachesNoCarrier = outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs);
         return {
           capabilityId: posture.id,
           capabilityExternalId,
@@ -1722,9 +1736,32 @@ export const crqIndicatorsService = defineService(
           unlinkedCheckedAssetCount: unlinked.total,
           unqualifiedLinks: unqualified.rows,
           unqualifiedLinkCount: unqualified.total,
+          carriersToExpose: carriersToExpose(carriers, reachesNoCarrier)
+            .map(({ supplierIds: _supplierIds, ...carrier }) => carrier)
+            .sort((left, right) => (left.name ?? left.derivedName ?? '').localeCompare(right.name ?? right.derivedName ?? '') || left.supportingAssetId.localeCompare(right.supportingAssetId)),
         };
       })()];
     }));
+  },
+
+  /**
+   * Whether a harvest now, decrypt later scenario taken outside the perimeter finds an asset carrying
+   * its data to record traffic on, and how many of the tenant's carriers have an unknown exposure.
+   * Null for a scenario of another outcome or one the caller cannot read.
+   */
+  getScenarioOutsideHarvestReach: async ({ repo, deps }, riskScenarioId: string): Promise<ScenarioOutsideHarvestReach | null> => {
+    const scenario = await harvestScenarioOf(deps, riskScenarioId);
+    if (scenario === 'unreadable' || scenario === 'other-outcome') {
+      return null;
+    }
+    const [carriers, settings] = await Promise.all([
+      repo.findScenarioDataCarrierExposures(riskScenarioId),
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+    ]);
+    return {
+      reachesNoCarrier: outsideHarvestReachesNoCarrier(scenario, carriers, settings.unknownExposureCountsAs),
+      unknownExposureCarriers: carriers.filter((carrier) => carrier.supplierIds.length === 0 && carrier.exposure === 'unknown').length,
+    };
   },
 
   /**

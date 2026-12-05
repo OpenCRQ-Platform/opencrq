@@ -412,6 +412,7 @@ const ScenarioMeasuredControlSchema = z.object({
   unlinkedCheckedAssetCount: z.number().int(),
   unqualifiedLinks: z.array(CheckedAssetSchema.extend({ linkId: z.uuid(), primaryAssetId: z.uuid(), primaryAssetName: z.string() })),
   unqualifiedLinkCount: z.number().int(),
+  carriersToExpose: z.array(CheckedAssetSchema.extend({ exposure: z.enum(['internet_facing', 'internal', 'unknown']) })),
 });
 
 export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: ActivityHooks = {}) => router({
@@ -449,7 +450,7 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return { jobId };
     }),
-  // bounded-by: the catalogue's measured controls, one entry each, their unlinked assets capped
+  // bounded-by: the catalogue's measured controls, one entry each, their unlinked assets capped, their carriers those of one scenario
   getScenarioMeasuredControls: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(z.array(ScenarioMeasuredControlSchema))
@@ -471,6 +472,11 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
       }
       return levers;
     }),
+  getScenarioOutsideHarvestReach: procedure
+    .input(z.object({ riskScenarioId: z.uuid() }))
+    .output(z.object({ reachesNoCarrier: z.boolean(), unknownExposureCarriers: z.number().int() }).nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).crqIndicators.getScenarioOutsideHarvestReach(input.riskScenarioId)),
   getScenarioRetentionWhatIf: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))
     .output(ScenarioRetentionWhatIfSchema.nullable())

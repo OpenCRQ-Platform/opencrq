@@ -36,6 +36,7 @@ const PQC: Control = {
   unlinkedCheckedAssetCount: 0,
   unqualifiedLinks: [],
   unqualifiedLinkCount: 0,
+  carriersToExpose: [],
 };
 
 const renderCard = (control: Control) =>

@@ -15,6 +15,7 @@ import { DescriptionCard } from './description-card';
 import { FindingsSummaryCard } from './findings-summary-card';
 import { HarvestLossOddsCard } from './harvest-loss-odds-card';
 import { MostActiveThreatsCard } from './most-active-threats-card';
+import { OutsideHarvestReachNotice } from './outside-harvest-reach-notice';
 import { ScenarioLossExceedanceCard } from './scenario-loss-exceedance-card';
 import { TechniqueCoverageCard } from './technique-coverage-card';
 import { TopControlsCard } from './top-controls-card';
@@ -77,6 +78,7 @@ export const RiskScenarioOverview: FunctionComponent<RiskScenarioOverviewProps> 
         pending={isPlaceholderData}
         windowId={windowId}
         onWindowChange={setWindowId}
+        notice={noMappedAsset ? undefined : <OutsideHarvestReachNotice riskScenarioId={riskScenario.id} />}
       />
       {!noMappedAsset && <HarvestLossOddsCard riskScenarioId={riskScenario.id} />}
       {!noMappedAsset && <ScenarioLossExceedanceCard riskScenarioId={riskScenario.id} />}

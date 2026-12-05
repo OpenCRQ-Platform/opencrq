@@ -255,6 +255,34 @@ describe('OpenAEV tls-pqc verdicts', () => {
     ]);
   });
 
+  it('credits an older run only with the assets it tested when its group grew before the next run', async () => {
+    const older = check('inject-old', hoursAgo(3), { groups: ['fronts'] }, [finding(['oaev-portal'])], { 'oaev-portal': [warning] });
+    const newer = check('inject-new', hoursAgo(1), { groups: ['fronts'] }, [finding(['oaev-mail'])], {
+      'oaev-portal': [warning],
+      'oaev-backoffice': [executed],
+      'oaev-mail': [warning],
+    });
+
+    await sync(fakeOpenaev([older, newer], { fronts: ['oaev-portal', 'oaev-backoffice', 'oaev-mail'] }));
+
+    expect(await history(portalId)).toEqual([
+      { injectId: 'inject-old', verdict: 'failed', source: 'trace' },
+      { injectId: 'inject-new', verdict: 'passed', source: 'trace' },
+    ]);
+    expect(await history(backofficeId)).toEqual([{ injectId: 'inject-new', verdict: 'passed', source: 'trace' }]);
+    expect(await history(mailId)).toEqual([{ injectId: 'inject-new', verdict: 'failed', source: 'trace' }]);
+  });
+
+  it('credits the members a group has today only to its latest run when no run left a trace', async () => {
+    const older = check('inject-old', hoursAgo(3), { groups: ['fronts'] });
+    const newer = check('inject-new', hoursAgo(1), { groups: ['fronts'] });
+
+    await sync(fakeOpenaev([older, newer], { fronts: ['oaev-portal', 'oaev-backoffice'] }));
+
+    expect(await history(portalId)).toEqual([{ injectId: 'inject-new', verdict: 'passed', source: 'deduction' }]);
+    expect(await history(backofficeId)).toEqual([{ injectId: 'inject-new', verdict: 'passed', source: 'deduction' }]);
+  });
+
   it('shows a verdict to its own tenant only', async () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] })]));
     const other = await createTenantWithAdmin(services);

@@ -93,6 +93,10 @@ msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
 msgstr "{0, plural, one {# actif · fusionné le {mergedOn}} other {# actifs · fusionné le {mergedOn}}}"
 
+#. placeholder {0}: data.unknownExposureCarriers
+msgid "{0, plural, one {# asset carrying the data has an unknown exposure, which counts as your CRQ settings say.} other {# assets carrying the data have an unknown exposure, which counts as your CRQ settings say.}}"
+msgstr "{0, plural, one {# actif portant les données a une exposition inconnue, comptée comme le disent vos paramètres CRQ.} other {# actifs portant les données ont une exposition inconnue, comptée comme le disent vos paramètres CRQ.}}"
+
 #. placeholder {0}: node.hiddenProviderCount
 #. placeholder {0}: organization.mappedAssetCount
 #. placeholder {0}: target?.assetCount ?? 0
@@ -2554,6 +2558,9 @@ msgstr "Une évaluation note votre organisation sur un référentiel, exigence p
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "Un actif au niveau du pire compte pour un. Un actif plus bas compte d'autant moins qu'il en est loin : à 4 points sous le pire, il pèse environ un cinquantième d'actif."
 
+msgid "An asset carrying the data whose exposure is unknown counts as your CRQ settings say, internal by default, and a harvest outside the perimeter records only internet-facing ones: set its exposure."
+msgstr "Un actif portant les données dont l'exposition est inconnue compte comme le disent vos paramètres CRQ, interne par défaut, et une collecte hors du périmètre n'enregistre que les actifs exposés sur Internet : renseignez son exposition."
+
 msgid "An asset linked to this scenario's data with no role, or a tested internet-facing asset linked to no data, counts in no harvest until you say it transmits or stores the data."
 msgstr "Un actif lié aux données de ce scénario sans rôle, ou un actif exposé à Internet testé et lié à aucune donnée, ne compte dans aucune collecte tant que vous n'indiquez pas qu'il transmet ou stocke les données."
 
@@ -3596,6 +3603,12 @@ msgstr "Vue cartes"
 
 msgid "carried by the category, no finding and no test here"
 msgstr "portées par la catégorie, sans finding ni test ici"
+
+msgid "Carries the data, exposure unknown"
+msgstr "Porte les données, exposition inconnue"
+
+msgid "Carries the data, not internet-facing"
+msgstr "Porte les données, non exposé sur Internet"
 
 msgid "Case-insensitive. A wildcard pattern matches the whole name."
 msgstr "Insensible à la casse. Un motif avec jokers doit correspondre au nom entier."
@@ -8572,6 +8585,9 @@ msgstr "Aucune menace ingérée ne cite cette CVE."
 msgid "No ingested threat cites this CVE. What the tenant has ingested decides this, not the flaw itself."
 msgstr "Aucune menace ingérée ne cite cette CVE. C'est ce qui a été ingéré qui le décide, pas la faille elle-même."
 
+msgid "No internet-facing asset carries this scenario's data"
+msgstr "Aucun actif exposé sur Internet ne porte les données de ce scénario"
+
 msgid "No known category"
 msgstr "Sans catégorie connue"
 
@@ -9813,6 +9829,9 @@ msgstr "Issue d'attaque et cibles"
 
 msgid "Outside the perimeter"
 msgstr "Hors du périmètre"
+
+msgid "Outside the perimeter, a harvest records the traffic of internet-facing assets only, so every attack is blocked and the loss reads zero."
+msgstr "Hors du périmètre, une collecte n'enregistre que le trafic des actifs exposés sur Internet : chaque attaque est donc bloquée et la perte vaut zéro."
 
 msgid "Outside tolerance"
 msgstr "Hors tolérance"
@@ -12097,6 +12116,12 @@ msgstr "Ensemble de comptes qui ont les mêmes accès"
 
 msgid "Set of Kubernetes nodes managed together"
 msgstr "Ensemble de nœuds Kubernetes gérés ensemble"
+
+msgid "Set the exposure"
+msgstr "Renseigner l'exposition"
+
+msgid "Set the exposure of the assets carrying the data"
+msgstr "Renseigner l'exposition des actifs portant les données"
 
 msgid "Set the risk scope threshold"
 msgstr "Définir le seuil du périmètre"
