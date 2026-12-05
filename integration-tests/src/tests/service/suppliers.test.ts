@@ -1,5 +1,6 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
-import { SupplierEndpointNotFromOpenaevError, threatAnalyses, UnknownThreatIntelOrganizationError } from '@app/module';
+import { SupplierEndpointNotFromOpenaevError, threatAnalyses, UnknownThreatIntelOrganizationError, users } from '@app/module';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -14,6 +15,7 @@ const THREAT_STIX_ID = 'intrusion-set--1b6d4a0c-2c71-4a3b-8f5e-6c0c1e2d3f40';
 describe('Suppliers service', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
+  let adminUserId: string;
   let organizationId: string;
   let openaevAssetId: string;
   let manualAssetId: string;
@@ -45,6 +47,7 @@ describe('Suppliers service', () => {
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
     tenantId = setup.tenantId;
+    adminUserId = setup.userId;
 
     const serviceAccountId = uuidv7();
     await scoped().serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
@@ -260,6 +263,17 @@ describe('Suppliers service', () => {
       const id = await createSupplier();
 
       expect(await scoped().suppliers.getSupplierTargetingThreats(id)).toEqual([]);
+    });
+  });
+
+  describe('owners of XTM One cases', () => {
+    it('should name the tenant members among XTM One user ids, and no one else', async () => {
+      await db.update(users).set({ xtmSubject: 'xtm-user-member', name: 'Member Name' }).where(eq(users.id, adminUserId));
+      const other = await createTenantWithAdmin(services);
+      await db.update(users).set({ xtmSubject: 'xtm-user-outsider', name: 'Outsider' }).where(eq(users.id, other.userId));
+
+      expect(await scoped().suppliers.getMemberNamesByXtmSubjects(['xtm-user-member', 'xtm-user-outsider', 'xtm-user-unknown']))
+        .toEqual({ 'xtm-user-member': 'Member Name' });
     });
   });
 

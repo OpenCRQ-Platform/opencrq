@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTally, distinctScenarioCount, failingEndpoints, longestSensitivityLifetime, receivedPrimaryAssets, supplierSources } from './suppliers-utils';
+import { checkTally, distinctScenarioCount, failingEndpoints, longestSensitivityLifetime, openCaseCount, receivedPrimaryAssets, supplierSources } from './suppliers-utils';
 
 const link = (primaryAssetId: string, roles: Array<'transmits' | 'stores'>) => ({
   primaryAssetId,
@@ -72,10 +72,19 @@ describe('distinctScenarioCount', () => {
 });
 
 describe('supplierSources', () => {
-  it('should name OpenAEV once the supplier has an endpoint and OpenCTI once it is matched to an organization', () => {
-    expect(supplierSources(2, 'identity--1')).toEqual(['openaev', 'opencti']);
-    expect(supplierSources(0, 'identity--1')).toEqual(['opencti']);
-    expect(supplierSources(1, null)).toEqual(['openaev']);
-    expect(supplierSources(0, null)).toEqual([]);
+  it('should name OpenAEV once the supplier has an endpoint, OpenCTI once it is matched to an organization, XTM One once it holds a case', () => {
+    expect(supplierSources(2, 'identity--1', 1)).toEqual(['openaev', 'opencti', 'xtmone']);
+    expect(supplierSources(0, 'identity--1', 0)).toEqual(['opencti']);
+    expect(supplierSources(1, null, 0)).toEqual(['openaev']);
+    expect(supplierSources(0, null, 0)).toEqual([]);
+  });
+});
+
+describe('openCaseCount', () => {
+  it('should count the cases XTM One still works on, not the ones it closed', () => {
+    const states = ['new', 'analyzing', 'waiting_decision', 'remediating', 'validating', 'mitigated_watching', 'resolved', 'accepted_risk'];
+
+    expect(openCaseCount(states.map((state) => ({ state })))).toBe(5);
+    expect(openCaseCount([])).toBe(0);
   });
 });

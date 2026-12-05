@@ -197,6 +197,10 @@ export const suppliersService = defineService(
       });
   },
 
+  /** The name of each tenant member among `xtmSubjects`, their XTM One user ids; anyone else has none. */
+  getMemberNamesByXtmSubjects: async ({ repo }, xtmSubjects: ReadonlyArray<string>) =>
+    Object.fromEntries(await repo.findMemberNamesByXtmSubjects(xtmSubjects)),
+
   /** The supplier endpoints a harvest now, decrypt later scenario on the primary asset counts outside the perimeter. */
   getSupplierEndpointsOfPrimaryAsset: async ({ repo }, primaryAssetId: string): Promise<Array<SupplierEndpointOfPrimaryAsset>> =>
     await repo.findSupplierEndpointsOfPrimaryAsset(primaryAssetId),

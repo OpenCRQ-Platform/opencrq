@@ -13,6 +13,7 @@ const TAB_PATHS = {
   endpoints: '/$tenantId/{-$organizationId}/suppliers/$supplierId/endpoints',
   receivedData: '/$tenantId/{-$organizationId}/suppliers/$supplierId/received-data',
   threatIntelligence: '/$tenantId/{-$organizationId}/suppliers/$supplierId/threat-intelligence',
+  xtmOne: '/$tenantId/{-$organizationId}/suppliers/$supplierId/xtm-one',
 } as const;
 
 interface SupplierHeaderPanelProps {
@@ -25,6 +26,8 @@ interface SupplierHeaderPanelProps {
   longestSensitivityLifetimeYears: number | null,
   /** Null while the supplier is matched to no threat intelligence organization: nothing could name it. */
   victim: { count: number, lastAt: string | null } | null,
+  /** Null while XTM One is being read, or when it could not be. */
+  openCtemCaseCount: number | null,
   harvestScenarioCount: number,
   sources: Array<string>,
   actions: ReactNode,
@@ -60,6 +63,7 @@ export const SupplierHeaderPanel: FunctionComponent<SupplierHeaderPanelProps> = 
   receivedPrimaryAssetCount,
   longestSensitivityLifetimeYears,
   victim,
+  openCtemCaseCount,
   harvestScenarioCount,
   sources,
   actions,
@@ -105,6 +109,15 @@ export const SupplierHeaderPanel: FunctionComponent<SupplierHeaderPanelProps> = 
           : i18n._({ id: 'Times named as a victim, last on {lastNamed}', message: 'Times named as a victim, last on {lastNamed}', values: { lastNamed } })}
       >
         {tabLink(supplierId, 'threatIntelligence')}
+      </HeroStat>
+      <HeroStat
+        asChild
+        icon="clipboard-list"
+        severity={openCtemCaseCount !== null && openCtemCaseCount > 0 ? 'medium' : 'neutral'}
+        value={openCtemCaseCount === null ? EMPTY_VALUE : formatNumber(openCtemCaseCount)}
+        label={plural(openCtemCaseCount ?? 0, { one: 'Open CTEM case in XTM One', other: 'Open CTEM cases in XTM One' })}
+      >
+        {tabLink(supplierId, 'xtmOne')}
       </HeroStat>
       <HeroStat
         asChild
